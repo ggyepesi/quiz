@@ -13,7 +13,6 @@ import domain.datasource.wikipedia.WikipediaDatasourceProvider;
 import domain.enrichment.WikipediaLinkedReferenceResolver;
 import domain.provenance.SourceIdentities;
 import domain.provenance.WikidataRelationRouteMatch;
-import domain.provenance.WikidataStatementSource;
 import domain.provenance.WikipediaCorrespondence;
 import domain.runtime.WikidataDynamicObject;
 import objectview.Viewable;
@@ -157,31 +156,25 @@ final class MembershipEvidence extends ViewableAdapter {
         if (binding == null) return;
         var routes = WikidataRelationRouteSpec.parse(
                 binding.recipe().parameter(WikidataDatasourceProvider.ROUTES_PARAMETER)).routes();
-        Map<String, List<String>> retained = new LinkedHashMap<>();
+        // The executor's own record: which route reached which member, and the statements
+        // that made that path true (#590). Nothing here re-derives a claim from properties.
+        Map<String, Map<String, WikidataRelationRouteMatch>> retained = new LinkedHashMap<>();
         for (var match : routeMatches(owner, groupClass, field)) {
             if (match.status() == WikidataRelationRouteMatch.Status.RETAINED) {
-                retained.computeIfAbsent(match.routeId(), ignored -> new ArrayList<>())
-                        .add(match.terminal().qid());
+                retained.computeIfAbsent(match.routeId(), ignored -> new LinkedHashMap<>())
+                        .putIfAbsent(match.terminal().qid(), match);
             }
         }
-        List<WikidataStatementSource> statements = owner.wikidataStatementSources();
         for (var route : routes) {
-            var terminals = retained.get(route.id());
-            if (terminals == null || route.steps().size() != 1) continue;
-            var step = route.steps().getFirst();
-            String pid = step.relation().relationId();
-            if (!WikidataIds.isPid(pid)) continue;
-            boolean outgoing = step.direction() == GraphTraversalDirection.OUTGOING;
-            String routeUrl = outgoing ? SourceIdentities.wikidataUrl(owner) + "#" + pid
-                    : "https://www.wikidata.org/wiki/Property:" + pid;
+            var reached = retained.get(route.id());
+            if (reached == null) continue;
             List<Member> supported = new ArrayList<>();
             for (Viewable member : members) {
-                String qid = SourceIdentities.wikidataQid(member);
-                if (qid == null || !terminals.contains(qid)) continue;
+                var match = reached.get(SourceIdentities.wikidataQid(member));
+                if (match == null) continue;
                 List<LinkedTextSequence.Part> detail = new ArrayList<>();
-                for (var statement : statements) {
-                    if (!proves(statement, step, owner.qid(), qid)) continue;
-                    String url = SourceIdentities.wikidataStatementPermalink(statement.statement());
+                for (String statement : match.statements()) {
+                    String url = SourceIdentities.wikidataStatementPermalink(statement);
                     if (url.isEmpty()) continue;
                     detail.add(text(detail.isEmpty() ? " — " : ", "));
                     detail.add(link("claim", url));
@@ -191,19 +184,23 @@ final class MembershipEvidence extends ViewableAdapter {
             }
             if (!supported.isEmpty()) {
                 evidence.add(new MembershipEvidence("wikidata:" + route.id(),
-                        LinkedTextSequence.of(link("Wikidata — " + route.label() + " (" + pid + ")",
-                                routeUrl), text(corroboration ? " (corroborating)" : "")), supported));
+                        routeCaption(owner, route, corroboration), supported));
             }
         }
     }
 
-    private static boolean proves(WikidataStatementSource statement, RelationRoute.Step step,
-            String owner, String member) {
-        boolean outgoing = step.direction() == GraphTraversalDirection.OUTGOING;
-        return step.relation().relationId().equals(statement.property())
-                && (outgoing ? owner : member).equals(statement.subject())
-                && (outgoing ? member : owner).equals(statement.object())
-                && !"deprecated".equals(statement.rank());
+    /** A one-property route names and links its property; a longer path links the owner. */
+    private static LinkedTextSequence routeCaption(WikidataDynamicObject owner, RelationRoute route,
+            boolean corroboration) {
+        String pid = route.steps().size() == 1 ? route.steps().getFirst().relation().relationId() : "";
+        boolean property = WikidataIds.isPid(pid);
+        String url = !property ? SourceIdentities.wikidataUrl(owner)
+                : route.steps().getFirst().direction() == GraphTraversalDirection.OUTGOING
+                ? SourceIdentities.wikidataUrl(owner) + "#" + pid
+                : "https://www.wikidata.org/wiki/Property:" + pid;
+        return LinkedTextSequence.of(link("Wikidata — " + route.label()
+                + (property ? " (" + pid + ")" : ""), url),
+                text(corroboration ? " (corroborating)" : ""));
     }
 
     private static final class Member extends ViewableAdapter {

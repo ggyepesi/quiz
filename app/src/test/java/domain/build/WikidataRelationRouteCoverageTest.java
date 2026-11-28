@@ -59,7 +59,7 @@ class WikidataRelationRouteCoverageTest {
         return new WikidataRelationRouteMatch(
                 "Character", "children", id, route,
                 new WikidataSource(terminal),
-                WikidataRelationRouteMatch.Status.MATCHED);
+                WikidataRelationRouteMatch.Status.MATCHED, java.util.List.of());
     }
 
     private static WikidataDynamicObject character(String qid, String label) {

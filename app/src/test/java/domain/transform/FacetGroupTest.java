@@ -60,7 +60,7 @@ class FacetGroupTest {
         owner.addWikidataRelationRouteMatch(new domain.provenance.WikidataRelationRouteMatch(
                 "Character", "children", routeId, route,
                 new domain.provenance.WikidataSource(terminal),
-                status));
+                status, List.of()));
         return owner;
     }
 

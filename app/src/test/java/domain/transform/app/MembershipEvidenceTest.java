@@ -68,11 +68,12 @@ class MembershipEvidenceTest {
                         """
                         [{"id":"parts","label":"Has part","steps":[{"relation":"P527","direction":"OUTGOING"}]}]
                         """));
-        owner.wikidataRelationRouteMatches(List.of(match(member, true), match(other, false)));
         String exact = "Q1$10ee0b7c-4158-d5d2-5cb3-4cbe2aa6e82d";
-        owner.wikidataStatementSources(List.of(statement(exact, "P527", member.qid()),
-                statement("Q1$20ee0b7c-4158-d5d2-5cb3-4cbe2aa6e82d", "P361", member.qid()),
-                statement("Q1$30ee0b7c-4158-d5d2-5cb3-4cbe2aa6e82d", "P527", other.qid())));
+        owner.wikidataRelationRouteMatches(List.of(match("parts", member, true, exact),
+                match("parts", other, false, "Q1$30ee0b7c-4158-d5d2-5cb3-4cbe2aa6e82d")));
+        // An unrelated claim on the owner is not evidence: only the executor's record is.
+        owner.wikidataStatementSources(List.of(statement(
+                "Q1$20ee0b7c-4158-d5d2-5cb3-4cbe2aa6e82d", "P361", member.qid())));
 
         var evidence = MembershipEvidence.of(owner, "Group", field, List.of(member, other));
         assertEquals(1, evidence.size());
@@ -81,6 +82,29 @@ class MembershipEvidenceTest {
         var row = row(evidence.getFirst());
         assertSame(member, row.parts().getFirst().reference());
         assertEquals(List.of("https://www.wikidata.org/wiki/Q1#" + exact), row.urls());
+    }
+
+    /** #590: a multi-step path links the statements the executor recorded for it,
+     *  rather than showing nothing because no single property names it. */
+    @Test void aTwoStepRouteLinksTheStatementsItsMatchRecorded() {
+        var owner = entity("Q1", "Example group");
+        var member = entity("Q2", "Member");
+        bind(WikidataDatasourceProvider.ID, WikidataDatasourceProvider.RELATION_ROUTES,
+                SourceBindingSlot.PRIMARY_FIELD_VALUE, Map.of(WikidataDatasourceProvider.ROUTES_PARAMETER,
+                        """
+                        [{"id":"via-family","label":"Via family","steps":[
+                          {"relation":"P527","direction":"OUTGOING"},
+                          {"relation":"P40","direction":"OUTGOING"}]}]
+                        """));
+        String first = "Q1$40ee0b7c-4158-d5d2-5cb3-4cbe2aa6e82d";
+        String second = "Q9$50ee0b7c-4158-d5d2-5cb3-4cbe2aa6e82d";
+        owner.wikidataRelationRouteMatches(List.of(match("via-family", member, true, first, second)));
+
+        var evidence = MembershipEvidence.of(owner, "Group", field, List.of(member));
+        assertEquals(1, evidence.size());
+        assertEquals(List.of("https://www.wikidata.org/wiki/Q1"), caption(evidence.getFirst()).urls());
+        assertEquals(List.of("https://www.wikidata.org/wiki/Q1#" + first,
+                "https://www.wikidata.org/wiki/Q9#" + second), row(evidence.getFirst()).urls());
     }
 
     @Test void aSavedInfoboxWithoutAMembersRowIsDifferentFromAnUnrecordedCheck() {
@@ -113,9 +137,11 @@ class MembershipEvidenceTest {
         return entity;
     }
 
-    private static WikidataRelationRouteMatch match(WikidataDynamicObject member, boolean retained) {
-        return new WikidataRelationRouteMatch("Group", "members", "parts", "Has part",
-                new WikidataSource(member.qid()), WikidataRelationRouteMatch.Status.MATCHED).settled(retained);
+    private static WikidataRelationRouteMatch match(String route, WikidataDynamicObject member,
+            boolean retained, String... statements) {
+        return new WikidataRelationRouteMatch("Group", "members", route, route,
+                new WikidataSource(member.qid()), WikidataRelationRouteMatch.Status.MATCHED,
+                List.of(statements)).settled(retained);
     }
 
     private static WikidataStatementSource statement(String guid, String property, String member) {

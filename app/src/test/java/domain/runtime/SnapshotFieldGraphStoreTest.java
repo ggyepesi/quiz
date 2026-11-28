@@ -50,7 +50,8 @@ class SnapshotFieldGraphStoreTest {
         owner.addWikidataRelationRouteMatch(new domain.provenance.WikidataRelationRouteMatch(
                 "Character", "children", "direct", "Direct child",
                 new domain.provenance.WikidataSource("Q201", "Antiphantes"),
-                domain.provenance.WikidataRelationRouteMatch.Status.RETAINED));
+                domain.provenance.WikidataRelationRouteMatch.Status.RETAINED,
+                List.of("Q200$60ee0b7c-4158-d5d2-5cb3-4cbe2aa6e82d")));
         File file = new File(dir, "route-coverage.snapshot.json");
         WikidataDynamicObjectJsonStore store = new WikidataDynamicObjectJsonStore();
 
@@ -63,6 +64,8 @@ class SnapshotFieldGraphStoreTest {
         assertEquals("Q201", restored.terminal().qid());
         assertEquals(domain.provenance.WikidataRelationRouteMatch.Status.RETAINED,
                 restored.status());
+        assertEquals(List.of("Q200$60ee0b7c-4158-d5d2-5cb3-4cbe2aa6e82d"), restored.statements(),
+                "the statements that proved the path survive save and load (#590)");
         SnapshotDomain domain = new SnapshotDomain(
                 loaded.objects(), loaded.fieldGraph());
         List<String> paths = domain.fields("Character").stream()

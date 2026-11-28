@@ -118,7 +118,9 @@ public final class WikidataRelationRouteFieldAcquisition {
                                         declaration.field().name(),
                                         match.route().id(), match.route().label(),
                                         new domain.provenance.WikidataSource(terminal.id()),
-                                        domain.provenance.WikidataRelationRouteMatch.Status.MATCHED));
+                                        domain.provenance.WikidataRelationRouteMatch.Status.MATCHED,
+                                        evidence.stream().map(domain.provenance
+                                                .WikidataStatementSource::statement).toList()));
                         evidence.forEach(copy::addWikidataStatementSource);
                     }
                 }

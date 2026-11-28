@@ -51,7 +51,8 @@ class RuntimeFieldsStayTransientTest {
                 new domain.provenance.WikidataRelationRouteMatch(
                         "Character", "children", "direct", "Direct child",
                         new domain.provenance.WikidataSource("Q201", "Antiphantes"),
-                        domain.provenance.WikidataRelationRouteMatch.Status.RETAINED));
+                        domain.provenance.WikidataRelationRouteMatch.Status.RETAINED,
+                        java.util.List.of()));
 
         WikidataDynamicObject saved = ViewableToWdo.pool(List.of(source)).getFirst();
 

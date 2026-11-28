@@ -8,6 +8,7 @@ import objectview.annotations.Hidden;
 import objectview.annotations.Label;
 import objectview.annotations.Reference;
 
+import java.util.List;
 import java.util.Objects;
 
 /** One configured Wikidata relation route reaching one terminal for one owner field. */
@@ -31,6 +32,9 @@ public final class WikidataRelationRouteMatch extends ViewableAdapter {
     @Label("Route") private final String route;
     @Reference @Label("Reached entity") private final WikidataSource terminal;
     @Label("Final field status") private final Status status;
+    /** The Wikidata statement ids that made this path true, recorded by the executor
+     *  that matched it. Consumers read them; they never re-derive them from properties. */
+    @Hidden private final List<String> statements;
     /** Correlated facet value; derived from the two stored facts, never serialized as
      *  another source of truth. */
     @JsonIgnore @Label("Route coverage") private final String coverage;
@@ -42,13 +46,17 @@ public final class WikidataRelationRouteMatch extends ViewableAdapter {
             @JsonProperty("routeId") String routeId,
             @JsonProperty("route") String route,
             @JsonProperty("terminal") WikidataSource terminal,
-            @JsonProperty("status") Status status) {
+            @JsonProperty("status") Status status,
+            @JsonProperty("statements") List<String> statements) {
         this.ownerClass = clean(ownerClass);
         this.field = clean(field);
         this.routeId = required(routeId, "Route id is required");
         this.route = clean(route).isBlank() ? this.routeId : clean(route);
         this.terminal = Objects.requireNonNull(terminal, "Reached entity is required");
         this.status = status == null ? Status.MATCHED : status;
+        this.statements = statements == null ? List.of() : statements.stream()
+                .filter(Objects::nonNull).map(String::trim).filter(id -> !id.isEmpty())
+                .distinct().toList();
         this.coverage = this.route + " — " + this.status;
     }
 
@@ -58,12 +66,13 @@ public final class WikidataRelationRouteMatch extends ViewableAdapter {
     public String route() { return route; }
     public WikidataSource terminal() { return terminal; }
     public Status status() { return status; }
+    public List<String> statements() { return statements; }
     public String coverage() { return coverage; }
 
     public WikidataRelationRouteMatch settled(boolean retained) {
         Status settled = retained ? Status.RETAINED : Status.NOT_RETAINED;
         return status == settled ? this : new WikidataRelationRouteMatch(
-                ownerClass, field, routeId, route, terminal, settled);
+                ownerClass, field, routeId, route, terminal, settled, statements);
     }
 
     /** Repeated convergence passes reach the same match; the settled answer wins. */
@@ -76,8 +85,10 @@ public final class WikidataRelationRouteMatch extends ViewableAdapter {
                 ? Status.RETAINED
                 : status == Status.NOT_RETAINED || other.status == Status.NOT_RETAINED
                         ? Status.NOT_RETAINED : Status.MATCHED;
+        List<String> both = new java.util.ArrayList<>(statements);
+        both.addAll(other.statements);
         return new WikidataRelationRouteMatch(ownerClass, field, routeId,
-                richer(route, other.route), terminal, merged);
+                richer(route, other.route), terminal, merged, both);
     }
 
     @Override public String getIdentifier() {
@@ -93,11 +104,12 @@ public final class WikidataRelationRouteMatch extends ViewableAdapter {
                 && routeId.equals(other.routeId)
                 && route.equals(other.route)
                 && terminal.equals(other.terminal)
-                && status == other.status;
+                && status == other.status
+                && statements.equals(other.statements);
     }
 
     @Override public int hashCode() {
-        return Objects.hash(ownerClass, field, routeId, route, terminal, status);
+        return Objects.hash(ownerClass, field, routeId, route, terminal, status, statements);
     }
 
     private static String richer(String first, String second) {
