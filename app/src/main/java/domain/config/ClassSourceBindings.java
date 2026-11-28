@@ -167,26 +167,14 @@ public final class ClassSourceBindings {
     }
 
     /**
-     * Whether the generated class exposes and retains aliases.
-     *
-     * <p>The no-binding case is the legacy model shape and preserves its historical
-     * aliases. Once identity/label have been materialized, an absent alias binding is
-     * an explicit opt-out rather than another legacy default.
+     * The class's own stored aliases binding, or null when it retains none. The legacy
+     * no-binding shape is rewritten into stored bindings once, where a model enters
+     * ({@link #synchronize}: model load and save, and every execution plan), so no
+     * consumer interprets an absent binding (directive 25).
      */
-    public static boolean aliasesEnabled(GeneratedClassModel clazz) {
-        return effectiveAliasBinding(clazz) != null;
-    }
-
-    /** A class's own retained aliases, including the legacy unstored default. */
-    static SourceBinding effectiveAliasBinding(GeneratedClassModel clazz) {
-        if (clazz == null || clazz.classKind() != ClassKind.SOURCE) return null;
-        SourceBinding stored = binding(clazz, SourceBindingSlot.CLASS_ALIASES);
-        if (stored != null) return stored;
-        return binding(clazz, SourceBindingSlot.CLASS_IDENTITY) == null
-                && binding(clazz, SourceBindingSlot.CLASS_LABEL) == null
-                ? classBinding(clazz, SourceBindingSlot.CLASS_ALIASES,
-                        WikidataDatasourceProvider.ALIASES)
-                : null;
+    static SourceBinding aliasBinding(GeneratedClassModel clazz) {
+        return clazz == null || clazz.classKind() != ClassKind.SOURCE
+                ? null : binding(clazz, SourceBindingSlot.CLASS_ALIASES);
     }
 
     public static SourceBinding articleCorrespondence(GeneratedClassModel clazz) {

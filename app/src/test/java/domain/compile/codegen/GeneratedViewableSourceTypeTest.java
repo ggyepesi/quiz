@@ -14,6 +14,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class GeneratedViewableSourceTypeTest {
@@ -174,8 +175,24 @@ class GeneratedViewableSourceTypeTest {
         }
     }
 
+    /** Aliases come from the stored class-names binding only (#591): an unloaded,
+     *  hand-built class states it, and one without it declares no aliases field. */
+    @Test void aClassWithoutAStoredAliasesBindingDeclaresNoAliasesField() throws Exception {
+        GeneratedClassModel country = new GeneratedClassModel("Country");
+        try (GeneratedViewableRuntime runtime =
+                     new GeneratedViewableRuntimeBuilder().build(country)) {
+            var source = new domain.runtime.WikidataDynamicObject("Q28", "Hungary");
+            source.type("Country");
+            Object mapped = new GeneratedViewableMapper(runtime)
+                    .mapRoots(java.util.List.of(source)).getFirst();
+            assertNull(objectview.field.FieldSet.of((objectview.Viewable) mapped)
+                    .field("alternateNames"));
+        }
+    }
+
     @Test void generatedEntityAndStatementSourcesCompileAndMaterialize() throws Exception {
         GeneratedClassModel country = new GeneratedClassModel("Country");
+        domain.config.ClassSourceBindings.aliases(country, true);
         try (GeneratedViewableRuntime runtime =
                      new GeneratedViewableRuntimeBuilder().build(country)) {
             domain.runtime.WikidataDynamicObject source =

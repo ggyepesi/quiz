@@ -103,7 +103,7 @@ public final class ConfiguredInstanceFields {
             }
         }
         if (registry != null) {
-            SourceBinding aliases = ClassSourceBindings.effectiveAliasBinding(model);
+            SourceBinding aliases = ClassSourceBindings.aliasBinding(model);
             if (aliases != null) {
                 // An authored names field keeps its declared source. The optional
                 // class-names binding contributes only a field not already declared.
