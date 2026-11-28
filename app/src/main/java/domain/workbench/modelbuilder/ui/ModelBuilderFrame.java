@@ -1029,7 +1029,7 @@ public class ModelBuilderFrame extends JFrame {
         File source = snapshot;
         new SwingWorker<DomainModel, Void>() {
             @Override protected DomainModel doInBackground() {
-                return DomainCatalog.inspectRun(source, run.modelSnapshot(), run);
+                return DomainCatalog.inspectRun(source, run.modelSnapshot(), run, storage);
             }
 
             @Override protected void done() {

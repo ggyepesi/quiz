@@ -113,25 +113,25 @@ public class EditableGroup extends ViewableGroupAdapter {
         EditableGroup copy;
         if ("facet".equals(producer)) {
             String bucketing = text(fields.read("facetBucketing"));
-            copy = new FacetGroup(name, text(fields.read("memberType")),
+            copy = new FacetGroup(name, text(fields.read(SavedGroupRoots.MEMBER_TYPE)),
                     text(fields.read("facetField")),
                     bucketing.isBlank() ? FacetGroup.Bucketing.VALUE
                             : FacetGroup.Bucketing.valueOf(bucketing));
         } else if ("nearestAncestor".equals(producer)) {
             copy = new NearestAncestorGroup(name,
-                    text(fields.read("memberType")),
+                    text(fields.read(SavedGroupRoots.MEMBER_TYPE)),
                     text(fields.read("ancestorField")),
                     viewables(fields.read("ancestorAnchors")));
         } else if ("relationClosure".equals(producer)) {
             copy = new RelationClosureGroup(name,
-                    text(fields.read("memberType")),
-                    text(fields.read("bridgeType")),
+                    text(fields.read(SavedGroupRoots.MEMBER_TYPE)),
+                    text(fields.read(SavedGroupRoots.BRIDGE_TYPE)),
                     text(fields.read("memberField")),
                     text(fields.read("entityField")),
                     text(fields.read("admissionSelection")),
                     viewables(fields.read("closureSeeds")));
         } else if ("filter".equals(producer)) {
-            String memberType = text(fields.read("memberType"));
+            String memberType = text(fields.read(SavedGroupRoots.MEMBER_TYPE));
             String path = text(fields.read("filterField"));
             FilterOperator operator = FilterOperator.valueOf(
                             text(fields.read("filterOperator")));
@@ -150,8 +150,8 @@ public class EditableGroup extends ViewableGroupAdapter {
                         "Reconstructing a TypeSpecGroup requires a domain; "
                                 + "call copyOf(source, domain).");
             }
-            String instanceClass = text(fields.read("typeSpecInstanceClass"));
-            if (instanceClass.isBlank()) instanceClass = text(fields.read("memberType"));
+            String instanceClass = text(fields.read(SavedGroupRoots.TYPE_SPEC_CLASS));
+            if (instanceClass.isBlank()) instanceClass = text(fields.read(SavedGroupRoots.MEMBER_TYPE));
             copy = new TypeSpecGroup(name,
                     TypeSpec.decode(instanceClass,
                             text(fields.read("typeSpecFields"))), domain);

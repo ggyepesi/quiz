@@ -30,7 +30,7 @@ public final class OperationGroup extends EditableGroup implements ProducedGroup
     @Override protected java.util.Map<String, Object> ruleFields() {
         java.util.Map<String, Object> fields = new java.util.LinkedHashMap<>();
         fields.put("producer", "filter");
-        fields.put("memberType", memberType);
+        fields.put(SavedGroupRoots.MEMBER_TYPE, memberType);
         fields.put("filterField", condition.field().field());
         fields.put("filterOperator", condition.operator().name());
         fields.put("filterValue", condition.value());

@@ -146,8 +146,8 @@ public final class RelationClosureGroup extends EditableGroup implements Produce
     @Override protected Map<String, Object> ruleFields() {
         Map<String, Object> fields = new LinkedHashMap<>();
         fields.put("producer", "relationClosure");
-        fields.put("memberType", memberType);
-        fields.put("bridgeType", bridgeType);
+        fields.put(SavedGroupRoots.MEMBER_TYPE, memberType);
+        fields.put(SavedGroupRoots.BRIDGE_TYPE, bridgeType);
         fields.put("memberField", memberField);
         fields.put("entityField", entityField);
         fields.put("admissionSelection", admissionSelection);
@@ -157,7 +157,7 @@ public final class RelationClosureGroup extends EditableGroup implements Produce
 
     @Override protected List<FieldRef> ruleFieldRefs() {
         List<FieldRef> refs = new ArrayList<>();
-        for (String name : List.of("producer", "memberType", "bridgeType",
+        for (String name : List.of("producer", SavedGroupRoots.MEMBER_TYPE, SavedGroupRoots.BRIDGE_TYPE,
                 "memberField", "entityField", "admissionSelection")) {
             refs.add(FieldRef.of(name, FieldKind.TEXT, "String", false, false, true));
         }

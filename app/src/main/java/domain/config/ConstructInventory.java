@@ -114,6 +114,17 @@ public final class ConstructInventory {
     public Set<String> graphNames() { return graphNames; }
     public boolean containsId(String declarationId) { return byId.containsKey(clean(declarationId)); }
 
+    /** Class references in independently saved artifacts identify declarations, not captions. */
+    public Map<String, String> classDeclarationIds() {
+        Map<String, String> ids = new LinkedHashMap<>();
+        for (Entry entry : entries) {
+            if (isClass(entry)) {
+                ids.put(entry.name(), entry.declarationId());
+            }
+        }
+        return ids;
+    }
+
     /**
      * The class names that changed since {@code previous}, old name to new.
      *
@@ -124,15 +135,27 @@ public final class ConstructInventory {
      * renamed class looked removed, and Save retracted its members.
      */
     public Map<String, String> renamesSince(ConstructInventory previous) {
-        if (previous == null) return Map.of();
+        return previous == null ? Map.of() : classRenamesSince(previous.classDeclarationIds(),
+                (id, now) -> previous.byId.get(id).kind() == now.kind());
+    }
+
+    public Map<String, String> classRenamesSince(Map<String, String> previousClasses) {
+        return classRenamesSince(previousClasses, (id, now) -> true);
+    }
+
+    private Map<String, String> classRenamesSince(Map<String, String> previousClasses,
+            java.util.function.BiPredicate<String, Entry> applicable) {
         LinkedHashMap<String, String> renames = new LinkedHashMap<>();
-        for (Entry before : previous.entries) {
-            if (before.kind() != Kind.CLASS && before.kind() != Kind.GRAPH) continue;
-            Entry now = byId.get(before.declarationId());
-            if (now == null || now.kind() != before.kind()) continue;
-            if (!now.name().equals(before.name())) renames.put(before.name(), now.name());
-        }
+        previousClasses.forEach((name, id) -> {
+            Entry now = byId.get(id);
+            if (now != null && isClass(now) && applicable.test(id, now)
+                    && !now.name().equals(name)) renames.put(name, now.name());
+        });
         return java.util.Collections.unmodifiableMap(renames);
+    }
+
+    private static boolean isClass(Entry entry) {
+        return entry.kind() == Kind.CLASS || entry.kind() == Kind.GRAPH;
     }
 
     /**

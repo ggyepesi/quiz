@@ -9,6 +9,7 @@ import domain.runtime.GenerationLog;
 import domain.runtime.LoadedDeclaration;
 import domain.runtime.WikidataDynamicObject;
 import domain.runtime.WikidataDynamicObjectJsonStore;
+import domain.runtime.WikidataDynamicObjectJsonStore.LoadedGroupRoot;
 import domain.runtime.WikidataDynamicObjectJsonStore.LoadedSnapshot;
 import domain.config.ConstructInventory;
 import domain.config.GeneratedProjectModel;
@@ -16,6 +17,7 @@ import domain.compile.transform.Canonicalization;
 import domain.compile.transform.DescriptiveVocabularyBuild;
 import domain.compile.transform.PoolCopy;
 import domain.compile.transform.SelfReferenceLedger;
+import domain.transform.SavedGroupRoots;
 
 import java.io.File;
 import java.util.List;
@@ -44,15 +46,12 @@ public final class ProjectLoad {
                              List<LoadedDeclaration> loadedDeclarations,
                              GraphDiscoveryState graphDiscovery,
                              SelfReferenceLedger selfReferences,
-                             Map<String, String> renames) {
+                             ConstructInventory savedInventory,
+                             List<LoadedGroupRoot> groups) {
         /** The same projected graph, independently owned by another consumer. */
         public Projection detached() {
             return new Projection(file, PoolCopy.deepCopy(objects), loadedDeclarations,
-                    graphDiscovery, selfReferences, renames);
-        }
-
-        public String currentClass(String savedClass) {
-            return renames.getOrDefault(savedClass, savedClass);
+                    graphDiscovery, selfReferences, savedInventory, groups);
         }
     }
 
@@ -69,7 +68,7 @@ public final class ProjectLoad {
     public static Projection project(GeneratedProjectModel model, DomainStorage storage,
                                      File snapshot) throws Exception {
         var saved = read(snapshot);
-        return project(model, storage, snapshot, saved, saved.objects());
+        return project(model, storage, snapshot, saved);
     }
 
     public static LoadedSnapshot read(File snapshot) throws java.io.IOException {
@@ -78,18 +77,20 @@ public final class ProjectLoad {
 
     /** Project the decoded instance records; snapshot-owned presentation records can stay separate. */
     public static Projection project(GeneratedProjectModel model, DomainStorage storage,
-                                     File snapshot, LoadedSnapshot saved,
-                                     List<WikidataDynamicObject> objects) throws Exception {
+                                     File snapshot, LoadedSnapshot saved) throws Exception {
         Objects.requireNonNull(model, "model");
         Objects.requireNonNull(storage, "storage");
         Objects.requireNonNull(snapshot, "snapshot");
 
         ConstructInventory inventory = ConstructInventory.of(model);
-        Map<String, String> renames = inventory.renamesSince(storage.savedInventory(model.name()));
+        ConstructInventory savedInventory = storage.savedInventory(model.name());
+        Map<String, String> renames = inventory.renamesSince(savedInventory);
+        List<WikidataDynamicObject> objects = SavedGroupRoots.ordinaryObjects(saved.objects(), saved.groupRoots());
         GenerationRuns.renameClasses(objects, renames);
         return new Projection(snapshot, inventory.retractRemovedClaims(objects),
                 GenerationRuns.renamedDeclarations(saved.loadedDeclarations(), renames),
-                saved.graphDiscovery(), saved.selfReferences(), renames);
+                saved.graphDiscovery(), saved.selfReferences(), savedInventory,
+                SavedGroupRoots.projectClasses(saved.groupRootBindings(), renames));
     }
 
     /**

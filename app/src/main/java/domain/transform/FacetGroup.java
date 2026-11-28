@@ -106,7 +106,7 @@ public final class FacetGroup extends EditableGroup implements ProducedGroup {
     }
 
     @Override protected Map<String, Object> ruleFields() {
-        return Map.of("producer", "facet", "memberType", memberType,
+        return Map.of("producer", "facet", SavedGroupRoots.MEMBER_TYPE, memberType,
                 "facetField", field, "facetBucketing", bucketing.name());
     }
 

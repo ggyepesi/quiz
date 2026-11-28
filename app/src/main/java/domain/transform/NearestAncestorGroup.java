@@ -54,7 +54,7 @@ public final class NearestAncestorGroup extends EditableGroup implements Produce
     @Override protected Map<String, Object> ruleFields() {
         Map<String, Object> fields = new LinkedHashMap<>();
         fields.put("producer", "nearestAncestor");
-        fields.put("memberType", memberType);
+        fields.put(SavedGroupRoots.MEMBER_TYPE, memberType);
         fields.put("ancestorField", field);
         fields.put("ancestorAnchors", anchors);
         return fields;
@@ -63,7 +63,7 @@ public final class NearestAncestorGroup extends EditableGroup implements Produce
     @Override protected List<FieldRef> ruleFieldRefs() {
         return List.of(
                 FieldRef.of("producer", FieldKind.TEXT, "String", false, false, true),
-                FieldRef.of("memberType", FieldKind.TEXT, "String", false, false, true),
+                FieldRef.of(SavedGroupRoots.MEMBER_TYPE, FieldKind.TEXT, "String", false, false, true),
                 FieldRef.of("ancestorField", FieldKind.TEXT, "String", false, false, true),
                 FieldRef.described("ancestorAnchors", FieldKind.COLLECTION,
                         FieldKind.REFERENCE, "Collection<Viewable>", true, true,

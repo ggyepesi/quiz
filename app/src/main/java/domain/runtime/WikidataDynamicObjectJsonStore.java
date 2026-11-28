@@ -165,11 +165,24 @@ public class WikidataDynamicObjectJsonStore {
             domain.datasource.graph.GraphDiscoveryState graphDiscovery,
             domain.compile.transform.SelfReferenceLedger selfReferences)
             throws IOException {
+        return saveWithFieldGraph(objects, file, schema, loadedDeclarations,
+                graphDiscovery, selfReferences, List.of());
+    }
+
+    /** Save the ordinary run and its independent authored group trees in one snapshot. */
+    public SnapshotFieldGraph saveWithFieldGraph(
+            List<WikidataDynamicObject> objects,
+            File file,
+            domain.config.GeneratedProjectModel schema,
+            List<LoadedDeclaration> loadedDeclarations,
+            domain.datasource.graph.GraphDiscoveryState graphDiscovery,
+            domain.compile.transform.SelfReferenceLedger selfReferences,
+            List<GroupRootBinding> groups) throws IOException {
         this.pendingGraphDiscovery = graphDiscovery == null
                 ? domain.datasource.graph.GraphDiscoveryState.EMPTY : graphDiscovery;
         this.pendingSelfReferences = selfReferences == null
                 ? domain.compile.transform.SelfReferenceLedger.EMPTY : selfReferences;
-        return saveWithFieldGraphInternal(objects, file, schema, loadedDeclarations);
+        return saveWithFieldGraphInternal(objects, file, schema, loadedDeclarations, groups);
     }
 
     /** …recording which declarations have been FETCHED, so a later enrich asks only for
@@ -183,20 +196,21 @@ public class WikidataDynamicObjectJsonStore {
         this.pendingGraphDiscovery =
                 domain.build.WikidataGraphDiscoveryState.compute(
                         schema, objects);
-        return saveWithFieldGraphInternal(objects, file, schema, loadedDeclarations);
+        return saveWithFieldGraphInternal(objects, file, schema, loadedDeclarations, List.of());
     }
 
     private SnapshotFieldGraph saveWithFieldGraphInternal(
             List<WikidataDynamicObject> objects,
             File file,
             domain.config.GeneratedProjectModel schema,
-            List<LoadedDeclaration> loadedDeclarations)
+            List<LoadedDeclaration> loadedDeclarations,
+            List<GroupRootBinding> groups)
             throws IOException {
         this.pendingDeclarations = loadedDeclarations == null
                 ? List.of() : List.copyOf(loadedDeclarations);
         try {
             return saveWithGroupRootBindingsInternal(
-                    objects, List.of(), file,
+                    objects, groups, file,
                     builder -> builder.declare(schema),
                     domain.compile.transform.RoleSelections.materialize(schema, objects));
         } finally {

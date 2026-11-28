@@ -14,6 +14,7 @@ import domain.runtime.WikidataDynamicObject;
 
 import domain.persistence.DatasetRegistry;
 import domain.persistence.ProjectSaveGuard;
+import domain.config.ConstructInventory;
 import domain.config.GeneratedProjectModel;
 import domain.config.GeneratedProjectModelStore;
 import domain.config.GeneratedClassModel;
@@ -25,6 +26,7 @@ import domain.transform.ui.DomainEntry;
 import domain.transform.ui.ProjectBacking;
 import domain.transform.ui.ReflectionDomain;
 import domain.runtime.WikidataDynamicObjectJsonStore.LoadedSnapshot;
+import domain.runtime.WikidataDynamicObjectJsonStore.LoadedGroupRoot;
 
 import java.io.File;
 import java.io.IOException;
@@ -232,17 +234,17 @@ public final class DomainCatalog {
         var saved = ProjectLoad.read(snap);
         var effective = project == null ? null : project.copy();
         if (effective != null) DomainSaver.addSnapshotSubclasses(effective, saved.fieldGraph());
-        // Authored group records are snapshot presentation data, not instances of a
-        // project class. Project their ordinary members with the rest of the instance
-        // pool, but retain the group records for the inspection view.
-        var projected = effective == null ? null : ProjectLoad.project(effective, storage, snap, saved,
-                saved.objects().stream().filter(value -> !DynamicViewableGroup.isGroup(value)).toList());
+        var projected = effective == null ? null : ProjectLoad.project(effective, storage, snap, saved);
         var loaded = runLog == null ? null
                 : ProjectLoad.materialize(effective, storage, projected.detached(), runLog);
-        Function<String, String> currentClass = projected == null ? Function.identity() : projected::currentClass;
+        var curation = ManualCuration.forSnapshot(snap, guard);
+        if (projected != null) {
+            curation.projectClasses(ConstructInventory.of(effective), projected.savedInventory());
+        }
         // Both views start with the same class claims. Only the inspection copy gets curation.
         var domain = materialize(snap, model, project, effective, guard,
-                new ArrayList<>(saved.objects()), saved, currentClass, ManualCuration.forSnapshot(snap, guard));
+                new ArrayList<>(saved.objects()), saved,
+                projected == null ? saved.groupRootBindings() : projected.groups(), curation);
         if (guard != null) guard.check();
         return new OpenedRun(domain, loaded);
     }
@@ -254,18 +256,23 @@ public final class DomainCatalog {
 
     /** Apply the same presentation overlay to a newly accepted run, not its raw pool. */
     public static DomainModel inspectRun(File snapshot, GeneratedProjectModel model,
-            GenerationRun run) {
+            GenerationRun run, DomainStorage storage) {
+        var curation = ManualCuration.forSnapshot(snapshot);
+        curation.projectClasses(ConstructInventory.of(model), storage.savedInventory(model.name()));
         return materialize(snapshot, null, null, model, null,
-                PoolCopy.deepCopy(run.dynamicObjects()), null, Function.identity(),
-                ManualCuration.forSnapshot(snapshot, null));
+                PoolCopy.deepCopy(run.dynamicObjects()), null, List.of(), curation);
     }
 
     /** The accepted run takes over the workbench's data but not its working configuration. */
     public static DomainModel inspectWorkingRun(ProjectBacking project, GenerationRun run) {
         var snapshot = project.snapshotFile();
+        var guard = project.saveGuard();
+        var curation = ManualCuration.forSnapshot(snapshot, guard);
+        curation.projectClasses(ConstructInventory.of(run.modelSnapshot()),
+                guard == null ? null : guard.storage().savedInventory(project.projectName()));
         var view = materialize(snapshot, project.modelFile(), project.projectModel(),
-                run.modelSnapshot(), project.saveGuard(), PoolCopy.deepCopy(run.dynamicObjects()), null,
-                Function.identity(), ManualCuration.forSnapshot(snapshot, project.saveGuard()));
+                run.modelSnapshot(), guard, PoolCopy.deepCopy(run.dynamicObjects()), null,
+                List.of(), curation);
         if (project instanceof CuratableDomain previous) view.carryWorkingChanges(previous);
         else project.unsavedModelChanges().forEach(view::recordModelChange);
         return view;
@@ -273,7 +280,7 @@ public final class DomainCatalog {
 
     private static CuratableDomain materialize(File snap, File model, GeneratedProjectModel project,
             GeneratedProjectModel effectiveProject, ProjectSaveGuard guard,
-            List<WikidataDynamicObject> pool, LoadedSnapshot loaded, Function<String, String> currentClass,
+            List<WikidataDynamicObject> pool, LoadedSnapshot loaded, List<LoadedGroupRoot> groups,
             ManualCuration curation) {
         var fieldGraph = loaded == null ? null : loaded.fieldGraph();
         var roleSelections = loaded == null ? java.util.Map.<String, List<WikidataDynamicObject>>of()
@@ -313,11 +320,11 @@ public final class DomainCatalog {
         // Carry the curation store so the workbench can offer a "Curate…" action.
         java.util.List<objectview.viewconfig.DomainGroupRoot> savedGroupRoots =
                 new java.util.ArrayList<>();
-        if (loaded != null) loaded.groupRootBindings().forEach(binding -> {
+        groups.forEach(binding -> {
             objectview.group.ViewableGroup<?> root =
                     DynamicViewableGroup.adapt(binding.root());
             if (root != null) savedGroupRoots.add(
-                    new objectview.viewconfig.DomainGroupRoot(currentClass.apply(binding.memberType()), root));
+                    new objectview.viewconfig.DomainGroupRoot(binding.memberType(), root));
         });
         // A saved TransformApp root holds only what was authored there; the model's
         // configured groups are rebuilt from this load's instances and added beside it.

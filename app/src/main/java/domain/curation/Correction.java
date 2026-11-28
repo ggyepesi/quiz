@@ -1,5 +1,11 @@
 package domain.curation;
 
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.function.UnaryOperator;
+
 /**
  * One overlaid field value for an instance, applied to the base data AFTER it's
  * loaded (so it survives regeneration). Matched by {@code qid} (the instance
@@ -72,6 +78,25 @@ public record Correction(String type, String qid, String field, Object value,
 
     public boolean isManual() {
         return MANUAL.equals(origin);
+    }
+
+    Correction renameClasses(UnaryOperator<String> current) {
+        String owner = type == null ? null : current.apply(type);
+        String target = current.apply(referenceType);
+        Object renamedValue = value;
+        if (REFERENCE_COLLECTION.equals(valueKind) && value instanceof List<?> references) {
+            renamedValue = references.stream().map(item -> {
+                if (!(item instanceof Map<?, ?> identity)
+                        || !(identity.get("type") instanceof String name)) return item;
+                String renamed = current.apply(name);
+                if (name.equals(renamed)) return item;
+                Map<Object, Object> copy = new LinkedHashMap<>(identity);
+                copy.put("type", renamed);
+                return copy;
+            }).toList();
+        }
+        return Objects.equals(owner, type) && target.equals(referenceType) && Objects.equals(renamedValue, value)
+                ? this : new Correction(owner, qid, field, renamedValue, origin, valueKind, policy, source, target);
     }
 
     /** Legacy sidecars encoded policy indirectly in origin; fresh records are explicit. */

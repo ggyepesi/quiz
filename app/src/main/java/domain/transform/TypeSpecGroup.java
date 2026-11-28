@@ -31,8 +31,8 @@ public final class TypeSpecGroup extends EditableGroup implements ProducedGroup 
     @Override protected java.util.Map<String, Object> ruleFields() {
         java.util.Map<String, Object> fields = new java.util.LinkedHashMap<>();
         fields.put("producer", "typeSpec");
-        fields.put("memberType", spec.instanceClass());
-        fields.put("typeSpecInstanceClass", spec.instanceClass());
+        fields.put(SavedGroupRoots.MEMBER_TYPE, spec.instanceClass());
+        fields.put(SavedGroupRoots.TYPE_SPEC_CLASS, spec.instanceClass());
         fields.put("typeSpecFields", spec.encodeFieldClasses());
         return fields;
     }

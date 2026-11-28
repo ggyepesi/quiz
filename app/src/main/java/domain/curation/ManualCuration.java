@@ -2,6 +2,7 @@ package domain.curation;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import domain.config.ConstructInventory;
 import domain.datasource.api.SourceBinding;
 import domain.datasource.api.SourceBindingTarget;
 import domain.datasource.api.SourceBindingSlot;
@@ -11,6 +12,8 @@ import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.function.UnaryOperator;
 
 /**
  * Manual curation persisted to a sidecar JSON beside the snapshot
@@ -30,6 +33,8 @@ public final class ManualCuration implements CorrectionSource {
     private final List<IdentityLink> identityLinks = new ArrayList<>();
     private final List<FieldSourceRecipe> sourceRecipes = new ArrayList<>();
     private final List<CuratedInstance> instances = new ArrayList<>();
+    /** Unlike a snapshot, the sidecar can be saved independently of the construct manifest. */
+    private Map<String, String> classDeclarations;
 
     public ManualCuration(File file) {
         this(file, null);
@@ -64,9 +69,11 @@ public final class ManualCuration implements CorrectionSource {
         identityLinks.clear();
         sourceRecipes.clear();
         instances.clear();
+        classDeclarations = null;
         if (file != null && file.isFile()) {
             try {
                 Doc doc = MAPPER.readValue(file, Doc.class);
+                classDeclarations = doc.classDeclarations;
                 if (doc.corrections != null) {
                     for (Entry e : doc.corrections) {
                         entries.add(new Correction(
@@ -126,6 +133,51 @@ public final class ManualCuration implements CorrectionSource {
         return this;
     }
 
+    /** Present every typed entry under its declaration's current name, without writing on load. */
+    public boolean projectClasses(ConstructInventory current, ConstructInventory snapshotInventory) {
+        Map<String, String> renames = classDeclarations == null
+                ? current.renamesSince(snapshotInventory) : current.classRenamesSince(classDeclarations);
+        classDeclarations = current.classDeclarationIds();
+        if (renames.isEmpty()) return false;
+        UnaryOperator<String> name = old -> old == null ? null : renames.getOrDefault(old, old);
+        boolean changed = project(entries, value -> value.renameClasses(name));
+        changed |= project(fieldDeclarations, d -> new FieldDeclaration(name.apply(d.type()), d.name(),
+                d.kind(), d.valueKind(), d.typeLabel(), d.reference(), d.collection(),
+                name.apply(d.targetType()), d.structural(), d.minor(), d.inline(), d.embedded(),
+                d.annotatedReference()));
+        changed |= project(merges, m -> new Merge(name.apply(m.type()), m.primary(), m.duplicate(),
+                m.fieldSource(), m.origin()));
+        changed |= project(identityLinks, link -> new IdentityLink(name.apply(link.type()), link.targetId(),
+                link.sourceKind(), link.sourceId(), link.recordUrl(), link.canonicalName(), link.origin(),
+                link.evidence()));
+        changed |= project(sourceRecipes, recipe -> {
+            SourceBindingTarget target = recipe.binding().target();
+            return new FieldSourceRecipe(new SourceBinding(new SourceBindingTarget(target.scope(),
+                    name.apply(target.className()), target.fieldPath(), target.slot(), target.classDeclarationId(),
+                    name.apply(target.contextClassName()), target.contextFieldPath(),
+                    target.contextClassDeclarationId()), recipe.recipe()));
+        });
+        changed |= project(instances, instance -> new CuratedInstance(name.apply(instance.type()), instance.id(),
+                instance.displayName(), instance.fields().stream().map(field -> new CuratedInstance.FieldValue(
+                        field.field(), field.value(), field.references().stream().map(ref ->
+                                new CuratedInstance.Reference(name.apply(ref.type()), ref.id())).toList())).toList(),
+                instance.source()));
+        return changed;
+    }
+
+    private static <T> boolean project(List<T> values, UnaryOperator<T> projection) {
+        boolean changed = false;
+        for (int i = 0; i < values.size(); i++) {
+            T previous = values.get(i);
+            T next = projection.apply(previous);
+            if (!previous.equals(next)) {
+                values.set(i, next);
+                changed = true;
+            }
+        }
+        return changed;
+    }
+
     public void save() throws IOException {
         if (saveGuard == null) {
             writeFile();
@@ -151,6 +203,7 @@ public final class ManualCuration implements CorrectionSource {
             parent.mkdirs();
         }
         Doc doc = new Doc();
+        doc.classDeclarations = classDeclarations;
         for (Correction c : entries) {
             doc.corrections.add(new Entry(c));
         }
@@ -376,6 +429,8 @@ public final class ManualCuration implements CorrectionSource {
     /** The on-disk shape — a plain POJO so JSON round-tripping doesn't depend on
      *  record-serialization support in the Jackson version. */
     static final class Doc {
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        public Map<String, String> classDeclarations;
         public List<Entry> corrections = new ArrayList<>();
         public List<FieldEntry> fieldDefinitions = new ArrayList<>();
         public List<MergeEntry> merges = new ArrayList<>();

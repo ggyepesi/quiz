@@ -370,6 +370,7 @@ public final class DomainStorage {
         File[] sidecars = directory(name).listFiles(file -> {
             String filename = file.getName();
             return file.isFile() && (isOwnedSidecar(filename)
+                    || filename.endsWith(".curation.json")
                     || filename.endsWith(".population.json")
                     || filename.endsWith(".publication.json"));
         });
