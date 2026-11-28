@@ -328,6 +328,63 @@ class UnifiedFieldAcquisitionTest {
         }
     }
 
+    /** The infobox-row recipe is acquired by Generate/Enrich and only consumed here: a group
+     *  whose rendered infobox was never read is counted and sent to Enrich, never fetched. */
+    @Test void infoboxLinkEvidenceUsesRetainedRowsAndSendsUnreadGroupsToEnrich() throws Exception {
+        var storage = DomainStorage.in(directory.toFile());
+        var project = new GeneratedProjectModel();
+        project.name("Egyptian Gods");
+        var group = project.getOrCreateClass("DeityGroup");
+        group.seedQids().addAll(List.of("Q233458", "Q265177"));
+        project.rootClass(group);
+        var deity = project.getOrCreateClass("EgyptianDeity");
+        deity.seedQids().add("Q170569");
+        var members = group.addField("members", FieldType.ENTITY, FieldCardinality.COLLECTION);
+        members.entityClassName(deity.className());
+        var binding = new SourceBinding(SourceBindingTarget.fieldValue(group.className(), members.name(),
+                SourceBindingSlot.CANDIDATE_EVIDENCE), new SourceRecipe(WikipediaDatasourceProvider.ID,
+                WikipediaDatasourceProvider.INFOBOX_ROW_LINKS, Map.of("property", "Rendered.Members")));
+        FieldSourceBindings.put(members, binding);
+        var ennead = new WikidataDynamicObject("Q233458", "Ennead");
+        ennead.type(group.className());
+        var ogdoad = new WikidataDynamicObject("Q265177", "Ogdoad");
+        ogdoad.type(group.className());
+        var atum = new WikidataDynamicObject("Q170569", "Atum");
+        atum.type(deity.className());
+        var membersRow = new domain.datasource.evidence.WikipediaFragment("Atum",
+                List.of(new domain.datasource.evidence.WikipediaArticle.ArticleLink(
+                        "Atum", "Atum", 0, 4)), List.of());
+        ennead.infoboxEvidence(domain.datasource.evidence.InfoboxParameters
+                .fromEnglishWikipediaStructured("Infobox deity group", Map.of(),
+                        Map.of("Members", membersRow), "Ennead", "1"), true, true);
+        ProjectSave.plan(new ProjectSave.Input(project,
+                new ProjectSave.Run(List.of(ennead, ogdoad, atum), List.of(), null, project),
+                null, List.of()), storage).write();
+        var opened = DomainCatalog.modelBacked(storage).getFirst().opener().open();
+        SwingUtilities.invokeAndWait(() -> {
+            try (var panel = new UnifiedWorkbenchPanel(opened)) {
+                var model = opened.capability(ProjectBacking.class).projectModel();
+                find(panel, SingleRootClassModelPanel.class, item -> true)
+                        .selectField(model.rootClass().fields().getFirst());
+                var actions = openDatasourceTab(panel);
+                selectAction(actions, WikipediaEvidenceRecipes.describe(binding));
+                var evidence = find(actions, ValidationPanel.class, item -> true);
+                var prompts = new AtomicInteger();
+                evidence.acquisitionConfirmation((title, plan) -> {
+                    prompts.incrementAndGet();
+                    assertTrue(plan.contains("Eligible members: <b>1</b>"), plan);
+                    assertTrue(plan.contains("1 member(s) have no retained infobox yet. "
+                            + "Run Enrich (declared fields)"), plan);
+                    return false;
+                });
+                assertEquals(0, prompts.get(), "opening the recipe runs nothing");
+                find(evidence, JButton.class,
+                        button -> "Find infobox link evidence…".equals(button.getText())).doClick();
+                assertEquals(1, prompts.get());
+            }
+        });
+    }
+
     @Test void openingARecipeOnlyInspectsItAndAcceptingItsEvidenceSavesTheReference()
             throws Exception {
         var storage = DomainStorage.in(directory.toFile());

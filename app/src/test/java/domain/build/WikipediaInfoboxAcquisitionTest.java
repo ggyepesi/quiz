@@ -312,6 +312,39 @@ class WikipediaInfoboxAcquisitionTest {
                 .map(domain.datasource.evidence.WikipediaArticle.ArticleLink::targetTitle).toList());
     }
 
+    @Test void retainedOnlyEvidenceReportsTransportAndApiErrorsAsRetryableFailures()
+            throws Exception {
+        var model = new GeneratedProjectModel();
+        var group = model.getOrCreateClass("DeityGroup");
+        model.rootClass(group);
+        group.addField("members", FieldType.ENTITY, FieldCardinality.COLLECTION)
+                .entityClassName(group.className());
+        var plan = domain.datasource.api.SourceExecutionPlan.compile(List.of(
+                new domain.datasource.api.SourceBinding(
+                        domain.datasource.api.SourceBindingTarget.fieldValue(group.className(), "members",
+                                domain.datasource.api.SourceBindingSlot.CANDIDATE_EVIDENCE),
+                        new domain.datasource.api.SourceRecipe("wikipedia", "infobox-row-links",
+                                java.util.Map.of("property", "Rendered.Members")))),
+                domain.datasource.Datasources.standard());
+        for (boolean transport : List.of(true, false)) {
+            var ennead = new WikidataDynamicObject("Q233458", "Ennead");
+            ennead.type(group.className());
+            ennead.enwikiTitle("Ennead");
+            var result = WikipediaInfoboxAcquisition.apply(model, List.of(ennead),
+                    GenerationLog.NOOP, new work.CancellationToken(), new SitelinkClient(), uri -> {
+                        if (transport) throw new objectview.utils.UrlOpener.HttpStatusException(503, uri.toURL());
+                        return """
+                                {"error":{"code":"maxlag","info":"Server lagged"}}
+                                """;
+                    }, plan);
+            assertFalse(result.complete());
+            assertEquals(1, result.count(WikipediaInfoboxAcquisition.OutcomeState.FAILED));
+            assertEquals("Q233458", result.outcomes().getFirst().qid());
+            assertFalse(ennead.renderedInfoboxAnswered(), "an API error isn't an examined page");
+            assertNull(ennead.get("members"), "retention does not write a value or override the field");
+        }
+    }
+
     /** A provider failure is not an empty answer. The completed articles keep their
      * values/answers, while the failed one remains eligible for a later Enrich. */
     @Test void valueExaminedEmptyAndProviderFailureStayThreeDifferentOutcomes()

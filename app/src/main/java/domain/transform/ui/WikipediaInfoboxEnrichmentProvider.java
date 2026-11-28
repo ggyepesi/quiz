@@ -54,7 +54,8 @@ final class WikipediaInfoboxEnrichmentProvider implements EnrichmentProvider {
             @Override public EnrichmentProposal execute(QueryContext context) throws Exception {
                 var entity = new WikimediaEntityLookup().byQid(request.subject().id())
                         .execute(context);
-                String title = entity == null ? "" : entity.sitelink("enwiki");
+                String title = entity == null ? ""
+                        : entity.sitelink(wikidata.WikidataLanguageDefaults.wikipediaSite());
                 if (title == null || title.isBlank()) return empty(request);
                 var infobox = new wikipedia.WikipediaInfoboxClient().byTitle(title).execute(context);
                 if (infobox == null) return empty(request);

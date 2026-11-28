@@ -12,45 +12,53 @@ import java.util.Locale;
 import java.util.Map;
 
 /** Resolves retained Wikipedia article links only to loaded, typed domain instances. */
-final class WikipediaLinkedReferenceResolver {
-    record Link(String text, String targetTitle, int start, int end) {
-        Link {
+public final class WikipediaLinkedReferenceResolver {
+    public record Link(String text, String targetTitle, int start, int end) {
+        public Link {
             text = clean(text);
             targetTitle = clean(targetTitle);
         }
     }
 
-    record Match(Viewable candidate, Link link) { }
+    public record Match(Viewable candidate, Link link) { }
 
-    record Resolution(List<Match> matches, int resolvedLinks, List<Link> unresolvedLinks) {
-        Resolution {
+    public record Ambiguity(Link link, List<Viewable> candidates) {
+        public Ambiguity { candidates = List.copyOf(candidates); }
+    }
+
+    public record Resolution(List<Match> matches, int resolvedLinks, List<Link> unresolvedLinks,
+                             List<Ambiguity> ambiguities) {
+        public Resolution {
             matches = matches == null ? List.of() : List.copyOf(matches);
             unresolvedLinks = unresolvedLinks == null
                     ? List.of() : List.copyOf(unresolvedLinks);
+            ambiguities = List.copyOf(ambiguities);
         }
     }
 
     record LinkResolution(
             Map<Link, Viewable> matches,
             int resolvedLinks,
-            List<Link> unresolvedLinks) {
+            List<Link> unresolvedLinks, List<Ambiguity> ambiguities) {
         LinkResolution {
             matches = matches == null ? Map.of() : Map.copyOf(matches);
             unresolvedLinks = unresolvedLinks == null
                     ? List.of() : List.copyOf(unresolvedLinks);
+            ambiguities = List.copyOf(ambiguities);
         }
     }
 
     private final Map<String, List<Viewable>> byArticleTitle;
-    private final Map<String, Viewable> byQid;
+    private final Map<String, List<Viewable>> byQid;
 
-    WikipediaLinkedReferenceResolver(Collection<? extends Viewable> candidates) {
-        LinkedHashMap<String, Viewable> qids = new LinkedHashMap<>();
+    public WikipediaLinkedReferenceResolver(Collection<? extends Viewable> candidates) {
+        LinkedHashMap<String, LinkedHashMap<String, Viewable>> qids = new LinkedHashMap<>();
         LinkedHashMap<String, java.util.ArrayList<Viewable>> titles = new LinkedHashMap<>();
         if (candidates != null) {
             for (Viewable candidate : candidates) {
                 if (candidate == null || !WikidataIds.isQid(candidate.getIdentifier())) continue;
-                qids.putIfAbsent(candidate.getIdentifier(), candidate);
+                qids.computeIfAbsent(candidate.getIdentifier(), ignored -> new LinkedHashMap<>())
+                        .putIfAbsent(candidate.identityTypeName(), candidate);
                 if (candidate instanceof WikidataDynamicObject wikidata) {
                     String title = domain.provenance.WikipediaCorrespondence.title(wikidata);
                     if (!title.isBlank()) {
@@ -63,7 +71,9 @@ final class WikipediaLinkedReferenceResolver {
         LinkedHashMap<String, List<Viewable>> immutable = new LinkedHashMap<>();
         titles.forEach((title, values) -> immutable.put(title, List.copyOf(values)));
         byArticleTitle = Map.copyOf(immutable);
-        byQid = Map.copyOf(qids);
+        LinkedHashMap<String, List<Viewable>> typedQids = new LinkedHashMap<>();
+        qids.forEach((qid, values) -> typedQids.put(qid, List.copyOf(values.values())));
+        byQid = Map.copyOf(typedQids);
     }
 
     List<Match> resolve(List<Link> links, WikimediaEntityLookup lookup, QueryContext context)
@@ -77,13 +87,13 @@ final class WikipediaLinkedReferenceResolver {
         return resolveDetailed(links, lookup, context, admissible).matches();
     }
 
-    Resolution resolveDetailed(
+    public Resolution resolveDetailed(
             List<Link> links, WikimediaEntityLookup lookup, QueryContext context)
             throws Exception {
         return resolveDetailed(links, lookup, context, (link, candidate) -> true);
     }
 
-    private Resolution resolveDetailed(
+    public Resolution resolveDetailed(
             List<Link> links, WikimediaEntityLookup lookup, QueryContext context,
             java.util.function.BiPredicate<Link, Viewable> admissible)
             throws Exception {
@@ -92,7 +102,7 @@ final class WikipediaLinkedReferenceResolver {
         each.matches().forEach((link, candidate) -> matches.putIfAbsent(
                 candidate.getIdentifier(), new Match(candidate, link)));
         return new Resolution(List.copyOf(matches.values()), each.resolvedLinks(),
-                each.unresolvedLinks());
+                each.unresolvedLinks(), each.ambiguities());
     }
 
     LinkResolution resolveEachDetailed(
@@ -107,19 +117,19 @@ final class WikipediaLinkedReferenceResolver {
             throws Exception {
         if (links == null || links.isEmpty() || byQid.isEmpty()) {
             return new LinkResolution(Map.of(), 0,
-                    links == null ? List.of() : links);
+                    links == null ? List.of() : links, List.of());
         }
         java.util.function.BiPredicate<Link, Viewable> accepts = admissible == null
                 ? (link, candidate) -> true : admissible;
         LinkedHashMap<Link, Viewable> matches = new LinkedHashMap<>();
-        LinkedHashMap<Link, Viewable> directMatches = new LinkedHashMap<>();
+        LinkedHashMap<Link, String> directQids = new LinkedHashMap<>();
         java.util.ArrayList<Link> unresolved = new java.util.ArrayList<>();
         for (Link link : links) {
             if (link == null || link.targetTitle().isBlank()) continue;
-            List<Viewable> direct = byArticleTitle.getOrDefault(
+            List<String> direct = byArticleTitle.getOrDefault(
                     key(link.targetTitle()), List.of()).stream()
-                    .filter(candidate -> accepts.test(link, candidate)).toList();
-            if (direct.size() == 1) directMatches.put(link, direct.getFirst());
+                    .map(Viewable::getIdentifier).distinct().toList();
+            if (direct.size() == 1) directQids.put(link, direct.getFirst());
             else unresolved.add(link);
         }
         Map<String, String> resolvedTitles = lookup == null || unresolved.isEmpty()
@@ -127,23 +137,22 @@ final class WikipediaLinkedReferenceResolver {
                         .map(Link::targetTitle).distinct().toList()).execute(context);
         int resolvedLinks = 0;
         java.util.ArrayList<Link> unresolvedLinks = new java.util.ArrayList<>();
+        java.util.ArrayList<Ambiguity> ambiguities = new java.util.ArrayList<>();
         for (Link link : links) {
             if (link == null || link.targetTitle().isBlank()) continue;
-            Viewable candidate = directMatches.get(link);
-            if (candidate == null) {
-                String resolvedQid = resolvedTitles.get(link.targetTitle());
-                candidate = resolvedQid == null ? null : byQid.get(resolvedQid);
-                if (candidate != null && !accepts.test(link, candidate)) candidate = null;
-            }
-            if (candidate != null) {
+            String qid = directQids.getOrDefault(link, resolvedTitles.get(link.targetTitle()));
+            List<Viewable> choices = qid == null ? List.of() : byQid.getOrDefault(qid, List.of())
+                    .stream().filter(candidate -> accepts.test(link, candidate)).toList();
+            if (choices.size() == 1) {
                 resolvedLinks++;
-                matches.putIfAbsent(link, candidate);
+                matches.putIfAbsent(link, choices.getFirst());
+            } else if (choices.size() > 1) {
+                ambiguities.add(new Ambiguity(link, choices));
             } else {
                 unresolvedLinks.add(link);
             }
         }
-        return new LinkResolution(matches, resolvedLinks,
-                List.copyOf(unresolvedLinks));
+        return new LinkResolution(matches, resolvedLinks, unresolvedLinks, ambiguities);
     }
 
     static List<Link> introductionLinks(
@@ -154,7 +163,7 @@ final class WikipediaLinkedReferenceResolver {
                 .toList();
     }
 
-    static List<Link> fragmentLinks(
+    public static List<Link> fragmentLinks(
             List<domain.datasource.evidence.WikipediaArticle.ArticleLink> links) {
         return links == null ? List.of() : links.stream()
                 .map(link -> new Link(link.text(), link.targetTitle(),

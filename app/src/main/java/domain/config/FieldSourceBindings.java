@@ -145,7 +145,7 @@ public final class FieldSourceBindings {
     }
 
     /** Reads and validates already-banked bindings without changing the model. */
-    static List<SourceBinding> collect(GeneratedProjectModel project) {
+    public static List<SourceBinding> collect(GeneratedProjectModel project) {
         List<SourceBinding> bindings = new ArrayList<>();
         visit(project, (owner, path, field) -> {
             for (SourceBinding binding : field.sourceBindings()) {

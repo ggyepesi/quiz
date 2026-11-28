@@ -177,6 +177,49 @@ class FindDataBatchReviewPanelTest {
         assertTrue(closed.get());
     }
 
+    @Test void oneBulkActionStagesCollectionAdditionsAcrossGroupsButNotOverwrites() {
+        var ennead = memberProposal("Q233458", "Ennead", EnrichmentProposal.ReviewAction.ADD_TO_COLLECTION,
+                "Atum", "Shu");
+        var ogdoad = memberProposal("Q265177", "Ogdoad",
+                EnrichmentProposal.ReviewAction.ADD_TO_COLLECTION, "Amun");
+        var overwrite = memberProposal("Q2984900", "Theban Triad",
+                EnrichmentProposal.ReviewAction.REPLACE, "Mut");
+        var staged = new java.util.ArrayList<List<EnrichmentDecision>>();
+        var closed = new java.util.concurrent.atomic.AtomicBoolean();
+        var review = FindDataBatchReviewPanel.reviewPanel("Review",
+                List.of(ennead, ogdoad, overwrite), List.of(), batch -> {
+                    staged.add(batch.accepted());
+                    return true;
+                }, () -> closed.set(true));
+        assertTrue(staged.isEmpty(), "opening review applies nothing");
+        var stageAll = button(review, "review.stageAllSafe");
+        assertEquals("Stage all safe results (2)", stageAll.getText());
+        stageAll.doClick();
+        assertEquals(1, staged.size());
+        assertEquals(List.of("Ennead", "Ogdoad"), staged.getFirst().stream()
+                .map(decision -> decision.subject().displayName()).toList());
+        assertEquals(List.of(2, 1), staged.getFirst().stream()
+                .map(decision -> decision.fields().size()).toList());
+        assertEquals("members: add 2 values [Wikipedia (English), members]",
+                FindDataBatchReviewPanel.detail(ennead));
+        assertTrue(closed.get());
+    }
+
+    private static EnrichmentProposal memberProposal(String id, String group,
+            EnrichmentProposal.ReviewAction action, String... names) {
+        var source = new SourceRef("Wikipedia (English)", group,
+                "https://example.test/" + id, "members", "Members", "");
+        var fields = java.util.Arrays.stream(names).map(name -> {
+            var member = new DynamicViewable(name, name);
+            member.type("EgyptianDeity");
+            return new EnrichmentProposal.FieldCandidate("member:" + name, "", "members",
+                    List.of("Existing member"), member, source, action, null, true, List.of());
+        }).toList();
+        return new EnrichmentProposal(new EnrichmentProposal.Subject("DeityGroup", id, id, group),
+                List.of(), fields, List.of());
+    }
+
+
     private static javax.swing.JButton button(java.awt.Container root, String name) {
         for (java.awt.Component child : root.getComponents()) {
             if (child instanceof javax.swing.JButton b && name.equals(b.getName())) return b;

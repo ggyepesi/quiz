@@ -33,6 +33,7 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
     public static final String FAMILY_INFOBOX_FIELD = "wikipedia-infobox-field";
     /** Links retained in one rendered infobox row, proposed as typed references. */
     public static final String INFOBOX_ROW_LINKS = "infobox-row-links";
+    public static final String APPLY_INFOBOX_LINKS_DURING_BUILD = "applyDuringBuild";
     /** Links from one explicitly selected column of a retained article table. */
     public static final String ARTICLE_TABLE_COLUMN_LINKS = "article-table-column-links";
     public static final String FAMILY_ARTICLE_TABLE_COLUMN_LINKS =
@@ -139,14 +140,19 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
         @Override public String displayName() { return "Rendered infobox row links"; }
         @Override public String summary(SourceBinding binding) {
             String key = infoboxRowLinks(binding);
-            return "Infobox row links" + (key == null ? " — incomplete" : " — " + key);
+            return "Infobox row links" + (key == null ? " — incomplete" : " — " + key)
+                    + (applyInfoboxLinksDuringBuild(binding) ? " — add during Build" : "");
         }
         @Override public BindingScope scope() { return BindingScope.FIELD_VALUE; }
         @Override public List<ParameterDescriptor> parameters() {
             return List.of(new ParameterDescriptor("property", "Rendered infobox row",
                     ParameterDescriptor.Kind.TEXT, true, "", List.of(),
-                    "The rendered infobox row whose retained article links are proposed "
-                            + "as references."));
+                    "The rendered infobox row whose retained article links are read."),
+                    new ParameterDescriptor(APPLY_INFOBOX_LINKS_DURING_BUILD,
+                            "Add exact links during Build", ParameterDescriptor.Kind.BOOLEAN,
+                            false, "false", List.of(),
+                            "Add links to uniquely resolved, already-loaded compatible "
+                                    + "instances. Keep current values; review conflicts only."));
         }
         @Override public SourceValueSchema outputSchema() {
             return SourceValueSchema.collection(
@@ -165,11 +171,15 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
                     "Wikipedia infobox evidence",
                     PreparedSourceOperation.Execution.ACQUIRE,
                     binding.target().className() + "." + binding.target().fieldPath()
-                            + " — review links retained in " + parameter,
+                            + " — " + (applyInfoboxLinksDuringBuild(binding)
+                                    ? "add exact links during Build from " : "review links retained in ")
+                            + parameter,
                     java.util.Map.of(
                             "input", "Versioned rendered infobox row on each reachable entity",
                             "operation", "Retain its linked Wikipedia article targets",
-                            "output", "Propose loaded target-class instances for review"),
+                            "output", applyInfoboxLinksDuringBuild(binding)
+                                    ? "Add loaded compatible target instances during Build; review conflicts"
+                                    : "Propose loaded target-class instances for review"),
                     new InfoboxValueSpec(parameter, false), articleCorrespondence());
         }
     }
@@ -787,6 +797,11 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
         SourceRecipe recipe = binding.recipe();
         return recipe != null && ID.equals(recipe.providerId())
                 && INFOBOX_ROW_LINKS.equals(recipe.operationId());
+    }
+
+    public static boolean applyInfoboxLinksDuringBuild(SourceBinding binding) {
+        return infoboxRowLinkOperation(binding)
+                && Boolean.parseBoolean(binding.recipe().parameter(APPLY_INFOBOX_LINKS_DURING_BUILD));
     }
 
     public static ArticleTableColumnLinkSpec articleTableColumnLinks(

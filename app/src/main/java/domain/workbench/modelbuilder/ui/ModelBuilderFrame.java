@@ -852,7 +852,7 @@ public class ModelBuilderFrame extends JFrame {
         }
         File builtSnapshot = storage.snapshotFile(saved.name());
         var action = BuildProjectWorkflow.action(
-                saved, modelFile, storage, buildGuard,
+                this, saved, modelFile, storage, buildGuard,
                 "Load " + modelFile.getName() + " and " + builtSnapshot.getName(),
                 say -> {
                     BuiltProject read = readBuiltProject(modelFile, say);

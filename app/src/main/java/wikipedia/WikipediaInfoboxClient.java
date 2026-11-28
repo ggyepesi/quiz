@@ -52,7 +52,7 @@ public final class WikipediaInfoboxClient {
                         parameters(), step -> {
                             step.request(uri.toString());
                             InfoboxParameters result =
-                                    parseResponse(JSON.readTree(fetcher.fetch(uri)));
+                                    readResponse(fetcher.fetch(uri), uri);
                             step.summary(result == null ? "No infobox"
                                     : result.parameters().size() + " source parameter(s), "
                                     + result.renderedFields().size() + " rendered row(s)");
@@ -64,6 +64,22 @@ public final class WikipediaInfoboxClient {
                         : result.parameters().size() + result.renderedFields().size();
             }
         };
+    }
+
+    /** MediaWiki can return a provider error with HTTP 200. It is not an examined page. */
+    public static InfoboxParameters readResponse(String body, URI request) throws java.io.IOException {
+        JsonNode root = JSON.readTree(body);
+        JsonNode error = root == null ? null : root.get("error");
+        if (error != null) {
+            String code = error.path("code").asText("");
+            if ("missingtitle".equals(code)) return null;
+            throw new java.io.IOException("Wikipedia " + code + " for " + request + ": "
+                    + error.path("info").asText("API error"));
+        }
+        if (root == null || !root.path("parse").isObject()) {
+            throw new java.io.IOException("Wikipedia did not return a parsed page for " + request);
+        }
+        return parseResponse(root);
     }
 
     public static InfoboxParameters parseResponse(JsonNode root) {

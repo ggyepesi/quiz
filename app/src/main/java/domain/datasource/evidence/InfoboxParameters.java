@@ -151,6 +151,14 @@ public record InfoboxParameters(String template, Map<String, String> parameters,
         return isTemplate(key.template()) ? parameters.get(key.parameter()) : null;
     }
 
+    /** The rendered row, still carrying its original links. */
+    public WikipediaFragment renderedFragment(Key key) {
+        if (key == null || !key.rendered()) return null;
+        return renderedValues.entrySet().stream()
+                .filter(entry -> entry.getKey().equalsIgnoreCase(key.parameter()))
+                .map(Map.Entry::getValue).findFirst().orElse(null);
+    }
+
     /**
      * Every value this page retained, under the key a field would use to read it: source
      * parameters as {@code Template.parameter}, rendered rows as {@code Rendered.<label>}.

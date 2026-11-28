@@ -150,8 +150,8 @@ public final class FindDataBatchReviewPanel {
                 "<html>" + CategorizedReviewPanel.html(prompt)
                 + "<br><br>Select cards (Cmd/Ctrl-click, Shift-click or Select all) and "
                 + "Stage selected applies and saves them, then refreshes the existing "
-                + "instances/group view. Stage all safe results takes only fills and "
-                + "instances produced by an exact configured structure, such as table "
+                + "instances/group view. Stage all safe results includes fills, collection "
+                + "additions, and instances produced by an exact configured structure, such as table "
                 + "rows; overwrites and other new instances are staged only when you "
                 + "select them.</html>");
         explanation.setEditable(false);
@@ -173,6 +173,7 @@ public final class FindDataBatchReviewPanel {
         selectAll.setName("review.selectAll");
         selected.setEnabled(false);
         JButton all = new JButton("Stage all safe results (" + safeDefaults.size() + ")");
+        all.setName("review.stageAllSafe");
         all.setEnabled(!safeDefaults.isEmpty());
         AtomicReference<List<EnrichmentDecision>> selectedDecisions =
                 new AtomicReference<>(List.of());
@@ -332,6 +333,14 @@ public final class FindDataBatchReviewPanel {
         }
         if (accepted != null && !accepted.fields().isEmpty()) {
             EnrichmentProposal.FieldCandidate field = accepted.fields().get(0).candidate();
+            if (accepted.fields().size() > 1 && accepted.fields().stream().allMatch(change ->
+                    change.action() == EnrichmentProposal.ReviewAction.ADD_TO_COLLECTION
+                            && change.candidate().field().equals(field.field()))) {
+                boolean sameSource = accepted.fields().stream().allMatch(change ->
+                        java.util.Objects.equals(change.candidate().source(), field.source()));
+                return field.field() + ": add " + accepted.fields().size() + " values"
+                        + (sameSource ? sourceSuffix(field.source()) : "");
+            }
             if (field.sourceUpdate()) {
                 return "Update the source for " + field.field() + " and keep "
                         + proposedValueCaption(field.proposedValue()) + sourceSuffix(field.source());

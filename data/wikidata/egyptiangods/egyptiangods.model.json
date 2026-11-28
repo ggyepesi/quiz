@@ -3102,7 +3102,8 @@
           "providerId" : "wikipedia",
           "operationId" : "infobox-row-links",
           "parameters" : {
-            "@class" : "java.util.ImmutableCollections$Map1",
+            "@class" : "java.util.ImmutableCollections$MapN",
+            "applyDuringBuild" : "true",
             "property" : "Rendered.Members"
           }
         }

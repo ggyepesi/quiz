@@ -53,7 +53,7 @@ class BuildProjectWorkflowTest {
 
     private ProcessWorkflowPlan plan(GeneratedProjectModel project) {
         var storage = DomainStorage.in(directory.toFile());
-        return BuildProjectWorkflow.action(project, storage.modelFile(project.name()), storage, null,
+        return BuildProjectWorkflow.action(null, project, storage.modelFile(project.name()), storage, null,
                 "Reload", ignored -> new BuildProjectWorkflow.Loaded<>(null, ""), ignored -> {},
                 "Inspect instances").plan();
     }

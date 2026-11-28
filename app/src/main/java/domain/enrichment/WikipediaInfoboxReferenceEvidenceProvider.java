@@ -2,7 +2,6 @@ package domain.enrichment;
 
 import domain.datasource.EntityRef;
 import domain.datasource.SourceRef;
-import domain.enrichment.EnrichmentProposal;
 import domain.datasource.evidence.EvidenceFragment;
 import domain.datasource.evidence.ExtractedClaim;
 import domain.datasource.evidence.InfoboxParameters;
@@ -20,6 +19,8 @@ import java.util.Set;
 
 /**
  * Interprets links already retained in one rendered infobox row as reference candidates.
+ * The row is acquired by Generate or Enrich (the recipe is an infobox acquisition step that
+ * fills no field); this provider only consumes it and never fetches the article itself.
  * The configured target class supplies the closed candidate universe: links which do not
  * resolve to one of those loaded instances are reported by the query summary and ignored.
  */
@@ -70,6 +71,7 @@ public final class WikipediaInfoboxReferenceEvidenceProvider
             private int linked;
             private int resolvedLinks;
             private int resolvedTargets;
+            private int ambiguous;
 
             @Override public String purpose() {
                 return "Resolve retained infobox links to loaded instances";
@@ -77,7 +79,7 @@ public final class WikipediaInfoboxReferenceEvidenceProvider
 
             @Override public String skeleton() {
                 return "Read links retained in " + key
-                        + "; admit only loaded instances of the configured target class";
+                        + "; propose only loaded instances of the configured target class";
             }
 
             @Override public String queryType() { return "Retained Wikipedia evidence"; }
@@ -106,6 +108,7 @@ public final class WikipediaInfoboxReferenceEvidenceProvider
                         .map(match -> candidate(request, row, match))
                         .toList();
                 resolvedLinks = resolution.resolvedLinks();
+                ambiguous = resolution.ambiguities().size();
                 resolvedTargets = matches.size();
                 return new EnrichmentProposal(request.subject(), List.of(), fields, List.of());
             }
@@ -119,7 +122,8 @@ public final class WikipediaInfoboxReferenceEvidenceProvider
                 return linked + " retained link(s), " + resolvedLinks
                         + " resolved to " + resolvedTargets + " loaded target(s), "
                         + proposed + " proposed, "
-                        + Math.max(0, linked - resolvedLinks) + " unresolved";
+                        + Math.max(0, linked - resolvedLinks - ambiguous) + " unresolved, "
+                        + ambiguous + " ambiguous";
             }
         };
     }
@@ -154,9 +158,7 @@ public final class WikipediaInfoboxReferenceEvidenceProvider
 
     private WikipediaFragment fragment(InfoboxParameters parameters) {
         if (parameters == null || key == null) return null;
-        return parameters.structuredValues().entrySet().stream()
-                .filter(entry -> entry.getKey().toString().equalsIgnoreCase(key.toString()))
-                .map(Map.Entry::getValue).findFirst().orElse(null);
+        return parameters.renderedFragment(key);
     }
 
     private static EntityRef subjectRef(EnrichmentRequest request) {

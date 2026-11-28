@@ -220,7 +220,8 @@ public final class WikimediaEntityLookup {
                 LinkedHashMap<String, String> resolved = new LinkedHashMap<>();
                 new batch.BatchExecutor<Map<String, String>>(
                         batch.BatchPolicy.defaults().withResume(false),
-                        batch.BatchProgress.NOOP)
+                        batch.BatchProgress.NOOP, wikidata.WikidataBatchFailureClassifier.INSTANCE,
+                        context.cancellation(), batch.BatchCheckpointStore.NONE, 1)
                         .run(units, (descriptor, result) -> resolved.putAll(result));
                 return Map.copyOf(resolved);
             }
@@ -256,8 +257,13 @@ public final class WikimediaEntityLookup {
                         "Wikipedia API", "pageprops.wikibase_item + redirects",
                         Map.of("titles", Integer.toString(titles.size())), step -> {
                             step.request(uri.toString());
-                            Map<String, String> result = parseWikipediaTitleQids(
-                                    MAPPER.readTree(fetcher.fetch(uri)), titles);
+                            JsonNode root = MAPPER.readTree(fetcher.fetch(uri));
+                            if (root != null && root.has("error")) {
+                                JsonNode error = root.path("error");
+                                throw new java.io.IOException("Wikipedia title resolution: "
+                                        + error.path("code").asText() + " — " + error.path("info").asText());
+                            }
+                            Map<String, String> result = parseWikipediaTitleQids(root, titles);
                             step.summary(result.size() + " of " + titles.size()
                                     + " title(s) resolved");
                             return result;

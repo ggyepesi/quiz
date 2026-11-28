@@ -185,13 +185,13 @@ public final class WikipediaInfoboxAcquisition {
             WikidataDynamicObject object, List<Declaration> declarations,
             Map<String, FieldOutcome> outcomes, String message) {
         for (Declaration declaration : declarations) {
-            if (!declaration.fillField()
-                    || !needsAcquisition(model, object, declaration)) continue;
-            object.recordFieldAnswer(declaration.field().name(), false);
+            if (!needsAcquisition(model, object, declaration)) continue;
+            if (declaration.fillField()) object.recordFieldAnswer(declaration.field().name(), false);
             FieldOutcome outcome = new FieldOutcome(object.qid(), object.getDisplayName(),
                     object.identityTypeName(), declaration.owner().className(),
                     declaration.field().name(), OutcomeState.FAILED, message);
-            outcomes.putIfAbsent(outcome.key(), outcome);
+            // The evidence read can fail even when another operation supplied the field.
+            outcomes.put(outcome.key(), outcome);
         }
     }
 
@@ -301,9 +301,9 @@ public final class WikipediaInfoboxAcquisition {
             }
             @Override public String request() { return renderedUrl(title); }
             @Override public Map<String, Acquired> execute() throws Exception {
-                JsonNode root = JSON.readTree(fetcher.fetch(URI.create(renderedUrl(title))));
+                URI uri = URI.create(renderedUrl(title));
                 InfoboxParameters evidence = wikipedia.WikipediaInfoboxClient
-                        .parseResponse(root);
+                        .readResponse(fetcher.fetch(uri), uri);
                 return Map.of(title, new Acquired(evidence, true, true));
             }
             @Override public List<? extends batch.WorkUnit<Map<String, Acquired>>> split() {

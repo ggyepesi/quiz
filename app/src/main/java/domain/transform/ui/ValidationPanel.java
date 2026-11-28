@@ -966,7 +966,8 @@ public final class ValidationPanel extends JPanel {
                             : infoboxRowLinks
                             ? "<html>Reads links already retained in the configured rendered "
                                     + "infobox row and proposes only already-loaded instances "
-                                    + "of the field's target class. It creates no identities.</html>"
+                                    + "of the field's target class. Generate or Enrich (declared "
+                                    + "fields) retains the row. It creates no identities.</html>"
                             : tableColumnLinks
                             ? "<html>Reads one configured section/table/column from each "
                                     + "selected member's structured article and proposes only "
@@ -2060,6 +2061,9 @@ public final class ValidationPanel extends JPanel {
                         categoryRule, referentKind, mentionCandidates, candidateMode,
                         passageInstanceSpec, passageSpec);
         int skipped = 0;
+        // Members whose rendered infobox has never been read: Enrich (declared fields)
+        // acquires and retains it, and this action then consumes it. It never fetches.
+        int awaitingInfobox = 0;
         for (Viewable member : actionInstances()) {
             if (!domain.isInstanceOf(member, selectedFieldType)) continue;
             Object current = objectview.field.FieldAccess.getPath(member, path);
@@ -2073,9 +2077,10 @@ public final class ValidationPanel extends JPanel {
             WikipediaArticle retainedArticle = member instanceof
                     domain.runtime.WikidataDynamicObject wikidata
                     ? wikidata.wikipediaArticle() : null;
-            InfoboxParameters infobox = member instanceof
-                    domain.runtime.WikidataDynamicObject wikidata
-                    ? wikidata.infoboxParameters() : null;
+            var wikidataMember = member instanceof domain.runtime.WikidataDynamicObject wikidata
+                    ? wikidata : null;
+            InfoboxParameters infobox = wikidataMember == null
+                    ? null : wikidataMember.infoboxParameters();
             boolean hasIntroductionCandidates = introduction != null
                     && introductionMentions && !mentionCandidates.isEmpty();
             boolean hasInfoboxCandidates = infoboxRowLinks && infobox != null
@@ -2084,6 +2089,12 @@ public final class ValidationPanel extends JPanel {
                             .anyMatch(entry -> entry.getKey().toString()
                                     .equalsIgnoreCase(infoboxRowKey)
                                     && !entry.getValue().links().isEmpty());
+            if (infoboxRowLinks && !hasInfoboxCandidates && !mentionCandidates.isEmpty()
+                    && wikidataMember != null && isQid(wikidataMember.qid())
+                    && !wikidataMember.renderedInfoboxAnswered()) {
+                awaitingInfobox++;
+                continue;
+            }
             boolean hasCurrentValue = current != null
                     && (!(current instanceof Collection<?> values) || !values.isEmpty());
             boolean usableEvidence = articleTableRowInstances || textPassageInstances
@@ -2120,9 +2131,12 @@ public final class ValidationPanel extends JPanel {
             }
             jobs.add(new FindDataProcess(request, route, false));
         }
+        String enrichFirst = awaitingInfobox == 0 ? "" : awaitingInfobox
+                + " member(s) have no retained infobox yet. Run Enrich (declared fields) to read "
+                + "their articles; Save keeps them with the instances.";
         if (jobs.isEmpty()) {
-            JOptionPane.showMessageDialog(this,
-                    articleTableRowInstances
+            JOptionPane.showMessageDialog(this, !enrichFirst.isEmpty() ? enrichFirst
+                    : articleTableRowInstances
                             ? "No selected group has a Wikidata identity."
                     : tableColumnLinks
                             ? "No member in this scope has a Wikidata identity, or there are "
@@ -2212,7 +2226,9 @@ public final class ValidationPanel extends JPanel {
                         : infoboxRowLinks
                         ? "no retained links in the configured row or no identity"
                         : "no usable value/category evidence or identity")
-                + ")<br><br>"
+                + ")<br>"
+                + (enrichFirst.isEmpty() ? "" : enrichFirst + "<br>")
+                + "<br>"
                 + (infoboxRowLinks || tableColumnLinks || articleTableRowInstances ? ""
                         : "Existing values are checked against article text. ")
                 + (categoryRule == null || !categoryRule.configured() ? ""

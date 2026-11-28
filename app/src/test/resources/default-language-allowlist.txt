@@ -2,7 +2,6 @@ domain/datasource/wikipedia/WikipediaDatasourceProvider.java
 domain/datasource/wikidata/WikidataDatasourceProvider.java
 domain/enrichment/WikipediaTextEvidenceProvider.java
 domain/enrichment/WikimediaImageEnrichmentProvider.java
-domain/transform/ui/WikipediaInfoboxEnrichmentProvider.java
 domain/compile/CompiledCanonical.java
 domain/compile/rule/RuleLabelConfig.java
 domain/compile/rule/RuleTreeExplainer.java

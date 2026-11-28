@@ -76,6 +76,26 @@ class WikipediaInfoboxReferenceEvidenceProviderTest {
         assertSame(osiris, proposal.fields().getFirst().proposedValue());
     }
 
+    @Test void theSameQidInTwoCompatibleCarriersDoesNotChooseTheFirst() throws Exception {
+        var first = deity("Q170569", "Atum", "");
+        var second = deity("Q170569", "Atum in a distinct role", "");
+        second.type("DeityRole");
+        var lookup = new WikimediaEntityLookup(uri -> """
+                {"query":{"pages":[{"title":"Atum","pageprops":{"wikibase_item":"Q170569"}}]}}
+                """);
+        var links = List.of(new WikipediaLinkedReferenceResolver.Link("Atum", "Atum", 0, 4));
+        for (var members : List.of(List.of(first, second), List.of(second, first))) {
+            var result = new WikipediaLinkedReferenceResolver(members)
+                    .resolveDetailed(links, lookup, new QueryContext());
+            assertEquals(List.of(), result.matches());
+            assertEquals(List.of(), result.unresolvedLinks());
+            assertEquals(1, result.ambiguities().size());
+            assertEquals(java.util.Set.of("EgyptianDeity", "DeityRole"), result.ambiguities().getFirst()
+                    .candidates().stream().map(objectview.Viewable::identityTypeName)
+                    .collect(java.util.stream.Collectors.toSet()));
+        }
+    }
+
     private static EnrichmentRequest request(Object current, InfoboxParameters infobox) {
         FieldRef schema = FieldRef.described("parents", FieldKind.COLLECTION,
                 FieldKind.REFERENCE, "List<EgyptianDeity>", true, true,

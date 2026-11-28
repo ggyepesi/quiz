@@ -159,6 +159,7 @@ class FieldSourcePanelRowsTest {
         panel.addCandidateEvidenceRecipe(
                 "Loaded target instances linked from a rendered infobox row");
         panel.infoboxEvidenceKeyField().setText("Rendered.Members");
+        panel.infoboxBuildMode().doClick();
         panel.addCandidateEvidenceRecipe(
                 "Loaded target instances linked from one article table column");
         panel.tableEvidenceSectionField().setText("Description > List of names");
@@ -171,10 +172,11 @@ class FieldSourcePanelRowsTest {
         reopened.setProjectModel(project);
         reopened.edit(members);
         assertEquals(List.of(
-                        "Infobox row links — Rendered.Members",
+                        "Infobox row links — Rendered.Members — add during Build",
                         "Table-column links — section ‘Description > List of names’, "
                                 + "column ‘Name of the deity’"),
                 reopened.candidateEvidenceRecipeDescriptions());
+        assertTrue(reopened.infoboxBuildMode().isSelected(), "the recipe restores its opt-in");
     }
 
     @Test void oneTextValueCanPersistBoundedWikipediaArticlePassages() {

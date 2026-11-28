@@ -72,6 +72,8 @@ public class FieldSourcePanel extends JPanel {
             CandidateEvidenceChoice> candidateEvidenceRecipes =
             new ConfiguredConstructList<>("Configured evidence recipes");
     private final JTextField infoboxEvidenceKeyField = new JTextField(24);
+    private final JCheckBox applyInfoboxLinksDuringBuild = new JCheckBox(
+            "Add exact links during Build; review conflicts");
     private final JTextField tableEvidenceSectionField = new JTextField(28);
     private final JTextField tableEvidenceNameField = new JTextField(24);
     private final JTextField tableEvidenceColumnField = new JTextField(24);
@@ -123,6 +125,7 @@ public class FieldSourcePanel extends JPanel {
     private FormRow passageSourceFieldRow;
     private FormRow passageBlockKindRow;
     private FormRow infoboxEvidenceKeyRow;
+    private FormRow infoboxBuildRow;
     private FormRow tableEvidenceSectionRow;
     private FormRow tableEvidenceNameRow;
     private FormRow tableEvidenceColumnRow;
@@ -797,6 +800,8 @@ public class FieldSourcePanel extends JPanel {
         return infoboxEvidenceKeyField;
     }
 
+    JCheckBox infoboxBuildMode() { return applyInfoboxLinksDuringBuild; }
+
     javax.swing.JTextField tableEvidenceSectionField() {
         return tableEvidenceSectionField;
     }
@@ -1230,6 +1235,8 @@ public class FieldSourcePanel extends JPanel {
                 : CandidateEvidenceChoice.NONE;
         infoboxEvidenceKeyField.setText(choice == CandidateEvidenceChoice.INFOBOX_ROW_LINKS
                 && binding != null ? binding.recipe().parameter("property") : "");
+        applyInfoboxLinksDuringBuild.setSelected(domain.datasource.wikipedia.WikipediaDatasourceProvider
+                .applyInfoboxLinksDuringBuild(binding));
         tableEvidenceSectionField.setText(tableRowSpec != null ? tableRowSpec.sectionPath()
                 : tableSpec == null ? "" : tableSpec.sectionPath());
         tableEvidenceNameField.setText(tableRowSpec != null ? tableRowSpec.table()
@@ -1482,7 +1489,8 @@ public class FieldSourcePanel extends JPanel {
         candidateEvidenceRecipes.allowAdding(referenceCollection || textField);
         candidateEvidenceRecipes.setToolTipText(referenceCollection || textField
                 ? "Every configured recipe is visible here. Add chooses a recipe kind; "
-                        + "selecting a row edits that recipe. Every result requires review."
+                        + "selecting a row edits that recipe. Results require review unless "
+                        + "the recipe explicitly adds exact links during Build."
                 : selected != CandidateEvidenceChoice.NONE
                         ? "A configured recipe no longer fits this field shape. Remove it "
                                 + "or restore the required field shape."
@@ -1492,6 +1500,8 @@ public class FieldSourcePanel extends JPanel {
         boolean articlePassages = selected == CandidateEvidenceChoice.ARTICLE_PASSAGES;
         applicable(infoboxEvidenceKeyRow,
                 selected == CandidateEvidenceChoice.INFOBOX_ROW_LINKS);
+        applicable(infoboxBuildRow, selected == CandidateEvidenceChoice.INFOBOX_ROW_LINKS);
+        applyInfoboxLinksDuringBuild.setEnabled(referenceCollection);
         boolean table = selected == CandidateEvidenceChoice.TABLE_COLUMN_LINKS
                 || selected == CandidateEvidenceChoice.TABLE_ROW_INSTANCES;
         boolean tableRows = selected == CandidateEvidenceChoice.TABLE_ROW_INSTANCES;
@@ -1576,7 +1586,11 @@ public class FieldSourcePanel extends JPanel {
                                         .PASSAGE_BLOCK_KIND,
                                 selectedText(passageBlockKindBox))
                 : selected == CandidateEvidenceChoice.INFOBOX_ROW_LINKS
-                ? java.util.Map.of("property", infoboxEvidenceKeyField.getText().trim())
+                ? applyInfoboxLinksDuringBuild.isSelected()
+                    ? java.util.Map.of("property", infoboxEvidenceKeyField.getText().trim(),
+                            domain.datasource.wikipedia.WikipediaDatasourceProvider
+                                    .APPLY_INFOBOX_LINKS_DURING_BUILD, "true")
+                    : java.util.Map.of("property", infoboxEvidenceKeyField.getText().trim())
                 : selected == CandidateEvidenceChoice.TABLE_COLUMN_LINKS
                 ? java.util.Map.of(
                         domain.datasource.wikipedia.WikipediaDatasourceProvider.TABLE_SECTION,
@@ -1915,6 +1929,7 @@ public class FieldSourcePanel extends JPanel {
                         + "Rendered.Parents.");
         infoboxEvidenceKeyRow = FormRow.add(form, c, y++,
                 "Infobox value key:", infoboxEvidenceKeyField);
+        infoboxBuildRow = FormRow.add(form, c, y++, "During Build:", applyInfoboxLinksDuringBuild);
         tableEvidenceSectionField.setToolTipText(
                 "Exact heading path shown by Wikipedia Discovery, separated by >.");
         tableEvidenceNameField.setToolTipText(

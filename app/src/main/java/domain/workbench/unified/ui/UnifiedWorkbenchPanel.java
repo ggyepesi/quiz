@@ -685,7 +685,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
                 return;
             }
             var snapshot = storage.snapshotFile(saved.name());
-            var action = BuildProjectWorkflow.action(saved, modelFile, storage, guard,
+            var action = BuildProjectWorkflow.action(this, saved, modelFile, storage, guard,
                     "Load " + modelFile.getName() + " and " + snapshot.getName(), say -> {
                         say.accept("Reading " + modelFile.getPath() + " and " + snapshot.getPath());
                         guard.check();

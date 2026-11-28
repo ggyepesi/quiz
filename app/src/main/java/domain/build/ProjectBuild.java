@@ -471,6 +471,12 @@ public final class ProjectBuild {
                     because.add("the population's class has no transformation producer");
                     break;
                 }
+                if (!WikipediaInfoboxBuildLinks.configured(model).isEmpty()
+                        && !infoboxBuildIsCurrent(model, storage)) {
+                    state = State.STALE;
+                    because.add("configured Wikipedia infobox links must be applied before publication");
+                    break;
+                }
                 File output = storage.publishedPopulationFile(
                         model.name(), population.declarationId());
                 MaterializedPopulationStore.Metadata metadata;
@@ -563,7 +569,16 @@ public final class ProjectBuild {
                     }
                 }
             }
-            case SAVE_PROJECT_RESULT -> state = State.CURRENT;
+            case SAVE_PROJECT_RESULT -> {
+                if (!WikipediaInfoboxBuildLinks.configured(model).isEmpty()
+                        && !infoboxBuildIsCurrent(model, storage)) {
+                    state = State.STALE;
+                    because.add("configured Wikipedia infobox links have not been applied "
+                            + "to the saved instances for this configuration and curation");
+                } else {
+                    state = State.CURRENT;
+                }
+            }
             default -> throw new IllegalStateException("Unknown operation " + operation.kind());
         }
         return new Step(operation, description, state, because);
@@ -635,7 +650,9 @@ public final class ProjectBuild {
         List<Done> done = new ArrayList<>();
         List<String> files = new ArrayList<>();
         Map<String, ProjectSave.Publication> publications = new LinkedHashMap<>();
+        var infoboxLinks = WikipediaInfoboxBuildLinks.configured(model);
         GenerationRun run = null;
+        GenerationRun resolvedInfoboxRun = null;
         // The last reused Generate: a later step that runs starts from its output.
         GenerationStepOutputStore reusedGeneration = null;
         // A misordered build is refused before any step runs: running the steps before the
@@ -669,6 +686,33 @@ public final class ProjectBuild {
             BuildOperation operation = step.operation();
             say.accept("Run: " + step.description());
             observer.started(model.name(), step);
+            if (!infoboxLinks.isEmpty()
+                    && (operation.kind() == BuildOperation.Kind.SAVE_PROJECT_RESULT
+                        || operation.kind() == BuildOperation.Kind.PUBLISH_POPULATION)) {
+                run = run != null ? run : loaded(model, storage, snapshot, reusedGeneration, say);
+                if (run != resolvedInfoboxRun) {
+                    var curation = domain.curation.ManualCuration.forSnapshot(snapshot);
+                    curation.projectClasses(domain.config.ConstructInventory.of(model),
+                            storage.savedInventory(model.name()));
+                    WikipediaInfoboxBuildLinks.Result linked;
+                    try {
+                        linked = WikipediaInfoboxBuildLinks.apply(model, infoboxLinks,
+                                run.dynamicObjects(), curation, context, say);
+                    } catch (java.io.IOException | batch.BatchExecutor.BatchFailedException failure) {
+                        context.cancellation().throwIfCancelled();
+                        linked = new WikipediaInfoboxBuildLinks.Result(State.INCOMPLETE,
+                                "Wikipedia infobox links could not be read: " + failure.getMessage());
+                    }
+                    say.accept(linked.summary());
+                    if (linked.state() != State.CURRENT) {
+                        outcome = linked.state();
+                        record(done, new Done(step, Action.STOPPED, linked.summary()),
+                                outcome, observer, model.name());
+                        continue;
+                    }
+                    resolvedInfoboxRun = run;
+                }
+            }
             switch (operation.kind()) {
                 case BUILD_DEPENDENCY -> {
                     File dependency = storage.modelFileOf(operation.targetProjectName());
@@ -951,6 +995,9 @@ public final class ProjectBuild {
         manifest.put("project", model.name());
         manifest.put("builtAt", java.time.LocalDateTime.now().withNano(0).toString());
         manifest.put("outcome", outcome.name());
+        if (outcome == State.CURRENT && !WikipediaInfoboxBuildLinks.configured(model).isEmpty()) {
+            manifest.put("infoboxLinkInputs", infoboxLinkInputs(model, storage));
+        }
         List<Map<String, Object>> steps = new ArrayList<>();
         for (Done step : done) {
             Map<String, Object> row = new LinkedHashMap<>();
@@ -968,5 +1015,28 @@ public final class ProjectBuild {
         if (file.getParentFile() != null) file.getParentFile().mkdirs();
         new ObjectMapper().enable(SerializationFeature.INDENT_OUTPUT).writeValue(file, manifest);
         return file;
+    }
+
+    private static boolean infoboxBuildIsCurrent(GeneratedProjectModel model, DomainStorage storage) {
+        if (!storage.snapshotFile(model.name()).isFile()) return false;
+        try {
+            var saved = new ObjectMapper().readTree(storage.buildManifestFile(model.name()));
+            return State.CURRENT.name().equals(saved.path("outcome").asText())
+                    && infoboxLinkInputs(model, storage).equals(saved.path("infoboxLinkInputs").asText());
+        } catch (java.io.IOException unreadable) {
+            return false;
+        }
+    }
+
+    private static String infoboxLinkInputs(GeneratedProjectModel model, DomainStorage storage)
+            throws java.io.IOException {
+        var file = domain.curation.ManualCuration.fileForSnapshot(storage.snapshotFile(model.name()));
+        var snapshot = storage.snapshotFile(model.name()).toPath();
+        var attributes = java.nio.file.Files.readAttributes(snapshot,
+                java.nio.file.attribute.BasicFileAttributes.class);
+        return DomainSave.signature(model) + ":" + attributes.size() + ":"
+                + attributes.lastModifiedTime() + ":" + (file.isFile()
+                ? domain.datasource.evidence.ContentDigest.sha256(
+                        java.nio.file.Files.readString(file.toPath())).encoded() : "");
     }
 }

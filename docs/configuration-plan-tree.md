@@ -54,7 +54,15 @@ class editors have the same problem.
 
 A field may also have several independently meaningful stored bindings. `DeityGroup.members` is
 the forcing case: primary values come from Wikidata relation routes, while Wikipedia table and
-infobox recipes propose candidate evidence. A flat form does not show at a glance what is stored,
+infobox recipes propose candidate evidence. A rendered-infobox link recipe can explicitly opt
+into **Add exact links during Build; review conflicts**. Build reads the configured row, reusing
+retained evidence, and adds only uniquely resolved, compatible links to the loaded collection
+before publication or Save. An absent row or an unloaded target adds nothing; a failed request
+makes Build incomplete. A field decision or multiple compatible targets can require review:
+unattended Build stops without replacing the last complete snapshot. Review-only remains the
+default for existing recipes.
+
+A flat form does not show at a glance what is stored,
 what is still available, what the construct needs, or what uses it.
 
 The unified workbench makes this more urgent. Every component sees one live project, so it needs
