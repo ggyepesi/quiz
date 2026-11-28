@@ -1,7 +1,11 @@
 package domain.config;
 
 import domain.datasource.api.SourceBindingSlot;
+import domain.datasource.graph.GraphDiscoveryConfiguration;
+import domain.datasource.graph.GraphTraversalDirection;
 import domain.datasource.schema.FieldType;
+import domain.curation.ManualCuration;
+import domain.datasource.wikipedia.WikipediaDatasourceProvider;
 import org.junit.jupiter.api.Test;
 import domain.runtime.RuleTreeExtractor;
 import domain.build.CompiledPipelineRun;
@@ -10,6 +14,7 @@ import domain.compile.rule.RuleTreeCompiler;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
@@ -22,13 +27,58 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** Forces the first Egyptian-deity configuration to stay bounded and source-authored. */
 class EgyptianGodsSavedModelTest {
 
+    @Test void onlyEnneadUsesItsWikipediaRowAsAuthoritativeAndAdmitsNephthys()
+            throws Exception {
+        File folder = new File("../data/wikidata/egyptiangods");
+        GeneratedProjectModel model = new GeneratedProjectModelStore().load(
+                new File(folder, "egyptiangods.model.json"));
+        var admission = model.findClass("EnneadMemberAdmission");
+        var graph = admission.graphSource();
+        var start = (PopulationSelection) model.findSelection(
+                graph.startNode().populationSelection());
+        var output = graph.nextNodes().getFirst();
+        var admit = (PopulationSelection) model.findSelection(output.admissionPopulationSelection());
+        assertEquals(List.of("Q233458"), start.instanceQids());
+        assertEquals(List.of("Q169040"), admit.instanceQids());
+        assertEquals("P361", output.property().relationId());
+        assertEquals(GraphTraversalDirection.INCOMING, output.directionFromPrevious());
+        assertEquals("EgyptianDeity", output.populationClass());
+        assertEquals(GraphDiscoveryConfiguration.PopulationOperation.ADD,
+                output.populationOperation());
+        var steps = model.buildOperations();
+        var admissionSteps = steps.stream().filter(step ->
+                admission.declarationId().equals(step.targetDeclarationId())).toList();
+        assertEquals(List.of(BuildOperation.Kind.RUN_GRAPH_CONSTRAINT,
+                BuildOperation.Kind.APPLY_GRAPH_DECISIONS),
+                admissionSteps.stream().map(BuildOperation::kind).toList());
+        int applied = steps.indexOf(admissionSteps.getLast());
+        assertTrue(steps.subList(applied + 1, steps.size()).stream()
+                .anyMatch(step -> step.kind() == BuildOperation.Kind.GENERATE_PROJECT));
+
+        var corrections = new ManualCuration(new File(folder, "egyptiangods.curation.json"))
+                .load().corrections();
+        assertTrue(corrections.stream().noneMatch(c -> "Q233458".equals(c.qid())
+                && "members".equals(c.field())), "Ennead's list must not be frozen in curation");
+        assertTrue(corrections.stream().noneMatch(c -> "Q265177".equals(c.qid())
+                && "members".equals(c.field())), "Ogdoad keeps its generated membership");
+        var members = model.findClass("DeityGroup").fields().stream()
+                .filter(field -> "members".equals(field.name())).findFirst().orElseThrow();
+        var row = FieldSourceBindings.bindings(members, SourceBindingSlot.CANDIDATE_EVIDENCE).stream()
+                .filter(WikipediaDatasourceProvider::applyInfoboxLinksDuringBuild)
+                .findFirst().orElseThrow();
+        assertEquals("Rendered.Members", WikipediaDatasourceProvider.infoboxRowLinks(row));
+        assertEquals("Q233458", WikipediaDatasourceProvider.authoritativeInfoboxOwnerQid(row));
+    }
+
     @Test void savedAssessorsReuseLoadedDeitiesInsteadOfCreatingDuplicateRows()
             throws Exception {
         GeneratedProjectModel model = new GeneratedProjectModelStore().load(
                 new File("../data/wikidata/egyptiangods/egyptiangods.model.json"));
+        File snapshot = new File("../data/wikidata/egyptiangods/egyptiangods.snapshot.json");
+        org.junit.jupiter.api.Assumptions.assumeTrue(snapshot.isFile(),
+                "Run the local Egyptian Gods Build to check this snapshot");
         var loaded = new domain.runtime.WikidataDynamicObjectJsonStore()
-                .loadAllWithFieldGraph(new File(
-                        "../data/wikidata/egyptiangods/egyptiangods.snapshot.json"));
+                .loadAllWithFieldGraph(snapshot);
         var curation = new domain.curation.ManualCuration(new File(
                 "../data/wikidata/egyptiangods/egyptiangods.curation.json")).load();
         var pool = new ArrayList<>(loaded.objects());

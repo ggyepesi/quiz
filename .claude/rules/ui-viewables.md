@@ -111,10 +111,21 @@ member sets remain siblings.
 The group outline searches and optionally orders captions only; heterogeneous group classes do
 not create a synthetic shared field configuration. The selected group's parallel member view is
 still an ordinary `SearchableView` and owns the full Search/Sort/View controls for those members.
+Membership evidence, when retained, is an ordinary read-only field of the group, not of
+the member. Its source link is shown once above the corresponding member rows. Opening
+group fields uses the saved evidence only and does not request any source data.
+For a category-populated group, **Group source** shows the configured category only
+when the group's article has retained evidence for that category. This explains the
+group's inclusion, independently of its member count or their evidence. **Member
+sources** explains what the saved source checks found, including a missing configured
+infobox row. A check that did not complete is not an empty result; an infobox check
+does not stand for a search of the whole article.
 
 The instances viewer opts into ObjectView's shared tab layout with four panel slots per
 tab by default. A group takes two slots, keeping its outline and member pane side by side
-with their divider controls. The member pane initially shows the selected root group's instances.
+with their divider controls. The member pane initially shows the root group's instances and
+then follows group selection without a separate Show instances action. Its heading names
+the displayed group and the member class when the caller has a declared class.
 Other multi-section hosts stay side by side unless they opt in.
 A reference to a loaded instance stays clickable even when its class is unchecked.
 Following it checks that class in **Classes shown**, reveals its tab, and focuses the card

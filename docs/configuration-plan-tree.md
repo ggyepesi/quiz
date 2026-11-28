@@ -62,6 +62,11 @@ makes Build incomplete. A field decision or multiple compatible targets can requ
 unattended Build stops without replacing the last complete snapshot. Review-only remains the
 default for existing recipes.
 
+**Replace from row for owner QID** optionally makes that same row authoritative for one
+owner. Build replaces only that owner's list with the row's distinct links to already-loaded
+compatible instances. A missing row, unresolvable or ambiguous link, or a competing saved
+curation decision stops Build before it saves. Other owners keep the add-only behavior.
+
 A flat form does not show at a glance what is stored,
 what is still available, what the construct needs, or what uses it.
 

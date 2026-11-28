@@ -710,6 +710,9 @@ construct per thing produced:
   collection field that holds its members; neither a class name nor the mere presence of a
   collection implies group semantics. That declaration changes presentation only—the class's
   normal configured population producer still decides which group instances exist.
+  A group with zero known members remains in the domain. A consumer that needs members, such
+  as a quiz, may filter empty groups for that operation without changing the saved domain.
+  Finding no members is not a reason to remove the group or invent a member.
 - **Ask in prose.** Decisions come as a recommendation plus the trade-off, not a multiple-choice
   menu.
 - **Confirm cancellation.** A user-facing Cancel action on running work defaults to keeping the

@@ -110,4 +110,10 @@ public final class SourceIdentities {
         String qid = wikidata.WikidataIds.statementSubject(statementId);
         return qid == null ? "" : "https://www.wikidata.org/wiki/" + qid;
     }
+
+    /** An individual statement on the entity's Wikidata page. */
+    public static String wikidataStatementPermalink(String statementId) {
+        String page = wikidataStatementUrl(statementId);
+        return page.isEmpty() ? "" : page + "#" + statementId;
+    }
 }

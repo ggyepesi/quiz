@@ -90,20 +90,6 @@ public class GeneratedViewableSourceGenerator {
         sb.append("public class ").append(className)
           .append(" extends domain.provenance.GeneratedEntity {\n\n");
 
-        // Aliases are an explicit class-source offering, not a universal property of
-        // generated objects. Declaring the field here makes reflection, view config and
-        // the generated schema agree with the binding. Legacy models still answer true
-        // until their implicit source bindings are materialized.
-        boolean aliases = domain.config.ClassSourceBindings
-                .aliasesEnabled(model);
-        boolean aliasesDeclared = fields.stream().filter(java.util.Objects::nonNull)
-                .anyMatch(field -> "alternateNames".equals(field.name()));
-        if (aliases && !aliasesDeclared) {
-            sb.append("    @objectview.annotations.Minor\n")
-              .append("    public java.util.List<String> alternateNames")
-              .append(" = new java.util.ArrayList<>();\n\n");
-        }
-
         for (domain.config.ConfiguredInstanceFields.Field configured
                 : instanceFields) {
             boolean conflicts = fields.stream().filter(java.util.Objects::nonNull)
@@ -119,6 +105,7 @@ public class GeneratedViewableSourceGenerator {
               .append("    @objectview.annotations.Role(objectview.field.FieldRole.")
               .append(domain.config.ConfiguredInstanceFields
                       .toFieldRef(configured).role().name()).append(")\n");
+            if (configured.minor()) sb.append("    @objectview.annotations.Minor\n");
             if (configured.valueSchema().kind()
                     == domain.datasource.api.SourceValueKind.ENTITY_REFERENCE) {
                 sb.append("    @objectview.annotations.Reference\n");

@@ -41,7 +41,7 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
     public static final String IDENTIFIER = "identifier";
     /** The label, in a language preference — what an instance displays as its name. */
     public static final String LABEL = "label";
-    /** "Also known as": the values that surface today as an undeclared alternateNames. */
+    /** The configured "Also known as" names. */
     public static final String ALIASES = "aliases";
     /** The short gloss under a label. */
     public static final String DESCRIPTION = "description";
@@ -58,6 +58,7 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
     public static final String ROUTES_PARAMETER = "routes";
     /** The article a Wikipedia operation needs to say anything about this entity. */
     public static final String SITELINK = "sitelink";
+    public static final String ALIASES_FIELD = "alternateNames";
     public static final String SOURCE_FIELD = "wikidataSource";
     public static final String STATEMENTS_FIELD = "wikidataStatements";
     public static final String ROUTE_MATCHES_FIELD = "wikidataRelationRouteMatches";
@@ -78,6 +79,23 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
                     String qid = o.qid();
                     return qid.isBlank() ? List.of()
                             : List.of(new domain.provenance.WikidataSource(qid));
+                }
+            };
+
+    private static final DatasourceInstanceField ALTERNATE_NAMES =
+            new DatasourceInstanceField() {
+                @Override public String name() { return ALIASES_FIELD; }
+                @Override public String label() { return "Also known as"; }
+                @Override public SourceValueSchema valueSchema() {
+                    return SourceValueSchema.collection(SourceValueKind.LANGUAGE_TEXT);
+                }
+                @Override public objectview.field.FieldRole role() {
+                    return objectview.field.FieldRole.NONE;
+                }
+                @Override public boolean minor() { return true; }
+                @Override public Object value(Object source) {
+                    return source instanceof domain.runtime.WikidataDynamicObject o
+                            ? o.aliases() : List.of();
                 }
             };
 
@@ -248,6 +266,10 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
             domain.datasource.api.SourceBinding binding) {
         if (binding == null || !ID.equals(binding.recipe().providerId())) {
             return List.of();
+        }
+        if (binding.target().slot() == domain.datasource.api.SourceBindingSlot.CLASS_ALIASES
+                && ALIASES.equals(binding.recipe().operationId())) {
+            return List.of(ALTERNATE_NAMES);
         }
         if (binding.target().scope() == BindingScope.FIELD_VALUE
                 && RELATION_ROUTES.equals(binding.recipe().operationId())) {

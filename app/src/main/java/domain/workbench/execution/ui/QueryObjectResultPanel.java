@@ -1,5 +1,6 @@
 package domain.workbench.execution.ui;
 
+import domain.transform.app.ConfiguredGroups;
 import wikidata.ui.WikidataLinks;
 
 import objectview.demo.MultiView;
@@ -57,7 +58,7 @@ public class QueryObjectResultPanel
     private Runnable displayedObjectsListener = () -> { };
     private java.util.function.Function<Viewable, JComponent> cardDecorator =
             ignored -> null;
-    private Map<String, objectview.group.ViewableGroup<?>> configuredGroups = Map.of();
+    private Map<String, ConfiguredGroups.Binding> configuredGroups = Map.of();
     /** The domain whose class schemas type the shown sections; when set, each section's
      *  fields are enumerated from its class schema, never from an instance or the Java
      *  carrier class (WikidataDynamicObject). */
@@ -153,16 +154,16 @@ public class QueryObjectResultPanel
 
     /** The explicit group-class presentations for the result currently being shown. */
     public void configuredGroups(
-            Collection<domain.transform.app.ConfiguredGroups.Binding> bindings) {
-        Map<String, objectview.group.ViewableGroup<?>> roots = new LinkedHashMap<>();
+            Collection<ConfiguredGroups.Binding> bindings) {
+        Map<String, ConfiguredGroups.Binding> byClass = new LinkedHashMap<>();
         if (bindings != null) {
-            for (domain.transform.app.ConfiguredGroups.Binding binding : bindings) {
+            for (ConfiguredGroups.Binding binding : bindings) {
                 if (binding != null && binding.root() != null) {
-                    roots.put(binding.groupClass(), binding.root());
+                    byClass.put(binding.groupClass(), binding);
                 }
             }
         }
-        configuredGroups = Collections.unmodifiableMap(roots);
+        configuredGroups = Collections.unmodifiableMap(byClass);
     }
 
     /**
@@ -389,17 +390,14 @@ public class QueryObjectResultPanel
             List<Viewable> values = entry.getValue();
             if (values.isEmpty()) continue;
             GroupedSection peer = peerSections.get(entry.getKey());
-            objectview.group.ViewableGroup<?> group = configuredGroups.get(entry.getKey());
+            ConfiguredGroups.Binding group = configuredGroups.get(entry.getKey());
             if (peer != null) {
                 multi.addDedicatedTab(entry.getKey(), sectionTitle(entry.getKey(), values.size()),
                         () -> groupedBrowser(peer, multi.context()), capped(values));
             } else if (group != null) {
                 multi.addWideSection(entry.getKey(), sectionTitle(entry.getKey(), values.size()),
-                        () -> {
-                            GroupView view = new GroupView(group, multi.context());
-                            view.showSelectedGroup();
-                            return view;
-                        }, capped(values));
+                        () -> new GroupView(group.root(), multi.context(), group.memberClass()),
+                        capped(values));
             } else if (schemaDomain != null) {
                 String type = entry.getKey();
                 multi.addSection(type, sectionTitle(type, values.size()),

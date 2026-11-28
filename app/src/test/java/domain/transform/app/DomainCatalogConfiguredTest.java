@@ -3,6 +3,7 @@ package domain.transform.app;
 import dataset.DomainStorage;
 import domain.DomainModel;
 import domain.build.GraphDiscoveryResultStore;
+import domain.config.ClassSourceBindings;
 import domain.config.FieldCardinality;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedProjectModel;
@@ -16,15 +17,22 @@ import domain.runtime.WikidataDynamicObject;
 import domain.runtime.WikidataDynamicObjectJsonStore;
 import domain.runtime.SnapshotDomain;
 import domain.workbench.execution.ui.ProjectInstancesPresentation;
+import objectview.field.FieldPath;
 import objectview.field.FieldRole;
 import objectview.field.FieldSet;
 import objectview.field.LinkedTextSequence;
+import objectview.render.Card;
+import objectview.render.RenderContext;
+import objectview.render.TextBlock;
+import objectview.render.TextRow;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import domain.persistence.DatasetRegistry;
 
+import java.awt.Component;
+import java.awt.Container;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -40,6 +48,71 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class DomainCatalogConfiguredTest {
 
     @TempDir Path temporary;
+
+    @Test void openingASavedDomainRendersStoredAliasesWithoutAcquisition() throws Exception {
+        var snapshot = temporary.resolve("deities.snapshot.json").toFile();
+        var modelFile = temporary.resolve("deities.model.json").toFile();
+        var project = new GeneratedProjectModel();
+        project.name("Deities");
+        var deity = new GeneratedClassModel("EgyptianDeity");
+        project.rootClass(deity);
+        ClassSourceBindings.aliases(deity, true);
+        var optedOut = new GeneratedClassModel("NoAlternateNames");
+        optedOut.baseClassName(deity.className());
+        project.addClass(optedOut);
+        ClassSourceBindings.synchronize(optedOut);
+        ClassSourceBindings.aliases(optedOut, false);
+        var ferryman = new WikidataDynamicObject("Q133855986", "Celestial Ferryman");
+        ferryman.type(deity.className());
+        var aliases = List.of("Hraf-haf", "Ma-haf");
+        ferryman.aliases(aliases);
+        var other = new WikidataDynamicObject("Q123", "Other deity");
+        other.type(optedOut.className());
+        other.aliases(List.of("Unexposed name"));
+        new WikidataDynamicObjectJsonStore().saveWithFieldGraph(List.of(ferryman, other), snapshot, project);
+        new GeneratedProjectModelStore().save(project, modelFile);
+        String saved = Files.readString(snapshot.toPath());
+
+        var opened = DomainCatalog.open(snapshot, modelFile, DomainStorage.in(temporary.toFile()));
+        var loaded = instance(opened, ferryman.qid());
+        var schema = opened.fieldSchema(deity.className());
+        var field = FieldSet.of(loaded, schema).field("alternateNames");
+        assertEquals("Also known as", field.label());
+        assertTrue(field.minor());
+        Object value = FieldSet.of(loaded, schema).read(field.name());
+        assertEquals(aliases, value);
+        assertFalse(loaded.dynamicFieldValues().containsKey(field.name()),
+                "the display field is a projection, not a second stored copy");
+        var hidden = instance(opened, other.qid());
+        assertFalse(FieldSet.of(hidden, opened.fieldSchema(optedOut.className())).has(field.name()),
+                "a base binding must not undo the subclass's explicit opt-out");
+        assertEquals(saved, Files.readString(snapshot.toPath()));
+
+        var context = new RenderContext();
+        context.setSchemas(opened::fieldSchema);
+        context.setCollectionExpanded(value, true);
+        javax.swing.SwingUtilities.invokeAndWait(() -> {
+            var card = new Card(loaded, null, context, false, true);
+            for (String alias : aliases) {
+                assertTrue(paintsAlias(card, FieldPath.of(field.name()), alias),
+                        "the ObjectView card must render " + alias);
+            }
+        });
+    }
+
+    private static boolean paintsAlias(Component component, FieldPath path, String alias) {
+        if (component instanceof TextRow row) {
+            return row.represents(path) && row.matchesRenderedText(List.of(alias), false);
+        }
+        if (component instanceof TextBlock block) {
+            return block.hasMatchingRow(path, List.of(alias));
+        }
+        if (!(component instanceof Container container)) return false;
+        for (var child : container.getComponents()) {
+            if (paintsAlias(child, path, alias)) return true;
+        }
+        return false;
+    }
 
     @Test void reopeningCurationUsesTheSavedModelsClassHierarchyNotTheOldSnapshot()
             throws Exception {

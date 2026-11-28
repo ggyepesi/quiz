@@ -78,7 +78,7 @@ public final class DomainCatalog {
         return savedProjects(storage, true);
     }
 
-    /** The same project catalog, with the saved run available to an execution workbench. */
+    /** Every saved project an execution workbench can build, with its saved run when present. */
     public static List<DomainEntry> runBacked() {
         return runBacked(DomainStorage.inDefaultLocation());
     }
@@ -92,7 +92,7 @@ public final class DomainCatalog {
                     return type == SavedRun.class ? type.cast(run) : super.capability(type);
                 }
             };
-        });
+        }, DomainCatalog::openModelOnly);
     }
 
     public record SavedRun(ProjectLoad.Loaded loaded) implements DomainCapability { }
@@ -103,17 +103,17 @@ public final class DomainCatalog {
     }
 
     private static List<DomainEntry> savedProjects(DomainStorage storage, boolean modelBackedOnly) {
-        return savedProjects(storage, modelBackedOnly, DomainCatalog::open);
+        return savedProjects(storage, modelBackedOnly, DomainCatalog::open, null);
     }
 
     private static List<DomainEntry> savedProjects(DomainStorage storage, boolean modelBackedOnly,
-            ProjectOpener opener) {
+            ProjectOpener opener, ProjectOpener modelOnlyOpener) {
         List<DomainEntry> out = new ArrayList<>(
                 registered(DatasetRegistry.load(storage.registryFile()), false, modelBackedOnly, storage, opener));
         java.util.Set<String> registeredNames = out.stream().map(DomainEntry::name)
                 .collect(java.util.stream.Collectors.toSet());
         out.addAll(unregisteredProjects(storage, registeredNames,
-                name -> DomainSaver.destination(storage, name), opener));
+                name -> DomainSaver.destination(storage, name), opener, modelOnlyOpener));
         return out;
     }
 
@@ -212,6 +212,30 @@ public final class DomainCatalog {
      * working domain. Curation never owns the graph later saved or enriched by the run. */
     public record OpenedRun(DomainModel domain, ProjectLoad.Loaded loaded) { }
 
+    private record SavedModel(GeneratedProjectModel project, ProjectSaveGuard guard) { }
+
+    private static SavedModel readSavedModel(File snapshot, File model, DomainStorage storage)
+            throws IOException {
+        String key = model.getName().replaceFirst("\\.model\\.json$", "");
+        var guard = ProjectSaveGuard.capture(storage, key, model, snapshot,
+                CuratableDomain.snapshotBeside(model), ManualCuration.fileForSnapshot(snapshot));
+        return new SavedModel(new GeneratedProjectModelStore().load(model), guard);
+    }
+
+    /** Open configuration without fabricating an empty saved run or replaying curation onto it. */
+    private static DomainModel openModelOnly(File snapshot, File model, DomainStorage storage)
+            throws Exception {
+        var saved = readSavedModel(snapshot, model, storage);
+        var curation = ManualCuration.forSnapshot(snapshot, saved.guard());
+        curation.projectClasses(ConstructInventory.of(saved.project()),
+                storage.savedInventory(saved.project().name()));
+        var base = ProductCompiler.compile(saved.project(), List.of());
+        var domain = new CuratableDomain(base, curation, List.of(), List.of(),
+                model, saved.project(), saved.guard());
+        saved.guard().check();
+        return domain;
+    }
+
     public static OpenedRun openRun(File snapshot, File model, DomainStorage storage,
             java.util.function.Consumer<String> log) throws Exception {
         Objects.requireNonNull(log);
@@ -223,10 +247,9 @@ public final class DomainCatalog {
         ProjectSaveGuard guard = null;
         GeneratedProjectModel project = null;
         if (model != null && model.isFile()) {
-            String key = model.getName().replaceFirst("\\.model\\.json$", "");
-            guard = ProjectSaveGuard.capture(storage, key, model, snap,
-                    CuratableDomain.snapshotBeside(model), ManualCuration.fileForSnapshot(snap));
-            project = new GeneratedProjectModelStore().load(model);
+            var savedModel = readSavedModel(snap, model, storage);
+            guard = savedModel.guard();
+            project = savedModel.project();
         }
         if (runLog != null && project == null) {
             throw new IOException("No saved model at " + model);
@@ -351,7 +374,7 @@ public final class DomainCatalog {
     }
 
     /**
-     * The saved projects the registry does not list.
+     * Saved projects not already listed with a usable snapshot above.
      *
      * <p>A project is model-backed because its files say so, not because a registry row
      * was written. {@link dataset.DomainStorage#modelBackedNames()} already answers that
@@ -361,18 +384,19 @@ public final class DomainCatalog {
      * a detached snapshot — and a working set opened that way has no owning project, so
      * saving it wrote another detached export instead of the project's own files.
      *
-     * <p>A project whose own instances were discarded is still listed, opened on the
-     * latest same-named transform export, so an explicit Save can consolidate it back
-     * into the project it belongs to.
+     * <p>A same-named transform export remains usable as a fallback. Execution
+     * workbenches also list configuration-only projects so their first Build can
+     * be planned without an instance snapshot.
      */
     static List<DomainEntry> unregisteredProjects(
             dataset.DomainStorage storage, java.util.Set<String> already,
             java.util.function.Function<String, File> exportFor) {
-        return unregisteredProjects(storage, already, exportFor, DomainCatalog::open);
+        return unregisteredProjects(storage, already, exportFor, DomainCatalog::open, null);
     }
 
     private static List<DomainEntry> unregisteredProjects(DomainStorage storage,
-            Set<String> already, Function<String, File> exportFor, ProjectOpener opener) {
+            Set<String> already, Function<String, File> exportFor, ProjectOpener opener,
+            ProjectOpener modelOnlyOpener) {
         List<DomainEntry> out = new ArrayList<>();
         for (String name : storage.modelBackedNames()) {
             if (already.contains(name)) continue;
@@ -380,7 +404,16 @@ public final class DomainCatalog {
             if (model == null || !model.isFile()) continue;
             File own = storage.snapshotFile(name);
             File snapshot = own.isFile() ? own : exportFor.apply(name);
-            if (!snapshot.isFile()) continue;
+            if (!snapshot.isFile()) {
+                if (modelOnlyOpener != null) {
+                    File destination = CuratableDomain.snapshotBeside(model);
+                    out.add(new DomainEntry(name, "configuration only",
+                            "Load " + model.getPath() + ". No saved instances at "
+                                    + destination.getPath() + "; use Build project to generate them.",
+                            () -> modelOnlyOpener.open(destination, model, storage)));
+                }
+                continue;
+            }
             out.add(new DomainEntry(name, "generated",
                     "Load domain \"" + name + "\", its instances and saved model from "
                             + snapshot.getPath() + " and " + model.getPath() + ".",

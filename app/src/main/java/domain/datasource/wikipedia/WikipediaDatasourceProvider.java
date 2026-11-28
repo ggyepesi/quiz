@@ -34,6 +34,7 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
     /** Links retained in one rendered infobox row, proposed as typed references. */
     public static final String INFOBOX_ROW_LINKS = "infobox-row-links";
     public static final String APPLY_INFOBOX_LINKS_DURING_BUILD = "applyDuringBuild";
+    public static final String AUTHORITATIVE_INFOBOX_OWNER_QID = "authoritativeOwnerQid";
     /** Links from one explicitly selected column of a retained article table. */
     public static final String ARTICLE_TABLE_COLUMN_LINKS = "article-table-column-links";
     public static final String FAMILY_ARTICLE_TABLE_COLUMN_LINKS =
@@ -140,8 +141,11 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
         @Override public String displayName() { return "Rendered infobox row links"; }
         @Override public String summary(SourceBinding binding) {
             String key = infoboxRowLinks(binding);
+            String owner = authoritativeInfoboxOwnerQid(binding);
             return "Infobox row links" + (key == null ? " — incomplete" : " — " + key)
-                    + (applyInfoboxLinksDuringBuild(binding) ? " — add during Build" : "");
+                    + (!applyInfoboxLinksDuringBuild(binding) ? ""
+                            : owner.isEmpty() ? " — add during Build"
+                            : " — replace for " + owner + " during Build; add for other owners");
         }
         @Override public BindingScope scope() { return BindingScope.FIELD_VALUE; }
         @Override public List<ParameterDescriptor> parameters() {
@@ -152,7 +156,12 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
                             "Add exact links during Build", ParameterDescriptor.Kind.BOOLEAN,
                             false, "false", List.of(),
                             "Add links to uniquely resolved, already-loaded compatible "
-                                    + "instances. Keep current values; review conflicts only."));
+                                    + "instances. Keep current values unless an owner is named below."),
+                    new ParameterDescriptor(AUTHORITATIVE_INFOBOX_OWNER_QID,
+                            "Replace from row for owner QID", ParameterDescriptor.Kind.TEXT,
+                            false, "", List.of(),
+                            "For this owner only, the row's resolved links replace the list. "
+                                    + "Stop Build if the row cannot be resolved completely."));
         }
         @Override public SourceValueSchema outputSchema() {
             return SourceValueSchema.collection(
@@ -171,14 +180,12 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
                     "Wikipedia infobox evidence",
                     PreparedSourceOperation.Execution.ACQUIRE,
                     binding.target().className() + "." + binding.target().fieldPath()
-                            + " — " + (applyInfoboxLinksDuringBuild(binding)
-                                    ? "add exact links during Build from " : "review links retained in ")
-                            + parameter,
+                            + " — " + summary(binding),
                     java.util.Map.of(
                             "input", "Versioned rendered infobox row on each reachable entity",
                             "operation", "Retain its linked Wikipedia article targets",
                             "output", applyInfoboxLinksDuringBuild(binding)
-                                    ? "Add loaded compatible target instances during Build; review conflicts"
+                                    ? summary(binding)
                                     : "Propose loaded target-class instances for review"),
                     new InfoboxValueSpec(parameter, false), articleCorrespondence());
         }
@@ -802,6 +809,11 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
     public static boolean applyInfoboxLinksDuringBuild(SourceBinding binding) {
         return infoboxRowLinkOperation(binding)
                 && Boolean.parseBoolean(binding.recipe().parameter(APPLY_INFOBOX_LINKS_DURING_BUILD));
+    }
+
+    public static String authoritativeInfoboxOwnerQid(SourceBinding binding) {
+        return infoboxRowLinkOperation(binding)
+                ? binding.recipe().parameter(AUTHORITATIVE_INFOBOX_OWNER_QID).trim() : "";
     }
 
     public static ArticleTableColumnLinkSpec articleTableColumnLinks(

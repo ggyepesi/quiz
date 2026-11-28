@@ -1,7 +1,10 @@
 package domain.transform.app;
 
+import domain.datasource.evidence.CategoryMembership;
+import domain.datasource.evidence.SourceDocument;
 import domain.datasource.schema.FieldType;
 import objectview.field.FieldSet;
+import objectview.field.LinkedTextSequence;
 import objectview.render.Card;
 import objectview.render.LinkRow;
 import objectview.render.ReferenceRow;
@@ -163,6 +166,37 @@ class ConfiguredGroupsTest {
 
         assertEquals("Groups of Egyptian deities", binding.root().getDisplayName());
         assertEquals(1, binding.root().getChildren().size());
+    }
+
+    @Test void aGroupSourceRequiresSavedEvidenceForTheConfiguredPopulationCategory() {
+        Fixture fixture = fixture();
+        fixture.model().findClass("DeityGroup").populationSource(
+                new domain.datasource.api.SourceRecipe("wikipedia", "category-members",
+                        java.util.Map.of("category", "Category:Groups of Egyptian deities", "limit", "100")));
+        var owner = fixture.group();
+        owner.put("members", List.of());
+        var document = new SourceDocument("Wikipedia (English)", "Test group", "Test group",
+                "https://en.wikipedia.org/wiki/Test_group", "123", null, "2026-11-28T12:00:00Z");
+        owner.categoryMemberships(List.of(new CategoryMembership("Egyptian deities", document)));
+        assertTrue(!FieldSet.of(onlyGroup(fixture)).has("@group-source"),
+                "another category is not evidence for this population");
+
+        owner.categoryMemberships(List.of(new CategoryMembership(
+                "Groups of Egyptian deities", document)));
+        var emptyGroup = onlyGroup(fixture);
+        var fields = FieldSet.of(emptyGroup);
+        var source = (LinkedTextSequence) fields.read("@group-source");
+        assertEquals("Included as a group from Wikipedia category: Groups of Egyptian deities", source.text());
+        assertEquals(List.of("https://en.wikipedia.org/wiki/Category%3AGroups_of_Egyptian_deities"),
+                source.urls());
+        assertTrue(emptyGroup.getMembers().isEmpty());
+        assertTrue(!fields.has("@membership-evidence"));
+    }
+
+    private static objectview.group.ViewableGroup<?> onlyGroup(Fixture fixture) {
+        return ConfiguredGroups.materialize(
+                fixture.model(), List.of(fixture.group(), fixture.member())).getFirst()
+                .root().getChildren().iterator().next();
     }
 
     @Test void rootBindingsAssociateConfiguredGroupsWithTheirMemberClass() {

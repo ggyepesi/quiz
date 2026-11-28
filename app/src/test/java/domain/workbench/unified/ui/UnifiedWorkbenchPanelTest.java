@@ -33,6 +33,7 @@ import domain.datasource.graph.GraphDiscoveryState;
 import domain.datasource.graph.GraphDiscoveryConfiguration;
 import domain.datasource.graph.GraphRelation;
 import domain.datasource.graph.GraphTraversalDirection;
+import domain.persistence.DatasetRegistry;
 import domain.runtime.SnapshotDomain;
 import domain.runtime.WikidataDynamicObject;
 import domain.transform.FilterOperator;
@@ -53,6 +54,8 @@ import wikidata.api.WikidataApiClient;
 import wikidata.query.core.WikidataAccess;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import work.QueryContext;
 import work.WorkflowRecorder;
 
@@ -246,6 +249,53 @@ class UnifiedWorkbenchPanelTest {
         } finally {
             SwingUtilities.invokeAndWait(workbench::close);
         }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = { false, true })
+    void aSavedConfigurationCanBeOpenedAndPlannedWithoutAnInstanceSnapshot(boolean registered)
+            throws Exception {
+        var storage = DomainStorage.in(root.toFile());
+        var model = new GeneratedProjectModel();
+        model.name("Egyptian Gods");
+        model.rootClass().className("EgyptianDeity");
+        model.rootClass().seedQids().add("Q47534");
+        model.buildOperations(List.of(new BuildOperation(BuildOperation.Kind.GENERATE_PROJECT, ""),
+                new BuildOperation(BuildOperation.Kind.SAVE_PROJECT_RESULT, "")));
+        var modelFile = storage.modelFile(model.name());
+        var snapshot = storage.snapshotFile(model.name());
+        new GeneratedProjectModelStore().save(model, modelFile);
+        if (registered) {
+            var registry = new DatasetRegistry();
+            var row = new DatasetRegistry.Dataset();
+            row.name(model.name());
+            row.key(DomainStorage.key(model.name()));
+            row.modelPath(modelFile.getAbsolutePath());
+            row.snapshotPath(snapshot.getAbsolutePath());
+            registry.upsert(row);
+            registry.save(storage.registryFile());
+        }
+
+        var entries = DomainCatalog.runBacked(storage);
+        assertEquals(1, entries.size());
+        assertEquals(model.name(), entries.getFirst().name());
+        assertTrue(entries.getFirst().loadDescription().contains("No saved instances"));
+        var domain = entries.getFirst().opener().open();
+        assertTrue(domain.instances().isEmpty());
+        assertEquals(model.name(), domain.capability(ProjectBacking.class).projectName());
+        assertNull(domain.capability(DomainCatalog.SavedRun.class));
+        assertTrue(DomainCatalog.modelBacked(storage).isEmpty(),
+                "snapshot consumers still require instances");
+        SwingUtilities.invokeAndWait(() -> {
+            try (var workbench = new UnifiedWorkbenchPanel(domain)) {
+                selectAction(workbench, "Build project");
+                var plan = find(workbench, JButton.class, button -> "Plan build".equals(button.getText()));
+                assertTrue(plan.isEnabled());
+                plan.doClick(0);
+                assertTrue(hasButton(workbench, "Execute"), "the first Build can be planned");
+            }
+        });
+        assertFalse(snapshot.exists(), "opening and planning must not build or save anything");
     }
 
     private static GeneratedProjectModel positionGraphProject() {

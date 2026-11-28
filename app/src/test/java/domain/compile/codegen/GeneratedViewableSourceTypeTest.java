@@ -194,6 +194,10 @@ class GeneratedViewableSourceTypeTest {
                     .getDeclaredField("alternateNames");
             assertEquals(java.util.List.of("Magyarország"),
                     aliases.get(mapped));
+            var aliasesField = objectview.field.FieldSet.of((objectview.Viewable) mapped)
+                    .field("alternateNames");
+            assertEquals("Also known as", aliasesField.label());
+            assertTrue(aliasesField.minor());
         }
 
         GeneratedClassModel statementClass = new GeneratedClassModel("Fact");

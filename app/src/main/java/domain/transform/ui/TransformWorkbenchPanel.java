@@ -1499,13 +1499,13 @@ public final class TransformWorkbenchPanel extends JPanel implements AutoCloseab
         GroupMembersView grouped = new GroupMembersView(root, group -> {
             JPanel members = new JPanel(new BorderLayout(4, 4));
             members.setBorder(BorderFactory.createTitledBorder(
-                    group.getDisplayName() + " · " + group.getMembers().size()));
+                    group.getDisplayName() + " — " + memberType + " · " + group.getMembers().size()));
             members.add(flatView(new ArrayList<>(group.getMembers()), memberType),
                     BorderLayout.CENTER);
             return members;
-        }, JSplitPane.VERTICAL_SPLIT, true, 0.7, false);
+        }, JSplitPane.VERTICAL_SPLIT, true, 0.7, true);
         grouped.groups().setStatusText(
-                "Select a candidate equivalence class, then Show instances");
+                "Select a candidate equivalence class to see its instances");
         grouped.selectGroup(root, true);
         return grouped;
     }
@@ -1710,7 +1710,7 @@ public final class TransformWorkbenchPanel extends JPanel implements AutoCloseab
             }
             updateScopeStatus();
             return titledInstancePanel(instanceTitle(group), shown, memberType);
-        }, JSplitPane.VERTICAL_SPLIT, true, 0.7, false);
+        }, JSplitPane.VERTICAL_SPLIT, true, 0.7, true);
         GroupTreeView groups = grouped.groups();
         activeShow = group -> {
             grouped.showGroup(group);
@@ -1721,8 +1721,6 @@ public final class TransformWorkbenchPanel extends JPanel implements AutoCloseab
         ruleDetails.setEnabled(false);
         JButton[] createSubclass = { null };
         grouped.setSelectionHandler(group -> {
-            boolean schemaChanged = controller.selectGroup(group);
-            if (schemaChanged && viewStepsPanel != null) viewStepsPanel.refreshSchema();
             selectedGroup = group instanceof domain.transform.EditableGroup editable
                     ? editable : null;
             groups.setStatusText(selectedGroupStatus(group));
@@ -2101,7 +2099,7 @@ public final class TransformWorkbenchPanel extends JPanel implements AutoCloseab
             String scope, List<Viewable> members, String type) {
         JPanel panel = new JPanel(new BorderLayout(4, 4));
         panel.setBorder(BorderFactory.createTitledBorder(
-                scope + " · " + members.size()));
+                scope + " — " + type + " · " + members.size()));
         if (instanceScopeHeader != null) {
             panel.add(instanceScopeHeader, BorderLayout.NORTH);
         }
@@ -2115,7 +2113,8 @@ public final class TransformWorkbenchPanel extends JPanel implements AutoCloseab
             String type,
             objectview.render.RenderContext renderContext) {
         JPanel panel = new JPanel(new BorderLayout(4, 4));
-        panel.setBorder(BorderFactory.createTitledBorder(scope + " · " + members.size()));
+        panel.setBorder(BorderFactory.createTitledBorder(
+                scope + " — " + type + " · " + members.size()));
         panel.add(flatView(members, type, renderContext, ignored -> { }),
                 BorderLayout.CENTER);
         return panel;

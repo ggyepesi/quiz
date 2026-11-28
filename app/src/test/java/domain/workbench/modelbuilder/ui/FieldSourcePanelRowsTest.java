@@ -104,6 +104,17 @@ class FieldSourcePanelRowsTest {
                 reopened.candidateEvidenceRecipeDescriptions());
         assertEquals("Rendered.Parents",
                 reopened.infoboxEvidenceKeyField().getText());
+        reopened.selectConfigurationDetail(domain.config.FieldConfigurationProjection.EVIDENCE);
+        reopened.infoboxBuildMode().setSelected(true);
+        reopened.authoritativeInfoboxOwner().setText("Q42");
+        assertTrue(visibleRowLabels(reopened).contains("Replace from row for owner QID:"));
+        button(reopened, "Apply field source").doClick();
+        panel.edit(parents);
+        assertTrue(panel.infoboxBuildMode().isSelected());
+        assertEquals("Q42", panel.authoritativeInfoboxOwner().getText());
+        assertEquals(List.of("Infobox row links — Rendered.Parents"
+                        + " — replace for Q42 during Build; add for other owners"),
+                panel.candidateEvidenceRecipeDescriptions());
     }
 
     @Test void aReferenceCollectionCanPersistArticleTableColumnLinkEvidence() {

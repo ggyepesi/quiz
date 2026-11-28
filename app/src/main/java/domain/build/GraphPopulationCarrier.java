@@ -10,8 +10,9 @@ import domain.config.TransformationClassSource;
  * <p>A graph may add a transformation-produced subclass such as
  * {@code PositionWithHolders}. That output has no population query of its own: its input
  * {@code Position} is what generation can acquire, and the later graph application adds
- * the output membership. Keeping this resolution here gives generation and application
- * one answer instead of teaching each graph consumer about transformations and bases.
+ * the output membership. A class with its own source is already a carrier: using its
+ * base for acquisition would give accepted instances the base's type and fields.
+ * Keeping this resolution here gives generation and application one answer.
  */
 public final class GraphPopulationCarrier {
     private GraphPopulationCarrier() { }
@@ -23,6 +24,7 @@ public final class GraphPopulationCarrier {
         if (output == null) return null;
         GeneratedClassModel producer = transformationInput(model, output);
         if (producer != null) return producer;
+        if (!output.isImported() && output.populationSource() != null) return output;
         GeneratedClassModel base = output.hasBase()
                 ? model.findClass(output.baseClassName()) : null;
         return base == null ? output : base;

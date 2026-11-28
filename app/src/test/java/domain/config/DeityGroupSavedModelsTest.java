@@ -64,7 +64,9 @@ class DeityGroupSavedModelsTest {
                 admissionSteps.stream().map(BuildOperation::kind).toList());
         int apply = build.indexOf(admissionSteps.getLast());
         assertEquals(admissionSteps.getFirst(), build.get(apply - 1));
-        assertEquals(BuildOperation.Kind.GENERATE_PROJECT, build.get(apply + 1).kind());
+        assertTrue(build.subList(apply + 1, build.size()).stream()
+                .anyMatch(step -> step.kind() == BuildOperation.Kind.GENERATE_PROJECT),
+                "a later Generate acquires the accepted members");
         assertTrue(project.findClass("EgyptianDeity").instanceMapping().requireSitelink());
     }
 

@@ -36,9 +36,10 @@ stored configuration: DeityGroup.members
         stored configuration: Row details: rowDetails
         stored configuration: Source instance: groups
         stored configuration: Resolved links: deities
-    stored configuration: Wikipedia — Infobox row links — Rendered.Members — add during Build
+    stored configuration: Wikipedia — Infobox row links — Rendered.Members — replace for Q233458 during Build; add for other owners
       stored configuration: Rendered infobox row: Rendered.Members
       stored configuration: Add exact links during Build: true
+      stored configuration: Replace from row for owner QID: Q233458
     available slot: + Add evidence recipe
   reference: Uses
     reference: entity field target: DeityGroupMember
@@ -55,7 +56,7 @@ stored configuration: DeityGroup.members
 Datasources
   Configured field evidence
     Table rows — section ‘Description > List of names, provenances and tasks (Wilkinson et al)’, display column ‘Name of the deity’
-    Infobox row links — Rendered.Members — add during Build
+    Infobox row links — Rendered.Members — replace for Q233458 during Build; add for other owners
 
 == Field source with Advanced settings folded ==
 Produced by

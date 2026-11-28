@@ -25,6 +25,31 @@
     "name" : "DeityGroupDiscovery",
     "kind" : "GRAPH",
     "artifact" : "deitygroupdiscovery.graph.snapshot.json"
+  }, {
+    "declarationId" : "decl:12473d35-6a42-4484-a897-7da464ee66f4",
+    "name" : "OgdoadMemberAdmission",
+    "kind" : "GRAPH",
+    "artifact" : "ogdoadmemberadmission.graph.snapshot.json"
+  }, {
+    "declarationId" : "decl:abf921f9-e8f4-480d-a314-a5f280e9e070",
+    "name" : "EnneadMemberAdmission",
+    "kind" : "GRAPH",
+    "artifact" : "enneadmemberadmission.graph.snapshot.json"
+  }, {
+    "declarationId" : "decl:79754573-8193-4e1b-be22-a6c287b8d1eb",
+    "name" : "Ogdoad only",
+    "kind" : "POPULATION",
+    "artifact" : "egyptiangods.model.json"
+  }, {
+    "declarationId" : "decl:54f3ea58-0f36-43eb-b9b6-8fc6c5fe3aa9",
+    "name" : "Ennead only",
+    "kind" : "POPULATION",
+    "artifact" : "egyptiangods.model.json"
+  }, {
+    "declarationId" : "decl:f0110951-6a12-4fb8-9437-bc4ce179f699",
+    "name" : "Nephthys",
+    "kind" : "POPULATION",
+    "artifact" : "egyptiangods.model.json"
   } ],
-  "snapshotSignature" : "model-v2:19b9a7892dce8656832d39c686b46f551592edfd9fbf200e377865d4e72a182e"
+  "snapshotSignature" : "model-v2:47b6861299222acaa61a828c658dcc89219f5cc8af98cbdbfd417151fd694c98"
 }

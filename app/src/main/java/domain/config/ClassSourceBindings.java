@@ -174,10 +174,19 @@ public final class ClassSourceBindings {
      * an explicit opt-out rather than another legacy default.
      */
     public static boolean aliasesEnabled(GeneratedClassModel clazz) {
-        if (clazz == null || clazz.classKind() != ClassKind.SOURCE) return false;
-        if (binding(clazz, SourceBindingSlot.CLASS_ALIASES) != null) return true;
+        return effectiveAliasBinding(clazz) != null;
+    }
+
+    /** A class's own retained aliases, including the legacy unstored default. */
+    static SourceBinding effectiveAliasBinding(GeneratedClassModel clazz) {
+        if (clazz == null || clazz.classKind() != ClassKind.SOURCE) return null;
+        SourceBinding stored = binding(clazz, SourceBindingSlot.CLASS_ALIASES);
+        if (stored != null) return stored;
         return binding(clazz, SourceBindingSlot.CLASS_IDENTITY) == null
-                && binding(clazz, SourceBindingSlot.CLASS_LABEL) == null;
+                && binding(clazz, SourceBindingSlot.CLASS_LABEL) == null
+                ? classBinding(clazz, SourceBindingSlot.CLASS_ALIASES,
+                        WikidataDatasourceProvider.ALIASES)
+                : null;
     }
 
     public static SourceBinding articleCorrespondence(GeneratedClassModel clazz) {

@@ -41,7 +41,8 @@ public final class WikipediaLinkedReferenceResolver {
             int resolvedLinks,
             List<Link> unresolvedLinks, List<Ambiguity> ambiguities) {
         LinkResolution {
-            matches = matches == null ? Map.of() : Map.copyOf(matches);
+            matches = matches == null ? Map.of()
+                    : java.util.Collections.unmodifiableMap(new LinkedHashMap<>(matches));
             unresolvedLinks = unresolvedLinks == null
                     ? List.of() : List.copyOf(unresolvedLinks);
             ambiguities = List.copyOf(ambiguities);
@@ -98,6 +99,15 @@ public final class WikipediaLinkedReferenceResolver {
             java.util.function.BiPredicate<Link, Viewable> admissible)
             throws Exception {
         LinkResolution each = resolveEachDetailed(links, lookup, context, admissible);
+        return summarize(each);
+    }
+
+    /** Inspect retained links against retained article correspondences; never fetch redirects. */
+    public Resolution resolveRetained(List<Link> links) {
+        return summarize(resolveKnownLinks(links, Map.of(), (link, candidate) -> true));
+    }
+
+    private static Resolution summarize(LinkResolution each) {
         LinkedHashMap<String, Match> matches = new LinkedHashMap<>();
         each.matches().forEach((link, candidate) -> matches.putIfAbsent(
                 candidate.getIdentifier(), new Match(candidate, link)));
@@ -115,6 +125,25 @@ public final class WikipediaLinkedReferenceResolver {
             List<Link> links, WikimediaEntityLookup lookup, QueryContext context,
             java.util.function.BiPredicate<Link, Viewable> admissible)
             throws Exception {
+        if (links == null || links.isEmpty() || byQid.isEmpty() || lookup == null) {
+            return resolveKnownLinks(links, Map.of(), admissible);
+        }
+        List<String> unresolved = links.stream().filter(java.util.Objects::nonNull)
+                .filter(link -> !link.targetTitle().isBlank() && directQid(link) == null)
+                .map(Link::targetTitle).distinct().toList();
+        Map<String, String> resolved = unresolved.isEmpty() ? Map.of()
+                : lookup.qidsByWikipediaTitles(unresolved).execute(context);
+        return resolveKnownLinks(links, resolved, admissible);
+    }
+
+    private String directQid(Link link) {
+        List<String> direct = byArticleTitle.getOrDefault(key(link.targetTitle()), List.of())
+                .stream().map(Viewable::getIdentifier).distinct().toList();
+        return direct.size() == 1 ? direct.getFirst() : null;
+    }
+
+    private LinkResolution resolveKnownLinks(List<Link> links, Map<String, String> resolvedTitles,
+            java.util.function.BiPredicate<Link, Viewable> admissible) {
         if (links == null || links.isEmpty() || byQid.isEmpty()) {
             return new LinkResolution(Map.of(), 0,
                     links == null ? List.of() : links, List.of());
@@ -122,25 +151,13 @@ public final class WikipediaLinkedReferenceResolver {
         java.util.function.BiPredicate<Link, Viewable> accepts = admissible == null
                 ? (link, candidate) -> true : admissible;
         LinkedHashMap<Link, Viewable> matches = new LinkedHashMap<>();
-        LinkedHashMap<Link, String> directQids = new LinkedHashMap<>();
-        java.util.ArrayList<Link> unresolved = new java.util.ArrayList<>();
-        for (Link link : links) {
-            if (link == null || link.targetTitle().isBlank()) continue;
-            List<String> direct = byArticleTitle.getOrDefault(
-                    key(link.targetTitle()), List.of()).stream()
-                    .map(Viewable::getIdentifier).distinct().toList();
-            if (direct.size() == 1) directQids.put(link, direct.getFirst());
-            else unresolved.add(link);
-        }
-        Map<String, String> resolvedTitles = lookup == null || unresolved.isEmpty()
-                ? Map.of() : lookup.qidsByWikipediaTitles(unresolved.stream()
-                        .map(Link::targetTitle).distinct().toList()).execute(context);
         int resolvedLinks = 0;
         java.util.ArrayList<Link> unresolvedLinks = new java.util.ArrayList<>();
         java.util.ArrayList<Ambiguity> ambiguities = new java.util.ArrayList<>();
         for (Link link : links) {
             if (link == null || link.targetTitle().isBlank()) continue;
-            String qid = directQids.getOrDefault(link, resolvedTitles.get(link.targetTitle()));
+            String qid = directQid(link);
+            if (qid == null) qid = resolvedTitles.get(link.targetTitle());
             List<Viewable> choices = qid == null ? List.of() : byQid.getOrDefault(qid, List.of())
                     .stream().filter(candidate -> accepts.test(link, candidate)).toList();
             if (choices.size() == 1) {

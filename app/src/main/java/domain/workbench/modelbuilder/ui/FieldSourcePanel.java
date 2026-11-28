@@ -74,6 +74,7 @@ public class FieldSourcePanel extends JPanel {
     private final JTextField infoboxEvidenceKeyField = new JTextField(24);
     private final JCheckBox applyInfoboxLinksDuringBuild = new JCheckBox(
             "Add exact links during Build; review conflicts");
+    private final JTextField authoritativeInfoboxOwner = new JTextField(12);
     private final JTextField tableEvidenceSectionField = new JTextField(28);
     private final JTextField tableEvidenceNameField = new JTextField(24);
     private final JTextField tableEvidenceColumnField = new JTextField(24);
@@ -126,6 +127,7 @@ public class FieldSourcePanel extends JPanel {
     private FormRow passageBlockKindRow;
     private FormRow infoboxEvidenceKeyRow;
     private FormRow infoboxBuildRow;
+    private FormRow authoritativeInfoboxOwnerRow;
     private FormRow tableEvidenceSectionRow;
     private FormRow tableEvidenceNameRow;
     private FormRow tableEvidenceColumnRow;
@@ -801,6 +803,7 @@ public class FieldSourcePanel extends JPanel {
     }
 
     JCheckBox infoboxBuildMode() { return applyInfoboxLinksDuringBuild; }
+    JTextField authoritativeInfoboxOwner() { return authoritativeInfoboxOwner; }
 
     javax.swing.JTextField tableEvidenceSectionField() {
         return tableEvidenceSectionField;
@@ -1237,6 +1240,8 @@ public class FieldSourcePanel extends JPanel {
                 && binding != null ? binding.recipe().parameter("property") : "");
         applyInfoboxLinksDuringBuild.setSelected(domain.datasource.wikipedia.WikipediaDatasourceProvider
                 .applyInfoboxLinksDuringBuild(binding));
+        authoritativeInfoboxOwner.setText(domain.datasource.wikipedia.WikipediaDatasourceProvider
+                .authoritativeInfoboxOwnerQid(binding));
         tableEvidenceSectionField.setText(tableRowSpec != null ? tableRowSpec.sectionPath()
                 : tableSpec == null ? "" : tableSpec.sectionPath());
         tableEvidenceNameField.setText(tableRowSpec != null ? tableRowSpec.table()
@@ -1501,6 +1506,7 @@ public class FieldSourcePanel extends JPanel {
         applicable(infoboxEvidenceKeyRow,
                 selected == CandidateEvidenceChoice.INFOBOX_ROW_LINKS);
         applicable(infoboxBuildRow, selected == CandidateEvidenceChoice.INFOBOX_ROW_LINKS);
+        applicable(authoritativeInfoboxOwnerRow, selected == CandidateEvidenceChoice.INFOBOX_ROW_LINKS);
         applyInfoboxLinksDuringBuild.setEnabled(referenceCollection);
         boolean table = selected == CandidateEvidenceChoice.TABLE_COLUMN_LINKS
                 || selected == CandidateEvidenceChoice.TABLE_ROW_INSTANCES;
@@ -1586,11 +1592,7 @@ public class FieldSourcePanel extends JPanel {
                                         .PASSAGE_BLOCK_KIND,
                                 selectedText(passageBlockKindBox))
                 : selected == CandidateEvidenceChoice.INFOBOX_ROW_LINKS
-                ? applyInfoboxLinksDuringBuild.isSelected()
-                    ? java.util.Map.of("property", infoboxEvidenceKeyField.getText().trim(),
-                            domain.datasource.wikipedia.WikipediaDatasourceProvider
-                                    .APPLY_INFOBOX_LINKS_DURING_BUILD, "true")
-                    : java.util.Map.of("property", infoboxEvidenceKeyField.getText().trim())
+                ? infoboxLinkParameters()
                 : selected == CandidateEvidenceChoice.TABLE_COLUMN_LINKS
                 ? java.util.Map.of(
                         domain.datasource.wikipedia.WikipediaDatasourceProvider.TABLE_SECTION,
@@ -1622,6 +1624,20 @@ public class FieldSourcePanel extends JPanel {
                         domain.datasource.wikipedia.WikipediaDatasourceProvider.ID,
                         operation,
                         parameters));
+    }
+
+    private java.util.Map<String, String> infoboxLinkParameters() {
+        var parameters = new java.util.LinkedHashMap<String, String>();
+        parameters.put("property", infoboxEvidenceKeyField.getText().trim());
+        if (applyInfoboxLinksDuringBuild.isSelected()) {
+            parameters.put(domain.datasource.wikipedia.WikipediaDatasourceProvider
+                    .APPLY_INFOBOX_LINKS_DURING_BUILD, "true");
+        }
+        if (!authoritativeInfoboxOwner.getText().isBlank()) {
+            parameters.put(domain.datasource.wikipedia.WikipediaDatasourceProvider
+                    .AUTHORITATIVE_INFOBOX_OWNER_QID, authoritativeInfoboxOwner.getText().trim());
+        }
+        return parameters;
     }
 
     private static String candidateEvidenceOperation(CandidateEvidenceChoice selected) {
@@ -1930,6 +1946,10 @@ public class FieldSourcePanel extends JPanel {
         infoboxEvidenceKeyRow = FormRow.add(form, c, y++,
                 "Infobox value key:", infoboxEvidenceKeyField);
         infoboxBuildRow = FormRow.add(form, c, y++, "During Build:", applyInfoboxLinksDuringBuild);
+        authoritativeInfoboxOwner.setToolTipText("Optional owner QID to replace the full list "
+                + "with this row's links during Build. Other owners still keep existing links.");
+        authoritativeInfoboxOwnerRow = FormRow.add(form, c, y++,
+                "Replace from row for owner QID:", authoritativeInfoboxOwner);
         tableEvidenceSectionField.setToolTipText(
                 "Exact heading path shown by Wikipedia Discovery, separated by >.");
         tableEvidenceNameField.setToolTipText(

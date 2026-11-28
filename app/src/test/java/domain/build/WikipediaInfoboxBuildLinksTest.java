@@ -96,9 +96,35 @@ class WikipediaInfoboxBuildLinksTest {
         assertEquals(List.of("Q169040", "Q29409"), savedMembers(fixture));
     }
 
+    @Test void onlyTheNamedOwnersListIsReplacedFromTheCurrentRow() throws Exception {
+        var fixture = fixture(false, true, false);
+        var report = ProjectBuild.run(fixture.model(), fixture.storage(), new QueryContext(), null);
+        assertEquals(ProjectBuild.State.CURRENT, report.outcome());
+        assertEquals(List.of("Q170569", "Q169040"), savedMembers(fixture));
+        assertEquals(List.of("Q29409", "Q170569", "Q169040"),
+                members(fixture, "Q265177").stream().map(Viewable::getIdentifier).toList(),
+                "the other owner still keeps its existing links and adds from the row");
+    }
+
+    @Test void anIncompleteAuthoritativeRowDoesNotReplaceTheSavedSnapshot() throws Exception {
+        var fixture = fixture(false, true, true);
+        var path = fixture.storage().snapshotFile(fixture.model().name()).toPath();
+        String before = Files.readString(path);
+        var report = ProjectBuild.run(fixture.model(), fixture.storage(), new QueryContext(), null);
+        assertEquals(ProjectBuild.State.INCOMPLETE, report.outcome());
+        String detail = report.steps().getLast().detail();
+        assertTrue(detail.contains("Ennead") && detail.contains("Mars"), detail);
+        assertEquals(before, Files.readString(path));
+    }
+
     private record Fixture(GeneratedProjectModel model, DomainStorage storage) { }
 
     private Fixture fixture(boolean ambiguous) throws Exception {
+        return fixture(ambiguous, false, true);
+    }
+
+    private Fixture fixture(boolean ambiguous, boolean authoritative, boolean unresolved)
+            throws Exception {
         var storage = DomainStorage.in(root.toFile());
         var model = new GeneratedProjectModel();
         model.name("Egyptian Gods test");
@@ -112,11 +138,16 @@ class WikipediaInfoboxBuildLinksTest {
         model.getOrCreateClass("Planet");
         var field = group.addField("members", FieldType.ENTITY, FieldCardinality.COLLECTION);
         field.entityClassName(member.className());
+        var parameters = new java.util.LinkedHashMap<String, String>();
+        parameters.put("property", "Rendered.Members");
+        parameters.put(WikipediaDatasourceProvider.APPLY_INFOBOX_LINKS_DURING_BUILD, "true");
+        if (authoritative) {
+            parameters.put(WikipediaDatasourceProvider.AUTHORITATIVE_INFOBOX_OWNER_QID, "Q233458");
+        }
         FieldSourceBindings.put(field, new SourceBinding(SourceBindingTarget.fieldValue(
                 group.className(), field.name(), SourceBindingSlot.CANDIDATE_EVIDENCE),
                 new SourceRecipe(WikipediaDatasourceProvider.ID, WikipediaDatasourceProvider.INFOBOX_ROW_LINKS,
-                        Map.of("property", "Rendered.Members",
-                                WikipediaDatasourceProvider.APPLY_INFOBOX_LINKS_DURING_BUILD, "true"))));
+                        parameters)));
         var generate = new BuildOperation(BuildOperation.Kind.GENERATE_PROJECT, "");
         model.buildOperations(List.of(generate, new BuildOperation(BuildOperation.Kind.SAVE_PROJECT_RESULT, "")));
         var ennead = entity("Q233458", "Ennead", "DeityGroup");
@@ -125,13 +156,20 @@ class WikipediaInfoboxBuildLinksTest {
         var atum = entity("Q170569", "Atum", "EgyptianDeity");
         var mars = entity("Q111", "Mars", "Planet");
         ennead.put("members", List.of(nephthys, mut));
-        ennead.infoboxEvidence(InfoboxParameters.fromEnglishWikipediaStructured("", Map.of(),
-                Map.of("Members", new WikipediaFragment("Atum, Nephthys, Mars", List.of(
-                        new WikipediaArticle.ArticleLink("Atum", "Atum", 0, 4),
-                        new WikipediaArticle.ArticleLink("Nephthys", "Nephthys", 6, 14),
-                        new WikipediaArticle.ArticleLink("Mars", "Mars", 16, 20)),
-                        List.of())), "Ennead", "42"), true, true);
+        var links = new ArrayList<>(List.of(
+                new WikipediaArticle.ArticleLink("Atum", "Atum", 0, 4),
+                new WikipediaArticle.ArticleLink("Nephthys", "Nephthys", 6, 14)));
+        if (unresolved) links.add(new WikipediaArticle.ArticleLink("Mars", "Mars", 16, 20));
+        var row = new WikipediaFragment(unresolved ? "Atum, Nephthys, Mars" : "Atum, Nephthys",
+                links, List.of());
+        retainRow(ennead, row);
         var pool = new ArrayList<>(List.of(ennead, nephthys, mut, atum, mars));
+        if (authoritative) {
+            var other = entity("Q265177", "Ogdoad", "DeityGroup");
+            other.put("members", List.of(mut));
+            retainRow(other, row);
+            pool.add(other);
+        }
         if (ambiguous) pool.add(entity("Q170569", "Atum", "DeityRole"));
         ProjectSave.plan(new ProjectSave.Input(model,
                 new ProjectSave.Run(pool, List.of(), null, model.copy()), null, List.of()), storage).write();
@@ -140,13 +178,22 @@ class WikipediaInfoboxBuildLinksTest {
         return new Fixture(model, storage);
     }
 
+    private static void retainRow(WikidataDynamicObject owner, WikipediaFragment row) {
+        owner.infoboxEvidence(InfoboxParameters.fromEnglishWikipediaStructured("", Map.of(),
+                Map.of("Members", row), owner.getDisplayName(), "42"), true, true);
+    }
+
     private static List<String> savedMembers(Fixture fixture) throws Exception {
         return members(fixture).stream().map(Viewable::getIdentifier).toList();
     }
 
     private static List<Viewable> members(Fixture fixture) throws Exception {
+        return members(fixture, "Q233458");
+    }
+
+    private static List<Viewable> members(Fixture fixture, String qid) throws Exception {
         var saved = ProjectLoad.read(fixture.storage().snapshotFile(fixture.model().name()));
-        var group = saved.memberRoots().stream().filter(v -> v.qid().equals("Q233458"))
+        var group = saved.memberRoots().stream().filter(v -> v.qid().equals(qid))
                 .findFirst().orElseThrow();
         return ((Collection<?>) group.get("members")).stream().map(Viewable.class::cast).toList();
     }

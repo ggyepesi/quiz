@@ -15,7 +15,7 @@
   combo
   label: and:
   button: Add filter group  (disabled)
-  box: Members of All State · 1
+  box: Members of All State — State · 1
     button: Edit field…  (disabled)
     button: Analyze relations…  (disabled)
     label: ▼ Search / sort / view
@@ -40,7 +40,6 @@
   button: Add manual group
   button: Create subclass from group
   button: Remove
-  button: Show instances
 
 == TRANSFORM field pane - State.name ==
   label: Editing:
@@ -71,7 +70,7 @@
     button: All 1
     button: Missing —  (disabled)
     button: Present —  (disabled)
-  box: Members of All State · 1
+  box: Members of All State — State · 1
     button: Load field…  (disabled)
     button: Identities…  (disabled)
     label: ▼ Search / sort / view
@@ -90,7 +89,6 @@
   button: Show group fields
   button: Show group rule  (disabled)
   button: Show type spec
-  button: Show instances
   box: Actions and results
   button: ⇱ To window
 

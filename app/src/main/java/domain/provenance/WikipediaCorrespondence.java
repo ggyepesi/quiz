@@ -3,6 +3,8 @@ package domain.provenance;
 import domain.datasource.evidence.SourceDocument;
 import domain.runtime.WikidataDynamicObject;
 
+import java.net.URI;
+
 /**
  * The one answer to which English Wikipedia article corresponds to a loaded entity.
  *
@@ -14,6 +16,15 @@ import domain.runtime.WikidataDynamicObject;
  */
 public final class WikipediaCorrespondence {
     private WikipediaCorrespondence() { }
+
+    /** A retained Wikipedia revision, not a link to the current article. */
+    public static String revisionUrl(SourceDocument document) {
+        if (document == null || !document.revision().matches("[1-9][0-9]*")) return "";
+        URI article = URI.create(document.url());
+        String host = article.getHost();
+        if (host == null || !host.endsWith(".wikipedia.org")) return "";
+        return "https://" + host + "/wiki/Special:PermanentLink/" + document.revision();
+    }
 
     public static String title(WikidataDynamicObject value) {
         if (value == null) return "";

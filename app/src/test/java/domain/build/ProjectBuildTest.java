@@ -11,6 +11,7 @@ import domain.build.GraphResults;
 import domain.build.ProjectSave;
 import domain.config.BuildOperation;
 import domain.config.ClassKind;
+import domain.config.EntityBound;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedProjectModel;
 import domain.config.GraphClassSource;
@@ -246,6 +247,22 @@ class ProjectBuildTest {
         assertEquals(ProjectBuild.State.STALE, generate.state());
         assertEquals(List.of("it now acquires 2 accepted graph identities, "
                         + "its output acquired 0"), generate.because());
+    }
+
+    @Test void anAdditiveGraphAcquiresMembersUsingTheOutputClassOwnSource()
+            throws Exception {
+        DomainStorage storage = DomainStorage.in(root.toFile());
+        GeneratedProjectModel model = additiveProject(false);
+        GeneratedClassModel output = model.findClass("Position");
+        output.baseClassName(model.getOrCreateClass("GroupMember").className());
+        output.membership(EntityBound.relation("P31", List.of("Q4164871"), false));
+        saveAppliedAdditiveResult(model, storage);
+
+        GraphResults saved = new GraphResults(model, storage);
+        saved.restore(List.of(), ignored -> { });
+        assertEquals(java.util.Map.of("Position", List.of("Q1", "Q3")),
+                ProjectBuild.acquisitionsOf(model, saved, model.buildOperations().getFirst()),
+                "the accepted IDs must load the output subclass's fields, not the base's");
     }
 
     /** Offices whose PositionGraph ADDS to Position; with {@code graphInBuild} the build is

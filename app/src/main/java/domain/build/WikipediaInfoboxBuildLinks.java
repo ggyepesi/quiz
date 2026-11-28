@@ -50,6 +50,8 @@ public final class WikipediaInfoboxBuildLinks {
 
     record Result(ProjectBuild.State state, String summary) { }
     private record Addition(WikidataDynamicObject owner, String field, Viewable member) {}
+    private record Replacement(WikidataDynamicObject owner, String field, List<Viewable> members,
+                               String row, String article) {}
 
     static List<SourceBinding> configured(GeneratedProjectModel model) {
         return FieldSourceBindings.collect(model).stream()
@@ -59,7 +61,7 @@ public final class WikipediaInfoboxBuildLinks {
     static Result apply(GeneratedProjectModel model, List<SourceBinding> bindings,
             List<WikidataDynamicObject> pool, ManualCuration curation,
             QueryContext context, Consumer<String> log) throws Exception {
-        log.accept("Add exact Wikipedia infobox links to loaded compatible instances.");
+        log.accept("Apply configured Wikipedia infobox rows to loaded compatible instances.");
         var plan = SourceExecutionPlan.compile(bindings, Datasources.standard());
         GenerationLog sink = GenerationLog.of(log);
         // A reused Build checkpoint may predate the rendered evidence, or a later step
@@ -89,6 +91,7 @@ public final class WikipediaInfoboxBuildLinks {
                         || c.effectivePolicy() == CorrectionPolicy.ADD_TO_COLLECTION)
                 .forEach(c -> authored.computeIfAbsent(c.qid(), ignored -> new ArrayList<>()).add(c));
         List<Addition> additions = new ArrayList<>();
+        List<Replacement> replacements = new ArrayList<>();
         int withoutRow = 0;
         int unresolved = 0;
         for (var binding : bindings) {
@@ -103,12 +106,20 @@ public final class WikipediaInfoboxBuildLinks {
             }
             var targetClass = model.findClass(field.entityClassName());
             var key = InfoboxParameters.Key.parse(WikipediaDatasourceProvider.infoboxRowLinks(binding));
+            String authoritative = WikipediaDatasourceProvider.authoritativeInfoboxOwnerQid(binding);
+            if (!authoritative.isEmpty() && pool.stream().filter(owner ->
+                    authoritative.equals(owner.qid()) && applies(model, owner, binding)).count() != 1) {
+                return incomplete(target.className() + " " + authoritative + "." + path
+                        + " — the authoritative row " + key + " requires exactly one loaded owner");
+            }
             for (var owner : pool) {
                 context.cancellation().throwIfCancelled();
                 if (!applies(model, owner, binding)) continue;
+                boolean replace = !authoritative.isEmpty() && authoritative.equals(owner.qid());
                 var infobox = owner.infoboxParameters();
                 var row = infobox == null ? null : infobox.renderedFragment(key);
                 if (row == null) {
+                    if (replace) return incomplete(owner, path, key, "the row is missing");
                     withoutRow++;
                     continue;
                 }
@@ -123,6 +134,29 @@ public final class WikipediaInfoboxBuildLinks {
                                 && (c.type() == null || c.type().equals(owner.identityTypeName())
                                     || owner.directClassNames().contains(c.type())))
                         .toList();
+                if (replace) {
+                    if (!ownerEdits.isEmpty()) {
+                        return incomplete(owner, path, key, "saved curation also sets this list");
+                    }
+                    if (!resolution.unresolvedLinks().isEmpty() || !resolution.ambiguities().isEmpty()) {
+                        List<String> unresolvedTitles = new ArrayList<>(resolution.unresolvedLinks()
+                                .stream().map(WikipediaLinkedReferenceResolver.Link::targetTitle).toList());
+                        resolution.ambiguities().forEach(ambiguity ->
+                                unresolvedTitles.add(ambiguity.link().targetTitle()));
+                        return incomplete(owner, path, key, "no unique loaded compatible target for "
+                                + String.join(", ", unresolvedTitles));
+                    }
+                    List<Viewable> exact = resolution.matches().stream()
+                            .map(WikipediaLinkedReferenceResolver.Match::candidate).toList();
+                    if (exact.isEmpty()) return incomplete(owner, path, key, "the row has no member links");
+                    if (replacements.stream().anyMatch(replacement ->
+                            replacement.owner() == owner && replacement.field().equals(path))) {
+                        return incomplete(owner, path, key, "more than one row is configured to replace this list");
+                    }
+                    replacements.add(new Replacement(owner, path, exact,
+                            key.toString(), infobox.document().url()));
+                    continue;
+                }
                 for (var match : resolution.matches()) {
                     if (contains(current, match.candidate())) continue;
                     if (rejects(ownerEdits, match.candidate())) {
@@ -161,6 +195,9 @@ public final class WikipediaInfoboxBuildLinks {
         // Nothing is installed until the batch has passed the conflict checks.
         int changed = 0;
         for (var addition : additions) {
+            if (replacements.stream().anyMatch(replacement ->
+                    replacement.owner() == addition.owner()
+                            && replacement.field().equals(addition.field()))) continue;
             var current = currentValues(addition.owner(), addition.field());
             if (contains(current, addition.member())) continue;
             var values = new ArrayList<>(current);
@@ -168,9 +205,30 @@ public final class WikipediaInfoboxBuildLinks {
             addition.owner().put(addition.field(), values);
             changed++;
         }
+        for (var replacement : replacements) {
+            replacement.owner().put(replacement.field(), replacement.members());
+            log.accept("Replaced " + replacement.owner().getDisplayName() + " ("
+                    + replacement.owner().qid() + ")." + replacement.field() + " with "
+                    + replacement.members().size() + " links from " + replacement.row()
+                    + " in " + replacement.article() + ".");
+        }
+        if (!replacements.isEmpty()) {
+            WikidataRelationRouteCoverage.settle(replacements.stream().map(Replacement::owner).distinct().toList());
+        }
         return new Result(ProjectBuild.State.CURRENT, "Wikipedia infobox links: added " + changed
+                + (replacements.isEmpty() ? "" : "; replaced " + replacements.size() + " owner list(s)")
                 + "; " + withoutRow + " with no configured row; " + unresolved
                 + " links with no loaded compatible target");
+    }
+
+    private static Result incomplete(WikidataDynamicObject owner, String path,
+            InfoboxParameters.Key row, String reason) {
+        return incomplete(owner.getDisplayName() + " (" + owner.qid() + ")."
+                + path + " — " + row + ": " + reason);
+    }
+
+    private static Result incomplete(String message) {
+        return new Result(ProjectBuild.State.INCOMPLETE, "Cannot replace links from Wikipedia: " + message + ".");
     }
 
     private static boolean applies(GeneratedProjectModel model, WikidataDynamicObject owner,

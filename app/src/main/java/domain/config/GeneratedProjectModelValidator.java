@@ -757,6 +757,14 @@ public final class GeneratedProjectModelValidator {
                     problems.add(Problem.error(where, "Rendered infobox links require a "
                             + "complete Rendered.<label> value key."));
                 }
+                String authoritative = domain.datasource.wikipedia.WikipediaDatasourceProvider
+                        .authoritativeInfoboxOwnerQid(binding);
+                if (!authoritative.isEmpty() && (!wikidata.WikidataIds.isQid(authoritative)
+                        || !domain.datasource.wikipedia.WikipediaDatasourceProvider
+                                .applyInfoboxLinksDuringBuild(binding))) {
+                    problems.add(Problem.error(where, "Replacing links from an infobox row "
+                            + "requires a valid owner QID and the During Build option."));
+                }
             }
         }
     }

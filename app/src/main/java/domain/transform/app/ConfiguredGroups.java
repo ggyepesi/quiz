@@ -1,17 +1,26 @@
 package domain.transform.app;
 
 import objectview.Viewable;
+import objectview.field.FieldKind;
 import objectview.field.FieldRef;
+import objectview.field.FieldRole;
 import objectview.field.FieldSet;
 import objectview.group.MultiRootGroup;
 import objectview.group.ViewableGroup;
 import objectview.group.ViewableGroupFields;
 import objectview.viewconfig.DomainGroupRoot;
 import domain.transform.ConfiguredGroup;
+import domain.config.ClassSourceBindings;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedFieldModel;
 import domain.config.GeneratedProjectModel;
 import domain.config.GroupClassSpec;
+import domain.datasource.api.SourceRecipe;
+import domain.datasource.wikipedia.WikipediaCategoryPopulationOperation;
+import domain.datasource.wikipedia.WikipediaDatasourceProvider;
+import domain.provenance.WikipediaSource;
+import domain.runtime.WikidataDynamicObject;
+import objectview.field.LinkedTextSequence;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -49,6 +58,8 @@ public final class ConfiguredGroups {
                     .findFirst().orElse(null);
             if (memberField == null || memberField.entityClassName().isBlank()) continue;
 
+            SourceRecipe recipe = ClassSourceBindings.alternativePopulationSource(groupClass);
+            String category = populationCategory(recipe);
             List<ViewableGroup<Viewable>> groups = new ArrayList<>();
             List<Viewable> allMembers = new ArrayList<>();
             for (Viewable instance : instances) {
@@ -56,7 +67,8 @@ public final class ConfiguredGroups {
                     continue;
                 }
                 ConfiguredViewableGroup group =
-                        new ConfiguredViewableGroup(instance, spec.membersField());
+                        new ConfiguredViewableGroup(instance, groupClass.className(), memberField,
+                                category);
                 groups.add(group);
                 for (Viewable member : group.getMembers()) {
                     if (!allMembers.contains(member)) allMembers.add(member);
@@ -69,7 +81,7 @@ public final class ConfiguredGroups {
             result.add(new Binding(groupClass.className(), memberField.entityClassName(),
                     spec.membersField(),
                     new ConfiguredClassGroup(
-                            identity, rootName(groupClass), groupClass.className(),
+                            identity, rootName(groupClass, recipe), groupClass.className(),
                             memberField.entityClassName(), spec.membersField(), groups,
                             allMembers)));
         }
@@ -179,10 +191,7 @@ public final class ConfiguredGroups {
         return List.copyOf(byMember.values());
     }
 
-    private static String rootName(GeneratedClassModel groupClass) {
-        domain.datasource.api.SourceRecipe recipe =
-                domain.config.ClassSourceBindings
-                        .alternativePopulationSource(groupClass);
+    private static String rootName(GeneratedClassModel groupClass, SourceRecipe recipe) {
         if (recipe != null) try {
             domain.datasource.api.DatasourceOperation operation = recipe.resolve(
                     domain.datasource.Datasources.standard(),
@@ -201,6 +210,26 @@ public final class ConfiguredGroups {
         return groupClass.displayClassName() + " groups";
     }
 
+    private static String populationCategory(SourceRecipe recipe) {
+        if (recipe == null || !WikipediaDatasourceProvider.ID.equals(recipe.providerId())
+                || !WikipediaCategoryPopulationOperation.ID.equals(recipe.operationId())
+                || recipe.parameter(WikipediaCategoryPopulationOperation.CATEGORY).isBlank()) return "";
+        return WikipediaCategoryPopulationOperation.category(recipe);
+    }
+
+    private static LinkedTextSequence groupSource(Viewable entity, String category) {
+        if (category.isEmpty() || !(entity instanceof WikidataDynamicObject owner)) return null;
+        String name = WikipediaCategoryPopulationOperation.displayCategory(category).replace('_', ' ');
+        return owner.categoryMemberships().stream().filter(membership ->
+                name.equalsIgnoreCase(WikipediaCategoryPopulationOperation
+                        .displayCategory(membership.category()).replace('_', ' ')))
+                .findFirst().map(membership -> LinkedTextSequence.of(
+                        LinkedTextSequence.text("Included as a group from "),
+                        LinkedTextSequence.link("Wikipedia category: " + name,
+                                new WikipediaSource(category).url())))
+                .orElse(null);
+    }
+
     private static boolean isInstanceOf(
             GeneratedProjectModel model, Viewable value, String expected) {
         for (String direct : value.directClassNames()) {
@@ -212,12 +241,33 @@ public final class ConfiguredGroups {
     /** A generated entity viewed as one group; its ordinary fields stay its fields. */
     private static final class ConfiguredViewableGroup
             implements ViewableGroup<Viewable>, ConfiguredGroup {
+        private static final FieldRef GROUP_SOURCE = FieldRef.described(
+                "@group-source", "Group source", FieldRole.NONE, FieldKind.TEXT,
+                FieldKind.TEXT, "Linked text", false, false, null, false, false,
+                false, false, "", false);
+        private static final FieldRef MEMBER_SOURCES = FieldRef.described(
+                "@member-sources", "Member sources", FieldRole.NONE, FieldKind.TEXT,
+                FieldKind.TEXT, "Text", false, false, null, false, false, false, false, "", false);
+        private static final FieldRef MEMBERSHIP_EVIDENCE = FieldRef.described(
+                "@membership-evidence", "Membership evidence", FieldRole.NONE,
+                FieldKind.COLLECTION, FieldKind.REFERENCE, "List<MembershipEvidence>",
+                true, true, null, false, false, true, false, "", false);
         private final Viewable entity;
+        private final String groupClass;
+        private final GeneratedFieldModel memberField;
         private final String membersField;
+        private final LinkedTextSequence groupSource;
+        private List<Viewable> evidenceMembers;
+        private List<MembershipEvidence> membershipEvidence;
+        private String memberSources;
 
-        private ConfiguredViewableGroup(Viewable entity, String membersField) {
+        private ConfiguredViewableGroup(Viewable entity, String groupClass,
+                GeneratedFieldModel memberField, String category) {
             this.entity = entity;
-            this.membersField = membersField;
+            this.groupClass = groupClass;
+            this.memberField = memberField;
+            this.membersField = memberField.name();
+            this.groupSource = groupSource(entity, category);
         }
 
         @Override public String getIdentifier() { return entity.getIdentifier(); }
@@ -237,7 +287,7 @@ public final class ConfiguredGroups {
         @Override public ViewableGroup<Viewable> getParent() { return null; }
         @Override public String getFullName() { return getDisplayName(); }
 
-        @Override public Collection<Viewable> getMembers() {
+        @Override public List<Viewable> getMembers() {
             Object value = entity.fields().read(membersField);
             Collection<?> values = value instanceof Map<?, ?> map
                     ? map.values() : value instanceof Collection<?> collection
@@ -248,16 +298,42 @@ public final class ConfiguredGroups {
 
         @Override public FieldSet fields() {
             FieldSet source = entity.fields();
+            var members = getMembers();
+            // Disclosure is keyed by object identity. Keep the evidence objects stable
+            // during redraw, but calculate again if the group's membership changes.
+            if (!members.equals(evidenceMembers)) {
+                evidenceMembers = members;
+                membershipEvidence = MembershipEvidence.of(entity, groupClass, memberField, members);
+                memberSources = MembershipEvidence.describeSources(
+                        entity, groupClass, memberField, members, membershipEvidence);
+            }
+            var evidence = membershipEvidence;
+            var memberSummary = memberSources;
             FieldSet withoutConfiguredMembers = new FieldSet() {
                 @Override public List<FieldRef> fields() {
-                    return source.fields().stream()
-                            .filter(field -> !membersField.equals(field.name())).toList();
+                    var visible = new ArrayList<>(source.fields().stream()
+                            .filter(field -> !membersField.equals(field.name())).toList());
+                    if (groupSource != null) visible.add(GROUP_SOURCE);
+                    if (!memberSummary.isEmpty()) visible.add(MEMBER_SOURCES);
+                    if (!evidence.isEmpty()) visible.add(MEMBERSHIP_EVIDENCE);
+                    return List.copyOf(visible);
                 }
-                @Override public Object read(String name) { return source.read(name); }
+                @Override public Object read(String name) {
+                    if (GROUP_SOURCE.name().equals(name)) return groupSource;
+                    if (MEMBER_SOURCES.name().equals(name)) return memberSummary;
+                    return MEMBERSHIP_EVIDENCE.name().equals(name) ? evidence : source.read(name);
+                }
                 @Override public boolean has(String name) {
+                    if (GROUP_SOURCE.name().equals(name)) return groupSource != null;
+                    if (MEMBER_SOURCES.name().equals(name)) return !memberSummary.isEmpty();
+                    if (MEMBERSHIP_EVIDENCE.name().equals(name)) return !evidence.isEmpty();
                     return !membersField.equals(name) && source.has(name);
                 }
                 @Override public void write(String name, Object value) {
+                    if (GROUP_SOURCE.name().equals(name) || MEMBER_SOURCES.name().equals(name)
+                            || MEMBERSHIP_EVIDENCE.name().equals(name)) {
+                        throw new UnsupportedOperationException("Group evidence is read-only");
+                    }
                     source.write(name, value);
                 }
             };

@@ -18,6 +18,11 @@ public interface DatasourceInstanceField {
         return objectview.field.FieldRole.PROVENANCE;
     }
 
+    /** Whether this field is auxiliary presentation data. */
+    default boolean minor() {
+        return false;
+    }
+
     /** Concrete value type for an entity-reference field. Generic source references
      *  keep the neutral Viewable default; structured side-outputs name their schema. */
     default Class<? extends objectview.Viewable> referenceType() {
