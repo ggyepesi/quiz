@@ -3337,8 +3337,141 @@
       "labelLanguage" : "en",
       "primaryListField" : ""
     }
+  }, {
+    "@class" : "domain.config.GeneratedClassModel",
+    "declarationId" : "decl:12473d35-6a42-4484-a897-7da464ee66f4",
+    "className" : "OgdoadMemberAdmission",
+    "baseClassName" : "",
+    "discriminatorPid" : "",
+    "discriminatorQid" : "",
+    "subclassCondition" : {
+      "kind" : "NONE",
+      "includeDescendants" : false
+    },
+    "alias" : "",
+    "importedFrom" : "",
+    "classKind" : "GRAPH",
+    "graphSource" : {
+      "startNode" : {
+        "qidSourceClass" : "",
+        "populationSelection" : "Ogdoad only",
+        "use" : "INTERMEDIATE_ONLY",
+        "populationSelectionId" : "decl:79754573-8193-4e1b-be22-a6c287b8d1eb"
+      },
+      "nextNodes" : [ "java.util.ImmutableCollections$ListN", [ {
+        "property" : {
+          "providerId" : "wikidata",
+          "relationId" : "P527"
+        },
+        "directionFromPrevious" : "OUTGOING",
+        "use" : "CLASS_POPULATION",
+        "populationClass" : "EgyptianDeity",
+        "evidenceCondition" : {
+          "name" : "Ancient Egyptian deity or water deity",
+          "evidencePaths" : [ "java.util.ImmutableCollections$List12", [ {
+            "relation" : {
+              "providerId" : "wikidata",
+              "relationId" : "P31"
+            },
+            "direction" : "OUTGOING",
+            "maximumDepth" : 1,
+            "selection" : "ALL",
+            "condition" : null
+          } ] ],
+          "tests" : [ "java.util.ImmutableCollections$List12", [ {
+            "kind" : "node-is-under",
+            "entity" : {
+              "namespace" : "wikidata",
+              "id" : "Q146083"
+            },
+            "via" : {
+              "providerId" : "wikidata",
+              "relationId" : "P279"
+            },
+            "maximumDepth" : 4
+          }, {
+            "kind" : "node-is-under",
+            "entity" : {
+              "namespace" : "wikidata",
+              "id" : "Q1916821"
+            },
+            "via" : {
+              "providerId" : "wikidata",
+              "relationId" : "P279"
+            },
+            "maximumDepth" : 4
+          } ] ],
+          "reviewDisposition" : "EXCLUDE_AND_REPORT"
+        },
+        "alternativeEdges" : [ "java.util.ImmutableCollections$ListN", [ ] ],
+        "populationOperation" : "ADD",
+        "repeatUntilStable" : false,
+        "admissionPopulationSelection" : "",
+        "admissionPopulationSelectionId" : ""
+      } ] ]
+    },
+    "generationDepth" : 1,
+    "instanceMapping" : {
+      "@class" : "domain.config.FieldSourceMapping",
+      "sourceQid" : "",
+      "sourceLabel" : "",
+      "propertyPid" : "",
+      "propertyLabel" : "",
+      "qualifierPid" : "",
+      "qualifierLabel" : "",
+      "subjectField" : "",
+      "matchValueField" : "",
+      "matchRoleField" : "",
+      "inverseField" : "",
+      "direction" : "ITEM_TO_ROOT",
+      "requireLabel" : true,
+      "labelLanguage" : "en",
+      "valueLanguage" : "",
+      "requireSitelink" : false,
+      "limit" : 200,
+      "rankBy" : "",
+      "rankDescending" : true,
+      "productionKind" : "AUTO",
+      "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
+      "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+      "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+      "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+      "sourceType" : "SPARQL"
+    },
+    "membership" : {
+      "kind" : "UNBOUNDED",
+      "qids" : [ "java.util.ImmutableCollections$ListN", [ ] ],
+      "relationPid" : "",
+      "selectionName" : "",
+      "selectionId" : "",
+      "includeDescendants" : false
+    },
+    "fields" : [ "java.util.ArrayList", [ ] ],
+    "seedQids" : [ "java.util.ArrayList", [ ] ],
+    "populationMode" : "GENERATED",
+    "canonical" : {
+      "@class" : "domain.config.CanonicalSpec",
+      "keyFields" : [ "java.util.ArrayList", [ ] ],
+      "reductions" : {
+        "@class" : "java.util.LinkedHashMap"
+      },
+      "missingKeyPolicy" : "INCOMPLETE_GROUP",
+      "duplicatePolicy" : [ "domain.config.CanonicalSpec$DuplicatePolicy", "KEEP_ONE" ],
+      "displayNameMode" : "LABEL",
+      "displayNameField" : "",
+      "displayNameTemplate" : "",
+      "labelLanguage" : "en",
+      "primaryListField" : ""
+    }
   } ] ],
-  "selections" : [ "java.util.ArrayList", [ ] ],
+  "selections" : [ "java.util.ArrayList", [ {
+    "@class" : "domain.config.PopulationSelection",
+    "name" : "Ogdoad only",
+    "declarationId" : "decl:79754573-8193-4e1b-be22-a6c287b8d1eb",
+    "kind" : "POPULATION",
+    "className" : "DeityGroup",
+    "instanceQids" : [ "java.util.ArrayList", [ "Q265177" ] ]
+  } ] ],
   "entityKindRules" : [ "java.util.ArrayList", [ ] ],
   "entityRepresentationRules" : [ "java.util.ArrayList", [ ] ],
   "imports" : [ "java.util.ArrayList", [ ] ],
@@ -3353,6 +3486,14 @@
     "declarationId" : "decl:2e510364-b3d0-42c9-bd90-e1e25006131b",
     "kind" : "APPLY_GRAPH_DECISIONS",
     "targetDeclarationId" : "decl:75ecb40e-dc63-4ab0-ae08-d684f22b62db"
+  }, {
+    "declarationId" : "decl:9cd8f0b4-6b9c-4329-991b-a979bb0add0a",
+    "kind" : "RUN_GRAPH_CONSTRAINT",
+    "targetDeclarationId" : "decl:12473d35-6a42-4484-a897-7da464ee66f4"
+  }, {
+    "declarationId" : "decl:e0b7a7ba-d6a0-4f83-8548-3f7011750bdf",
+    "kind" : "APPLY_GRAPH_DECISIONS",
+    "targetDeclarationId" : "decl:12473d35-6a42-4484-a897-7da464ee66f4"
   }, {
     "declarationId" : "decl:54c7c550-809c-40dc-9ab8-f2b9ca85a992",
     "kind" : "GENERATE_PROJECT"

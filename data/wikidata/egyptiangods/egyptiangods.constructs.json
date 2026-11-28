@@ -6,6 +6,16 @@
     "kind" : "CLASS",
     "artifact" : "egyptiangods.snapshot.json"
   }, {
+    "declarationId" : "decl:9c9d0e36-e22b-40fc-9cbe-c92aac509ea0",
+    "name" : "DeityGroupMember",
+    "kind" : "CLASS",
+    "artifact" : "egyptiangods.snapshot.json"
+  }, {
+    "declarationId" : "decl:67e3acb9-98d5-43b2-bbd2-748d22ffd758",
+    "name" : "AssessorOfMaat",
+    "kind" : "CLASS",
+    "artifact" : "egyptiangods.snapshot.json"
+  }, {
     "declarationId" : "decl:6184ac84-21fa-4382-86ee-220f84220e21",
     "name" : "DeityGroup",
     "kind" : "CLASS",
@@ -16,5 +26,5 @@
     "kind" : "GRAPH",
     "artifact" : "deitygroupdiscovery.graph.snapshot.json"
   } ],
-  "snapshotSignature" : "model-v2:652192d2e361dd9a6204ab4e3aa3f413cf1c69d5141f40acb1aea46ab88e28da"
+  "snapshotSignature" : "model-v2:19b9a7892dce8656832d39c686b46f551592edfd9fbf200e377865d4e72a182e"
 }

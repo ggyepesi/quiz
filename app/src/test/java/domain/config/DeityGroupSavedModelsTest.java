@@ -11,6 +11,7 @@ import java.io.File;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -23,6 +24,48 @@ class DeityGroupSavedModelsTest {
         // table-row AssessorOfMaat instances; the graph still starts from deities.
         assertDeityGroup("egyptiangods", "DeityGroupMember", "EgyptianDeity",
                 "Category:Groups of Egyptian deities");
+    }
+
+    @Test
+    void egyptianBuildAdmitsOnlyTypedMembersReachedFromOgdoadBeforeRegenerating()
+            throws Exception {
+        GeneratedProjectModel project = new GeneratedProjectModelStore().load(
+                new File("../data/wikidata/egyptiangods/egyptiangods.model.json"));
+        GeneratedClassModel admission = project.findClass("OgdoadMemberAdmission");
+        assertNotNull(admission);
+        GraphDiscoveryConfiguration graph = admission.graphSource()
+                .configurationFor(admission.className());
+        PopulationSelection start = (PopulationSelection) project.findSelection(
+                graph.startNode().populationSelection());
+        assertEquals(graph.startNode().populationSelectionId(), start.declarationId());
+        assertEquals("DeityGroup", start.className());
+        assertEquals(List.of("Q265177"), start.instanceQids());
+
+        assertEquals(1, graph.nextNodes().size());
+        GraphDiscoveryConfiguration.NextNode output = graph.nextNodes().getFirst();
+        assertEquals("P527", output.property().relationId());
+        assertEquals(GraphTraversalDirection.OUTGOING, output.directionFromPrevious());
+        assertEquals(List.of(), output.alternativeEdges());
+        assertFalse(output.repeatUntilStable());
+        assertEquals("EgyptianDeity", output.populationClass());
+        assertEquals(GraphDiscoveryConfiguration.PopulationOperation.ADD,
+                output.populationOperation());
+        assertEquals(List.of("P31"), output.evidenceCondition().evidencePaths().stream()
+                .map(path -> path.relation().relationId()).toList());
+        assertEquals(List.of("Q146083", "Q1916821"), output.evidenceCondition().tests().stream()
+                .map(GraphNodeIsUnder.class::cast).map(test -> test.entity().id()).toList());
+
+        List<BuildOperation> build = project.buildOperations();
+        List<BuildOperation> admissionSteps = build.stream()
+                .filter(step -> admission.declarationId().equals(step.targetDeclarationId()))
+                .toList();
+        assertEquals(List.of(BuildOperation.Kind.RUN_GRAPH_CONSTRAINT,
+                BuildOperation.Kind.APPLY_GRAPH_DECISIONS),
+                admissionSteps.stream().map(BuildOperation::kind).toList());
+        int apply = build.indexOf(admissionSteps.getLast());
+        assertEquals(admissionSteps.getFirst(), build.get(apply - 1));
+        assertEquals(BuildOperation.Kind.GENERATE_PROJECT, build.get(apply + 1).kind());
+        assertTrue(project.findClass("EgyptianDeity").instanceMapping().requireSitelink());
     }
 
     @Test
