@@ -4,7 +4,7 @@ Status: agreed 2026-11-29, not implemented (#589, #594, #595). Two parts, agreed
 **discovery**, which measures where each owner's member list lives and changes nothing, and the
 **policy**, which decides between those sources. Directive 9 in `CLAUDE.md` now carries the
 agreed wording quoted under [Proposed directive change](#proposed-directive-change).
-The plan, in context, is in `docs/membership-direction.html`.
+The plan, in context, is in `docs/datasource-architecture.html`.
 
 ## The problem
 

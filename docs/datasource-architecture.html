@@ -1,0 +1,240 @@
+<title>Datasource Architecture</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+  /* Layout: one reading column with a sticky index on wide screens; the pipeline is a wrapping row of stages; tables scroll in place. */
+  :root {
+    --bg: #f6f7f9;
+    --surface: #ffffff;
+    --ink: #1b2330;
+    --muted: #5b6676;
+    --line: #dde2ea;
+    --accent: #2f6f8f;
+    --accent-soft: #e3eef4;
+    --ok: #2e7d4f;
+    --warn: #9a6a12;
+    --stop: #a8402f;
+    --font-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+    --font-body: "Inter", "Segoe UI", system-ui, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #12161d; --surface: #1a2029; --ink: #e5e9ef; --muted: #9aa5b4; --line: #2c3542;
+      --accent: #7fb8d4; --accent-soft: #1f3340; --ok: #6cc08f; --warn: #d9a84a; --stop: #e3816f;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #12161d; --surface: #1a2029; --ink: #e5e9ef; --muted: #9aa5b4; --line: #2c3542;
+    --accent: #7fb8d4; --accent-soft: #1f3340; --ok: #6cc08f; --warn: #d9a84a; --stop: #e3816f;
+    color-scheme: dark;
+  }
+  body {
+    background: var(--bg); color: var(--ink); font-family: var(--font-body);
+    font-size: 15px; line-height: 1.6;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: 2.5rem 4rem;
+  }
+  .page { max-width: 1120px; margin: 0 auto; display: grid; gap: 2.5rem; grid-template-columns: 210px minmax(0, 1fr); }
+  nav { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 1rem); align-self: start; display: grid; gap: .3rem; font-size: 13px; }
+  nav a { color: var(--muted); text-decoration: none; padding: .15rem 0; }
+  nav a:hover, nav a:focus-visible { color: var(--accent); }
+  nav .label { font-family: var(--font-mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: .4rem; }
+  main { min-width: 0; display: grid; gap: 2.75rem; }
+  header { display: grid; gap: .6rem; }
+  .eyebrow { font-family: var(--font-mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+  h1, h2, h3 { font-family: var(--font-display); line-height: 1.2; text-wrap: balance; margin: 0; }
+  h1 { font-size: 2.1rem; font-weight: 600; }
+  h2 { font-size: 1.45rem; font-weight: 600; }
+  h3 { font-size: 1.02rem; font-weight: 600; }
+  p { margin: 0; max-width: 70ch; }
+  .lede { font-size: 1.05rem; color: var(--muted); }
+  section { display: grid; gap: 1rem; }
+  code { font-family: var(--font-mono); font-size: .86em; background: var(--accent-soft); padding: .08em .35em; border-radius: 4px; }
+  ul.plain { margin: 0; padding-left: 1.1rem; display: grid; gap: .35rem; max-width: 72ch; }
+  .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+  table { border-collapse: collapse; width: 100%; min-width: 680px; font-size: 14px; }
+  th, td { text-align: left; vertical-align: top; padding: .6rem .8rem; border-bottom: 1px solid var(--line); }
+  th { font-family: var(--font-mono); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+  tr:last-child td { border-bottom: 0; }
+  .pill { display: inline-block; font-family: var(--font-mono); font-size: 11px; padding: .1rem .45rem; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; }
+  .pill.auto { color: var(--ok); }
+  .pill.review { color: var(--warn); }
+  .pill.none { color: var(--muted); }
+  .pill.gap { color: var(--stop); }
+  .pipeline { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .5rem; counter-reset: stage; }
+  .stage { min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: .75rem .85rem; display: grid; gap: .3rem; align-content: start; counter-increment: stage; }
+  .stage b { font-family: var(--font-display); font-weight: 600; }
+  .stage b::before { content: counter(stage) " · "; color: var(--accent); }
+  .stage span { font-size: 13px; color: var(--muted); }
+  .stage .owner { font-family: var(--font-mono); font-size: 11px; color: var(--ink); }
+  .layers { display: grid; gap: .5rem; }
+  .layer { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 1rem; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: .8rem 1rem; }
+  .layer h3 { font-size: .98rem; }
+  .layer p { font-size: 14px; }
+  .callout { background: var(--accent-soft); border-radius: 8px; padding: 1rem 1.1rem; display: grid; gap: .5rem; }
+  .callout ul { margin: 0; padding-left: 1.1rem; display: grid; gap: .3rem; }
+  .meta { font-family: var(--font-mono); font-size: 12px; color: var(--muted); }
+  .issue { font-family: var(--font-mono); font-size: 12px; }
+  ol.steps { list-style: none; counter-reset: step; margin: 0; padding: 0; display: grid; gap: .8rem; }
+  ol.steps > li { counter-increment: step; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: .85rem 1rem .9rem 3rem; position: relative; display: grid; gap: .35rem; }
+  ol.steps > li::before { content: counter(step); position: absolute; left: 1rem; top: .8rem; font-family: var(--font-display); font-weight: 600; color: var(--accent); font-size: 1.1rem; }
+  @media (max-width: 860px) { .page { grid-template-columns: 1fr; } nav { display: none; } .layer { grid-template-columns: 1fr; gap: .4rem; } }
+</style>
+
+<div class="page">
+  <nav aria-label="Sections">
+    <div class="label">On this page</div>
+    <a href="#model">The model in one picture</a>
+    <a href="#layers">What is configured</a>
+    <a href="#pipeline">The activity pipeline</a>
+    <a href="#decisions">Automatic or reviewed</a>
+    <a href="#records">Where results live</a>
+    <a href="#rules">The rules that hold it together</a>
+    <a href="#today">Today against the target</a>
+    <a href="#steps">Steps to get there</a>
+  </nav>
+
+  <main>
+    <header>
+      <div class="eyebrow">quiz · datasource activity · 2026-11-29</div>
+      <h1>Datasource Architecture</h1>
+      <p class="lede">One map for everything the project does with external sources: what is configured and what is a preference, which activities run where, which decisions are made automatically and which are reviewed, and where each result is recorded. Then today's pieces against that map, and the steps that close the gaps.</p>
+    </header>
+
+    <section id="model">
+      <h2>The model in one picture</h2>
+      <p>Every datasource activity answers one of five questions, and each question has exactly one owner. The rest of this page expands that table.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Question</th><th>Owner</th><th>Stored as</th><th>Changed by</th></tr></thead>
+          <tbody>
+            <tr><td><b>What may be read, and how?</b></td><td>Configuration</td><td>Source bindings on classes and fields, build steps, graph classes</td><td>The editor, then Save model</td></tr>
+            <tr><td><b>What did the source say?</b></td><td>Acquisition</td><td>Retained, versioned evidence on the instance: statements, route matches, infobox, article, categories</td><td>Generate, Enrich, Build</td></tr>
+            <tr><td><b>Where is the information?</b></td><td>Discovery</td><td>Nothing; it measures retained evidence</td><td>Explicit promotions only</td></tr>
+            <tr><td><b>Which value or member is right?</b></td><td>Decision</td><td>Curation decisions with sources and rule</td><td>A declared policy or a review</td></tr>
+            <tr><td><b>Which entities exist?</b></td><td>Population</td><td>Class membership, population selections, graph results</td><td>Population constructs and explicit admission</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="layers">
+      <h2>What is configured, and what is a preference</h2>
+      <div class="layers">
+        <div class="layer"><h3>Population</h3><p>Which entities a class has: membership triple, seeds, category population, population selections, graph admission. The only place entities are created; every other layer links or fills.</p></div>
+        <div class="layer"><h3>Identity and names</h3><p>Class identity, label and aliases bindings, and the article correspondence (which Wikipedia page belongs to an entity). Stored once per class; the legacy implied shape is rewritten at load (#591).</p></div>
+        <div class="layer"><h3>Field values</h3><p>Primary bindings that fill a field during Generate: Wikidata properties and relation routes, infobox values, configured REST sources. A route links; it never admits.</p></div>
+        <div class="layer"><h3>Evidence recipes</h3><p>Candidate-evidence bindings that read a retained artifact for proposals: infobox row links, table columns and rows, text passages, article passages. They propose; whether a proposal applies without review is a decision-layer question, not a recipe setting.</p></div>
+        <div class="layer"><h3>Decision policy</h3><p>Per field, opt-in: how disagreeing sources are settled (corroborated membership, #589), and the claim kind each route or recipe makes. Agreed in directive 9; not built yet.</p></div>
+        <div class="layer"><h3>Build plan</h3><p>The ordered steps: Generate, run and apply graphs, transformations, Save, Publish. Build orchestrates; it adds no reader of its own.</p></div>
+        <div class="layer"><h3>Preferences</h3><p>How hard and how strictly to run, never what the data is: network profile and concurrency, label language and Wikipedia site, require-complete on a run, cache size. Preferences may change speed or stop a run; they must never change which values are kept.</p></div>
+      </div>
+    </section>
+
+    <section id="pipeline">
+      <h2>The activity pipeline</h2>
+      <p>Eight activities, each with one owner. A stage may only use what the earlier stages produced.</p>
+      <div class="pipeline" role="list">
+        <div class="stage" role="listitem"><b>Configure</b><span>Bindings, policies, build steps.</span><span class="owner">editor · Save model</span></div>
+        <div class="stage" role="listitem"><b>Acquire</b><span>Fetch in batches, retain versioned evidence; failure kept apart from examined-empty.</span><span class="owner">Generate · Enrich</span></div>
+        <div class="stage" role="listitem"><b>Discover</b><span>Measure where information lives, across all instances. Changes nothing.</span><span class="owner">Discovery workbench</span></div>
+        <div class="stage" role="listitem"><b>Interpret</b><span>Resolve links to loaded instances, project rows and passages. Pure reads of retained evidence.</span><span class="owner">shared resolvers</span></div>
+        <div class="stage" role="listitem"><b>Decide</b><span>A declared policy decides agreed cases; everything else becomes a review item.</span><span class="owner">policy · review</span></div>
+        <div class="stage" role="listitem"><b>Record</b><span>Decisions to curation; acquired data to the run; configuration to the model.</span><span class="owner">Save · curation</span></div>
+        <div class="stage" role="listitem"><b>Build</b><span>Orders the steps, replays decisions, stops on new ones, publishes.</span><span class="owner">ProjectBuild</span></div>
+        <div class="stage" role="listitem"><b>Explain</b><span>Show which retained artifact supports each value. Never fetches.</span><span class="owner">evidence fields</span></div>
+      </div>
+      <div class="callout">
+        <b>Two consequences</b>
+        <ul>
+          <li>Interpretation and decision never fetch. If evidence is missing they say which instances are unread and send them to Enrich.</li>
+          <li>Build is an orchestrator. It may run Acquire and replay recorded decisions, but a reader or a decision rule that exists only inside Build is a second path.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="decisions">
+      <h2>Automatic or reviewed</h2>
+      <p>A decision is automatic only when a stored, visible rule covers it and its inputs are retained evidence. Everything else is reviewed, and the review result is kept.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Decision</th><th>Automatic when</th><th>Reviewed when</th><th>Recorded in</th></tr></thead>
+          <tbody>
+            <tr><td>Which entities exist</td><td>A population construct says so (membership, selection, applied graph)</td><td>Graph candidates in Review; linked-but-unloaded entities proposed by discovery</td><td>Model, population selections, graph results</td></tr>
+            <tr><td>Fill a single field</td><td>A primary binding supplies it</td><td>An evidence recipe proposes a different value</td><td>Run (primary) · curation (accepted)</td></tr>
+            <tr><td>Members of a collection</td><td>Opted-in policy: agreeing group-side lists, a single group-side list, or corroboration</td><td>Disagreeing lists; uncorroborated member-side claims; ambiguous links</td><td>Curation, with sources and rule</td></tr>
+            <tr><td>New instance from a structure</td><td>Never</td><td>Every table row, passage or entry; bulk staging only for exact structural matches</td><td>Curation instances</td></tr>
+            <tr><td>Identity of a mention</td><td>One loaded compatible target, by retained link</td><td>Several candidates, or a label without a link</td><td>Curation identity links</td></tr>
+            <tr><td>Applying a graph result</td><td>Accepted candidates, by the graph's own rule</td><td>Review partition; manual overrides are marks</td><td>Graph annotation snapshot</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="records">
+      <h2>Where results live</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Store</th><th>Holds</th><th>Written by</th><th>Never holds</th></tr></thead>
+          <tbody>
+            <tr><td>Model file</td><td>Configuration and preferences that belong to the project</td><td>Save model, after an explicit edit or promotion</td><td>Decisions about individual instances</td></tr>
+            <tr><td>Snapshot (raw run)</td><td>Acquired values and retained evidence</td><td>Save after Generate, Enrich or Build</td><td>Review decisions</td></tr>
+            <tr><td>Curation file</td><td>Every per-instance decision: corrections, merges, identity links, accepted instances, policy outcomes, review choices</td><td>Accept in review; the policy; Save after a rename</td><td>Source data</td></tr>
+            <tr><td>Graph annotations</td><td>Graph decisions and overrides</td><td>Run graph, Save</td><td>Field values</td></tr>
+            <tr><td>Build manifest</td><td>What ran, why, and the inputs it applied to</td><td>Build</td><td>Decisions</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>The view is the snapshot with curation applied as an overlay. Removing a curation entry removes its effect on the next open.</p>
+    </section>
+
+    <section id="rules">
+      <h2>The rules that hold it together</h2>
+      <ul class="plain">
+        <li><b>One reader per artifact.</b> A source document is acquired by one batched path and retained on its correspondence; every recipe consumes that artifact (directive 3).</li>
+        <li><b>Links never admit.</b> Routes, rows, sentences and infobox links only reach loaded, compatible instances; creating entities is the population layer's job.</li>
+        <li><b>Inspection is not an action.</b> Discovery, evidence views and plans change nothing; promotions are named commands (directive 10).</li>
+        <li><b>The UI owns configuration.</b> No background process edits it (directive 11).</li>
+        <li><b>Store the fact.</b> Claim kinds, policies and decisions are stored, never inferred from names or property numbers (directive 13).</li>
+        <li><b>Decisions are persisted.</b> An unattended build replays them and stops only on new ones (directive 23).</li>
+        <li><b>No per-instance configuration.</b> A decision about one entity is a curation record, never a recipe keyed by that entity's QID (directive 9).</li>
+        <li><b>Retain structure, do not reparse text.</b> Lists, tables and sentences are projected from the retained structure, not split out of flattened text.</li>
+      </ul>
+    </section>
+
+    <section id="today">
+      <h2>Today against the target</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Area</th><th>Today</th><th>Gap</th><th>Status</th></tr></thead>
+          <tbody>
+            <tr><td>Acquire and retain</td><td>Statements, routes with statement ids, infobox (batched), categories, introductions retained</td><td>Structured articles are read in three places: Find data providers, the table-row provider, and Build's sentence links</td><td><span class="pill gap">#595</span></td></tr>
+            <tr><td>Discover</td><td>Property and relation discovery; per-group membership evidence</td><td>No class-wide view of where member lists live</td><td><span class="pill gap">#594</span></td></tr>
+            <tr><td>Interpret</td><td>One link resolver shared by Find data, Build and evidence views</td><td>Lettered table entries are split from flattened cell text with a pattern</td><td><span class="pill review">to discuss</span></td></tr>
+            <tr><td>Decide</td><td>Review cards in Find data; a second conflict review inside Build</td><td>Two review mechanisms; no declared policy; Build choices not kept</td><td><span class="pill gap">#587 · #589</span></td></tr>
+            <tr><td>Per-instance configuration</td><td>Replace for owner Q233458; sentence recipe for Q2984900; two table-row recipes restricted to Q48803719; a one-entity Nephthys admission</td><td>Instance decisions stored as class configuration, and the set is still growing</td><td><span class="pill gap">#592</span></td></tr>
+            <tr><td>Record</td><td>Raw run and curation overlay kept apart; curation follows renames</td><td>Build-applied links go into the raw run, not curation</td><td><span class="pill review">with #589</span></td></tr>
+            <tr><td>Explain</td><td>Membership evidence, group and member sources, retained revisions</td><td>Covers membership only</td><td><span class="pill none">later</span></td></tr>
+            <tr><td>Preferences</td><td>Network profile, language defaults, per-run require-complete</td><td>Not shown in one place; easy to mistake for configuration</td><td><span class="pill none">later</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="steps">
+      <h2>Steps to get there</h2>
+      <ol class="steps">
+        <li><h3>One article acquisition</h3><p>Retain structured articles for an owner class through the batch executor; make Find data providers, table rows and Build consume the retained article instead of reading it.</p><span class="meta">#595 · removes three readers</span></li>
+        <li><h3>One review, persisted</h3><p>Build conflicts and Find data proposals become the same review items, and every choice is a curation record that Build replays.</p><span class="meta">#587 · merges two review paths</span></li>
+        <li><h3>Membership source discovery</h3><p>Class-wide measures from retained evidence, with three promotions: declare claim kind, use for the class, admit.</p><span class="meta">#594</span></li>
+        <li><h3>Declared claim kinds and the policy</h3><p>Routes and recipes store group-side list or member-side claim; the opt-in policy writes its outcomes as curation decisions with sources and rule.</p><span class="meta">#589</span></li>
+        <li><h3>Retire per-instance configuration</h3><p>Remove the owner-QID replace, the sentence recipe, the owner-restricted table-row recipes and the one-entity admission; express what remains as curation; regenerate.</p><span class="meta">#592</span></li>
+        <li><h3>Structure instead of patterns</h3><p>Retain lettered entries and list items as structure in the article artifact, so table projections never split flattened text.</p><span class="meta">to agree</span></li>
+        <li><h3>A preferences panel</h3><p>Show every run preference in one place, labelled as affecting speed or strictness only.</p><span class="meta">later</span></li>
+      </ol>
+    </section>
+  </main>
+</div>
