@@ -140,6 +140,18 @@ class PanelLayoutIsCheckedInTest {
         storiesField.selectConfigurationDetail(FieldConfigurationProjection.EVIDENCE);
         describe(actual, "Field section field-candidate-evidence - text passages", storiesField);
 
+        var egypt = new domain.config.GeneratedProjectModelStore().load(
+                new java.io.File("../data/wikidata/egyptiangods/egyptiangods.model.json"));
+        var members = egypt.findClass("DeityGroup").fields().stream()
+                .filter(value -> value.name().equals("members")).findFirst().orElseThrow();
+        FieldSourcePanel groupField = new FieldSourcePanel();
+        groupField.setProjectModel(egypt);
+        groupField.edit(members);
+        var infobox = groupField.configurationTree().nodes().stream().filter(node ->
+                node.caption().equals("Wikipedia — Rendered infobox row links")).findFirst().orElseThrow();
+        groupField.configurationTree().select(infobox.id());
+        describe(actual, "Field section field-candidate-evidence - rendered infobox", groupField);
+
         GeneratedProjectModel graphProject = new GeneratedProjectModel();
         GeneratedClassModel position = new GeneratedClassModel("Position");
         GeneratedFieldModel jurisdiction = position.addField(
@@ -326,6 +338,9 @@ class PanelLayoutIsCheckedInTest {
         }
         if (component instanceof JTextArea area) {
             if ("load.instances.status".equals(area.getName())) return "label: " + plain(area.getText());
+            if (area.getName() != null && area.getName().startsWith("field.source.description.")) {
+                return String.join("\n    ", area.getText().lines().toList());
+            }
             return "field.acquisition.plan".equals(area.getName())
                     ? "plan: " + plain(area.getText()).replaceAll("\\s+", " ")
                     : "textarea";

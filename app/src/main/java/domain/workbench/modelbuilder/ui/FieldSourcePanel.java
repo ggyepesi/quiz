@@ -1,5 +1,8 @@
 package domain.workbench.modelbuilder.ui;
 
+import domain.datasource.api.ConfigurationElement;
+import domain.datasource.api.SourceBinding;
+import domain.datasource.api.SourceBindingSlot;
 import domain.datasource.schema.FieldType;
 import domain.datasource.wikipedia.WikipediaDatasourceProvider;
 
@@ -119,6 +122,15 @@ public class FieldSourcePanel extends JPanel {
     private FormRow qualifierTimeRow;
     private FormRow missingQualifierRow;
     private FormRow reifyRoleRow;
+    private final Map<SourceBindingSlot, JTextArea> appliedSourceDescriptions =
+            new java.util.EnumMap<>(SourceBindingSlot.class);
+    private final JComponent evidenceReadsHeading = sectionLabel("Reads");
+    private final JComponent evidenceActivitiesHeading = sectionLabel("Runs during");
+    private final JComponent evidenceChangesHeading = sectionLabel("May change");
+    private final JComponent evidenceScopeHeading = sectionLabel("Applies to");
+    /** Each evidence heading and the rows laid out beneath it, up to the next heading.
+     *  A heading shows exactly when one of its rows applies to the selected recipe. */
+    private final Map<JComponent, List<FormRow>> evidenceHeadingRows = new java.util.LinkedHashMap<>();
     private FormRow sourceContextRow;
     private FormRow qualifierConditionRow;
     private FormRow passageTextFieldRow;
@@ -1061,7 +1073,8 @@ public class FieldSourcePanel extends JPanel {
         }
         if (sourceContextBox.getSelectedItem() == null) sourceContextBox.setSelectedIndex(0);
         updatingSourceContext = false;
-        applicable(sourceContextRow, sourceContextBox.getItemCount() > 1);
+        boolean hasSites = sourceContextBox.getItemCount() > 1;
+        applicable(sourceContextRow, hasSites);
         loadSelectedSourceContext();
     }
 
@@ -1089,6 +1102,7 @@ public class FieldSourcePanel extends JPanel {
         updateRecommendation();
         clearSourceOverrideButton.setEnabled(
                 selectedSourceSite() != null && activeOverride(false) != null);
+        refreshAppliedSourceDescriptions();
     }
 
     private void clearSourceOverride() {
@@ -1248,6 +1262,7 @@ public class FieldSourcePanel extends JPanel {
                 ? domain.datasource.wikipedia.WikipediaDatasourceProvider
                         .textPassageInstances(binding) : null);
         refreshCandidateEvidenceApplicability();
+        refreshAppliedSourceDescriptions();
     }
 
     private void refreshTextPassageFields(
@@ -1494,13 +1509,13 @@ public class FieldSourcePanel extends JPanel {
                         ? "A configured recipe no longer fits this field shape. Remove it "
                                 + "or restore the required field shape."
                         : "Available for a reference list or one Text value.");
+        boolean infobox = selected == CandidateEvidenceChoice.INFOBOX_ROW_LINKS;
         boolean passageInstances = selected
                 == CandidateEvidenceChoice.ARTICLE_PASSAGE_INSTANCES;
         boolean articlePassages = selected == CandidateEvidenceChoice.ARTICLE_PASSAGES;
-        applicable(infoboxEvidenceKeyRow,
-                selected == CandidateEvidenceChoice.INFOBOX_ROW_LINKS);
-        applicable(infoboxBuildRow, selected == CandidateEvidenceChoice.INFOBOX_ROW_LINKS);
-        applicable(authoritativeInfoboxOwnerRow, selected == CandidateEvidenceChoice.INFOBOX_ROW_LINKS);
+        applicable(infoboxEvidenceKeyRow, infobox);
+        applicable(infoboxBuildRow, infobox);
+        applicable(authoritativeInfoboxOwnerRow, infobox);
         applyInfoboxLinksDuringBuild.setEnabled(referenceCollection);
         boolean table = selected == CandidateEvidenceChoice.TABLE_COLUMN_LINKS
                 || selected == CandidateEvidenceChoice.TABLE_ROW_INSTANCES;
@@ -1526,6 +1541,8 @@ public class FieldSourcePanel extends JPanel {
         applicable(textPassageTitleFieldRow, textPassages);
         applicable(textPassagePartFieldRow, textPassages);
         applicable(textPassageNamedFieldRow, textPassages);
+        evidenceHeadingRows.forEach((heading, rows) ->
+                heading.setVisible(rows.stream().anyMatch(FormRow::applicable)));
         textPassageSources.setEditingEnabled(referenceCollection);
         passageTextFieldBox.setEnabled(referenceCollection);
         passageSourceFieldBox.setEnabled(referenceCollection);
@@ -1848,7 +1865,7 @@ public class FieldSourcePanel extends JPanel {
 
         // --- Where it comes from ---
         int primaryStart = y;
-        GridBagUtils.wideRow(form, y++, sectionLabel("Source"));
+        GridBagUtils.wideRow(form, y++, appliedSourceDescription(SourceBindingSlot.PRIMARY_FIELD_VALUE));
         sourceContextBox.setToolTipText("Shared default, or a source override used only "
                 + "when this owned component is produced by the selected owner field.");
         JPanel sourceContextPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
@@ -1859,6 +1876,7 @@ public class FieldSourcePanel extends JPanel {
         clearSourceOverrideButton.addActionListener(e -> clearSourceOverride());
         sourceContextRow = FormRow.add(
                 form, c, y++, "Source applies to:", sourceContextPanel);
+        GridBagUtils.wideRow(form, y++, sectionLabel("Reads"));
         GridBagUtils.labeledRow(form, c, y++, "From:", sourceTypeBox);
         datasourceOperationRow = FormRow.add(
                 form, c, y++, "Operation:", datasourceOperationForm);
@@ -1903,6 +1921,8 @@ public class FieldSourcePanel extends JPanel {
         assignRows(detailForRow, primaryStart, y, FieldConfigurationProjection.PRIMARY);
 
         int fallbackStart = y;
+        GridBagUtils.wideRow(form, y++, appliedSourceDescription(SourceBindingSlot.FALLBACK_FIELD_VALUE));
+        GridBagUtils.wideRow(form, y++, sectionLabel("Reads"));
         JPanel fallbackRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
         fallbackLabel.setForeground(new java.awt.Color(90, 90, 90));
         fallbackRow.add(fallbackLabel);
@@ -1924,6 +1944,8 @@ public class FieldSourcePanel extends JPanel {
         GridBagUtils.labeledRow(form, c, y++, "Wikipedia fallback:", fallbackRow);
         assignRows(detailForRow, fallbackStart, y, FieldConfigurationProjection.FALLBACK);
         int categoryStart = y;
+        GridBagUtils.wideRow(form, y++, appliedSourceDescription(SourceBindingSlot.CATEGORY_EVIDENCE));
+        GridBagUtils.wideRow(form, y++, sectionLabel("Reads"));
         JPanel categoryRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
         categoryLabel.setForeground(new java.awt.Color(90, 90, 90));
         categoryRow.add(categoryLabel);
@@ -1947,17 +1969,13 @@ public class FieldSourcePanel extends JPanel {
         int evidenceStart = y;
         GridBagUtils.labeledRow(form, c, y++, "Wikipedia evidence:",
                 candidateEvidenceRecipes);
+        GridBagUtils.wideRow(form, y++, appliedSourceDescription(SourceBindingSlot.CANDIDATE_EVIDENCE));
+        GridBagUtils.wideRow(form, y++, evidenceReadsHeading);
         infoboxEvidenceKeyField.setToolTipText(
                 "Rendered.<label> selected in Wikipedia Discovery, for example "
                         + "Rendered.Parents.");
         infoboxEvidenceKeyRow = FormRow.add(form, c, y++,
                 "Infobox value key:", infoboxEvidenceKeyField);
-        infoboxBuildRow = FormRow.add(form, c, y++, "During Build:", applyInfoboxLinksDuringBuild);
-        authoritativeInfoboxOwner.setToolTipText("Optional owner QID to replace the full list "
-                + "with this row's links during Build. Other owners still keep existing links.");
-        authoritativeInfoboxOwnerRow = FormRow.add(form, c, y++,
-                "Replace from row for owner QID:", authoritativeInfoboxOwner);
-        evidenceOwnerQidRow = FormRow.add(form, c, y++, "Owner QID:", evidenceOwnerQidField);
         sentencePrefixRow = FormRow.add(form, c, y++, "Sentence starts with:", sentencePrefixField);
         tableEvidenceSectionField.setToolTipText(
                 "Exact heading path shown by Wikipedia Discovery, separated by >.");
@@ -1974,6 +1992,15 @@ public class FieldSourcePanel extends JPanel {
         tableContextColumnField.setToolTipText("Pair repeated display columns with this column. "
                 + "Keep the paired context and offer entries for review.");
         tableContextColumnRow = FormRow.add(form, c, y++, "Paired context column:", tableContextColumnField);
+        passageBlockKindRow = FormRow.add(form, c, y++,
+                "Article block kind:", passageBlockKindBox);
+        textPassageSources.setToolTipText("The project's text sources this recipe reads; "
+                + "each work reads those that name it. Text sources are declared under "
+                + "Text sources in the project tree.");
+        textPassageSourcesRow = FormRow.add(form, c, y++, "Text sources:", textPassageSources);
+        GridBagUtils.wideRow(form, y++, evidenceActivitiesHeading);
+        infoboxBuildRow = FormRow.add(form, c, y++, "During Build:", applyInfoboxLinksDuringBuild);
+        GridBagUtils.wideRow(form, y++, evidenceChangesHeading);
         tableRowTargetClassRow = FormRow.add(form, c, y++,
                 "Row instance class:", tableRowTargetClassBox);
         tableRowDetailsFieldRow = FormRow.add(form, c, y++,
@@ -1986,12 +2013,6 @@ public class FieldSourcePanel extends JPanel {
                 "Passage goes into:", passageTextFieldBox);
         passageSourceFieldRow = FormRow.add(form, c, y++,
                 "Source instance goes into:", passageSourceFieldBox);
-        passageBlockKindRow = FormRow.add(form, c, y++,
-                "Article block kind:", passageBlockKindBox);
-        textPassageSources.setToolTipText("The project's text sources this recipe reads; "
-                + "each work reads those that name it. Text sources are declared under "
-                + "Text sources in the project tree.");
-        textPassageSourcesRow = FormRow.add(form, c, y++, "Text sources:", textPassageSources);
         textPassageTextFieldRow = FormRow.add(form, c, y++,
                 "Passage goes into:", textPassageTextFieldBox);
         textPassageSourceFieldRow = FormRow.add(form, c, y++,
@@ -2002,6 +2023,23 @@ public class FieldSourcePanel extends JPanel {
                 "Part of the work goes into:", textPassagePartFieldBox);
         textPassageNamedFieldRow = FormRow.add(form, c, y++,
                 "Named instances go into:", textPassageNamedFieldBox);
+        GridBagUtils.wideRow(form, y++, evidenceScopeHeading);
+        authoritativeInfoboxOwner.setToolTipText("Optional owner QID to replace the full list "
+                + "with this row's links during Build. Other owners still keep existing links.");
+        authoritativeInfoboxOwnerRow = FormRow.add(form, c, y++,
+                "Replace from row for owner QID:", authoritativeInfoboxOwner);
+        evidenceOwnerQidRow = FormRow.add(form, c, y++, "Owner QID:", evidenceOwnerQidField);
+        evidenceHeadingRows.put(evidenceReadsHeading, List.of(infoboxEvidenceKeyRow, sentencePrefixRow,
+                tableEvidenceSectionRow, tableEvidenceNameRow, tableEvidenceColumnRow,
+                tableContextColumnRow, passageBlockKindRow, textPassageSourcesRow));
+        evidenceHeadingRows.put(evidenceActivitiesHeading, List.of(infoboxBuildRow));
+        evidenceHeadingRows.put(evidenceChangesHeading, List.of(tableRowTargetClassRow,
+                tableRowDetailsFieldRow, tableRowSourceFieldRow, tableRowReferencesFieldRow,
+                passageTextFieldRow, passageSourceFieldRow, textPassageTextFieldRow,
+                textPassageSourceFieldRow, textPassageTitleFieldRow, textPassagePartFieldRow,
+                textPassageNamedFieldRow));
+        evidenceHeadingRows.put(evidenceScopeHeading, List.of(authoritativeInfoboxOwnerRow,
+                evidenceOwnerQidRow));
         assignRows(detailForRow, evidenceStart, y, FieldConfigurationProjection.EVIDENCE);
         int primaryContinuation = y;
         qualifierDateModeBox.setToolTipText("YEAR keeps the legacy year-only "
@@ -2282,7 +2320,57 @@ public class FieldSourcePanel extends JPanel {
                 ConfigurationTreePanel.scrollDetail(advanced));
     }
 
+    private JTextArea appliedSourceDescription(SourceBindingSlot slot) {
+        var area = new JTextArea();
+        area.setName("field.source.description." + slot.id());
+        area.setColumns(48);
+        area.setEditable(false);
+        area.setLineWrap(true);
+        area.setWrapStyleWord(true);
+        area.setOpaque(false);
+        area.setVisible(false);
+        appliedSourceDescriptions.put(slot, area);
+        return area;
+    }
+
+    /** Describe the applied binding, never the current text in an unapplied form. */
+    private void refreshAppliedSourceDescriptions() {
+        var override = field == null ? null : activeOverride(false);
+        List<SourceBinding> sources = field == null ? List.of()
+                : override == null ? field.sourceBindings() : override.sourceBindings();
+        for (var entry : appliedSourceDescriptions.entrySet()) {
+            SourceBindingSlot slot = entry.getKey();
+            SourceBinding binding;
+            if (slot == SourceBindingSlot.CANDIDATE_EVIDENCE) {
+                var selected = candidateEvidenceRecipes.selected();
+                binding = field != null && selected != null
+                        && field.sourceBindings().contains(selected) ? selected : null;
+            } else {
+                binding = sources.stream().filter(source -> source.target().slot() == slot)
+                        .findFirst().orElse(null);
+            }
+            var area = entry.getValue();
+            if (binding == null) {
+                area.setText("");
+                area.setVisible(false);
+                continue;
+            }
+            String title = "Applied source for " + binding.target().description();
+            String details;
+            try {
+                details = String.join("\n", binding.resolve(datasources).effect(binding)
+                        .descriptionElements().stream().map(ConfigurationElement::caption).toList());
+            } catch (IllegalArgumentException | IllegalStateException invalid) {
+                details = "Could not describe this source: " + invalid.getMessage();
+            }
+            area.setText(title + "\n" + details);
+            area.setCaretPosition(0);
+            area.setVisible(true);
+        }
+    }
+
     private void refreshConfigurationTree() {
+        refreshAppliedSourceDescriptions();
         GeneratedClassModel owner = ownerClass();
         if (projectModel == null || owner == null || field == null) {
             configuration.show(null, ignored -> null);

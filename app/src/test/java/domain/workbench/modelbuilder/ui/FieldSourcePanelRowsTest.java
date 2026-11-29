@@ -476,8 +476,8 @@ class FieldSourcePanelRowsTest {
         List<String> shown = visibleRowLabels(panel);
         assertTrue(shown.contains("Union of fields:"), shown.toString());
         assertFalse(shown.contains("Inverse of:"), shown.toString());
-        assertTrue(components(panel, javax.swing.JTextArea.class).isEmpty(),
-                "no path is typed");
+        assertTrue(components(panel, javax.swing.JTextArea.class).stream().noneMatch(javax.swing.JTextArea::isEditable),
+                "no path is typed; a read-only source description is not an editor");
 
         objectview.viewconfig.ViewConfigEditor picker = only(
                 components(panel, objectview.viewconfig.ViewConfigEditor.class));

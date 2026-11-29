@@ -138,7 +138,8 @@
 
     <section id="effect">
       <h2>One description per binding</h2>
-      <p>Every configured binding states, through the operation that owns its grammar, <b>what it reads</b> and, <b>for each activity it takes part in, what it may change and for which owners</b>. The editor, the configuration tree, the Datasource tab and every plan render this one description instead of wording the binding their own way (#596).</p>
+      <p>Every configured binding states, through the operation that owns its grammar, <b>what it reads</b> and, <b>for each activity it takes part in, what it may change and for which owners</b>. The field editor, the configuration tree, the Datasource tab and the plans render this one description instead of wording the binding their own way (#596).</p>
+      <p>The field editor shows the <b>applied source</b> above its controls. Source selectors and input settings sit under <b>Reads</b>; where editable, activity choices, destination mappings and owner restrictions sit under <b>Runs during</b>, <b>May change</b> and <b>Applies to</b>. The description changes on Apply, not while typing.</p>
       <div class="table-wrap">
         <table>
           <thead><tr><th>Part</th><th>Values</th><th>Where it comes from</th></tr></thead>
@@ -250,7 +251,7 @@
         <table>
           <thead><tr><th>Area</th><th>Today</th><th>Gap</th><th>Status</th></tr></thead>
           <tbody>
-            <tr><td>Describe and plan</td><td>Build plan, Generate’s external-evidence phase, configuration tree and Datasource tab reuse the binding’s description</td><td>The field editor does not yet group its controls around that description</td><td><span class="pill review">#596</span></td></tr>
+            <tr><td>Describe and plan</td><td>Build plan, Generate’s external-evidence phase, configuration tree, Datasource tab and field editor reuse the binding’s description</td><td>—</td><td><span class="pill none">#596</span></td></tr>
             <tr><td>Acquire and retain</td><td>Statements, routes with statement ids, infobox (batched), categories, introductions retained</td><td>Structured articles are read in three places: Find data providers, the table-row provider, and Build's sentence links</td><td><span class="pill gap">#595</span></td></tr>
             <tr><td>Discover</td><td>Property and relation discovery; per-group membership evidence</td><td>No class-wide view of where member lists live</td><td><span class="pill gap">#594</span></td></tr>
             <tr><td>Interpret</td><td>One link resolver shared by Find data, Build and evidence views</td><td>Lettered table entries are split from flattened cell text with a pattern</td><td><span class="pill review">to discuss</span></td></tr>
@@ -268,7 +269,7 @@
     <section id="steps">
       <h2>Steps to get there</h2>
       <ol class="steps">
-        <li><h3>One description everywhere</h3><p>The configuration tree and the Datasource tab render each binding’s description instead of summary strings; then the field editor groups its forms by reads, activities, may change and applies to.</p><span class="meta">#596 · slices 1 and 2 done; field editor layout next</span></li>
+        <li><h3>One description everywhere</h3><p>The configuration tree and the Datasource tab render each binding’s description instead of summary strings. The field editor shows the applied description and groups the existing controls by the same questions.</p><span class="meta">#596 · implemented</span></li>
         <li><h3>One article acquisition</h3><p>Retain structured articles for an owner class through the batch executor; make Find data providers, table rows and Build consume the retained article instead of reading it.</p><span class="meta">#595 · removes three readers</span></li>
         <li><h3>One review, persisted</h3><p>Build conflicts and Find data proposals become the same review items, and every choice is a curation record that Build replays.</p><span class="meta">#587 · merges two review paths</span></li>
         <li><h3>Membership source discovery</h3><p>Class-wide measures from retained evidence, with three promotions: declare claim kind, use for the class, admit.</p><span class="meta">#594</span></li>

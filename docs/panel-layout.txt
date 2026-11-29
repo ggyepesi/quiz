@@ -589,7 +589,7 @@ subjects from Person
     combo: 3 item(s)
   label: Load as:
   combo: 11 item(s)
-  label: Source
+  label: Reads
   label: From:
   combo: 11 item(s)
   label: Statement qualifier:
@@ -643,7 +643,7 @@ subjects from Person
     combo: 3 item(s)
   label: Load as:
   combo: 11 item(s)
-  label: Source
+  label: Reads
   label: From:
   combo: 11 item(s)
   label: Statement qualifier:
@@ -682,6 +682,7 @@ subjects from Person
 
 == Field section field-fallback-source ==
   box: Field settings
+  label: Reads
   label: Wikipedia fallback:
   label: none
   button: Set Wikipedia fallback…
@@ -748,6 +749,11 @@ subjects from Person
     button: Remove
     button: Up  (disabled)
     button: Down  (disabled)
+  Applied source for Work.stories
+    Reads: Text passages — 1 text source(s)
+    Runs during: Find data review
+    May change: proposes new instances, created only when accepted
+  label: Reads
   label: Text sources:
   piece: OrderedChoiceList
     list
@@ -757,6 +763,7 @@ subjects from Person
     button: Down  (disabled)
     label: Available:
     combo: 1 item(s)
+  label: May change
   label: Passage goes into:
   combo: 3 item(s)
   label: Source work goes into:
@@ -767,6 +774,37 @@ subjects from Person
   combo: 3 item(s)
   label: Named instances go into:
   combo: 2 item(s)
+  button: Examples…
+  button: Re-fetch on next enrich
+  button: Apply field source
+
+== Field section field-candidate-evidence - rendered infobox ==
+  box: Field settings
+  label: Wikipedia evidence:
+  box: Configured evidence recipes
+    list
+    label: Add:
+    combo: 9 item(s)
+    button: Add  (disabled)
+    button: Remove
+    button: Up
+    button: Down
+  Applied source for DeityGroup.members
+    Reads: English Wikipedia infobox row Rendered.Members
+    Runs during: Generate, Enrich, Find data review, Build, before Save or Publish
+    May change during Generate: retains source evidence
+    May change during Enrich: retains source evidence
+    May change during Find data review: proposes changes for review
+    May change during Build, before Save or Publish: retains source evidence; adds links to already-loaded instances; replaces the list (only Q233458)
+  label: Reads
+  label: Infobox value key:
+  text: [Rendered.Members]
+  label: Runs during
+  label: During Build:
+  check: Add exact links during Build; review conflicts
+  label: Applies to
+  label: Replace from row for owner QID:
+  text: [Q233458]
   button: Examples…
   button: Re-fetch on next enrich
   button: Apply field source
@@ -1025,7 +1063,7 @@ subjects from Person
     combo: 3 item(s)  (disabled)
   label: Load as:
   combo: 11 item(s)  (disabled)
-  label: Source
+  label: Reads
   label: From:
   combo: 11 item(s)  (disabled)
   label: Statement qualifier:
@@ -1094,7 +1132,7 @@ subjects from Person
     combo: 3 item(s)  (disabled)
   label: Load as:
   combo: 11 item(s)  (disabled)
-  label: Source
+  label: Reads
   label: From:
   combo: 11 item(s)  (disabled)
   label: Statement qualifier:
@@ -1144,7 +1182,11 @@ subjects from Person
     combo: 3 item(s)
   label: Load as:
   combo: 11 item(s)
-  label: Source
+  Applied source for Position.holderCount
+    Reads: Statement property — Property: P1082
+    Runs during: Generate, Enrich
+    May change: fills the field
+  label: Reads
   label: From:
   combo: 11 item(s)
   label: Statement qualifier:
@@ -1199,7 +1241,11 @@ subjects from Person
     combo: 3 item(s)
   label: Load as:
   combo: 11 item(s)
-  label: Source
+  Applied source for Position.holderCount
+    Reads: Statement property — Property: P1082
+    Runs during: Generate, Enrich
+    May change: fills the field
+  label: Reads
   label: From:
   combo: 11 item(s)
   label: Statement qualifier:

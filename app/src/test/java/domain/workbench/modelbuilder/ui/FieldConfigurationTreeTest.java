@@ -9,6 +9,12 @@ import domain.workbench.ui.TreeAndDetailPanel;
 import org.junit.jupiter.api.Test;
 
 import javax.swing.JTree;
+import javax.swing.JLabel;
+import javax.swing.JTextArea;
+import java.awt.Component;
+import java.awt.Container;
+import java.util.Arrays;
+import java.util.stream.Stream;
 import javax.swing.SwingUtilities;
 import javax.swing.tree.DefaultMutableTreeNode;
 import java.io.File;
@@ -58,6 +64,53 @@ class FieldConfigurationTreeTest {
         assertEquals("Description > List of names, provenances and tasks (Wilkinson et al)",
                 shown[0].tableEvidenceSectionField().getText());
         assertEquals("Name of the deity", shown[0].tableEvidenceColumnField().getText());
+    }
+
+    @Test void evidenceSettingsAreGroupedAndTheDescriptionChangesOnlyOnApply() throws Exception {
+        var project = new GeneratedProjectModelStore().load(
+                new File("../data/wikidata/egyptiangods/egyptiangods.model.json"));
+        var field = project.findClass("DeityGroup").fields().stream()
+                .filter(value -> value.name().equals("members")).findFirst().orElseThrow();
+        SwingUtilities.invokeAndWait(() -> {
+            var panel = new FieldSourcePanel();
+            panel.setProjectModel(project);
+            panel.edit(field);
+            var infobox = panel.configurationTree().nodes().stream().filter(node ->
+                    node.caption().equals("Wikipedia — Rendered infobox row links"))
+                    .findFirst().orElseThrow();
+            panel.configurationTree().select(infobox.id());
+
+            var description = visible(panel).filter(JTextArea.class::isInstance)
+                    .map(JTextArea.class::cast).filter(area ->
+                            "field.source.description.candidate-evidence".equals(area.getName()))
+                    .findFirst().orElseThrow();
+            String applied = description.getText();
+            var labels = visible(panel).filter(JLabel.class::isInstance)
+                    .map(JLabel.class::cast).map(JLabel::getText).toList();
+            assertTrue(labels.indexOf("Reads") >= 0
+                    && labels.indexOf("Reads") < labels.indexOf("Infobox value key:")
+                    && labels.indexOf("Infobox value key:") < labels.indexOf("Runs during")
+                    && labels.indexOf("Runs during") < labels.indexOf("During Build:")
+                    && labels.indexOf("During Build:") < labels.indexOf("Applies to")
+                    && labels.indexOf("Applies to") < labels.indexOf("Replace from row for owner QID:"),
+                    labels.toString());
+            infobox.children().stream().map(ConfigurationNode::caption)
+                    .filter(caption -> !caption.equals("Settings"))
+                    .forEach(caption -> assertTrue(applied.lines().anyMatch(caption::equals), caption));
+            assertTrue(applied.contains("replaces the list (only Q233458)"), applied);
+
+            panel.infoboxEvidenceKeyField().setText("Rendered.AlternateMembers");
+            assertEquals(applied, description.getText(), "the description still names the applied binding");
+            panel.applyEdits();
+            assertTrue(description.getText().contains("Reads: English Wikipedia infobox row Rendered.AlternateMembers"),
+                    description.getText());
+        });
+    }
+
+    private static Stream<Component> visible(Container panel) {
+        return Arrays.stream(panel.getComponents()).filter(Component::isVisible)
+                .flatMap(child -> child instanceof Container container
+                        ? Stream.concat(Stream.of(child), visible(container)) : Stream.of(child));
     }
 
     /** Selecting "Produced by" reset an unapplied P9999 back to the stored P18: the
