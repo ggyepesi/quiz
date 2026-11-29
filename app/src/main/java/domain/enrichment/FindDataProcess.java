@@ -20,6 +20,7 @@ import java.util.Map;
  */
 public final class FindDataProcess implements Process<FindDataResult> {
     private final EnrichmentRequest request;
+    private final domain.runtime.WikidataDynamicObject articleOwner;
     private final EnrichmentRoute route;
     private final boolean requestReview;
     private final ProcessPlan plan;
@@ -36,10 +37,17 @@ public final class FindDataProcess implements Process<FindDataResult> {
             EnrichmentRequest request,
             EnrichmentRoute route,
             boolean requestReview) {
+        this(request, route, requestReview, null);
+    }
+
+    public FindDataProcess(EnrichmentRequest request, EnrichmentRoute route,
+            boolean requestReview, domain.runtime.WikidataDynamicObject owner) {
         this.request = request;
         this.route = (route == null ? EnrichmentRoute.all(List.of()) : route)
                 .applicableTo(request);
         this.requestReview = requestReview;
+        this.articleOwner = this.route.allProviders().stream().anyMatch(
+                EnrichmentProvider::needsStructuredWikipediaArticle) ? owner : null;
         if (this.route.isEmpty()) {
             throw new IllegalArgumentException("No enrichment provider supports this subject");
         }
@@ -53,12 +61,16 @@ public final class FindDataProcess implements Process<FindDataResult> {
                 routePlans(this.route));
     }
 
+    domain.runtime.WikidataDynamicObject articleOwner() { return articleOwner; }
+
     @Override public ProcessPlan plan() {
         return plan;
     }
 
     @Override public ProcessOutcome<FindDataResult> execute(ProcessContext context)
             throws Exception {
+        EnrichmentRequest sourceRequest = articleOwner == null ? request
+                : request.withWikipediaArticle(articleOwner.wikipediaArticle());
         List<EnrichmentProposal.IdentityCandidate> identities = new ArrayList<>();
         List<EnrichmentProposal.FieldCandidate> fields = new ArrayList<>();
         List<EnrichmentProposal.MediaCandidate> media = new ArrayList<>();
@@ -78,7 +90,7 @@ public final class FindDataProcess implements Process<FindDataResult> {
             attempted++;
             long started = System.nanoTime();
             ProcessOutcome<EnrichmentProposal> outcome =
-                    context.run(new QuerySubprocess<>(provider.discover(request)));
+                    context.run(new QuerySubprocess<>(provider.discover(sourceRequest)));
             yields.get(provider.name()).record(outcome, started);
             if (outcome.usefulResult().isPresent()) {
                 EnrichmentProposal proposal = outcome.usefulResult().get();
@@ -106,7 +118,7 @@ public final class FindDataProcess implements Process<FindDataResult> {
             attempted++;
             long started = System.nanoTime();
             ProcessOutcome<EnrichmentProposal> outcome =
-                    context.run(new QuerySubprocess<>(provider.discover(request)));
+                    context.run(new QuerySubprocess<>(provider.discover(sourceRequest)));
             yields.get(provider.name()).record(outcome, started);
             if (outcome.usefulResult().isPresent()) {
                 EnrichmentProposal discovered = outcome.usefulResult().get();

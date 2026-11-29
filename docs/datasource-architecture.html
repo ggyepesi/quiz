@@ -252,7 +252,7 @@
           <thead><tr><th>Area</th><th>Today</th><th>Gap</th><th>Status</th></tr></thead>
           <tbody>
             <tr><td>Describe and plan</td><td>Build plan, Generate’s external-evidence phase, configuration tree, Datasource tab and field editor reuse the binding’s description</td><td>—</td><td><span class="pill none">#596</span></td></tr>
-            <tr><td>Acquire and retain</td><td>Statements, routes with statement ids, infobox (batched), categories, introductions retained</td><td>Structured articles are read in three places: Find data providers, the table-row provider, and Build's sentence links</td><td><span class="pill gap">#595</span></td></tr>
+            <tr><td>Acquire and retain</td><td>Statements, routes with statement ids, infoboxes, categories, introductions and structured articles are retained; Enrich, Find data and Build use the same structured-article acquisition</td><td>—</td><td><span class="pill none">#595</span></td></tr>
             <tr><td>Discover</td><td>Property and relation discovery; per-group membership evidence</td><td>No class-wide view of where member lists live</td><td><span class="pill gap">#594</span></td></tr>
             <tr><td>Interpret</td><td>One link resolver shared by Find data, Build and evidence views</td><td>Lettered table entries are split from flattened cell text with a pattern</td><td><span class="pill review">to discuss</span></td></tr>
             <tr><td>Decide</td><td>Review cards in Find data; a second conflict review inside Build</td><td>Two review mechanisms; no declared policy; Build choices not kept</td><td><span class="pill gap">#587 · #589</span></td></tr>
@@ -270,7 +270,7 @@
       <h2>Steps to get there</h2>
       <ol class="steps">
         <li><h3>One description everywhere</h3><p>The configuration tree and the Datasource tab render each binding’s description instead of summary strings. The field editor shows the applied description and groups the existing controls by the same questions.</p><span class="meta">#596 · implemented</span></li>
-        <li><h3>One article acquisition</h3><p>Retain structured articles for an owner class through the batch executor; make Find data providers, table rows and Build consume the retained article instead of reading it.</p><span class="meta">#595 · removes three readers</span></li>
+        <li><h3>One article acquisition</h3><p>Enrich retains structured articles for configured recipe owners through the batch executor. Find data and Build use that acquisition only for unread articles; their recipes consume the retained revision. A confirmed missing page is recorded separately from a failed request.</p><span class="meta">#595 · shared acquisition</span></li>
         <li><h3>One review, persisted</h3><p>Build conflicts and Find data proposals become the same review items, and every choice is a curation record that Build replays.</p><span class="meta">#587 · merges two review paths</span></li>
         <li><h3>Membership source discovery</h3><p>Class-wide measures from retained evidence, with three promotions: declare claim kind, use for the class, admit.</p><span class="meta">#594</span></li>
         <li><h3>Declared claim kinds and the policy</h3><p>Routes and recipes store group-side list or member-side claim; the opt-in policy writes its outcomes as curation decisions with sources and rule.</p><span class="meta">#589</span></li>

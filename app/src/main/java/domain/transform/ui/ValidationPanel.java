@@ -1770,7 +1770,9 @@ public final class ValidationPanel extends JPanel {
                     try {
                         if (outcome.result() != null && curationStore() != null) {
                             var result = details.apply(outcome.result());
-                            showReview(reviewTitle, reviewPrompt, result.proposals(), result.report());
+                            String prompt = outcome.status() == ProcessStatus.PARTIAL
+                                    ? reviewPrompt + " " + outcome.summary() : reviewPrompt;
+                            showReview(reviewTitle, prompt, result.proposals(), result.report());
                         }
                         if (outcome.status() == ProcessStatus.FAILED && outcome.error() != null) {
                             JOptionPane.showMessageDialog(this,
@@ -2138,7 +2140,7 @@ public final class ValidationPanel extends JPanel {
                 skipped++;
                 continue;
             }
-            jobs.add(new FindDataProcess(request, route, false));
+            jobs.add(new FindDataProcess(request, route, false, wikidataMember));
         }
         String enrichFirst = awaitingInfobox == 0 ? "" : awaitingInfobox
                 + " member(s) have no retained infobox yet. Run Enrich (declared fields) to read "
@@ -2245,6 +2247,9 @@ public final class ValidationPanel extends JPanel {
                 + ")<br>"
                 + (enrichFirst.isEmpty() ? "" : enrichFirst + "<br>")
                 + "<br>"
+                + (provider.needsStructuredWikipediaArticle()
+                        ? "Reuse retained Wikipedia articles; read and retain missing articles before review.<br>"
+                        : "")
                 + (infoboxRowLinks || tableColumnLinks || articleTableRowInstances ? ""
                         : "Existing values are checked against article text. ")
                 + (categoryRule == null || !categoryRule.configured() ? ""

@@ -1,6 +1,7 @@
 package domain.build;
 
 import wikidata.WikidataIds;
+import domain.provenance.WikipediaCorrespondence;
 import domain.runtime.GenerationLog;
 import domain.runtime.WikidataDynamicObject;
 
@@ -25,7 +26,7 @@ final class WikipediaArticleCorrespondence {
         }
         List<String> unresolved = byQid.entrySet().stream()
                 .filter(entry -> entry.getValue().stream()
-                        .noneMatch(value -> !value.enwikiTitle().isBlank()))
+                        .noneMatch(value -> !WikipediaCorrespondence.title(value).isBlank()))
                 .map(Map.Entry::getKey).toList();
         if (!unresolved.isEmpty()) {
             if (api == null) throw new IllegalArgumentException(
@@ -46,12 +47,12 @@ final class WikipediaArticleCorrespondence {
         // happened to receive wbgetentities first. Propagate a retained answer to every
         // copy before any source family consumes or later persists it.
         byQid.values().forEach(copies -> copies.stream()
-                .map(WikidataDynamicObject::enwikiTitle)
+                .map(WikipediaCorrespondence::title)
                 .filter(title -> !title.isBlank()).findFirst()
                 .ifPresent(title -> copies.forEach(value -> value.enwikiTitle(title))));
         Map<String, List<WikidataDynamicObject>> byTitle = new LinkedHashMap<>();
         byQid.values().forEach(copies -> copies.stream()
-                .map(WikidataDynamicObject::enwikiTitle)
+                .map(WikipediaCorrespondence::title)
                 .filter(title -> !title.isBlank()).findFirst()
                 .ifPresent(title -> byTitle.computeIfAbsent(title,
                         ignored -> new ArrayList<>()).addAll(copies)));

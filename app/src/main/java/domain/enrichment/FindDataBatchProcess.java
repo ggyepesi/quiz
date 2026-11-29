@@ -1,6 +1,7 @@
 package domain.enrichment;
 
-import domain.enrichment.EnrichmentProposal;
+import domain.build.WikipediaArticleAcquisition;
+import domain.runtime.WikidataDynamicObject;
 
 import process.Process;
 import process.ProcessContext;
@@ -53,9 +54,21 @@ public final class FindDataBatchProcess implements Process<FindDataBatchResult> 
         List<domain.enrichment.SourceYield> sourceYields = new ArrayList<>();
         Throwable firstProblem = null;
         int incomplete = 0;
+        List<WikidataDynamicObject> articleOwners = members.stream().map(FindDataProcess::articleOwner)
+                .filter(java.util.Objects::nonNull).toList();
+        List<WikidataDynamicObject> unread = List.of();
+        if (!articleOwners.isEmpty()) {
+            var acquisition = WikipediaArticleAcquisition.retain(articleOwners, context.queries());
+            unread = acquisition.failed();
+            if (!acquisition.complete()) firstProblem = new java.io.IOException(acquisition.problem());
+        }
 
         for (FindDataProcess member : members) {
             if (context.cancellation().isCancelled()) break;
+            if (member.articleOwner() != null && unread.contains(member.articleOwner())) {
+                incomplete++;
+                continue;
+            }
             ProcessOutcome<FindDataResult> outcome = context.run(member);
             sourceYields.addAll(member.sourceYields());
             if (outcome.usefulResult().isPresent()) {
@@ -78,7 +91,8 @@ public final class FindDataBatchProcess implements Process<FindDataBatchResult> 
         String summary = reviewable.size() + " result(s) ready for review, "
                 + results.size() + "/" + members.size() + " member(s) completed"
                 + (skipped == 0 ? "" : ", " + skipped + " skipped")
-                + sourcesConsulted(result.sourceYields());
+                + sourcesConsulted(result.sourceYields())
+                + (unread.isEmpty() ? "" : "; " + firstProblem.getMessage());
         if (context.cancellation().isCancelled()) {
             return ProcessOutcome.cancelled(result, summary);
         }

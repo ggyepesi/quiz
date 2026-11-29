@@ -31,7 +31,6 @@ public final class WikipediaTableReferenceEvidenceProvider implements Enrichment
     private final WikipediaDatasourceProvider.ArticleTableColumnLinkSpec spec;
     private final WikipediaLinkedReferenceResolver candidates;
     private final WikimediaEntityLookup lookup;
-    private final wikipedia.WikipediaArticleClient articles;
     private final domain.DomainModel domain;
 
     public WikipediaTableReferenceEvidenceProvider(
@@ -50,10 +49,11 @@ public final class WikipediaTableReferenceEvidenceProvider implements Enrichment
         candidates = new WikipediaLinkedReferenceResolver(loadedCandidates);
         this.domain = domain;
         lookup = new WikimediaEntityLookup(fetcher);
-        articles = new wikipedia.WikipediaArticleClient(fetcher::fetch);
     }
 
     @Override public String name() { return "Wikipedia table-column link evidence"; }
+
+    @Override public boolean needsStructuredWikipediaArticle() { return true; }
 
     @Override public boolean supports(EnrichmentRequest request) {
         return request != null && request.subject() != null
@@ -98,7 +98,7 @@ public final class WikipediaTableReferenceEvidenceProvider implements Enrichment
             }
 
             @Override public EnrichmentProposal execute(QueryContext context) throws Exception {
-                WikipediaArticle article = article(request, context);
+                WikipediaArticle article = request.wikipediaArticle();
                 selection = WikipediaTableColumnLinks.select(article, spec);
                 List<WikipediaTableColumnLinks.SelectedLink> selected = selection.links();
                 LinkedHashMap<WikipediaLinkedReferenceResolver.Link,
@@ -146,19 +146,6 @@ public final class WikipediaTableReferenceEvidenceProvider implements Enrichment
                         + rowCount(result) + " proposed";
             }
         };
-    }
-
-    private WikipediaArticle article(EnrichmentRequest request, QueryContext context)
-            throws Exception {
-        if (request.wikipediaArticle() != null) return request.wikipediaArticle();
-        WikimediaEntityLookup.EntityRecord entity =
-                lookup.byQid(request.subject().id()).execute(context);
-        String title = entity == null ? "" : entity.sitelink(
-                wikidata.WikidataLanguageDefaults.wikipediaSite());
-        if (title.isBlank()) return null;
-        wikipedia.WikipediaArticleClient.StructuredPage page =
-                articles.structuredByTitle(title).execute(context);
-        return page == null ? null : page.article().structuredArticle();
     }
 
     private EnrichmentProposal.FieldCandidate candidate(

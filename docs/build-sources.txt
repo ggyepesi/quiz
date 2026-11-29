@@ -218,7 +218,7 @@ DeityGroup.members — Rendered infobox row links
 DeityGroup.members — Article sentence links during Build
   reads: English Wikipedia article sentence: The triad — sentence starting “The group consisted of”
   may change: retains source evidence (only Q2984900); adds links to already-loaded instances (only Q2984900)
-== Not run by Build (Find data review only) ==
+== Not run by Build (Find data review) ==
 DeityGroup.members — Article table-row instances
   reads: English Wikipedia table: section ‘Description > List of names, provenances and tasks (Wilkinson et al)’, display column ‘Name of the deity’
   may change: proposes new instances, created only when accepted

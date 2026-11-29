@@ -795,8 +795,12 @@ public class GenerationPipeline {
                 convergence.loadedFields() + " field value(s), "
                         + convergence.classifiedKinds() + " kind(s), "
                         + convergence.ownedCreated() + " owned part(s)");
+        var articleOwners = WikipediaArticleAcquisition.targets(snapshot, pool,
+                sourcePlan.steps().stream().map(domain.datasource.api.SourceExecutionPlan.Step::binding).toList());
         steps.started(GenerateDomainPipeline.EXTERNAL_EVIDENCE,
-                "Acquire " + StandardExternalSourceFamilies.describe(sourcePlan));
+                "Acquire " + StandardExternalSourceFamilies.describe(sourcePlan)
+                        + (articleOwners.isEmpty() ? "" : "; retain structured Wikipedia articles for "
+                                + articleOwners.size() + " eligible owner(s)"));
         ExternalSourceAcquisition.Applied acquired =
                 ExternalSourceAcquisition.applyWithSemanticReplay(
                 snapshot, pool, sourcePlan,
@@ -808,6 +812,16 @@ public class GenerationPipeline {
         ExternalSourceAcquisition.Result external = acquired.sources();
         convergence = SemanticConvergence.combine(convergence, acquired.semantic());
         loaded = convergence.loadedFields();
+
+        if (!articleOwners.isEmpty()) {
+            sink.message("Enrich: read and retain missing structured Wikipedia articles for "
+                    + articleOwners.size() + " eligible owner(s).");
+            var articles = WikipediaArticleAcquisition.retain(articleOwners, pool, entityApi,
+                    new wikipedia.WikipediaArticleClient(), sink, cancellation == null
+                            ? new work.CancellationToken() : cancellation);
+            sink.message("Enrich: " + articles.summary());
+            if (!articles.complete()) external = external.withFailure(articles.problem());
+        }
 
         // Finalization is deliberately after semantic convergence: names, expectations
         // and vocabularies describe the final classes/fields rather than iteration one.

@@ -32,8 +32,9 @@ stored configuration: DeityGroup.members
     available slot: + Add category relation
   stored configuration: Candidate evidence
     stored configuration: Wikipedia — Article table-row instances — English Wikipedia table: section ‘Description > List of names, provenances and tasks (Wilkinson et al)’, display column ‘Name of the deity’
-      stored configuration: Runs during: Find data review
-      stored configuration: May change: proposes new instances, created only when accepted
+      stored configuration: Runs during: Enrich, Find data review
+      stored configuration: May change during Enrich: retains source evidence
+      stored configuration: May change during Find data review: proposes new instances, created only when accepted
       stored configuration: Settings
         stored configuration: Article table
           stored configuration: Section: Description > List of names, provenances and tasks (Wilkinson et al)
@@ -56,15 +57,17 @@ stored configuration: DeityGroup.members
         stored configuration: Replace from row for owner QID: Q233458
     stored configuration: Wikipedia — Article sentence links during Build
       stored configuration: Reads: English Wikipedia article sentence: The triad — sentence starting “The group consisted of”
-      stored configuration: Runs during: Build, before Save or Publish
-      stored configuration: May change: retains source evidence (only Q2984900); adds links to already-loaded instances (only Q2984900)
+      stored configuration: Runs during: Enrich, Build, before Save or Publish
+      stored configuration: May change during Enrich: retains source evidence (only Q2984900)
+      stored configuration: May change during Build, before Save or Publish: retains source evidence (only Q2984900); adds links to already-loaded instances (only Q2984900)
       stored configuration: Settings
         stored configuration: Owner QID: Q2984900
         stored configuration: Section path: The triad
         stored configuration: Sentence starts with: The group consisted of
     stored configuration: Wikipedia — Article table-row instances — English Wikipedia table: section ‘Description and partition > Deities of the first eleven caves (Hart)’, display column ‘Deities’ paired with ‘Cavern’, owner Q48803719
-      stored configuration: Runs during: Find data review
-      stored configuration: May change: proposes new instances, created only when accepted (only Q48803719)
+      stored configuration: Runs during: Enrich, Find data review
+      stored configuration: May change during Enrich: retains source evidence (only Q48803719)
+      stored configuration: May change during Find data review: proposes new instances, created only when accepted (only Q48803719)
       stored configuration: Settings
         stored configuration: Article table
           stored configuration: Section: Description and partition > Deities of the first eleven caves (Hart)
@@ -77,8 +80,9 @@ stored configuration: DeityGroup.members
           stored configuration: Source instance: groups
           stored configuration: Resolved links: deities
     stored configuration: Wikipedia — Article table-row instances — English Wikipedia table: section ‘Description and partition > Deities in the 10th cavern (Wilkinson)’, display column ‘Deities’ paired with ‘Beneficent deeds’, owner Q48803719
-      stored configuration: Runs during: Find data review
-      stored configuration: May change: proposes new instances, created only when accepted (only Q48803719)
+      stored configuration: Runs during: Enrich, Find data review
+      stored configuration: May change during Enrich: retains source evidence (only Q48803719)
+      stored configuration: May change during Find data review: proposes new instances, created only when accepted (only Q48803719)
       stored configuration: Settings
         stored configuration: Article table
           stored configuration: Section: Description and partition > Deities in the 10th cavern (Wilkinson)

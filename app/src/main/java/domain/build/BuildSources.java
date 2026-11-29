@@ -23,7 +23,7 @@ public final class BuildSources {
     private BuildSources() { }
 
     /** The heading under which review-only bindings are listed. */
-    public static final String REVIEW_ONLY = "Not run by Build (Find data review only)";
+    public static final String REVIEW_ONLY = "Not run by Build (Find data review)";
 
     public record Entry(String step, String target, String operation, SourceEffect effect) { }
 
@@ -46,8 +46,10 @@ public final class BuildSources {
         }
         for (var step : plan.steps()) {
             var effect = step.effect();
-            if (effect.runsDuring().equals(List.of(SourceEffect.Stage.FIND_DATA))) {
-                entries.add(entry(REVIEW_ONLY, step, effect));
+            if (!effect.runsDuring().contains(SourceEffect.Stage.GENERATE)
+                    && !effect.runsDuring().contains(SourceEffect.Stage.BUILD)) {
+                effect.at(SourceEffect.Stage.FIND_DATA)
+                        .ifPresent(review -> entries.add(entry(REVIEW_ONLY, step, review)));
             }
         }
         return List.copyOf(entries);

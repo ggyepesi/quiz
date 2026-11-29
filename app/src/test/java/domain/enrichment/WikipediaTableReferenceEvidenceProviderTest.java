@@ -86,6 +86,50 @@ class WikipediaTableReferenceEvidenceProviderTest {
         assertEquals(List.of(), result.fields());
     }
 
+    @Test void findDataRetainsOneArticleAndPassesThatRevisionToEachRecipe() throws Exception {
+        var owner = new WikidataDynamicObject("Q9133532", "Assessors of Maat");
+        owner.type("DeityGroup");
+        owner.enwikiTitle("Assessors of Maat");
+        var ra = deity("Q2831", "Ra", "Ra");
+        var provider = new WikipediaTableReferenceEvidenceProvider(
+                new WikipediaDatasourceProvider.ArticleTableColumnLinkSpec(
+                        "Description > List of names", "Assessors", "Name of the deity"),
+                List.of(ra), null, uri -> { throw new AssertionError("No link needs a lookup: " + uri); });
+        var request = request(List.of(), null);
+        var reads = new java.util.concurrent.atomic.AtomicInteger();
+        var fetcher = (wikipedia.WikipediaArticleClient.Fetcher) uri -> {
+            reads.incrementAndGet();
+            return new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(java.util.Map.of(
+                    "parse", java.util.Map.of("title", "Assessors of Maat", "revid", 74, "text", """
+                            <h2>Description</h2><h3>List of names</h3>
+                            <table><caption>Assessors</caption>
+                            <tr><th>Name of the deity</th></tr>
+                            <tr><td><a href='/wiki/Ra'>Ra</a></td></tr></table>
+                            """)));
+        };
+        var context = new process.ProcessContext(new QueryContext()
+                .with(wikipedia.WikipediaArticleClient.Fetcher.class, fetcher),
+                null, null, new work.CancellationToken(), null);
+        var route = EnrichmentRoute.all(List.of(provider));
+        var batch = new FindDataBatchProcess(List.of(
+                new FindDataProcess(request, route, false, owner),
+                new FindDataProcess(request, route, false, owner)), 0, "members");
+
+        var outcome = batch.execute(context);
+
+        assertEquals(process.ProcessStatus.SUCCEEDED, outcome.status(), outcome::summary);
+        assertEquals(1, reads.get(), "one parse for both readers");
+        assertEquals(2, outcome.result().results().size());
+        for (var result : outcome.result().results()) {
+            var proposal = result.proposal().fields().getFirst();
+            assertSame(ra, proposal.proposedValue());
+            assertEquals("74", proposal.evidence().getFirst().evidence().getFirst().document().revision());
+        }
+        assertEquals("74", owner.wikipediaArticle().document().revision());
+        assertEquals(process.ProcessStatus.SUCCEEDED, batch.execute(context).status());
+        assertEquals(1, reads.get(), "a second Find data run reads the retained revision");
+    }
+
     private static EnrichmentRequest request(Object current, WikipediaArticle article) {
         FieldRef schema = FieldRef.described("members", FieldKind.COLLECTION,
                 FieldKind.REFERENCE, "List<EgyptianDeity>", true, true,

@@ -229,11 +229,11 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
         @Override public SourceEffect effect(SourceBinding binding) {
             var spec = articleSentenceLinks(binding);
             String owner = spec == null ? "" : spec.ownerQid();
-            return SourceEffect.of("English Wikipedia article sentence"
+            return withStructuredRetention(binding, SourceEffect.of("English Wikipedia article sentence"
                             + (spec == null || !spec.configured() ? " (not configured)" : ": " + spec.description()),
                     List.of(SourceEffect.Stage.BUILD),
                     SourceEffect.change(SourceEffect.Kind.RETAIN, owner),
-                    SourceEffect.change(SourceEffect.Kind.ADD, owner));
+                    SourceEffect.change(SourceEffect.Kind.ADD, owner)));
         }
         @Override public String id() { return ARTICLE_SENTENCE_LINKS; }
         @Override public String displayName() { return "Article sentence links during Build"; }
@@ -284,6 +284,10 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
     /** A structured table column is authored source structure, but its links still
      * nominate references for review; they never admit or mutate model instances. */
     private record ArticleTableColumnLinks() implements DatasourceOperation {
+        @Override public SourceEffect effect(SourceBinding binding) {
+            return withStructuredRetention(binding, DatasourceOperation.super.effect(binding));
+        }
+
         @Override public String id() { return ARTICLE_TABLE_COLUMN_LINKS; }
         @Override public String displayName() { return "Article table-column links"; }
         @Override public String summary(SourceBinding binding) {
@@ -348,9 +352,9 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
         /** Each row or entry is a review card; an instance exists only once accepted. */
         @Override public SourceEffect effect(SourceBinding binding) {
             var spec = tableRowInstanceSpec(binding.recipe());
-            return SourceEffect.of("English Wikipedia table: " + spec.description(),
+            return withStructuredRetention(binding, SourceEffect.of("English Wikipedia table: " + spec.description(),
                     List.of(SourceEffect.Stage.FIND_DATA),
-                    SourceEffect.change(SourceEffect.Kind.CREATE_ON_ACCEPT, spec.ownerQid()));
+                    SourceEffect.change(SourceEffect.Kind.CREATE_ON_ACCEPT, spec.ownerQid())));
         }
         @Override public String id() { return ARTICLE_TABLE_ROW_INSTANCES; }
         @Override public String displayName() { return "Article table-row instances"; }
@@ -622,6 +626,10 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
     /** Explicit curation over one bounded full article. It retains prose as prose: no
      * entity or event is inferred merely because the article names it. */
     private record ArticlePassages() implements DatasourceOperation {
+        @Override public SourceEffect effect(SourceBinding binding) {
+            return withStructuredRetention(binding, DatasourceOperation.super.effect(binding));
+        }
+
         @Override public String id() { return ARTICLE_PASSAGES; }
         @Override public String displayName() { return "Bounded article passages"; }
         @Override public String summary(SourceBinding binding) {
@@ -677,8 +685,8 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
      */
     private record ArticlePassageInstances() implements DatasourceOperation {
         @Override public SourceEffect effect(SourceBinding binding) {
-            return SourceEffect.of(summary(binding), List.of(SourceEffect.Stage.FIND_DATA),
-                    SourceEffect.change(SourceEffect.Kind.CREATE_ON_ACCEPT));
+            return withStructuredRetention(binding, SourceEffect.of(summary(binding), List.of(SourceEffect.Stage.FIND_DATA),
+                    SourceEffect.change(SourceEffect.Kind.CREATE_ON_ACCEPT)));
         }
         @Override public String id() { return ARTICLE_PASSAGE_INSTANCES; }
         @Override public String displayName() { return "Article passage instances"; }
@@ -927,6 +935,31 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
     public static boolean applyInfoboxLinksDuringBuild(SourceBinding binding) {
         return infoboxRowLinkOperation(binding)
                 && Boolean.parseBoolean(binding.recipe().parameter(APPLY_INFOBOX_LINKS_DURING_BUILD));
+    }
+
+    private static SourceEffect withStructuredRetention(SourceBinding binding, SourceEffect effect) {
+        return structuredArticleScope(binding).map(owner -> {
+            var activities = new ArrayList<SourceEffect.Activity>();
+            activities.add(SourceEffect.during(SourceEffect.Stage.ENRICH,
+                    SourceEffect.change(SourceEffect.Kind.RETAIN, owner)));
+            activities.addAll(effect.activities());
+            return new SourceEffect(effect.reads(), activities);
+        }).orElse(effect);
+    }
+
+    /**
+     * Which owner needs a structured article for a configured recipe. Empty Optional
+     * means no such input; an empty QID means all matching instances of the declared field owner.
+     */
+    public static java.util.Optional<String> structuredArticleScope(SourceBinding binding) {
+        var sentence = articleSentenceLinks(binding);
+        if (sentence != null && sentence.configured()) return java.util.Optional.of(sentence.ownerQid());
+        var rows = articleTableRowInstances(binding);
+        if (rows != null && rows.configured()) return java.util.Optional.of(rows.ownerQid());
+        var columns = articleTableColumnLinks(binding);
+        if (columns != null && columns.configured() || articlePassages(binding)
+                || articlePassageInstances(binding) != null) return java.util.Optional.of("");
+        return java.util.Optional.empty();
     }
 
     public static ArticleSentenceLinkSpec articleSentenceLinks(SourceBinding binding) {

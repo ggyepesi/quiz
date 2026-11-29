@@ -192,6 +192,11 @@ public final class WikipediaTextEvidenceProvider implements EnrichmentProvider {
 
     @Override public String name() { return "Wikipedia text evidence"; }
 
+    @Override public boolean needsStructuredWikipediaArticle() {
+        return candidateEvidenceMode == CandidateEvidenceMode.ARTICLE_PASSAGES
+                || candidateEvidenceMode == CandidateEvidenceMode.ARTICLE_PASSAGE_INSTANCES;
+    }
+
     @Override public boolean supports(EnrichmentRequest request) {
         return request != null && request.subject() != null
                 && WikidataIds.isQid(request.subject().id())
@@ -266,21 +271,9 @@ public final class WikipediaTextEvidenceProvider implements EnrichmentProvider {
 
             @Override public EnrichmentProposal execute(QueryContext context) throws Exception {
                 wikipedia.WikipediaArticleClient.Article article;
-                if (candidateEvidenceMode == CandidateEvidenceMode.ARTICLE_PASSAGES
-                        || candidateEvidenceMode
-                            == CandidateEvidenceMode.ARTICLE_PASSAGE_INSTANCES) {
-                    if (request.wikipediaArticle() != null) {
-                        article = new wikipedia.WikipediaArticleClient.Article(
-                                request.wikipediaArticle());
-                    } else {
-                        WikimediaEntityLookup.EntityRecord entity =
-                                lookup.byQid(request.subject().id()).execute(context);
-                        String title = entity.sitelink("enwiki");
-                        if (title.isBlank()) return empty(request);
-                        article = passageSpec.filtered()
-                                ? articles.structuredByTitle(title).execute(context).article()
-                                : articles.byTitle(title).execute(context);
-                    }
+                if (needsStructuredWikipediaArticle()) {
+                    if (request.wikipediaArticle() == null) return empty(request);
+                    article = new wikipedia.WikipediaArticleClient.Article(request.wikipediaArticle());
                 } else if (request.articleIntroduction() != null) {
                     domain.datasource.evidence.ArticleIntroduction introduction =
                             request.articleIntroduction();
@@ -294,6 +287,8 @@ public final class WikipediaTextEvidenceProvider implements EnrichmentProvider {
                     article = new wikipedia.WikipediaArticleClient.Article(first.document(), "",
                             request.categoryMemberships().stream()
                                     .map(domain.datasource.evidence.CategoryMembership::category).toList());
+                } else if (candidateEvidenceMode == CandidateEvidenceMode.NONE && request.wikipediaArticle() != null) {
+                    article = new wikipedia.WikipediaArticleClient.Article(request.wikipediaArticle());
                 } else {
                     WikimediaEntityLookup.EntityRecord entity =
                             lookup.byQid(request.subject().id()).execute(context);

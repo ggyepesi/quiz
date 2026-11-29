@@ -132,7 +132,7 @@ public final class WikipediaArticleClient {
                         parameters(), step -> {
                             step.request(uri.toString());
                             StructuredPage page =
-                                    parseStructuredPage(JSON.readTree(fetcher.fetch(uri)), site);
+                                    readStructured(uri, site);
                             Article article = page == null ? null : page.article();
                             step.summary(article == null ? "Article unavailable"
                                     : article.text().length() + " character(s), "
@@ -146,6 +146,48 @@ public final class WikipediaArticleClient {
                 return result == null || result.article() == null ? 0 : 1;
             }
         };
+    }
+
+    /** A MediaWiki parse request cannot combine titles: one versioned article is one work unit. */
+    public batch.WorkUnit<ArticleRead> structuredWork(String title) {
+        URI uri = parseApi(Site.WIKIPEDIA, title);
+        var descriptor = new batch.WorkDescriptor("wikipedia-structured-article", title,
+                "Read structured Wikipedia article: " + title, Map.of("title", title));
+        return new batch.WorkUnit<>() {
+            @Override public batch.WorkDescriptor descriptor() { return descriptor; }
+            @Override public String request() { return uri.toString(); }
+            @Override public List<batch.WorkUnit<ArticleRead>> split() { return List.of(); }
+            @Override public ArticleRead execute() throws Exception {
+                try {
+                    return new ArticleRead(readStructured(uri, Site.WIKIPEDIA), "");
+                } catch (objectview.utils.UrlOpener.HttpStatusException error) {
+                    // This title was refused. Report a failed unit, not a retry or an
+                    // empty page; independently readable titles need not be abandoned.
+                    if (error.status() >= 400 && error.status() < 500 && error.status() != 429) {
+                        return new ArticleRead(null, error.getMessage());
+                    }
+                    throw error;
+                }
+            }
+        };
+    }
+
+    public record ArticleRead(StructuredPage page, String failure) implements batch.BatchOutcome { }
+
+    private StructuredPage readStructured(URI uri, Site site) throws Exception {
+        JsonNode response = JSON.readTree(fetcher.fetch(uri));
+        if (response == null) throw new java.io.IOException("Empty MediaWiki response");
+        JsonNode error = response.path("error");
+        String code = error.path("code").asText("");
+        if ("missingtitle".equals(code)) return null;
+        if (!error.isMissingNode()) {
+            throw new java.io.IOException("MediaWiki " + code + ": " + error.path("info").asText(""));
+        }
+        StructuredPage page = parseStructuredPage(response, site);
+        if (page == null || page.article().structuredArticle() == null) {
+            throw new java.io.IOException("No versioned article structure in the MediaWiki response");
+        }
+        return page;
     }
 
     static Article parse(JsonNode root) {

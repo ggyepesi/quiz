@@ -23,11 +23,9 @@ import domain.runtime.WikidataDynamicObject;
 import objectview.Viewable;
 import objectview.field.FieldAccess;
 import wikidata.WikidataIds;
-import wikipedia.WikipediaArticleClient;
 import wikidata.query.core.WikidataAccess;
 import work.QueryContext;
 
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -72,8 +70,8 @@ public final class WikipediaBuildLinks {
     }
 
     static Result apply(GeneratedProjectModel model, List<SourceBinding> bindings,
-            List<WikidataDynamicObject> pool, ManualCuration curation,
-            QueryContext context, Consumer<String> log) throws Exception {
+            List<WikidataDynamicObject> pool, List<WikidataDynamicObject> savedOwners,
+            ManualCuration curation, QueryContext context, Consumer<String> log) throws Exception {
         log.accept("Apply configured Wikipedia links to loaded compatible instances.");
         var infoboxBindings = bindings.stream()
                 .filter(WikipediaDatasourceProvider::applyInfoboxLinksDuringBuild).toList();
@@ -97,10 +95,13 @@ public final class WikipediaBuildLinks {
                                 .distinct().toList());
             }
         }
+        var articleOwners = WikipediaArticleAcquisition.targets(model, pool, bindings);
+        if (!articleOwners.isEmpty()) {
+            var retained = WikipediaArticleAcquisition.retain(articleOwners, savedOwners, context);
+            log.accept(retained.summary());
+            if (!retained.complete()) return new Result(ProjectBuild.State.INCOMPLETE, retained.problem());
+        }
         var lookup = new WikimediaEntityLookup();
-        var fetcher = context.optional(WikipediaArticleClient.Fetcher.class);
-        var articles = fetcher == null ? new WikipediaArticleClient()
-                : new WikipediaArticleClient(fetcher);
         var review = context.optional(Review.class);
         var resolver = new WikipediaLinkedReferenceResolver(pool.stream()
                 .filter(member -> !member.isPart() && member.hasTypeStamp()).toList());
@@ -141,7 +142,7 @@ public final class WikipediaBuildLinks {
                 boolean replace = !authoritative.isEmpty() && authoritative.equals(owner.qid());
                 Evidence evidence;
                 if (sentence != null) {
-                    var article = article(owner, articles, lookup, context, log);
+                    var article = owner.wikipediaArticle();
                     var selected = WikipediaSentenceLinks.select(article, sentence);
                     if (selected.size() > 1) {
                         var conflict = new Conflict(owner.getDisplayName() + " (" + owner.qid() + ")",
@@ -269,27 +270,6 @@ public final class WikipediaBuildLinks {
                 + (replacements.isEmpty() ? "" : "; replaced " + replacements.size() + " owner list(s)")
                 + "; " + withoutEvidence + " without the configured row or sentence; " + unresolved
                 + " links with no loaded compatible target");
-    }
-
-    private static WikipediaArticle article(WikidataDynamicObject owner, WikipediaArticleClient articles,
-            WikimediaEntityLookup lookup, QueryContext context, Consumer<String> log) throws Exception {
-        if (owner.wikipediaArticleAnswered() || owner.wikipediaArticle() != null) return owner.wikipediaArticle();
-        String title = WikipediaCorrespondence.title(owner);
-        if (title.isBlank()) {
-            var record = lookup.byQid(owner.qid()).execute(context);
-            title = record == null ? "" : record.sitelink(wikidata.WikidataLanguageDefaults.wikipediaSite());
-        }
-        log.accept(title.isBlank() ? "No Wikipedia article for " + owner.getDisplayName() + " (" + owner.qid() + ")."
-                : "Read structured article " + WikipediaArticleClient.pageUrl(title)
-                        + " for " + owner.getDisplayName() + " (" + owner.qid() + ").");
-        var page = title.isBlank() ? null : articles.structuredByTitle(title).execute(context);
-        var article = page == null ? null : page.article().structuredArticle();
-        if (!title.isBlank() && article == null) {
-            throw new IOException("No structured Wikipedia response for "
-                    + WikipediaArticleClient.pageUrl(title) + " (" + owner.qid() + ")");
-        }
-        owner.wikipediaArticleEvidence(article, true);
-        return article;
     }
 
     private static String evidenceUrl(SourceDocument document) {

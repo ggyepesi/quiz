@@ -715,7 +715,7 @@ public final class ProjectBuild {
                 WikipediaBuildLinks.Result linked;
                 try {
                     linked = WikipediaBuildLinks.apply(model, wikipediaLinks,
-                            run.dynamicObjects(), curation, context, say);
+                            run.dynamicObjects(), saved.objects(), curation, context, say);
                 } catch (java.io.IOException | batch.BatchExecutor.BatchFailedException failure) {
                     context.cancellation().throwIfCancelled();
                     linked = new WikipediaBuildLinks.Result(State.INCOMPLETE,

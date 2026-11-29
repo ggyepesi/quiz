@@ -41,7 +41,6 @@ public final class WikipediaTableRowInstanceEvidenceProvider
     private final WikipediaLinkedReferenceResolver linkedCandidates;
     private final String linkedReferenceType;
     private final WikimediaEntityLookup lookup;
-    private final wikipedia.WikipediaArticleClient articles;
     private final domain.DomainModel domain;
 
     public WikipediaTableRowInstanceEvidenceProvider(
@@ -63,10 +62,11 @@ public final class WikipediaTableRowInstanceEvidenceProvider
         this.linkedReferenceType = clean(linkedReferenceType);
         this.domain = java.util.Objects.requireNonNull(domain);
         lookup = new WikimediaEntityLookup(fetcher);
-        articles = new wikipedia.WikipediaArticleClient(fetcher::fetch);
     }
 
     @Override public String name() { return "Wikipedia table-row instances"; }
+
+    @Override public boolean needsStructuredWikipediaArticle() { return true; }
 
     @Override public boolean supports(EnrichmentRequest request) {
         return request != null && request.subject() != null
@@ -118,7 +118,7 @@ public final class WikipediaTableRowInstanceEvidenceProvider
             }
 
             @Override public EnrichmentProposal execute(QueryContext context) throws Exception {
-                WikipediaArticle article = article(request, context);
+                WikipediaArticle article = request.wikipediaArticle();
                 selection = WikipediaTableRows.select(article, spec);
                 List<WikipediaLinkedReferenceResolver.Link> links = selection.rows().stream()
                         .flatMap(row -> WikipediaLinkedReferenceResolver
@@ -288,19 +288,6 @@ public final class WikipediaTableRowInstanceEvidenceProvider
                     linkedReferenceType, value.getIdentifier()));
         }
         return List.copyOf(result.values());
-    }
-
-    private WikipediaArticle article(EnrichmentRequest request, QueryContext context)
-            throws Exception {
-        if (request.wikipediaArticle() != null) return request.wikipediaArticle();
-        WikimediaEntityLookup.EntityRecord entity =
-                lookup.byQid(request.subject().id()).execute(context);
-        String title = entity == null ? "" : entity.sitelink(
-                wikidata.WikidataLanguageDefaults.wikipediaSite());
-        if (title.isBlank()) return null;
-        wikipedia.WikipediaArticleClient.StructuredPage page =
-                articles.structuredByTitle(title).execute(context);
-        return page == null ? null : page.article().structuredArticle();
     }
 
     private SourceRef source(

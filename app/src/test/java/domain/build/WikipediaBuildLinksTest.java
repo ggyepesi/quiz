@@ -135,6 +135,27 @@ class WikipediaBuildLinksTest {
         assertEquals(1, reads.get(), "reusing a current build does not fetch the article");
     }
 
+    @Test void aReusedGenerateCanReadAnArticleRetainedOnlyInTheSavedSnapshot() throws Exception {
+        var fixture = sentenceFixture(false);
+        var pool = new domain.runtime.WikidataDynamicObjectJsonStore().loadAll(
+                fixture.storage().snapshotFile(fixture.model().name()));
+        var thebanTriad = pool.stream().filter(value -> value.qid().equals("Q2984900"))
+                .findFirst().orElseThrow();
+        WikipediaArticleAcquisition.retain(List.of(thebanTriad), articleContext(new AtomicInteger(), TRIAD_HTML));
+        ProjectSave.plan(new ProjectSave.Input(fixture.model(),
+                new ProjectSave.Run(pool, List.of(), null, fixture.model().copy()),
+                null, List.of()), fixture.storage()).write();
+
+        var report = ProjectBuild.run(fixture.model(), fixture.storage(), new QueryContext()
+                .with(wikipedia.WikipediaArticleClient.Fetcher.class, uri -> {
+                    throw new AssertionError("Use the saved revision, not a new parse: " + uri);
+                }), null);
+        assertEquals(ProjectBuild.State.CURRENT, report.outcome(), report::toString);
+        assertEquals(ProjectBuild.Action.REUSED, report.steps().getFirst().action());
+        assertEquals(List.of("Q58373", "Q29409", "Q190521"),
+                members(fixture, "Q2984900").stream().map(Viewable::getIdentifier).toList());
+    }
+
     @Test void aMissingSentenceKeepsTheEmptyGroupAndAReadFailureIsNotAnEmptyAnswer() throws Exception {
         var fixture = sentenceFixture(false);
         var snapshot = fixture.storage().snapshotFile(fixture.model().name()).toPath();

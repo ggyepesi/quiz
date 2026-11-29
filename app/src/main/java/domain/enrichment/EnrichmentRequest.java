@@ -66,6 +66,11 @@ public record EnrichmentRequest(
         this(subject, targetField, collection, sources, targetSchema, null);
     }
 
+    EnrichmentRequest withWikipediaArticle(domain.datasource.evidence.WikipediaArticle article) {
+        return new EnrichmentRequest(subject, targetField, collection, sources, targetSchema,
+                currentValue, categoryMemberships, articleIntroduction, article, infoboxParameters);
+    }
+
     public EnrichmentRequest {
         sources = sources == null ? List.of() : List.copyOf(sources);
         categoryMemberships = categoryMemberships == null

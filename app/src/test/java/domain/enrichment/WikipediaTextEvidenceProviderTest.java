@@ -283,17 +283,11 @@ class WikipediaTextEvidenceProviderTest {
      * exact section evidence and does not turn links into domain entities. */
     @Test void articlePassagesProposeBoundedContentAndOmitMaintenanceSections()
             throws Exception {
-        String source = """
-                {"entities":{"Q9000":{"labels":{"en":{"value":"Achilles"}},
-                  "sitelinks":{"enwiki":{"title":"Achilles"}},"claims":{}}}}
-                """;
-        String article = """
-                {"query":{"pages":[{"pageid":12,"title":"Achilles","lastrevid":77,
-                  "extract":"<p>Achilles was a hero of the Trojan War.</p><h2>Myths</h2><p>He was hidden on Skyros.</p><p>Odysseus discovered him.</p><h2>References</h2><p>This citation list is not narrative content.</p>"}]}}
-                """;
+        var article = retainedArticle("77", """
+                <p>Achilles was a hero of the Trojan War.</p><h2>Myths</h2><p>He was hidden on Skyros.</p><p>Odysseus discovered him.</p><h2>References</h2><p>This citation list is not narrative content.</p>
+                """);
         WikipediaTextEvidenceProvider provider = new WikipediaTextEvidenceProvider(uri -> {
-            if (uri.getHost().contains("wikipedia")) return article;
-            return source;
+            throw new AssertionError("Interpretation must reuse the retained article: " + uri);
         }, null, null, List.of(),
                 WikipediaTextEvidenceProvider.CandidateEvidenceMode
                         .ARTICLE_PASSAGES);
@@ -304,7 +298,7 @@ class WikipediaTextEvidenceProviderTest {
         EnrichmentRequest request = new EnrichmentRequest(
                 new EnrichmentProposal.Subject(
                         "Character", "Q9000", "Q9000", "Achilles"),
-                "narrativeText", false, List.of(), field, null);
+                "narrativeText", false, List.of(), field, null, List.of(), null, article);
 
         EnrichmentProposal result = provider.discover(request).execute(new QueryContext());
 
@@ -377,17 +371,11 @@ class WikipediaTextEvidenceProviderTest {
 
     @Test void articlePassagesCanProposeTypedInstancesWithExplicitFieldMappings()
             throws Exception {
-        String source = """
-                {"entities":{"Q9000":{"labels":{"en":{"value":"Achilles"}},
-                  "sitelinks":{"enwiki":{"title":"Achilles"}},"claims":{}}}}
-                """;
-        String article = """
-                {"query":{"pages":[{"pageid":12,"title":"Achilles","lastrevid":77,
-                  "extract":"<p>Achilles was a hero of the Trojan War.</p><h2>Myths</h2><p>He was hidden on Skyros.</p>"}]}}
-                """;
+        var article = retainedArticle("77", """
+                <p>Achilles was a hero of the Trojan War.</p><h2>Myths</h2><p>He was hidden on Skyros.</p>
+                """);
         WikipediaTextEvidenceProvider provider = new WikipediaTextEvidenceProvider(uri -> {
-            if (uri.getHost().contains("wikipedia")) return article;
-            return source;
+            throw new AssertionError("Interpretation must reuse the retained article: " + uri);
         }, null, null, List.of(),
                 WikipediaTextEvidenceProvider.CandidateEvidenceMode
                         .ARTICLE_PASSAGE_INSTANCES,
@@ -400,7 +388,7 @@ class WikipediaTextEvidenceProviderTest {
         EnrichmentRequest request = new EnrichmentRequest(
                 new EnrichmentProposal.Subject(
                         "Character", "Q9000", "Q9000", "Achilles"),
-                "episodes", true, List.of(), episodes, List.of());
+                "episodes", true, List.of(), episodes, List.of(), List.of(), null, article);
 
         EnrichmentProposal result = provider.discover(request).execute(new QueryContext());
 
@@ -422,7 +410,7 @@ class WikipediaTextEvidenceProviderTest {
 
         EnrichmentRequest repeated = new EnrichmentRequest(request.subject(),
                 "episodes", true, List.of(), episodes,
-                List.of(result.fields().getFirst().proposedValue()));
+                List.of(result.fields().getFirst().proposedValue()), List.of(), null, article);
         EnrichmentProposal remaining = provider.discover(repeated)
                 .execute(new QueryContext());
         assertEquals(1, remaining.instances().size(),
@@ -475,17 +463,11 @@ class WikipediaTextEvidenceProviderTest {
 
     private static EnrichmentProposal passageInstances(String revision, String introduction)
             throws Exception {
-        String source = """
-                {"entities":{"Q9000":{"labels":{"en":{"value":"Achilles"}},
-                  "sitelinks":{"enwiki":{"title":"Achilles"}},"claims":{}}}}
-                """;
-        var json = new com.fasterxml.jackson.databind.ObjectMapper();
-        String article = "{\"query\":{\"pages\":[{\"pageid\":12,\"title\":\"Achilles\","
-                + "\"lastrevid\":" + revision + ",\"extract\":" + json.valueToTree(
-                        introduction + "<h2>Myths</h2><p>He was hidden on Skyros.</p>")
-                + "}]}}";
-        WikipediaTextEvidenceProvider provider = new WikipediaTextEvidenceProvider(uri ->
-                uri.getHost().contains("wikipedia") ? article : source,
+        var article = retainedArticle(revision,
+                introduction + "<h2>Myths</h2><p>He was hidden on Skyros.</p>");
+        WikipediaTextEvidenceProvider provider = new WikipediaTextEvidenceProvider(uri -> {
+            throw new AssertionError("Interpretation must reuse the retained article: " + uri);
+        },
                 null, null, List.of(),
                 WikipediaTextEvidenceProvider.CandidateEvidenceMode.ARTICLE_PASSAGE_INSTANCES,
                 new domain.datasource.wikipedia.WikipediaDatasourceProvider
@@ -496,8 +478,16 @@ class WikipediaTextEvidenceProviderTest {
                 "Episode", false, false, false, false, "", false);
         return provider.discover(new EnrichmentRequest(
                 new EnrichmentProposal.Subject("Character", "Q9000", "Q9000", "Achilles"),
-                "episodes", true, List.of(), episodes, List.of()))
+                "episodes", true, List.of(), episodes, List.of(), List.of(), null, article))
                 .execute(new QueryContext());
+    }
+
+    private static domain.datasource.evidence.WikipediaArticle retainedArticle(String revision, String html) {
+        var parsed = wikipedia.WikipediaArticleClient.parseArticleText(html);
+        var source = wikipedia.WikipediaArticleClient.sourceDocument(
+                "Achilles", revision, parsed.text(), List.of(), parsed.links());
+        return new domain.datasource.evidence.WikipediaArticle(
+                source, parsed.text(), List.of(), parsed.structuredSections());
     }
 
     private static EnrichmentRequest charactersRequest(

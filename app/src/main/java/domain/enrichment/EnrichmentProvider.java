@@ -14,5 +14,8 @@ public interface EnrichmentProvider {
 
     boolean supports(EnrichmentRequest request);
 
+    /** This operation interprets retained article structure; acquisition happens once before review. */
+    default boolean needsStructuredWikipediaArticle() { return false; }
+
     Query<EnrichmentProposal> discover(EnrichmentRequest request);
 }
