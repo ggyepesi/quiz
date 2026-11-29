@@ -200,11 +200,12 @@ public class ModelBuilderFrame extends JFrame {
         this.processRunner = new SwingProcessRunner(
                 queryContext, logWindow, new SwingProcessInputHandler(this));
         this.runSection = new RunSection(new RunSection.Actions(
-                () -> startGeneration(this::prepareClassGeneration),
+                () -> startGeneration(() -> prepareClassGeneration(false)),
                 () -> startGeneration(this::prepareDomainGeneration), this::buildProject,
                 () -> startGeneration(this::prepareRemap), () -> startGeneration(this::prepareEnrich),
                 instancesWindow::show, this::showRunReport,
-                () -> showStatementsWindow(querySession.runner())),
+                () -> showStatementsWindow(querySession.runner()),
+                () -> startGeneration(() -> prepareClassGeneration(true))),
                 this::storeGenerationDepth);
         this.classModelPanel.onModelChanged(this::modelChanged);
         this.selectionsPanel = new SelectionViewerPanel(projectModel, apiClient, client);
@@ -742,7 +743,7 @@ public class ModelBuilderFrame extends JFrame {
         refreshProjectKindUi();
     }
 
-    private GenerationWorkflows.Action prepareClassGeneration() {
+    private GenerationWorkflows.Action prepareClassGeneration(boolean append) {
         sourceWorkbench.applyEdits();
         GeneratedClassModel selected = activeClass();
         String problem = GenerationWorkflows.membershipProblem(projectModel, selected);
@@ -750,7 +751,7 @@ public class ModelBuilderFrame extends JFrame {
             warnNothingToGenerate(problem);
             return null;
         }
-        return generationWorkflows.generateClass(projectModel, selected, runSection.depth(), runState.current());
+        return generationWorkflows.generateClass(projectModel, selected, runSection.depth(), runState.current(), append);
     }
 
     private GenerationWorkflows.Action prepareRemap() {
@@ -1101,6 +1102,7 @@ public class ModelBuilderFrame extends JFrame {
     }
 
     private void refreshRunControls() {
+        runSection.setRunLocked(configurationLocked, runState.current() != null);
         runSection.updateRunReport(runState.current());
         sourceWorkbench.refreshDomainOverview();
     }

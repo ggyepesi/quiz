@@ -250,6 +250,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
             }
         });
         var projectActions = buildActions.addSource("project", "Project", null);
+        buildAction = buildActions.addAction(projectActions, "build-project", "Build project", buildDetail, null);
         var loadInstancesTools = new JPanel(new FlowLayout(FlowLayout.LEFT));
         loadInstancesTools.add(loadInstances);
         loadInstancesTools.add(cancelLoadInstances);
@@ -273,7 +274,6 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         loadInstancesAction = buildActions.addAction(projectActions, "load-instances", "Load instances",
                 loadInstancesDetail, null);
         loadInstances.addActionListener(event -> loadSavedInstances());
-        buildAction = buildActions.addAction(projectActions, "build-project", "Build project", buildDetail, null);
         graphRunAction = buildActions.addAction(projectActions, "run-graph", "Run graph", graphRunDetail, null);
         planGraph.addActionListener(event -> planGraphRun());
         graphReview = new GraphDecisionReviewPanel(project,
@@ -307,7 +307,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
             if (loaded.stale()) queries.info(loaded.staleWarning());
         }
         runSection = new RunSection(new RunSection.Actions(
-                () -> startGeneration("generating the selected class", this::generateClass),
+                () -> startGeneration("generating the selected class", () -> generateClass(false)),
                 () -> startGeneration("generating the project", this::generateDomain),
                 // Build project, Show instances and Statements are already this workbench's
                 // own actions (Build → Project, Load instances, Discovery); no second route.
@@ -319,7 +319,8 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
                 null,
                 () -> GenerationWorkflows.showReport(this, generationRunner, project.projectName(),
                         runState.workflowSubject(), runState.current()),
-                null),
+                null,
+                () -> startGeneration("generating the selected class to add", () -> generateClass(true))),
                 depth -> {
                     var clazz = activeGenerationClass();
                     if (clazz == null || clazz.isImported()) return;
@@ -327,6 +328,13 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
                     project.recordModelChange("Generation depth for " + clazz.className());
                     updateSave();
                 });
+        var singleStepControls = new JPanel(new BorderLayout());
+        singleStepControls.add(Dialogs.wrapped("Run an operation on its own. It does not run the saved build "
+                + "or save the result. For the full build, choose Build project."), BorderLayout.NORTH);
+        singleStepControls.add(runSection, BorderLayout.CENTER);
+        var singleStepDetail = new JPanel(new BorderLayout());
+        singleStepDetail.add(singleStepControls, BorderLayout.NORTH);
+        buildActions.addAction(projectActions, "run-single-step", "Run a single step", singleStepDetail, null);
         generationRunner.onRunningChanged(running -> {
             generating = running;
             configuration.setEditingEnabled(!running);
@@ -376,7 +384,6 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         var actionTabs = new JTabbedPane();
         actionTabs.setName("unified.action-tabs");
         actionTabs.addTab("Discovery", discoveryActions);
-        buildActions.add(runSection, BorderLayout.NORTH);
         actionTabs.addTab("Build", buildActions);
         actionTabs.addTab("Datasource", datasourceActions);
         actionTabs.addTab("Transform", new DetachablePanel(
@@ -405,7 +412,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         if (clazz != null) runSection.syncDepth(clazz.generationDepth());
     }
 
-    private GenerationWorkflows.Action generateClass() {
+    private GenerationWorkflows.Action generateClass(boolean append) {
         var live = project.projectModel();
         var clazz = activeGenerationClass();
         String problem = GenerationWorkflows.membershipProblem(live, clazz);
@@ -413,7 +420,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
             saveStatus.setText(problem);
             return null;
         }
-        return generationWorkflows.generateClass(live, clazz, runSection.depth(), runState.current());
+        return generationWorkflows.generateClass(live, clazz, runSection.depth(), runState.current(), append);
     }
 
     private GenerationWorkflows.Action generateDomain() {

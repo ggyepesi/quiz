@@ -3,6 +3,10 @@ package domain.config;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import domain.build.BuildSources;
+import domain.build.CompiledPipelineRun;
+import domain.build.PipelineRequest;
+import domain.build.PopulationSourceExecution;
+import domain.compile.rule.RuleTreeCompiler;
 import domain.datasource.Datasources;
 import domain.datasource.api.SourceEffect;
 import domain.datasource.text.TextDatasourceProvider;
@@ -12,6 +16,7 @@ import domain.datasource.api.SourceBindingSlot;
 import domain.datasource.api.SourceBindingTarget;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import wikidata.query.template.rule.RuleNodeQueryBuilder;
 
 import java.io.File;
 import java.nio.file.Files;
@@ -62,6 +67,44 @@ class PerseusPilotModelTest {
         assertEquals("Character", passage.fields().stream()
                 .filter(f -> f.name().equals(spec.referencesField()))
                 .findFirst().orElseThrow().entityClassName());
+    }
+
+    @Test void mythologyGenerationQueriesExactlyTheExplicitClassicalWorkQid() throws Exception {
+        var mythology = new GeneratedProjectModelStore().load(
+                new File("../data/wikidata/mythology/mythology.model.json"));
+        var run = CompiledPipelineRun.compile(PipelineRequest.generateDomain(mythology));
+        assertFalse(run.blocked(), run.explain());
+        var project = run.request().model();
+        var work = project.findClass("ClassicalWork");
+        assertTrue(work.seedQids().isEmpty(), "the explicit membership must suffice on its own");
+
+        var input = PopulationSourceExecution.resolve(project, work, run.domainSources());
+        assertTrue(input.available(), input.reason());
+        assertTrue(input.requiresRootQuery());
+        var rule = input.apply(RuleTreeCompiler.compileClass(work, project));
+        assertEquals(List.of("Q817383"), List.copyOf(rule.includedQids()));
+        assertTrue(rule.allSourceQids().isEmpty(), "Q817383 is a member, not a type");
+        String query = RuleNodeQueryBuilder.fieldOptimizedValuesQuery(rule);
+        assertTrue(query.contains("VALUES ?value { wd:Q817383 }"), query);
+    }
+
+    @Test void generatingOnlyClassicalWorkKeepsTheCharacterDeclarationThatTheProjectReferences()
+            throws Exception {
+        var mythology = new GeneratedProjectModelStore().load(
+                new File("../data/wikidata/mythology/mythology.model.json"));
+        var work = mythology.findClass("ClassicalWork");
+        var scoped = mythology.copyWithRoot(work);
+
+        // The class-generation query compiles its detached project before any acquisition.
+        // Changing the extraction root used to remove Character and invalidate DeityGroupDiscovery.
+        var run = CompiledPipelineRun.compile(
+                PipelineRequest.generateClassPreview(scoped, work.className(), work.generationDepth()));
+        assertFalse(run.blocked(), run.explain());
+        assertEquals("ClassicalWork", run.model().rootClass().className());
+        assertEquals("Character", run.request().model().findClass("Character").className());
+        assertEquals(mythology.classes().stream().map(GeneratedClassModel::declarationId).toList(),
+                run.request().model().classes().stream().map(GeneratedClassModel::declarationId).toList());
+        assertEquals("Character", mythology.rootClass().className(), "the live project is unchanged");
     }
 
     @Test void anOldDivisionIsIgnoredAndNotSavedAgainRegardlessOfPropertyOrder() throws Exception {

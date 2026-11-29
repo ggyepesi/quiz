@@ -448,10 +448,15 @@ raises the existing viewer without resetting it. The window includes configured 
 the saved graph annotations, partitioned as in ModelBuilder. Use **Review graph decisions**
 to edit annotations.
 
-ModelBuilder mounts `RunSection` below the class tree; Unified Workbench mounts it on **Build**.
+The **Build** tab opens on **Build project**. In Unified Workbench, choose
+**Build → Project → Run a single step** to generate or update instances without running the
+saved build or saving the result. ModelBuilder keeps the same controls below the class tree.
 Both use `GenerationWorkflows` for **Generate class**, **Generate domain**, **Remap** and
 **Enrich**, including their plans, execution settings and explicit **Accept** step. Both use
 the run-backed `InstancesWindow` for ordinary instances, the toolbar and graph decisions.
+With instances loaded, **Generate class to add** runs only the selected class and prepares
+the combined result. **Add to loaded instances** installs it without replacing existing
+records of the same type and identity. It does not run the project's graph or save the result.
 The host still settles drafts, starts the workflow and installs the accepted run. ModelBuilder's
 separate Activity row is unchanged.
 

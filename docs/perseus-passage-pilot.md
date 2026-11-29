@@ -19,9 +19,12 @@ document under **Not run by Build (Find data review)**.
 ## Run a review
 
 1. Open **Mythology** in Unified Workbench. If your snapshot predates the pilot,
-   use **Build project** to get both the existing characters and the new
-   `ClassicalWork` instance, *Library* (Q817383). **Generate class** alone only
-   supplies the work preview, not the character pool.
+   load the existing characters with **Build → Project → Load instances** if they
+   are not already loaded. Select **ClassicalWork**, then choose **Build → Project →
+   Run a single step → Generate class to add**. Click **Execute**, then **Add to loaded
+   instances**. This adds *Library* (Q817383) in memory without regenerating the
+   characters or running `DeityGroupDiscovery`. Use **Save domain** if you want the
+   new work to remain available after reopening the project.
 2. Pick `ClassicalWork.passages` in the configuration tree.
    Open **Datasource → Selected field → Configured field evidence → Text passages**
    and click **Find text passages…**.

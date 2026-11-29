@@ -1102,6 +1102,44 @@ class UnifiedWorkbenchPanelTest {
         });
     }
 
+    @Test void buildProjectIsPrimaryAndStandaloneGenerationIsShownOnlyWhenRequested() throws Exception {
+        var opened = open();
+        SwingUtilities.invokeAndWait(() -> {
+            try (var workbench = new UnifiedWorkbenchPanel(opened.domain())) {
+                var tabs = actionTabs(workbench);
+                var build = navigatorIn(tabs, "Build");
+                tabs.setSelectedComponent(build);
+                assertEquals("Build project", build.tree().getLastSelectedPathComponent().toString());
+                var project = (DefaultMutableTreeNode) actionNode(build, "Build project").getParent();
+                assertEquals("Build project", project.getFirstChild().toString());
+                assertSame(project, actionNode(build, "Run a single step").getParent());
+                var plan = find(build, JButton.class, button -> "Plan build".equals(button.getText()));
+                var generate = find(build, JButton.class, button -> "Generate domain".equals(button.getText()));
+                assertTrue(visibleWithin(plan, build));
+                assertFalse(visibleWithin(generate, build));
+
+                selectAction(workbench, "Run a single step");
+                assertFalse(visibleWithin(plan, build));
+                assertTrue(visibleWithin(generate, build));
+                assertTrue(opened.working().buildOperations().isEmpty());
+                assertTrue(generate.isEnabled(), "standalone generation does not require a build plan");
+                assertTrue(opened.domain().capability(ProjectBacking.class).unsavedModelChanges().isEmpty());
+
+                selectAction(workbench, "Build project");
+                assertTrue(visibleWithin(plan, build));
+                assertFalse(visibleWithin(generate, build));
+            }
+        });
+        assertEquals(opened.savedModel(), Files.readString(opened.modelPath()));
+    }
+
+    private static boolean visibleWithin(Component component, Container root) {
+        for (Component parent = component; parent != root; parent = parent.getParent()) {
+            if (parent == null || !parent.isVisible()) return false;
+        }
+        return true;
+    }
+
     @Test void theWholeTransformNavigatorMovesWithItsSelectionAndEditor() throws Exception {
         var opened = open();
         SwingUtilities.invokeAndWait(() -> {

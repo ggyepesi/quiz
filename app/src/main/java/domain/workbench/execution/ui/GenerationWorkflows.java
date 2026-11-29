@@ -183,34 +183,34 @@ public final class GenerationWorkflows {
     /** Generates {@code selected} from a detached copy of {@code model} rooted at that class. */
     public Action generateClass(GeneratedProjectModel model, GeneratedClassModel selected, int depth,
             GenerationRun previous) {
-        GeneratedProjectModel rooted = rootedAt(model, selected);
+        return generateClass(model, selected, depth, previous, false);
+    }
+
+    public Action generateClass(GeneratedProjectModel model, GeneratedClassModel selected, int depth,
+            GenerationRun previous, boolean append) {
+        if (append && previous == null) throw new IllegalArgumentException("Load instances before adding a class.");
+        GeneratedProjectModel rooted = model.copyWithRoot(selected);
         String className = rooted.rootClass().className();
+        String phase = append ? "generate-class-to-add" : "generate-class";
         var settings = new GenerationExecutionSettings();
         var compiled = CompiledPipelineRun.compile(
                 PipelineRequest.generateClassPreview(rooted, className, depth));
         var pipeline = new ProcessWorkflowPipeline(List.of(
-                new ProcessWorkflowPipeline.Phase("generate-class", "Generate selected class",
-                        "Discover and materialize the selected class with its configured depth and fields.",
+                new ProcessWorkflowPipeline.Phase(phase, "Generate selected class",
+                        append ? "Generate the selected class and prepare it for addition to the loaded instances."
+                               : "Discover and materialize the selected class with its configured depth and fields.",
                         List.of(className, "Depth " + depth))));
-        return operation("Generate class — " + className,
-                "Generate the selected class, inspect the result, then explicitly "
-                        + "accept it into the instances view.",
-                "generate-class", new GenerateInstancesQuery(compiled, settings, depth),
+        return operation((append ? "Generate class to add — " : "Generate class — ") + className,
+                append ? "Generate the selected class only. Add to loaded instances keeps the loaded "
+                        + "instances, including any with the same type and identity. Nothing is saved."
+                       : "Generate the selected class. Accept replaces the loaded instances with this result. "
+                        + "Nothing is saved.",
+                phase, new GenerateInstancesQuery(compiled, settings, depth,
+                        append ? model.copy() : null, append ? previous : null),
                 pipeline, rooted, previous, settings, true, false, scope -> {
                     scope.put("Selected class", className);
                     scope.put("Depth", depth);
-                });
-    }
-
-    /** A detached copy of the project rooted at one of its classes, found by declaration id. */
-    static GeneratedProjectModel rootedAt(GeneratedProjectModel model, GeneratedClassModel selected) {
-        GeneratedProjectModel rooted = model.copy();
-        GeneratedClassModel root = rooted.resolveClass(selected.declarationId(), selected.className());
-        if (root == null) {
-            throw new IllegalArgumentException("Class " + selected.className() + " is not in " + model.name());
-        }
-        if (root != rooted.rootClass()) rooted.rootClass(root);
-        return rooted;
+                }, append ? "Add to loaded instances" : null);
     }
 
     /** Returns no action when the reader cancels the recovery choice. */
@@ -330,6 +330,14 @@ public final class GenerationWorkflows {
             ProcessWorkflowPipeline pipeline, GeneratedProjectModel snapshot, GenerationRun previous,
             GenerationExecutionSettings settings, boolean networked, boolean showExistingRuleEffects,
             Consumer<DynamicViewable> describeScope) {
+        return operation(title, description, phase, query, pipeline, snapshot, previous, settings,
+                networked, showExistingRuleEffects, describeScope, null);
+    }
+
+    private Action operation(String title, String description, String phase, Query<GenerationRun> query,
+            ProcessWorkflowPipeline pipeline, GeneratedProjectModel snapshot, GenerationRun previous,
+            GenerationExecutionSettings settings, boolean networked, boolean showExistingRuleEffects,
+            Consumer<DynamicViewable> describeScope, String wholeResultVerb) {
         var process = new GenerationOperationProcess(title, description, phase, query, pipeline, settings, networked);
         var summary = new DynamicViewable(title.toLowerCase(Locale.ROOT).replace(' ', '-'), snapshot.name());
         summary.type(OPERATION);
@@ -356,7 +364,7 @@ public final class GenerationWorkflows {
                         }
                     }
                     return new ProcessWorkflowPlan(title, description, tabs);
-                });
+                }, wholeResultVerb);
     }
 
     private static DynamicViewable ruleEffectSummary(RuleEffects.Effect effect, String phase) {
@@ -380,11 +388,20 @@ public final class GenerationWorkflows {
         private final Function<Object, String> valueLinker;
         private final Process<GenerationRun> process;
         private final Supplier<ProcessWorkflowPlan> plan;
+        private final String wholeResultVerb;
 
         private Action(String id, String title, String resultPhase, String projectName,
                 ProcessWorkflowPipeline pipeline, GenerationExecutionSettings settings,
                 boolean networked, Function<Object, String> valueLinker,
                 Process<GenerationRun> process, Supplier<ProcessWorkflowPlan> plan) {
+            this(id, title, resultPhase, projectName, pipeline, settings, networked, valueLinker,
+                    process, plan, null);
+        }
+
+        private Action(String id, String title, String resultPhase, String projectName,
+                ProcessWorkflowPipeline pipeline, GenerationExecutionSettings settings,
+                boolean networked, Function<Object, String> valueLinker,
+                Process<GenerationRun> process, Supplier<ProcessWorkflowPlan> plan, String wholeResultVerb) {
             this.id = id;
             this.title = title;
             this.resultPhase = resultPhase;
@@ -395,6 +412,7 @@ public final class GenerationWorkflows {
             this.valueLinker = valueLinker;
             this.process = process;
             this.plan = plan;
+            this.wholeResultVerb = wholeResultVerb;
         }
 
         public String projectName() { return projectName; }
@@ -411,7 +429,8 @@ public final class GenerationWorkflows {
             return status != ProcessStatus.PARTIAL || !settings.requireComplete();
         }
         @Override public ProcessWorkflowResults<GenerationRun> results(ProcessOutcome<GenerationRun> outcome) {
-            return runResults(title, resultPhase, projectName, outcome.result(), outcome, pipeline, true);
+            return runResults(title, resultPhase, projectName, outcome.result(), outcome, pipeline, true,
+                    wholeResultVerb);
         }
         @Override public void apply(List<GenerationRun> decisions) {
             if (!decisions.isEmpty()) acceptRun.accept(decisions.getFirst());
@@ -434,6 +453,13 @@ public final class GenerationWorkflows {
     public static ProcessWorkflowResults<GenerationRun> runResults(
             String title, String phase, String projectName, GenerationRun run,
             ProcessOutcome<GenerationRun> outcome, ProcessWorkflowPipeline pipeline, boolean acceptRun) {
+        return runResults(title, phase, projectName, run, outcome, pipeline, acceptRun, null);
+    }
+
+    private static ProcessWorkflowResults<GenerationRun> runResults(
+            String title, String phase, String projectName, GenerationRun run,
+            ProcessOutcome<GenerationRun> outcome, ProcessWorkflowPipeline pipeline, boolean acceptRun,
+            String wholeResultVerb) {
         var effects = RuleEffects.inPipelineOrder(RuleEffects.fromRun(
                 run.fieldCoverage(), run.selfReferenceAudit(), run.ownedCompositionAudit(),
                 run.kindClassificationAudit(), run.projectionAudit()), pipeline);
@@ -449,14 +475,18 @@ public final class GenerationWorkflows {
         summary.put("Objects in the pool", run.size());
 
         List<ProcessWorkflowResults.Tab<GenerationRun>> tabs = new ArrayList<>();
+        boolean cardDecides = acceptRun && wholeResultVerb == null;
         tabs.add(new ProcessWorkflowResults.Tab<>("Summary", List.of(
-                new ProcessWorkflowResults.Card<>(summary, () -> acceptRun ? run : null, acceptRun))));
+                new ProcessWorkflowResults.Card<>(summary, () -> cardDecides ? run : null, cardDecides))));
         for (RuleEffects.Effect effect : effects) {
             tabs.add(new ProcessWorkflowResults.Tab<>(
                     effect.phase().label() + " · " + effect.title(), instanceCards(effect.instances())));
         }
         tabs.add(new ProcessWorkflowResults.Tab<>("All objects (" + run.size() + ")", instanceCards(run.instances())));
-        return new ProcessWorkflowResults<>(title + " — results", outcome.summary(), "Accept", tabs);
+        return wholeResultVerb == null
+                ? new ProcessWorkflowResults<>(title + " — results", outcome.summary(), "Accept", tabs)
+                : new ProcessWorkflowResults<>(title + " — results", outcome.summary(), wholeResultVerb,
+                        tabs, () -> run, "Close without adding");
     }
 
     static List<ProcessWorkflowResults.Card<GenerationRun>> instanceCards(List<? extends Viewable> instances) {

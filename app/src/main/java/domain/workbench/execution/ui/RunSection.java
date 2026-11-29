@@ -21,13 +21,22 @@ public final class RunSection extends JPanel {
      *  a host whose own actions already offer it must not show a second route to it. */
     public record Actions(Runnable generateClass, Runnable generateDomain, Runnable buildProject,
                           Runnable remap, Runnable enrich, Runnable showInstances,
-                          Runnable showRunReport, Runnable showStatements) { }
+                          Runnable showRunReport, Runnable showStatements, Runnable generateClassToAdd) {
+        public Actions(Runnable generateClass, Runnable generateDomain, Runnable buildProject,
+                Runnable remap, Runnable enrich, Runnable showInstances,
+                Runnable showRunReport, Runnable showStatements) {
+            this(generateClass, generateDomain, buildProject, remap, enrich, showInstances,
+                    showRunReport, showStatements, null);
+        }
+    }
 
     private final JButton runReportButton =
             new JButton("Run report");
 
     private final JButton generateButton =
             new JButton("Generate class");
+
+    private final JButton generateClassToAddButton = new JButton("Generate class to add");
 
     // Generates EVERY class in the domain into one snapshot (each served as its
     // own type), vs "Generate class" which does the selected class only.
@@ -113,11 +122,20 @@ public final class RunSection extends JPanel {
         if (actions.showStatements() != null) runRow2.add(showStatementsButton);
 
         add(runRow1);
+        if (actions.generateClassToAdd() != null) {
+            var addRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
+            generateClassToAddButton.setToolTipText(
+                    "Generate the selected class, keeping the loaded instances. Load instances first.");
+            addRow.add(generateClassToAddButton);
+            add(addRow);
+        }
         add(runRowReuse);
         add(runRow2);
 
         updateRunReport(null);
         generateButton.addActionListener(event -> actions.generateClass().run());
+        generateClassToAddButton.setEnabled(false);
+        listen(generateClassToAddButton, actions.generateClassToAdd());
         generateDomainButton.addActionListener(event -> actions.generateDomain().run());
         listen(buildProjectButton, actions.buildProject());
         remapButton.addActionListener(event -> actions.remap().run());
@@ -169,6 +187,7 @@ public final class RunSection extends JPanel {
     public void setRunLocked(boolean locked, boolean hasRun) {
         depthSpinner.setEnabled(!locked);
         generateButton.setEnabled(!locked);
+        generateClassToAddButton.setEnabled(!locked && hasRun);
         generateDomainButton.setEnabled(!locked);
         buildProjectButton.setEnabled(!locked);
         remapButton.setEnabled(!locked && hasRun);

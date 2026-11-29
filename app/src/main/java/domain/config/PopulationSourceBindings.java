@@ -164,10 +164,14 @@ final class PopulationSourceBindings {
             return new SourceRecipe(WikidataDatasourceProvider.ID,
                     WikidataDatasourceProvider.STATEMENT_MEMBERSHIP, parameters);
         }
-        if (!seeds.isEmpty()) {
+        // An explicit bound lists the members themselves, just like a seed-only
+        // population. Use the same operation without copying them into seedQids.
+        List<String> explicitMembers = membership.kind() == EntityBound.Kind.EXPLICIT
+                ? targets : seeds;
+        if (!explicitMembers.isEmpty()) {
             return new SourceRecipe(WikidataDatasourceProvider.ID,
                     WikidataDatasourceProvider.SEED_LIST,
-                    java.util.Map.of("ids", String.join(",", seeds)));
+                    java.util.Map.of("ids", String.join(",", explicitMembers)));
         }
         return null;
     }

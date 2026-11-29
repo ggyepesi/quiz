@@ -229,7 +229,7 @@ class PanelLayoutIsCheckedInTest {
                 describe(actual, "Unified Workbench / Build project", unified);
                 find(unified, SingleRootClassModelPanel.class).selectConstruct(backing.projectModel());
                 describe(actual, "Unified Workbench / Edit build steps", unified);
-                for (String action : List.of("Review graph decisions", "Run graph", "Load instances")) {
+                for (String action : List.of("Run a single step", "Review graph decisions", "Run graph", "Load instances")) {
                     selectAction(tabs, "Build", action);
                     describe(actual, "Unified Workbench / " + action, unified);
                 }

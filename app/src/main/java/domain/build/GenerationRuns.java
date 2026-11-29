@@ -1,6 +1,8 @@
 package domain.build;
 
 import domain.compile.codegen.GeneratedViewableRuntime;
+import domain.compile.transform.PoolCopy;
+import domain.config.GeneratedProjectModel;
 import domain.runtime.WikidataDynamicObject;
 
 import java.util.Collection;
@@ -43,6 +45,30 @@ public final class GenerationRuns {
         GeneratedViewableRuntime finished = superseded(previous, next);
         if (finished != null) finished.close();
         return next;
+    }
+
+    /** Add the selected class's generated graph to the loaded run. This is a local
+     * materialization, not a regeneration or replay of the loaded graph. */
+    public static GenerationRun appendClass(GeneratedProjectModel snapshot,
+            GenerationRun loaded, GenerationRun generated) throws Exception {
+        var pool = PoolCopy.appending(loaded.dynamicObjects(), generated.dynamicObjects());
+        var pipeline = new GenerationPipeline();
+        var runtime = pipeline.buildRuntime(snapshot);
+        var quality = new GenerationRun.Quality(loaded.quality().complete() && generated.quality().complete(),
+                java.util.stream.Stream.concat(loaded.quality().warnings().stream(),
+                        generated.quality().warnings().stream()).distinct().toList(),
+                java.util.stream.Stream.concat(loaded.quality().unavailableQids().stream(),
+                        generated.quality().unavailableQids().stream()).toList());
+        try {
+            // The two settled graphs are not a shared pre-construction checkpoint.
+            // Keep the loaded coverage (it is still true); Enrich can check new members.
+            return new GenerationRun(snapshot, loaded.depth(), pipeline.plan(snapshot), pool, runtime,
+                    pipeline.materialize(runtime, pool), null, loaded.loadedDeclarations(), quality)
+                    .producedLike(loaded);
+        } catch (Exception | Error failure) {
+            runtime.close();
+            throw failure;
+        }
     }
 
     /** What {@link #narrowedTo} produced: the new pool, and what the ids accounted for. */

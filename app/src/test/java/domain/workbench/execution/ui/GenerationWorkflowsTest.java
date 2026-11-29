@@ -7,6 +7,7 @@ import domain.build.GenerateDomainProcess;
 import domain.build.GenerationOperationProcess;
 import domain.build.GenerationRecoveryStore;
 import domain.build.GenerationRun;
+import domain.build.GenerationRuns;
 import domain.build.GraphCheckpoint;
 import domain.compile.transform.SelfReferenceLedger;
 import domain.config.EntityBound;
@@ -119,10 +120,64 @@ class GenerationWorkflowsTest {
     @Test void generateClassRootsADetachedCopyAtTheSelectedClassByDeclaration() {
         var model = model();
         var other = model.getOrCreateClass("Holder");
-        var rooted = GenerationWorkflows.rootedAt(model, other);
+        var rooted = model.copyWithRoot(other);
         assertEquals("Holder", rooted.rootClass().className());
         assertNotSame(other, rooted.rootClass(), "the live class is never generated in place");
+        assertEquals(List.of("Position", "Holder"), rooted.classes().stream()
+                .map(domain.config.GeneratedClassModel::className).toList());
         assertEquals("Position", model.rootClass().className(), "the live project keeps its root");
+    }
+
+    @Test void addingClassicalWorkKeepsCharactersAndUsesTheirLoadedReferences() throws Exception {
+        var model = new GeneratedProjectModel();
+        model.name("Mythology");
+        var character = model.rootClass();
+        character.className("Character");
+        var work = model.getOrCreateClass("ClassicalWork");
+        work.membership(EntityBound.explicit(List.of("Q817383")));
+        work.addField("characters", FieldType.ENTITY, FieldCardinality.COLLECTION)
+                .entityClassName("Character");
+        var heracles = new WikidataDynamicObject("Q122248", "Heracles");
+        heracles.type("Character");
+        var sameQidOtherType = new WikidataDynamicObject("Q817383", "Retained other representation");
+        sameQidOtherType.type("Character");
+        var loaded = new GenerationRun(model, 1, null, List.of(heracles, sameQidOtherType), null,
+                List.of(heracles, sameQidOtherType)).generatedFrom("older-model");
+        var otherHeracles = new WikidataDynamicObject("Q122248", "Undesired replacement");
+        otherHeracles.type("Character");
+        var library = new WikidataDynamicObject("Q817383", "Library");
+        library.type("ClassicalWork");
+        library.put("characters", List.of(otherHeracles));
+        var generated = new GenerationRun(model.copyWithRoot(work), 1, null,
+                List.of(library, otherHeracles), null, List.of(library, otherHeracles));
+        var combined = GenerationRuns.appendClass(model.copy(), loaded, generated);
+        try {
+            assertEquals("Character", combined.modelSnapshot().rootClass().className());
+            assertEquals("older-model", combined.generatedFromSignature());
+            assertEquals(List.of("Character", "Character", "ClassicalWork"),
+                    combined.dynamicObjects().stream().map(WikidataDynamicObject::typeKey).toList());
+            assertEquals(List.of("Q122248", "Q817383", "Q817383"), combined.dynamicObjects().stream()
+                    .map(WikidataDynamicObject::getIdentifier).toList());
+            var retainedHeracles = combined.dynamicObjects().getFirst();
+            assertEquals("Heracles", retainedHeracles.getDisplayName());
+            assertSame(retainedHeracles, ((List<?>) combined.dynamicObjects().getLast()
+                    .get("characters")).getFirst());
+            assertSame(otherHeracles, ((List<?>) library.get("characters")).getFirst(),
+                    "preparing the result must not mutate the original runs");
+
+            var installed = new ArrayList<GenerationRun>();
+            var action = new GenerationWorkflows(installed::add, () -> { })
+                    .generateClass(model, work, 1, loaded, true);
+            assertEquals("ClassicalWork", action.process().plan().parameters().get("Class"));
+            var results = action.results(ProcessOutcome.succeeded(combined, "Prepared"));
+            assertEquals("Add to loaded instances", results.applyVerb());
+            assertEquals("Close without adding", results.closeVerb());
+            assertTrue(installed.isEmpty(), "reviewing the combined result does not install it");
+            action.apply(List.of(results.resultDecision().get()));
+            assertEquals(List.of(combined), installed);
+        } finally {
+            GenerationRuns.handOver(combined, null);
+        }
     }
 
     @Test void thePlanProcessAndApplyBoundaryAgreeOnTheSavedCompletenessSetting() throws Exception {

@@ -1038,6 +1038,18 @@ public class GeneratedProjectModel {
         return c;
     }
 
+    /** Scope generation to an existing class in a detached project. The other class
+     * declarations still supply schema, including references to the original root. */
+    public GeneratedProjectModel copyWithRoot(GeneratedClassModel selected) {
+        GeneratedProjectModel snapshot = copy();
+        GeneratedClassModel root = snapshot.resolveClass(selected.declarationId(), selected.className());
+        if (root == null) {
+            throw new IllegalArgumentException("Class " + selected.className() + " is not in " + name());
+        }
+        snapshot.rootClass = root;
+        return snapshot;
+    }
+
     /** The authored project written to disk; imported declarations are resolved afresh. */
     public GeneratedProjectModel withoutResolvedImports() {
         GeneratedProjectModel authored = copy();

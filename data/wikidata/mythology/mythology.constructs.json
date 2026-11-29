@@ -10,6 +10,26 @@
     "name" : "Episode",
     "kind" : "CLASS",
     "artifact" : "mythology.snapshot.json"
+  }, {
+    "declarationId" : "decl:e162e603-5661-4c9a-b485-9558682fc7cc",
+    "name" : "DeityGroup",
+    "kind" : "CLASS",
+    "artifact" : "mythology.snapshot.json"
+  }, {
+    "declarationId" : "decl:36bfc44c-e736-497b-9c7d-6ff45a3f25f1",
+    "name" : "DeityGroupDiscovery",
+    "kind" : "GRAPH",
+    "artifact" : ""
+  }, {
+    "declarationId" : "decl:ec310823-8567-4109-ac6b-d081ae13997d",
+    "name" : "ClassicalPassage",
+    "kind" : "CLASS",
+    "artifact" : "mythology.snapshot.json"
+  }, {
+    "declarationId" : "decl:e02048aa-bfd2-4739-bcc2-9cd10d4494a6",
+    "name" : "ClassicalWork",
+    "kind" : "CLASS",
+    "artifact" : "mythology.snapshot.json"
   } ],
   "snapshotSignature" : "model-v2:500dda963d7d77556ac6fe36c21d899837203b0091e59ada9709768e582d6525"
 }

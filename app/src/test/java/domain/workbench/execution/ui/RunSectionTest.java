@@ -132,6 +132,22 @@ class RunSectionTest {
         });
     }
 
+    @Test void addClassIsSeparateFromReplacementAndRequiresLoadedInstances() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            var actions = new ArrayList<String>();
+            var section = new RunSection(new RunSection.Actions(() -> actions.add("replace"), () -> { }, null,
+                    () -> { }, () -> { }, null, () -> { }, null, () -> actions.add("add")), ignored -> { });
+            var add = button(section, "Generate class to add");
+            assertFalse(add.isEnabled());
+            section.setRunLocked(false, true);
+            add.doClick(0);
+            button(section, "Generate class").doClick(0);
+            section.setRunLocked(true, true);
+            assertFalse(add.isEnabled());
+            assertEquals(List.of("add", "replace"), actions);
+        });
+    }
+
     @Test void aRunningOperationLocksMutationButStillAllowsTheCurrentRunToBeInspected()
             throws Exception {
         SwingUtilities.invokeAndWait(() -> {

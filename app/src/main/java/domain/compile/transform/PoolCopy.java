@@ -1,6 +1,7 @@
 package domain.compile.transform;
 
 import domain.runtime.WikidataDynamicObject;
+import domain.runtime.WikidataObjectGraph;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -25,6 +26,40 @@ public final class PoolCopy {
 
     public static List<WikidataDynamicObject> deepCopy(
             Collection<WikidataDynamicObject> pool) {
+        return deepCopy(pool, Map.of());
+    }
+
+    /** Append a generated pool without replacing any loaded object. References in the
+     * incoming graph use the retained object when its typed identity is already loaded. */
+    public static List<WikidataDynamicObject> appending(
+            List<WikidataDynamicObject> loaded, List<WikidataDynamicObject> generated) {
+        var canonical = new LinkedHashMap<WikidataDynamicObject, WikidataDynamicObject>();
+        var loadedGraph = java.util.Collections.newSetFromMap(
+                new IdentityHashMap<WikidataDynamicObject, Boolean>());
+        for (var object : WikidataObjectGraph.reachable(loaded)) {
+            canonical.putIfAbsent(object, object);
+            loadedGraph.add(object);
+        }
+        var roots = new ArrayList<>(loaded);
+        var rootIdentities = new java.util.HashSet<>(loaded);
+        for (var object : generated) {
+            if (object == null) continue;
+            var retained = canonical.putIfAbsent(object, object);
+            if (rootIdentities.add(object)) roots.add(retained == null ? object : retained);
+        }
+        var redirects = new IdentityHashMap<WikidataDynamicObject, WikidataDynamicObject>();
+        for (var object : WikidataObjectGraph.reachable(generated)) {
+            var retained = canonical.putIfAbsent(object, object);
+            if (retained != null && retained != object && !loadedGraph.contains(object)) {
+                redirects.put(object, retained);
+            }
+        }
+        return deepCopy(roots, redirects);
+    }
+
+    private static List<WikidataDynamicObject> deepCopy(
+            Collection<WikidataDynamicObject> pool,
+            Map<WikidataDynamicObject, WikidataDynamicObject> redirects) {
 
         Map<WikidataDynamicObject, WikidataDynamicObject> clones =
                 new IdentityHashMap<>();
@@ -44,7 +79,7 @@ public final class PoolCopy {
             WikidataDynamicObject src = work.poll();
             WikidataDynamicObject dst = clones.get(src);
             for (Map.Entry<String, Object> e : src.dynamicFields().entrySet()) {
-                dst.dynamicFields().put(e.getKey(), translate(e.getValue(), clones, work));
+                dst.dynamicFields().put(e.getKey(), translate(e.getValue(), clones, work, redirects));
             }
         }
 
@@ -76,22 +111,23 @@ public final class PoolCopy {
     private static Object translate(
             Object v,
             Map<WikidataDynamicObject, WikidataDynamicObject> clones,
-            Deque<WikidataDynamicObject> work) {
+            Deque<WikidataDynamicObject> work,
+            Map<WikidataDynamicObject, WikidataDynamicObject> redirects) {
 
         if (v instanceof WikidataDynamicObject w) {
-            return cloneShallow(w, clones, work);
+            return cloneShallow(redirects.getOrDefault(w, w), clones, work);
         }
         if (v instanceof List<?> list) {
             List<Object> copy = new ArrayList<>(list.size());
             for (Object item : list) {
-                copy.add(translate(item, clones, work));
+                copy.add(translate(item, clones, work, redirects));
             }
             return copy;
         }
         if (v instanceof Map<?, ?> map) {
             Map<Object, Object> copy = new LinkedHashMap<>();
             for (Map.Entry<?, ?> e : map.entrySet()) {
-                copy.put(e.getKey(), translate(e.getValue(), clones, work));
+                copy.put(e.getKey(), translate(e.getValue(), clones, work, redirects));
             }
             return copy;
         }

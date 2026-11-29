@@ -1369,13 +1369,6 @@ subjects from Person
     button: Plan build
     button: Edit build steps
     label: Plan the saved build of positions.model.json
-    button: Generate class
-    button: Generate domain
-    label: Depth:
-    text: [1]
-    button: Remap (no download)  (disabled)
-    button: Enrich (declared fields)  (disabled)
-    button: Run report  (disabled)
   button: Query logs…
   button: Save domain…
 
@@ -1416,10 +1409,49 @@ subjects from Person
     button: Plan build
     button: Edit build steps
     label: Plan the saved build of positions.model.json
+  button: Query logs…
+  button: Save domain…
+
+== Unified Workbench / Run a single step ==
+  box: Project
+  label: Use Actions and results to check the applied configuration.
+  label: Project overview
+  label: Name:
+  label: Positions
+  label: Kind:
+  combo: 2 item(s)  (disabled)
+  label: Generation root:
+  label: Position
+  label: Classes:
+  label: 3
+  label: Vocabularies / populations:
+  label: 1
+  label: Entity-kind rules:
+  label: 0 configured / 0
+  label: Model:
+  label: not saved yet
+  label: Snapshot:
+  label: not generated yet
+  label: Current generated objects:
+  label: 0
+  piece: OrderedChoiceList  [Build]
+    list
+    button: Add  (disabled)
+    button: Remove  (disabled)
+    button: Up  (disabled)
+    button: Down  (disabled)
+    label: Available:
+    combo: 4 item(s)
+  label: Select a class, field, or vocabulary below the domain to configure it.
+  tabs: [Discovery, Build, Datasource, Transform] (selected: Build)
+    box: Actions and results
+    button: ⇱ To window
+    textarea
     button: Generate class
     button: Generate domain
     label: Depth:
     text: [1]
+    button: Generate class to add  (disabled)
     button: Remap (no download)  (disabled)
     button: Enrich (declared fields)  (disabled)
     button: Run report  (disabled)
@@ -1461,13 +1493,6 @@ subjects from Person
     box: Actions and results
     button: ⇱ To window
     label: Select a graph class to review its decisions.
-    button: Generate class
-    button: Generate domain
-    label: Depth:
-    text: [1]
-    button: Remap (no download)  (disabled)
-    button: Enrich (declared fields)  (disabled)
-    button: Run report  (disabled)
   button: Query logs…
   button: Save domain…
 
@@ -1507,13 +1532,6 @@ subjects from Person
     button: ⇱ To window
     button: Plan graph run  (disabled)
     label: Select a configured local graph class.
-    button: Generate class
-    button: Generate domain
-    label: Depth:
-    text: [1]
-    button: Remap (no download)  (disabled)
-    button: Enrich (declared fields)  (disabled)
-    button: Run report  (disabled)
   button: Query logs…
   button: Save domain…
 
@@ -1555,12 +1573,5 @@ subjects from Person
     button: Cancel load  (disabled)
     button: Show instances  (disabled)
     label: No saved instances in positions.snapshot.json. Build the project first.
-    button: Generate class
-    button: Generate domain
-    label: Depth:
-    text: [1]
-    button: Remap (no download)  (disabled)
-    button: Enrich (declared fields)  (disabled)
-    button: Run report  (disabled)
   button: Query logs…
   button: Save domain…

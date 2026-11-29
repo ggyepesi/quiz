@@ -6,6 +6,7 @@ import work.Query;
 import work.QueryContext;
 import domain.build.GenerationPipeline;
 import domain.build.GenerationRun;
+import domain.build.GenerationRuns;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -22,6 +23,8 @@ public class GenerateInstancesQuery
     private final int depth;
     private final domain.build.CompiledPipelineRun compiledRun;
     private final domain.build.GenerationExecutionSettings executionSettings;
+    private final GeneratedProjectModel appendProject;
+    private final GenerationRun loaded;
 
     public GenerateInstancesQuery(
             GeneratedProjectModel projectModel,
@@ -37,6 +40,13 @@ public class GenerateInstancesQuery
             domain.build.CompiledPipelineRun compiledRun,
             domain.build.GenerationExecutionSettings executionSettings,
             int depth) {
+        this(compiledRun, executionSettings, depth, null, null);
+    }
+
+    public GenerateInstancesQuery(
+            domain.build.CompiledPipelineRun compiledRun,
+            domain.build.GenerationExecutionSettings executionSettings,
+            int depth, GeneratedProjectModel appendProject, GenerationRun loaded) {
 
         if (compiledRun == null) throw new IllegalArgumentException("No compiled pipeline run");
         this.compiledRun = compiledRun;
@@ -45,11 +55,13 @@ public class GenerateInstancesQuery
                 ? new domain.build.GenerationExecutionSettings()
                 : executionSettings;
         this.depth = depth;
+        this.appendProject = appendProject;
+        this.loaded = loaded;
     }
 
     @Override
     public String purpose() {
-        return "Generate class instances";
+        return loaded == null ? "Generate class instances" : "Generate class instances to add";
     }
 
     @Override
@@ -87,7 +99,7 @@ public class GenerateInstancesQuery
 
         GenerationPipeline pipeline = new GenerationPipeline();
 
-        return context.step(
+        GenerationRun generated = context.step(
                 "Extract via SPARQL",
                 "Extract",   // container node; the real SPARQL is in the child subqueries
                 null,
@@ -142,6 +154,14 @@ public class GenerateInstancesQuery
                     return run;
                     }
                 });
+        if (loaded == null) return generated;
+        try {
+            context.message("Combining the generated " + projectModel.rootClass().className()
+                    + " result with the loaded instances. Existing instances are kept.\n");
+            return GenerationRuns.appendClass(appendProject, loaded, generated);
+        } finally {
+            GenerationRuns.handOver(generated, null);
+        }
     }
 
     @Override
@@ -151,6 +171,9 @@ public class GenerateInstancesQuery
 
     @Override
     public String summary(GenerationRun result) {
-        return rowCount(result) + " objects";
+        if (result == null || loaded == null) return rowCount(result) + " objects";
+        return (result.dynamicObjects().size() - loaded.dynamicObjects().size())
+                + " new object(s); " + loaded.dynamicObjects().size()
+                + " loaded object(s) kept. Nothing was saved.";
     }
 }

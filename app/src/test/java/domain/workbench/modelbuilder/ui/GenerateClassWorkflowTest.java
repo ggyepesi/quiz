@@ -20,14 +20,15 @@ class GenerateClassWorkflowTest {
             throws Exception {
         String source = Files.readString(Path.of(
                 "src/main/java/domain/workbench/modelbuilder/ui/ModelBuilderFrame.java"));
-        int start = source.indexOf("private GenerationWorkflows.Action prepareClassGeneration()");
+        int start = source.indexOf("private GenerationWorkflows.Action prepareClassGeneration(boolean append)");
         int end = source.indexOf("\n    private ", start + 1);
         assertTrue(start >= 0 && end > start,
                 "Generate class must own an explicit process-workflow action");
         String action = source.substring(start, end);
 
-        assertTrue(source.contains("() -> startGeneration(this::prepareClassGeneration)"),
-                "the class run must use the same workflow host as other generation runs");
+        assertTrue(source.contains("() -> startGeneration(() -> prepareClassGeneration(false))")
+                        && source.contains("() -> startGeneration(() -> prepareClassGeneration(true))"),
+                "Generate class and Generate class to add use the same workflow host as other runs");
         assertTrue(action.contains("generationWorkflows.generateClass("),
                 "ModelBuilder delegates to the shared Generate class workflow");
         assertTrue(source.contains("generationWorkflows.generateDomain(")

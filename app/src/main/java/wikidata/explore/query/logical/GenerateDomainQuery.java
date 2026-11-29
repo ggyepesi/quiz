@@ -172,7 +172,7 @@ public class GenerateDomainQuery implements Query<GenerationRun> {
                                     + "\" — " + populationInput.reason() + ".\n");
                             continue;
                         }
-                        GeneratedProjectModel rooted = rootedAt(cls.className());
+                        GeneratedProjectModel rooted = project.copyWithRoot(cls);
                         RuleNode configuredPlan = populationInput.available()
                                 && populationInput.requiresRootQuery()
                                 ? pipeline.plan(rooted) : null;
@@ -716,19 +716,6 @@ public class GenerateDomainQuery implements Query<GenerationRun> {
             plans.add(supplementalPlan);
         }
         return List.copyOf(plans);
-    }
-
-    private GeneratedProjectModel rootedAt(String className) {
-        GeneratedProjectModel sub = project.copy();
-        for (GeneratedClassModel c : sub.classes()) {
-            if (c.className().equals(className)) {
-                if (c != sub.rootClass()) {
-                    sub.rootClass(c);
-                }
-                return sub;
-            }
-        }
-        return sub;
     }
 
     private void phase(String id, String summary) {
