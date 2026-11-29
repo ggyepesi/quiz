@@ -213,10 +213,17 @@ construct per thing produced:
    row instance rather than a direct compatible-member mapping.
    An unlinked label may nominate a candidate only when it identifies one loaded target;
    when loaded targets share the label, retained source links must resolve the identity.
-   For Build, an explicitly configured owner, section and sentence prefix may select one
-   sentence that states a member list. Only links within that sentence may add already-loaded
-   compatible members. Build keeps existing links, leaves empty groups in place, and sends
-   ambiguous matches to the same review as rendered infobox links.
+   A membership field may opt into corroborated membership (`docs/corroborated-membership.md`).
+   Its routes and evidence recipes then declare whether they state a group-side list or make a
+   member-side claim. The policy may keep or add an already-loaded compatible member without a
+   review card only when agreeing group-side lists, a single group-side list, or a group-side
+   list corroborating a member-side claim supports it, and records each outcome as a curation
+   decision with its sources and rule. Disagreeing group-side lists and uncorroborated
+   member-side claims go to review, whose decisions are persisted. The policy never admits an
+   entity. Discovery measures where member lists live from retained evidence and changes
+   nothing; only its explicit promotions change configuration or populations. Until the policy
+   exists, the per-group Build recipes (rendered infobox links and one configured sentence) are
+   the only exceptions, and no new one is added (#592).
 10. **Inspection is not an action.** Selecting, highlighting, hovering or navigating may change
    inspection state only; it must not silently configure another tool, mutate the model, or
    start expensive work. A mutation is an explicit, verb-labelled command that names its target

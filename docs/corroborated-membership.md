@@ -1,7 +1,10 @@
 # Corroborated membership: deciding between Wikidata and Wikipedia
 
-Status: proposal (not implemented). Changes directive 9's "a mention is a review candidate"
-for one explicitly configured case; agree it before building.
+Status: agreed 2026-11-29, not implemented (#589, #594, #595). Two parts, agreed together:
+**discovery**, which measures where each owner's member list lives and changes nothing, and the
+**policy**, which decides between those sources. Directive 9 in `CLAUDE.md` now carries the
+agreed wording quoted under [Proposed directive change](#proposed-directive-change).
+The plan, in context, is in `docs/membership-direction.html`.
 
 ## The problem
 
@@ -29,6 +32,63 @@ from a property number or a name.
   table column on the group's article.
 - **Member-side claim** — an assertion made by one member about the owner: P361 or P463 pointing
   at the group.
+
+## Discovery: where each owner's member list lives
+
+Before a policy can weigh sources, someone has to know which routes and rows state whole lists
+and which owners they cover. The per-group fixes of 2026-11-28 (the Ennead's replace QID, the
+Theban Triad's sentence recipe, the Nephthys-only admission) were that work done by hand for one
+group at a time and then frozen into class configuration. Discovery does it once for every owner
+of a class.
+
+**Scope.** One membership field of one owner class, for example `DeityGroup.members`, over the
+loaded instances.
+
+**What it measures**, from retained evidence only:
+
+1. **Wikidata routes.** For each configured route, which owners it reached members for and which
+   it reached nothing for. Route matches already carry their terminals, retained status and
+   statement ids (#590); discovery reads them and re-derives nothing.
+2. **Infobox rows.** Across all owners, which rendered infobox labels contain links that resolve
+   to exactly one loaded compatible instance, and for how many owners: "Members resolves for 9
+   of 12 groups; Consort for 1".
+3. **Article structures.** Sections, sentences, lists and table columns whose links resolve to
+   the target class, ranked by how many resolved links they hold, with their exact location and
+   revision. The Triad's "The group consisted of" sentence appears here as a candidate rather
+   than as a hand-typed recipe.
+4. **Linked but not loaded.** Links from any of the above that resolve to an entity outside the
+   loaded population, with what its retained P31 says. Nephthys appears here: linked from the
+   Ennead's infobox and by her own P361, not an `EgyptianDeity`.
+5. **Agreement per owner.** For each owner, whether its group-side lists agree, disagree or
+   exist on one side only, and which member-side claims they corroborate. This is the policy's
+   reliability report computed before the policy runs.
+
+**Rules.**
+
+- **Inspection only** (directives 10 and 23). Opening discovery, selecting a row or reading a
+  measure changes no configuration, population or instance.
+- **Retained evidence only.** Discovery never fetches. Owners without the needed artifact are
+  counted and named, and sent to Enrich, as Find data already does for unread infoboxes.
+- **Measures carry their instances.** Every count opens the owners and members it counts, as
+  ordinary viewables in the Discovery workbench (the pattern of `RelationProfileRows`).
+- **One question, one walk.** Discovery and `MembershipEvidence` resolve links with the same
+  resolver over the same retained artifacts; discovery is that explanation over a whole class.
+
+**Promotions.** Each is an explicit, verb-labelled command that names its target and is saved
+only by Save model/domain:
+
+- **Declare claim kind** — mark a route or evidence recipe as a group-side list or a member-side
+  claim (the stored fact the policy reads).
+- **Use for the class** — add the measured infobox row, or a structural pattern found across
+  owners, as an evidence recipe on the field. A single-owner location is never promoted as a
+  per-owner recipe; it is shown as that owner's evidence.
+- **Admit** — add selected linked-but-unloaded entities to a named `PopulationSelection`
+  referenced by the member class's population, so the next Generate acquires them. Admission
+  stays a separate construct and is never a side effect of membership.
+
+**Prerequisite.** Measures 3 and 4 need structured articles retained for the owner class. That is
+one Enrich-style acquisition through the shared batch executor (progress, retry, cancellation,
+examined-empty kept apart from failure), replacing Build's single-owner article read.
 
 ## The policy
 
@@ -77,7 +137,53 @@ list, by corroboration, sent to review, and left to member-side claims only. Acr
 population this is the source-reliability measure: a field whose sources disagree for a large
 share of owners is a field to review by hand, not to automate.
 
+## Proposed directive change
+
+Directive 9 currently allows two Build-time exceptions by name (rendered infobox links and one
+configured sentence). Proposed replacement for those sentences, to be agreed and then edited into
+`CLAUDE.md` by the user:
+
+> A membership field may opt into corroborated membership (`docs/corroborated-membership.md`).
+> Its routes and evidence recipes then declare whether they state a group-side list or make a
+> member-side claim. The policy may keep or add an already-loaded compatible member without a
+> review card only when agreeing group-side lists, a single group-side list, or a group-side list
+> corroborating a member-side claim supports it, and records each outcome as a curation decision
+> with its sources and rule. Disagreeing group-side lists and uncorroborated member-side claims
+> go to review, whose decisions are persisted. The policy never admits an entity. Discovery
+> measures where member lists live from retained evidence and changes nothing; only its explicit
+> promotions change configuration or populations.
+
+## What it retires
+
+When discovery and the policy exist, these per-group constructs are removed and Egyptian Gods is
+regenerated (#592):
+
+- the infobox "replace for owner QID" option (Ennead, Q233458);
+- the article-sentence-links recipe (Theban Triad, Q2984900);
+- the "Nephthys" population and the `EnneadMemberAdmission` graph, replaced by an admission
+  promoted from discovery if still needed.
+
+Until then they stay, and no new per-group recipe is added; a further one-off fix is a curation
+decision.
+
+## Order of work
+
+1. Agree this note and the directive wording.
+2. Batched retention of structured articles for an owner class.
+3. Persisted review decisions (#587).
+4. Membership source discovery with its three promotions.
+5. Declared claim kinds on routes and evidence recipes.
+6. The corroboration policy and its report.
+7. Retire the per-group constructs and regenerate.
+
 ## Forcing tests
+
+- Discovery over the saved Egyptian Gods evidence reports the Ogdoad's two Wikidata routes in
+  agreement, the Ennead's infobox list with Nephthys corroborated by P361 and Mut uncorroborated,
+  and Nephthys as linked but not loaded before admission.
+- Opening discovery and selecting any measure leaves the model, populations and snapshot
+  byte-identical, and performs no request.
+- An owner without the retained artifact is counted as unread and named, never as an empty list.
 
 - Ogdoad and Ennead, from retained evidence, produce exactly today's hand decisions with no
   review item except Mut.
