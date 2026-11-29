@@ -89,6 +89,7 @@
     <div class="label">On this page</div>
     <a href="#model">The model in one picture</a>
     <a href="#layers">Configuration, inputs and preferences</a>
+    <a href="#effect">One description per binding</a>
     <a href="#pipeline">The activity pipeline</a>
     <a href="#decisions">Automatic or reviewed</a>
     <a href="#records">Where results live</a>
@@ -101,7 +102,7 @@
     <header>
       <div class="eyebrow">quiz · datasource activity · 2026-11-29</div>
       <h1>Datasource Architecture</h1>
-      <p class="lede">One map for everything the project does with external sources: what is configured, what must be recorded as a build input, what is a run preference, which activities run where, and where decisions and results are recorded. Then today's pieces against that map, and the steps that close the gaps.</p>
+      <p class="lede">One map for everything the project does with external sources: what is configured, what must be recorded as a build input, what is a run preference, how every binding describes what it reads and may change, which activities run where, and where decisions and results are recorded. Then today's pieces against that map, and the steps that close the gaps.</p>
     </header>
 
     <section id="model">
@@ -132,6 +133,43 @@
         <div class="layer"><h3>Build plan</h3><p>The ordered steps: Generate, run and apply graphs, transformations, Save, Publish. Build orchestrates; it adds no reader of its own.</p></div>
         <div class="layer"><h3>Build inputs</h3><p>The Wikipedia site selects which articles supply evidence; the label language selects which labels are acquired. Both can change the result. Resolve defaults before acquisition and record the effective site and language in the build manifest. A replay uses those recorded inputs, not the current preferences.</p></div>
         <div class="layer"><h3>Run preferences</h3><p>How fast or how strictly to run: network profile, concurrency, require-complete and cache size. Preferences may affect speed or stop a run, but they do not select the source or the values to keep.</p></div>
+      </div>
+    </section>
+
+    <section id="effect">
+      <h2>One description per binding</h2>
+      <p>Every configured binding states, through the operation that owns its grammar, <b>what it reads</b> and, <b>for each activity it takes part in, what it may change and for which owners</b>. The editor, the configuration tree, the Datasource tab and every plan render this one description instead of wording the binding their own way (#596).</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Part</th><th>Values</th><th>Where it comes from</th></tr></thead>
+          <tbody>
+            <tr><td><b>Reads</b></td><td>The source and the part of it: “English Wikipedia infobox row Rendered.Members”, “Property: P31, Values: Q146083”</td><td>The operation’s own summary, or its visible configuration</td></tr>
+            <tr><td><b>Activities</b></td><td>Generate · Enrich · Find data review · Build, before Save or Publish — each with its own changes</td><td>The binding’s stored slot, or the operation’s stored parameters</td></tr>
+            <tr><td><b>May change</b></td><td>decides which instances exist · sets identity and names · retains source evidence · fills the field · links already-loaded instances · proposes changes for review · proposes new instances, created only when accepted · adds links · replaces the list</td><td>Same</td></tr>
+            <tr><td><b>Applies to</b></td><td>All owners, unless named: “replaces the list (only Q233458)”</td><td>Stored recipe parameters; shown only when restricted</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <h3>Example: infobox row links on DeityGroup.members</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Activity</th><th>May change</th></tr></thead>
+          <tbody>
+            <tr><td>Generate</td><td>retains source evidence</td></tr>
+            <tr><td>Enrich</td><td>retains source evidence</td></tr>
+            <tr><td>Find data review</td><td>proposes changes for review</td></tr>
+            <tr><td>Build, before Save or Publish</td><td>retains any row still unread · adds links to already-loaded instances · replaces the list (only Q233458)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout">
+        <b>How it stays true</b>
+        <ul>
+          <li><b>Stored, never guessed.</b> The default follows the binding’s slot and the operation’s declared output; operations whose behaviour depends on their own parameters (Build-time links, article sentences, table-row and passage instances, the category policy) state it from those parameters.</li>
+          <li><b>One schedule.</b> Which Build step applies Build-time links is decided once (<code>ProjectBuild.wikipediaLinkSteps</code>) and used by both execution and the plan: before the first running Save or Publish after each Generate or run-changing step.</li>
+          <li><b>The plan follows the real build.</b> The Build plan’s <b>Sources</b> tab lists, for each step that will run, the bindings it executes and what they may change; reused steps list nothing; review-only recipes appear as “not run by Build”.</li>
+          <li><b>Checked.</b> <code>docs/build-sources.txt</code> is the checked-in account for Egyptian Gods, and every registered operation must describe itself, including a recipe not configured yet.</li>
+        </ul>
       </div>
     </section>
 
@@ -212,6 +250,7 @@
         <table>
           <thead><tr><th>Area</th><th>Today</th><th>Gap</th><th>Status</th></tr></thead>
           <tbody>
+            <tr><td>Describe and plan</td><td>Build plan Sources tab and Generate’s external-evidence phase show each binding’s description</td><td>The configuration tree, the Datasource tab and the field editor still word bindings as summary strings and forms</td><td><span class="pill review">#596</span></td></tr>
             <tr><td>Acquire and retain</td><td>Statements, routes with statement ids, infobox (batched), categories, introductions retained</td><td>Structured articles are read in three places: Find data providers, the table-row provider, and Build's sentence links</td><td><span class="pill gap">#595</span></td></tr>
             <tr><td>Discover</td><td>Property and relation discovery; per-group membership evidence</td><td>No class-wide view of where member lists live</td><td><span class="pill gap">#594</span></td></tr>
             <tr><td>Interpret</td><td>One link resolver shared by Find data, Build and evidence views</td><td>Lettered table entries are split from flattened cell text with a pattern</td><td><span class="pill review">to discuss</span></td></tr>
@@ -229,6 +268,7 @@
     <section id="steps">
       <h2>Steps to get there</h2>
       <ol class="steps">
+        <li><h3>One description everywhere</h3><p>The configuration tree and the Datasource tab render each binding’s description instead of summary strings; then the field editor groups its forms by reads, activities, may change and applies to.</p><span class="meta">#596 · slice 1 done (Build plan, Generate phase)</span></li>
         <li><h3>One article acquisition</h3><p>Retain structured articles for an owner class through the batch executor; make Find data providers, table rows and Build consume the retained article instead of reading it.</p><span class="meta">#595 · removes three readers</span></li>
         <li><h3>One review, persisted</h3><p>Build conflicts and Find data proposals become the same review items, and every choice is a curation record that Build replays.</p><span class="meta">#587 · merges two review paths</span></li>
         <li><h3>Membership source discovery</h3><p>Class-wide measures from retained evidence, with three promotions: declare claim kind, use for the class, admit.</p><span class="meta">#594</span></li>
