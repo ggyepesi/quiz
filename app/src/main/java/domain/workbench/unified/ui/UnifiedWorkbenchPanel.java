@@ -1099,8 +1099,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
     private void refreshEvidence() {
         var target = new EvidenceTarget(selectedField, selectedField == null ? null : selectedField.definition(),
                 FieldSourceBindings.bindings(selectedField, SourceBindingSlot.CANDIDATE_EVIDENCE));
-        if (target.equals(evidenceTarget)) return;
-        evidenceTarget = target;
+        if (!target.equals(evidenceTarget)) evidenceTarget = target;
         var owner = project.projectModel().declaringClass(selectedField);
         if (owner == null) {
             evidenceActions.show(null, "", List.of(), "Select a field to see its configured evidence recipes.");
@@ -1108,7 +1107,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         }
         String field = owner.className() + "." + OwnedFieldSources.declaredFieldPath(owner, selectedField);
         evidenceActions.show(target.definition(), field, target.recipes(),
-                "No configured evidence recipes for " + field + ".");
+                "No configured evidence recipes for " + field + ".", project.projectModel().textSources());
     }
 
     private JComponent evidencePanel(SourceBinding recipe) {
@@ -1228,6 +1227,8 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
             for (var step : steps) {
                 text.append(step.target().description()).append(" — ")
                         .append(step.operation().displayName()).append('\n');
+                // The same description as the tree, field editor and Build plan, including
+                // the text sources a recipe names.
                 for (var element : step.effect().descriptionElements()) {
                     appendConfiguration(text, element, "  ");
                 }

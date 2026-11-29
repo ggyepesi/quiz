@@ -1,5 +1,6 @@
 package domain.config;
 
+import domain.datasource.text.TextDatasourceProvider;
 import domain.datasource.schema.FieldType;
 import domain.datasource.wikipedia.WikipediaDatasourceProvider;
 
@@ -205,8 +206,8 @@ public final class GeneratedProjectModelValidator {
                 problems.add(Problem.error(where,
                         "A text source names the Wikidata item of its work."));
             }
-            if (text.pages().isEmpty()) {
-                problems.add(Problem.error(where, "A text source names at least one page."));
+            if (!text.locatorProblem().isEmpty()) {
+                problems.add(Problem.error(where, text.locatorProblem()));
             }
         }
     }
@@ -218,10 +219,8 @@ public final class GeneratedProjectModelValidator {
             if (field == null) continue;
             for (domain.datasource.api.SourceBinding binding : FieldSourceBindings.bindings(
                     field, domain.datasource.api.SourceBindingSlot.CANDIDATE_EVIDENCE)) {
-                if (!domain.datasource.wikipedia.WikipediaDatasourceProvider
-                        .textPassageInstanceOperation(binding)) continue;
-                var spec = domain.datasource.wikipedia.WikipediaDatasourceProvider
-                        .textPassageInstances(binding);
+                if (!TextDatasourceProvider.textPassageInstanceOperation(binding)) continue;
+                var spec = TextDatasourceProvider.textPassageInstances(binding);
                 String where = path(owner, field);
                 if (spec.textSources().isEmpty()) {
                     problems.add(Problem.error(where,

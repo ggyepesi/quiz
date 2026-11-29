@@ -2325,7 +2325,7 @@
           "contextClassDeclarationId" : ""
         },
         "recipe" : {
-          "providerId" : "wikipedia",
+          "providerId" : "text-sources",
           "operationId" : "text-passage-instances",
           "parameters" : {
             "@class" : "java.util.ImmutableCollections$MapN",

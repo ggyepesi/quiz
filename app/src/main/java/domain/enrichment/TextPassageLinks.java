@@ -1,9 +1,9 @@
 package domain.enrichment;
 
+import domain.datasource.text.TextDatasourceProvider;
 import domain.config.FieldSourceBindings;
 import domain.config.GeneratedProjectModel;
 import domain.datasource.api.SourceBindingSlot;
-import domain.datasource.wikipedia.WikipediaDatasourceProvider;
 import domain.runtime.WikidataDynamicObject;
 import objectview.Viewable;
 import objectview.field.LinkedTextSequence;
@@ -31,8 +31,8 @@ public final class TextPassageLinks {
         for (var owner : model.classes()) {
             for (var field : owner.fields()) {
                 for (var binding : FieldSourceBindings.bindings(field, SourceBindingSlot.CANDIDATE_EVIDENCE)) {
-                    if (!WikipediaDatasourceProvider.textPassageInstanceOperation(binding)) continue;
-                    var spec = WikipediaDatasourceProvider.textPassageInstances(binding);
+                    if (!TextDatasourceProvider.textPassageInstanceOperation(binding)) continue;
+                    var spec = TextDatasourceProvider.textPassageInstances(binding);
                     if (!spec.configured() || spec.referencesField().isBlank()) continue;
                     references.computeIfAbsent(new TextField(field.entityClassName(), spec.textField()),
                             ignored -> new LinkedHashSet<>()).add(spec.referencesField());

@@ -6,7 +6,6 @@ import domain.config.TextSource;
 import domain.datasource.evidence.TextPassages;
 import domain.workbench.ui.ConfigurationTreePanel;
 import objectview.utils.swing.GridBagUtils;
-import wikipedia.WikipediaArticleClient;
 
 import javax.swing.BorderFactory;
 import javax.swing.JComboBox;
@@ -16,6 +15,7 @@ import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import java.awt.BorderLayout;
+import java.awt.CardLayout;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
@@ -35,11 +35,14 @@ import java.util.Objects;
 final class TextSourceEditorPanel extends JPanel {
 
     private final JTextField workField = new JTextField(12);
-    private final JComboBox<WikipediaArticleClient.Site> siteBox =
-            new JComboBox<>(WikipediaArticleClient.Site.values());
+    private final JComboBox<TextSource.Site> siteBox =
+            new JComboBox<>(TextSource.Site.values());
     private final JComboBox<TextPassages.Division> divisionBox =
             new JComboBox<>(TextPassages.Division.values());
+    private final CardLayout divisionLayout = new CardLayout();
+    private final JPanel divisionControl = new JPanel(divisionLayout);
     private final JTextArea pagesArea = new JTextArea(6, 48);
+    private final JLabel locatorsLabel = new JLabel();
     private final JLabel title = new JLabel(" ");
     private final ConfigurationTreePanel configuration =
             new ConfigurationTreePanel("text-source-configuration", "Text source settings");
@@ -54,14 +57,13 @@ final class TextSourceEditorPanel extends JPanel {
         divisionBox.setName("textSource.division");
         pagesArea.setName("textSource.pages");
         workField.setToolTipText("The Wikidata item of the work this is the text of, e.g. Q205882");
-        pagesArea.setToolTipText("One page title per line, in reading order, exactly as the "
-                + "site names it (subpages keep their /)");
+        siteBox.addActionListener(e -> updateLocatorControls());
         siteBox.setRenderer(new javax.swing.DefaultListCellRenderer() {
             @Override public java.awt.Component getListCellRendererComponent(
                     javax.swing.JList<?> list, Object value, int index, boolean selected,
                     boolean focus) {
                 super.getListCellRendererComponent(list, value, index, selected, focus);
-                if (value instanceof WikipediaArticleClient.Site site) setText(site.label());
+                if (value instanceof TextSource.Site site) setText(site.label());
                 return this;
             }
         });
@@ -82,8 +84,10 @@ final class TextSourceEditorPanel extends JPanel {
         int y = 0;
         GridBagUtils.labeledRow(form, c, y++, "Work (Wikidata item):", WikidataIdLines.qid(workField));
         GridBagUtils.labeledRow(form, c, y++, "Site:", siteBox);
-        GridBagUtils.labeledRow(form, c, y++, "Pages, one per line:", new JScrollPane(pagesArea));
-        GridBagUtils.labeledRow(form, c, y++, "Divided by:", divisionBox);
+        GridBagUtils.labeledRow(form, c, y++, locatorsLabel, new JScrollPane(pagesArea));
+        divisionControl.add(divisionBox, "configurable");
+        divisionControl.add(new JLabel("Numbered sections (from the edition)"), "edition");
+        GridBagUtils.labeledRow(form, c, y++, "Divided by:", divisionControl);
         add(title, BorderLayout.NORTH);
         definition.add(form, BorderLayout.CENTER);
         definition.add(new JLabel("<html>A story recipe reads the text sources it names; each work reads "
@@ -95,11 +99,22 @@ final class TextSourceEditorPanel extends JPanel {
     void edit(GeneratedProjectModel project, TextSource text) {
         shown = text;
         workField.setText(text == null ? "" : text.workQid());
-        siteBox.setSelectedItem(text == null ? WikipediaArticleClient.Site.WIKISOURCE : text.site());
+        siteBox.setSelectedItem(text == null ? TextSource.Site.WIKISOURCE : text.site());
         pagesArea.setText(text == null ? "" : String.join("\n", text.pages()));
-        divisionBox.setSelectedItem(text == null
-                ? TextPassages.Division.NUMBERED_CHAPTERS : text.division());
+        divisionBox.setSelectedItem(text == null ? TextSource.DEFAULT_DIVISION
+                : Objects.requireNonNullElse(text.division(), TextSource.DEFAULT_DIVISION));
+        updateLocatorControls();
         refreshDeclaration(project);
+    }
+
+    private void updateLocatorControls() {
+        boolean perseus = site() == TextSource.Site.PERSEUS;
+        locatorsLabel.setText(perseus ? "CTS chapter URNs, one per line:" : "Pages, one per line:");
+        pagesArea.setToolTipText(perseus
+                ? "Use a versioned English CTS URN, e.g. urn:cts:greekLit:tlg0548.tlg001.perseus-eng2:2.5"
+                : "One exact page title per line in reading order (subpages keep their /)");
+        divisionLayout.show(divisionControl, site().hasConfigurableDivision() ? "configurable" : "edition");
+        divisionBox.setEnabled(shown != null && !shown.isImported());
     }
 
     /** Updates the declaration name and references without touching the draft controls. */
@@ -135,12 +150,12 @@ final class TextSourceEditorPanel extends JPanel {
         return workField.getText().trim().toUpperCase(java.util.Locale.ROOT);
     }
 
-    private WikipediaArticleClient.Site site() {
-        return (WikipediaArticleClient.Site) siteBox.getSelectedItem();
+    private TextSource.Site site() {
+        return (TextSource.Site) siteBox.getSelectedItem();
     }
 
     private TextPassages.Division division() {
-        return (TextPassages.Division) divisionBox.getSelectedItem();
+        return site().hasConfigurableDivision() ? (TextPassages.Division) divisionBox.getSelectedItem() : null;
     }
 
     private List<String> pages() {

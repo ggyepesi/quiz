@@ -7,6 +7,7 @@ import domain.datasource.api.SourceEffect;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Function;
 
 import static domain.config.ConfigurationNode.Kind.STORED_CONFIGURATION;
 
@@ -20,6 +21,13 @@ final class SourceBindingProjection {
     static ConfigurationNode node(ConfigurationNode.Id id,
             ConfigurationReferenceInventory.BindingSite site, DatasourceRegistry registry,
             String detail, String prefix, boolean separateAdvanced, boolean distinguishRecipe) {
+        return node(id, site, registry, detail, prefix, separateAdvanced, distinguishRecipe, ignored -> null);
+    }
+
+    static ConfigurationNode node(ConfigurationNode.Id id,
+            ConfigurationReferenceInventory.BindingSite site, DatasourceRegistry registry,
+            String detail, String prefix, boolean separateAdvanced, boolean distinguishRecipe,
+            Function<String, TextSource> textSource) {
         var binding = site.binding();
         DatasourceOperation operation;
         String provider;
@@ -35,7 +43,7 @@ final class SourceBindingProjection {
         var title = prefix + provider + " — " + operation.displayName();
         var children = new ArrayList<ConfigurationNode>();
         try {
-            var effect = operation.effect(binding);
+            var effect = ModelSourceExecutionPlan.prepareStep(binding, operation, textSource).effect();
             // A repeated recipe kind is told apart by what it reads; the title then carries
             // it, and the Reads row would only say it again.
             boolean readsInTitle = distinguishRecipe && !effect.reads().isBlank();

@@ -77,12 +77,6 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
     public static final String PASSAGE_TEXT_FIELD = "passageTextField";
     public static final String PASSAGE_SOURCE_FIELD = "passageSourceField";
     public static final String PASSAGE_BLOCK_KIND = "blockKind";
-    public static final String TEXT_PASSAGE_INSTANCES = "text-passage-instances";
-    public static final String FAMILY_TEXT_PASSAGE_INSTANCES = "mediawiki-text-passage-instances";
-    public static final String TEXT_SOURCES = "textSources";
-    public static final String PASSAGE_TITLE_FIELD = "passageTitleField";
-    public static final String PASSAGE_PART_FIELD = "passagePartField";
-    public static final String PASSAGE_REFERENCES_FIELD = "passageReferencesField";
     public static final int MAX_ARTICLE_PASSAGES = 40;
     public static final int MAX_ARTICLE_PASSAGE_CHARACTERS = 20_000;
 
@@ -98,7 +92,6 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
             new ArticleIntroductionMentions(),
             new ArticlePassages(),
             new ArticlePassageInstances(),
-            new TextPassageInstances(),
             document(ARTICLE, "Article",
                     "Retrieve the article an entity corresponds to, with the digest that "
                             + "says which revision was read."),
@@ -735,142 +728,6 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
                                     + spec.sourceField() + " with the selected source instance"),
                     spec, articleCorrespondence());
         }
-    }
-
-    /**
-     * One proposed target-class instance per passage of the work's named text sources.
-     * A text source is a project declaration (a work's texts are not reachable through its
-     * Wikidata sitelink), so the recipe names text sources by declaration id and a work
-     * reads those whose work is itself; each page's own divisions bound each passage;
-     * names in a passage propose loaded instances for an optional reference field, for
-     * review only.
-     */
-    private record TextPassageInstances() implements DatasourceOperation {
-        @Override public SourceEffect effect(SourceBinding binding) {
-            return SourceEffect.of(summary(binding), List.of(SourceEffect.Stage.FIND_DATA),
-                    SourceEffect.change(SourceEffect.Kind.CREATE_ON_ACCEPT));
-        }
-        @Override public String id() { return TEXT_PASSAGE_INSTANCES; }
-        @Override public String displayName() { return "Text passages as instances"; }
-        @Override public String summary(SourceBinding binding) {
-            TextPassageInstanceSpec spec = textPassageInstances(binding);
-            return spec.configured() ? "Text passages — " + spec.description()
-                    : "Text passages — incomplete";
-        }
-        @Override public BindingScope scope() { return BindingScope.FIELD_VALUE; }
-        @Override public List<ParameterDescriptor> parameters() {
-            return List.of(
-                    new ParameterDescriptor(TEXT_SOURCES, "Text sources",
-                            ParameterDescriptor.Kind.TEXT, true, "", List.of(),
-                            "Declaration ids of the project's text sources, separated by |; "
-                                    + "each work reads the text sources of that work"),
-                    new ParameterDescriptor(PASSAGE_TEXT_FIELD, "Passage text field",
-                            ParameterDescriptor.Kind.TEXT, true, "", List.of(),
-                            "Text field on the proposed instance"),
-                    new ParameterDescriptor(PASSAGE_SOURCE_FIELD, "Source instance field",
-                            ParameterDescriptor.Kind.TEXT, true, "", List.of(),
-                            "Reference field on the proposed instance that receives the source"),
-                    new ParameterDescriptor(PASSAGE_TITLE_FIELD, "Title field",
-                            ParameterDescriptor.Kind.TEXT, false, "", List.of(),
-                            "Optional text field that receives page, chapter and first words"),
-                    new ParameterDescriptor(PASSAGE_PART_FIELD, "Part field",
-                            ParameterDescriptor.Kind.TEXT, false, "", List.of(),
-                            "Optional text field that receives the part of the work the "
-                                    + "passage is in: its page's last title segment"),
-                    new ParameterDescriptor(PASSAGE_REFERENCES_FIELD, "Named instances field",
-                            ParameterDescriptor.Kind.TEXT, false, "", List.of(),
-                            "Optional reference list that receives loaded instances the "
-                                    + "passage names uniquely, for review"));
-        }
-        @Override public SourceValueSchema outputSchema() {
-            return SourceValueSchema.collection(SourceValueKind.ENTITY_REFERENCE, "model");
-        }
-        @Override public List<ModelConfigurationReference> configurationReferences(
-                SourceBinding binding) {
-            TextPassageInstanceSpec spec = textPassageInstances(binding);
-            List<ModelConfigurationReference> references = new ArrayList<>();
-            for (String id : spec.textSources()) {
-                references.add(ModelConfigurationReference.textSourceReference(
-                        id, "text source", TEXT_SOURCES, true));
-            }
-            record Target(String field, String label, boolean required) { }
-            for (var target : List.of(
-                    new Target(spec.textField(), "passage text field", true),
-                    new Target(spec.sourceField(), "source instance field", true),
-                    new Target(spec.titleField(), "passage title field", false),
-                    new Target(spec.partField(), "passage part field", false),
-                    new Target(spec.referencesField(), "named instances field", false))) {
-                if (!target.field().isBlank()) {
-                    references.add(ModelConfigurationReference.bindingTargetField(
-                            target.field(), target.label(), target.required()));
-                }
-            }
-            return List.copyOf(references);
-        }
-        @Override public PreparedSourceOperation prepare(SourceBinding binding) {
-            TextPassageInstanceSpec spec = textPassageInstances(binding);
-            return new PreparedSourceOperation(FAMILY_TEXT_PASSAGE_INSTANCES,
-                    "Text passage instances",
-                    PreparedSourceOperation.Execution.RETAIN,
-                    binding.target().className() + "." + binding.target().fieldPath()
-                            + " — review one target-class instance per passage",
-                    java.util.Map.of(
-                            "input", spec.textSources().size() + " text source(s)",
-                            "operation", "Divide each page of the work's text sources at its "
-                                    + "authored divisions; propose one instance per passage",
-                            "output", "Fill " + spec.textField() + " with the passage and "
-                                    + spec.sourceField() + " with its source instance"
-                                    + (spec.referencesField().isBlank() ? ""
-                                            : "; propose uniquely named loaded instances for "
-                                                    + spec.referencesField())),
-                    spec, List.of());
-        }
-    }
-
-    /** The text sources the recipe reads, by declaration id, and the target-class fields. */
-    public record TextPassageInstanceSpec(
-            List<String> textSources,
-            String textField, String sourceField, String titleField, String partField,
-            String referencesField) {
-        public TextPassageInstanceSpec {
-            textSources = textSources == null ? List.of() : List.copyOf(textSources);
-            textField = textField == null ? "" : textField.trim();
-            sourceField = sourceField == null ? "" : sourceField.trim();
-            titleField = titleField == null ? "" : titleField.trim();
-            partField = partField == null ? "" : partField.trim();
-            referencesField = referencesField == null ? "" : referencesField.trim();
-        }
-        public boolean configured() {
-            return !textSources.isEmpty() && !textField.isBlank() && !sourceField.isBlank();
-        }
-        public String description() {
-            return textSources.size() + " text source(s)";
-        }
-    }
-
-    /** Whether the binding is this provider's text-passage-instances recipe. */
-    public static boolean textPassageInstanceOperation(SourceBinding binding) {
-        return binding != null && binding.recipe() != null
-                && ID.equals(binding.recipe().providerId())
-                && TEXT_PASSAGE_INSTANCES.equals(binding.recipe().operationId());
-    }
-
-    public static TextPassageInstanceSpec textPassageInstances(SourceBinding binding) {
-        if (binding == null || binding.recipe() == null
-                || !ID.equals(binding.recipe().providerId())
-                || !TEXT_PASSAGE_INSTANCES.equals(binding.recipe().operationId())) {
-            return new TextPassageInstanceSpec(List.of(), "", "", "", "", "");
-        }
-        var recipe = binding.recipe();
-        List<String> ids = new ArrayList<>();
-        for (String id : recipe.parameter(TEXT_SOURCES).split("\\|")) {
-            String clean = id.trim();
-            if (!clean.isEmpty() && !ids.contains(clean)) ids.add(clean);
-        }
-        return new TextPassageInstanceSpec(ids,
-                recipe.parameter(PASSAGE_TEXT_FIELD), recipe.parameter(PASSAGE_SOURCE_FIELD),
-                recipe.parameter(PASSAGE_TITLE_FIELD), recipe.parameter(PASSAGE_PART_FIELD),
-                recipe.parameter(PASSAGE_REFERENCES_FIELD));
     }
 
     public record ArticlePassageInstanceSpec(String textField, String sourceField) {

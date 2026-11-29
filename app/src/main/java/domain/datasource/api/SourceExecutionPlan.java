@@ -5,6 +5,8 @@ import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.function.Function;
 
 /**
  * Immutable, resolved datasource work declared by one domain model.
@@ -31,20 +33,21 @@ public final class SourceExecutionPlan {
             SourceBinding binding,
             DatasourceOperation operation,
             Mode mode,
-            PreparedSourceOperation prepared) {
+            PreparedSourceOperation prepared,
+            SourceEffect effect) {
         public Step(SourceBinding binding, DatasourceOperation operation, Mode mode) {
-            this(binding, operation, mode, operation.prepare(binding));
+            this(binding, operation, mode, operation.prepare(binding), operation.effect(binding));
         }
         public Step {
             if (binding == null) throw new IllegalArgumentException("binding is required");
             if (operation == null) throw new IllegalArgumentException("operation is required");
             if (mode == null) throw new IllegalArgumentException("mode is required");
             if (prepared == null) throw new IllegalArgumentException("prepared operation is required");
+            if (effect == null) throw new IllegalArgumentException("source effect is required");
         }
 
         public SourceBindingTarget target() { return binding.target(); }
         public SourceRecipe recipe() { return binding.recipe(); }
-        public SourceEffect effect() { return operation.effect(binding); }
     }
 
     private final List<Step> steps;
@@ -59,6 +62,13 @@ public final class SourceExecutionPlan {
 
     public static SourceExecutionPlan compile(
             Collection<SourceBinding> bindings, DatasourceRegistry registry) {
+        return compile(bindings, registry, ignored -> null);
+    }
+
+    /** Resolves any displayed model inputs as the plan is compiled, not while rendering it. */
+    public static SourceExecutionPlan compile(
+            Collection<SourceBinding> bindings, DatasourceRegistry registry,
+            Function<ModelConfigurationReference, String> describeReference) {
         if (registry == null) throw new IllegalArgumentException("Datasource registry is required");
         List<Step> steps = new ArrayList<>();
         LinkedHashMap<SourceBindingTarget, SourceBinding> occupied = new LinkedHashMap<>();
@@ -79,20 +89,30 @@ public final class SourceExecutionPlan {
                         + binding.recipe().providerId() + "."
                         + binding.recipe().operationId());
             }
-            DatasourceOperation operation = binding.resolve(registry);
-            if (binding.target().scope() == BindingScope.FIELD_VALUE
-                    && !operation.outputSchema().kind().bindableToField()) {
-                throw new IllegalArgumentException("Datasource operation "
-                        + binding.recipe().providerId() + "."
-                        + binding.recipe().operationId()
-                        + " does not produce a field value");
-            }
-            PreparedSourceOperation prepared = operation.prepare(binding);
-            Mode mode = prepared.execution() == PreparedSourceOperation.Execution.ACQUIRE
-                    ? Mode.ACQUISITION : Mode.DECLARATION;
-            steps.add(new Step(binding, operation, mode, prepared));
+            steps.add(prepareStep(binding, binding.resolve(registry), describeReference));
         }
         return new SourceExecutionPlan(steps);
+    }
+
+    /** Prepares one binding for inspection even if another binding in its model is incomplete. */
+    public static Step prepareStep(SourceBinding binding, DatasourceOperation operation,
+            Function<ModelConfigurationReference, String> describeReference) {
+        if (binding.target().scope() == BindingScope.FIELD_VALUE
+                && !operation.outputSchema().kind().bindableToField()) {
+            throw new IllegalArgumentException("Datasource operation "
+                    + binding.recipe().providerId() + "." + binding.recipe().operationId()
+                    + " does not produce a field value");
+        }
+        PreparedSourceOperation prepared = operation.prepare(binding);
+        Mode mode = prepared.execution() == PreparedSourceOperation.Execution.ACQUIRE
+                ? Mode.ACQUISITION : Mode.DECLARATION;
+        SourceEffect effect = operation.effect(binding);
+        List<String> inputs = operation.configurationReferences(binding).stream()
+                .map(describeReference).filter(Objects::nonNull).filter(input -> !input.isBlank()).toList();
+        if (!inputs.isEmpty()) {
+            effect = new SourceEffect(effect.reads() + ": " + String.join("; ", inputs), effect.activities());
+        }
+        return new Step(binding, operation, mode, prepared, effect);
     }
 
     public List<Step> steps() { return steps; }

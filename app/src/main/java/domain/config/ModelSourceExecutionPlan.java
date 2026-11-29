@@ -1,11 +1,14 @@
 package domain.config;
 
+import domain.datasource.api.DatasourceOperation;
 import domain.datasource.api.DatasourceRegistry;
+import domain.datasource.api.ModelConfigurationReference;
 import domain.datasource.api.SourceBinding;
 import domain.datasource.api.SourceExecutionPlan;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Function;
 
 /** Compiles every class and field source binding in a model into one resolved plan. */
 public final class ModelSourceExecutionPlan {
@@ -24,10 +27,7 @@ public final class ModelSourceExecutionPlan {
         List<SourceBinding> bindings =
                 new ArrayList<>(ClassSourceBindings.synchronizeAndCollect(project));
         bindings.addAll(fields);
-        SourceExecutionPlan plan = SourceExecutionPlan.compile(bindings, registry);
-        FieldSourceCompatibility.requireCompatible(project, plan);
-        FieldSourceBindings.requireCompleteDatasourceMappings(project);
-        return plan;
+        return compileValidated(project, registry, bindings);
     }
 
     /** Resolves bindings that have already been banked, without changing the model. */
@@ -35,10 +35,32 @@ public final class ModelSourceExecutionPlan {
             GeneratedProjectModel project, DatasourceRegistry registry) {
         List<SourceBinding> bindings = new ArrayList<>(ClassSourceBindings.collect(project));
         bindings.addAll(FieldSourceBindings.collect(project));
-        SourceExecutionPlan plan = SourceExecutionPlan.compile(bindings, registry);
+        return compileValidated(project, registry, bindings);
+    }
+
+    private static SourceExecutionPlan compileValidated(GeneratedProjectModel project,
+            DatasourceRegistry registry, List<SourceBinding> bindings) {
+        SourceExecutionPlan plan = SourceExecutionPlan.compile(
+                bindings, registry, describeReferences(project::findTextSourceById));
         FieldSourceCompatibility.requireCompatible(project, plan);
         FieldSourceBindings.requireCompleteDatasourceMappings(project);
         return plan;
+    }
+
+    /** Prepares a selected or draft binding using the same model references as the full plan. */
+    public static SourceExecutionPlan.Step prepareStep(SourceBinding binding, DatasourceOperation operation,
+            Function<String, TextSource> textSource) {
+        return SourceExecutionPlan.prepareStep(binding, operation, describeReferences(textSource));
+    }
+
+    private static Function<ModelConfigurationReference, String> describeReferences(
+            Function<String, TextSource> textSource) {
+        return reference -> {
+            if (reference.kind() != ModelConfigurationReference.Kind.TEXT_SOURCE) return null;
+            var text = textSource.apply(reference.declarationId());
+            return text == null ? "Undeclared text source: " + reference.declarationId()
+                    : text.displayName() + " (" + String.join(", ", text.pages()) + ")";
+        };
     }
 
     /** Compatibility boundary for callers not yet explicit about banking edits. */

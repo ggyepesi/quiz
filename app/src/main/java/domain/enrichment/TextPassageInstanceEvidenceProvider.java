@@ -1,27 +1,23 @@
 package domain.enrichment;
 
+import domain.datasource.text.TextDatasourceProvider;
+import domain.datasource.text.TextSourceReader;
 import domain.config.TextSource;
 import domain.datasource.EntityRef;
 import domain.datasource.SourceRef;
+import domain.datasource.evidence.ContentDigest;
 import domain.datasource.evidence.EvidenceFragment;
 import domain.datasource.evidence.ExtractedClaim;
 import domain.datasource.evidence.TextPassages;
-import domain.datasource.evidence.WikipediaArticle;
-import domain.datasource.wikipedia.WikipediaDatasourceProvider;
 import domain.transform.DynamicViewable;
 import objectview.Viewable;
 import objectview.field.FieldKind;
 import wikidata.WikidataIds;
-import wikipedia.WikipediaArticleClient;
 import work.Query;
 import work.QueryContext;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.HexFormat;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -41,24 +37,17 @@ import java.util.Set;
 public final class TextPassageInstanceEvidenceProvider implements EnrichmentProvider {
     static final String RECIPE_VERSION = "text-passage-instances-v1";
 
-    private final WikipediaDatasourceProvider.TextPassageInstanceSpec spec;
+    private final TextDatasourceProvider.TextPassageInstanceSpec spec;
     private final List<TextSource> texts;
     private final List<String> missingTextSourceIds;
     private final LoadedNameMatches names;
-    private final String namedType;
-    private final WikipediaArticleClient pages;
+    private final boolean linkNames;
     private final domain.DomainModel domain;
 
     /** {@code texts} are the text sources declared in or imported by the project. */
-    public TextPassageInstanceEvidenceProvider(WikipediaDatasourceProvider.TextPassageInstanceSpec spec,
+    public TextPassageInstanceEvidenceProvider(TextDatasourceProvider.TextPassageInstanceSpec spec,
             List<TextSource> texts, Collection<? extends Viewable> namedCandidates, String namedType,
             domain.DomainModel domain) {
-        this(spec, texts, namedCandidates, namedType, domain, new WikipediaArticleClient());
-    }
-
-    TextPassageInstanceEvidenceProvider(WikipediaDatasourceProvider.TextPassageInstanceSpec spec,
-            List<TextSource> texts, Collection<? extends Viewable> namedCandidates, String namedType,
-            domain.DomainModel domain, WikipediaArticleClient pages) {
         this.spec = java.util.Objects.requireNonNull(spec);
         this.texts = texts == null ? List.of() : texts.stream()
                 .filter(text -> text != null && spec.textSources().contains(text.declarationId()))
@@ -67,9 +56,8 @@ public final class TextPassageInstanceEvidenceProvider implements EnrichmentProv
         this.texts.forEach(text -> missing.remove(text.declarationId()));
         this.missingTextSourceIds = List.copyOf(missing);
         this.names = LoadedNameMatches.of(namedCandidates, LoadedNameMatches::labelAndAliases);
-        this.namedType = namedType == null ? "" : namedType.trim();
+        this.linkNames = namedType != null && !namedType.isBlank();
         this.domain = java.util.Objects.requireNonNull(domain);
-        this.pages = java.util.Objects.requireNonNull(pages);
     }
 
     @Override public String name() { return "Text passage instances"; }
@@ -89,7 +77,7 @@ public final class TextPassageInstanceEvidenceProvider implements EnrichmentProv
         }
         List<TextSource> sources = texts.stream()
                 .filter(text -> text.workQid().equalsIgnoreCase(request.subject().id())).toList();
-        List<String> titles = sources.stream().flatMap(text -> text.pages().stream()).toList();
+        List<String> locations = sources.stream().flatMap(text -> text.pages().stream()).toList();
         return new Query<>() {
             private int passages;
             private int named;
@@ -97,16 +85,16 @@ public final class TextPassageInstanceEvidenceProvider implements EnrichmentProv
 
             @Override public String purpose() { return "Propose one instance per text passage"; }
             @Override public String skeleton() {
-                return "Read " + titles.size() + " page(s) of " + sources.size()
-                        + " text source(s); divide each at its authored divisions; propose an "
+                return "Read " + locations.size() + " configured location(s) in " + sources.size()
+                        + " text source(s); use the authored divisions; propose an "
                         + "instance per passage and the loaded instances it names";
             }
-            @Override public String queryType() { return "Retained source text"; }
+            @Override public String queryType() { return "Configured text sources"; }
             @Override public String description() {
                 return "Text passages of " + request.subject().displayName();
             }
             @Override public Map<String, String> parameters() {
-                return Map.of("field", request.targetField(), "pages", String.join(" | ", titles),
+                return Map.of("field", request.targetField(), "source locations", String.join(" | ", locations),
                         "text sources", String.join(" | ",
                                 sources.stream().map(TextSource::name).toList()));
             }
@@ -126,23 +114,19 @@ public final class TextPassageInstanceEvidenceProvider implements EnrichmentProv
                 List<EnrichmentProposal.FieldCandidate> fields = new ArrayList<>();
                 for (TextSource text : sources) for (String title : text.pages()) {
                     context.cancellation().throwIfCancelled();
-                    var page = pages.structuredByTitle(text.site(), title).execute(context);
-                    WikipediaArticle article = page == null ? null : page.article().structuredArticle();
-                    if (article == null) continue;
-                    for (TextPassages.Passage passage : TextPassages.divide(article, text.division())) {
+                    for (var passage : TextSourceReader.read(text, title, context)) {
                         passages++;
-                        String instanceId = instanceId(request, text.site(), title, passage);
+                        String instanceId = instanceId(request, passage.sourceKey());
                         if (current.contains(instanceId)) continue;
-                        String label = label(title, passage);
-                        SourceRef source = new SourceRef(article.document().kind(),
-                                article.document().sourceId(), article.document().url(),
-                                "field:" + request.targetField(), title + " — " + passage.label(),
-                                "text passage");
-                        EvidenceFragment fragment = EvidenceFragment.positioned(article.document(),
-                                passage.label(), passage.start(), passage.text());
-                        var matches = names.find(passage.text());
+                        String label = passage.label();
+                        EvidenceFragment fragment = passage.fragment();
+                        var document = fragment.document();
+                        SourceRef source = new SourceRef(document.kind(), document.sourceId(),
+                                document.url(), "field:" + request.targetField(),
+                                passage.citationLabel(), "text passage");
+                        var matches = names.find(fragment.excerpt());
                         List<String> warnings = new ArrayList<>();
-                        warnings.add("The page's own division bounds this passage; review decides "
+                        warnings.add("The source's own division bounds this passage; review decides "
                                 + "whether it is one " + targetType);
                         for (var ambiguity : matches.ambiguous()) {
                             ambiguousNames++;
@@ -154,26 +138,27 @@ public final class TextPassageInstanceEvidenceProvider implements EnrichmentProv
                                     + "); none is proposed for it");
                         }
                         ExtractedClaim content = new ExtractedClaim(subjectRef(request),
-                                "field:" + request.targetField(), passage.text(), null,
+                                "field:" + request.targetField(), fragment.excerpt(), null,
                                 List.of(fragment), "authored text passage proposed as an instance",
                                 RECIPE_VERSION, "", 0.5, warnings);
                         List<EnrichmentProposal.InstanceField> values = new ArrayList<>();
-                        values.add(EnrichmentProposal.InstanceField.literal(spec.textField(), passage.text()));
+                        values.add(EnrichmentProposal.InstanceField.literal(spec.textField(), fragment.excerpt()));
                         values.add(EnrichmentProposal.InstanceField.references(spec.sourceField(),
                                 List.of(new EnrichmentProposal.TypedReference(
-                                        request.subject().type(), request.subject().targetId()))));
+                                        request.subject().type(), request.subject().targetId(),
+                                        request.subject().displayName()))));
                         if (!spec.titleField().isBlank()) {
                             values.add(EnrichmentProposal.InstanceField.literal(spec.titleField(), label));
                         }
                         if (!spec.partField().isBlank()) {
                             values.add(EnrichmentProposal.InstanceField.literal(
-                                    spec.partField(), part(title)));
+                                    spec.partField(), passage.part()));
                         }
-                        if (!spec.referencesField().isBlank() && !namedType.isBlank()
+                        if (!spec.referencesField().isBlank() && linkNames
                                 && !matches.hits().isEmpty()) {
                             values.add(EnrichmentProposal.InstanceField.references(spec.referencesField(),
-                                    matches.hits().stream().map(hit -> new EnrichmentProposal.TypedReference(
-                                            namedType, hit.candidate().getIdentifier())).toList()));
+                                    matches.hits().stream().map(hit ->
+                                            EnrichmentProposal.TypedReference.to(hit.candidate())).toList()));
                             named += matches.hits().size();
                         }
                         instances.add(new EnrichmentProposal.InstanceCandidate(
@@ -200,42 +185,18 @@ public final class TextPassageInstanceEvidenceProvider implements EnrichmentProv
             }
 
             @Override public String summary(EnrichmentProposal result) {
-                return passages + " passage(s) in " + titles.size() + " page(s); "
-                        + rowCount(result) + " proposed; " + named + " named instance(s) attached"
+                return passages + " passage(s) in " + locations.size() + " configured location(s); "
+                        + rowCount(result) + " proposed; " + named + " suggested links to loaded instances"
                         + (ambiguousNames == 0 ? "" : "; " + ambiguousNames + " ambiguous name(s) left to review");
             }
         };
     }
 
-    /** A passage is its owner, field, site, page and authored division label, so an edit to its
-     *  wording keeps the accepted instance instead of proposing a second one. */
-    private static String instanceId(EnrichmentRequest request, WikipediaArticleClient.Site site,
-            String page, TextPassages.Passage passage) {
+    /** An edit to a passage's wording doesn't change its identity. */
+    private static String instanceId(EnrichmentRequest request, String sourceKey) {
         String material = request.subject().type() + '\0' + request.subject().targetId() + '\0'
-                + request.targetField() + '\0' + site.host() + '\0' + page + '\0' + passage.label();
-        try {
-            byte[] digest = MessageDigest.getInstance("SHA-256")
-                    .digest(material.getBytes(StandardCharsets.UTF_8));
-            return "text-passage:" + HexFormat.of().formatHex(digest).substring(0, 24);
-        } catch (NoSuchAlgorithmException impossible) {
-            throw new IllegalStateException("SHA-256 is unavailable", impossible);
-        }
-    }
-
-    /** The part of the work a page holds: its last title segment ("…/Gylfaginning"). */
-    static String part(String page) {
-        return page.contains("/") ? page.substring(page.lastIndexOf('/') + 1) : page;
-    }
-
-    /** The page's part, the division label and the passage's first words. */
-    static String label(String page, TextPassages.Passage passage) {
-        String part = part(page);
-        String text = passage.text().replaceFirst("^" + java.util.regex.Pattern.quote(passage.label())
-                + "\\.\\s*", "").replace('\n', ' ').trim();
-        int sentence = text.indexOf(". ");
-        if (sentence > 0) text = text.substring(0, sentence + 1);
-        if (text.length() > 90) text = text.substring(0, 87).trim() + "…";
-        return part + " " + passage.label() + (text.isBlank() ? "" : " — " + text);
+                + request.targetField() + '\0' + sourceKey;
+        return "text-passage:" + ContentDigest.sha256(material).value().substring(0, 24);
     }
 
     private static EntityRef subjectRef(EnrichmentRequest request) {

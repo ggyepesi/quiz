@@ -1,5 +1,6 @@
 package domain.transform.ui;
 
+import domain.datasource.text.TextDatasourceProvider;
 import domain.datasource.Datasources;
 import domain.datasource.SourceRef;
 import domain.datasource.api.SourceBinding;
@@ -8,7 +9,7 @@ import domain.datasource.evidence.ArticleIntroduction;
 import domain.datasource.evidence.InfoboxParameters;
 import domain.datasource.evidence.WikipediaArticle;
 import domain.datasource.wikipedia.WikipediaDatasourceProvider;
-import domain.datasource.wikipedia.WikipediaEvidenceRecipes;
+import domain.datasource.EvidenceRecipes;
 import domain.datasource.wikipedia.WikipediaTableRows;
 
 import objectview.Viewable;
@@ -859,7 +860,8 @@ public final class ValidationPanel extends JPanel {
                 configuredArticleTableRowInstances(selectedFieldType, selectedFieldPath);
         WikipediaDatasourceProvider.ArticlePassageSpec passageSpec =
                 configuredArticlePassageSpec(selectedFieldType, selectedFieldPath);
-        boolean configuredEvidence = candidateMode
+        boolean textPassageInstances = configuredTextPassageInstances(selectedFieldType, selectedFieldPath).configured();
+        boolean configuredEvidence = textPassageInstances || candidateMode
                 != WikipediaTextEvidenceProvider.CandidateEvidenceMode.NONE
                 || tableColumnSpec != null;
         boolean articlePassages = candidateMode
@@ -920,19 +922,23 @@ public final class ValidationPanel extends JPanel {
             fallback.add(headerLine(why));
             if (!wikipediaEvidenceOnly) target.add(fallback);
 
-            JPanel articleEvidence = titledBlock("Wikipedia article evidence");
+            JPanel articleEvidence = titledBlock(textPassageInstances
+                    ? "Configured text sources" : "Wikipedia article evidence");
             makeCategoryRelationReadOnly();
             articleEvidence.add(headerLine(new JLabel("Category relation"),
                     categoryRelationLabel));
             wikipediaEvidenceButton.setText(articleTableRowInstances
                     ? "Find table-row instances…"
+                    : textPassageInstances ? "Find text passages…"
                     : articlePassageInstances ? "Find passage instances…"
                     : articlePassages ? "Find " + passageSpec.description() + "…"
                     : infoboxRowLinks ? "Find infobox link evidence…"
                     : tableColumnLinks ? "Find table-column link evidence…"
                     : "Find text evidence…");
             wikipediaEvidenceButton.setToolTipText(
-                    configuredEvidence
+                    textPassageInstances
+                            ? "Read the work’s configured text sources and review each cited passage"
+                            : configuredEvidence
                             ? "Find configured Wikipedia evidence; every result keeps the "
                                     + "article revision and exact passages for review"
                             : "Find exact mentions supporting values already present in this "
@@ -941,6 +947,7 @@ public final class ValidationPanel extends JPanel {
             articleEvidence.add(headerLine(new JLabel(articleTableRowInstances
                             ? "Proposed " + tableRowSpec.targetClass()
                                     + " instances from configured article table rows"
+                            : textPassageInstances ? "Proposed instances from configured text sources"
                             : articlePassageInstances
                             ? "Proposed instances from bounded article passages"
                             : articlePassages ? "Bounded " + passageSpec.description()
@@ -959,6 +966,9 @@ public final class ValidationPanel extends JPanel {
                                     + "row proposes one <b>" + tableRowSpec.targetClass()
                                     + "</b>, including a row whose display cell has no "
                                     + "Wikipedia link.</html>"
+                            : textPassageInstances
+                            ? "<html>Reads the work’s configured passages. Names can suggest links to "
+                                    + "loaded instances; each passage is reviewed separately.</html>"
                             : articlePassageInstances
                             ? "<html>Reads each selected member's full article and proposes one "
                                     + "target-class instance per bounded passage. Each passage "
@@ -997,12 +1007,14 @@ public final class ValidationPanel extends JPanel {
                 actions.add(new WorkbenchActionList.Item(wikipediaEvidenceButton,
                         articleTableRowInstances
                                 ? tableSummary.actionDescription(tableRowSpec)
+                                : textPassageInstances
+                                ? "Read the configured sources and review one card per passage."
                                 : "Run the configured Wikipedia evidence operation and review "
                                         + "its proposals before staging them."));
             } else {
                 for (SourceBinding recipe : evidenceRecipes) {
                     JButton runRecipe = new JButton("Find "
-                            + WikipediaEvidenceRecipes.describe(recipe) + "…");
+                            + EvidenceRecipes.describe(recipe) + "…");
                     runRecipe.addActionListener(event -> findWikipediaEvidence(recipe));
                     findDataRunner.registerRunButton(runRecipe);
                     actions.add(new WorkbenchActionList.Item(runRecipe,
@@ -1827,10 +1839,6 @@ public final class ValidationPanel extends JPanel {
      *  execution so the button cannot promise a mode the action then fails to run. */
     private WikipediaTextEvidenceProvider.CandidateEvidenceMode
             configuredCandidateEvidence(String ownerType, String field) {
-        if (configuredTextPassageInstances(ownerType, field).configured()) {
-            return WikipediaTextEvidenceProvider.CandidateEvidenceMode
-                    .TEXT_PASSAGE_INSTANCES;
-        }
         if (configuredArticleTableRowInstances(ownerType, field) != null) {
             return WikipediaTextEvidenceProvider.CandidateEvidenceMode
                     .ARTICLE_TABLE_ROW_INSTANCES;
@@ -1890,9 +1898,9 @@ public final class ValidationPanel extends JPanel {
         return ruleModel == null ? java.util.List.of() : ruleModel.textSources();
     }
 
-    private WikipediaDatasourceProvider.TextPassageInstanceSpec
+    private TextDatasourceProvider.TextPassageInstanceSpec
             configuredTextPassageInstances(String ownerType, String field) {
-        return WikipediaDatasourceProvider.textPassageInstances(
+        return TextDatasourceProvider.textPassageInstances(
                 candidateEvidenceBinding(ownerType, field));
     }
 
@@ -1942,11 +1950,9 @@ public final class ValidationPanel extends JPanel {
         boolean articleTableRowInstances = candidateMode
                 == WikipediaTextEvidenceProvider.CandidateEvidenceMode
                         .ARTICLE_TABLE_ROW_INSTANCES;
-        boolean textPassageInstances = candidateMode
-                == WikipediaTextEvidenceProvider.CandidateEvidenceMode
-                        .TEXT_PASSAGE_INSTANCES;
-        WikipediaDatasourceProvider.TextPassageInstanceSpec textPassageSpec =
+        TextDatasourceProvider.TextPassageInstanceSpec textPassageSpec =
                 configuredTextPassageInstances(selectedFieldType, path);
+        boolean textPassageInstances = textPassageSpec.configured();
         boolean infoboxRowLinks = candidateMode
                 == WikipediaTextEvidenceProvider.CandidateEvidenceMode
                         .INFOBOX_ROW_LINKS;
@@ -2178,6 +2184,13 @@ public final class ValidationPanel extends JPanel {
                                 + tableRowSpec.referencesField())
                         + ". Unresolved links create no entity. These exact configured rows "
                         + "are included in Stage all safe results.<br>"
+                : textPassageInstances
+                ? "Read the selected work's configured text sources: "
+                        + String.join("; ", projectTextSources().stream()
+                                .filter(text -> textPassageSpec.textSources().contains(text.declarationId()))
+                                .map(text -> text.description().replace("&", "&amp;")
+                                        .replace("<", "&lt;").replace(">", "&gt;")).toList())
+                        + ". Review each cited passage and its suggested links to loaded instances.<br>"
                 : articlePassageInstances
                 ? "Each selected member's full article is read once. Every bounded content "
                         + "passage becomes a separate review card proposing one "
@@ -2231,13 +2244,14 @@ public final class ValidationPanel extends JPanel {
                 : "Retained article introductions can propose exact mentions among "
                         + mentionCandidates.size() + " loaded " + fieldSchema.targetType()
                         + " instance(s); they cannot create new identities.<br>";
-        String message = "<html><div style='width: 520px'><b>Find Wikipedia evidence for "
+        String message = "<html><div style='width: 520px'><b>"
+                + (textPassageInstances ? "Find text passages for " : "Find Wikipedia evidence for ")
                 + selectedFieldType + "."
                 + path + "</b><br>"
-                + (fixedCandidateEvidence == null ? "" : WikipediaEvidenceRecipes.describe(fixedCandidateEvidence) + "<br>")
+                + (fixedCandidateEvidence == null ? "" : EvidenceRecipes.describe(fixedCandidateEvidence) + "<br>")
                 + "<br>Eligible members: <b>" + jobs.size() + "</b><br>"
                 + "Skipped: <b>" + skipped + "</b> ("
-                + (articleTableRowInstances
+                + (textPassageInstances || articleTableRowInstances
                         ? "no Wikidata identity"
                         : tableColumnLinks
                         ? "no configured table-column candidates or no identity"
@@ -2250,7 +2264,7 @@ public final class ValidationPanel extends JPanel {
                 + (provider.needsStructuredWikipediaArticle()
                         ? "Reuse retained Wikipedia articles; read and retain missing articles before review.<br>"
                         : "")
-                + (infoboxRowLinks || tableColumnLinks || articleTableRowInstances ? ""
+                + (textPassageInstances || infoboxRowLinks || tableColumnLinks || articleTableRowInstances ? ""
                         : "Existing values are checked against article text. ")
                 + (categoryRule == null || !categoryRule.configured() ? ""
                         : "The configured category relation can also propose values from retained memberships. ")
@@ -2262,16 +2276,21 @@ public final class ValidationPanel extends JPanel {
                         : "Typed candidates must be a " + fieldSchema.targetType()
                                 + " by the model's rule (" + referentKind.propertyPid()
                                 + "); others are not offered.<br>")
-                + "Every result retains its article revision and exact source evidence; "
+                + (textPassageInstances ? "Every passage retains its citation and source version; "
+                        : "Every result retains its article revision and exact source evidence; ")
                 + "nothing is saved until you accept it.</div></html>";
-        String title = articleTableRowInstances ? "Find Wikipedia table-row instances"
+        String title = textPassageInstances ? "Find text passages"
+                        : articleTableRowInstances ? "Find Wikipedia table-row instances"
                         : tableColumnLinks ? "Find Wikipedia table-column link evidence"
                         : infoboxRowLinks ? "Find Wikipedia infobox link evidence"
                         : "Find Wikipedia text evidence";
         if (!confirmAcquisition.test(title, message)) return;
 
-        runReviewBatch(jobs, skipped, path, "Review Wikipedia evidence — " + path,
-                articleTableRowInstances
+        runReviewBatch(jobs, skipped, path,
+                (textPassageInstances ? "Review text passages — " : "Review Wikipedia evidence — ") + path,
+                textPassageInstances
+                        ? "Review the cited passages and the suggested links to loaded instances."
+                        : articleTableRowInstances
                         ? "Review modeled instances produced from "
                                 + tableRowSpec.description() + "."
                         : tableColumnLinks
@@ -2283,7 +2302,7 @@ public final class ValidationPanel extends JPanel {
                         : categoryRule != null && categoryRule.configured()
                                 ? "Review exact article mentions and configured category relations."
                                 : "Review the evidence found in the articles.",
-                "Wikipedia lookup failed");
+                textPassageInstances ? "Text source lookup failed" : "Wikipedia lookup failed");
     }
 
     private void findWikipediaEvidence(SourceBinding recipe) {

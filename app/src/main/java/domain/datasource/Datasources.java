@@ -1,6 +1,7 @@
 package domain.datasource;
 
 import domain.datasource.api.DatasourceRegistry;
+import domain.datasource.text.TextDatasourceProvider;
 import domain.datasource.wikidata.WikidataDatasourceProvider;
 import domain.datasource.wikipedia.WikipediaDatasourceProvider;
 import domain.datasource.dbpedia.DbpediaDatasourceProvider;
@@ -50,6 +51,7 @@ public final class Datasources {
         return List.of(
                 new DbpediaDatasourceProvider(),
                 new WikipediaDatasourceProvider(),
+                new TextDatasourceProvider(),
                 new WikidataDatasourceProvider(),
                 new PageviewsDatasourceProvider());
     }

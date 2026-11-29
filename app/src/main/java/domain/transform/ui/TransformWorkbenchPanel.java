@@ -81,7 +81,7 @@ public final class TransformWorkbenchPanel extends JPanel implements AutoCloseab
     private final JButton forgetIdentitiesButton = new JButton("Forget staged");
     private final BoundedInstanceSelection datasourceSelection;
     private final DiscoveryWorkbench datasourceWorkbench;
-    private final ConfiguredFieldEvidenceActions configuredWikipediaEvidence;
+    private final ConfiguredFieldEvidenceActions configuredFieldEvidence;
     private final JPanel wikidataFieldActions = datasourceActionPlaceholder(
             "Choose a field or modeled group to see its configured Wikidata actions.");
     private final JButton analyzeRelationsButton =
@@ -182,21 +182,17 @@ public final class TransformWorkbenchPanel extends JPanel implements AutoCloseab
             datasourceWorkbench =
                     new DiscoveryWorkbench(
                             controller, datasourceSelection, queries);
-            datasourceWorkbench.addContextAction(
-                    DiscoveryWorkbench.Source.WIKIDATA,
-                    "configured-field-wikidata",
-                    "Load the current configured field",
-                    wikidataFieldActions,
+            var navigator = datasourceWorkbench.navigator();
+            var selectedFieldSource = navigator.addSource("selected-field", "Selected field", null);
+            navigator.addAction(selectedFieldSource, "configured-field-values",
+                    "Load the current configured field", wikidataFieldActions,
                     () -> showConfiguredFieldActions(wikidataFieldActions, false));
-            configuredWikipediaEvidence = new ConfiguredFieldEvidenceActions(
-                    datasourceWorkbench.navigator(),
-                    datasourceWorkbench.contextSource(DiscoveryWorkbench.Source.WIKIPEDIA),
-                    "configured-field-wikipedia",
-                    this::configuredEvidencePanel);
+            configuredFieldEvidence = new ConfiguredFieldEvidenceActions(navigator,
+                    selectedFieldSource, "configured-field-evidence", this::configuredEvidencePanel);
         } else {
             datasourceSelection = null;
             datasourceWorkbench = null;
-            configuredWikipediaEvidence = null;
+            configuredFieldEvidence = null;
         }
         scopeStatus.setName("instance.scope.status");
         setLayout(new BorderLayout(8, 8));
@@ -817,18 +813,19 @@ public final class TransformWorkbenchPanel extends JPanel implements AutoCloseab
     /** Rebuilds the visible recipe children from the model's exact ordered list. The
      * group is navigation only: revealing it starts no request. */
     private void refreshConfiguredEvidenceActions() {
-        if (configuredWikipediaEvidence == null) return;
+        if (configuredFieldEvidence == null) return;
         DomainField field = datasourceTargetField(renderedScope);
         if (field == null) {
-            configuredWikipediaEvidence.show(null, "", List.of(),
+            configuredFieldEvidence.show(null, "", List.of(),
                     "Select a field or modeled group to see its configured evidence.");
             return;
         }
         var rules = controller.domain().capability(FieldRulePromoter.class);
         var recipes = rules == null ? List.<SourceBinding>of()
                 : rules.declaredBindings(field.type(), field.field(), SourceBindingSlot.CANDIDATE_EVIDENCE);
-        configuredWikipediaEvidence.show(renderedScope, field.displayPath(), recipes,
-                "No configured evidence recipes for " + field.displayPath() + ".");
+        configuredFieldEvidence.show(renderedScope, field.displayPath(), recipes,
+                "No configured evidence recipes for " + field.displayPath() + ".",
+                rules == null ? List.of() : rules.textSources());
     }
 
     private ValidationPanel configuredEvidencePanel(SourceBinding recipe) {

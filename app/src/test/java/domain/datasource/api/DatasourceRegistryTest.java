@@ -69,7 +69,7 @@ class DatasourceRegistryTest {
                         != domain.datasource.Datasources.standard(),
                 "each caller is composed for, not served from a global");
         var installed = domain.datasource.Datasources.configured();
-        assertEquals(4 + installed.providers().size(),
+        assertEquals(5 + installed.providers().size(),
                 domain.datasource.Datasources.standard().providers().size(),
                 "the application composes every shipped and every installed provider");
         installed.providers().forEach(provider -> assertTrue(

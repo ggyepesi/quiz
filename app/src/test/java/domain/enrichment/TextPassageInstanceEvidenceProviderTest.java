@@ -1,12 +1,13 @@
 package domain.enrichment;
 
+import domain.datasource.text.TextDatasourceProvider;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import domain.config.TextSource;
 import domain.datasource.api.SourceBinding;
 import domain.datasource.api.SourceBindingSlot;
 import domain.datasource.api.SourceBindingTarget;
 import domain.datasource.api.SourceRecipe;
-import domain.datasource.wikipedia.WikipediaDatasourceProvider;
+import domain.datasource.perseus.PerseusTextClient;
 import domain.runtime.WikidataDynamicObject;
 import objectview.field.FieldKind;
 import objectview.field.FieldRef;
@@ -28,6 +29,7 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -67,18 +69,18 @@ class TextPassageInstanceEvidenceProviderTest {
 
     private final TextSource proseEdda = proseEdda();
 
-    private static WikipediaDatasourceProvider.TextPassageInstanceSpec spec(String... sourceIds) {
-        return WikipediaDatasourceProvider.textPassageInstances(new SourceBinding(
+    private static TextDatasourceProvider.TextPassageInstanceSpec spec(String... sourceIds) {
+        return TextDatasourceProvider.textPassageInstances(new SourceBinding(
                 SourceBindingTarget.fieldValue("NorseLiteraryWork", "stories",
                         SourceBindingSlot.CANDIDATE_EVIDENCE),
-                new SourceRecipe(WikipediaDatasourceProvider.ID,
-                        WikipediaDatasourceProvider.TEXT_PASSAGE_INSTANCES, Map.of(
-                                WikipediaDatasourceProvider.TEXT_SOURCES, String.join(" | ", sourceIds),
-                                WikipediaDatasourceProvider.PASSAGE_TEXT_FIELD, "text",
-                                WikipediaDatasourceProvider.PASSAGE_SOURCE_FIELD, "work",
-                                WikipediaDatasourceProvider.PASSAGE_TITLE_FIELD, "title",
-                                WikipediaDatasourceProvider.PASSAGE_PART_FIELD, "part",
-                                WikipediaDatasourceProvider.PASSAGE_REFERENCES_FIELD, "characters"))));
+                new SourceRecipe(TextDatasourceProvider.ID,
+                        TextDatasourceProvider.TEXT_PASSAGE_INSTANCES, Map.of(
+                                TextDatasourceProvider.TEXT_SOURCES, String.join(" | ", sourceIds),
+                                TextDatasourceProvider.PASSAGE_TEXT_FIELD, "text",
+                                TextDatasourceProvider.PASSAGE_SOURCE_FIELD, "work",
+                                TextDatasourceProvider.PASSAGE_TITLE_FIELD, "title",
+                                TextDatasourceProvider.PASSAGE_PART_FIELD, "part",
+                                TextDatasourceProvider.PASSAGE_REFERENCES_FIELD, "characters"))));
     }
 
     private static EnrichmentRequest request() {
@@ -95,12 +97,13 @@ class TextPassageInstanceEvidenceProviderTest {
                 "title", GYLFAGINNING, "revid", 7, "text", HTML, "categories", List.of())));
         var provider = new TextPassageInstanceEvidenceProvider(spec(proseEdda.declarationId()), List.of(proseEdda),
                 List.of(odin, loki, brother, son),
-                "NorseCharacter", domain(), new wikipedia.WikipediaArticleClient(uri -> {
-                    requests.add(uri);
-                    return response;
-                }));
+                "NorseCharacter", domain());
+        var context = mediaWiki(uri -> {
+            requests.add(uri);
+            return response;
+        });
 
-        var proposal = provider.discover(request()).execute(new QueryContext());
+        var proposal = provider.discover(request()).execute(context);
 
         assertEquals("en.wikisource.org", requests.getFirst().getHost());
         var stories = proposal.instances();
@@ -133,11 +136,10 @@ class TextPassageInstanceEvidenceProviderTest {
         proseEdda.workQid("Q205874");
         var provider = new TextPassageInstanceEvidenceProvider(spec(proseEdda.declarationId()),
                 List.of(proseEdda, unnamed), List.of(),
-                "NorseCharacter", domain(), new wikipedia.WikipediaArticleClient(uri -> {
-                    throw new AssertionError("the recipe does not name this text source");
-                }));
+                "NorseCharacter", domain());
 
-        assertTrue(provider.discover(request()).execute(new QueryContext()).instances().isEmpty());
+        var context = mediaWiki(uri -> { throw new AssertionError("the recipe does not name this text source"); });
+        assertTrue(provider.discover(request()).execute(context).instances().isEmpty());
     }
 
     @ParameterizedTest
@@ -149,11 +151,10 @@ class TextPassageInstanceEvidenceProviderTest {
                 ? spec(proseEdda.declarationId(), missing, anotherMissing)
                 : spec(missing, anotherMissing);
         var provider = new TextPassageInstanceEvidenceProvider(spec, List.of(proseEdda),
-                List.of(), "", domain(), new WikipediaArticleClient(uri -> {
-                    throw new AssertionError("A recipe with unresolved sources must not fetch pages");
-                }));
+                List.of(), "", domain());
+        var context = mediaWiki(uri -> { throw new AssertionError("Unresolved sources must not fetch pages"); });
         var job = new FindDataProcess(request(), List.of(provider), false);
-        var outcome = new ProcessRunner(new QueryContext(), null, ProcessInputHandler.unsupported())
+        var outcome = new ProcessRunner(context, null, ProcessInputHandler.unsupported())
                 .run(new FindDataBatchProcess(List.of(job), 0, "stories"), new CancellationToken());
 
         assertEquals(ProcessStatus.FAILED, outcome.status());
@@ -165,16 +166,16 @@ class TextPassageInstanceEvidenceProviderTest {
 
     @Test void equalPageAndChapterTitlesOnDifferentSitesProduceSeparateStories() throws Exception {
         var wikipediaText = proseEdda();
-        wikipediaText.site(WikipediaArticleClient.Site.WIKIPEDIA);
+        wikipediaText.site(TextSource.Site.WIKIPEDIA);
         var provider = new TextPassageInstanceEvidenceProvider(
                 spec(proseEdda.declarationId(), wikipediaText.declarationId()),
-                List.of(proseEdda, wikipediaText), List.of(), "", domain(),
-                new WikipediaArticleClient(uri -> new ObjectMapper().writeValueAsString(
-                        Map.of("parse", Map.of("title", GYLFAGINNING, "revid", 7,
-                                "text", "<p>VI. Text on " + uri.getHost() + ".</p>",
-                                "categories", List.of())))));
+                List.of(proseEdda, wikipediaText), List.of(), "", domain());
+        var context = mediaWiki(uri -> new ObjectMapper().writeValueAsString(
+                Map.of("parse", Map.of("title", GYLFAGINNING, "revid", 7,
+                        "text", "<p>VI. Text on " + uri.getHost() + ".</p>",
+                        "categories", List.of()))));
 
-        var candidates = provider.discover(request()).execute(new QueryContext()).instances();
+        var candidates = provider.discover(request()).execute(context).instances();
         assertEquals(2, candidates.size());
         var wikisource = candidates.getFirst();
         var wikipedia = candidates.getLast();
@@ -185,23 +186,109 @@ class TextPassageInstanceEvidenceProviderTest {
         accepted.type("NorseStory");
         var nextRequest = new EnrichmentRequest(request().subject(), "stories", true, List.of(),
                 request().targetSchema(), List.of(accepted));
-        var remaining = provider.discover(nextRequest).execute(new QueryContext()).instances();
+        var remaining = provider.discover(nextRequest).execute(context).instances();
         assertEquals(List.of(wikipedia.id()),
                 remaining.stream().map(EnrichmentProposal.InstanceCandidate::id).toList());
+    }
+
+    private static final String CTS = "urn:cts:greekLit:tlg0548.tlg001.perseus-eng2";
+    private static final String TEI = """
+            <TEI xmlns="http://www.tei-c.org/ns/1.0">
+              <text><body xml:base="%s"><div subtype="edition">
+                <div subtype="book" n="2">
+                  <div subtype="chapter" n="4"><div subtype="section" n="1"><p>Achilles.</p></div></div>
+                  <div subtype="chapter" n="5">
+                    <div subtype="section" n="1">
+                      <p><name>Hercules</name> went to Eurystheus.<note>Achilles.</note></p>
+                    </div>
+                    <div subtype="section" n="5">
+                      <p>Hercules went to Augeas.</p><p>The cattle followed.</p>
+                    </div>
+                  </div>
+                  <div subtype="chapter" n="6"><div subtype="section" n="1"><p>Achilles.</p></div></div>
+                </div>
+              </div></body></text>
+            </TEI>
+            """.formatted(CTS);
+
+    @Test void perseusUsesTheSameReviewWithExactCtsCitationsAndOnlyLoadedNames() throws Exception {
+        var source = new TextSource("Apollodorus (Frazer, 1921)");
+        source.workQid("Q817383");
+        source.site(TextSource.Site.PERSEUS);
+        source.pages(List.of(CTS + ":2.5"));
+        var heracles = character("Q122248", "Heracles", "Hercules");
+        var eurystheus = character("Q214248", "Eurystheus");
+        var achilles = character("Q41746", "Achilles");
+        for (var loaded : List.of(heracles, eurystheus, achilles)) loaded.type("Character");
+        var provider = new TextPassageInstanceEvidenceProvider(spec(source.declarationId()), List.of(source),
+                List.of(heracles, eurystheus, achilles), "Character", domain());
+        var request = new EnrichmentRequest(new EnrichmentProposal.Subject("ClassicalWork",
+                "Q817383", "Q817383", "Bibliotheca"), "passages", true, List.of(),
+                FieldRef.described("passages", FieldKind.COLLECTION, FieldKind.REFERENCE,
+                        "List<ClassicalPassage>", true, true, "ClassicalPassage",
+                        false, false, false, false, "", false),
+                List.of());
+        List<URI> requests = new ArrayList<>();
+        var context = mediaWiki(uri -> { throw new AssertionError("Perseus must not ask MediaWiki"); })
+                .with(PerseusTextClient.Fetcher.class, uri -> {
+                    requests.add(uri);
+                    return TEI;
+                });
+
+        var result = provider.discover(request).execute(context);
+        assertEquals(List.of("https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/master/data/"
+                + "tlg0548/tlg001/tlg0548.tlg001.perseus-eng2.xml"),
+                requests.stream().map(URI::toString).toList());
+        var passages = result.instances();
+        assertEquals(List.of(CTS + ":2.5.1", CTS + ":2.5.5"),
+                passages.stream().map(value -> value.source().sourceId()).toList());
+        assertTrue(passages.stream().noneMatch(EnrichmentProposal.InstanceCandidate::bulkSafe));
+        assertEquals(2, result.fields().size(), "the work links only to the accepted passages");
+        assertEquals(List.of(heracles.getIdentifier(), eurystheus.getIdentifier()), named(passages.getFirst()));
+        assertEquals(List.of(heracles.getIdentifier()), named(passages.getLast()),
+                "a name with no loaded instance is not promoted into the domain");
+        var evidence = passages.getLast().evidence().getFirst().evidence().getFirst();
+        assertEquals(CTS + ":2.5.5", evidence.section());
+        assertEquals("https://scaife.perseus.org/reader/" + evidence.section() + "/",
+                passages.getLast().source().recordUrl());
+        assertEquals("Hercules went to Augeas.\n\nThe cattle followed.", evidence.excerpt());
+        assertTrue(evidence.document().title().contains("Frazer, 1921"));
+        assertEquals(-1, evidence.startOffset(), "CTS, not a fabricated XML byte offset, locates the quotation");
+
+        var edited = provider.discover(request).execute(new QueryContext().with(
+                PerseusTextClient.Fetcher.class, uri -> TEI.replace("went", "travelled")));
+        assertEquals(passages.getLast().id(), edited.instances().getLast().id());
+        assertNotEquals(evidence.document().contentDigest(),
+                edited.instances().getLast().evidence().getFirst().evidence().getFirst()
+                        .document().contentDigest());
+    }
+
+    @Test void unsupportedOrMissingPerseusLocationsDoNotSilentlyReturnEmptyProposals() {
+        var client = new PerseusTextClient();
+        var context = new QueryContext().with(PerseusTextClient.Fetcher.class, uri -> TEI);
+        assertTrue(assertThrows(IllegalArgumentException.class,
+                () -> client.chapter(CTS + ":2.5.1", "", context)).getMessage().contains("book.chapter"));
+        assertTrue(assertThrows(java.io.IOException.class,
+                () -> client.chapter(CTS + ":2.7", "", context)).getMessage().contains(CTS + ":2.7"));
+        assertThrows(org.xml.sax.SAXException.class, () -> client.chapter(CTS + ":2.5", "",
+                new QueryContext().with(PerseusTextClient.Fetcher.class, uri ->
+                        "<!DOCTYPE TEI SYSTEM \"file:///does-not-exist\">" + TEI)));
     }
 
     @Test void aWorkWithoutATextSourceOfItsOwnReadsNothing() throws Exception {
         var provider = new TextPassageInstanceEvidenceProvider(spec(proseEdda.declarationId()),
                 List.of(proseEdda), List.of(),
-                "NorseCharacter", domain(),
-                new wikipedia.WikipediaArticleClient(uri -> {
-                    throw new AssertionError("no text source names this work");
-                }));
+                "NorseCharacter", domain());
         var other = new EnrichmentRequest(new EnrichmentProposal.Subject("NorseLiteraryWork", "Q205874",
                 "Q205874", "Poetic Edda"), "stories", true, List.of(), request().targetSchema(), List.of(),
                 List.of(), null, null, null);
 
-        assertTrue(provider.discover(other).execute(new QueryContext()).instances().isEmpty());
+        var context = mediaWiki(uri -> { throw new AssertionError("no text source names this work"); });
+        assertTrue(provider.discover(other).execute(context).instances().isEmpty());
+    }
+
+    private static QueryContext mediaWiki(WikipediaArticleClient.Fetcher fetcher) {
+        return new QueryContext().with(WikipediaArticleClient.class, new WikipediaArticleClient(fetcher));
     }
 
     private static List<String> named(EnrichmentProposal.InstanceCandidate story) {

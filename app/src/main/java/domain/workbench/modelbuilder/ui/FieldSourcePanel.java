@@ -1,5 +1,8 @@
 package domain.workbench.modelbuilder.ui;
 
+import domain.config.ModelSourceExecutionPlan;
+import domain.datasource.EvidenceRecipes;
+import domain.datasource.text.TextDatasourceProvider;
 import domain.datasource.api.ConfigurationElement;
 import domain.datasource.api.SourceBinding;
 import domain.datasource.api.SourceBindingSlot;
@@ -1259,14 +1262,13 @@ public class FieldSourcePanel extends JPanel {
                 ? articlePassageSpec.blockKind().name() : "ALL");
         refreshTableRowInstanceFields(tableRowSpec);
         refreshTextPassageFields(choice == CandidateEvidenceChoice.TEXT_PASSAGE_INSTANCES
-                ? domain.datasource.wikipedia.WikipediaDatasourceProvider
-                        .textPassageInstances(binding) : null);
+                ? TextDatasourceProvider.textPassageInstances(binding) : null);
         refreshCandidateEvidenceApplicability();
         refreshAppliedSourceDescriptions();
     }
 
     private void refreshTextPassageFields(
-            domain.datasource.wikipedia.WikipediaDatasourceProvider.TextPassageInstanceSpec
+            TextDatasourceProvider.TextPassageInstanceSpec
                     selected) {
         java.util.List<String> available = projectModel == null ? java.util.List.of()
                 : projectModel.textSources().stream().filter(java.util.Objects::nonNull)
@@ -1284,20 +1286,20 @@ public class FieldSourcePanel extends JPanel {
      *  no such key, and opening and saving it must not add one (EditorRoundTripGuardTest). */
     private java.util.Map<String, String> textPassageParameters() {
         var parameters = new java.util.LinkedHashMap<String, String>();
-        parameters.put(domain.datasource.wikipedia.WikipediaDatasourceProvider.TEXT_SOURCES,
+        parameters.put(TextDatasourceProvider.TEXT_SOURCES,
                 String.join(" | ", textPassageSources.chosen()));
-        parameters.put(domain.datasource.wikipedia.WikipediaDatasourceProvider.PASSAGE_TEXT_FIELD,
+        parameters.put(TextDatasourceProvider.PASSAGE_TEXT_FIELD,
                 selectedText(textPassageTextFieldBox));
-        parameters.put(domain.datasource.wikipedia.WikipediaDatasourceProvider.PASSAGE_SOURCE_FIELD,
+        parameters.put(TextDatasourceProvider.PASSAGE_SOURCE_FIELD,
                 selectedText(textPassageSourceFieldBox));
-        parameters.put(domain.datasource.wikipedia.WikipediaDatasourceProvider.PASSAGE_TITLE_FIELD,
+        parameters.put(TextDatasourceProvider.PASSAGE_TITLE_FIELD,
                 selectedText(textPassageTitleFieldBox));
         String part = selectedText(textPassagePartFieldBox);
         if (!part.isBlank()) {
-            parameters.put(domain.datasource.wikipedia.WikipediaDatasourceProvider.PASSAGE_PART_FIELD,
+            parameters.put(TextDatasourceProvider.PASSAGE_PART_FIELD,
                     part);
         }
-        parameters.put(domain.datasource.wikipedia.WikipediaDatasourceProvider.PASSAGE_REFERENCES_FIELD,
+        parameters.put(TextDatasourceProvider.PASSAGE_REFERENCES_FIELD,
                 selectedText(textPassageNamedFieldBox));
         return parameters;
     }
@@ -1361,7 +1363,7 @@ public class FieldSourcePanel extends JPanel {
         domain.config.TextSource text = projectModel == null ? null
                 : projectModel.findTextSourceById(id);
         return text == null ? id + " (not declared or imported here)"
-                : text.name() + (text.isImported() ? " — from " + text.importedFrom() : "");
+                : text.displayName() + (text.isImported() ? " — from " + text.importedFrom() : "");
     }
 
     private CandidateEvidenceChoice candidateEvidenceChoice(
@@ -1386,15 +1388,14 @@ public class FieldSourcePanel extends JPanel {
                 : domain.datasource.wikipedia.WikipediaDatasourceProvider
                         .articlePassages(binding)
                 ? CandidateEvidenceChoice.ARTICLE_PASSAGES
-                : domain.datasource.wikipedia.WikipediaDatasourceProvider
-                        .textPassageInstanceOperation(binding)
+                : TextDatasourceProvider.textPassageInstanceOperation(binding)
                 ? CandidateEvidenceChoice.TEXT_PASSAGE_INSTANCES
                 : CandidateEvidenceChoice.NONE;
     }
 
     private String candidateEvidenceDescription(
             domain.datasource.api.SourceBinding binding) {
-        return domain.datasource.wikipedia.WikipediaEvidenceRecipes.describe(binding);
+        return EvidenceRecipes.describe(binding);
     }
 
     private void refreshPassageInstanceFields(
@@ -1580,7 +1581,7 @@ public class FieldSourcePanel extends JPanel {
         String operation = candidateEvidenceOperation(choice);
         return operation.isBlank() ? null : new domain.datasource.api.SourceBinding(target,
                 new domain.datasource.api.SourceRecipe(
-                        domain.datasource.wikipedia.WikipediaDatasourceProvider.ID,
+                        candidateEvidenceProvider(choice),
                         operation, java.util.Map.of()));
     }
 
@@ -1626,7 +1627,7 @@ public class FieldSourcePanel extends JPanel {
         if (operation.isBlank() || target == null) return null;
         return new domain.datasource.api.SourceBinding(target,
                 new domain.datasource.api.SourceRecipe(
-                        domain.datasource.wikipedia.WikipediaDatasourceProvider.ID,
+                        candidateEvidenceProvider(selected),
                         operation,
                         parameters));
     }
@@ -1663,6 +1664,11 @@ public class FieldSourcePanel extends JPanel {
         return parameters;
     }
 
+    private static String candidateEvidenceProvider(CandidateEvidenceChoice choice) {
+        return choice == CandidateEvidenceChoice.TEXT_PASSAGE_INSTANCES
+                ? TextDatasourceProvider.ID : WikipediaDatasourceProvider.ID;
+    }
+
     private static String candidateEvidenceOperation(CandidateEvidenceChoice selected) {
         return switch (selected == null ? CandidateEvidenceChoice.NONE : selected) {
             case NONE -> "";
@@ -1685,8 +1691,7 @@ public class FieldSourcePanel extends JPanel {
                     domain.datasource.wikipedia.WikipediaDatasourceProvider
                             .ARTICLE_PASSAGE_INSTANCES;
             case TEXT_PASSAGE_INSTANCES ->
-                    domain.datasource.wikipedia.WikipediaDatasourceProvider
-                            .TEXT_PASSAGE_INSTANCES;
+                    TextDatasourceProvider.TEXT_PASSAGE_INSTANCES;
         };
     }
 
@@ -2358,8 +2363,9 @@ public class FieldSourcePanel extends JPanel {
             String title = "Applied source for " + binding.target().description();
             String details;
             try {
-                details = String.join("\n", binding.resolve(datasources).effect(binding)
-                        .descriptionElements().stream().map(ConfigurationElement::caption).toList());
+                details = String.join("\n", ModelSourceExecutionPlan.prepareStep(binding, binding.resolve(datasources),
+                                id -> projectModel == null ? null : projectModel.findTextSourceById(id))
+                        .effect().descriptionElements().stream().map(ConfigurationElement::caption).toList());
             } catch (IllegalArgumentException | IllegalStateException invalid) {
                 details = "Could not describe this source: " + invalid.getMessage();
             }

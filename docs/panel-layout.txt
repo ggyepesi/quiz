@@ -731,11 +731,27 @@ subjects from Person
     button: Change
     button: Remove
   label: Site:
-  combo: 2 item(s)
+  combo: 3 item(s)
   label: Pages, one per line:
   textarea
   label: Divided by:
   combo: 2 item(s)
+  label: A story recipe reads the text sources it names; each work reads those that name it.
+
+== Perseus text source - TextSourceEditorPanel ==
+  label: Apollodorus (Frazer, 1921)
+  box: Text source settings
+  label: Work (Wikidata item):
+  ids: [Q817383]
+    label: Q817383
+    button: Change
+    button: Remove
+  label: Site:
+  combo: 3 item(s)
+  label: CTS chapter URNs, one per line:
+  textarea
+  label: Divided by:
+  label: Numbered sections (from the edition)
   label: A story recipe reads the text sources it names; each work reads those that name it.
 
 == Field section field-candidate-evidence - text passages ==
@@ -750,7 +766,7 @@ subjects from Person
     button: Up  (disabled)
     button: Down  (disabled)
   Applied source for Work.stories
-    Reads: Text passages — 1 text source(s)
+    Reads: Authored passages: Prose Edda (Brodeur, 1916) — Wikisource (English) (The Prose Edda (1916 translation by Arthur Gilchrist Brodeur)/Gylfaginning)
     Runs during: Find data review
     May change: proposes new instances, created only when accepted
   label: Reads

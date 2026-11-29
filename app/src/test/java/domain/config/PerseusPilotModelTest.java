@@ -1,0 +1,159 @@
+package domain.config;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import domain.build.BuildSources;
+import domain.datasource.Datasources;
+import domain.datasource.api.SourceEffect;
+import domain.datasource.text.TextDatasourceProvider;
+import domain.datasource.wikipedia.WikipediaDatasourceProvider;
+import domain.datasource.api.SourceBindingSlot;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.stream.Stream;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class PerseusPilotModelTest {
+    @TempDir Path temp;
+
+    @Test void mythologyUsesOneExplicitWorkAndTheSharedPassageReviewRecipe() throws Exception {
+        var store = new GeneratedProjectModelStore();
+        var modelFile = new File("../data/wikidata/mythology/mythology.model.json");
+        assertFalse(textSourceJson(modelFile).has("division"), "Perseus needs no saved division");
+        var mythology = store.load(modelFile);
+        var saved = temp.resolve("mythology.model.json").toFile();
+        store.save(mythology, saved);
+        var reopened = store.load(saved);
+        assertTrue(GeneratedProjectModelValidator.validate(reopened).valid());
+
+        var source = reopened.textSources().getFirst();
+        assertEquals(1, reopened.textSources().size());
+        assertEquals(TextSource.Site.PERSEUS, source.site());
+        assertEquals("Q817383", source.workQid());
+        assertNull(source.division());
+        assertFalse(textSourceJson(saved).has("division"));
+        assertEquals(List.of("urn:cts:greekLit:tlg0548.tlg001.perseus-eng2:2.5"), source.pages());
+        assertTrue(source.isConfigured());
+
+        var work = reopened.findClass("ClassicalWork");
+        assertEquals(EntityBound.explicit(List.of(source.workQid())), work.membership());
+        var passages = work.fields().stream().filter(f -> f.name().equals("passages"))
+                .findFirst().orElseThrow();
+        assertEquals("ClassicalPassage", passages.entityClassName());
+        var binding = FieldSourceBindings.bindings(passages, SourceBindingSlot.CANDIDATE_EVIDENCE)
+                .getFirst();
+        var spec = TextDatasourceProvider.textPassageInstances(binding);
+        assertEquals(List.of(source.declarationId()), List.copyOf(spec.textSources()));
+        var passage = reopened.findClass(passages.entityClassName());
+        assertEquals(EntityBound.unbounded(), passage.membership(),
+                "the review—not a population query—creates passage instances");
+        assertEquals("Character", passage.fields().stream()
+                .filter(f -> f.name().equals(spec.referencesField()))
+                .findFirst().orElseThrow().entityClassName());
+    }
+
+    @Test void anOldDivisionIsIgnoredAndNotSavedAgainRegardlessOfPropertyOrder() throws Exception {
+        var store = new GeneratedProjectModelStore();
+        var model = Files.readString(Path.of("../data/wikidata/mythology/mythology.model.json"));
+        String site = "\"site\" : \"PERSEUS\"";
+        String division = "\"division\" : \"NUMBERED_CHAPTERS\"";
+        assertTrue(model.contains(site));
+        for (String old : List.of(division + ", " + site, site + ", " + division)) {
+            var file = temp.resolve("old.model.json");
+            Files.writeString(file, model.replace(site, old));
+            var loaded = store.load(file.toFile());
+            assertTrue(GeneratedProjectModelValidator.validate(loaded).valid());
+            assertNull(loaded.textSources().getFirst().division());
+            store.save(loaded, file.toFile());
+            assertFalse(textSourceJson(file.toFile()).has("division"));
+        }
+    }
+
+    private static JsonNode textSourceJson(File file) throws Exception {
+        return new ObjectMapper().readTree(file).path("textSources").path(1).path(0);
+    }
+
+    @Test void bothModelsNameTheRealSourceInTheirTreeAndBuildReviewSection() throws Exception {
+        var registry = Datasources.standard();
+        assertTrue(registry.provider(WikipediaDatasourceProvider.ID).orElseThrow()
+                .operation(TextDatasourceProvider.TEXT_PASSAGE_INSTANCES).isEmpty());
+
+        assertReviewSource("mythology", "ClassicalWork", "passages", "Perseus Digital Library",
+                "urn:cts:greekLit:tlg0548.tlg001.perseus-eng2:2.5");
+        assertReviewSource("norsemythology", "NorseLiteraryWork", "stories", "Wikisource (English)",
+                "Gylfaginning");
+    }
+
+    private static void assertReviewSource(String id, String type, String fieldName,
+            String site, String location) throws Exception {
+        var registry = Datasources.standard();
+        var model = new GeneratedProjectModelStore().load(
+                new File("../data/wikidata/" + id + "/" + id + ".model.json"));
+        var owner = model.findClass(type);
+        var field = owner.fields().stream().filter(f -> f.name().equals(fieldName))
+                .findFirst().orElseThrow();
+        var binding = FieldSourceBindings.bindings(field, SourceBindingSlot.CANDIDATE_EVIDENCE)
+                .getFirst();
+        assertEquals(TextDatasourceProvider.ID, binding.recipe().providerId());
+        var operation = binding.resolve(registry);
+        assertEquals("text-passage-instances", operation.prepare(binding).familyId());
+        var step = ModelSourceExecutionPlan.compileStored(model, registry).step(binding.target());
+        assertEquals(List.of(SourceEffect.Stage.FIND_DATA), step.effect().runsDuring());
+        assertTrue(step.effect().reads().contains(site), step.effect().reads());
+        assertTrue(step.effect().reads().contains(location), step.effect().reads());
+        var review = BuildSources.of(model, List.of()).stream()
+                .filter(entry -> entry.operation().equals(operation.displayName()))
+                .findFirst().orElseThrow();
+        assertEquals(BuildSources.REVIEW_ONLY, review.step());
+        assertEquals(step.effect(), review.effect(), "Build uses the compiled effect");
+        assertTrue(review.effect().reads().contains(site), review.effect().reads());
+        assertTrue(review.effect().reads().contains(location), review.effect().reads());
+        assertFalse(review.effect().reads().contains("Wikipedia"), review.effect().reads());
+
+        var tree = FieldConfigurationProjection.project(model, owner, field, registry);
+        var captions = flatten(tree).map(ConfigurationNode::caption).toList();
+        assertTrue(captions.contains("Configured text sources — Text passages as instances"), captions.toString());
+        assertTrue(captions.contains("Reads: " + review.effect().reads()), captions.toString());
+    }
+
+    private static Stream<ConfigurationNode> flatten(ConfigurationNode node) {
+        return Stream.concat(Stream.of(node), node.children().stream().flatMap(PerseusPilotModelTest::flatten));
+    }
+
+    @Test void aCompiledStepKeepsItsDescriptionUntilTheModelIsRecompiled() throws Exception {
+        var model = new GeneratedProjectModelStore().load(
+                new File("../data/wikidata/mythology/mythology.model.json"));
+        var registry = Datasources.standard();
+        var source = model.textSources().getFirst();
+        var recipe = FieldSourceBindings.bindings(model.findClass("ClassicalWork").fields().stream()
+                .filter(field -> field.name().equals("passages")).findFirst().orElseThrow(),
+                SourceBindingSlot.CANDIDATE_EVIDENCE).getFirst();
+        var step = ModelSourceExecutionPlan.compileStored(model, registry).step(recipe.target());
+        String before = step.effect().reads();
+
+        source.pages(List.of("urn:cts:greekLit:tlg0548.tlg001.perseus-eng2:2.6"));
+        assertEquals(before, step.effect().reads(), "the compiled plan does not consult the mutable editor");
+        var recompiled = ModelSourceExecutionPlan.compileStored(model, registry).step(recipe.target());
+        assertTrue(recompiled.effect().reads().contains("perseus-eng2:2.6"), recompiled.effect().reads());
+    }
+
+    @Test void perseusDoesNotAcceptArbitraryUrlsOrSectionUrnsAsChapterLocators() {
+        var source = new TextSource("Apollodorus");
+        source.workQid("Q817383");
+        source.site(TextSource.Site.PERSEUS);
+        for (String bad : List.of("https://example.test",
+                "urn:cts:greekLit:tlg0548.tlg001.perseus-eng2:2.5.5")) {
+            source.pages(List.of(bad));
+            assertTrue(source.locatorProblem().contains("book.chapter"), bad);
+        }
+    }
+}

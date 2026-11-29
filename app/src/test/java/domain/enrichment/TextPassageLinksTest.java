@@ -1,5 +1,6 @@
 package domain.enrichment;
 
+import domain.datasource.text.TextDatasourceProvider;
 import domain.config.FieldCardinality;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedProjectModel;
@@ -8,7 +9,6 @@ import domain.datasource.api.SourceBindingSlot;
 import domain.datasource.api.SourceBindingTarget;
 import domain.datasource.api.SourceRecipe;
 import domain.datasource.schema.FieldType;
-import domain.datasource.wikipedia.WikipediaDatasourceProvider;
 import domain.runtime.WikidataDynamicObject;
 import objectview.field.FieldSet;
 import objectview.field.LinkedTextSequence;
@@ -57,12 +57,12 @@ class TextPassageLinksTest {
         field.entityClassName("Excerpt");
         field.sourceBindings().add(new SourceBinding(
                 SourceBindingTarget.fieldValue("Book", "sections", SourceBindingSlot.CANDIDATE_EVIDENCE),
-                new SourceRecipe(WikipediaDatasourceProvider.ID,
-                        WikipediaDatasourceProvider.TEXT_PASSAGE_INSTANCES, Map.of(
-                                WikipediaDatasourceProvider.TEXT_SOURCES, "source:1",
-                                WikipediaDatasourceProvider.PASSAGE_TEXT_FIELD, "narrative",
-                                WikipediaDatasourceProvider.PASSAGE_SOURCE_FIELD, "book",
-                                WikipediaDatasourceProvider.PASSAGE_REFERENCES_FIELD, "participants"))));
+                new SourceRecipe(TextDatasourceProvider.ID,
+                        TextDatasourceProvider.TEXT_PASSAGE_INSTANCES, Map.of(
+                                TextDatasourceProvider.TEXT_SOURCES, "source:1",
+                                TextDatasourceProvider.PASSAGE_TEXT_FIELD, "narrative",
+                                TextDatasourceProvider.PASSAGE_SOURCE_FIELD, "book",
+                                TextDatasourceProvider.PASSAGE_REFERENCES_FIELD, "participants"))));
         return model;
     }
 

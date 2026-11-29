@@ -18,7 +18,7 @@ import domain.datasource.api.SourceBindingSlot;
 import domain.datasource.api.SourceBindingTarget;
 import domain.datasource.api.SourceRecipe;
 import domain.datasource.wikipedia.WikipediaDatasourceProvider;
-import domain.datasource.wikipedia.WikipediaEvidenceRecipes;
+import domain.datasource.EvidenceRecipes;
 import domain.datasource.evidence.ArticleIntroduction;
 import domain.datasource.evidence.ExtractedClaim;
 import domain.datasource.evidence.SourceDocument;
@@ -95,11 +95,11 @@ class UnifiedFieldAcquisitionTest {
                     navigator.addSource("wikipedia", "Wikipedia", null), "evidence",
                     ignored -> new JLabel(selected.get()));
             actions.show(selected.get(), "DeityGroup.members", List.of(binding), "");
-            selectAction(navigator, WikipediaEvidenceRecipes.describe(binding));
+            selectAction(navigator, EvidenceRecipes.describe(binding));
             find(navigator, JLabel.class, label -> "Assessors of Maat".equals(label.getText()));
             selected.set("Ennead");
             actions.show(selected.get(), "DeityGroup.members", List.of(binding), "");
-            selectAction(navigator, WikipediaEvidenceRecipes.describe(binding));
+            selectAction(navigator, EvidenceRecipes.describe(binding));
             find(navigator, JLabel.class, label -> "Ennead".equals(label.getText()));
         });
     }
@@ -295,7 +295,7 @@ class UnifiedFieldAcquisitionTest {
                 find(panel, SingleRootClassModelPanel.class, item -> true)
                         .selectField(model.rootClass().fields().getFirst());
                 var actions = openDatasourceTab(panel);
-                selectAction(actions, WikipediaEvidenceRecipes.describe(mentions));
+                selectAction(actions, EvidenceRecipes.describe(mentions));
                 var evidence = find(actions, ValidationPanel.class, item -> true);
                 evidence.acquisitionConfirmation((title, plan) -> {
                     prompts.incrementAndGet();
@@ -367,7 +367,7 @@ class UnifiedFieldAcquisitionTest {
                 find(panel, SingleRootClassModelPanel.class, item -> true)
                         .selectField(model.rootClass().fields().getFirst());
                 var actions = openDatasourceTab(panel);
-                selectAction(actions, WikipediaEvidenceRecipes.describe(binding));
+                selectAction(actions, EvidenceRecipes.describe(binding));
                 var description = find(actions, javax.swing.JTextArea.class,
                         area -> "field.evidence.description".equals(area.getName())).getText();
                 assertTrue(description.contains("Reads: English Wikipedia infobox row Rendered.Members"),
@@ -444,7 +444,7 @@ class UnifiedFieldAcquisitionTest {
                 find(panel, JTextField.class, input -> "Rendered.Allies".equals(input.getText()))
                         .setText("Rendered.Consort");
                 find(panel, JButton.class, button -> "Apply field source".equals(button.getText())).doClick();
-                selectAction(actions, WikipediaEvidenceRecipes.describe(mentions));
+                selectAction(actions, EvidenceRecipes.describe(mentions));
                 var action = actions.tree().getSelectionPath();
                 assertEquals("Configured field evidence", action.getParentPath().getLastPathComponent().toString());
                 var group = (DefaultMutableTreeNode) action.getParentPath().getLastPathComponent();
@@ -453,7 +453,7 @@ class UnifiedFieldAcquisitionTest {
                 var evidence = find(actions, ValidationPanel.class, item -> true);
                 evidence.acquisitionConfirmation((title, plan) -> {
                     prompts.incrementAndGet();
-                    assertTrue(plan.contains(WikipediaEvidenceRecipes.describe(mentions)), plan);
+                    assertTrue(plan.contains(EvidenceRecipes.describe(mentions)), plan);
                     assertTrue(plan.contains("Eligible members: <b>1</b>"), plan);
                     return true;
                 });

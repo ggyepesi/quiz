@@ -1,11 +1,12 @@
 package domain.config;
 
+import domain.datasource.text.TextDatasourceProvider;
 import domain.datasource.api.SourceBinding;
 import domain.datasource.api.SourceBindingSlot;
 import domain.datasource.api.SourceBindingTarget;
 import domain.datasource.api.SourceRecipe;
 import domain.datasource.schema.FieldType;
-import domain.datasource.wikipedia.WikipediaDatasourceProvider;
+import domain.datasource.evidence.TextPassages;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -57,13 +58,13 @@ class TextSourceTest {
     private static SourceBinding recipe(String textSourceId) {
         return new SourceBinding(SourceBindingTarget.fieldValue("NorseLiteraryWork", "stories",
                 SourceBindingSlot.CANDIDATE_EVIDENCE),
-                new SourceRecipe(WikipediaDatasourceProvider.ID,
-                        WikipediaDatasourceProvider.TEXT_PASSAGE_INSTANCES, Map.of(
-                                WikipediaDatasourceProvider.TEXT_SOURCES, textSourceId,
-                                WikipediaDatasourceProvider.PASSAGE_TEXT_FIELD, "text",
-                                WikipediaDatasourceProvider.PASSAGE_SOURCE_FIELD, "work",
-                                WikipediaDatasourceProvider.PASSAGE_TITLE_FIELD, "title",
-                                WikipediaDatasourceProvider.PASSAGE_REFERENCES_FIELD, "characters")));
+                new SourceRecipe(TextDatasourceProvider.ID,
+                        TextDatasourceProvider.TEXT_PASSAGE_INSTANCES, Map.of(
+                                TextDatasourceProvider.TEXT_SOURCES, textSourceId,
+                                TextDatasourceProvider.PASSAGE_TEXT_FIELD, "text",
+                                TextDatasourceProvider.PASSAGE_SOURCE_FIELD, "work",
+                                TextDatasourceProvider.PASSAGE_TITLE_FIELD, "title",
+                                TextDatasourceProvider.PASSAGE_REFERENCES_FIELD, "characters")));
     }
 
     private static TextSource proseEdda() {
@@ -75,6 +76,7 @@ class TextSourceTest {
 
     @Test void aTextSourcePersistsWithItsProjectAndItsRecipeNamesItById(@TempDir Path dir) throws Exception {
         TextSource text = proseEdda();
+        text.division(TextPassages.Division.SECTIONS);
         File file = dir.resolve("norse.model.json").toFile();
         new GeneratedProjectModelStore().save(library(text), file);
 
@@ -82,6 +84,7 @@ class TextSourceTest {
         TextSource saved = loaded.findTextSourceById(text.declarationId());
         assertNotNull(saved);
         assertEquals("Q205882", saved.workQid());
+        assertEquals(TextPassages.Division.SECTIONS, saved.division(), "Wikisource still saves its choice");
         assertEquals(List.of(BRODEUR + "Gylfaginning", BRODEUR + "Skáldskaparmál"), saved.pages());
         assertTrue(GeneratedProjectModelValidator.validate(loaded).valid(),
                 GeneratedProjectModelValidator.validate(loaded).format());
@@ -121,7 +124,7 @@ class TextSourceTest {
 
         assertEquals(1, references.size());
         assertEquals(text.declarationId(), references.getFirst().target().declarationId());
-        assertEquals("Prose Edda (Brodeur, 1916)", references.getFirst().target().name());
+        assertEquals("Prose Edda (Brodeur, 1916) — Wikisource (English)", references.getFirst().target().name());
     }
 
     @Test void importingTheWorkBringsItsTextSourceOwnedByItsModelAndSaveLeavesItThere() {

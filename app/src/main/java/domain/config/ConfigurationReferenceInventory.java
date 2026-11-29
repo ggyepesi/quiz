@@ -783,7 +783,7 @@ public final class ConfigurationReferenceInventory {
     }
 
     static Site textSourceSite(TextSource text) {
-        return new Site(SiteKind.TEXT_SOURCE, text.declarationId(), "", "", text.name());
+        return new Site(SiteKind.TEXT_SOURCE, text.declarationId(), "", "", text.displayName());
     }
 
     private static Site configurationSite(String path, String name) {

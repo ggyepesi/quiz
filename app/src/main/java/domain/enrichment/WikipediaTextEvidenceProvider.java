@@ -34,9 +34,7 @@ public final class WikipediaTextEvidenceProvider implements EnrichmentProvider {
         INFOBOX_ROW_LINKS,
         ARTICLE_TABLE_ROW_INSTANCES,
         ARTICLE_PASSAGES,
-        ARTICLE_PASSAGE_INSTANCES,
-        /** Authored pages divided into passages; run by TextPassageInstanceEvidenceProvider. */
-        TEXT_PASSAGE_INSTANCES
+        ARTICLE_PASSAGE_INSTANCES
     }
 
     private final WikimediaEntityLookup lookup;
@@ -323,7 +321,7 @@ public final class WikipediaTextEvidenceProvider implements EnrichmentProvider {
                     case LOADED_INTRODUCTION_MENTIONS ->
                             mentionedCandidates(article, context);
                     case NONE, INFOBOX_ROW_LINKS, ARTICLE_TABLE_ROW_INSTANCES, ARTICLE_PASSAGES,
-                            ARTICLE_PASSAGE_INSTANCES, TEXT_PASSAGE_INSTANCES -> List.of();
+                            ARTICLE_PASSAGE_INSTANCES -> List.of();
                 };
                 return proposal(request, article, categoryValues, categoryRule, candidates,
                         candidateEvidenceMode == CandidateEvidenceMode.ARTICLE_PASSAGES

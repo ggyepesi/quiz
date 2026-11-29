@@ -76,7 +76,7 @@ public final class FieldConfigurationProjection {
         var sites = contextualSources(project, owner, field, path, allBindings, registry, fit, draft);
         children.add(producedBy(owner, path, "", field, bindings, registry,
                 directContext, fit, draft, sites.available()));
-        children.add(candidateEvidence(owner, path, "", bindings, registry,
+        children.add(candidateEvidence(project, owner, path, "", bindings, registry,
                 directContext));
         children.addAll(sites.configured());
         ConfigurationReferenceProjection.uses(fieldSite,
@@ -110,7 +110,7 @@ public final class FieldConfigurationProjection {
             List<ConfigurationNode> children = new ArrayList<>();
             children.add(producedBy(owner, path, key + "/", null, sites, registry,
                     target, fit, draft, List.of()));
-            children.add(candidateEvidence(owner, path, key + "/", sites, registry,
+            children.add(candidateEvidence(project, owner, path, key + "/", sites, registry,
                     target));
             result.add(node(owner, path, key,
                     ConfigurationNode.Kind.STORED_CONFIGURATION,
@@ -277,7 +277,8 @@ public final class FieldConfigurationProjection {
                 ? "aggregate key" : "";
     }
 
-    private static ConfigurationNode candidateEvidence(GeneratedClassModel owner, String path,
+    private static ConfigurationNode candidateEvidence(GeneratedProjectModel project,
+            GeneratedClassModel owner, String path,
             String keyPrefix,
             List<ConfigurationReferenceInventory.BindingSite> bindings,
             DatasourceRegistry registry, SourceBindingTarget sourceContext) {
@@ -289,7 +290,7 @@ public final class FieldConfigurationProjection {
                     && other.binding().recipe().providerId().equals(recipe.providerId())
                     && other.binding().recipe().operationId().equals(recipe.operationId()));
             children.add(SourceBindingProjection.node(bindingId(owner, path, site),
-                    site, registry, EVIDENCE, "", false, repeatedOperation));
+                    site, registry, EVIDENCE, "", false, repeatedOperation, project::findTextSourceById));
         }
         children.add(node(owner, path, keyPrefix + "evidence:add",
                 ConfigurationNode.Kind.AVAILABLE_SLOT,

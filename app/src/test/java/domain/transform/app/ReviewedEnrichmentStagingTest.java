@@ -4,7 +4,12 @@ import domain.curation.CurationStaging;
 import domain.curation.Corrections;
 import domain.curation.CuratedInstances;
 import domain.curation.ManualCuration;
+import domain.datasource.EntityRef;
 import domain.datasource.SourceRef;
+import domain.datasource.evidence.ContentDigest;
+import domain.datasource.evidence.EvidenceFragment;
+import domain.datasource.evidence.ExtractedClaim;
+import domain.datasource.evidence.SourceDocument;
 import domain.enrichment.EnrichmentDecision;
 import domain.enrichment.EnrichmentDecisionApplier;
 import domain.enrichment.EnrichmentProposal;
@@ -145,6 +150,63 @@ class ReviewedEnrichmentStagingTest {
         Corrections.apply(reloadedPool, List.of(reloaded));
         assertEquals(2, ((List<?>) reloadedGroup.get("members")).size(),
                 "reloading the saved curation must restore the same group members");
+    }
+
+    @Test void selectedPassageKeepsItsExactCitationAndLoadedCharacterAfterSave(
+            @TempDir Path directory) throws Exception {
+        var work = new WikidataDynamicObject("Q817383", "Library");
+        work.type("ClassicalWork");
+        work.put("passages", List.of());
+        var character = new WikidataDynamicObject("Q122248", "Heracles");
+        character.type("Character");
+        var pool = new ArrayList<>(List.of(work, character));
+        var product = new ProductDomain(new ProductSchema(List.of(
+                new ProductClass("ClassicalWork", "ClassicalWork", List.of(
+                        new ProductField("passages", "List<ClassicalPassage>",
+                                true, true, "ClassicalPassage", false))),
+                new ProductClass("ClassicalPassage", "ClassicalPassage", List.of(
+                        new ProductField("characters", "List<Character>",
+                                true, true, "Character", false))),
+                new ProductClass("Character", "Character", List.of())),
+                List.of("ClassicalWork", "ClassicalPassage", "Character")),
+                pool, Viewable.class, null);
+        var curation = new ManualCuration(directory.resolve("mythology.curation.json").toFile());
+        var domain = new CuratableDomain(product, curation);
+
+        String cts = "urn:cts:greekLit:tlg0548.tlg001.perseus-eng2:2.5.5";
+        String url = "https://scaife.perseus.org/reader/" + cts + "/";
+        var source = new SourceRef("Perseus Digital Library", cts, url, "field:passages");
+        var document = new SourceDocument(source.kind(), cts, "Frazer’s Library", url, "",
+                ContentDigest.sha256("edition"), "2026-01-01T00:00:00Z");
+        var fragment = EvidenceFragment.excerpt(document, cts, "Hercules went to Augeas.");
+        var claim = new ExtractedClaim(EntityRef.wikidata("Q817383"), "field:passages",
+                fragment.excerpt(), null, List.of(fragment), "authored passage",
+                "text-passage-instances-v1", "", 0.5, List.of());
+        var passage = DynamicViewable.reference("text-passage:5", "Library 2.5.5", "ClassicalPassage");
+        var linkClaim = new ExtractedClaim(EntityRef.wikidata("Q817383"), "field:passages",
+                null, new EntityRef("text-passage", passage.getIdentifier()), List.of(fragment),
+                "reviewed passage", "text-passage-instances-v1", "", 0.5, List.of());
+        var field = new EnrichmentProposal.FieldCandidate("passage-link", "", "passages",
+                List.of(), passage, source, EnrichmentProposal.ReviewAction.ADD_TO_COLLECTION,
+                null, true, List.of(linkClaim));
+        var instance = new EnrichmentProposal.InstanceCandidate("passage-5", passage.typeName(),
+                passage.getIdentifier(), passage.getDisplayName(),
+                List.of(EnrichmentProposal.InstanceField.references("characters",
+                        List.of(EnrichmentProposal.TypedReference.to(character)))),
+                source, List.of(claim));
+        var proposal = new EnrichmentProposal(new EnrichmentProposal.Subject(work.typeName(),
+                work.getIdentifier(), work.qid(), work.getDisplayName()),
+                List.of(), List.of(field), List.of(), List.of(instance));
+
+        EnrichmentDecisionApplier.acceptAndSave(domain, CurationStaging.forCuration(curation),
+                List.of(EnrichmentDecision.acceptDefault(proposal)));
+
+        var live = (WikidataDynamicObject) ((List<?>) work.get("passages")).getFirst();
+        assertSame(character, ((List<?>) live.get("characters")).getFirst());
+        var saved = new ManualCuration(curation.file()).load().instances().getFirst();
+        assertEquals(cts, saved.source().entityId());
+        assertEquals(url, saved.source().recordUrl());
+        assertEquals(fragment, saved.source().evidence().getFirst().evidence().getFirst());
     }
 
     private static DynamicViewable member(String id, String label) {

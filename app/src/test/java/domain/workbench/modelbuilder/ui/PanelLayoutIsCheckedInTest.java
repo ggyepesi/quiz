@@ -1,5 +1,6 @@
 package domain.workbench.modelbuilder.ui;
 
+import domain.datasource.text.TextDatasourceProvider;
 import org.junit.jupiter.api.Test;
 import domain.DomainCapability;
 import domain.DelegatingDomainModel;
@@ -134,6 +135,12 @@ class PanelLayoutIsCheckedInTest {
         TextSourceEditorPanel text = new TextSourceEditorPanel();
         text.edit(stories, stories.textSources().getFirst());
         describe(actual, "Text source - TextSourceEditorPanel", text);
+        var perseus = new domain.config.TextSource("Apollodorus (Frazer, 1921)");
+        perseus.site(domain.config.TextSource.Site.PERSEUS);
+        perseus.workQid("Q817383");
+        perseus.pages(List.of("urn:cts:greekLit:tlg0548.tlg001.perseus-eng2:2.5"));
+        text.edit(stories, perseus);
+        describe(actual, "Perseus text source - TextSourceEditorPanel", text);
         FieldSourcePanel storiesField = new FieldSourcePanel();
         storiesField.setProjectModel(stories);
         storiesField.edit(stories.findClass("Work").fields().getFirst());
@@ -412,15 +419,15 @@ class PanelLayoutIsCheckedInTest {
                 domain.datasource.api.SourceBindingTarget.fieldValue("Work", "stories",
                         domain.datasource.api.SourceBindingSlot.CANDIDATE_EVIDENCE),
                 new domain.datasource.api.SourceRecipe(
-                        domain.datasource.wikipedia.WikipediaDatasourceProvider.ID,
-                        domain.datasource.wikipedia.WikipediaDatasourceProvider.TEXT_PASSAGE_INSTANCES,
+                        TextDatasourceProvider.ID,
+                        TextDatasourceProvider.TEXT_PASSAGE_INSTANCES,
                         java.util.Map.of(
-                                domain.datasource.wikipedia.WikipediaDatasourceProvider.TEXT_SOURCES,
+                                TextDatasourceProvider.TEXT_SOURCES,
                                 text.declarationId(),
-                                domain.datasource.wikipedia.WikipediaDatasourceProvider.PASSAGE_TEXT_FIELD, "text",
-                                domain.datasource.wikipedia.WikipediaDatasourceProvider.PASSAGE_SOURCE_FIELD, "work",
-                                domain.datasource.wikipedia.WikipediaDatasourceProvider.PASSAGE_TITLE_FIELD, "title",
-                                domain.datasource.wikipedia.WikipediaDatasourceProvider.PASSAGE_REFERENCES_FIELD,
+                                TextDatasourceProvider.PASSAGE_TEXT_FIELD, "text",
+                                TextDatasourceProvider.PASSAGE_SOURCE_FIELD, "work",
+                                TextDatasourceProvider.PASSAGE_TITLE_FIELD, "title",
+                                TextDatasourceProvider.PASSAGE_REFERENCES_FIELD,
                                 "characters"))));
         return project;
     }

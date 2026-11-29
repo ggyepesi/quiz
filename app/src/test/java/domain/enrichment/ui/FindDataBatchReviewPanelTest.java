@@ -75,6 +75,29 @@ class FindDataBatchReviewPanelTest {
                 "the caption must not collapse the navigable Character reference to text");
     }
 
+    @Test void proposedPassageShowsTheNamedCharactersAndAClickableExactCitation() {
+        String cts = "urn:cts:greekLit:tlg0548.tlg001.perseus-eng2:2.5.5";
+        String url = "https://scaife.perseus.org/reader/" + cts + "/";
+        var source = new SourceRef("Perseus Digital Library", cts, url);
+        var heracles = new EnrichmentProposal.TypedReference("Character", "Q122248", "Heracles");
+        var instance = new EnrichmentProposal.InstanceCandidate("passage-5",
+                "ClassicalPassage", "passage:5", "Apollodorus 2.5.5",
+                List.of(EnrichmentProposal.InstanceField.references("characters", List.of(heracles))),
+                source, List.of());
+        var proposal = new EnrichmentProposal(
+                new EnrichmentProposal.Subject("ClassicalWork", "Q817383", "Q817383", "Library"),
+                List.of(), List.of(), List.of(), List.of(instance));
+
+        var card = (DynamicViewable) FindDataBatchReviewPanel.changeCards(proposal).getFirst();
+        assertEquals("Perseus Digital Library — " + cts, card.get("Source"));
+        assertEquals(List.of(url), ((objectview.field.LinkedTextSequence) card.get("Source URL")).urls());
+        var fields = (List<?>) card.get("Fields");
+        assertEquals(List.of("Heracles (Character:Q122248)"),
+                ((DynamicViewable) fields.getFirst()).get("Value"));
+        assertEquals(heracles, EnrichmentDecision.acceptDefault(proposal)
+                .instances().getFirst().fields().getFirst().references().getFirst());
+    }
+
     @Test void reviewSummaryUsesAReferencesDisplayNameInsteadOfJavaIdentity() {
         SourceRef source = new SourceRef(
                 "Wikipedia (English)", "Bastet", "https://example.test/Bastet");

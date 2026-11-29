@@ -1,5 +1,6 @@
 package domain.workbench.modelbuilder.ui;
 
+import domain.datasource.text.TextDatasourceProvider;
 import domain.config.ClassKind;
 import domain.config.ConfigurationReferenceInventory;
 import domain.config.FieldCardinality;
@@ -9,8 +10,8 @@ import domain.config.GeneratedFieldModel;
 import domain.config.GeneratedProjectModel;
 import domain.config.TextSource;
 import domain.datasource.api.SourceBindingSlot;
+import domain.datasource.evidence.TextPassages;
 import domain.datasource.schema.FieldType;
-import domain.datasource.wikipedia.WikipediaDatasourceProvider;
 import domain.workbench.ui.FieldDefinitionPanel;
 import org.junit.jupiter.api.Test;
 import wikidata.ui.WikidataLabels;
@@ -27,6 +28,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -80,7 +82,7 @@ class TextSourceEditingTest {
         panel.addCandidateEvidenceRecipe(TEXT_PASSAGE_RECIPE);
         OrderedChoiceList<String> sources = panel.textPassageSources();
         JComboBox<?> available = find(sources, JComboBox.class);
-        assertEquals("Prose Edda (Brodeur, 1916)", rendered(available, text.declarationId()),
+        assertEquals("Prose Edda (Brodeur, 1916) — Wikisource (English)", rendered(available, text.declarationId()),
                 "the reader chooses a name, never an id");
         available.setSelectedItem(text.declarationId());
         button(sources, "Add").doClick();
@@ -93,7 +95,7 @@ class TextSourceEditingTest {
         button(panel, "Apply field source").doClick();
 
         var binding = FieldSourceBindings.bindings(stories, SourceBindingSlot.CANDIDATE_EVIDENCE).getFirst();
-        var spec = WikipediaDatasourceProvider.textPassageInstances(binding);
+        var spec = TextDatasourceProvider.textPassageInstances(binding);
         assertEquals(List.of(text.declarationId()), spec.textSources());
         assertEquals(List.of("text", "work", "title", "part", "characters"),
                 List.of(spec.textField(), spec.sourceField(), spec.titleField(), spec.partField(),
@@ -197,7 +199,7 @@ class TextSourceEditingTest {
 
         assertEquals("OtherStory", stories.entityClassName());
         var binding = FieldSourceBindings.bindings(stories, SourceBindingSlot.CANDIDATE_EVIDENCE).getFirst();
-        assertEquals("body", WikipediaDatasourceProvider.textPassageInstances(binding).textField());
+        assertEquals("body", TextDatasourceProvider.textPassageInstances(binding).textField());
     }
 
     @Test void aSourceUsedByLinkOpensTheSpecificRecipeOnItsField() {
@@ -237,6 +239,37 @@ class TextSourceEditingTest {
                     .referencesToTextSource(text).stream()
                     .anyMatch(use -> use.source().equals(reference.referenceTarget())));
         }
+    }
+
+    @Test void changingTheSiteDropsPerseusDivisionButPreservesTheMediaWikiDraftUntilApply() {
+        TextSource text = proseEdda();
+        text.division(TextPassages.Division.SECTIONS);
+        var project = project(text);
+        var editor = new TextSourceEditorPanel();
+        editor.edit(project, text);
+        var site = (JComboBox<?>) named(editor, "textSource.site");
+        var division = (JComboBox<?>) named(editor, "textSource.division");
+        assertTrue(division.isVisible());
+        assertEquals(TextPassages.Division.SECTIONS, division.getSelectedItem());
+
+        site.setSelectedItem(TextSource.Site.PERSEUS);
+        assertFalse(division.isVisible());
+        assertEquals(TextPassages.Division.SECTIONS, text.division(), "inspection doesn't change the model");
+        site.setSelectedItem(TextSource.Site.WIKISOURCE);
+        assertTrue(division.isVisible());
+        assertFalse(editor.differs(), "switching the draft back restores its division");
+
+        site.setSelectedItem(TextSource.Site.PERSEUS);
+        ((JTextArea) named(editor, "textSource.pages"))
+                .setText("urn:cts:greekLit:tlg0548.tlg001.perseus-eng2:2.5");
+        assertTrue(editor.applyEdits());
+        assertEquals(TextSource.Site.PERSEUS, text.site());
+        assertNull(text.division(), "Apply removes the setting for a site that doesn't use it");
+        assertTrue(text.isConfigured());
+        assertFalse(editor.differs(), "Apply leaves no unapplied draft");
+        editor.edit(project, text);
+        assertFalse(division.isVisible());
+        assertFalse(editor.differs(), "opening a Perseus source does not manufacture a draft");
     }
 
     @Test void theTextSourcesSectionShowsOnlyTheSelectionPrompt() {
@@ -322,6 +355,17 @@ class TextSourceEditingTest {
             }
         }
         throw new AssertionError("no button " + text);
+    }
+
+    private static Component named(Container root, String name) {
+        for (Component child : root.getComponents()) {
+            if (name.equals(child.getName())) return child;
+            if (child instanceof Container childContainer) {
+                Component nested = named(childContainer, name);
+                if (nested != null) return nested;
+            }
+        }
+        return null;
     }
 
     private static <T extends Component> T find(Container root, Class<T> type) {

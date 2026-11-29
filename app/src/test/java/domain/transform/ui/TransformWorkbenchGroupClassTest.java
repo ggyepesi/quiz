@@ -79,7 +79,7 @@ class TransformWorkbenchGroupClassTest {
                 "the datasource action must still read the two selected group nodes");
         JTree actions = named(panel[0], "workbench.action-result.tree", JTree.class);
         assertNotNull(actions);
-        assertTrue(children(child(root(actions), "Wikipedia")).contains(
+        assertTrue(children(child(root(actions), "Selected field")).contains(
                         "Configured field evidence"),
                 "datasources and their actions are visible without opening another window");
         assertTrue(named(panel[0], "domain.datasource.wikipedia", JButton.class) == null,
@@ -118,8 +118,8 @@ class TransformWorkbenchGroupClassTest {
         GroupMembersView groups = awaitGroup(panel[0], "Ennead");
         assertNotNull(groups);
         JTree actions = named(panel[0], "workbench.action-result.tree", JTree.class);
-        DefaultMutableTreeNode wikipedia = child(root(actions), "Wikipedia");
-        DefaultMutableTreeNode configured = child(wikipedia,
+        DefaultMutableTreeNode selectedField = child(root(actions), "Selected field");
+        DefaultMutableTreeNode configured = child(selectedField,
                 "Configured field evidence");
         SwingUtilities.invokeAndWait(() ->
                 actions.setSelectionPath(new TreePath(configured.getPath())));

@@ -7,6 +7,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.MatchResult;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -82,6 +83,15 @@ class PackageOwnershipGuardTest {
         }
         assertEquals(List.of(), violations,
                 "low-level clients expose protocols; UI and quiz depend on them, never back");
+    }
+
+    @Test void textSourceDeclarationsDoNotReadSourceDocuments() throws IOException {
+        String declaration = Files.readString(SOURCES.resolve("domain/config/TextSource.java"));
+        var forbidden = Pattern.compile("\\b(?:TextSourceReader|PerseusTextClient|WikipediaArticleClient"
+                + "|QueryContext|UrlOpener)\\b");
+        assertEquals(List.of(), forbidden.matcher(declaration).results()
+                .map(MatchResult::group).toList(),
+                "TextSource declares the edition; the text datasource reads it");
     }
 
     @Test void domainEntryPointsUseOneConvention() throws IOException {

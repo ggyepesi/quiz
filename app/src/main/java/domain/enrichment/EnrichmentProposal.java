@@ -2,6 +2,7 @@ package domain.enrichment;
 
 import domain.datasource.SourceRef;
 import domain.datasource.evidence.ExtractedClaim;
+import objectview.Viewable;
 
 import java.util.List;
 import java.util.Objects;
@@ -313,10 +314,19 @@ public record EnrichmentProposal(
         }
     }
 
-    public record TypedReference(String type, String id) {
+    public record TypedReference(String type, String id, String displayName) {
+        public TypedReference(String type, String id) { this(type, id, ""); }
+
+        /** Copy the caption for review; curation stores only the typed identity. */
+        public static TypedReference to(Viewable value) {
+            return new TypedReference(value.identityTypeName(), value.getIdentifier(),
+                    value.getDisplayName());
+        }
+
         public TypedReference {
             type = required(type, "Reference type is required");
             id = required(id, "Reference identifier is required");
+            displayName = text(displayName);
         }
     }
 

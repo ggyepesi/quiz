@@ -114,7 +114,8 @@ public final class FindDataBatchReviewPanel {
             String id = cardId(proposal, ordinal++);
             EnrichmentDecision decision = EnrichmentDecision.acceptDefault(proposal);
             boolean overwrite = overwrites(proposal);
-            DynamicViewable card = new DynamicViewable(id, proposal.subject().displayName());
+            DynamicViewable card = new DynamicViewable(id, proposal.instances().size() == 1
+                    ? proposal.instances().getFirst().displayName() : proposal.subject().displayName());
             card.type(EnrichmentDecision.requiresIdentityChoice(proposal)
                     ? "Needs identity choice"
                     : corroborationOnly(decision) ? "Corroborated"
@@ -461,7 +462,7 @@ public final class FindDataBatchReviewPanel {
             for (EnrichmentProposal.InstanceField field : instance.fields()) {
                 Object value = field.references().isEmpty()
                         ? field.value() : field.references().stream()
-                                .map(reference -> reference.type() + ":" + reference.id())
+                                .map(FindDataBatchReviewPanel::referenceCaption)
                                 .toList();
                 instanceFields.add(changeCard(
                         prefix + "instance-field-" + fieldOrdinal++, field.field(), value,
@@ -471,13 +472,19 @@ public final class FindDataBatchReviewPanel {
             card.put("Source", instance.source().kind() + " — "
                     + instance.source().sourceId());
             if (!instance.source().recordUrl().isBlank()) {
-                card.put("Source URL", instance.source().recordUrl());
+                card.put("Source URL", link(instance.source().recordUrl(), instance.source().recordUrl()));
             }
             List<Viewable> evidence = evidenceCards(card.getIdentifier(), instance.evidence());
             if (!evidence.isEmpty()) card.put("Evidence", evidence);
             result.add(card);
         }
         return List.copyOf(result);
+    }
+
+    private static String referenceCaption(EnrichmentProposal.TypedReference reference) {
+        String identity = reference.type() + ":" + reference.id();
+        return reference.displayName().isBlank() ? identity
+                : reference.displayName() + " (" + identity + ")";
     }
 
     /** One configured structural table proposes its visible members. Creating a missing
