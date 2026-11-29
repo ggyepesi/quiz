@@ -181,6 +181,20 @@ class ClassSourcePanelTest {
         assertEquals("members", choice.getSelectedItem());
     }
 
+    @Test void hidingAClassFromQuizAppIsAnExplicitClassChoice() {
+        var helper = new GeneratedClassModel("Details");
+        ClassSourcePanel panel = panelFor(helper);
+        panel.edit(helper);
+        var choice = named(panel, "class.excludeFromQuiz", javax.swing.JCheckBox.class);
+        assertFalse(choice.isSelected());
+        choice.doClick();
+        assertFalse(helper.excludeFromQuiz(), "the checkbox is a draft until Apply");
+        panel.applyEdits();
+        assertTrue(helper.excludeFromQuiz());
+        panel.edit(helper.copy());
+        assertTrue(choice.isSelected());
+    }
+
     @Test void inspectingASubclassDoesNotInvalidateSavedInstances() {
         GeneratedClassModel position = new GeneratedClassModel("Position");
         GeneratedClassModel withHolders = new GeneratedClassModel("PositionWithHolders");

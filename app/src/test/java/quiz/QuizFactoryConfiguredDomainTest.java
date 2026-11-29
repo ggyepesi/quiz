@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** The selected served class, not a Java constant in QuizFactory, owns the quiz's
+/** The selected domain class, not a Java constant in QuizFactory, owns the quiz's
  * instances, fields and saved grouping. */
 class QuizFactoryConfiguredDomainTest {
 
@@ -58,7 +58,7 @@ class QuizFactoryConfiguredDomainTest {
         @Override public String getDisplayName() { return label; }
     }
 
-    @Test void servedClassDrivesInstancesGroupAndDynamicFieldRows() {
+    @Test void selectedClassDrivesInstancesGroupAndDynamicFieldRows() {
         Person person = new Person("Charles", "king");
         Office office = new Office("Apostolic King of Hungary", 53);
         domain.group.ViewableGroup offices = new domain.group.ViewableGroup("Offices");
@@ -66,13 +66,13 @@ class QuizFactoryConfiguredDomainTest {
         DomainModel domain = domain(List.of(person, office), offices);
 
         assertEquals(List.of(
-                        new QuizFactory.ServedClass("Person", 1),
-                        new QuizFactory.ServedClass("Office", 1)),
-                QuizFactory.servedClasses(domain));
+                        new QuizFactory.QuizClass("Person", 1),
+                        new QuizFactory.QuizClass("Office", 1)),
+                QuizFactory.quizClasses(domain));
 
         QuizFactory.QuizSource people = QuizFactory.sourceFor(domain, "Person");
         assertEquals(List.of(person), people.instances());
-        assertEquals(List.of("Charles"), people.viewables().keySet().stream().toList());
+        assertEquals(List.of(person), people.viewables().values().stream().toList());
         assertFalse(people.configuredGrouping());
         assertEquals("All Person", people.root().getDisplayName());
         assertEquals("Categorize is unavailable: class \"Person\" has no saved group root.",
@@ -103,13 +103,131 @@ class QuizFactoryConfiguredDomainTest {
                 .getConfig().isThumb());
     }
 
-    @Test void aClassOutsideTheServedContractCannotBeOpenedAsAQuizSource() {
+    @Test void anUndeclaredClassCannotBeOpenedAsAQuizSource() {
         DomainModel domain = domain(
                 List.of(new Person("Charles", "king"), new Office("Office", 1)),
                 null);
 
         assertThrows(IllegalArgumentException.class,
                 () -> QuizFactory.sourceFor(domain, "Name"));
+    }
+
+    @Test void theClassListOffersUnpublishedAndInheritedClassesWithoutPublishingThem() throws Exception {
+        Person person = new Person("Charles", "king");
+        Office office = new Office("Office", 1);
+        DomainModel domain = new DelegatingDomainModel(new ReflectionDomain(List.of(person, office))) {
+            @Override public List<String> quizInputTypes() {
+                return List.of("Person", "Office", "Record", "Empty");
+            }
+            @Override public List<String> servedTypes() { return List.of("Person"); }
+            @Override public String baseType(String type) {
+                return "Person".equals(type) || "Office".equals(type) ? "Record" : null;
+            }
+        };
+        assertEquals(List.of(new QuizFactory.QuizClass("Person", 1),
+                new QuizFactory.QuizClass("Office", 1), new QuizFactory.QuizClass("Record", 2)),
+                QuizFactory.quizClasses(domain));
+        assertEquals(List.of(person, office), QuizFactory.sourceFor(domain, "Record").instances());
+        assertEquals(List.of("Person"), domain.servedTypes());
+
+        javax.swing.SwingUtilities.invokeAndWait(() -> {
+            var panel = QuizFactory.domainSetupPanel(domain);
+            assertTrue(panel.getComponent(0) instanceof javax.swing.JPanel);
+            var header = (javax.swing.JPanel) panel.getComponent(0);
+            var list = (javax.swing.JComboBox<?>) header.getComponent(1);
+            assertEquals("quiz.inputClass", list.getName());
+            assertEquals(3, list.getItemCount(), "empty classes are omitted from the picker");
+            assertEquals("All Person", quizGroupRoot(panel).getDisplayName());
+            list.setSelectedIndex(1);
+            assertEquals("All Office", quizGroupRoot(panel).getDisplayName());
+            list.setSelectedIndex(2);
+            assertEquals(java.util.Set.of(person, office),
+                    java.util.Set.copyOf(quizGroupRoot(panel).getMembers()));
+        });
+    }
+
+    @Test void populatedHelpersAndGraphAnnotationsDoNotBecomeQuizInputs() {
+        var project = new domain.config.GeneratedProjectModel();
+        project.rootClass().className("PublicAdmission");
+        var helper = new domain.config.GeneratedClassModel("Details");
+        helper.excludeFromQuiz(true);
+        project.addClass(helper);
+        var graph = new domain.config.GeneratedClassModel("Scan");
+        graph.classKind(domain.config.ClassKind.GRAPH);
+        project.addClass(graph);
+        var base = new domain.config.GeneratedClassModel("MembershipRole");
+        base.excludeFromQuiz(true);
+        project.addClass(base);
+        project.rootClass().baseClassName(base.className());
+
+        var member = typed("Q1", "PublicAdmission");
+        var detail = typed("detail:1", "Details");
+        var annotation = typed("scan:1", "Scan");
+        var pool = new java.util.ArrayList<>(List.of(member, detail, annotation));
+        var copy = project.copy();
+        var loaded = domain.compile.transform.ProductCompiler.compile(copy, pool);
+        assertEquals(List.of(new QuizFactory.QuizClass("PublicAdmission", 1)),
+                QuizFactory.quizClasses(loaded), "eligibility follows role and configuration, not names");
+        assertEquals(List.of(detail), loaded.instancesOf("Details"));
+        assertEquals(List.of(member), loaded.instancesOf("MembershipRole"));
+        assertThrows(IllegalArgumentException.class, () -> QuizFactory.sourceFor(loaded, "Details"));
+        assertThrows(IllegalArgumentException.class, () -> QuizFactory.sourceFor(loaded, "Scan"));
+    }
+
+    private static domain.runtime.WikidataDynamicObject typed(String id, String type) {
+        var value = new domain.runtime.WikidataDynamicObject(id, id);
+        value.type(type);
+        value.directClasses(java.util.Set.of(type));
+        return value;
+    }
+
+    @Test void theSelectedClassUsesCompatibleBaseGroupsWithoutTakingOtherSubclassesMembers() {
+        Person person = new Person("Charles", "king");
+        Office office = new Office("Office", 1);
+        var root = new domain.transform.EditableGroup("All Record");
+        var categories = new domain.transform.EditableGroup("Categories");
+        var mixed = new domain.transform.EditableGroup("Mixed");
+        mixed.replaceMembers(List.of(person, office));
+        var officeOnly = new domain.transform.EditableGroup("Offices only");
+        officeOnly.replaceMembers(List.of(office));
+        categories.addGroup(mixed);
+        categories.addGroup(officeOnly);
+        categories.replaceMembers(List.of(person, office));
+        root.addGroup(categories);
+        root.replaceMembers(List.of(person, office));
+        var ownRoot = new domain.transform.EditableGroup("People");
+        ownRoot.replaceMembers(List.of(person));
+
+        DomainModel domain = new DelegatingDomainModel(new ReflectionDomain(List.of(person, office))) {
+            @Override public String baseType(String type) {
+                return "Person".equals(type) || "Office".equals(type) ? "Record" : null;
+            }
+            @Override public List<DomainGroupRoot> groupRootBindings() {
+                return List.of(new DomainGroupRoot("Record", root),
+                        new DomainGroupRoot("Person", ownRoot));
+            }
+        };
+
+        var source = QuizFactory.sourceFor(domain, "Person");
+        assertTrue(source.configuredGrouping());
+        assertSame(ownRoot, source.root().getChild("People"));
+        var projected = source.root().getChild("Categories");
+        assertEquals(List.of(person), projected.getMembers());
+        assertEquals(List.of(person), projected.getChild("Mixed").getMembers());
+        assertNull(projected.getChild("Offices only"));
+        assertEquals(List.of(person, office), mixed.getMembers(),
+                "a projection must not edit the saved group");
+    }
+
+    private static objectview.group.ViewableGroup<?> quizGroupRoot(java.awt.Container panel) {
+        for (var component : panel.getComponents()) {
+            if (component instanceof objectview.render.GroupView group) return group.getRootGroup();
+            if (component instanceof java.awt.Container child) {
+                var found = quizGroupRoot(child);
+                if (found != null) return found;
+            }
+        }
+        return null;
     }
 
     @Test void onlyQuizKindsWithIndependentSidesRequireDisjointFields() {

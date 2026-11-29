@@ -1,5 +1,6 @@
 package domain.transform.app;
 
+import domain.DomainModel;
 import objectview.Viewable;
 import objectview.field.FieldKind;
 import objectview.field.FieldRef;
@@ -43,6 +44,77 @@ public final class ConfiguredGroups {
             ViewableGroup<?> root) { }
 
     private ConfiguredGroups() { }
+
+    /** The selected class's own groups and inherited group roots, restricted to its pool. */
+    public static ViewableGroup<?> forClass(
+            DomainModel domain, String type, Collection<? extends Viewable> instances) {
+        var scope = java.util.Collections.newSetFromMap(
+                new java.util.IdentityHashMap<Viewable, Boolean>());
+        scope.addAll(instances);
+        List<ViewableGroup<?>> roots = new ArrayList<>();
+        ViewableGroup<?> exact = domain.groupRoot(type);
+        if (exact != null) roots.add(exact);
+        for (DomainGroupRoot binding : domain.groupRootBindings()) {
+            if (type.equals(binding.memberType()) || !domain.isSubclassOf(type, binding.memberType())) continue;
+            var path = java.util.Collections.newSetFromMap(
+                    new java.util.IdentityHashMap<ViewableGroup<?>, Boolean>());
+            // The ancestor's "All" container is not itself a category. Add its
+            // applicable branches beside the selected class's own root.
+            for (ViewableGroup<?> child : binding.root().getChildren()) {
+                ScopedGroup branch = ScopedGroup.of(child, null, scope, path);
+                if (branch != null) roots.add(branch);
+            }
+        }
+        if (roots.size() == 1 && exact != null) return exact;
+        return MultiRootGroup.container(roots, "All " + type, instances);
+    }
+
+    /** A read-only projection of existing groups, not a new membership or facet rule. */
+    private static final class ScopedGroup implements ViewableGroup<Viewable> {
+        private final ViewableGroup<?> source;
+        private final ScopedGroup parent;
+        private final List<Viewable> members;
+        private final List<ScopedGroup> children = new ArrayList<>();
+
+        private ScopedGroup(ViewableGroup<?> source, ScopedGroup parent, java.util.Set<Viewable> scope) {
+            this.source = source;
+            this.parent = parent;
+            this.members = source.getMembers().stream().filter(scope::contains)
+                    .map(Viewable.class::cast).toList();
+        }
+
+        private static ScopedGroup of(ViewableGroup<?> source, ScopedGroup parent,
+                                      java.util.Set<Viewable> scope,
+                                      java.util.Set<ViewableGroup<?>> path) {
+            if (!path.add(source)) return null;
+            var group = new ScopedGroup(source, parent, scope);
+            for (ViewableGroup<?> child : source.getChildren()) {
+                ScopedGroup projected = of(child, group, scope, path);
+                if (projected != null) group.children.add(projected);
+            }
+            path.remove(source);
+            return group.members.isEmpty() && group.children.isEmpty() ? null : group;
+        }
+
+        @Override public String getIdentifier() { return source.getIdentifier(); }
+        @Override public String getDisplayName() { return source.getDisplayName(); }
+        @Override public String getFullName() { return source.getFullName(); }
+        @Override public String getReferenceLabel() { return source.getReferenceLabel(); }
+        @Override public String groupKey() { return source.groupKey(); }
+        @Override public String typeName() { return source.typeName(); }
+        @Override public String identityTypeName() { return source.identityTypeName(); }
+        @Override public Role getRole() { return source.getRole(); }
+        @Override public Viewable getKeyRef() { return source.getKeyRef(); }
+        @Override public boolean initiallyExpanded() { return source.initiallyExpanded(); }
+        @Override public ScopedGroup getParent() { return parent; }
+        @Override public List<Viewable> getMembers() { return members; }
+        @Override public List<ScopedGroup> getChildren() { return List.copyOf(children); }
+        @Override public FieldSet fields() {
+            return source instanceof ConfiguredViewableGroup configured
+                    ? configured.fieldsFor(this)
+                    : ViewableGroupFields.of(this, source.fields());
+        }
+    }
 
     public static List<Binding> materialize(
             GeneratedProjectModel model,
@@ -297,8 +369,12 @@ public final class ConfiguredGroups {
         }
 
         @Override public FieldSet fields() {
+            return fieldsFor(this);
+        }
+
+        private FieldSet fieldsFor(ViewableGroup<Viewable> group) {
             FieldSet source = entity.fields();
-            var members = getMembers();
+            var members = List.copyOf(group.getMembers());
             // Disclosure is keyed by object identity. Keep the evidence objects stable
             // during redraw, but calculate again if the group's membership changes.
             if (!members.equals(evidenceMembers)) {
@@ -337,7 +413,7 @@ public final class ConfiguredGroups {
                     source.write(name, value);
                 }
             };
-            return ViewableGroupFields.of(this, withoutConfiguredMembers);
+            return ViewableGroupFields.of(group, withoutConfiguredMembers);
         }
     }
 

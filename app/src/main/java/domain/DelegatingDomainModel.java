@@ -49,6 +49,7 @@ public abstract class DelegatingDomainModel implements DomainModel {
     }
 
     @Override public List<String> types() { return base.types(); }
+    @Override public List<String> quizInputTypes() { return base.quizInputTypes(); }
 
     @Override public List<String> servedTypes() { return base.servedTypes(); }
 

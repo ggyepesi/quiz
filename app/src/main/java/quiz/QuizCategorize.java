@@ -101,26 +101,19 @@ public class QuizCategorize extends Quiz {
     @Override
     public String prepareQuiz() {
         remainingItems.clear();
-        System.out.println("VIEWABLES " + viewables.size() + ", "
-                + categoryRoot.getDisplayName());
+        int categories = 0;
         for (ViewableGroup<?> category : categoryRoot.getChildren()) {
-            System.out.println("  " + category.getDisplayName() + ", "
-                    + category.getMembers().size());
-            if (category.getMembers().size() == viewables.size()) continue;
-            for (objectview.Viewable member : category.getMembers()) {
-                if (member instanceof Viewable q) {
-                    remainingItems.add(new CategoryItem(q.getName(), q, category));
-                }
+            var members = category.getMembers();
+            if (members.isEmpty() || members.size() == viewables.size()) continue;
+            categories++;
+            for (Viewable member : members) {
+                remainingItems.add(new CategoryItem(member.getName(), member, category));
             }
         }
 
-        if (remainingItems.isEmpty()) {
-            return "Quiz needs a group more than one subgroup not " +
-                    "containing " +
-                    "all the viewable items.";
-        }
-        if (remainingItems.size() < 2) {
-            return "Quiz needs at least Viewable items";
+        if (categories < 2) {
+            return "Select a group with at least two non-empty subgroups that do not "
+                    + "contain the entire class. Categorize uses the selected group's immediate subgroups.";
         }
         Collections.shuffle(remainingItems, random);
         return null;

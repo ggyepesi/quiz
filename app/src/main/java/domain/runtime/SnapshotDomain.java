@@ -64,6 +64,9 @@ public final class SnapshotDomain implements DomainModel {
     }
 
     @Override public List<String> types() { return fieldGraph.allTypes(); }
+    // Without a model, the snapshot's explicit member types are its only class
+    // declarations. The other shapes describe referenced values and saved groups.
+    @Override public List<String> quizInputTypes() { return servedTypes(); }
     @Override public List<String> servedTypes() { return fieldGraph.memberTypes(); }
     @Override public String baseType(String type) { return fieldGraph.baseType(type); }
 

@@ -51,10 +51,14 @@ public interface DomainModel {
     @Declared
     List<String> types();
 
+    /** Domain classes that can be quiz inputs when they have instances. */
+    @Declared
+    default List<String> quizInputTypes() { return types(); }
+
     /** The subset of {@link #types()} served on the quiz web UI (the "domain class"
      *  bit). A snapshot serves its explicit member roots; a built-in domain serves the
      *  same classes it exposes by default. Web-facing sources enumerate THIS, never
-     *  {@link #types()}, so curation can reach every class without publishing it. */
+     *  {@link #types()}, so local tools can reach classes without publishing them. */
     @Declared
     default List<String> servedTypes() { return types(); }
 

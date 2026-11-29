@@ -41,6 +41,10 @@ public class GeneratedClassModel {
     private SubclassCondition subclassCondition = SubclassCondition.none();
     private String alias = "";
 
+    /** Presentation only: this class can still supply references and group members. */
+    @JsonInclude(JsonInclude.Include.NON_DEFAULT)
+    private boolean excludeFromQuiz;
+
     /** The model this class is imported from, empty when the class is this project's
      *  own. An imported class is configuration owned elsewhere: it is shown and used
      *  here, and edited only where it lives. Copying sets nothing here — a copy belongs
@@ -138,6 +142,13 @@ public class GeneratedClassModel {
 
     public String className() {
         return className;
+    }
+
+    public boolean excludeFromQuiz() { return excludeFromQuiz; }
+    public void excludeFromQuiz(boolean value) { excludeFromQuiz = value; }
+
+    public boolean quizInput() {
+        return !excludeFromQuiz && !classKind().identityFromClassifiedCandidate();
     }
 
     public void className(String className) {
@@ -618,6 +629,7 @@ public class GeneratedClassModel {
         copy.discriminatorQid = discriminatorQid;
         copy.subclassCondition = subclassCondition();
         copy.alias = alias;
+        copy.excludeFromQuiz = excludeFromQuiz;
         copy.importedFrom = importedFrom;
         copy.classKind = classKind;
 

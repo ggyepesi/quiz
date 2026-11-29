@@ -347,10 +347,15 @@ construct per thing produced:
    when another writer changed those files. The same store lock covers the check, project
    writes and shared registry update. A successful save advances that session's version.
 
-   **QuizFactory and the web serve saved configured domains only.** Their catalogue is the
-   registry's saved `served` snapshots and each loaded domain's `servedTypes`; they never
-   carry a second hard-coded domain/class list. Live hand-written domains remain available
-   in TransformApp as conversion inputs, and enter QuizFactory only after **Save domain**.
+   **QuizApp and the web open saved configured domains only.** Their catalogue is the
+   registry's saved `served` snapshots. The web publishes the loaded domain's `servedTypes`;
+   desktop QuizApp lists only classes that allow quiz input and have saved instances,
+   with their instance counts. Graph annotations are not quiz inputs. A model may hide
+   a helper class from the quiz picker without changing its use in fields or groups.
+   A class can use compatible base-class grouping; the shown members stay in the selected
+   class. Neither client carries a second hard-coded domain/class list. Live hand-written
+   domains remain available in TransformApp as conversion inputs, and enter QuizApp only
+   after **Save domain**.
    A model snapshot is local working data: its registry entry stays, marked not served, so
    TransformApp can still load it; changing a domain to a model stops serving it without
    removing those local instances. Every save writes that one registry state.

@@ -68,6 +68,10 @@ public final class ProductDomain implements DomainModel, SchemaView {
         return schema.memberClasses();
     }
 
+    @Override public List<String> quizInputTypes() {
+        return schema.allClassNames().stream().filter(type -> schema.get(type).quizInput()).toList();
+    }
+
     @Override public String baseType(String type) {
         ProductClass productClass = schema.get(type);
         return productClass == null || productClass.baseClassName() == null

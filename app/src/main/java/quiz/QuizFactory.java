@@ -9,14 +9,18 @@ import objectview.render.GroupView;
 import objectview.viewconfig.ViewConfigEditor;
 import domain.DomainModel;
 import domain.persistence.DatasetRegistry;
+import domain.transform.app.ConfiguredGroups;
 import domain.transform.app.DomainCatalog;
 import domain.transform.FacetGroup;
 import domain.transform.ui.DomainEntry;
 import process.swing.Dialogs;
 
 import java.awt.*;
+import java.awt.event.ItemEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -49,14 +53,13 @@ public class QuizFactory {
 
     private static JFrame quizFrame;
 
-    private final String domainName;
     private final String type;
     private final DomainModel domain;
     private final boolean configuredGrouping;
     private final Map<String, ? extends Viewable> viewables;
     private final GroupView rootView;
 
-    record ServedClass(String name, int instances) {
+    record QuizClass(String name, int instances) {
         @Override public String toString() {
             return name + "  (" + instances + " instance"
                     + (instances == 1 ? "" : "s") + ")";
@@ -178,14 +181,7 @@ public class QuizFactory {
                 @Override protected void done() {
                     try {
                         DomainModel loaded = get();
-                        ServedClass servedClass = chooseServedClass(
-                                selectorFrame, selected.name(), loaded);
-                        if (servedClass == null) {
-                            startButton.setText("Load selected domain");
-                            return;
-                        }
-                        quizFrame = new QuizFactory(
-                                selected.name(), loaded, servedClass.name()).showQuizzes();
+                        quizFrame = showQuizzes(selected.name(), loaded);
                         startButton.setText("Show \"" + selected.name() + "\"");
                         quizFrame.addWindowListener(new WindowAdapter() {
                             @Override public void windowClosed(WindowEvent event) {
@@ -214,8 +210,7 @@ public class QuizFactory {
         return buttonPanel;
     }
 
-    public QuizFactory(String domainName, DomainModel domain, String type) {
-        this.domainName = domainName;
+    private QuizFactory(DomainModel domain, String type) {
         this.domain = java.util.Objects.requireNonNull(domain, "domain");
         QuizSource source = sourceFor(domain, type);
         this.type = source.type();
@@ -232,43 +227,43 @@ public class QuizFactory {
         return domain.fieldSchema(actual == null ? value.typeName() : actual);
     }
 
-    static List<ServedClass> servedClasses(DomainModel domain) {
+    static List<QuizClass> quizClasses(DomainModel domain) {
         if (domain == null) return List.of();
-        java.util.LinkedHashSet<String> names = new java.util.LinkedHashSet<>(
-                domain.servedTypes());
-        return names.stream()
-                .filter(name -> name != null && !name.isBlank())
-                .map(name -> new ServedClass(name, domain.instancesOf(name).size()))
-                .toList();
+        // Count eligible classes in one pass over the loaded domain, including membership
+        // inherited by an instance, without counting a multi-stamped instance twice.
+        Map<String, Integer> counts = new LinkedHashMap<>();
+        for (String name : domain.quizInputTypes()) {
+            if (name != null && !name.isBlank()) counts.putIfAbsent(name, 0);
+        }
+        Map<String, List<String>> ancestry = new LinkedHashMap<>();
+        for (Viewable instance : domain.instances()) {
+            Set<String> classes = domain.directClasses(instance);
+            if (classes.size() == 1) {
+                classMembership(domain, ancestry, counts.keySet(), classes.iterator().next())
+                        .forEach(name -> counts.computeIfPresent(name, (key, count) -> count + 1));
+            } else if (!classes.isEmpty()) {
+                Set<String> inherited = new HashSet<>();
+                classes.forEach(name -> inherited.addAll(
+                        classMembership(domain, ancestry, counts.keySet(), name)));
+                inherited.forEach(name -> counts.computeIfPresent(name, (key, count) -> count + 1));
+            }
+        }
+        return counts.entrySet().stream()
+                .filter(entry -> entry.getValue() > 0)
+                .map(entry -> new QuizClass(entry.getKey(), entry.getValue())).toList();
     }
 
-    private static ServedClass chooseServedClass(
-            Component parent, String domainName, DomainModel domain) {
-        List<ServedClass> classes = servedClasses(domain);
-        if (classes.isEmpty()) {
-            JOptionPane.showMessageDialog(parent,
-                    "Loaded domain \"" + domainName
-                            + "\", but it declares no served classes.",
-                    "No served class", JOptionPane.INFORMATION_MESSAGE);
-            return null;
-        }
-        Object selected = JOptionPane.showInputDialog(
-                parent,
-                "Loaded domain \"" + domainName
-                        + "\". Select the class whose instances the quiz will use.",
-                "Select served class",
-                JOptionPane.PLAIN_MESSAGE,
-                null,
-                classes.toArray(),
-                classes.getFirst());
-        return selected instanceof ServedClass value ? value : null;
+    private static List<String> classMembership(DomainModel domain,
+            Map<String, List<String>> cache, Set<String> types, String type) {
+        return cache.computeIfAbsent(type, name -> types.stream()
+                .filter(candidate -> domain.isSubclassOf(name, candidate)).toList());
     }
 
     static QuizSource sourceFor(DomainModel domain, String type) {
         if (domain == null) throw new IllegalArgumentException("Domain is required");
-        if (type == null || !domain.servedTypes().contains(type)) {
+        if (type == null || !domain.quizInputTypes().contains(type)) {
             throw new IllegalArgumentException(
-                    "Class \"" + type + "\" is not served by this domain");
+                    "Class \"" + type + "\" is not a quiz input in this domain");
         }
         // Keep a read-only view rather than copying the reference array before the
         // real quiz index is built. History's served classes can exceed 100,000 rows.
@@ -286,7 +281,7 @@ public class QuizFactory {
             }
             byId.putIfAbsent(instance.getIdentifier(), instance);
         }
-        ViewableGroup<?> configuredRoot = domain.groupRoot(type);
+        ViewableGroup<?> configuredRoot = ConfiguredGroups.forClass(domain, type, instances);
         ViewableGroup<?> root = configuredRoot;
         if (root == null) {
             domain.group.ViewableGroup flat = new domain.group.ViewableGroup("All " + type);
@@ -356,7 +351,53 @@ public class QuizFactory {
         return fieldEditor(domain, type, answer);
     }
 
-    public JFrame showQuizzes() {
+    private static JFrame showQuizzes(String domainName, DomainModel domain) {
+        JFrame frame = new JFrame("Quiz - " + domainName);
+        frame.setContentPane(domainSetupPanel(domain));
+        frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+        frame.setPreferredSize(new Dimension(1400, 900));
+        frame.pack();
+        frame.setLocationRelativeTo(null);
+        frame.setVisible(true);
+        return frame;
+    }
+
+    static JPanel domainSetupPanel(DomainModel domain) {
+        JPanel panel = new JPanel(new BorderLayout());
+        List<QuizClass> classes = quizClasses(domain);
+        JComboBox<QuizClass> picker = new JComboBox<>(classes.toArray(QuizClass[]::new));
+        picker.setName("quiz.inputClass");
+        JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        JLabel label = new JLabel("Quiz class:");
+        label.setLabelFor(picker);
+        row.add(label);
+        row.add(picker);
+        panel.add(row, BorderLayout.NORTH);
+        JPanel configuration = new JPanel(new BorderLayout());
+        panel.add(configuration, BorderLayout.CENTER);
+
+        // Keep only the active class's setup, not one potentially large instance
+        // view and quiz pool for every class the reader visits.
+        Runnable select = () -> {
+            QuizClass selected = (QuizClass) picker.getSelectedItem();
+            configuration.removeAll();
+            if (selected == null) {
+                configuration.add(new JLabel("  No quiz input classes with saved instances in this domain."),
+                        BorderLayout.NORTH);
+            } else {
+                configuration.add(new QuizFactory(domain, selected.name()).classSetupPanel(picker));
+            }
+            configuration.revalidate();
+            configuration.repaint();
+        };
+        picker.addItemListener(event -> {
+            if (event.getStateChange() == ItemEvent.SELECTED) select.run();
+        });
+        select.run();
+        return panel;
+    }
+
+    private JPanel classSetupPanel(JComboBox<?> classPicker) {
         ViewConfigEditor queryEditor = fieldEditor(false);
         ViewConfigEditor answerEditor = fieldEditor(true);
 
@@ -412,11 +453,12 @@ public class QuizFactory {
         JButton createQuizButton = getCreateQuizButton(
                 group, queryEditor, answerEditor, categoryFieldNotice,
                 hideQueryLinks, hideAnswerLinks);
+        createQuizButton.addPropertyChangeListener("enabled",
+                event -> classPicker.setEnabled(createQuizButton.isEnabled()));
 
-        JFrame frame = new JFrame("Quiz - " + domainName + " - " + type);
-        frame.setLayout(new BoxLayout(frame.getContentPane(), BoxLayout.Y_AXIS));
-
-        frame.add(mainSplit);
+        JPanel panel = new JPanel();
+        panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
+        panel.add(mainSplit);
 
         for (QuizAnswerType type : QuizAnswerType.values()) {
             JRadioButton radioButton = new JRadioButton(type.name());
@@ -435,7 +477,7 @@ public class QuizFactory {
                 if (requiresDisjoint(group)) keepDisjoint(answerEditor, queryEditor);
             });
             group.add(radioButton);
-            frame.add(radioButton);
+            panel.add(radioButton);
         }
 
         // Ticking a field on one side unticks it on the other while the chosen quiz
@@ -450,15 +492,8 @@ public class QuizFactory {
         rootView.setSelectionHandler(selected -> updateCategoryFieldExclusion(
                 group, queryEditor, categoryFieldNotice));
 
-        frame.add(createQuizButton);
-        frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
-        frame.setPreferredSize(new Dimension(1400, 900));
-        frame.pack();
-        frame.setLocationRelativeTo(null);
-        frame.setResizable(true);
-        frame.setVisible(true);
-
-        return frame;
+        panel.add(createQuizButton);
+        return panel;
     }
 
     private static JCheckBox hideInstanceLinksChoice() {

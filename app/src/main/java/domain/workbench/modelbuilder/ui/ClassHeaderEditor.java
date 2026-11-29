@@ -7,6 +7,7 @@ import domain.config.ClassExtensionRules;
 import domain.config.GroupClassSpec;
 
 import javax.swing.BorderFactory;
+import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -40,6 +41,7 @@ final class ClassHeaderEditor extends JPanel {
     private final JComboBox<String> baseClass = new JComboBox<>();
     private final JLabel groupMembersLabel = new JLabel("Group members field:");
     private final JComboBox<String> groupMembersField = new JComboBox<>();
+    private final JCheckBox excludeFromQuiz = new JCheckBox("Hide as quiz input");
 
     private final Supplier<GeneratedProjectModel> project;
     private Consumer<Boolean> baseSelectionChanged = ignored -> { };
@@ -80,6 +82,10 @@ final class ClassHeaderEditor extends JPanel {
         groupMembersField.setToolTipText("Use each instance of this class as a group, "
                 + "taking its members from the selected collection field.");
         GridBagUtils.labeledRow(this, c, 3, groupMembersLabel, groupMembersField);
+
+        excludeFromQuiz.setName("class.excludeFromQuiz");
+        excludeFromQuiz.setToolTipText("Hide this class in desktop QuizApp. Its instances, fields and groups stay available elsewhere.");
+        GridBagUtils.labeledRow(this, c, 4, "QuizApp:", excludeFromQuiz);
     }
 
     void onBaseSelectionChanged(Consumer<Boolean> listener) {
@@ -123,6 +129,9 @@ final class ClassHeaderEditor extends JPanel {
         boolean canShowGroup = groupMembersField.getItemCount() > 1;
         groupMembersLabel.setVisible(canShowGroup);
         groupMembersField.setVisible(canShowGroup);
+        boolean graph = value != null && value.classKind().identityFromClassifiedCandidate();
+        excludeFromQuiz.setSelected(graph || value != null && value.excludeFromQuiz());
+        excludeFromQuiz.setEnabled(value != null && !value.isImported() && !graph);
     }
 
     /**
@@ -139,6 +148,9 @@ final class ClassHeaderEditor extends JPanel {
         String members = (String) groupMembersField.getSelectedItem();
         clazz.groupSpec(members == null || NOT_A_GROUP.equals(members)
                 ? null : new GroupClassSpec(members));
+        if (!clazz.classKind().identityFromClassifiedCandidate()) {
+            clazz.excludeFromQuiz(excludeFromQuiz.isSelected());
+        }
     }
 
 }

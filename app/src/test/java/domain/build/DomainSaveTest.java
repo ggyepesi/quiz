@@ -125,6 +125,14 @@ class DomainSaveTest {
                 "the snapshot stores the number; the current model supplies its suffix");
     }
 
+    @Test void hidingAClassFromQuizDoesNotMakeRawInstancesStale() {
+        GeneratedProjectModel plain = movies("P840");
+        GeneratedProjectModel edited = plain.copy();
+        edited.rootClass().excludeFromQuiz(true);
+
+        assertEquals(DomainSave.signature(plain), DomainSave.signature(edited));
+    }
+
     @Test void refreshedDescriptiveValuesDoNotChangeTheSignature() {
         GeneratedProjectModel one = modelWithDescriptiveVocabulary("NomineeType", "Q5");
         GeneratedProjectModel refreshed =

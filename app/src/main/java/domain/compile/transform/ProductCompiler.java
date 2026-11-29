@@ -283,7 +283,7 @@ public final class ProductCompiler {
         // correct the answer for owned classes, because a part borrows its owner's QID
         // and so looked like an entity to anything reading the id alone.
         return new ProductClass(c.className(), c.displayClassName(),
-                c.baseClassName(), c.classKind().identityFromSource(), fields);
+                c.baseClassName(), c.classKind().identityFromSource(), c.quizInput(), fields);
     }
 
     private static ProductField compileField(

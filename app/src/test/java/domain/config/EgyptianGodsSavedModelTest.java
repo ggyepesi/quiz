@@ -27,6 +27,18 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** Forces the first Egyptian-deity configuration to stay bounded and source-authored. */
 class EgyptianGodsSavedModelTest {
 
+    @Test void theSavedModelHidesHelperClassesButKeepsRealQuizInputs() throws Exception {
+        var model = new GeneratedProjectModelStore().load(
+                new java.io.File("../data/wikidata/egyptiangods/egyptiangods.model.json"));
+
+        assertFalse(model.findClass("DeityGroupMember").quizInput());
+        assertFalse(model.findClass("CavernDeityEntry").quizInput());
+        assertFalse(model.findClass("OgdoadMemberAdmission").quizInput());
+        assertTrue(model.findClass("EgyptianDeity").quizInput());
+        assertTrue(model.findClass("AssessorOfMaat").quizInput());
+        assertTrue(model.findClass("DeityGroup").quizInput());
+    }
+
     @Test void onlyEnneadUsesItsWikipediaRowAsAuthoritativeAndAdmitsNephthys()
             throws Exception {
         File folder = new File("../data/wikidata/egyptiangods");

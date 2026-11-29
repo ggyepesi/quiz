@@ -97,7 +97,7 @@ public final class DomainSave {
      * build would have regenerated the whole project from Wikidata to answer it.
      */
     private static final java.util.Set<String> OUTSIDE_GENERATION =
-            java.util.Set.of("graphSource", "transformationSource", "buildOperations");
+            java.util.Set.of("graphSource", "transformationSource", "buildOperations", "excludeFromQuiz");
 
     /**
      * Values used while mapping raw snapshot data, but not while acquiring or storing it.
