@@ -1,3 +1,5 @@
 # Egyptian Gods — per-class counts, one row per save
 # counts every saved entity by class membership (ids include statement ids); classes overlap, so columns may exceed total
 2026-11-28T23:12:09	total=171	EgyptianDeity=162	DeityGroup=12
+2026-11-29T01:53:18	total=171	EgyptianDeity=162	DeityGroup=12
+2026-11-29T02:03:48	total=171	EgyptianDeity=162	DeityGroup=12

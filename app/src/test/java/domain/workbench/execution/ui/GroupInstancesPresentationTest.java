@@ -20,8 +20,10 @@ import objectview.render.GroupMembersView;
 import objectview.render.GroupView;
 import objectview.render.TextBlock;
 import objectview.render.TextRow;
+import objectview.view.SearchableView;
 import objectview.virtual.VirtualizedCardList;
 import org.junit.jupiter.api.Test;
+import process.swing.DetachablePanel;
 
 import javax.swing.JButton;
 import javax.swing.JSplitPane;
@@ -31,6 +33,8 @@ import javax.swing.border.TitledBorder;
 import javax.swing.plaf.basic.BasicSplitPaneUI;
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.GraphicsEnvironment;
+import java.awt.event.WindowEvent;
 import java.io.File;
 import java.util.Arrays;
 import java.util.List;
@@ -132,6 +136,34 @@ class GroupInstancesPresentationTest {
             assertTrue(panel.displayedObjectsByType().containsKey("CharacterGroup"));
             assertTrue(host.groups().isGroupDetailsExpanded(groupView.selectedGroup()));
             assertEquals("A group", groupView.selectedGroup().getDisplayName());
+            assertNotNull(find(groupView, SearchableView.class, view -> view.search() != null),
+                    "members have their own search surface, including when the group moves");
+            if (!GraphicsEnvironment.isHeadless()) {
+                var wrapper = (DetachablePanel) SwingUtilities.getAncestorOfClass(
+                        DetachablePanel.class, groupView);
+                assertNotNull(wrapper);
+                var selection = groupView.selectedGroup();
+                var members = find(groupView, VirtualizedCardList.class, value -> true);
+                var toWindow = find(wrapper, JButton.class,
+                        button -> "detachable.toWindow".equals(button.getName()));
+                assertNotNull(toWindow);
+                try {
+                    toWindow.doClick();
+                    var window = SwingUtilities.getWindowAncestor(groupView);
+                    assertNotNull(window);
+                    assertTrue(wrapper.isDetached());
+                    assertSame(window, SwingUtilities.getWindowAncestor(split));
+                    assertSame(window, SwingUtilities.getWindowAncestor(members));
+                    assertTrue(panel.activeRenderContext().focusTopLevel(group),
+                            "links to the group still find the card in its window");
+                    window.dispatchEvent(new WindowEvent(window, WindowEvent.WINDOW_CLOSING));
+                    assertTrue(SwingUtilities.isDescendingFrom(groupView, wrapper));
+                    assertSame(selection, groupView.selectedGroup());
+                    assertSame(members, find(groupView, VirtualizedCardList.class, value -> true));
+                } finally {
+                    wrapper.backToPanel();
+                }
+            }
         });
     }
 

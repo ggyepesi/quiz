@@ -134,6 +134,10 @@ shared search until it is shown again. Instance tabs and hit-navigation tabs wit
 get the same marker from their existing search engines, without re-running the search or changing tabs.
 Clearing the search clears the markers. The shared Back action restores the originating tab and
 scroll position; manual tab changes and search-hit navigation do not create a Back entry.
+In the workbench, **To window** moves one whole section, including both panes of a group.
+A detached section has its own search and does not participate in the docked search. It stays
+checked but disabled as **in window** in **Classes shown**. **Back to panel** (or closing the
+window) returns the same section; the docked search applies to it again.
 
 The shared **Show empty fields** control applies to every card view under the same
 multi-instance host, including unchecked classes, nested tabs, group details and

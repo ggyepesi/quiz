@@ -1,5 +1,6 @@
 package domain.transform.ui;
 
+import domain.workbench.ui.InstanceMultiView;
 import domain.curation.FieldRulePromoter;
 import domain.datasource.api.SourceBinding;
 import domain.datasource.api.SourceBindingSlot;
@@ -1456,7 +1457,7 @@ public final class TransformWorkbenchPanel extends JPanel implements AutoCloseab
      * context so every from/through/to reference opens the full loaded instance card. */
     private JComponent relationFindingsView(
             List<Viewable> findings, List<Viewable> witnesses) {
-        MultiView multi = new MultiView();
+        MultiView multi = new InstanceMultiView();
         multi.context().setCollapsibleCards(true);
         multi.context().setValueLinker(wikidata.ui.WikidataLinks.valueLinker());
         multi.context().setSchemas(controller::fieldSchema);
@@ -1659,7 +1660,7 @@ public final class TransformWorkbenchPanel extends JPanel implements AutoCloseab
                     .build();
         }
 
-        MultiView mv = new MultiView();
+        MultiView mv = new InstanceMultiView();
         mv.context().setCollapsibleCards(true);
         mv.context().setValueLinker(wikidata.ui.WikidataLinks.valueLinker());
         mv.context().setCardDecorator(cardDecorator);

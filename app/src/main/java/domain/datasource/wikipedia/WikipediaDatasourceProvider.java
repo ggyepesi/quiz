@@ -50,6 +50,8 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
     public static final String TABLE_SECTION = "section";
     public static final String TABLE_NAME = "table";
     public static final String TABLE_COLUMN = "column";
+    public static final String TABLE_ROW_OWNER_QID = "ownerQid";
+    public static final String TABLE_ROW_CONTEXT_COLUMN = "contextColumn";
     public static final String TABLE_ROW_TARGET_CLASS = "rowTargetClass";
     public static final String TABLE_ROW_DETAILS_FIELD = "rowDetailsField";
     public static final String TABLE_ROW_SOURCE_FIELD = "rowSourceField";
@@ -326,6 +328,13 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
                     new ParameterDescriptor(TABLE_COLUMN, "Display column",
                             ParameterDescriptor.Kind.TEXT, true, "", List.of(),
                             "Exact header whose cell labels each proposed row instance."),
+                    ParameterDescriptor.reference(TABLE_ROW_OWNER_QID, "Owner QID", false, "",
+                            "Optionally restrict this recipe to one loaded owner.",
+                            new SourceReferenceSchema("wikidata", SourceReferenceSchema.Kind.ENTITY, false)),
+                    new ParameterDescriptor(TABLE_ROW_CONTEXT_COLUMN, "Paired context column",
+                            ParameterDescriptor.Kind.TEXT, false, "", List.of(),
+                            "Read repeated display/context columns in pairs, split lettered entries, "
+                                    + "and retain the context on each proposed entry."),
                     new ParameterDescriptor(TABLE_ROW_TARGET_CLASS, "Concrete row class",
                             ParameterDescriptor.Kind.TEXT, true, "", List.of(),
                             "The field target class or one of its subclasses."),
@@ -356,6 +365,10 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
             }
             location.add(new domain.datasource.api.ConfigurationElement(
                     TABLE_COLUMN, "Display column: " + spec.displayColumn()));
+            if (!spec.ownerQid().isEmpty()) location.add(new domain.datasource.api.ConfigurationElement(
+                    TABLE_ROW_OWNER_QID, "Owner QID: " + spec.ownerQid()));
+            if (spec.pairedEntries()) location.add(new domain.datasource.api.ConfigurationElement(
+                    TABLE_ROW_CONTEXT_COLUMN, "Paired context column: " + spec.contextColumn()));
             List<domain.datasource.api.ConfigurationElement> mapping = new ArrayList<>();
             mapping.add(new domain.datasource.api.ConfigurationElement(
                     TABLE_ROW_TARGET_CLASS, "Row class: " + spec.targetClass()));
@@ -376,14 +389,7 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
         }
         @Override public List<ModelConfigurationReference> configurationReferences(
                 SourceBinding binding) {
-            ArticleTableRowInstanceSpec spec = new ArticleTableRowInstanceSpec(
-                    binding.recipe().parameter(TABLE_SECTION),
-                    binding.recipe().parameter(TABLE_NAME),
-                    binding.recipe().parameter(TABLE_COLUMN),
-                    binding.recipe().parameter(TABLE_ROW_TARGET_CLASS),
-                    binding.recipe().parameter(TABLE_ROW_DETAILS_FIELD),
-                    binding.recipe().parameter(TABLE_ROW_SOURCE_FIELD),
-                    binding.recipe().parameter(TABLE_ROW_REFERENCES_FIELD));
+            ArticleTableRowInstanceSpec spec = tableRowInstanceSpec(binding.recipe());
             if (spec.targetClass().isBlank()) return List.of();
             List<ModelConfigurationReference> references = new ArrayList<>();
             references.add(ModelConfigurationReference.classParameterReference(
@@ -408,19 +414,13 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
             return List.copyOf(references);
         }
         @Override public PreparedSourceOperation prepare(SourceBinding binding) {
-            ArticleTableRowInstanceSpec spec = new ArticleTableRowInstanceSpec(
-                    binding.recipe().parameter(TABLE_SECTION),
-                    binding.recipe().parameter(TABLE_NAME),
-                    binding.recipe().parameter(TABLE_COLUMN),
-                    binding.recipe().parameter(TABLE_ROW_TARGET_CLASS),
-                    binding.recipe().parameter(TABLE_ROW_DETAILS_FIELD),
-                    binding.recipe().parameter(TABLE_ROW_SOURCE_FIELD),
-                    binding.recipe().parameter(TABLE_ROW_REFERENCES_FIELD));
+            ArticleTableRowInstanceSpec spec = tableRowInstanceSpec(binding.recipe());
             return new PreparedSourceOperation(FAMILY_ARTICLE_TABLE_ROW_INSTANCES,
                     "Wikipedia article table-row instances",
                     PreparedSourceOperation.Execution.RETAIN,
                     binding.target().className() + "." + binding.target().fieldPath()
-                            + " — review one " + spec.targetClass() + " per row from "
+                            + " — review one " + spec.targetClass()
+                            + (spec.pairedEntries() ? " per entry from " : " per row from ")
                             + spec.description(),
                     java.util.Map.of(
                             "input", "One retained versioned structured Wikipedia article per selected member",
@@ -441,7 +441,14 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
             String targetClass,
             String detailsField,
             String sourceField,
-            String referencesField) {
+            String referencesField,
+            String ownerQid,
+            String contextColumn) {
+        public ArticleTableRowInstanceSpec(String sectionPath, String table, String displayColumn,
+                String targetClass, String detailsField, String sourceField, String referencesField) {
+            this(sectionPath, table, displayColumn, targetClass, detailsField, sourceField,
+                    referencesField, "", "");
+        }
         public ArticleTableRowInstanceSpec {
             sectionPath = clean(sectionPath);
             table = clean(table);
@@ -450,16 +457,24 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
             detailsField = clean(detailsField);
             sourceField = clean(sourceField);
             referencesField = clean(referencesField);
+            ownerQid = clean(ownerQid);
+            contextColumn = clean(contextColumn);
         }
+        public boolean pairedEntries() { return !contextColumn.isEmpty(); }
+        public boolean appliesTo(String qid) { return ownerQid.isEmpty() || ownerQid.equals(qid); }
         public boolean configured() {
             return !sectionPath.isBlank() && !displayColumn.isBlank()
                     && !targetClass.isBlank() && !detailsField.isBlank()
-                    && !sourceField.isBlank();
+                    && !sourceField.isBlank()
+                    && (ownerQid.isEmpty() || wikidata.WikidataIds.isQid(ownerQid))
+                    && (!pairedEntries() || !displayColumn.equalsIgnoreCase(contextColumn));
         }
         public String description() {
             return "section ‘" + sectionPath + "’"
                     + (table.isBlank() ? "" : ", table ‘" + table + "’")
-                    + ", display column ‘" + displayColumn + "’";
+                    + ", display column ‘" + displayColumn + "’"
+                    + (pairedEntries() ? " paired with ‘" + contextColumn + "’" : "")
+                    + (ownerQid.isEmpty() ? "" : ", owner " + ownerQid);
         }
     }
 
@@ -890,14 +905,18 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
     public static ArticleTableRowInstanceSpec articleTableRowInstances(
             SourceBinding binding) {
         if (!articleTableRowInstanceOperation(binding)) return null;
-        SourceRecipe recipe = binding.recipe();
-        ArticleTableRowInstanceSpec spec = new ArticleTableRowInstanceSpec(
+        ArticleTableRowInstanceSpec spec = tableRowInstanceSpec(binding.recipe());
+        return spec.configured() ? spec : null;
+    }
+
+    private static ArticleTableRowInstanceSpec tableRowInstanceSpec(SourceRecipe recipe) {
+        return new ArticleTableRowInstanceSpec(
                 recipe.parameter(TABLE_SECTION), recipe.parameter(TABLE_NAME),
                 recipe.parameter(TABLE_COLUMN), recipe.parameter(TABLE_ROW_TARGET_CLASS),
                 recipe.parameter(TABLE_ROW_DETAILS_FIELD),
                 recipe.parameter(TABLE_ROW_SOURCE_FIELD),
-                recipe.parameter(TABLE_ROW_REFERENCES_FIELD));
-        return spec.configured() ? spec : null;
+                recipe.parameter(TABLE_ROW_REFERENCES_FIELD), recipe.parameter(TABLE_ROW_OWNER_QID),
+                recipe.parameter(TABLE_ROW_CONTEXT_COLUMN));
     }
 
     /** Whether this is the operation, including an incomplete recipe the editor shows. */

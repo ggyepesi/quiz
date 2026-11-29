@@ -184,6 +184,82 @@ class WikipediaTableRowInstanceEvidenceProviderTest {
                 "the first Ra keeps its identity when a second Ra row appears");
     }
 
+    @Test void pairedColumnsKeepTheRightContextAndOnlyWholeEntryLinksCanIdentifyADeity()
+            throws Exception {
+        var parsed = wikipedia.WikipediaArticleClient.parseArticleText("""
+                <h2>Description</h2><h3>Early caverns</h3><table>
+                  <tr><th>Cavern</th><th>Deities</th><th></th><th>Cavern</th><th>Deities</th></tr>
+                  <tr><td>3</td><td>a) <a href='/wiki/Nehebkau'>Nehebkau</a><br>
+                            b) gods led by <a href='/wiki/Osiris'>Osiris</a></td>
+                      <td></td><td>11</td><td><a href='/wiki/Ammit'>Ammit</a></td></tr>
+                  <tr><td>7</td><td>/</td><td></td><td>8</td><td></td></tr>
+                </table>
+                """);
+        var article = new WikipediaArticle(wikipedia.WikipediaArticleClient.sourceDocument(
+                "Cavern deities", "7", parsed.text(), List.of(), parsed.links()),
+                parsed.text(), List.of(), parsed.structuredSections());
+        var scope = new WikipediaDatasourceProvider.ArticleTableRowInstanceSpec(
+                "Description > Early caverns", "", "Deities", "CavernDeityEntry",
+                "rowDetails", "groups", "deities", "Q48803719", "Cavern");
+        var loaded = new java.util.ArrayList<WikidataDynamicObject>();
+        for (var label : List.of("Nehebkau", "Osiris", "Ammit")) {
+            var item = new WikidataDynamicObject("Q" + (100 + loaded.size()), label);
+            item.type("EgyptianDeity");
+            item.enwikiTitle(label);
+            loaded.add(item);
+        }
+        var reader = new WikipediaTableRowInstanceEvidenceProvider(
+                scope, loaded, "EgyptianDeity", domain(),
+                uri -> { throw new AssertionError("No unresolved identity should be looked up: " + uri); });
+        assertTrue(!reader.supports(request(article)), "the recipe must not fetch a different owner");
+        var schema = FieldRef.described("members", FieldKind.COLLECTION, FieldKind.REFERENCE,
+                "List<DeityGroupMember>", true, true, "DeityGroupMember",
+                false, false, false, false, "", false);
+        var request = new EnrichmentRequest(
+                new EnrichmentProposal.Subject("DeityGroup", "Q48803719", "Q48803719", "Cavern deities"),
+                "members", true, List.of(), schema, List.of(), List.of(), null, article, null);
+        var result = reader.discover(request).execute(new QueryContext());
+        assertEquals(List.of("Nehebkau", "gods led by Osiris", "Ammit"),
+                result.instances().stream().map(EnrichmentProposal.InstanceCandidate::displayName).toList());
+        assertEquals(List.of(true, false, true),
+                result.instances().stream().map(EnrichmentProposal.InstanceCandidate::bulkSafe).toList());
+        var clear = result.instances().getFirst();
+        var unclear = result.instances().get(1);
+        var right = result.instances().getLast();
+        assertEquals(List.of("Deities: Nehebkau", "Cavern: 3"), clear.fields().getFirst().value());
+        assertEquals(List.of("Deities: Ammit", "Cavern: 11"), right.fields().getFirst().value());
+        assertEquals("https://en.wikipedia.org/wiki/Special:PermanentLink/7", clear.source().recordUrl());
+        assertEquals("Q100", clear.fields().getLast().references().getFirst().id());
+        assertEquals("Q102", right.fields().getLast().references().getFirst().id());
+        assertEquals(2, unclear.fields().size(), "no deity reference for a linked word in a description");
+        assertTrue(unclear.evidence().getFirst().evidence().getFirst().links().stream()
+                .anyMatch(link -> link.text().equals("Osiris") && !link.identifying()),
+                "the original link remains visible but is not an identity");
+    }
+
+    @Test void eachRightHandEntryKeepsItsDeedRatherThanTheLeftHandDeed() {
+        var parsed = wikipedia.WikipediaArticleClient.parseArticleText("""
+                <h2>Context</h2><table>
+                  <tr><th>Deities</th><th>Deeds</th><th></th><th>Deities</th><th>Deeds</th></tr>
+                  <tr><td>One group</td><td>Gives light</td><td></td>
+                      <td>Those who follow <a href='/wiki/Ra'>Ra</a></td>
+                      <td><a href='/wiki/Food'>Provides food</a></td></tr>
+                </table>
+                """);
+        var article = new WikipediaArticle(wikipedia.WikipediaArticleClient.sourceDocument(
+                "A cave", "7", parsed.text(), List.of(), parsed.links()),
+                parsed.text(), List.of(), parsed.structuredSections());
+        var spec = new WikipediaDatasourceProvider.ArticleTableRowInstanceSpec("Context", "",
+                "Deities", "Entry", "details", "groups", "deities", "", "Deeds");
+        var rows = domain.datasource.wikipedia.WikipediaTableRows.select(article, spec).rows();
+        assertEquals(List.of("One group", "Those who follow Ra"), rows.stream()
+                .map(domain.datasource.wikipedia.WikipediaTableRows.SelectedRow::displayText).toList());
+        assertEquals("Gives light", rows.getFirst().cells().getLast().text());
+        assertEquals("Provides food", rows.getLast().cells().getLast().text());
+        assertTrue(rows.getLast().displayLinks().isEmpty(),
+                "neither a deity mentioned inside the name nor a deed link identifies a member");
+    }
+
     private static List<String> ids(EnrichmentProposal result) {
         return result.instances().stream()
                 .map(EnrichmentProposal.InstanceCandidate::id).toList();

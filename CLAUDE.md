@@ -211,6 +211,10 @@ construct per thing produced:
    by its configured target-class instance, with any resolved links retained in its configured
    reference field. Row-specific facts that must survive independently therefore require the
    row instance rather than a direct compatible-member mapping.
+   A table may explicitly pair repeated display/context columns. The pair and any authored
+   lettered entries project to contextual records, not new entity identities: a linked name must
+   name the whole entry to identify a loaded instance. Keep the paired context even for
+   identified entries; descriptions and ambiguous identities require individual review.
    An unlinked label may nominate a candidate only when it identifies one loaded target;
    when loaded targets share the label, retained source links must resolve the identity.
    A membership field may opt into corroborated membership (`docs/corroborated-membership.md`).

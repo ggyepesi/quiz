@@ -1075,29 +1075,36 @@ public final class ValidationPanel extends JPanel {
         static final TableRowEvidenceSummary EMPTY = new TableRowEvidenceSummary(0, 0, 0);
 
         String description(WikipediaDatasourceProvider.ArticleTableRowInstanceSpec spec) {
+            String entry = spec.pairedEntries() ? "entry" : "data row";
             if (retainedArticles == 0) {
-                return "Reads every data row in <b>" + spec.description()
+                return "Reads every " + entry + " in <b>" + spec.description()
                         + "</b>. The field currently has <b>" + currentMembers + " member"
                         + (currentMembers == 1 ? "" : "s") + "</b>. The structured article "
                         + "is not retained yet and will be fetched by the run.";
             }
             return "The retained article contains <b>" + rows
-                    + " configured table row" + (rows == 1 ? "" : "s") + "</b>; the field "
+                    + " configured " + (rows == 1 ? entry : spec.pairedEntries() ? "entries" : "data rows")
+                    + "</b>; the field "
                     + "currently has <b>" + currentMembers + " member"
                     + (currentMembers == 1 ? "" : "s") + "</b>.";
         }
 
         String actionDescription(WikipediaDatasourceProvider.ArticleTableRowInstanceSpec spec) {
             if (retainedArticles == 0) {
-                return "Read every data row in " + spec.description()
+                return (spec.pairedEntries() ? "Read both columns for every entry in "
+                        : "Read every data row in ") + spec.description()
                         + "; keep the " + currentMembers + " current member"
                         + (currentMembers == 1 ? "" : "s")
-                        + " and propose each unrepresented row for review.";
+                        + (spec.pairedEntries() ? " and propose each new entry for review."
+                                : " and propose each unrepresented row for review.");
             }
-            return "Read " + rows + " configured table row" + (rows == 1 ? "" : "s")
+            return "Read " + rows + (spec.pairedEntries()
+                    ? rows == 1 ? " configured entry" : " configured entries"
+                    : " configured table row" + (rows == 1 ? "" : "s"))
                     + "; keep the " + currentMembers + " current member"
                     + (currentMembers == 1 ? "" : "s")
-                    + " and propose every unrepresented row for review.";
+                    + (spec.pairedEntries() ? " and propose every new entry for review."
+                            : " and propose every unrepresented row for review.");
         }
     }
 
@@ -1110,6 +1117,7 @@ public final class ValidationPanel extends JPanel {
         int members = 0;
         int articles = 0;
         for (Viewable owner : owners == null ? List.<Viewable>of() : owners) {
+            if (!spec.appliesTo(owner.getIdentifier())) continue;
             Object current = objectview.field.FieldAccess.getPath(owner, field);
             if (current instanceof Collection<?> values) members += values.size();
             else if (current != null) members++;
@@ -1118,8 +1126,7 @@ public final class ValidationPanel extends JPanel {
                     ? wikidata.wikipediaArticle() : null;
             if (article == null) continue;
             articles++;
-            rows += WikipediaTableRows.select(article, spec.sectionPath(), spec.table(),
-                    spec.displayColumn()).rows().size();
+            rows += WikipediaTableRows.select(article, spec).rows().size();
         }
         return new TableRowEvidenceSummary(rows, members, articles);
     }
@@ -2139,7 +2146,9 @@ public final class ValidationPanel extends JPanel {
         if (jobs.isEmpty()) {
             JOptionPane.showMessageDialog(this, !enrichFirst.isEmpty() ? enrichFirst
                     : articleTableRowInstances
-                            ? "No selected group has a Wikidata identity."
+                            ? tableRowSpec.ownerQid().isEmpty()
+                                    ? "No selected group has a Wikidata identity."
+                                    : "Select the configured group (" + tableRowSpec.ownerQid() + ") for this recipe."
                     : tableColumnLinks
                             ? "No member in this scope has a Wikidata identity, or there are "
                                     + "no loaded instances of the field's target class."
@@ -2150,7 +2159,12 @@ public final class ValidationPanel extends JPanel {
                                     + "retained article evidence, or a Wikidata identity.");
             return;
         }
-        String mentionExplanation = articleTableRowInstances
+        String mentionExplanation = articleTableRowInstances && tableRowSpec.pairedEntries()
+                ? "Reads both halves of <b>" + tableRowSpec.description()
+                        + "</b> and keeps the paired context on each entry. Only a link naming "
+                        + "the whole entry can identify a loaded instance. All other entries need "
+                        + "individual review and never create a new entity identity.<br>"
+                : articleTableRowInstances
                 ? "Each selected group's retained structured article is read once. Every "
                         + "data row in <b>" + tableRowSpec.description()
                         + "</b> that is not already represented by a current linked member "

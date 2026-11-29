@@ -6,10 +6,15 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /** Literal projection of data rows from one configured retained Wikipedia table. */
 public final class WikipediaTableRows {
     private WikipediaTableRows() { }
+
+    private static final Pattern LETTERED_ENTRY = Pattern.compile("(?<!\\S)([a-z])\\)\\s+");
+    private static final Pattern EMPTY_ENTRY = Pattern.compile("[/—–-]+");
 
     public record SelectedCell(
             String column,
@@ -56,13 +61,23 @@ public final class WikipediaTableRows {
             String sectionPath,
             String tableName,
             String displayColumn) {
+        return select(article, sectionPath, tableName, displayColumn, "");
+    }
+
+    public static Selection select(WikipediaArticle article,
+            WikipediaDatasourceProvider.ArticleTableRowInstanceSpec spec) {
+        return select(article, spec.sectionPath(), spec.table(), spec.displayColumn(), spec.contextColumn());
+    }
+
+    private static Selection select(WikipediaArticle article, String sectionPath,
+            String tableName, String displayColumn, String contextColumn) {
         if (article == null || clean(sectionPath).isBlank()
                 || clean(displayColumn).isBlank()) {
             return new Selection(List.of(), 0, 0);
         }
         Mutable result = new Mutable();
         for (WikipediaArticle.Section section : article.sections()) {
-            select(section, "", sectionPath, tableName, displayColumn, result);
+            select(section, "", sectionPath, tableName, displayColumn, contextColumn, result);
         }
         return new Selection(result.rows, result.sections, result.tables);
     }
@@ -73,6 +88,7 @@ public final class WikipediaTableRows {
             String configuredSection,
             String configuredTable,
             String displayColumn,
+            String contextColumn,
             Mutable result) {
         String path = parentPath.isBlank()
                 ? section.heading() : parentPath + " > " + section.heading();
@@ -84,21 +100,28 @@ public final class WikipediaTableRows {
                 List<Row> grid = grid(table);
                 Header header = header(grid, displayColumn);
                 if (header == null) continue;
+                if (!contextColumn.isBlank()) {
+                    List<Column> names = columns(header, displayColumn);
+                    List<Column> contexts = columns(header, contextColumn);
+                    // The source repeats the two headers in the same order. A different
+                    // number of columns is not a reliable pairing.
+                    if (names.size() != contexts.size()) continue;
+                    result.tables++;
+                    for (int index = header.rowIndex() + 1; index < grid.size(); index++) {
+                        var row = grid.get(index);
+                        for (int pair = 0; pair < names.size(); pair++) {
+                            addEntries(result, path, table, row, names.get(pair), contexts.get(pair));
+                        }
+                    }
+                    continue;
+                }
                 result.tables++;
                 for (int index = header.rowIndex() + 1; index < grid.size(); index++) {
                     Row row = grid.get(index);
                     List<SelectedCell> selectedCells = new ArrayList<>();
                     for (Column column : header.columns()) {
-                        List<WikipediaArticle.TableCell> cells = cellsAt(
-                                row.cells(), column.startColumn(), column.endColumn()).stream()
-                                .filter(cell -> !cell.header()).toList();
-                        if (cells.isEmpty()) continue;
-                        String text = cells.stream().map(WikipediaArticle.TableCell::value)
-                                .filter(value -> !clean(value).isBlank())
-                                .collect(java.util.stream.Collectors.joining(" ")).trim();
-                        List<WikipediaArticle.ArticleLink> links = cells.stream()
-                                .flatMap(cell -> cell.links().stream()).distinct().toList();
-                        selectedCells.add(new SelectedCell(column.label(), text, links));
+                        var cell = selectedCell(dataCells(row, column), column.label());
+                        if (cell != null) selectedCells.add(cell);
                     }
                     SelectedCell display = selectedCells.stream()
                             .filter(cell -> same(cell.column(), displayColumn))
@@ -111,8 +134,64 @@ public final class WikipediaTableRows {
             }
         }
         for (WikipediaArticle.Section child : section.sections()) {
-            select(child, path, configuredSection, configuredTable, displayColumn, result);
+            select(child, path, configuredSection, configuredTable, displayColumn, contextColumn, result);
         }
+    }
+
+    private static List<Column> columns(Header header, String label) {
+        return header.columns().stream().filter(column -> same(column.label(), label)).toList();
+    }
+
+    private static List<WikipediaArticle.TableCell> dataCells(Row row, Column column) {
+        return cellsAt(row.cells(), column.startColumn(), column.endColumn()).stream()
+                .filter(cell -> !cell.header()).toList();
+    }
+
+    private static SelectedCell selectedCell(List<WikipediaArticle.TableCell> cells, String label) {
+        if (cells.isEmpty()) return null;
+        return new SelectedCell(label, cells.stream().map(WikipediaArticle.TableCell::value)
+                .filter(value -> !clean(value).isBlank()).collect(Collectors.joining(" ")),
+                cells.stream().flatMap(cell -> cell.links().stream()).distinct().toList());
+    }
+
+    private static void addEntries(Mutable result, String path, WikipediaArticle.ArticleTable table,
+            Row row, Column name, Column context) {
+        var labels = dataCells(row, name);
+        var details = dataCells(row, context);
+        // A merged cell spanning the label and context is not an authored pair.
+        if (labels.size() != 1 || details.size() != 1 || labels.getFirst() == details.getFirst()) return;
+        var label = labels.getFirst();
+        var detail = selectedCell(details, context.label());
+        for (var range : entryRanges(label.value())) {
+            String text = label.value().substring(range.start(), range.end()).strip();
+            if (text.isEmpty() || EMPTY_ENTRY.matcher(text).matches()) continue;
+            int start = label.start() + range.start();
+            int end = label.start() + range.end();
+            var links = label.links().stream()
+                    .filter(link -> link.start() >= start && link.end() <= end).toList();
+            // A link within a description is evidence to show, not an identity to resolve.
+            var identifying = links.stream().filter(link -> same(text, link.text())).toList();
+            result.rows.add(new SelectedRow(path, tableName(table), name.label(), text,
+                    identifying, List.of(new SelectedCell(name.label(), text, links), detail), start, end));
+        }
+    }
+
+    private record Range(int start, int end) { }
+
+    private static List<Range> entryRanges(String text) {
+        var matcher = LETTERED_ENTRY.matcher(text);
+        var whole = List.of(new Range(0, text.length()));
+        if (!matcher.find() || matcher.start() != 0 || !"a".equals(matcher.group(1))) return whole;
+        var ranges = new ArrayList<Range>();
+        int start = matcher.end();
+        char expected = 'b';
+        while (matcher.find()) {
+            if (matcher.group(1).charAt(0) != expected++) return whole;
+            ranges.add(new Range(start, matcher.start()));
+            start = matcher.end();
+        }
+        ranges.add(new Range(start, text.length()));
+        return List.copyOf(ranges);
     }
 
     private static Header header(List<Row> rows, String displayColumn) {

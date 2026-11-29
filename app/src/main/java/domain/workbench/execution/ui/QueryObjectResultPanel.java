@@ -1,5 +1,6 @@
 package domain.workbench.execution.ui;
 
+import domain.workbench.ui.InstanceMultiView;
 import domain.transform.app.ConfiguredGroups;
 import wikidata.ui.WikidataLinks;
 
@@ -363,7 +364,7 @@ public class QueryObjectResultPanel
                                  Map<String, GroupedSection> peerSections) {
         Set<String> shownClasses = visibleClassesFor(byType.keySet());
         showInDisplayedObjects(byType, shownClasses);
-        MultiView multi = new MultiView();
+        MultiView multi = new InstanceMultiView();
         if (schemaDomain != null) multi.context().setSchemas(schemaDomain::fieldSchema);
         Map<Viewable, java.util.function.Function<Viewable, JComponent>> peerDecorations =
                 new IdentityHashMap<>();

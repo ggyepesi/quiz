@@ -46,6 +46,8 @@ public final class DetachablePanel extends JPanel {
     private final JComponent content;
     private final Supplier<String> title;
     private final Consumer<JDialog> opener;
+    private final JComponent windowControls;
+    private final Consumer<Boolean> dockingListener;
     private final JPanel docked = new JPanel(new BorderLayout());
     private final JPanel placeholder = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 6));
     private final JButton toWindow = new JButton("⇱ " + TO_WINDOW);
@@ -57,12 +59,26 @@ public final class DetachablePanel extends JPanel {
         this(content, title, SwingWindowActivation::showAndFocus);
     }
 
+    public DetachablePanel(JComponent content, Supplier<String> title, JComponent dockControls,
+                           JComponent windowControls, Consumer<Boolean> dockingListener) {
+        this(content, title, SwingWindowActivation::showAndFocus, dockControls, windowControls,
+                dockingListener);
+    }
+
     /** {@code opener} shows the window; tests supply one that does not. */
     DetachablePanel(JComponent content, Supplier<String> title, Consumer<JDialog> opener) {
+        this(content, title, opener, null, null, ignored -> { });
+    }
+
+    private DetachablePanel(JComponent content, Supplier<String> title, Consumer<JDialog> opener,
+                            JComponent dockControls, JComponent windowControls,
+                            Consumer<Boolean> dockingListener) {
         super(new BorderLayout());
         this.content = Objects.requireNonNull(content, "content");
         this.title = title == null ? () -> "" : title;
         this.opener = Objects.requireNonNull(opener, "opener");
+        this.windowControls = windowControls;
+        this.dockingListener = Objects.requireNonNull(dockingListener, "dockingListener");
         setName("detachable");
 
         toWindow.setName("detachable.toWindow");
@@ -71,6 +87,7 @@ public final class DetachablePanel extends JPanel {
         toWindow.addActionListener(event -> toWindow());
         JPanel bar = new JPanel(new FlowLayout(FlowLayout.RIGHT, 2, 0));
         bar.add(toWindow);
+        if (dockControls != null) bar.add(dockControls);
         docked.add(bar, BorderLayout.NORTH);
         docked.add(content, BorderLayout.CENTER);
 
@@ -78,7 +95,7 @@ public final class DetachablePanel extends JPanel {
         back.setName("detachable.placeholder.back");
         back.addActionListener(event -> backToPanel());
         JButton raise = new JButton("Show window");
-        raise.addActionListener(event -> { if (window != null) opener.accept(window); });
+        raise.addActionListener(event -> revealWindow());
         placeholder.setName("detachable.placeholder");
         placeholder.add(new JLabel("Shown in a separate window."));
         placeholder.add(raise);
@@ -89,6 +106,13 @@ public final class DetachablePanel extends JPanel {
 
     public boolean isDetached() { return window != null; }
 
+    /** Raises an already detached window without changing the docking state. */
+    public boolean revealWindow() {
+        if (window == null) return false;
+        if (!window.isActive()) opener.accept(window);
+        return true;
+    }
+
     /** The window's title follows what the content currently shows. */
     public void titleChanged() {
         if (window != null) window.setTitle(windowTitle());
@@ -96,10 +120,7 @@ public final class DetachablePanel extends JPanel {
 
     /** Moves the content into its window, creating the window on first use. */
     public void toWindow() {
-        if (window != null) {
-            opener.accept(window);
-            return;
-        }
+        if (revealWindow()) return;
         Window owner = SwingUtilities.getWindowAncestor(this);
         JDialog dialog = Dialogs.workbenchToolWindow(owner, windowTitle());
         JButton back = new JButton(BACK_TO_PANEL);
@@ -109,7 +130,10 @@ public final class DetachablePanel extends JPanel {
         bar.add(back);
         JPanel pane = new JPanel(new BorderLayout());
         pane.setBorder(BorderFactory.createEmptyBorder(4, 4, 4, 4));
-        pane.add(bar, BorderLayout.NORTH);
+        JPanel header = new JPanel(new BorderLayout());
+        header.add(bar, BorderLayout.NORTH);
+        if (windowControls != null) header.add(windowControls, BorderLayout.CENTER);
+        pane.add(header, BorderLayout.NORTH);
         dockedScroll = scrollPositions();
         docked.remove(content);
         pane.add(content, BorderLayout.CENTER);
@@ -117,6 +141,9 @@ public final class DetachablePanel extends JPanel {
         // Closing the window is the same as Back to panel: nothing is ever lost with it.
         dialog.addWindowListener(new WindowAdapter() {
             @Override public void windowClosing(WindowEvent event) { backToPanel(); }
+            @Override public void windowClosed(WindowEvent event) {
+                if (window == dialog) backToPanel();
+            }
         });
         if (lastBounds != null) {
             dialog.setBounds(lastBounds);
@@ -127,6 +154,7 @@ public final class DetachablePanel extends JPanel {
         }
         window = dialog;
         swap(placeholder);
+        dockingListener.accept(true);
         opener.accept(dialog);
         restoreScroll(dialog, dockedScroll);
     }
@@ -142,10 +170,21 @@ public final class DetachablePanel extends JPanel {
                 .toList();
         dockedScroll = List.of();
         closing.getContentPane().remove(content);
+        if (windowControls != null) windowControls.getParent().remove(windowControls);
         docked.add(content, BorderLayout.CENTER);
         swap(docked);
+        dockingListener.accept(false);
         closing.dispose();
         restoreScroll(SwingUtilities.getWindowAncestor(this), returning);
+    }
+
+    @Override public void removeNotify() {
+        super.removeNotify();
+        // Changing tabs or repacking sections can reparent this panel in the same
+        // event. Only an actual removal should close its floating window.
+        if (window != null) SwingUtilities.invokeLater(() -> {
+            if (!isDisplayable()) backToPanel();
+        });
     }
 
     private List<ScrollPosition> scrollPositions() {

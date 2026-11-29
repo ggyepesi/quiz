@@ -36,6 +36,11 @@
     "kind" : "GRAPH",
     "artifact" : "enneadmemberadmission.graph.snapshot.json"
   }, {
+    "declarationId" : "decl:e19323a6-bdce-4f04-89da-4594918a0724",
+    "name" : "CavernDeityEntry",
+    "kind" : "CLASS",
+    "artifact" : "egyptiangods.snapshot.json"
+  }, {
     "declarationId" : "decl:79754573-8193-4e1b-be22-a6c287b8d1eb",
     "name" : "Ogdoad only",
     "kind" : "POPULATION",
@@ -51,5 +56,5 @@
     "kind" : "POPULATION",
     "artifact" : "egyptiangods.model.json"
   } ],
-  "snapshotSignature" : "model-v2:47b6861299222acaa61a828c658dcc89219f5cc8af98cbdbfd417151fd694c98"
+  "snapshotSignature" : "model-v2:60160c438ea1024e2c16a2d98c1084875101a22cc1a9dd7331a3180ec1a3d9cb"
 }

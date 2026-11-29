@@ -77,10 +77,11 @@ public class FieldSourcePanel extends JPanel {
     private final JCheckBox applyInfoboxLinksDuringBuild = new JCheckBox(
             "Add exact links during Build; review conflicts");
     private final JTextField authoritativeInfoboxOwner = new JTextField(12);
-    private final JTextField sentenceOwnerQidField = new JTextField(12);
+    private final JTextField evidenceOwnerQidField = new JTextField(12);
     private final JTextField sentencePrefixField = new JTextField(30);
     private final JTextField tableEvidenceSectionField = new JTextField(28);
     private final JTextField tableEvidenceNameField = new JTextField(24);
+    private final JTextField tableContextColumnField = new JTextField(24);
     private final JTextField tableEvidenceColumnField = new JTextField(24);
     private final JComboBox<String> passageTextFieldBox = new JComboBox<>();
     private final JComboBox<String> passageSourceFieldBox = new JComboBox<>();
@@ -132,11 +133,12 @@ public class FieldSourcePanel extends JPanel {
     private FormRow infoboxEvidenceKeyRow;
     private FormRow infoboxBuildRow;
     private FormRow authoritativeInfoboxOwnerRow;
-    private FormRow sentenceOwnerQidRow;
+    private FormRow evidenceOwnerQidRow;
     private FormRow sentencePrefixRow;
     private FormRow tableEvidenceSectionRow;
     private FormRow tableEvidenceNameRow;
     private FormRow tableEvidenceColumnRow;
+    private FormRow tableContextColumnRow;
     private FormRow tableRowTargetClassRow;
     private FormRow tableRowDetailsFieldRow;
     private FormRow tableRowSourceFieldRow;
@@ -1221,7 +1223,9 @@ public class FieldSourcePanel extends JPanel {
                         .articleTableRowInstances(binding);
         var sentence = WikipediaDatasourceProvider.articleSentenceLinks(binding);
         CandidateEvidenceChoice choice = candidateEvidenceChoice(binding);
-        sentenceOwnerQidField.setText(sentence == null ? "" : sentence.ownerQid());
+        evidenceOwnerQidField.setText(sentence != null ? sentence.ownerQid()
+                : tableRowSpec == null ? "" : tableRowSpec.ownerQid());
+        tableContextColumnField.setText(tableRowSpec == null ? "" : tableRowSpec.contextColumn());
         sentencePrefixField.setText(sentence == null ? "" : sentence.prefix());
         infoboxEvidenceKeyField.setText(choice == CandidateEvidenceChoice.INFOBOX_ROW_LINKS
                 && binding != null ? binding.recipe().parameter("property") : "");
@@ -1502,7 +1506,8 @@ public class FieldSourcePanel extends JPanel {
                 || selected == CandidateEvidenceChoice.TABLE_ROW_INSTANCES;
         boolean tableRows = selected == CandidateEvidenceChoice.TABLE_ROW_INSTANCES;
         boolean sentence = selected == CandidateEvidenceChoice.ARTICLE_SENTENCE_LINKS;
-        applicable(sentenceOwnerQidRow, sentence);
+        applicable(evidenceOwnerQidRow, sentence || tableRows);
+        applicable(tableContextColumnRow, tableRows);
         applicable(sentencePrefixRow, sentence);
         applicable(tableEvidenceSectionRow, table || sentence);
         applicable(tableEvidenceNameRow, table);
@@ -1587,7 +1592,7 @@ public class FieldSourcePanel extends JPanel {
                 : selected == CandidateEvidenceChoice.INFOBOX_ROW_LINKS
                 ? infoboxLinkParameters()
                 : selected == CandidateEvidenceChoice.ARTICLE_SENTENCE_LINKS
-                ? Map.of(WikipediaDatasourceProvider.SENTENCE_OWNER_QID, sentenceOwnerQidField.getText().trim(),
+                ? Map.of(WikipediaDatasourceProvider.SENTENCE_OWNER_QID, evidenceOwnerQidField.getText().trim(),
                         WikipediaDatasourceProvider.TABLE_SECTION, tableEvidenceSectionField.getText().trim(),
                         WikipediaDatasourceProvider.SENTENCE_PREFIX, sentencePrefixField.getText().trim())
                 : selected == CandidateEvidenceChoice.TABLE_COLUMN_LINKS
@@ -1599,21 +1604,7 @@ public class FieldSourcePanel extends JPanel {
                         domain.datasource.wikipedia.WikipediaDatasourceProvider.TABLE_COLUMN,
                         tableEvidenceColumnField.getText().trim())
                 : selected == CandidateEvidenceChoice.TABLE_ROW_INSTANCES
-                ? java.util.Map.of(
-                        domain.datasource.wikipedia.WikipediaDatasourceProvider.TABLE_SECTION,
-                        tableEvidenceSectionField.getText().trim(),
-                        domain.datasource.wikipedia.WikipediaDatasourceProvider.TABLE_NAME,
-                        tableEvidenceNameField.getText().trim(),
-                        domain.datasource.wikipedia.WikipediaDatasourceProvider.TABLE_COLUMN,
-                        tableEvidenceColumnField.getText().trim(),
-                        domain.datasource.wikipedia.WikipediaDatasourceProvider.TABLE_ROW_TARGET_CLASS,
-                        selectedText(tableRowTargetClassBox),
-                        domain.datasource.wikipedia.WikipediaDatasourceProvider.TABLE_ROW_DETAILS_FIELD,
-                        selectedText(tableRowDetailsFieldBox),
-                        domain.datasource.wikipedia.WikipediaDatasourceProvider.TABLE_ROW_SOURCE_FIELD,
-                        selectedText(tableRowSourceFieldBox),
-                        domain.datasource.wikipedia.WikipediaDatasourceProvider.TABLE_ROW_REFERENCES_FIELD,
-                        selectedText(tableRowReferencesFieldBox))
+                ? tableRowParameters()
                 : java.util.Map.of();
         if (operation.isBlank() || target == null) return null;
         return new domain.datasource.api.SourceBinding(target,
@@ -1621,6 +1612,24 @@ public class FieldSourcePanel extends JPanel {
                         domain.datasource.wikipedia.WikipediaDatasourceProvider.ID,
                         operation,
                         parameters));
+    }
+
+    private Map<String, String> tableRowParameters() {
+        var values = new java.util.LinkedHashMap<String, String>();
+        values.put(WikipediaDatasourceProvider.TABLE_SECTION, tableEvidenceSectionField.getText().trim());
+        values.put(WikipediaDatasourceProvider.TABLE_NAME, tableEvidenceNameField.getText().trim());
+        values.put(WikipediaDatasourceProvider.TABLE_COLUMN, tableEvidenceColumnField.getText().trim());
+        values.put(WikipediaDatasourceProvider.TABLE_ROW_TARGET_CLASS, selectedText(tableRowTargetClassBox));
+        values.put(WikipediaDatasourceProvider.TABLE_ROW_DETAILS_FIELD, selectedText(tableRowDetailsFieldBox));
+        values.put(WikipediaDatasourceProvider.TABLE_ROW_SOURCE_FIELD, selectedText(tableRowSourceFieldBox));
+        values.put(WikipediaDatasourceProvider.TABLE_ROW_REFERENCES_FIELD, selectedText(tableRowReferencesFieldBox));
+        if (!evidenceOwnerQidField.getText().isBlank()) {
+            values.put(WikipediaDatasourceProvider.TABLE_ROW_OWNER_QID, evidenceOwnerQidField.getText().trim());
+        }
+        if (!tableContextColumnField.getText().isBlank()) {
+            values.put(WikipediaDatasourceProvider.TABLE_ROW_CONTEXT_COLUMN, tableContextColumnField.getText().trim());
+        }
+        return values;
     }
 
     private java.util.Map<String, String> infoboxLinkParameters() {
@@ -1948,7 +1957,7 @@ public class FieldSourcePanel extends JPanel {
                 + "with this row's links during Build. Other owners still keep existing links.");
         authoritativeInfoboxOwnerRow = FormRow.add(form, c, y++,
                 "Replace from row for owner QID:", authoritativeInfoboxOwner);
-        sentenceOwnerQidRow = FormRow.add(form, c, y++, "Owner QID:", sentenceOwnerQidField);
+        evidenceOwnerQidRow = FormRow.add(form, c, y++, "Owner QID:", evidenceOwnerQidField);
         sentencePrefixRow = FormRow.add(form, c, y++, "Sentence starts with:", sentencePrefixField);
         tableEvidenceSectionField.setToolTipText(
                 "Exact heading path shown by Wikipedia Discovery, separated by >.");
@@ -1962,6 +1971,9 @@ public class FieldSourcePanel extends JPanel {
                 "Table caption/name:", tableEvidenceNameField);
         tableEvidenceColumnRow = FormRow.add(form, c, y++,
                 "Table column:", tableEvidenceColumnField);
+        tableContextColumnField.setToolTipText("Pair repeated display columns with this column. "
+                + "Keep the paired context and offer entries for review.");
+        tableContextColumnRow = FormRow.add(form, c, y++, "Paired context column:", tableContextColumnField);
         tableRowTargetClassRow = FormRow.add(form, c, y++,
                 "Row instance class:", tableRowTargetClassBox);
         tableRowDetailsFieldRow = FormRow.add(form, c, y++,

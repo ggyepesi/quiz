@@ -82,6 +82,23 @@ class EgyptianGodsSavedModelTest {
                 "Q2984900", "The triad", "The group consisted of")), spec);
     }
 
+    @Test void cavernEntriesUseBothSourceTablesAndAreScopedToTheCavernGroup() throws Exception {
+        var model = new GeneratedProjectModelStore().load(
+                new File("../data/wikidata/egyptiangods/egyptiangods.model.json"));
+        var members = model.findClass("DeityGroup").fields().stream()
+                .filter(field -> "members".equals(field.name())).findFirst().orElseThrow();
+        var specs = FieldSourceBindings.bindings(members, SourceBindingSlot.CANDIDATE_EVIDENCE)
+                .stream().map(WikipediaDatasourceProvider::articleTableRowInstances)
+                .filter(java.util.Objects::nonNull)
+                .filter(WikipediaDatasourceProvider.ArticleTableRowInstanceSpec::pairedEntries)
+                .toList();
+        assertEquals(List.of("Cavern", "Beneficent deeds"), specs.stream()
+                .map(WikipediaDatasourceProvider.ArticleTableRowInstanceSpec::contextColumn).toList());
+        assertTrue(specs.stream().allMatch(spec -> spec.ownerQid().equals("Q48803719")
+                && spec.displayColumn().equals("Deities") && spec.targetClass().equals("CavernDeityEntry")));
+        assertEquals("DeityGroupMember", model.findClass("CavernDeityEntry").baseClassName());
+    }
+
     @Test void savedAssessorsReuseLoadedDeitiesInsteadOfCreatingDuplicateRows()
             throws Exception {
         GeneratedProjectModel model = new GeneratedProjectModelStore().load(
@@ -228,7 +245,7 @@ class EgyptianGodsSavedModelTest {
                 .findFirst().orElseThrow();
         var evidenceRecipes = FieldSourceBindings.bindings(
                 members, SourceBindingSlot.CANDIDATE_EVIDENCE);
-        assertEquals(3, evidenceRecipes.size());
+        assertEquals(5, evidenceRecipes.size());
         var tableEvidence = evidenceRecipes.stream()
                 .filter(domain.datasource.wikipedia.WikipediaDatasourceProvider
                         ::articleTableRowInstanceOperation)

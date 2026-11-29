@@ -8,6 +8,7 @@ import domain.datasource.evidence.ExtractedClaim;
 import domain.datasource.evidence.WikipediaArticle;
 import domain.datasource.wikipedia.WikipediaDatasourceProvider;
 import domain.datasource.wikipedia.WikipediaTableRows;
+import domain.provenance.WikipediaCorrespondence;
 import domain.transform.DynamicViewable;
 import objectview.Viewable;
 import objectview.field.FieldKind;
@@ -74,7 +75,8 @@ public final class WikipediaTableRowInstanceEvidenceProvider
                 && request.targetSchema() != null
                 && request.targetSchema().collection()
                 && request.targetSchema().valueKind() == FieldKind.REFERENCE
-                && spec.configured();
+                && spec.configured()
+                && spec.appliesTo(request.subject().id());
     }
 
     @Override public Query<EnrichmentProposal> discover(EnrichmentRequest request) {
@@ -89,14 +91,17 @@ public final class WikipediaTableRowInstanceEvidenceProvider
             private int attachedReferences;
             private int reusedMembers;
             private int proposedRowInstances;
+            private int reviewedEntries;
 
             @Override public String purpose() {
-                return "Build typed instances from one Wikipedia table";
+                return "Find reviewable entries in one Wikipedia table";
             }
 
             @Override public String skeleton() {
-                return "Read " + spec.description() + "; reuse a compatible loaded member "
-                        + "or propose one " + spec.targetClass() + " per data row";
+                return "Read " + spec.description() + (spec.pairedEntries()
+                        ? "; propose each entry with its paired context for review"
+                        : "; reuse a compatible loaded member or propose one " + spec.targetClass()
+                                + " per data row");
             }
 
             @Override public String queryType() { return "Retained Wikipedia evidence"; }
@@ -114,8 +119,7 @@ public final class WikipediaTableRowInstanceEvidenceProvider
 
             @Override public EnrichmentProposal execute(QueryContext context) throws Exception {
                 WikipediaArticle article = article(request, context);
-                selection = WikipediaTableRows.select(article, spec.sectionPath(),
-                        spec.table(), spec.displayColumn());
+                selection = WikipediaTableRows.select(article, spec);
                 List<WikipediaLinkedReferenceResolver.Link> links = selection.rows().stream()
                         .flatMap(row -> WikipediaLinkedReferenceResolver
                                 .fragmentLinks(row.displayLinks()).stream())
@@ -127,6 +131,7 @@ public final class WikipediaTableRowInstanceEvidenceProvider
                 attachedReferences = 0;
                 reusedMembers = 0;
                 proposedRowInstances = 0;
+                reviewedEntries = 0;
 
                 Set<String> current = FieldValueCompatibility.compatibleReferenceIds(
                         domain, request.targetSchema(), request.currentValue());
@@ -136,7 +141,9 @@ public final class WikipediaTableRowInstanceEvidenceProvider
                 for (WikipediaTableRows.SelectedRow row : selection.rows()) {
                     int occurrence = occurrences.merge(rowKey(row), 1, Integer::sum);
                     String instanceId = rowInstanceId(request, row, occurrence);
-                    Viewable existingMember = existingMember(
+                    // A contextual entry must remain a row record even when it
+                    // names a loaded deity; otherwise the cave number/deed disappears.
+                    Viewable existingMember = spec.pairedEntries() ? null : existingMember(
                             row, resolution.matches(), request.targetSchema());
                     String memberId = existingMember == null
                             ? instanceId : existingMember.getIdentifier();
@@ -160,13 +167,18 @@ public final class WikipediaTableRowInstanceEvidenceProvider
                     } else {
                         List<EnrichmentProposal.TypedReference> linked = linkedReferences(
                                 row, resolution.matches());
+                        boolean bulkSafe = !spec.pairedEntries() || linked.size() == 1;
+                        if (spec.pairedEntries() && !bulkSafe) reviewedEntries++;
                         ExtractedClaim contentClaim = new ExtractedClaim(subjectRef(request),
                                 semanticProperty(request.targetField()), rowEvidence(row), null,
                                 List.of(fragment), "configured Wikipedia table data row",
                                 RECIPE_VERSION, "", 0.95,
-                                List.of("The configured source structure defines one row "
-                                        + "instance; review decides whether it belongs in "
-                                        + "this field."));
+                                List.of(spec.pairedEntries()
+                                        ? bulkSafe ? "The entire entry links to one loaded compatible entity."
+                                                : "No unique loaded entity is identified by the whole entry. "
+                                                    + "Review it as a source entry, not a new entity identity."
+                                        : "The configured source structure defines one row instance; "
+                                            + "review decides whether it belongs in this field."));
                         List<EnrichmentProposal.InstanceField> instanceFields =
                                 new ArrayList<>();
                         instanceFields.add(EnrichmentProposal.InstanceField.literal(
@@ -187,7 +199,7 @@ public final class WikipediaTableRowInstanceEvidenceProvider
                         instances.add(new EnrichmentProposal.InstanceCandidate(
                                 "table-row-instance:" + instanceId, spec.targetClass(),
                                 instanceId, label, instanceFields, source,
-                                List.of(contentClaim), true));
+                                List.of(contentClaim), bulkSafe));
                         proposedRowInstances++;
                         proposed = DynamicViewable.reference(instanceId, label, spec.targetClass());
                         proposedEntity = new EntityRef("wikipedia-table-row", instanceId);
@@ -217,7 +229,7 @@ public final class WikipediaTableRowInstanceEvidenceProvider
                 if (selection == null) return "No table rows read";
                 return selection.matchingSections() + " matching section(s), "
                         + selection.matchingTables() + " matching table(s), "
-                        + selection.rows().size() + " data row(s); "
+                        + selection.rows().size() + (spec.pairedEntries() ? " entries; " : " data row(s); ")
                         + resolvedLinks + " display-cell link(s) resolved, "
                         + unresolvedLinks + " unresolved; " + rowCount(result)
                         + " member(s) proposed"
@@ -226,7 +238,9 @@ public final class WikipediaTableRowInstanceEvidenceProvider
                         + (proposedRowInstances == 0 ? "" : "; " + proposedRowInstances
                                 + " row instance(s) created")
                         + (attachedReferences == 0 ? "" : "; " + attachedReferences
-                                + " loaded reference(s) attached to those rows");
+                                + " loaded reference(s) attached to those rows")
+                        + (reviewedEntries == 0 ? "" : "; " + reviewedEntries
+                                + " require individual review");
             }
         };
     }
@@ -268,7 +282,8 @@ public final class WikipediaTableRowInstanceEvidenceProvider
         for (WikipediaLinkedReferenceResolver.Link link :
                 WikipediaLinkedReferenceResolver.fragmentLinks(row.displayLinks())) {
             Viewable value = matches.get(link);
-            if (value == null || value.getIdentifier() == null) continue;
+            if (value == null || value.getIdentifier() == null
+                    || !domain.isInstanceOf(value, linkedReferenceType)) continue;
             result.putIfAbsent(value.getIdentifier(), new EnrichmentProposal.TypedReference(
                     linkedReferenceType, value.getIdentifier()));
         }
@@ -288,15 +303,18 @@ public final class WikipediaTableRowInstanceEvidenceProvider
         return page == null ? null : page.article().structuredArticle();
     }
 
-    private static SourceRef source(
+    private SourceRef source(
             WikipediaArticle article,
             EnrichmentRequest request,
             WikipediaTableRows.SelectedRow row) {
         String semantic = semanticProperty(request.targetField());
         String sourceLabel = row.sectionPath() + " — " + row.table()
                 + " — " + row.displayColumn();
+        String revision = spec.pairedEntries()
+                ? WikipediaCorrespondence.revisionUrl(article.document()) : "";
         return new SourceRef(article.document().kind(), article.document().sourceId(),
-                article.document().url(), semantic, sourceLabel, "structured table row");
+                revision.isEmpty() ? article.document().url() : revision,
+                semantic, sourceLabel, "structured table row");
     }
 
     /**
@@ -337,7 +355,8 @@ public final class WikipediaTableRowInstanceEvidenceProvider
                 String url = wikipedia.WikipediaArticleClient.pageUrl(link.targetTitle());
                 if (url != null && !url.isBlank()) {
                     links.add(new EvidenceFragment.Link(link.text(), url,
-                            cell.column().equalsIgnoreCase(row.displayColumn())));
+                            cell.column().equalsIgnoreCase(row.displayColumn())
+                                    && row.displayLinks().contains(link)));
                 }
             }
         }

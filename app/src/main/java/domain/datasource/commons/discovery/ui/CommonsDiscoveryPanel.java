@@ -1,11 +1,11 @@
 package domain.datasource.commons.discovery.ui;
 
+import domain.workbench.ui.InstanceMultiView;
 import domain.datasource.commons.discovery.CommonsDiscoveryQuery;
 import domain.datasource.commons.discovery.CommonsStructuredDataClient;
 import domain.datasource.commons.discovery.DepictionEvidence;
 import domain.datasource.commons.discovery.DepictionQualifier;
 import domain.datasource.commons.discovery.MediaRepresentation;
-import objectview.demo.MultiView;
 import objectview.group.DefaultViewableGroup;
 import objectview.group.ViewableGroup;
 import objectview.render.GroupMembersView;
@@ -150,7 +150,7 @@ public final class CommonsDiscoveryPanel extends JPanel implements AutoCloseable
         String className = selection.className();
         List<WikidataDynamicObject> subjects = selection.selected();
 
-        MultiView connected = new MultiView();
+        var connected = new InstanceMultiView();
         connected.context().setFieldSchemaResolver(
                 value -> domain.renderedFieldSchema(value,
                         value instanceof WikidataDynamicObject dynamic

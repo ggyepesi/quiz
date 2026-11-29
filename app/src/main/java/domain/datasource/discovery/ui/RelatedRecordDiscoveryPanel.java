@@ -1,12 +1,12 @@
 package domain.datasource.discovery.ui;
 
+import domain.workbench.ui.InstanceMultiView;
 import domain.datasource.EntityRef;
 import domain.datasource.api.DatasourceProvider;
 import domain.datasource.api.discovery.RelatedRecordDiscoveryOperation;
 import domain.datasource.api.discovery.RelatedRecordDiscoveryRequest;
 import domain.datasource.api.discovery.RelatedRecordDiscoveryResult;
 import domain.datasource.api.discovery.RelatedRecordSeed;
-import objectview.demo.MultiView;
 import objectview.utils.swing.WrapLayout;
 import domain.transform.ui.BoundedInstanceSelection;
 import domain.transform.ui.TransformController;
@@ -148,7 +148,7 @@ final class RelatedRecordDiscoveryPanel extends JPanel implements AutoCloseable 
                                 .map(selectedByKey::get).filter(java.util.Objects::nonNull)
                                 .toList())).toList();
 
-        MultiView connected = new MultiView();
+        var connected = new InstanceMultiView();
         connected.context().setFieldSchemaResolver(value ->
                 value instanceof WikidataDynamicObject dynamic
                         ? domain.renderedFieldSchema(dynamic, dynamic.typeName())
