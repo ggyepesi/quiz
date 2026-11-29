@@ -7,6 +7,12 @@
   <style>
     :root { color-scheme: light; --paper: #f6f7f3; --card: #fff; --ink: #182721; --dim: #485c51;
       --green: #176043; --accent: #e6f3eb; --line: #d6e1d9; --night: #143629; }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) { --paper: #121716; --card: #1a2120; --ink: #e3e9e6; --dim: #9aa8a3;
+      --green: #6cc4b2; --accent: #1d3430; --line: #2e3836; --night: #0e2219; color-scheme: dark; }
+    }
+    :root[data-theme="dark"] { --paper: #121716; --card: #1a2120; --ink: #e3e9e6; --dim: #9aa8a3;
+      --green: #6cc4b2; --accent: #1d3430; --line: #2e3836; --night: #0e2219; color-scheme: dark; }
     * { box-sizing: border-box; }
     html { scroll-behavior: smooth; }
     body { margin: 0; background: var(--paper); color: var(--ink);
@@ -230,7 +236,7 @@
         <p><strong>Commons</strong> has a built-in discovery panel for structured depictions. It is a real external source but is not a standalone provider in the standard registry. <strong>Theoi</strong> is only a reference in the Perseus pilot and is not queried by the application.</p>
         <p><strong>Discovery</strong> lets you inspect what the source says. <strong>Generate, Enrich, Build, or Load values</strong> execute the applicable configured operations. <strong>Find data</strong> can propose changes that remain proposals until you stage them. The field or class’s source description says what is read, when it runs, and what it may change.</p>
       </section>
-      <footer><a href="datasource-architecture.html">Datasource architecture and result lifecycles</a> · <a href="datasource-app.md">Datasource workbench design</a> · <a href="#orientation">Back to top</a></footer>
+      <footer><a href="index.html">Documentation index</a> · <a href="datasource-architecture.html">Datasource architecture and result lifecycles</a> · <a href="datasource-app.md">Datasource workbench design</a> · <a href="#orientation">Back to top</a></footer>
     </main>
   </div>
 </body>

@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Documentation · quiz</title>
+  <style>
+    :root { color-scheme: light; --paper: #f6f7f3; --card: #fff; --ink: #182721;
+      --muted: #485c51; --green: #176043; --line: #d6e1d9; --night: #143629; }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) { --paper: #121716; --card: #1a2120; --ink: #e3e9e6;
+      --muted: #9aa8a3; --green: #6cc4b2; --line: #2e3836; --night: #0e2219; color-scheme: dark; }
+    }
+    :root[data-theme="dark"] { --paper: #121716; --card: #1a2120; --ink: #e3e9e6;
+      --muted: #9aa8a3; --green: #6cc4b2; --line: #2e3836; --night: #0e2219; color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.6 system-ui, sans-serif; }
+    header { background: var(--night); color: #f4fff8; padding: 2.75rem 0; }
+    .wrap { max-width: 65rem; margin: auto; padding: 0 1.25rem; }
+    h1, h2 { font-family: Georgia, serif; line-height: 1.15; }
+    h1 { margin: .25rem 0 .65rem; font-size: clamp(2rem, 1.35rem + 3.4vw, 4rem); overflow-wrap: anywhere; }
+    h2 { margin: 0 0 .7rem; font-size: 1.65rem; }
+    header p { max-width: 62ch; margin: 0; color: #dcefe3; }
+    .eyebrow { color: #abdbc0; font-size: .8rem; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; }
+    a { color: var(--green); text-underline-offset: .18em; }
+    a:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
+    nav { display: flex; flex-wrap: wrap; gap: .45rem 1.25rem; padding: 1.25rem 0; }
+    section { margin: 0 0 1.25rem; padding: clamp(1rem, 3vw, 1.55rem);
+      border: 1px solid var(--line); border-radius: .8rem; background: var(--card); }
+    dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr));
+      gap: .85rem 1.5rem; margin: 0; }
+    dt { font-weight: 700; }
+    dd { margin: .15rem 0 0; color: var(--muted); }
+    details { margin: 0 0 1.25rem; }
+    summary { color: var(--green); cursor: pointer; font-weight: 700; }
+    details ul { margin: .5rem 0 0; }
+    footer { padding: .25rem 0 2rem; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <header><div class="wrap">
+    <p class="eyebrow">quiz workbench</p>
+    <h1>Documentation</h1>
+    <p>Configure a domain, find and review evidence, then build and serve the result. Start with a guide or follow a worked example from a checked-in domain.</p>
+  </div></header>
+  <div class="wrap">
+    <nav aria-label="Documentation sections">
+      <a href="#configure">Configure a domain</a>
+      <a href="#sources">Inspect and use sources</a>
+      <a href="#examples">Worked examples</a>
+      <a href="#run">Run and serve</a>
+      <a href="#design">Design and internals</a>
+    </nav>
+    <main>
+      <section id="configure">
+        <h2>Configure a domain</h2>
+        <dl>
+          <div><dt><a href="modelbuilder-configuration-guide.html">ModelBuilder configuration guide</a></dt>
+            <dd>Start here for class kinds, fields, inheritance, populations, and imports, with examples from saved models.</dd></div>
+          <div><dt><a href="modelbuilder-constructs.md">ModelBuilder constructs</a></dt>
+            <dd>Understand class membership and identity, statements and qualifiers, and what selections are for.</dd></div>
+          <div><dt><a href="discovering-and-naming-a-vocabulary.md">Discover and name a vocabulary</a></dt>
+            <dd>Follow a Nobel example from finding Wikidata entities in Explore to naming a reusable value set.</dd></div>
+          <div><dt><a href="modelbuilder-qualifier-cheatsheet.md">Qualifier field cheat sheet</a></dt>
+            <dd>See how a Wikidata qualifier becomes a field on a statement record. The worked example uses Oscar nominations.</dd></div>
+        </dl>
+      </section>
+      <section id="sources">
+        <h2>Inspect and use sources</h2>
+        <dl>
+          <div><dt><a href="datasource-guide.html">Datasource guide</a></dt>
+            <dd>Look up each registered provider, what it can supply, where to configure it, and whether it runs automatically or produces proposals for review.</dd></div>
+          <div><dt><a href="discovery-workbench.md">Discovery workbench</a></dt>
+            <dd>Select a bounded set of instances and inspect what a source offers before changing the model.</dd></div>
+          <div><dt><a href="datasource-app.md">DataSourceApp workflow</a></dt>
+            <dd>Open a saved project, scope acquisition to the instances and field you want, and review the proposals.</dd></div>
+          <div><dt><a href="wikipedia-structure-discovery.md">Wikipedia structure discovery</a></dt>
+            <dd>Inspect sections, lists, tables, infoboxes, and other retained article structure for possible field sources.</dd></div>
+          <div><dt><a href="commons-structured-data-discovery.md">Wikimedia Commons discovery</a></dt>
+            <dd>Inspect media files whose structured depiction statements identify selected entities.</dd></div>
+          <div><dt><a href="configured-rest-datasources.md">Configure a bounded REST datasource</a></dt>
+            <dd>See how the Met Collection connects bounded search and detail requests without a provider written just for that site.</dd></div>
+        </dl>
+      </section>
+      <section id="examples">
+        <h2>Worked examples</h2>
+        <dl>
+          <div><dt><a href="nobel-prizes-first-release-guide.md">Nobel Prizes walkthrough</a></dt>
+            <dd>Follow the first-release demo from the award statements to laureates and prizes, with checks at each step.</dd></div>
+          <div><dt><a href="perseus-passage-pilot.md">Heracles’ labours from Perseus</a></dt>
+            <dd>Review passages from Apollodorus with exact citations and suggested links to loaded Mythology characters.</dd></div>
+          <div><dt><a href="qualified-relation-event-pattern.md">Qualified relation events</a></dt>
+            <dd>See the model pattern shared by Nobel awards, Oscar nominations, and historical office holdings.</dd></div>
+          <div><dt><a href="shared-population-closure-demo.md">Shared-population closure demo</a></dt>
+            <dd>Try a bounded graph step in Swing or run the console closure, starting from Apostolic King of Hungary.</dd></div>
+        </dl>
+      </section>
+      <section id="run">
+        <h2>Run and serve</h2>
+        <dl>
+          <div><dt><a href="../README.md#building">Build and launch the workbenches</a></dt>
+            <dd>Set up the Java/Maven checkout and find the IDE entry points for the desktop tools and quiz.</dd></div>
+          <div><dt><a href="serving-the-web-app.md">Serve the web app</a></dt>
+            <dd>Start the Java API and Svelte client, then open the app locally, over a LAN, or through a tunnel.</dd></div>
+        </dl>
+      </section>
+      <section id="design">
+        <h2>Design and internals</h2>
+        <dl>
+          <div><dt><a href="datasource-architecture.html">Datasource architecture</a></dt>
+            <dd>Follow a binding from configuration through acquisition, review, and persistence. The page separates current behavior from planned changes.</dd></div>
+          <div><dt><a href="configuration-plan-tree.md">Configuration tree and detail editors</a></dt>
+            <dd>How workbenches share the configuration tree and which one can edit each part of the model.</dd></div>
+          <div><dt><a href="sparql-generation-rules.md">SPARQL generation rules</a></dt>
+            <dd>Query-writing rules and the Wikidata Query Service behavior that motivated them.</dd></div>
+          <div><dt><a href="transformation-models-as-datasources.md">Transformations, populations, and builds</a></dt>
+            <dd>The design for composing generation and transformation steps and publishing selected instances to another project.</dd></div>
+          <div><dt><a href="corroborated-membership.md">Corroborated membership</a></dt>
+            <dd>The agreed design for deciding between Wikidata and Wikipedia member lists: discovery measures, the policy decides, review stays explicit.</dd></div>
+          <div><dt><a href="package-structure.md">Package structure</a></dt>
+            <dd>Which package owns which part of the application, and where entry points, UI and tests belong.</dd></div>
+        </dl>
+        <p>The other design notes are in the <a href="./">docs folder</a>; read the one that describes a part before changing it.</p>
+      </section>
+      <details>
+        <summary>Older walkthroughs</summary>
+        <ul>
+          <li><a href="wikiproject-and-greek-myth-usage.md">WikiProject panel and Greek mythology</a> — notes on seed loading and local filtering from the earlier workbench.</li>
+          <li><a href="../app/src/main/java/domain/workbench/modelbuilder/modelbuilder-guide.txt">Original Model Builder UI guide</a> — historical reference for the original layout and button names; use the configuration guide above for the current model.</li>
+        </ul>
+      </details>
+    </main>
+    <footer><a href="../README.md">Repository README</a></footer>
+  </div>
+</body>
+</html>

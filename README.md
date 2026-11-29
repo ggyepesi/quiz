@@ -60,7 +60,7 @@ reproducible from the model that made it.
   object-rendering library. `Viewable`, cards, search, virtualization, media. It knows
   nothing about Wikidata and must stay that way.
 - **`web/`** — the client: SvelteKit + Vite.
-- **`docs/`** — design notes, worth reading before changing what they describe.
+- **`docs/`** — guides, worked examples, and design notes.
 
 ## Building
 
@@ -102,14 +102,8 @@ things in, and for running it over a LAN or a tunnel.
 
 ## Reading further
 
-- [docs/modelbuilder-constructs.md](docs/modelbuilder-constructs.md) — the conceptual
-  anchor: class, statement, selection, identity regimes, membership.
-- [docs/discovering-and-naming-a-vocabulary.md](docs/discovering-and-naming-a-vocabulary.md)
-  — one construct end to end, from searching Wikidata to a named value domain.
-- [docs/nobel-prizes-first-release-guide.md](docs/nobel-prizes-first-release-guide.md) —
-  a full domain configured step by step, with the counts each step should produce.
-- [docs/sparql-generation-rules.md](docs/sparql-generation-rules.md) — the WDQS
-  heuristics the query builders follow, and why each exists.
+The [documentation index](docs/index.html) links to the ModelBuilder and datasource guides,
+step-by-step examples, instructions for serving the web app, and architecture references.
 
 ## Status
 
