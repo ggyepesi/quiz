@@ -1,20 +1,23 @@
 package domain.build;
 
-import domain.config.ConstructInventory;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import domain.config.FieldSourceBindings;
 import domain.config.GeneratedProjectModel;
 import domain.config.OwnedFieldSources;
 import domain.curation.Correction;
 import domain.curation.CorrectionPolicy;
+import domain.curation.InfoboxLinkDecision;
 import domain.curation.ManualCuration;
 import domain.datasource.Datasources;
 import domain.datasource.api.SourceBinding;
 import domain.datasource.api.SourceExecutionPlan;
+import domain.datasource.evidence.ContentDigest;
 import domain.datasource.evidence.InfoboxParameters;
 import domain.datasource.evidence.SourceDocument;
 import domain.datasource.evidence.WikipediaArticle;
-import domain.datasource.wikipedia.WikipediaSentenceLinks;
+import domain.datasource.evidence.WikipediaFragment;
 import domain.datasource.wikipedia.WikipediaDatasourceProvider;
+import domain.datasource.wikipedia.WikipediaSentenceLinks;
 import domain.enrichment.WikimediaEntityLookup;
 import domain.enrichment.WikipediaLinkedReferenceResolver;
 import domain.provenance.WikipediaCorrespondence;
@@ -26,8 +29,11 @@ import wikidata.WikidataIds;
 import wikidata.query.core.WikidataAccess;
 import work.QueryContext;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -54,11 +60,21 @@ public final class WikipediaBuildLinks {
 
     record Result(ProjectBuild.State state, String summary) { }
     private record Evidence(SourceDocument document, String location,
-                            List<WikipediaArticle.ArticleLink> links) {
+                            List<WikipediaArticle.ArticleLink> links, String rowDigest) {
+        static Evidence infobox(SourceDocument document, InfoboxParameters.Key key,
+                                WikipediaFragment row) throws IOException {
+            var links = row.links().stream()
+                    .map(link -> List.of(link.text(), link.targetTitle(), link.start(), link.end())).toList();
+            var content = ROW_JSON.writeValueAsString(List.of(row.text(), links));
+            return new Evidence(document, key.toString(), row.links(), ContentDigest.sha256(content).encoded());
+        }
+
         String article() {
             return evidenceUrl(document);
         }
     }
+    private static final ObjectMapper ROW_JSON = new ObjectMapper();
+
     private record Addition(WikidataDynamicObject owner, String field, Viewable member) {}
     private record Replacement(WikidataDynamicObject owner, String field, List<Viewable> members,
                                String row, String article) {}
@@ -71,7 +87,8 @@ public final class WikipediaBuildLinks {
 
     static Result apply(GeneratedProjectModel model, List<SourceBinding> bindings,
             List<WikidataDynamicObject> pool, List<WikidataDynamicObject> savedOwners,
-            ManualCuration curation, QueryContext context, Consumer<String> log) throws Exception {
+            ManualCuration curation, QueryContext context, Consumer<String> log,
+            Consumer<String> written) throws Exception {
         log.accept("Apply configured Wikipedia links to loaded compatible instances.");
         var infoboxBindings = bindings.stream()
                 .filter(WikipediaDatasourceProvider::applyInfoboxLinksDuringBuild).toList();
@@ -102,7 +119,7 @@ public final class WikipediaBuildLinks {
             if (!retained.complete()) return new Result(ProjectBuild.State.INCOMPLETE, retained.problem());
         }
         var lookup = new WikimediaEntityLookup();
-        var review = context.optional(Review.class);
+        var reviews = new LinkReviews(model, curation, context, log, written, !infoboxBindings.isEmpty());
         var resolver = new WikipediaLinkedReferenceResolver(pool.stream()
                 .filter(member -> !member.isPart() && member.hasTypeStamp()).toList());
         Map<String, List<Correction>> authored = new java.util.LinkedHashMap<>();
@@ -148,11 +165,11 @@ public final class WikipediaBuildLinks {
                         var conflict = new Conflict(owner.getDisplayName() + " (" + owner.qid() + ")",
                                 path, sentence.description(), evidenceUrl(article.document()), sentence.prefix(),
                                 "more than one sentence matches this recipe", List.of());
-                        if (decide(review, conflict, context, log) != Review.SKIP) return awaiting(conflict);
+                        if (reviews.prompt(conflict) != Review.SKIP) return awaiting(conflict);
                         continue;
                     }
                     evidence = selected.isEmpty() ? null : new Evidence(article.document(),
-                            sentence.description(), selected.getFirst().links());
+                            sentence.description(), selected.getFirst().links(), null);
                     if (evidence == null || evidence.links().isEmpty()) {
                         log.accept(owner.getDisplayName() + " (" + owner.qid() + ")." + path
                                 + ": no member links in " + sentence.description()
@@ -162,7 +179,7 @@ public final class WikipediaBuildLinks {
                 } else {
                     var infobox = owner.infoboxParameters();
                     var row = key == null || infobox == null ? null : infobox.renderedFragment(key);
-                    evidence = row == null ? null : new Evidence(infobox.document(), key.toString(), row.links());
+                    evidence = row == null ? null : Evidence.infobox(infobox.document(), key, row);
                 }
                 if (evidence == null || !replace && evidence.links().isEmpty()) {
                     if (replace) return incomplete(owner, path, key, "the row is missing");
@@ -208,7 +225,9 @@ public final class WikipediaBuildLinks {
                     if (rejects(ownerEdits, match.candidate())) {
                         var conflict = conflict(owner, path, evidence, match.link().targetTitle(),
                                 "the addition contradicts a saved replacement for this field", List.of());
-                        if (decide(review, conflict, context, log) != Review.SKIP) return awaiting(conflict);
+                        if (reviews.decide(owner, evidence, List.of(match.candidate()), conflict) != Review.SKIP) {
+                            return awaiting(conflict);
+                        }
                         continue;
                     }
                     additions.add(new Addition(owner, path, match.candidate()));
@@ -237,7 +256,7 @@ public final class WikipediaBuildLinks {
                                     : "more than one compatible loaded instance has this QID: "
                                             + allowed.stream().map(value -> value.identityTypeName() + " "
                                                     + value.getIdentifier()).toList(), allowed);
-                    int choice = decide(review, conflict, context, log);
+                    int choice = reviews.decide(owner, evidence, ambiguity.candidates(), conflict);
                     if (choice == Review.STOP) return awaiting(conflict);
                     if (choice != Review.SKIP) additions.add(new Addition(owner, path, allowed.get(choice)));
                 }
@@ -326,16 +345,83 @@ public final class WikipediaBuildLinks {
                 evidence.location(), evidence.article(), link, reason, choices);
     }
 
-    private static int decide(Review review, Conflict conflict, QueryContext context,
-            Consumer<String> log) throws Exception {
-        log.accept(conflict.description());
-        if (review == null) return Review.STOP;
-        int decision = review.decide(conflict);
-        context.cancellation().throwIfCancelled();
-        if (decision < Review.STOP || decision >= conflict.choices().size()) {
-            throw new IllegalArgumentException("Invalid Wikipedia link review decision");
+    private static final class LinkReviews {
+        private final GeneratedProjectModel model;
+        private final ManualCuration curation;
+        private final QueryContext context;
+        private final Review reviewer;
+        private final Consumer<String> log;
+        private final Consumer<String> written;
+        private final Map<InfoboxLinkDecision.Site, InfoboxLinkDecision> remembered = new LinkedHashMap<>();
+
+        LinkReviews(GeneratedProjectModel model, ManualCuration curation, QueryContext context,
+                    Consumer<String> log, Consumer<String> written, boolean readInfoboxDecisions) throws IOException {
+            this.model = model;
+            this.curation = curation;
+            this.context = context;
+            this.reviewer = context.optional(Review.class);
+            this.log = log;
+            this.written = written;
+            if (readInfoboxDecisions) {
+                curation.infoboxLinkDecisions().forEach(decision -> remembered.put(decision.site(), decision));
+            }
         }
-        return decision;
+
+        int decide(WikidataDynamicObject owner, Evidence evidence, List<Viewable> candidates,
+                   Conflict conflict) throws Exception {
+            // #587 is about rendered infobox rows; the article-sentence recipe keeps its review.
+            if (evidence.rowDigest() == null) return prompt(conflict);
+
+            var site = new InfoboxLinkDecision.Site(identity(owner),
+                    conflict.field(), conflict.row(), conflict.link());
+            var choices = conflict.choices().stream().map(this::identity).toList();
+            var proof = new InfoboxLinkDecision.Evidence(evidence.document().documentId(),
+                    evidence.rowDigest(), sortedIdentities(candidates.stream().map(this::identity).toList()),
+                    sortedIdentities(choices));
+            var previous = remembered.get(site);
+            if (previous != null && previous.evidence().equals(proof)) {
+                log.accept(conflict.description() + " — reused the choice saved in " + curation.file().getPath());
+                return previous.action() == InfoboxLinkDecision.Action.SKIP_LINK
+                        ? Review.SKIP : choices.indexOf(previous.target());
+            }
+
+            int choice = prompt(conflict);
+            if (choice != Review.STOP) {
+                var decision = new InfoboxLinkDecision(site, proof, conflict.article(),
+                        choice == Review.SKIP ? InfoboxLinkDecision.Action.SKIP_LINK
+                                : InfoboxLinkDecision.Action.USE_TARGET,
+                        choice == Review.SKIP ? null : choices.get(choice));
+                log.accept("Saving the review of " + conflict.description() + " to " + curation.file().getPath());
+                curation.saveInfoboxLinkDecision(decision);
+                remembered.put(site, decision);
+                written.accept(curation.file().getPath());
+            }
+            return choice;
+        }
+
+        private InfoboxLinkDecision.Instance identity(Viewable value) {
+            String type = value.identityTypeName();
+            var declared = model.findClass(type);
+            return new InfoboxLinkDecision.Instance(declared == null ? type : declared.declarationId(),
+                    value.getIdentifier());
+        }
+
+        private static List<InfoboxLinkDecision.Instance> sortedIdentities(
+                List<InfoboxLinkDecision.Instance> values) {
+            return values.stream().distinct().sorted(Comparator.comparing(InfoboxLinkDecision.Instance::type)
+                    .thenComparing(InfoboxLinkDecision.Instance::id)).toList();
+        }
+
+        private int prompt(Conflict conflict) throws Exception {
+            log.accept(conflict.description());
+            if (reviewer == null) return Review.STOP;
+            int decision = reviewer.decide(conflict);
+            context.cancellation().throwIfCancelled();
+            if (decision < Review.STOP || decision >= conflict.choices().size()) {
+                throw new IllegalArgumentException("Invalid Wikipedia link review decision");
+            }
+            return decision;
+        }
     }
 
     private static Result awaiting(Conflict conflict) {

@@ -40,6 +40,9 @@ public final class BuildProjectWorkflow {
             "In ModelBuilder, load the instances, accept or reject the Review entries "
                     + "named in the steps on that graph's tab, save, and build again.";
 
+    /** One saved Build review choice as a plan card (#587). */
+    static final String DECISION = "Build decision";
+
     /** One configured source binding as a Build plan card (#596). */
     static final String SOURCE = "Build source";
 
@@ -54,6 +57,10 @@ public final class BuildProjectWorkflow {
         objectview.field.RecordTypes.declare("Written");
         objectview.field.RecordTypes.declare("Build warning",
                 objectview.field.RecordTypes.text("Detail"));
+        objectview.field.RecordTypes.declare(DECISION,
+                objectview.field.RecordTypes.text("Decision"),
+                objectview.field.RecordTypes.text("Row"),
+                objectview.field.RecordTypes.text("Article"));
         objectview.field.RecordTypes.declare(SOURCE,
                 objectview.field.RecordTypes.text("Step"),
                 objectview.field.RecordTypes.text("Reads"),
@@ -72,19 +79,30 @@ public final class BuildProjectWorkflow {
             DomainStorage storage, ProjectSaveGuard guard,
             String reloadTitle, Reload<T> reload, Consumer<T> install, String inspection) {
         return action(owner, saved, modelFile, storage, guard, reloadTitle, reload, install, inspection,
-                MODEL_BUILDER_REVIEW, ignored -> { });
+                MODEL_BUILDER_REVIEW, ignored -> { }, () -> { });
     }
 
     public static <T> ProcessWorkflowAction<ProjectBuild.Report, ProjectBuild.Report> action(
             java.awt.Component owner, GeneratedProjectModel saved, File modelFile,
             DomainStorage storage, ProjectSaveGuard guard,
             String reloadTitle, Reload<T> reload, Consumer<T> install, String inspection,
-            String reviewInstructions, Consumer<ProjectBuild.Report> completed) {
+            Consumer<ProjectBuild.Report> completed, Runnable curationWritten) {
+        return action(owner, saved, modelFile, storage, guard, reloadTitle, reload, install, inspection,
+                MODEL_BUILDER_REVIEW, completed, curationWritten);
+    }
+
+    public static <T> ProcessWorkflowAction<ProjectBuild.Report, ProjectBuild.Report> action(
+            java.awt.Component owner, GeneratedProjectModel saved, File modelFile,
+            DomainStorage storage, ProjectSaveGuard guard,
+            String reloadTitle, Reload<T> reload, Consumer<T> install, String inspection,
+            String reviewInstructions, Consumer<ProjectBuild.Report> completed,
+            Runnable curationWritten) {
         List<Viewable> steps = saved.buildOperations().stream()
                 .map(operation -> (Viewable) card(operation.declarationId(), operation.describe(saved), "Build step"))
                 .toList();
         List<Viewable> files = Stream.of(modelFile, storage.snapshotFile(saved.name()),
-                        storage.constructManifestFile(saved.name()), storage.buildManifestFile(saved.name()))
+                        storage.constructManifestFile(saved.name()), storage.buildManifestFile(saved.name()),
+                        domain.curation.ManualCuration.fileForSnapshot(storage.snapshotFile(saved.name())))
                 .map(file -> {
                     var card = card(file.getPath(), file.getName(), "File");
                     card.put("Path", file.getPath());
@@ -95,6 +113,8 @@ public final class BuildProjectWorkflow {
         tabs.add(new ProcessWorkflowPlan.Tab("Steps", steps));
         tabs.add(ProcessWorkflowPlan.Tab.component("Sources",
                 () -> sourceView(saved, storage)));
+        tabs.add(ProcessWorkflowPlan.Tab.component("Saved decisions",
+                () -> decisionView(saved, storage, guard, curationWritten)));
         tabs.add(new ProcessWorkflowPlan.Tab("Files it may read or write", files));
         if (!warnings.isEmpty()) {
             List<Viewable> cards = new ArrayList<>();
@@ -184,6 +204,130 @@ public final class BuildProjectWorkflow {
             }
         }.execute();
         return panel;
+    }
+
+    /**
+     * The Build review choices saved in the curation sidecar, with the one command that
+     * changes them. Selecting a card only says what Forget would remove; forgetting writes
+     * the sidecar through the project's guard, and the next Build asks about that link again.
+     */
+    private static JComponent decisionView(GeneratedProjectModel saved, DomainStorage storage,
+            ProjectSaveGuard guard, Runnable curationWritten) {
+        var curation = domain.curation.ManualCuration.forSnapshot(storage.snapshotFile(saved.name()), guard);
+        String file = curation.file().getPath();
+        var panel = new JPanel(new BorderLayout());
+        var statusHolder = new JPanel(new BorderLayout());
+        Consumer<String> status = text -> {
+            statusHolder.removeAll();
+            statusHolder.add(Dialogs.wrapped(text), BorderLayout.CENTER);
+            statusHolder.revalidate();
+            statusHolder.repaint();
+        };
+        status.accept("Reading saved Build decisions from " + file + ".");
+        var forget = new javax.swing.JButton("Forget decision");
+        forget.setEnabled(false);
+        var selected = new AtomicReference<domain.curation.InfoboxLinkDecision>();
+        var south = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT));
+        south.add(forget);
+        panel.add(statusHolder, BorderLayout.NORTH);
+        panel.add(south, BorderLayout.SOUTH);
+        var content = new JPanel(new BorderLayout());
+        panel.add(content, BorderLayout.CENTER);
+
+        Consumer<String> reload = new Consumer<>() {
+            @Override public void accept(String done) {
+                new SwingWorker<List<domain.curation.InfoboxLinkDecision>, Void>() {
+                    @Override protected List<domain.curation.InfoboxLinkDecision> doInBackground() throws Exception {
+                        return curation.infoboxLinkDecisions();
+                    }
+
+                    @Override protected void done() {
+                        content.removeAll();
+                        selected.set(null);
+                        forget.setEnabled(false);
+                        try {
+                            var decisions = get();
+                            var cards = decisions(saved, decisions);
+                            String prefix = done.isEmpty() ? "" : done + " ";
+                            status.accept(prefix + (cards.isEmpty()
+                                    ? "No saved Build decisions in " + file + "."
+                                    : cards.size() + " saved Build decision(s) in " + file
+                                            + ". Build reuses each while its row and candidates are unchanged."));
+                            if (!cards.isEmpty()) {
+                                content.add(SearchableView.builder(cards).sample(cards.getFirst())
+                                        .mode(RenderingMode.CARD).collapsible(false)
+                                        .selectionListener(value -> {
+                                            int index = cards.indexOf(value);
+                                            selected.set(index < 0 ? null : decisions.get(index));
+                                            forget.setEnabled(index >= 0);
+                                        }).build(), BorderLayout.CENTER);
+                            }
+                        } catch (InterruptedException interrupted) {
+                            Thread.currentThread().interrupt();
+                            status.accept("Reading " + file + " was interrupted.");
+                        } catch (ExecutionException failure) {
+                            status.accept("Could not read " + file + ": " + failure.getCause().getMessage());
+                        }
+                        content.revalidate();
+                        content.repaint();
+                    }
+                }.execute();
+            }
+        };
+        forget.addActionListener(event -> {
+            var decision = selected.get();
+            if (decision == null) return;
+            forget.setEnabled(false);
+            forget.setText("Forgetting…");
+            status.accept("Removing the saved decision for " + decision.site().link() + " from " + file + ".");
+            new SwingWorker<Boolean, Void>() {
+                @Override protected Boolean doInBackground() throws Exception {
+                    return curation.forgetInfoboxLinkDecision(decision.site());
+                }
+
+                @Override protected void done() {
+                    forget.setText("Forget decision");
+                    try {
+                        boolean removed = get();
+                        if (removed) curationWritten.run();
+                        reload.accept(removed
+                                ? "Forgot the decision for " + decision.site().link() + " in " + file
+                                        + "; the next Build asks about that link again."
+                                : "The decision for " + decision.site().link() + " was no longer saved.");
+                    } catch (InterruptedException interrupted) {
+                        Thread.currentThread().interrupt();
+                        status.accept("Forgetting was interrupted; " + file + " is unchanged.");
+                    } catch (ExecutionException failure) {
+                        status.accept("Could not forget the decision: " + failure.getCause().getMessage());
+                        forget.setEnabled(true);
+                    }
+                }
+            }.execute();
+        });
+        reload.accept("");
+        return panel;
+    }
+
+    /** One card per saved decision, naming the owner and target by their class names. */
+    static List<Viewable> decisions(GeneratedProjectModel saved,
+            List<domain.curation.InfoboxLinkDecision> decisions) {
+        List<Viewable> cards = new ArrayList<>();
+        for (var decision : decisions) {
+            var site = decision.site();
+            var card = card("decision:" + cards.size(),
+                    instance(saved, site.owner()) + "." + site.field() + " — " + site.link(), DECISION);
+            card.put("Decision", decision.action() == domain.curation.InfoboxLinkDecision.Action.SKIP_LINK
+                    ? "Skip this link" : "Use " + instance(saved, decision.target()));
+            card.put("Row", site.row());
+            card.put("Article", decision.sourceUrl() == null ? "" : decision.sourceUrl());
+            cards.add(card);
+        }
+        return List.copyOf(cards);
+    }
+
+    private static String instance(GeneratedProjectModel saved, domain.curation.InfoboxLinkDecision.Instance value) {
+        var declared = saved.findClassById(value.type());
+        return (declared == null ? value.type() : declared.className()) + " " + value.id();
     }
 
     /** Which step runs which source binding, what it reads and what it may change. */
@@ -281,7 +425,7 @@ public final class BuildProjectWorkflow {
         var selected = new java.util.concurrent.atomic.AtomicInteger();
         Runnable prompt = () -> selected.set(process.swing.Dialogs.choose(owner,
                 "Review Wikipedia link conflict", conflict.description()
-                        + "\n\nKeep existing members. Choose a target, skip this link, or stop without saving.",
+                        + "\n\nKeep existing members. Choose a target, skip this link, or stop the build.",
                 options.toArray(String[]::new), options.size() - 1));
         if (javax.swing.SwingUtilities.isEventDispatchThread()) prompt.run();
         else javax.swing.SwingUtilities.invokeAndWait(prompt);

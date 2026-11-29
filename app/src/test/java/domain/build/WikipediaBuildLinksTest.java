@@ -9,6 +9,7 @@ import domain.config.GeneratedProjectModel;
 import domain.curation.Correction;
 import domain.curation.CorrectionPolicy;
 import domain.curation.ManualCuration;
+import domain.curation.InfoboxLinkDecision;
 import domain.datasource.api.SourceBinding;
 import domain.datasource.api.SourceBindingSlot;
 import domain.datasource.api.SourceBindingTarget;
@@ -34,6 +35,9 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Build uses the final typed pool and saves nothing on an unresolved source conflict. */
@@ -76,9 +80,153 @@ class WikipediaBuildLinksTest {
         assertEquals(1, asked.get());
         assertEquals(List.of("Q169040", "Q29409", "Q170569"), savedMembers(fixture));
         assertEquals("DeityRole", members(fixture).getLast().typeName());
+        var decisions = curation(fixture).infoboxLinkDecisions();
+        assertEquals(1, decisions.size());
+        var decision = decisions.getFirst();
+        assertEquals(InfoboxLinkDecision.Action.USE_TARGET, decision.action());
+        assertEquals(new InfoboxLinkDecision.Instance(
+                fixture.model().findClass("DeityRole").declarationId(), "Q170569"), decision.target());
+        assertTrue(completed.files().contains(curation(fixture).file().getPath()));
+        assertTrue(curation(fixture).corrections().isEmpty(), "a choice is not a field correction");
         assertEquals(ProjectBuild.Action.REUSED,
                 ProjectBuild.run(fixture.model(), fixture.storage(), new QueryContext(), null)
                         .steps().getLast().action());
+
+        changeUnrelatedCuration(fixture);
+        var replay = ProjectBuild.run(fixture.model(), fixture.storage(), noReview(), null);
+        assertEquals(ProjectBuild.State.CURRENT, replay.outcome(), replay::toString);
+        assertEquals(ProjectBuild.Action.REUSED, replay.steps().getFirst().action());
+        assertEquals(ProjectBuild.Action.RAN, replay.steps().getLast().action());
+        assertEquals("DeityRole", members(fixture).getLast().typeName(),
+                "the Generate checkpoint has neither Atum; replay restores the selected representation");
+        assertEquals(decisions, curation(fixture).infoboxLinkDecisions());
+    }
+
+    @Test void skippingAnAmbiguousInfoboxLinkIsRememberedAndNotAFieldEdit() throws Exception {
+        var fixture = fixture(true);
+        // Open a curation editor before Build; its later unrelated save must keep Build's choice.
+        var alreadyOpen = curation(fixture);
+        var reviewed = ProjectBuild.run(fixture.model(), fixture.storage(), new QueryContext()
+                .with(WikipediaBuildLinks.Review.class, conflict -> WikipediaBuildLinks.Review.SKIP), null);
+        assertEquals(ProjectBuild.State.CURRENT, reviewed.outcome(), reviewed::toString);
+        assertEquals(List.of("Q169040", "Q29409"), savedMembers(fixture));
+        var decision = curation(fixture).infoboxLinkDecisions().getFirst();
+        assertEquals(InfoboxLinkDecision.Action.SKIP_LINK, decision.action());
+        assertFalse(curation(fixture).corrections().stream().anyMatch(c -> c.field().equals("members")));
+
+        alreadyOpen.put("Q111", "comment", "unrelated correction");
+        alreadyOpen.save();
+        var replay = ProjectBuild.run(fixture.model(), fixture.storage(), noReview(), null);
+        assertEquals(ProjectBuild.State.CURRENT, replay.outcome(), replay::toString);
+        assertEquals(ProjectBuild.Action.RAN, replay.steps().getLast().action());
+        assertEquals(List.of("Q169040", "Q29409"), savedMembers(fixture));
+        assertEquals(List.of(decision), curation(fixture).infoboxLinkDecisions());
+    }
+
+    @Test void changingTheRetainedRowStopsAnUnattendedBuildWithoutReplacingTheLastGoodSnapshot()
+            throws Exception {
+        var fixture = fixture(true);
+        var reviewed = ProjectBuild.run(fixture.model(), fixture.storage(), new QueryContext()
+                .with(WikipediaBuildLinks.Review.class, conflict -> WikipediaBuildLinks.Review.SKIP), null);
+        assertEquals(ProjectBuild.State.CURRENT, reviewed.outcome());
+        var path = fixture.storage().snapshotFile(fixture.model().name()).toPath();
+        var before = Files.readAllBytes(path);
+
+        var checkpoint = checkpoint(fixture);
+        var pool = new domain.runtime.WikidataDynamicObjectJsonStore().loadAll(checkpoint.snapshotFile());
+        var owner = pool.stream().filter(value -> value.qid().equals("Q233458")).findFirst().orElseThrow();
+        var row = owner.infoboxParameters().renderedFragment(InfoboxParameters.Key.parse("Rendered.Members"));
+        // Same owner, row key, link target, set of choices and revision; it is the changed
+        // retained row that must invalidate the decision.
+        retainRow(owner, new WikipediaFragment(row.text() + " (revised)", row.links(), row.media()));
+        checkpoint.save(fixture.model(), pool, List.of(),
+                SelfReferenceLedger.EMPTY, GraphDiscoveryState.EMPTY, Map.of());
+        changeUnrelatedCuration(fixture); // make Save run rather than reuse the prior complete Build
+        var decisions = curation(fixture).infoboxLinkDecisions();
+
+        var stopped = ProjectBuild.run(fixture.model(), fixture.storage(), new QueryContext(), null);
+        assertEquals(ProjectBuild.State.AWAITING_DECISION, stopped.outcome(), stopped::toString);
+        assertEquals(ProjectBuild.Action.STOPPED, stopped.steps().getLast().action());
+        assertTrue(stopped.steps().getLast().detail().contains("Atum"));
+        assertArrayEquals(before, Files.readAllBytes(path));
+        assertEquals(decisions, curation(fixture).infoboxLinkDecisions());
+        assertFalse(stopped.files().contains(curation(fixture).file().getPath()));
+
+        var renewed = ProjectBuild.run(fixture.model(), fixture.storage(), new QueryContext()
+                .with(WikipediaBuildLinks.Review.class, conflict -> 0), null);
+        assertEquals(ProjectBuild.State.CURRENT, renewed.outcome(), renewed::toString);
+        var replacement = curation(fixture).infoboxLinkDecisions().getFirst();
+        assertEquals(1, curation(fixture).infoboxLinkDecisions().size());
+        assertEquals(InfoboxLinkDecision.Action.USE_TARGET, replacement.action());
+        assertFalse(decisions.getFirst().evidence().equals(replacement.evidence()));
+    }
+
+    @Test void stoppingAtTheNextConflictKeepsTheEarlierExplicitSkip() throws Exception {
+        var fixture = fixture(true);
+        var checkpoint = checkpoint(fixture);
+        var pool = new ArrayList<>(
+                new domain.runtime.WikidataDynamicObjectJsonStore().loadAll(checkpoint.snapshotFile()));
+        var ogdoad = entity("Q265177", "Ogdoad", "DeityGroup");
+        retainRow(ogdoad, new WikipediaFragment("Atum",
+                List.of(new WikipediaArticle.ArticleLink("Atum", "Atum", 0, 4)), List.of()));
+        pool.add(ogdoad);
+        checkpoint.save(fixture.model(), pool, List.of(),
+                SelfReferenceLedger.EMPTY, GraphDiscoveryState.EMPTY, Map.of());
+        var snapshot = fixture.storage().snapshotFile(fixture.model().name()).toPath();
+        var before = Files.readAllBytes(snapshot);
+
+        var first = ProjectBuild.run(fixture.model(), fixture.storage(), new QueryContext()
+                .with(WikipediaBuildLinks.Review.class, conflict -> conflict.owner().startsWith("Ennead")
+                        ? WikipediaBuildLinks.Review.SKIP : WikipediaBuildLinks.Review.STOP), null);
+        assertEquals(ProjectBuild.State.AWAITING_DECISION, first.outcome(), first::toString);
+        assertArrayEquals(before, Files.readAllBytes(snapshot));
+        var decisions = curation(fixture).infoboxLinkDecisions();
+        assertEquals(1, decisions.size());
+        assertEquals("Q233458", decisions.getFirst().site().owner().id());
+        assertTrue(first.files().contains(curation(fixture).file().getPath()));
+
+        var next = ProjectBuild.run(fixture.model(), fixture.storage(), new QueryContext(), null);
+        assertEquals(ProjectBuild.State.AWAITING_DECISION, next.outcome(), next::toString);
+        assertTrue(next.steps().getLast().detail().contains("Ogdoad"),
+                "the unattended build must get past the already reviewed Ennead link");
+        assertEquals(decisions, curation(fixture).infoboxLinkDecisions());
+        assertArrayEquals(before, Files.readAllBytes(snapshot));
+    }
+
+    @Test void aReviewDoesNotOverwriteCurationSavedWhileTheQuestionWasOpen() throws Exception {
+        var fixture = fixture(true);
+        var path = fixture.storage().snapshotFile(fixture.model().name()).toPath();
+        var before = Files.readAllBytes(path);
+        var context = new QueryContext().with(WikipediaBuildLinks.Review.class, conflict -> {
+            changeUnrelatedCuration(fixture);
+            return WikipediaBuildLinks.Review.SKIP;
+        });
+        assertThrows(domain.persistence.ProjectSaveGuard.Conflict.class,
+                () -> ProjectBuild.run(fixture.model(), fixture.storage(), context, null));
+        assertArrayEquals(before, Files.readAllBytes(path));
+        assertTrue(curation(fixture).infoboxLinkDecisions().isEmpty());
+        assertEquals("unrelated correction", curation(fixture).corrections().getFirst().value());
+    }
+
+    private static QueryContext noReview() {
+        return new QueryContext().with(WikipediaBuildLinks.Review.class, conflict -> {
+            throw new AssertionError("The saved choice should be reused: " + conflict);
+        });
+    }
+
+    private static ManualCuration curation(Fixture fixture) {
+        return ManualCuration.forSnapshot(fixture.storage().snapshotFile(fixture.model().name()));
+    }
+
+    private static void changeUnrelatedCuration(Fixture fixture) throws Exception {
+        var curation = curation(fixture);
+        curation.put("Q111", "comment", "unrelated correction");
+        curation.save();
+    }
+
+    private static GenerationStepOutputStore checkpoint(Fixture fixture) {
+        return GenerationStepOutputStore.of(fixture.storage(), fixture.model().name(),
+                fixture.model().buildOperations().getFirst().declarationId());
     }
 
     @Test void aSavedReplacementThatExcludesTheLinkRequiresReviewRatherThanReplacingMembers()

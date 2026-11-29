@@ -117,7 +117,13 @@ Without the opt-in, nothing changes: primary routes fill the field and evidence 
   record a person writes, with its sources and its rule ("agreed", "single group-side list",
   "uncorroborated member-side claim"), so the instances view can say why Mut is absent and a
   later edit can override it.
-- **Persisted review decisions** (#587) make rule 5 repeatable in unattended builds.
+- **Persisted review decisions** (#587) make rule 5 repeatable in unattended builds. Build already
+  saves rendered-infobox link choices and skips in the curation sidecar. It reuses them only for
+  the same owner, field, row and link, with the same row text, linked entries and typed candidates.
+  An unrelated article revision does not invalidate a decision. These are review records, not
+  field corrections; the corroboration policy can build on that distinction. The Build plan's
+  **Saved decisions** tab lists them, and **Forget decision** removes one so the next Build asks
+  again.
 
 ## Boundaries
 

@@ -2,6 +2,7 @@ package domain.workbench.modelbuilder.ui;
 
 import domain.persistence.ProjectSaveGuard;
 
+import domain.build.ProjectBuild;
 import domain.build.GraphResults;
 import domain.DomainModel;
 import domain.transform.app.DomainCatalog;
@@ -831,10 +832,10 @@ public class ModelBuilderFrame extends JFrame {
         }
         File modelFile = modelFile();
         GeneratedProjectModel saved;
-        ProjectSaveGuard buildGuard;
+        ProjectSaveGuard sessionGuard = activeSaveGuard();
+        ProjectSaveGuard buildGuard = sessionGuard.copy();
         try {
             logWindow.info("Build: reading model " + modelFile.getPath() + "\n");
-            buildGuard = guardForModel(modelFile);
             saved = new GeneratedProjectModelStore().load(modelFile);
             buildGuard.check();
         } catch (Exception unreadable) {
@@ -860,7 +861,14 @@ public class ModelBuilderFrame extends JFrame {
                             read.loaded().run().dynamicObjects().size() + " saved object(s) read; mapped "
                                     + read.loaded().run().instances().size() + " instance(s)");
                 }, read -> synchronizeCompletedBuild(modelFile, read),
-                "The open project has been refreshed. Use Show instances to inspect it.");
+                "The open project has been refreshed. Use Show instances to inspect it.",
+                report -> {
+                    if (report.outcome() != ProjectBuild.State.CURRENT
+                            && report.files().contains(domain.curation.ManualCuration
+                                    .fileForSnapshot(builtSnapshot).getPath())) {
+                        sessionGuard.acceptWritesFrom(buildGuard);
+                    }
+                }, () -> sessionGuard.acceptWritesFrom(buildGuard));
         logWindow.registerPipeline("Build project — " + saved.name(), action.pipeline(),
                 saved.name(), storage.snapshotFile(saved.name()).getParentFile().toPath());
         process.swing.workflow.SwingProcessWorkflow.start(this, processRunner, action);

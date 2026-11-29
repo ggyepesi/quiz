@@ -709,17 +709,18 @@ public final class ProjectBuild {
             observer.started(model.name(), step);
             if (linkSteps.contains(step)) {
                 run = run != null ? run : loaded(model, storage, snapshot, reusedGeneration, say);
-                var curation = domain.curation.ManualCuration.forSnapshot(snapshot);
+                var curation = domain.curation.ManualCuration.forSnapshot(snapshot, guard);
                 curation.projectClasses(domain.config.ConstructInventory.of(model),
                         storage.savedInventory(model.name()));
                 WikipediaBuildLinks.Result linked;
                 try {
                     linked = WikipediaBuildLinks.apply(model, wikipediaLinks,
-                            run.dynamicObjects(), saved.objects(), curation, context, say);
+                            run.dynamicObjects(), saved.objects(), curation, context, say,
+                            file -> { if (!files.contains(file)) files.add(file); });
                 } catch (java.io.IOException | batch.BatchExecutor.BatchFailedException failure) {
                     context.cancellation().throwIfCancelled();
                     linked = new WikipediaBuildLinks.Result(State.INCOMPLETE,
-                            "Wikipedia member links could not be read: " + failure.getMessage());
+                            "Wikipedia member links could not be completed: " + failure.getMessage());
                 }
                 say.accept(linked.summary());
                 if (linked.state() != State.CURRENT) {

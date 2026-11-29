@@ -2,6 +2,7 @@ package domain.curation;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import dataset.DomainStorage;
 import domain.config.ConstructInventory;
 import domain.datasource.api.SourceBinding;
 import domain.datasource.api.SourceBindingTarget;
@@ -10,6 +11,7 @@ import domain.persistence.ProjectSaveGuard;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -72,7 +74,7 @@ public final class ManualCuration implements CorrectionSource {
         classDeclarations = null;
         if (file != null && file.isFile()) {
             try {
-                Doc doc = MAPPER.readValue(file, Doc.class);
+                Doc doc = readDoc();
                 classDeclarations = doc.classDeclarations;
                 if (doc.corrections != null) {
                     for (Entry e : doc.corrections) {
@@ -179,50 +181,83 @@ public final class ManualCuration implements CorrectionSource {
     }
 
     public void save() throws IOException {
-        if (saveGuard == null) {
-            writeFile();
-            return;
-        }
+        write(() -> {
+            // Build owns these records. An editor that was open during Build must
+            // carry them forward, not replace them with its earlier working copy.
+            Doc doc = new Doc();
+            doc.infoboxLinkDecisions = readDoc().infoboxLinkDecisions;
+            doc.classDeclarations = classDeclarations;
+            for (Correction c : entries) doc.corrections.add(new Entry(c));
+            for (FieldDeclaration field : fieldDeclarations) {
+                doc.fieldDefinitions.add(new FieldEntry(field));
+            }
+            for (Merge m : merges) doc.merges.add(new MergeEntry(m));
+            for (IdentityLink link : identityLinks) doc.identityLinks.add(new IdentityEntry(link));
+            for (FieldSourceRecipe recipe : sourceRecipes) {
+                doc.sourceRecipes.add(new SourceRecipeEntry(recipe));
+            }
+            for (CuratedInstance instance : instances) doc.instances.add(new InstanceEntry(instance));
+            writeDoc(doc);
+            return null;
+        });
+    }
+
+    public List<InfoboxLinkDecision> infoboxLinkDecisions() throws IOException {
+        var decisions = readDoc().infoboxLinkDecisions;
+        return decisions == null ? List.of() : List.copyOf(decisions);
+    }
+
+    /** Save the explicit choice even if a subsequent question stops this Build. */
+    public void saveInfoboxLinkDecision(InfoboxLinkDecision decision) throws IOException {
+        write(() -> {
+            Doc doc = readDoc();
+            var decisions = doc.infoboxLinkDecisions == null ? new ArrayList<InfoboxLinkDecision>()
+                    : new ArrayList<>(doc.infoboxLinkDecisions);
+            decisions.removeIf(previous -> previous.site().equals(decision.site()));
+            decisions.add(decision);
+            doc.infoboxLinkDecisions = decisions;
+            writeDoc(doc);
+            return null;
+        });
+    }
+
+    /** Remove one saved Build choice, so the next Build asks about that link again. */
+    public boolean forgetInfoboxLinkDecision(InfoboxLinkDecision.Site site) throws IOException {
+        return write(() -> {
+            Doc doc = readDoc();
+            if (doc.infoboxLinkDecisions == null
+                    || !doc.infoboxLinkDecisions.removeIf(previous -> previous.site().equals(site))) {
+                return false;
+            }
+            writeDoc(doc);
+            return true;
+        });
+    }
+
+    private Doc readDoc() throws IOException {
+        return file.isFile() ? MAPPER.readValue(file, Doc.class) : new Doc();
+    }
+
+    private <T> T write(ProjectSaveGuard.Write<T> action) throws IOException {
         try {
-            saveGuard.write(() -> {
-                writeFile();
-                return null;
-            });
-        } catch (IOException exception) {
-            throw exception;
-        } catch (RuntimeException exception) {
+            return saveGuard == null ? action.run() : saveGuard.write(action);
+        } catch (IOException | RuntimeException exception) {
             throw exception;
         } catch (Exception exception) {
             throw new IOException(exception);
         }
     }
 
-    private void writeFile() throws IOException {
-        File parent = file.getParentFile();
-        if (parent != null && !parent.exists()) {
-            parent.mkdirs();
+    private void writeDoc(Doc doc) throws IOException {
+        var directory = file.toPath().toAbsolutePath().getParent();
+        Files.createDirectories(directory);
+        var temporary = Files.createTempFile(directory, file.getName(), ".tmp");
+        try {
+            MAPPER.writerWithDefaultPrettyPrinter().writeValue(temporary.toFile(), doc);
+            DomainStorage.replaceAtomically(temporary.toFile(), file);
+        } finally {
+            Files.deleteIfExists(temporary);
         }
-        Doc doc = new Doc();
-        doc.classDeclarations = classDeclarations;
-        for (Correction c : entries) {
-            doc.corrections.add(new Entry(c));
-        }
-        for (FieldDeclaration field : fieldDeclarations) {
-            doc.fieldDefinitions.add(new FieldEntry(field));
-        }
-        for (Merge m : merges) {
-            doc.merges.add(new MergeEntry(m));
-        }
-        for (IdentityLink link : identityLinks) {
-            doc.identityLinks.add(new IdentityEntry(link));
-        }
-        for (FieldSourceRecipe recipe : sourceRecipes) {
-            doc.sourceRecipes.add(new SourceRecipeEntry(recipe));
-        }
-        for (CuratedInstance instance : instances) {
-            doc.instances.add(new InstanceEntry(instance));
-        }
-        MAPPER.writerWithDefaultPrettyPrinter().writeValue(file, doc);
     }
 
     /** Set (or replace) a manually curated value for one field of one instance. */
@@ -437,6 +472,8 @@ public final class ManualCuration implements CorrectionSource {
         public List<IdentityEntry> identityLinks = new ArrayList<>();
         public List<SourceRecipeEntry> sourceRecipes = new ArrayList<>();
         public List<InstanceEntry> instances = new ArrayList<>();
+        @JsonInclude(JsonInclude.Include.NON_EMPTY)
+        public List<InfoboxLinkDecision> infoboxLinkDecisions = new ArrayList<>();
     }
 
     static final class Entry {

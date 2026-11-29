@@ -698,8 +698,12 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
                     "For a graph in this project, use Review graph decisions, save the decisions, "
                             + "and build again. For a dependency, open that project to review its graph.",
                     report -> {
+                        if (report.outcome() == ProjectBuild.State.AWAITING_DECISION
+                                || report.outcome() != ProjectBuild.State.CURRENT
+                                        && report.files().contains(ManualCuration.fileForSnapshot(snapshot).getPath())) {
+                            sessionGuard.acceptWritesFrom(guard);
+                        }
                         if (report.outcome() != ProjectBuild.State.AWAITING_DECISION) return;
-                        sessionGuard.acceptWritesFrom(guard);
                         graphReview.reset(project);
                         graphReview.select(selectedClass);
                         graphAwaitingReview = report.steps().stream()
@@ -708,7 +712,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
                                 .filter(step -> step.kind() == BuildOperation.Kind.APPLY_GRAPH_DECISIONS)
                                 .map(step -> step.target(project.projectModel()))
                                 .filter(Objects::nonNull).findFirst().orElse(null);
-                    });
+                    }, () -> sessionGuard.acceptWritesFrom(guard));
             buildPlanOpen = true;
             SwingProcessWorkflow.embed(buildRunner, action, new SwingProcessWorkflow.Embedded(
                     buildDetail, () -> {

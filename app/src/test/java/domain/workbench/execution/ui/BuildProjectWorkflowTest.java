@@ -102,6 +102,33 @@ class BuildProjectWorkflowTest {
         assertEquals("proposes changes for review", reviewOnly.get("May change"));
     }
 
+    /** #587: the plan lists the saved Build choices by class name, so a skip can be found
+     *  and forgotten instead of edited in the curation JSON. */
+    @Test void theBuildPlanListsSavedDecisionsByClassName() {
+        var project = new GeneratedProjectModel();
+        project.name("Groups");
+        var group = project.rootClass();
+        group.className("DeityGroup");
+        var deity = project.getOrCreateClass("EgyptianDeity");
+        var owner = new domain.curation.InfoboxLinkDecision.Instance(group.declarationId(), "Q233458");
+        var member = new domain.curation.InfoboxLinkDecision.Instance(deity.declarationId(), "Q29409");
+        var site = new domain.curation.InfoboxLinkDecision.Site(owner, "members", "Rendered.Members", "Atum");
+        var evidence = new domain.curation.InfoboxLinkDecision.Evidence("wikipedia:enwiki:Ennead", "digest",
+                List.of(member), List.of(member));
+        var cards = BuildProjectWorkflow.decisions(project, List.of(
+                new domain.curation.InfoboxLinkDecision(site, evidence, "https://en.wikipedia.org/wiki/Ennead",
+                        domain.curation.InfoboxLinkDecision.Action.USE_TARGET, member),
+                new domain.curation.InfoboxLinkDecision(site, evidence, "",
+                        domain.curation.InfoboxLinkDecision.Action.SKIP_LINK, null)))
+                .stream().map(DynamicViewable.class::cast).toList();
+
+        assertEquals("DeityGroup Q233458.members — Atum", cards.getFirst().getDisplayName());
+        assertEquals("Use EgyptianDeity Q29409", cards.getFirst().get("Decision"));
+        assertEquals("Rendered.Members", cards.getFirst().get("Row"));
+        assertEquals("Skip this link", cards.getLast().get("Decision"));
+        assertTrue(plan(project).tabs().stream().anyMatch(tab -> tab.title().equals("Saved decisions")));
+    }
+
     private static domain.datasource.api.SourceBinding evidence(String operation, Map<String, String> parameters) {
         return new domain.datasource.api.SourceBinding(domain.datasource.api.SourceBindingTarget.fieldValue(
                 "DeityGroup", "members", domain.datasource.api.SourceBindingSlot.CANDIDATE_EVIDENCE),
