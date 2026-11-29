@@ -88,7 +88,7 @@ public final class CuratedInstances {
                 value.name(declaration.displayName());
             }
             ValueSource source = declaration.source();
-            value.acceptedSource(source == null ? null : source.recordLink());
+            value.acceptedRecord(source);
             materialized.add(value);
         }
 

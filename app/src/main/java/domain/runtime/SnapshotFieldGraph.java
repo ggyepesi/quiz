@@ -1,6 +1,6 @@
 package domain.runtime;
 
-import domain.runtime.WikidataDynamicObject;
+import domain.provenance.InstanceSources;
 
 import objectview.field.FieldKind;
 import objectview.field.FieldRef;
@@ -271,9 +271,10 @@ public final class SnapshotFieldGraph {
                 // can visibly carry provenance before save while its persisted class
                 // configuration says the field does not exist.
                 if (!object.dynamicFieldValues().isEmpty()) {
-                    objectview.field.FieldSet fields = objectview.field.FieldSet.of(object);
+                    objectview.field.FieldSet fields = InstanceSources.backing(object);
                     for (objectview.field.FieldRef field : fields.fields()) {
-                        if (object.dynamicFieldValues().containsKey(field.name())) continue;
+                        if (InstanceSources.FIELD.equals(field.name())
+                                || object.dynamicFieldValues().containsKey(field.name())) continue;
                         if (field.role() == objectview.field.FieldRole.NONE
                                 && !field.link() && !field.reference()) continue;
                         FieldShape shape = type.fields.computeIfAbsent(field.name(), FieldShape::new);
@@ -448,7 +449,7 @@ public final class SnapshotFieldGraph {
             if (WikidataDynamicObject.isInternalClassName(typeName)) {
                 return;
             }
-            FieldSchema schema = domain.fieldSchema(typeName);
+            FieldSchema schema = InstanceSources.backingSchema(domain.fieldSchema(typeName));
             if (schema == null || !chain.add(typeName)) {
                 return;
             }
@@ -459,7 +460,8 @@ public final class SnapshotFieldGraph {
                     ? null : baseType;
             for (FieldRef declared : schema.fields()) {
                 if (declared == null || declared.name() == null
-                        || declared.name().isBlank()) {
+                        || declared.name().isBlank()
+                        || InstanceSources.FIELD.equals(declared.name())) {
                     continue;
                 }
                 FieldShape field = type.fields.computeIfAbsent(

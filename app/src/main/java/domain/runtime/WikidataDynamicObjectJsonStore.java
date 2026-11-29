@@ -6,6 +6,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
 import domain.DomainModel;
+import domain.provenance.InstanceSources;
+import objectview.field.FieldSchema;
 
 import java.io.File;
 import java.io.IOException;
@@ -867,12 +869,13 @@ public class WikidataDynamicObjectJsonStore {
         if (objects == null || graph == null) {
             return;
         }
+        Map<String, FieldSchema> schemas = new LinkedHashMap<>();
         for (WikidataDynamicObject object : objects) {
             String className = mostSpecificClass(
                     object.directClassNames(), graph);
             if (className == null) className = object.typeName();
-            object.dynamicFieldSchema(
-                    graph.fieldSchema(className, Set.of()));
+            object.dynamicFieldSchema(schemas.computeIfAbsent(className,
+                    type -> InstanceSources.schema(graph.fieldSchema(type, Set.of()))));
             // Being a part is a property of the TYPE, so it survives the round trip
             // through the schema rather than through each object: reloaded, it is still
             // kept out of the served datasets.

@@ -1,5 +1,6 @@
 package domain.runtime;
 
+import domain.provenance.InstanceSources;
 import domain.datasource.SourceRef;
 import domain.datasource.evidence.ExtractedClaim;
 import domain.datasource.evidence.SourceDocument;
@@ -8,6 +9,7 @@ import objectview.annotations.Hidden;
 import objectview.field.DynamicFields;
 import objectview.field.FieldSchema;
 import objectview.field.FieldRef;
+import objectview.field.FieldSet;
 import objectview.field.LinkedTextSequence;
 import objectview.field.ReflectionFieldSet;
 
@@ -46,14 +48,31 @@ public class WikidataDynamicObject extends objectview.ViewableAdapter
     @JsonIgnore
     private transient LinkedTextSequence acceptedSource;
 
-    public void acceptedSource(LinkedTextSequence value) { acceptedSource = value; }
+    @Hidden private transient InstanceSources.Entry acceptedRecord;
+
+    public void acceptedRecord(domain.curation.ValueSource value) {
+        acceptedSource = value == null ? null : value.recordLink();
+        acceptedRecord = InstanceSources.accepted(value, acceptedSource);
+    }
+
+    @Hidden private transient FieldSet sourceProjection;
+
+    @Override public FieldSet fields() {
+        if (sourceProjection == null) {
+            FieldSet backing = super.fields();
+            FieldSchema original = InstanceSources.backingSchema(dynamicFieldSchema);
+            if (original != null) backing = new objectview.field.SchemaFieldSet(backing, original);
+            sourceProjection = InstanceSources.fields(backing, () -> acceptedRecord);
+        }
+        return sourceProjection;
+    }
     public LinkedTextSequence acceptedSource() { return acceptedSource; }
 
     public static FieldRef acceptedSourceField() { return AcceptedSourceDeclaration.FIELD; }
 
     private static final class AcceptedSourceDeclaration {
         private static final FieldRef FIELD =
-                new ReflectionFieldSet(new WikidataDynamicObject()).field("acceptedSource");
+                new ReflectionFieldSet(new WikidataDynamicObject()).field(InstanceSources.ACCEPTED_FIELD);
     }
 
     // Only installed on a staged copy used for field review. A provider reports the
@@ -541,7 +560,10 @@ public class WikidataDynamicObject extends objectview.ViewableAdapter
 
     @Override public FieldSchema dynamicFieldSchema() { return dynamicFieldSchema; }
 
-    public void dynamicFieldSchema(FieldSchema schema) { this.dynamicFieldSchema = schema; }
+    public void dynamicFieldSchema(FieldSchema schema) {
+        dynamicFieldSchema = InstanceSources.schema(schema);
+        sourceProjection = null;
+    }
 
     /** Read-through map: persisted domain values retain their order, and configured
      * runtime values supplement/override them without making writes persistent. */
@@ -790,6 +812,7 @@ public class WikidataDynamicObject extends objectview.ViewableAdapter
         copy.part = part;
         copy.referenceLabel = referenceLabel;
         copy.acceptedSource = acceptedSource;
+        copy.acceptedRecord = acceptedRecord;
         copy.aliases = new ArrayList<>(aliases);
         copy.categoryMemberships = new ArrayList<>(categoryMemberships);
         copy.categoryMembershipsAnswered = categoryMembershipsAnswered;

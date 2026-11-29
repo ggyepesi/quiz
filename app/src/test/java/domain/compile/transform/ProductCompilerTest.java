@@ -1,6 +1,7 @@
 package domain.compile.transform;
 
 import org.junit.jupiter.api.Test;
+import domain.provenance.InstanceSources;
 import domain.transform.app.ProductDomain;
 import domain.DomainField;
 import domain.curation.Correction;
@@ -341,12 +342,12 @@ class ProductCompilerTest {
         assertNull(field(d, "Nomination", "source"), "not an operation argument");
 
         FieldTypeSource.FieldTypeInfo entitySource =
-                d.fieldTypes("OscarNominations").field("wikidataSource");
+                d.fieldTypes("OscarNominations").field(InstanceSources.FIELD);
         FieldTypeSource.FieldTypeInfo statementSource =
-                d.fieldTypes("Nomination").field("wikidataSource");
+                d.fieldTypes("Nomination").field(InstanceSources.FIELD);
         assertNotNull(entitySource);
         assertNotNull(statementSource);
-        assertEquals("Wikidata source", entitySource.label());
+        assertEquals("Sources", entitySource.label());
         assertEquals(objectview.field.FieldRole.PROVENANCE, entitySource.role());
         assertEquals(entitySource.label(), statementSource.label());
         assertEquals(entitySource.role(), statementSource.role());
@@ -373,7 +374,7 @@ class ProductCompilerTest {
                 amun, domain.fieldSchema("EgyptianDeity"));
 
         domain.provenance.WikipediaSource source = assertInstanceOf(
-                domain.provenance.WikipediaSource.class, fields.read("wikipediaSource"));
+                domain.provenance.WikipediaSource.class, InstanceSources.backing(amun).read("wikipediaSource"));
         assertEquals("https://en.wikipedia.org/wiki/Amun", source.url());
         assertTrue(objectview.field.FieldSet.of(source).displayField().link(),
                 "the runtime value must retain its linked display declaration");
@@ -498,7 +499,7 @@ class ProductCompilerTest {
         // target -> Category: a reference and therefore expandable.
         assertTrue(field(d, "Nomination", "target").reference());
         assertNotNull(ts.field("target").nested());
-        assertNotNull(ts.field("target").nested().field("wikidataSource"));
+        assertNotNull(ts.field("target").nested().field(InstanceSources.FIELD));
 
         // nominee -> OscarNominations (fielded) stays expandable.
         assertNotNull(ts.field("nominee").nested());

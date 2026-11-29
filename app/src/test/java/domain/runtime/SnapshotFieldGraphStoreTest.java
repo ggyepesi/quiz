@@ -6,6 +6,8 @@ import domain.runtime.WikidataDynamicObject;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
+import domain.provenance.InstanceSources;
+import domain.provenance.Source;
 import org.junit.jupiter.api.io.TempDir;
 import domain.DomainField;
 import domain.config.FieldCardinality;
@@ -125,6 +127,35 @@ class SnapshotFieldGraphStoreTest {
         assertFalse(domain.fields("State").stream()
                 .anyMatch(field -> "wikidataSource".equals(field.field())),
                 "inspectable provenance is not a domain-operation field");
+    }
+
+    @Test void aLoadedDomainsSourcesAreNeverWrittenBackIntoTheSnapshot() throws Exception {
+        var model = new GeneratedProjectModel();
+        var person = new GeneratedClassModel("Person");
+        domain.config.ClassSourceBindings.wikipediaArticle(person, true);
+        model.rootClass(person);
+        var entity = wdo("Q42", "Person", false);
+        entity.enwikiTitle("Douglas Adams");
+        entity.put("description", "writer");
+
+        var store = new WikidataDynamicObjectJsonStore();
+        File initial = new File(dir, "original.snapshot.json");
+        store.saveWithFieldGraph(List.of(entity), initial, model);
+        var loaded = store.loadAllWithFieldGraph(initial);
+        var pool = new ArrayList<>(loaded.objects());
+        var product = domain.compile.transform.ProductCompiler.compile(model, pool);
+        var fields = objectview.field.FieldSet.of(pool.getFirst());
+        List<?> origins = assertInstanceOf(List.class, fields.read(InstanceSources.FIELD));
+        assertEquals(List.of("Q42", "enwiki:Douglas Adams"),
+                origins.stream().map(Source.class::cast).map(Source::id).toList());
+
+        File saved = new File(dir, "resaved.snapshot.json");
+        store.saveWithFieldGraph(pool, saved, product);
+        var storedGraph = store.loadAllWithFieldGraph(saved).fieldGraph();
+        assertNotNull(storedGraph.fieldSchema("Person", java.util.Set.of()).field("wikidataSource"));
+        assertNotNull(storedGraph.fieldSchema("Person", java.util.Set.of()).field("wikipediaSource"));
+        assertFalse(java.nio.file.Files.readString(saved.toPath()).contains(
+                InstanceSources.FIELD));
     }
 
     @Test void generatedModelSubclassHierarchySurvivesTheRichSave() throws Exception {

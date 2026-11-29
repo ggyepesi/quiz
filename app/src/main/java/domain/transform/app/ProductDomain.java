@@ -1,5 +1,6 @@
 package domain.transform.app;
 
+import domain.provenance.InstanceSources;
 import domain.runtime.SnapshotDomain;
 
 import objectview.Viewable;
@@ -89,7 +90,7 @@ public final class ProductDomain implements DomainModel, SchemaView {
     }
 
     @Override public FieldSchema fieldSchema(String type) {
-        return schema.fieldSchema(type);
+        return InstanceSources.schema(schema.fieldSchema(type));
     }
 
     @Override public boolean entityOrigin(String type, objectview.field.FieldPath path) {

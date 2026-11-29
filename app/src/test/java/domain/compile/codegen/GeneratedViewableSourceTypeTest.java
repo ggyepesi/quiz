@@ -13,6 +13,7 @@ import domain.config.ClassSourceBindings;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -137,10 +138,14 @@ class GeneratedViewableSourceTypeTest {
                      new GeneratedViewableRuntimeBuilder().build(body)) {
             objectview.Viewable mapped = new GeneratedViewableMapper(runtime)
                     .mapRoots(List.of(dynamic)).getFirst();
-            Object article = objectview.field.FieldSet.of(mapped).read("wikipediaSource");
+            Object article = domain.provenance.InstanceSources.backing(mapped).read("wikipediaSource");
             assertTrue(article instanceof domain.provenance.WikipediaSource);
             assertEquals("https://en.wikipedia.org/wiki/Sun",
                     ((domain.provenance.WikipediaSource) article).url());
+            List<?> origins = assertInstanceOf(List.class, objectview.field.FieldSet.of(mapped)
+                    .read(domain.provenance.InstanceSources.FIELD));
+            assertTrue(origins.stream().map(domain.provenance.Source.class::cast)
+                    .anyMatch(origin -> "enwiki:Sun".equals(origin.id())));
         }
     }
 
@@ -169,7 +174,7 @@ class GeneratedViewableSourceTypeTest {
                     .field("wikidataStatements");
             assertEquals("Wikidata statements", sourceField.label());
             assertEquals(objectview.field.FieldRole.PROVENANCE, sourceField.role());
-            assertEquals(List.of(), objectview.field.FieldSet.of(mapped)
+            assertEquals(List.of(), domain.provenance.InstanceSources.backing(mapped)
                     .read("wikidataSource"));
             assertEquals("https://www.wikidata.org/wiki/Q28", mapped.getUrl());
         }
@@ -203,7 +208,7 @@ class GeneratedViewableSourceTypeTest {
                     .mapRoots(java.util.List.of(source)).getFirst();
             assertTrue(mapped instanceof domain.provenance.GeneratedEntity);
             assertEquals("Q28", ((objectview.Viewable) mapped).getIdentifier());
-            Object provenance = objectview.field.FieldSet.of((objectview.Viewable) mapped)
+            Object provenance = domain.provenance.InstanceSources.backing((objectview.Viewable) mapped)
                     .read("wikidataSource");
             assertEquals("Q28", ((domain.provenance.WikidataSource)
                     ((java.util.List<?>) provenance).getFirst()).qid());
@@ -260,7 +265,7 @@ class GeneratedViewableSourceTypeTest {
                     .mapRoots(java.util.List.of(owner, root));
 
             assertEquals(2, mapped.size());
-            Object sources = objectview.field.FieldSet.of(mapped.get(1))
+            Object sources = domain.provenance.InstanceSources.backing(mapped.get(1))
                     .read("wikidataSource");
             assertEquals(java.util.List.of(new domain.provenance.WikidataSource("Q1")),
                     sources);
@@ -325,7 +330,7 @@ class GeneratedViewableSourceTypeTest {
                     .mapRoots(java.util.List.of(root, firstReference, secondReference));
 
             assertEquals(1, mapped.size());
-            Object sources = objectview.field.FieldSet.of(mapped.getFirst())
+            Object sources = domain.provenance.InstanceSources.backing(mapped.getFirst())
                     .read("wikidataSource");
             assertEquals(java.util.List.of(new domain.provenance.WikidataSource("Q71231")),
                     sources);

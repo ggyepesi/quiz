@@ -406,8 +406,9 @@ public class QueryObjectResultPanel
                         schemaDomain.configSample(type), hiddenFields(type),
                         schemaDomain.fieldTypes(type), null, null);
             } else {
+                Viewable sample = values.getFirst();
                 multi.addSection(entry.getKey(), sectionTitle(entry.getKey(), values.size()),
-                        values.getFirst().getClass(), capped(values));
+                        sample.getClass(), capped(values), sample, null, null, null, null);
             }
         }
         multi.build(1);

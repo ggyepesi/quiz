@@ -41,7 +41,7 @@ class QueryObjectResultPanelIdentityTest {
                     new java.util.ArrayList<>(panel.displayedObjectsByType().keySet()),
                     "actions beside the instances view see its displayed class sections");
             assertSame(person, panel.displayedObjectsByType().get("Person").getFirst());
-            Object value = objectview.field.FieldSet.of(person)
+            Object value = domain.provenance.InstanceSources.backing(person)
                     .read("wikidataSource");
             assertEquals("Q1", ((domain.provenance.WikidataSource)
                     assertInstanceOf(List.class, value).getFirst()).qid());
@@ -50,9 +50,10 @@ class QueryObjectResultPanelIdentityTest {
             collect(panel, objectview.view.SearchableView.class, sections);
             assertEquals(2, sections.size());
             assertTrue(sections.stream().allMatch(view ->
-                            view.search().getViewConfig().hasField("wikidataSource")),
-                    "the real multi-type instances view discovers the normal "
-                            + "datasource-declared field from each generated class");
+                            view.search().getViewConfig().hasField(domain.provenance.InstanceSources.FIELD)),
+                    "the multi-type instances view configures Sources for every generated class");
+            assertTrue(sections.stream().noneMatch(view ->
+                    view.search().getViewConfig().hasField("wikidataSource")));
         }
     }
 

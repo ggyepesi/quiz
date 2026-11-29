@@ -613,7 +613,7 @@ public final class ViewableJson {
         @Override public ViewableView.Field collection(RenderExecutor.Decision decision,
                                                        Context context) {
             return collection(context.owner(), decision.field().name(), decision,
-                    context.ancestors());
+                    context.ancestors()).collectionLabel(decision.field().label());
         }
 
         private static ViewableView.Ref navigation(RenderExecutor.Level object) {

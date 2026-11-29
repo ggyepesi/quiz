@@ -19,6 +19,12 @@ public interface DatasourceProvider {
         return List.of();
     }
 
+    /** Every instance field this provider can contribute, including those that depend
+     *  on a configured operation; consumers that ask what a field means read this. */
+    default List<? extends DatasourceInstanceField> declaredInstanceFields() {
+        return instanceFields();
+    }
+
     default Optional<DatasourceOperation> operation(String operationId) {
         return operations().stream()
                 .filter(operation -> operation.id().equals(operationId))

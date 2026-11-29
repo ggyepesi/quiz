@@ -92,6 +92,13 @@ public record ViewableView(
                     null, null, null);
         }
 
+        /** Use the schema label for a collection heading without changing its field key. */
+        public Field collectionLabel(String heading) {
+            if (heading == null || heading.isBlank() || heading.equals(name)) return this;
+            return new Field(name, kind, value, values, heading, url, ref, refs, nodes,
+                    size, open, links);
+        }
+
         /** This field as a collection of {@code size} members that starts unfolded
          *  when {@code open}. */
         public Field collection(int size, boolean open) {

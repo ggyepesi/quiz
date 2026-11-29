@@ -68,6 +68,7 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
             new DatasourceInstanceField() {
                 @Override public String name() { return SOURCE_FIELD; }
                 @Override public String label() { return "Wikidata source"; }
+                @Override public boolean instanceOrigin() { return true; }
                 @Override public SourceValueSchema valueSchema() {
                     return SourceValueSchema.collection(
                             SourceValueKind.ENTITY_REFERENCE, ID);
@@ -262,6 +263,14 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
         return List.of(SOURCE, STATEMENTS);
     }
 
+    @Override public List<? extends DatasourceInstanceField> declaredInstanceFields() {
+        var declared = new java.util.ArrayList<DatasourceInstanceField>(instanceFields());
+        declared.add(ALTERNATE_NAMES);
+        declared.add(ROUTE_MATCHES);
+        declared.add(new WikipediaArticleField("enwiki"));
+        return List.copyOf(declared);
+    }
+
     @Override public List<? extends DatasourceInstanceField> instanceFields(
             domain.datasource.api.SourceBinding binding) {
         if (binding == null || !ID.equals(binding.recipe().providerId())) {
@@ -291,6 +300,7 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
     private record WikipediaArticleField(String wiki) implements DatasourceInstanceField {
         @Override public String name() { return WIKIPEDIA_SOURCE_FIELD; }
         @Override public String label() { return "Wikipedia source"; }
+        @Override public boolean instanceOrigin() { return true; }
         @Override public SourceValueSchema valueSchema() {
             return new SourceValueSchema(SourceValueKind.ENTITY_REFERENCE, false,
                     domain.datasource.wikipedia.WikipediaDatasourceProvider.ID);

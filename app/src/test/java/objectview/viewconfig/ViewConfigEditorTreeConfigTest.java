@@ -3,6 +3,7 @@ package objectview.viewconfig;
 import objectview.field.RecordTypes;
 
 import org.junit.jupiter.api.Test;
+import domain.provenance.InstanceSources;
 import domain.transform.DynamicViewable;
 
 import java.util.List;
@@ -294,23 +295,23 @@ class ViewConfigEditorTreeConfigTest {
                 "Laureate fields must be discovered recursively");
     }
 
-    @Test void wikidataSourceExposesItsQidLinkToFieldConfigurations()
+    @Test void sourcesExposeTheirLinkedCaptionToFieldConfigurations()
             throws Exception {
         var entity = new domain.runtime.WikidataDynamicObject(
                 "Q42", "Douglas Adams");
         objectview.Viewable source = (objectview.Viewable) ((java.util.List<?>)
-                objectview.field.FieldSet.of(entity).read("wikidataSource")).getFirst();
+                objectview.field.FieldSet.of(entity).read(InstanceSources.FIELD)).getFirst();
         var directRows = ConfigFieldRowSource.INSTANCE.rows(new FieldRowContext(
                 ViewConfig.of(source.getClass()), source, false, false,
                 java.util.Set.of(), null));
-        assertTrue(directRows.stream().anyMatch(row -> "identity".equals(row.configName())),
+        assertTrue(directRows.stream().anyMatch(row -> "caption".equals(row.configName())),
                 () -> "the source itself must publish the link row; rows=" + directRows);
         ViewConfig config = ViewConfig.of(entity.getClass());
         config.setAllFields(false);
         ViewConfigEditor editor = new ViewConfigEditor(config, entity);
         editor.setConnectedFieldSelection(true);
         objectview.field.FieldPath qidLink = objectview.field.FieldPath.parse(
-                "wikidataSource.identity");
+                InstanceSources.FIELD + ".caption");
 
         editor.setSelectedPath(qidLink);
 
@@ -339,9 +340,13 @@ class ViewConfigEditorTreeConfigTest {
         editor.setConnectedFieldSelection(true);
         editor.setFieldTypes(compiledDomain.fieldTypes("EgyptianDeity"));
 
-        assertAll(() -> assertEquals(0, rowDepth(editor, "wikidataSource")),
-                () -> assertEquals(0, rowDepth(editor, "wikipediaSource")),
+        assertAll(() -> assertEquals(0, rowDepth(editor, InstanceSources.FIELD)),
+                () -> assertFalse(hasRow(editor, "wikidataSource")),
+                () -> assertFalse(hasRow(editor, "wikipediaSource")),
                 () -> assertEquals(0, rowDepth(editor, "summary")));
+        objectview.field.FieldPath caption = objectview.field.FieldPath.parse(InstanceSources.FIELD + ".caption");
+        editor.setSelectedPath(caption);
+        assertEquals(caption, editor.selectedPath());
     }
 
     @Test void schemaBackedReferenceCycleCanBeConfiguredToAnyManualDepth()

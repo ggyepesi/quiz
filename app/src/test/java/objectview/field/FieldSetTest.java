@@ -1,6 +1,7 @@
 package objectview.field;
 
 import org.junit.jupiter.api.Test;
+import domain.provenance.InstanceSources;
 import objectview.Viewable;
 import objectview.ViewableAdapter;
 import domain.transform.app.ProductClass;
@@ -47,7 +48,7 @@ class FieldSetTest {
     @Test void picksTheBackingImplementation() {
         assertInstanceOf(LayeredFieldSet.class, FieldSet.of(new Film()));
         FieldSet dynamic = FieldSet.of(new WikidataDynamicObject("Q1", "Casino"));
-        assertInstanceOf(LayeredFieldSet.class, dynamic);
+        assertInstanceOf(LayeredFieldSet.class, InstanceSources.backing(dynamic));
     }
 
     @Test void reflectionEnumeratesAndTypesFromDeclaredFields() {
@@ -98,9 +99,9 @@ class FieldSetTest {
 
         Map<String, FieldRef> f = byName(FieldSet.of(wdo, schema));
 
-        assertEquals(7, f.size(),
+        assertEquals(6, f.size(),
                 "schema fields plus datasource evidence and the display-name contract field");
-        assertEquals(FieldRole.PROVENANCE, f.get("wikidataSource").role());
+        assertEquals(FieldRole.PROVENANCE, f.get(InstanceSources.FIELD).role());
         assertEquals(FieldRole.PROVENANCE, f.get("wikidataStatements").role());
         assertEquals(FieldRole.NONE, f.get("wikidataRelationRouteMatches").role());
         assertTrue(f.get("cast").collection(), "schema says collection despite the single value");
@@ -131,7 +132,7 @@ class FieldSetTest {
         dynamic.put("cast", new WikidataDynamicObject("Q2", "Actor"));
         dynamic.put("unexpected", "kept");
         FieldSet dynamicSet = FieldSet.of(dynamic, schema);
-        assertEquals(List.of("cast", "unexpected", "acceptedSource", "wikidataSource",
+        assertEquals(List.of("cast", "unexpected", InstanceSources.FIELD,
                         "wikidataStatements", "wikidataRelationRouteMatches",
                         ViewableContractFieldSet.DISPLAY_KEY),
                 dynamicSet.fields().stream().map(FieldRef::name).toList());
@@ -148,9 +149,9 @@ class FieldSetTest {
         WikidataDynamicObject wdo = new WikidataDynamicObject("Q1", "N");
         Map<String, FieldRef> f = byName(FieldSet.of(wdo, pc.asFieldSchema()));
 
-        assertEquals(8, f.size(),
+        assertEquals(7, f.size(),
                 "model fields plus datasource evidence and the display-name contract field");
-        assertEquals(FieldRole.PROVENANCE, f.get("wikidataSource").role());
+        assertEquals(FieldRole.PROVENANCE, f.get(InstanceSources.FIELD).role());
         assertEquals(FieldRole.PROVENANCE, f.get("wikidataStatements").role());
         assertEquals(FieldKind.ORDERED, f.get("year").kind());
         assertTrue(f.get("category").collection());

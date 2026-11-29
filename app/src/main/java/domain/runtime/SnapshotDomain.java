@@ -1,5 +1,6 @@
 package domain.runtime;
 
+import domain.provenance.InstanceSources;
 import objectview.Viewable;
 import domain.DomainField;
 import domain.DomainModel;
@@ -91,7 +92,7 @@ public final class SnapshotDomain implements DomainModel {
         if (statementTypes.contains(type)) {
             extraStructural.add("source");
         }
-        return fieldGraph.fieldSchema(type, extraStructural);
+        return InstanceSources.schema(fieldGraph.fieldSchema(type, extraStructural));
     }
 
     @Override public FieldTypeSource fieldTypes(String type) {

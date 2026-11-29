@@ -1,5 +1,6 @@
 package domain.transform.app;
 
+import domain.provenance.InstanceSources;
 import objectview.Viewable;
 import domain.curation.Curatable;
 import domain.curation.CuratedInstances;
@@ -133,7 +134,8 @@ final class CuratableDomain extends DelegatingDomainModel implements Curatable,
     @Override public List<String> servedTypes() { return base.servedTypes(); }
     @Override public String baseType(String type) { return base.baseType(type); }
     @Override public FieldSchema fieldSchema(String type) {
-        return fieldSchemaWithCuration(type, base.fieldSchema(type), curation);
+        FieldSchema declaration = InstanceSources.backingSchema(base.fieldSchema(type));
+        return InstanceSources.schema(fieldSchemaWithCuration(type, declaration, curation));
     }
 
     /** The same effective fields are needed before replay and by the opened domain. */
@@ -155,6 +157,7 @@ final class CuratableDomain extends DelegatingDomainModel implements Curatable,
             FieldRef source = WikidataDynamicObject.acceptedSourceField();
             combined.putIfAbsent(source.name(), source);
         }
+        if (inherited == null && combined.isEmpty()) return null;
         List<objectview.field.FieldRef> immutable = List.copyOf(combined.values());
         return () -> immutable;
     }

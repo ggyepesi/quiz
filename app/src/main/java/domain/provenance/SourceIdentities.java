@@ -72,7 +72,7 @@ public final class SourceIdentities {
     private static java.util.List<Object> provenanceValues(Viewable viewable) {
         if (viewable == null) return java.util.List.of();
         java.util.List<Object> result = new java.util.ArrayList<>();
-        objectview.field.FieldSet fields = objectview.field.FieldSet.of(viewable);
+        objectview.field.FieldSet fields = InstanceSources.backing(viewable);
         for (objectview.field.FieldRef field : fields.fields()) {
             if (field.role() != objectview.field.FieldRole.PROVENANCE) continue;
             addValues(result, fields.read(field.name()));

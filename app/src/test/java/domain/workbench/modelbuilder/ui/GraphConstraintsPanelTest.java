@@ -1191,12 +1191,12 @@ class GraphConstraintsPanelTest {
         assertTrue(savedMembers.get().stream()
                 .map(domain.runtime.WikidataDynamicObject.class::cast)
                 .map(objectview.field.FieldSet::of)
-                .allMatch(fields -> fields.read("wikidataSource")
+                .allMatch(fields -> fields.read(domain.provenance.InstanceSources.FIELD)
                         instanceof java.util.List<?> sources && sources.size() == 1),
                 "every saved graph member has the normal Wikidata source field");
         objectview.field.FieldRef savedSource = savedDomain.get()
                 .fieldSchema("History").fields().stream()
-                .filter(field -> "wikidataSource".equals(field.name()))
+                .filter(field -> domain.provenance.InstanceSources.FIELD.equals(field.name()))
                 .findFirst().orElseThrow();
         assertEquals(objectview.field.FieldRole.PROVENANCE, savedSource.role(),
                 "the artificial class model, not only its instances, declares the source");
@@ -1231,7 +1231,7 @@ class GraphConstraintsPanelTest {
         assertEquals("Root", artifact.instances().getFirst().getDisplayName());
         assertEquals("Q1", artifact.instances().getFirst().getIdentifier());
         assertNotNull(artifact.model().fieldSchema("History")
-                .field("wikidataSource"));
+                .field(domain.provenance.InstanceSources.FIELD));
         ProcessWorkflowResults.Tab<GraphDiscoveryResultStore.Artifact> preview =
                 GraphRunWorkflow.artifactTab("All", artifact, null);
         ProcessWorkflowResults.Card<GraphDiscoveryResultStore.Artifact> card =
@@ -1251,7 +1251,7 @@ class GraphConstraintsPanelTest {
                 ((JLabel) overridden.getComponent(1)).getText());
         assertNotNull(objectview.field.FieldSet.of(preview.shapeSample(),
                         artifact.model().fieldSchema("Position"))
-                .field("wikidataSource"),
+                .field(domain.provenance.InstanceSources.FIELD),
                 "the Position keeps the ordinary Wikidata source link");
         assertEquals("Save graph annotations \"History\" for \"Historical Positions\" "
                         + "with 1 instance and their field model to data/wikidata/"

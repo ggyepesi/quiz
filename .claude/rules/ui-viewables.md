@@ -142,3 +142,8 @@ window) returns the same section; the docked search applies to it again.
 The shared **Show empty fields** control applies to every card view under the same
 multi-instance host, including unchecked classes, nested tabs, group details and
 member cards. All use the same field-presence rule.
+
+Instance-level datasource links appear together in the read-only **Sources**
+collection. It projects the existing source descriptors and accepted-record
+provenance; it is not part of the saved model or snapshot. Field values,
+relation evidence and group membership evidence keep their own provenance.

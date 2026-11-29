@@ -6,7 +6,6 @@ import domain.datasource.schema.FieldType;
 import objectview.field.FieldSet;
 import objectview.field.LinkedTextSequence;
 import objectview.render.Card;
-import objectview.render.LinkRow;
 import objectview.render.ReferenceRow;
 import objectview.render.RenderContext;
 import org.junit.jupiter.api.Test;
@@ -351,7 +350,7 @@ class ConfiguredGroupsTest {
         objectview.group.ViewableGroup<?> group = ConfiguredGroups.materialize(
                 fixture.model(), List.of(fixture.group(), fixture.member()))
                 .getFirst().root().getChildren().iterator().next();
-        Object sources = FieldSet.of(group).read("wikidataSource");
+        Object sources = FieldSet.of(group).read(domain.provenance.InstanceSources.FIELD);
         RenderContext context = new RenderContext();
         context.setCollectionExpanded(sources, true);
         Card[] rendered = new Card[1];
@@ -359,11 +358,21 @@ class ConfiguredGroupsTest {
         SwingUtilities.invokeAndWait(() -> rendered[0] =
                 new Card(group, null, context, false, true));
 
-        LinkRow link = find(rendered[0], LinkRow.class);
-        assertNotNull(link);
-        assertEquals("https://www.wikidata.org/wiki/Q233458", link.url());
+        assertTrue(hasLinkedCaption(rendered[0], "https://www.wikidata.org/wiki/Q233458"));
         assertNull(find(rendered[0], ReferenceRow.class),
                 "a display-only linked object is a link, not an empty expander");
+    }
+
+    private static boolean hasLinkedCaption(java.awt.Component component, String url) {
+        if (component instanceof objectview.render.TextRow row && row.linkedUrls().contains(url)) {
+            return true;
+        }
+        if (component instanceof java.awt.Container container) {
+            for (var child : container.getComponents()) {
+                if (hasLinkedCaption(child, url)) return true;
+            }
+        }
+        return false;
     }
 
     private static Fixture fixture() {

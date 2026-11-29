@@ -24,7 +24,8 @@ test('the generic card renders a Wikipedia-acquired Egyptian deity symbol', asyn
   await page.getByRole('button', { name: 'Amun' }).click();
 
   await expect(page.getByText('was sceptre')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Amun ↗' }))
+  await page.getByRole('button', { name: /Sources \(2\)/ }).click();
+  await expect(page.getByRole('link', { name: 'Wikipedia: Amun' }))
     .toHaveAttribute('href', 'https://en.wikipedia.org/wiki/Amun');
 
   await page.getByRole('button', { name: 'Anubis' }).click();

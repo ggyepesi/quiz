@@ -28,12 +28,11 @@ class WikidataStatementDiscoveryResultTest {
         WikidataDynamicObject union = WikidataStatementDiscoveryResult.unionSample(
                 List.of(first, second));
 
-        Object sources = FieldSet.of(union).read("wikidataSource");
+        Object sources = FieldSet.of(union).read(domain.provenance.InstanceSources.FIELD);
         assertTrue(sources instanceof List<?> values && values.size() == 1,
-                "the union shape must expose wikidataSource to ObjectView");
-        domain.provenance.WikidataSource source = (domain.provenance.WikidataSource)
-                ((List<?>) sources).getFirst();
-        assertEquals("https://www.wikidata.org/wiki/Q1", source.wikidataUrl());
+                "the union shape exposes Sources in ObjectView");
+        domain.provenance.Source source = (domain.provenance.Source) ((List<?>) sources).getFirst();
+        assertEquals("Q1", source.id());
         assertTrue(union.dynamicFields().containsKey("instance of (P31)"));
         WikidataDynamicObject position = (WikidataDynamicObject)
                 union.get("position held (P39)");
@@ -57,7 +56,7 @@ class WikidataStatementDiscoveryResultTest {
         assertEquals(1, result.size());
         WikidataDynamicObject root = result.getFirst();
         assertEquals("Q1", root.getIdentifier());
-        assertEquals(1, ((List<?>) FieldSet.of(root).read("wikidataSource")).size());
+        assertEquals(1, ((List<?>) FieldSet.of(root).read(domain.provenance.InstanceSources.FIELD)).size());
         WikidataDynamicObject statement = (WikidataDynamicObject) root.get("P39");
         assertEquals("position held (P39)", root.dynamicFieldSchema().field("P39").label());
         assertSame(loadedValue, statement.get("Value"));
@@ -67,8 +66,8 @@ class WikidataStatementDiscoveryResultTest {
                 statement.dynamicFieldSchema().field("P580").label());
         assertEquals("Q3", outside.getIdentifier());
         assertTrue(outside.dynamicFields().isEmpty(),
-                "an entity outside the loaded instances has only its declared wikidataSource");
-        assertEquals(1, ((List<?>) FieldSet.of(outside).read("wikidataSource")).size());
+                "an entity outside the loaded instances has no dynamic data other than its source");
+        assertEquals(1, ((List<?>) FieldSet.of(outside).read(domain.provenance.InstanceSources.FIELD)).size());
     }
 
     @Test void aWikidataLabelContainingAPeriodIsNotUsedAsAFieldPathKey() {

@@ -269,8 +269,13 @@ public final class DomainSchemas {
     private record SchemaFieldTypeSource(
             DomainModel domain, String type) implements FieldTypeSource {
 
+        private FieldSchema schema(String target) {
+            FieldSchema declared = domain.fieldSchema(target);
+            return declared == null ? objectview.field.RecordTypes.schema(target) : declared;
+        }
+
         @Override public FieldTypeInfo field(String name) {
-            FieldSchema schema = domain.fieldSchema(type);
+            FieldSchema schema = schema(type);
             FieldRef field = schema == null ? null : schema.field(name);
             if (field != null) {
                 return schemaInfo(field);
@@ -291,7 +296,7 @@ public final class DomainSchemas {
             FieldTypeSource nested = null;
             if (!field.structural() && target != null
                     && !target.isBlank()) {
-                FieldSchema targetSchema = domain.fieldSchema(target);
+                FieldSchema targetSchema = schema(target);
                 if (targetSchema != null && targetSchema.fields().stream()
                         .anyMatch(f -> !f.structural())) {
                     // This source describes exactly one requested level. Creating the
@@ -309,7 +314,7 @@ public final class DomainSchemas {
         }
 
         @Override public List<String> fieldNames() {
-            FieldSchema schema = domain.fieldSchema(type);
+            FieldSchema schema = schema(type);
             java.util.LinkedHashSet<String> names = new java.util.LinkedHashSet<>();
             // Same rule as the rendering path (ViewableContractFieldSet.overlay): the
             // synthetic display field is offered ONLY when no real field is bound to

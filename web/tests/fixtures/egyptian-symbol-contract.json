@@ -13,10 +13,27 @@
       "type": "EgyptianDeity",
       "fields": [
         {
-          "name": "wikipediaSource",
-          "kind": "link",
-          "label": "Amun",
-          "url": "https://en.wikipedia.org/wiki/Amun"
+          "name": "@instance-sources",
+          "kind": "refs",
+          "label": "Sources",
+          "refs": [
+            {
+              "name": "Wikidata: Q1268",
+              "type": "Instance source",
+              "links": [
+                { "text": "Wikidata: Q1268", "url": "https://www.wikidata.org/wiki/Q1268" }
+              ]
+            },
+            {
+              "name": "Wikipedia: Amun",
+              "type": "Instance source",
+              "links": [
+                { "text": "Wikipedia: Amun", "url": "https://en.wikipedia.org/wiki/Amun" }
+              ]
+            }
+          ],
+          "size": 2,
+          "open": false
         },
         { "name": "symbol", "kind": "text", "value": "was sceptre" }
       ]
@@ -27,10 +44,27 @@
       "type": "EgyptianDeity",
       "fields": [
         {
-          "name": "wikipediaSource",
-          "kind": "link",
-          "label": "Anubis",
-          "url": "https://en.wikipedia.org/wiki/Anubis"
+          "name": "@instance-sources",
+          "kind": "refs",
+          "label": "Sources",
+          "refs": [
+            {
+              "name": "Wikidata: Q47534",
+              "type": "Instance source",
+              "links": [
+                { "text": "Wikidata: Q47534", "url": "https://www.wikidata.org/wiki/Q47534" }
+              ]
+            },
+            {
+              "name": "Wikipedia: Anubis",
+              "type": "Instance source",
+              "links": [
+                { "text": "Wikipedia: Anubis", "url": "https://en.wikipedia.org/wiki/Anubis" }
+              ]
+            }
+          ],
+          "size": 2,
+          "open": false
         },
         { "name": "symbol", "kind": "text", "value": "" }
       ]

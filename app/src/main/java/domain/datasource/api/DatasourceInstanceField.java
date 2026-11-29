@@ -18,6 +18,13 @@ public interface DatasourceInstanceField {
         return objectview.field.FieldRole.PROVENANCE;
     }
 
+    /** Whether this field says where the instance itself came from, so it is shown in
+     *  the instance's read-only Sources, rather than evidence for one of its fields or
+     *  relations, which keeps its own provenance field. */
+    default boolean instanceOrigin() {
+        return false;
+    }
+
     /** Whether this field is auxiliary presentation data. */
     default boolean minor() {
         return false;

@@ -13,25 +13,32 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /** Entity identity and statement evidence use separate ordinary, inspectable fields. */
 class WikidataSourceFieldsTest {
 
-    @Test void aSourceEntityPublishesItsQidAsALinkField() {
+    @Test void aSourceEntityPublishesAReadOnlyCollectionWithoutChangingIdentity() {
         var entity = new domain.runtime.WikidataDynamicObject("Q42", "Douglas Adams");
 
         FieldSet fields = FieldSet.of(entity);
-        FieldRef source = fields.field("wikidataSource");
-
-        assertEquals(objectview.field.FieldRole.PROVENANCE, source.role());
-        assertEquals("Wikidata source", source.label());
+        FieldRef source = fields.field(InstanceSources.FIELD);
+        assertEquals(FieldRole.PROVENANCE, source.role());
+        assertEquals("Sources", source.label());
         assertEquals(FieldKind.COLLECTION, source.kind());
-        domain.provenance.WikidataSource value = (domain.provenance.WikidataSource)
-                assertInstanceOf(List.class, fields.read("wikidataSource")).getFirst();
-        assertEquals("Q42", value.getDisplayName());
-        assertTrue(FieldSet.of(value).field("identity").link());
-        assertEquals(FieldRole.DISPLAY,
-                FieldSet.of(value).field("identity").role());
+        assertNull(fields.field("wikidataSource"));
+        assertNull(fields.read("wikidataSource"));
+
+        List<?> rows = assertInstanceOf(List.class, fields.read(InstanceSources.FIELD));
+        assertThrows(UnsupportedOperationException.class, rows::clear);
+        assertThrows(UnsupportedOperationException.class, () -> fields.write(InstanceSources.FIELD, List.of()));
+        Source value = assertInstanceOf(Source.class, rows.getFirst());
+        assertEquals("Q42", value.id());
+        assertEquals("wikidata", value.provenance());
+        assertEquals("Q42", entity.getIdentifier());
+        assertEquals("Q42", SourceIdentities.wikidata(entity).id());
+        assertEquals("https://www.wikidata.org/wiki/Q42", SourceIdentities.wikidataUrl(entity));
     }
 
     @Test void aStatementRecordPublishesItsEvidenceSeparatelyFromEntitySources() {
@@ -42,11 +49,11 @@ class WikidataSourceFieldsTest {
         record.addWikidataStatementSource(statement);
 
         FieldSet fields = FieldSet.of(record);
-        FieldRef source = fields.field("wikidataSource");
+        FieldRef source = fields.field(InstanceSources.FIELD);
         FieldRef statements = fields.field("wikidataStatements");
 
         assertEquals(FieldKind.COLLECTION, source.kind());
-        assertEquals(List.of(), fields.read("wikidataSource"));
+        assertEquals(List.of(), fields.read(InstanceSources.FIELD));
         assertEquals(FieldKind.COLLECTION, statements.kind());
         assertTrue(statements.annotatedReference());
         assertEquals(List.of(statement), fields.read("wikidataStatements"));
@@ -119,7 +126,7 @@ class WikidataSourceFieldsTest {
         FieldSet fields = FieldSet.of(laocoon);
 
         assertEquals(List.of(new WikidataSource("Q22878")),
-                fields.read("wikidataSource"));
+                InstanceSources.backing(fields).read("wikidataSource"));
         assertEquals(List.of(evidence), fields.read("wikidataStatements"));
     }
 
@@ -154,22 +161,33 @@ class WikidataSourceFieldsTest {
                 "https://www.wikidata.org/wiki/Q12748409"), caption.linkedUrls());
     }
 
-    @Test void theDefaultSourceCaptionKeepsItsWikidataLink() throws Exception {
-        var entity = new domain.runtime.WikidataDynamicObject(
-                "Q42", "Douglas Adams");
-        Object sources = FieldSet.of(entity).read("wikidataSource");
+    @Test void expandingTheSourcesInObjectViewShowsAllOriginLinksOnce() throws Exception {
+        var entity = new domain.runtime.WikidataDynamicObject("Q42", "Douglas Adams");
+        entity.acceptedRecord(new domain.curation.ValueSource("Wikisource (English)",
+                "Record Q42", "", "https://en.wikisource.org/wiki/Example"));
+        Object sources = FieldSet.of(entity).read(InstanceSources.FIELD);
+        assertSame(sources, FieldSet.of(entity).read(InstanceSources.FIELD));
         objectview.render.RenderContext context = new objectview.render.RenderContext();
-        context.setValueLinker(wikidata.ui.WikidataLinks.valueLinker());
-        context.setCollectionExpanded(sources, true);
-        objectview.render.Card[] rendered = new objectview.render.Card[1];
+        javax.swing.SwingUtilities.invokeAndWait(() -> {
+            var card = new objectview.render.Card(entity, null, context, false);
+            var header = find(card, objectview.render.CollectionHeader.class);
+            assertNotNull(header);
+            header.dispatchEvent(new java.awt.event.MouseEvent(header,
+                    java.awt.event.MouseEvent.MOUSE_CLICKED, 0, 0, 5, 5, 1,
+                    false, java.awt.event.MouseEvent.BUTTON1));
+            assertTrue(context.isCollectionExpanded(sources, false));
+            var urls = new java.util.ArrayList<String>();
+            collectLinks(card, urls);
+            assertEquals(List.of("https://en.wikisource.org/wiki/Example",
+                    "https://www.wikidata.org/wiki/Q42"), urls);
+        });
+    }
 
-        javax.swing.SwingUtilities.invokeAndWait(() -> rendered[0] =
-                new objectview.render.Card(entity, null, context, false));
-
-        objectview.render.LinkRow link = find(
-                rendered[0], objectview.render.LinkRow.class);
-        assertNotNull(link);
-        assertEquals("https://www.wikidata.org/wiki/Q42", link.url());
+    private static void collectLinks(java.awt.Component component, List<String> urls) {
+        if (component instanceof objectview.render.TextRow row) urls.addAll(row.linkedUrls());
+        if (component instanceof java.awt.Container container) {
+            for (var child : container.getComponents()) collectLinks(child, urls);
+        }
     }
 
     @Test void aWikipediaSourceUsesItsArticleAsALinkedDisplayField() throws Exception {

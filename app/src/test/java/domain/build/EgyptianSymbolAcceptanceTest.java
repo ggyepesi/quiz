@@ -3,6 +3,7 @@ package domain.build;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
+import domain.provenance.InstanceSources;
 import org.junit.jupiter.api.io.TempDir;
 import quiz.web.ViewableHttpServer;
 import quiz.web.ViewableSource;
@@ -98,16 +99,19 @@ class EgyptianSymbolAcceptanceTest {
         objectview.field.FieldSet fields = objectview.field.FieldSet.of(servedAmun);
         assertEquals("was sceptre", fields.read("symbol"));
         domain.provenance.WikipediaSource wikipedia = (domain.provenance.WikipediaSource)
-                fields.read("wikipediaSource");
+                InstanceSources.backing(servedAmun).read("wikipediaSource");
         assertNotNull(wikipedia);
         assertEquals("https://en.wikipedia.org/wiki/Amun", wikipedia.url());
 
         JsonNode response = httpCard(remapped.instances(), "Q1268");
         assertEquals("Amun", response.path("name").asText());
         assertEquals("was sceptre", field(response, "symbol").path("value").asText());
-        JsonNode source = field(response, "wikipediaSource");
-        assertEquals("https://en.wikipedia.org/wiki/Amun",
-                source.path("url").asText(), response.toPrettyString());
+        JsonNode sources = field(response, InstanceSources.FIELD);
+        assertEquals("Sources", sources.path("label").asText());
+        assertTrue(java.util.stream.StreamSupport.stream(sources.path("refs").spliterator(), false)
+                .flatMap(ref -> java.util.stream.StreamSupport.stream(ref.path("links").spliterator(), false))
+                .anyMatch(link -> "https://en.wikipedia.org/wiki/Amun".equals(link.path("url").asText())),
+                response.toPrettyString());
         JsonNode emptyResponse = httpCard(remapped.instances(), "Q47534");
         assertEquals("", field(emptyResponse, "symbol").path("value").asText());
 
@@ -157,7 +161,7 @@ class EgyptianSymbolAcceptanceTest {
         contract.put("name", response.path("name").asText());
         contract.put("type", response.path("type").asText());
         var fields = contract.putArray("fields");
-        fields.add(field(response, "wikipediaSource"));
+        fields.add(field(response, InstanceSources.FIELD));
         fields.add(field(response, "symbol"));
         return contract;
     }

@@ -27,6 +27,15 @@ public abstract class GeneratedEntity extends ViewableAdapter {
     @Hidden
     private java.util.List<String> occurrenceIdentities = new java.util.ArrayList<>();
 
+    @Hidden private transient objectview.field.FieldSet sourceProjection;
+
+    @Override public objectview.field.FieldSet fields() {
+        if (sourceProjection == null) {
+            sourceProjection = InstanceSources.fields(super.fields(), () -> null);
+        }
+        return sourceProjection;
+    }
+
     @Override public String getIdentifier() { return identifier; }
 
     /** Stable logical identity type. Owned instances use their production-site type

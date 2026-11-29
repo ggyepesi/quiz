@@ -153,7 +153,7 @@ class MythologySavedModelTest {
             var fields = objectview.field.FieldSet.of(character);
             assertEquals(List.of(new domain.provenance.WikidataSource(
                             character.getIdentifier())),
-                    fields.read("wikidataSource"),
+                    domain.provenance.InstanceSources.backing(fields).read("wikidataSource"),
                     character.getDisplayName() + " keeps its one QID source");
         }
         var laocoon = selected.stream()

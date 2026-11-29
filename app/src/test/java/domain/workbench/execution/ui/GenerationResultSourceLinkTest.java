@@ -231,7 +231,7 @@ class GenerationResultSourceLinkTest {
         assertEquals(statement, decision.getIdentifier());
         assertNull(card.decoration().get());
         assertEquals(source,
-                objectview.field.FieldSet.of(decision).read("wikidataSource"));
+                domain.provenance.InstanceSources.backing(decision).read("wikidataSource"));
     }
 
     private static JLabel findLabel(java.awt.Component root, String text) {

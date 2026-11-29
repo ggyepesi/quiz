@@ -1,6 +1,7 @@
 package quiz.web;
 
 import org.junit.jupiter.api.Test;
+import domain.provenance.InstanceSources;
 
 import java.util.List;
 
@@ -62,12 +63,13 @@ class ViewableJsonSourceTest {
                 "Q42", "Douglas Adams");
 
         ViewableView.Field source = source(ViewableJson.of(person,
-                sourceTicks("@view:display", "identity")));
+                sourceTicks("caption")));
 
         assertEquals("refs", source.kind());
+        assertEquals("Sources", source.label());
         ViewableView.Ref identity = source.refs().getFirst();
-        assertEquals("Q42", identity.name());
-        assertEquals("https://www.wikidata.org/wiki/Q42", identity.url());
+        assertEquals("Wikidata: Q42", identity.name());
+        assertEquals("https://www.wikidata.org/wiki/Q42", identity.links().getFirst().url());
         assertNull(identity.inline(),
                 "DISPLAY is painted once as the linked caption, not repeated in a body");
     }
@@ -78,8 +80,8 @@ class ViewableJsonSourceTest {
 
         ViewableView.Ref source = source(ViewableJson.of(person)).refs().getFirst();
 
-        assertEquals("Q42", source.name());
-        assertEquals("https://www.wikidata.org/wiki/Q42", source.url());
+        assertEquals("Wikidata: Q42", source.name());
+        assertEquals("https://www.wikidata.org/wiki/Q42", source.links().getFirst().url());
     }
 
     @Test void multipleStatementsShareOneExpandableWebSourceField() {
@@ -115,7 +117,7 @@ class ViewableJsonSourceTest {
     }
 
     private static objectview.viewconfig.ViewConfig sourceTicks(String... fields) {
-        return ticks("wikidataSource", fields);
+        return ticks(InstanceSources.FIELD, fields);
     }
 
     private static objectview.viewconfig.ViewConfig statementTicks(String... fields) {
@@ -134,7 +136,7 @@ class ViewableJsonSourceTest {
     }
 
     private static ViewableView.Field source(ViewableView view) {
-        return view.fields().stream().filter(f -> "wikidataSource".equals(f.name()))
+        return view.fields().stream().filter(f -> InstanceSources.FIELD.equals(f.name()))
                 .findFirst().orElseThrow(() -> new AssertionError(view.fields()));
     }
 

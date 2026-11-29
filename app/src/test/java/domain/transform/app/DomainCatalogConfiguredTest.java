@@ -26,6 +26,7 @@ import objectview.render.RenderContext;
 import objectview.render.TextBlock;
 import objectview.render.TextRow;
 import org.junit.jupiter.api.Test;
+import domain.provenance.InstanceSources;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -291,22 +292,23 @@ class DomainCatalogConfiguredTest {
         assertFalse(offered.contains("wikidataStatements"));
         assertFalse(offered.contains("wikidataRelationRouteMatches"),
                 "carrier-only evidence must not reappear as an empty field");
-        assertTrue(domain.fieldSchema("NorseStory").field("wikidataSource") != null,
-                "the presentation must not remove the field from the actual class schema");
-        var field = WikidataDynamicObject.acceptedSourceField();
-        assertTrue(offered.contains(field.name()), "keep the source even though the first card lacks it");
-        assertEquals("Accepted source", field.label());
-        assertTrue(offered.stream().noneMatch(name -> name.startsWith("@accepted-source:")),
-                "provider names are values, not field keys");
+        var field = domain.fieldSchema("NorseStory").field(InstanceSources.FIELD);
+        assertTrue(offered.contains(field.name()), "keep Sources even though the first card lacks it");
+        assertEquals("Sources", field.label());
+        assertFalse(offered.contains("acceptedSource"), "provider links use the one collection");
         for (var entry : java.util.Map.of("story:edda", proseEdda, "story:archive", another).entrySet()) {
             var source = entry.getValue();
-            var actual = FieldSet.of(instance(domain, entry.getKey()));
+            var instance = instance(domain, entry.getKey());
+            var actual = FieldSet.of(instance);
             assertEquals(FieldRole.PROVENANCE, actual.field(field.name()).role());
-            assertEquals("Accepted source", actual.field(field.name()).label());
-            var linked = assertInstanceOf(LinkedTextSequence.class, actual.read(field.name()));
+            var descriptor = assertInstanceOf(InstanceSources.Entry.class,
+                    assertInstanceOf(List.class, actual.read(field.name())).getFirst());
+            var linked = assertInstanceOf(LinkedTextSequence.class,
+                    FieldSet.of(descriptor).read("caption"));
             assertEquals(source.kind() + ": " + source.entityId(), linked.text());
             assertEquals(List.of(source.recordUrl()), linked.urls());
-            assertFalse(instance(domain, entry.getKey()).dynamicFieldValues().containsKey(field.name()),
+            assertEquals(source.entityId(), descriptor.id());
+            assertFalse(instance.dynamicFieldValues().containsKey(field.name()),
                     "the sidecar, not the runtime projection, owns the saved source");
         }
     }

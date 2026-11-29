@@ -278,7 +278,7 @@ class PopulationSubjectLoaderTest {
                 "the population subject was discovered, stamped, and pooled");
         assertEquals("The Whale", subject.getDisplayName(),
                 "its label was resolved, not left as a bare QID");
-        Object provenance = objectview.field.FieldSet.of(subject)
+        Object provenance = domain.provenance.InstanceSources.backing(subject)
                 .read("wikidataSource");
         assertEquals("Q105883400", ((domain.provenance.WikidataSource)
                 assertInstanceOf(List.class, provenance).getFirst()).qid(),
