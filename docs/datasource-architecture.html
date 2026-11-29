@@ -103,6 +103,7 @@
       <div class="eyebrow">quiz · datasource activity · 2026-11-29</div>
       <h1>Datasource Architecture</h1>
       <p class="lede">One map for everything the project does with external sources: what is configured, what must be recorded as a build input, what is a run preference, how every binding describes what it reads and may change, which activities run where, and where decisions and results are recorded. Then today's pieces against that map, and the steps that close the gaps.</p>
+      <p><a href="datasource-guide.html">Datasource guide</a> — what each registered provider supplies, how to configure it, and how its results are handled.</p>
     </header>
 
     <section id="model">
@@ -274,7 +275,7 @@
         <li><h3>Persist Build infobox reviews</h3><p>Build saves a target choice or skip in curation and reuses it while the retained row and typed candidates match. A changed conflict needs a new decision. The Find data review is unchanged.</p><span class="meta">#587 · persisted Build decisions</span></li>
         <li><h3>Membership source discovery</h3><p>Class-wide measures from retained evidence, with three promotions: declare claim kind, use for the class, admit.</p><span class="meta">#594</span></li>
         <li><h3>Declared claim kinds and the policy</h3><p>Routes and recipes store group-side list or member-side claim; the opt-in policy writes its outcomes as curation decisions with sources and rule.</p><span class="meta">#589</span></li>
-        <li><h3>Retire per-instance configuration</h3><p>Remove the owner-QID replace, the sentence recipe, the owner-restricted table-row recipes and the one-entity admission; express what remains as curation; regenerate.</p><span class="meta">#592</span></li>
+        <li id="retire-per-instance-configuration"><h3>Retire per-instance configuration</h3><p>Remove the owner-QID replace, the sentence recipe, the owner-restricted table-row recipes and the one-entity admission; express what remains as curation; regenerate.</p><span class="meta">#592</span></li>
         <li><h3>Structure instead of patterns</h3><p>Retain lettered entries and list items as structure in the article artifact, so table projections never split flattened text.</p><span class="meta">to agree</span></li>
         <li><h3>Record source-selecting build inputs</h3><p>Record the effective Wikipedia site and label language, including resolved defaults, so replay does not depend on the current settings.</p><span class="meta">later</span></li>
         <li><h3>A preferences panel</h3><p>Show run preferences that affect speed or strictness in one place, separately from build inputs.</p><span class="meta">later</span></li>
