@@ -17,55 +17,79 @@ Wikipedia
 == Shipped DeityGroup.members projection ==
 stored configuration: DeityGroup.members
   stored configuration: Produced by
-    stored configuration: Primary: Wikidata — 3 bounded relation routes
-      stored configuration: Route: Listed members
-        stored configuration: Step 1: outgoing P527
-      stored configuration: Route: Members with part of group
-        stored configuration: Step 1: incoming P361
-      stored configuration: Route: Members of group
-        stored configuration: Step 1: incoming P463
+    stored configuration: Primary: Wikidata — Bounded relation routes
+      stored configuration: Reads: 3 bounded relation routes
+      stored configuration: Runs during: Generate, Enrich
+      stored configuration: May change: links already-loaded instances
+      stored configuration: Settings
+        stored configuration: Route: Listed members
+          stored configuration: Step 1: outgoing P527
+        stored configuration: Route: Members with part of group
+          stored configuration: Step 1: incoming P361
+        stored configuration: Route: Members of group
+          stored configuration: Step 1: incoming P463
     available slot: + Add fallback source
     available slot: + Add category relation
   stored configuration: Candidate evidence
-    stored configuration: Wikipedia — Table rows — section ‘Description > List of names, provenances and tasks (Wilkinson et al)’, display column ‘Name of the deity’
-      stored configuration: Article table
-        stored configuration: Section: Description > List of names, provenances and tasks (Wilkinson et al)
-        stored configuration: Display column: Name of the deity
-      stored configuration: Field mapping
-        stored configuration: Row class: AssessorOfMaat
-        stored configuration: Row details: rowDetails
-        stored configuration: Source instance: groups
-        stored configuration: Resolved links: deities
-    stored configuration: Wikipedia — Infobox row links — Rendered.Members — replace for Q233458 during Build; add for other owners
-      stored configuration: Rendered infobox row: Rendered.Members
-      stored configuration: Add exact links during Build: true
-      stored configuration: Replace from row for owner QID: Q233458
-    stored configuration: Wikipedia — Article sentence links during Build — Q2984900 — The triad — sentence starting “The group consisted of”
-      stored configuration: Owner QID: Q2984900
-      stored configuration: Section path: The triad
-      stored configuration: Sentence starts with: The group consisted of
-    stored configuration: Wikipedia — Table rows — section ‘Description and partition > Deities of the first eleven caves (Hart)’, display column ‘Deities’ paired with ‘Cavern’, owner Q48803719
-      stored configuration: Article table
-        stored configuration: Section: Description and partition > Deities of the first eleven caves (Hart)
-        stored configuration: Display column: Deities
-        stored configuration: Owner QID: Q48803719
-        stored configuration: Paired context column: Cavern
-      stored configuration: Field mapping
-        stored configuration: Row class: CavernDeityEntry
-        stored configuration: Row details: rowDetails
-        stored configuration: Source instance: groups
-        stored configuration: Resolved links: deities
-    stored configuration: Wikipedia — Table rows — section ‘Description and partition > Deities in the 10th cavern (Wilkinson)’, display column ‘Deities’ paired with ‘Beneficent deeds’, owner Q48803719
-      stored configuration: Article table
-        stored configuration: Section: Description and partition > Deities in the 10th cavern (Wilkinson)
-        stored configuration: Display column: Deities
-        stored configuration: Owner QID: Q48803719
-        stored configuration: Paired context column: Beneficent deeds
-      stored configuration: Field mapping
-        stored configuration: Row class: CavernDeityEntry
-        stored configuration: Row details: rowDetails
-        stored configuration: Source instance: groups
-        stored configuration: Resolved links: deities
+    stored configuration: Wikipedia — Article table-row instances — English Wikipedia table: section ‘Description > List of names, provenances and tasks (Wilkinson et al)’, display column ‘Name of the deity’
+      stored configuration: Runs during: Find data review
+      stored configuration: May change: proposes new instances, created only when accepted
+      stored configuration: Settings
+        stored configuration: Article table
+          stored configuration: Section: Description > List of names, provenances and tasks (Wilkinson et al)
+          stored configuration: Display column: Name of the deity
+        stored configuration: Field mapping
+          stored configuration: Row class: AssessorOfMaat
+          stored configuration: Row details: rowDetails
+          stored configuration: Source instance: groups
+          stored configuration: Resolved links: deities
+    stored configuration: Wikipedia — Rendered infobox row links
+      stored configuration: Reads: English Wikipedia infobox row Rendered.Members
+      stored configuration: Runs during: Generate, Enrich, Find data review, Build, before Save or Publish
+      stored configuration: May change during Generate: retains source evidence
+      stored configuration: May change during Enrich: retains source evidence
+      stored configuration: May change during Find data review: proposes changes for review
+      stored configuration: May change during Build, before Save or Publish: retains source evidence; adds links to already-loaded instances; replaces the list (only Q233458)
+      stored configuration: Settings
+        stored configuration: Rendered infobox row: Rendered.Members
+        stored configuration: Add exact links during Build: true
+        stored configuration: Replace from row for owner QID: Q233458
+    stored configuration: Wikipedia — Article sentence links during Build
+      stored configuration: Reads: English Wikipedia article sentence: The triad — sentence starting “The group consisted of”
+      stored configuration: Runs during: Build, before Save or Publish
+      stored configuration: May change: retains source evidence (only Q2984900); adds links to already-loaded instances (only Q2984900)
+      stored configuration: Settings
+        stored configuration: Owner QID: Q2984900
+        stored configuration: Section path: The triad
+        stored configuration: Sentence starts with: The group consisted of
+    stored configuration: Wikipedia — Article table-row instances — English Wikipedia table: section ‘Description and partition > Deities of the first eleven caves (Hart)’, display column ‘Deities’ paired with ‘Cavern’, owner Q48803719
+      stored configuration: Runs during: Find data review
+      stored configuration: May change: proposes new instances, created only when accepted (only Q48803719)
+      stored configuration: Settings
+        stored configuration: Article table
+          stored configuration: Section: Description and partition > Deities of the first eleven caves (Hart)
+          stored configuration: Display column: Deities
+          stored configuration: Owner QID: Q48803719
+          stored configuration: Paired context column: Cavern
+        stored configuration: Field mapping
+          stored configuration: Row class: CavernDeityEntry
+          stored configuration: Row details: rowDetails
+          stored configuration: Source instance: groups
+          stored configuration: Resolved links: deities
+    stored configuration: Wikipedia — Article table-row instances — English Wikipedia table: section ‘Description and partition > Deities in the 10th cavern (Wilkinson)’, display column ‘Deities’ paired with ‘Beneficent deeds’, owner Q48803719
+      stored configuration: Runs during: Find data review
+      stored configuration: May change: proposes new instances, created only when accepted (only Q48803719)
+      stored configuration: Settings
+        stored configuration: Article table
+          stored configuration: Section: Description and partition > Deities in the 10th cavern (Wilkinson)
+          stored configuration: Display column: Deities
+          stored configuration: Owner QID: Q48803719
+          stored configuration: Paired context column: Beneficent deeds
+        stored configuration: Field mapping
+          stored configuration: Row class: CavernDeityEntry
+          stored configuration: Row details: rowDetails
+          stored configuration: Source instance: groups
+          stored configuration: Resolved links: deities
     available slot: + Add evidence recipe
   reference: Uses
     reference: entity field target: DeityGroupMember

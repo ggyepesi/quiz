@@ -368,6 +368,12 @@ class UnifiedFieldAcquisitionTest {
                         .selectField(model.rootClass().fields().getFirst());
                 var actions = openDatasourceTab(panel);
                 selectAction(actions, WikipediaEvidenceRecipes.describe(binding));
+                var description = find(actions, javax.swing.JTextArea.class,
+                        area -> "field.evidence.description".equals(area.getName())).getText();
+                assertTrue(description.contains("Reads: English Wikipedia infobox row Rendered.Members"),
+                        description);
+                assertTrue(description.contains("May change during Find data review: proposes changes for review"),
+                        description);
                 var evidence = find(actions, ValidationPanel.class, item -> true);
                 var prompts = new AtomicInteger();
                 evidence.acquisitionConfirmation((title, plan) -> {

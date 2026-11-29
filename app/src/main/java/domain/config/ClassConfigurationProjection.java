@@ -1,5 +1,8 @@
 package domain.config;
 
+import domain.datasource.Datasources;
+import domain.datasource.api.SourceBindingSlot;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -54,8 +57,24 @@ public final class ClassConfigurationProjection {
             children.add(section(clazz, RUNTIME_RECIPE, "Derived runtime recipe", INVENTORY_SUMMARY));
         }
         if (project != null && clazz != null) {
-            var inventory = ConfigurationReferenceInventory.of(project);
+            var registry = Datasources.standard();
+            var inventory = ConfigurationReferenceInventory.of(project, registry);
             var owner = ConfigurationReferenceInventory.classSite(clazz);
+            var bindings = inventory.bindingsStoredAt(owner);
+            for (int index = 0; index < children.size(); index++) {
+                var section = children.get(index);
+                var recipes = bindings.stream().filter(site ->
+                        bindingSection(site.binding().target().slot()).equals(section.detailKey())).toList();
+                if (recipes.isEmpty()) continue;
+                var details = new ArrayList<>(section.children());
+                for (var site : recipes) {
+                    details.add(SourceBindingProjection.node(
+                            id(clazz, "binding:" + site.bindingSite().fieldPath()),
+                            site, registry, section.detailKey(), "", false, false));
+                }
+                children.set(index, new ConfigurationNode(section.id(), section.kind(),
+                        section.caption(), section.detailKey(), details));
+            }
             ConfigurationReferenceProjection.uses(owner, inventory.from(owner))
                     .ifPresent(children::add);
             ConfigurationReferenceProjection.usedBy(owner, inventory.referencesToClass(clazz))
@@ -64,6 +83,16 @@ public final class ClassConfigurationProjection {
         String caption = clazz == null ? editorKind.label() : clazz.className();
         return new ConfigurationNode(id(clazz, "class"), STORED_CONFIGURATION,
                 caption, DEFINITION, children);
+    }
+
+    private static String bindingSection(SourceBindingSlot slot) {
+        return switch (slot) {
+            case CLASS_POPULATION -> PRODUCTION;
+            case CLASS_IDENTITY -> IDENTITY;
+            case CLASS_LABEL, CLASS_ALIASES -> DISPLAY_NAME;
+            case ARTICLE_CORRESPONDENCE -> SOURCE_LINKS;
+            default -> "";
+        };
     }
 
     /** A subclass condition, or a representation rule whose role is this class. */

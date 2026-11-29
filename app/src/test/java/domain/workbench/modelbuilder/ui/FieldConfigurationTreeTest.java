@@ -44,9 +44,9 @@ class FieldConfigurationTreeTest {
         assertTrue(items.stream().anyMatch(item -> item.caption().equals(
                 "Route: Listed members")));
         var table = items.stream().filter(item -> item.caption().contains(
-                "Table rows")).findFirst().orElseThrow();
+                "Article table-row instances")).findFirst().orElseThrow();
         var infobox = items.stream().filter(item -> item.caption().contains(
-                "Infobox row links")).findFirst().orElseThrow();
+                "Rendered infobox row links")).findFirst().orElseThrow();
         var section = items.stream().filter(item -> item.caption().startsWith(
                 "Section: Description")).findFirst().orElseThrow();
 

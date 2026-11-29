@@ -2,7 +2,6 @@ package domain.config;
 
 import domain.datasource.api.ConfigurationElement;
 import domain.datasource.api.DatasourceOperation;
-import domain.datasource.api.DatasourceProvider;
 import domain.datasource.api.DatasourceRegistry;
 import domain.datasource.api.SourceBindingSlot;
 import domain.datasource.api.SourceBindingTarget;
@@ -283,9 +282,14 @@ public final class FieldConfigurationProjection {
             List<ConfigurationReferenceInventory.BindingSite> bindings,
             DatasourceRegistry registry, SourceBindingTarget sourceContext) {
         List<ConfigurationNode> children = new ArrayList<>();
-        for (ConfigurationReferenceInventory.BindingSite site
-                : slot(bindings, SourceBindingSlot.CANDIDATE_EVIDENCE)) {
-            children.add(bindingNode(owner, path, site, registry, EVIDENCE, ""));
+        var candidates = slot(bindings, SourceBindingSlot.CANDIDATE_EVIDENCE);
+        for (var site : candidates) {
+            var recipe = site.binding().recipe();
+            boolean repeatedOperation = candidates.stream().anyMatch(other -> other != site
+                    && other.binding().recipe().providerId().equals(recipe.providerId())
+                    && other.binding().recipe().operationId().equals(recipe.operationId()));
+            children.add(SourceBindingProjection.node(bindingId(owner, path, site),
+                    site, registry, EVIDENCE, "", false, repeatedOperation));
         }
         children.add(node(owner, path, keyPrefix + "evidence:add",
                 ConfigurationNode.Kind.AVAILABLE_SLOT,
@@ -304,46 +308,13 @@ public final class FieldConfigurationProjection {
     private static ConfigurationNode bindingNode(GeneratedClassModel owner, String path,
             ConfigurationReferenceInventory.BindingSite site, DatasourceRegistry registry,
             String detail, String prefix, boolean separateAdvanced) {
-        String key = "binding:" + site.bindingSite().fieldPath();
-        DatasourceOperation operation;
-        DatasourceProvider provider;
-        try {
-            operation = site.binding().resolve(registry);
-            provider = registry.provider(site.binding().recipe().providerId()).orElseThrow();
-        } catch (IllegalArgumentException | IllegalStateException unavailable) {
-            String recipe = site.binding().recipe().providerId() + " › "
-                    + site.binding().recipe().operationId();
-            return new ConfigurationNode(id(owner, path, key),
-                    ConfigurationNode.Kind.STORED_CONFIGURATION,
-                    prefix + recipe + " — unavailable", detail, null, site, List.of());
-        }
-        List<ConfigurationNode> children;
-        String summary;
-        try {
-            children = operation.configurationElements(site.binding())
-                    .stream().filter(element -> !separateAdvanced || !element.advanced()).map(element -> elementNode(
-                            owner, path, key, detail, site, element)).toList();
-            summary = operation.summary(site.binding());
-        } catch (IllegalArgumentException | IllegalStateException invalid) {
-            children = List.of();
-            summary = operation.displayName() + " — invalid configuration";
-        }
-        return new ConfigurationNode(id(owner, path, key),
-                ConfigurationNode.Kind.STORED_CONFIGURATION,
-                prefix + provider.displayName() + " — " + summary,
-                detail, null, site, children);
+        return SourceBindingProjection.node(bindingId(owner, path, site),
+                site, registry, detail, prefix, separateAdvanced, false);
     }
 
-    private static ConfigurationNode elementNode(GeneratedClassModel owner, String path,
-            String parentKey, String detail,
-            ConfigurationReferenceInventory.BindingSite site,
-            ConfigurationElement element) {
-        String key = parentKey + "/" + element.key();
-        return new ConfigurationNode(id(owner, path, key),
-                ConfigurationNode.Kind.STORED_CONFIGURATION,
-                element.caption(), detail, null, site,
-                element.children().stream().map(child -> elementNode(
-                        owner, path, key, detail, site, child)).toList());
+    private static ConfigurationNode.Id bindingId(GeneratedClassModel owner, String path,
+            ConfigurationReferenceInventory.BindingSite site) {
+        return id(owner, path, "binding:" + site.bindingSite().fieldPath());
     }
 
     private static List<ConfigurationReferenceInventory.Reference> referencesFrom(

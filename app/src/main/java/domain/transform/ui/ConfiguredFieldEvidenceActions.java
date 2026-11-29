@@ -1,6 +1,9 @@
 package domain.transform.ui;
 
+import domain.datasource.Datasources;
 import domain.datasource.api.SourceBinding;
+import domain.datasource.api.ConfigurationElement;
+import process.swing.Dialogs;
 import domain.datasource.wikipedia.WikipediaDatasourceProvider;
 import domain.datasource.wikipedia.WikipediaEvidenceRecipes;
 import domain.workbench.ui.WorkbenchActionResultNavigator;
@@ -59,16 +62,21 @@ public final class ConfiguredFieldEvidenceActions {
             var detail = details.computeIfAbsent(recipe, ignored -> new JPanel(new BorderLayout()));
             actions.put(recipe, navigator.addAction(group, "recipe-" + index, label, detail, () -> {
                 if (detail.getComponentCount() > 0) return;
-                if (WikipediaDatasourceProvider.articleSentenceLinks(recipe) != null) {
-                    detail.add(new JLabel("Build project runs this recipe on its configured owner."),
+                try {
+                    var effect = recipe.resolve(Datasources.standard()).effect(recipe);
+                    var description = Dialogs.wrapped(String.join("\n",
+                            effect.descriptionElements().stream().map(ConfigurationElement::caption).toList()));
+                    description.setName("field.evidence.description");
+                    detail.add(description, BorderLayout.NORTH);
+                } catch (IllegalArgumentException | IllegalStateException invalid) {
+                    detail.add(Dialogs.wrapped("Could not describe this evidence recipe: " + invalid.getMessage()),
                             BorderLayout.NORTH);
-                    return;
                 }
-                var panel = detailFor.apply(recipe);
-                if (panel == null) {
-                    detail.add(new JLabel("Select one or more instances for this recipe."), BorderLayout.NORTH);
-                } else {
-                    detail.add(panel, BorderLayout.CENTER);
+                if (WikipediaDatasourceProvider.articleSentenceLinks(recipe) == null) {
+                    var panel = detailFor.apply(recipe);
+                    detail.add(panel == null
+                            ? new JLabel("Select one or more instances for this recipe.")
+                            : panel, BorderLayout.CENTER);
                 }
                 detail.revalidate();
                 detail.repaint();

@@ -134,11 +134,17 @@ class FieldConfigurationProjectionTest {
                 + "provenances and tasks (Wilkinson et al)"));
         assertTrue(captions.contains("Field mapping"));
         assertTrue(captions.stream().anyMatch(value -> value.contains(
-                "Infobox row links")));
+                "Rendered infobox row links")));
         assertTrue(captions.contains("+ Add fallback source"));
         assertTrue(captions.contains("+ Add category relation"));
         assertTrue(captions.contains("+ Add evidence recipe"));
 
+        assertTrue(captions.contains("Reads: English Wikipedia infobox row Rendered.Members"));
+        assertTrue(captions.contains("May change during Generate: retains source evidence"));
+        assertTrue(captions.contains("May change during Find data review: proposes changes for review"));
+        assertTrue(captions.stream().anyMatch(caption -> caption.startsWith(
+                "May change during Build, before Save or Publish:")
+                && caption.endsWith("replaces the list (only Q233458)")));
         long projectedBindings = nodes.stream()
                 .filter(FieldConfigurationProjectionTest::bindingRoot).count();
         long inventoryBindings = ConfigurationReferenceInventory.of(project)

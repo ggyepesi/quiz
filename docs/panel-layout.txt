@@ -1176,7 +1176,7 @@ subjects from Person
   tabs: [Discovery, Build, Datasource, Transform] (selected: Datasource)
     box: Actions and results
     button: ⇱ To window
-    plan: Position.holderCount Statement property Property: P1082
+    plan: Position.holderCount — Statement property Reads: Statement property — Property: P1082 Runs during: Generate, Enrich May change: fills the field Settings Property: P1082
   button: Query logs…
   button: Save domain…
 

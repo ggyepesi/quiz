@@ -462,6 +462,7 @@ class UnifiedWorkbenchPanelTest {
             var tree = find(workbench, ConfigurationTreePanel.class,
                     candidate -> candidate.nodes().stream().anyMatch(
                             node -> FieldConfigurationProjection.PRIMARY.equals(node.detailKey())));
+            assertSharedSourceDescription(tree, plan, "Rendered.Symbol");
             assertTrue(tree.selectDetail(FieldConfigurationProjection.PRIMARY));
             find(workbench, JTextField.class, input -> "field.source.property".equals(input.getName()))
                     .setText("Rendered.Consort");
@@ -472,6 +473,7 @@ class UnifiedWorkbenchPanelTest {
             apply.doClick();
             assertTrue(plan.getText().contains("Rendered.Consort"), plan.getText());
             assertFalse(plan.getText().contains("Rendered.Symbol"), plan.getText());
+            assertSharedSourceDescription(tree, plan, "Rendered.Consort");
             assertTrue(save.isEnabled());
         });
         try {
@@ -495,6 +497,15 @@ class UnifiedWorkbenchPanelTest {
         } finally {
             SwingUtilities.invokeAndWait(panel.get()::close);
         }
+    }
+
+    private static void assertSharedSourceDescription(
+            ConfigurationTreePanel tree, JTextArea plan, String parameter) {
+        var rows = List.of("Reads: English Wikipedia infobox value " + parameter,
+                "Runs during: Generate, Enrich", "May change: fills the field");
+        var captions = tree.nodes().stream().map(node -> node.caption()).toList();
+        assertTrue(captions.containsAll(rows), captions.toString());
+        assertTrue(plan.getText().lines().map(String::strip).toList().containsAll(rows), plan.getText());
     }
 
     /** #535: a construct is dirty when Apply would change the model. A transformation draft

@@ -1214,26 +1214,28 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
             return;
         }
         String path = OwnedFieldSources.declaredFieldPath(owner, field);
-        var text = new StringBuilder(owner.className()).append('.').append(path).append("\n\n");
+        String fieldName = owner.className() + "." + path;
+        var text = new StringBuilder();
         if (plan == null) {
-            text.append("Could not prepare the datasource plan.\n").append(planProblem);
+            text.append(fieldName).append("\n\nCould not prepare the datasource plan.\n").append(planProblem);
         } else {
             selectedFieldPlan = plan.fieldValues(owner.className(), path);
             var steps = selectedFieldPlan.steps();
             for (var step : steps) {
-                text.append(step.prepared().familyName()).append('\n');
-                if (step.target().contextual()) {
-                    text.append("When produced by ").append(step.target().contextClassName())
-                            .append('.').append(step.target().contextFieldPath()).append('\n');
-                }
-                String description = step.prepared().description();
-                if (!description.equals(step.prepared().familyName())) text.append(description).append('\n');
-                for (var element : step.operation().configurationElements(step.binding())) {
+                text.append(step.target().description()).append(" — ")
+                        .append(step.operation().displayName()).append('\n');
+                for (var element : step.effect().descriptionElements()) {
                     appendConfiguration(text, element, "  ");
+                }
+                var settings = step.operation().configurationElements(step.binding());
+                if (!settings.isEmpty()) {
+                    text.append("  Settings\n");
+                    for (var element : settings) appendConfiguration(text, element, "    ");
                 }
                 text.append('\n');
             }
-            if (steps.isEmpty()) text.append("This field has no datasource binding.");
+            if (steps.isEmpty()) text.append(fieldName)
+                    .append("\n\nThis field has no datasource binding.");
         }
         planText.setText(text.toString().stripTrailing());
         planText.setCaretPosition(0);

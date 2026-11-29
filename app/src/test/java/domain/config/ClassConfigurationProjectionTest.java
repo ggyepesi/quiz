@@ -3,6 +3,7 @@ package domain.config;
 import org.junit.jupiter.api.Test;
 
 import java.io.File;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -29,6 +30,18 @@ class ClassConfigurationProjectionTest {
         GeneratedProjectModel egypt = load("egyptiangods");
         assertPopulation(egypt, "DeityGroup", ConfigurationNode.Kind.STORED_CONFIGURATION,
                 "Population: Wikipedia — Direct category members");
+    }
+
+    @Test void aClassPopulationShowsTheRegisteredSourcesDescription() throws Exception {
+        var project = load("egyptiangods");
+        var clazz = project.findClass("DeityGroup");
+        var population = section(ClassConfigurationProjection.project(project, clazz, clazz.classKind()),
+                ClassConfigurationProjection.PRODUCTION);
+        var source = population.children().stream().filter(node -> node.bindingSite() != null)
+                .findFirst().orElseThrow();
+        assertEquals(List.of("Runs during: Generate", "May change: decides which instances exist"),
+                source.children().stream().map(ConfigurationNode::caption).filter(caption ->
+                        caption.startsWith("Runs during:") || caption.startsWith("May change:")).toList());
     }
 
     @Test void aClassWithNoPopulationOffersTheSlot() throws Exception {

@@ -1,5 +1,6 @@
 package domain.datasource.api;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
@@ -115,12 +116,35 @@ public record SourceEffect(String reads, List<Activity> activities) {
 
     public String changesText() {
         if (activities.isEmpty()) return "";
-        if (activities.stream().allMatch(activity ->
-                activity.changes().equals(activities.getFirst().changes()))) {
+        if (sameChangesInEveryActivity()) {
             return describe(activities.getFirst());
         }
         return String.join("; ", activities.stream()
                 .map(activity -> activity.stage().label() + ": " + describe(activity)).toList());
+    }
+
+    /** The key of the Reads row in {@link #descriptionElements()}. */
+    public static final String READS = "reads";
+
+    /** Read-only rows shared by the configuration tree and the Datasource workbench. */
+    public List<ConfigurationElement> descriptionElements() {
+        var rows = new ArrayList<>(List.of(
+                new ConfigurationElement(READS, "Reads: " + reads),
+                new ConfigurationElement("activities", "Runs during: " + runsDuringText())));
+        if (sameChangesInEveryActivity()) {
+            rows.add(new ConfigurationElement("changes", "May change: " + changesText()));
+        } else {
+            for (Activity activity : activities) {
+                rows.add(new ConfigurationElement("changes-" + activity.stage().name(),
+                        "May change during " + activity.stage().label() + ": " + describe(activity)));
+            }
+        }
+        return List.copyOf(rows);
+    }
+
+    private boolean sameChangesInEveryActivity() {
+        return activities.stream().allMatch(activity ->
+                activity.changes().equals(activities.getFirst().changes()));
     }
 
     private static String describe(Activity activity) {
