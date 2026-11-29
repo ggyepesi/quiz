@@ -1,0 +1,40 @@
+# Egyptian Gods — retained membership evidence for DeityGroup.members
+== Owners of DeityGroup.members (12) ==
+Q116834643 Ikhemu-sek — infobox: Retained; article: Not retained — use Enrich where configured
+Q134429102 Peteese and Pihor — infobox: Retained; article: Not retained — use Enrich where configured
+Q137439966 Ruty — infobox: Retained; article: Not retained — use Enrich where configured
+Q1518117 Hemsut — infobox: Retained; article: Not retained — use Enrich where configured
+Q233458 Ennead — infobox: Retained; article: Not retained — use Enrich where configured
+Q265177 Ogdoad — infobox: Retained; article: Not retained — use Enrich where configured
+Q2984900 Theban Triad — infobox: Checked — no retained result; article: Retained
+Q48803719 Cavern deities of the underworld — infobox: Retained; article: Not retained — use Enrich where configured
+Q48803736 gate deities of the underworld — infobox: Retained; article: Not retained — use Enrich where configured
+Q727053 Four sons of Horus — infobox: Retained; article: Not retained — use Enrich where configured
+Q752162 Souls of Pe and Nekhen — infobox: Retained; article: Not retained — use Enrich where configured
+Q9133532 Assessors of Maat — infobox: Retained; article: Not retained — use Enrich where configured
+== Wikidata routes ==
+Listed members (listed-members): 2 of 12 groups have saved matches
+Members with part of group (members-part-of-group): 3 of 12 groups have saved matches
+Members of group (members-of-group): 0 of 12 groups have saved matches
+== Wikipedia infobox rows ==
+Parents: 2 of 12 groups have resolved compatible links; row retained for 2 groups
+Members: 1 of 12 groups have resolved compatible links; row retained for 1 groups
+Abode: 0 of 12 groups have resolved compatible links; row retained for 1 groups
+Canaanite: 0 of 12 groups have resolved compatible links; row retained for 1 groups
+Major cult center: 0 of 12 groups have resolved compatible links; row retained for 2 groups
+Name in hieroglyphs: 0 of 12 groups have resolved compatible links; row retained for 7 groups
+Region: 0 of 12 groups have resolved compatible links; row retained for 2 groups
+Symbol: 0 of 12 groups have resolved compatible links; row retained for 3 groups
+Weapon: 0 of 12 groups have resolved compatible links; row retained for 1 groups
+== Wikipedia article structures ==
+Q2984900 Theban Triad — SECTION External links: 152 compatible, 0 ambiguous, 26 outside member class
+Q2984900 Theban Triad — TABLE_COLUMN External links > Table > v t e Ancient Egyptian religion: 152 compatible, 0 ambiguous, 25 outside member class
+Q2984900 Theban Triad — SECTION Introduction: 152 compatible, 0 ambiguous, 26 outside member class
+Q2984900 Theban Triad — TABLE_COLUMN Introduction > Table > Ancient Egyptian religion: 152 compatible, 0 ambiguous, 25 outside member class
+Q2984900 Theban Triad — SECTION The triad: 3 compatible, 0 ambiguous, 1 outside member class
+Q2984900 Theban Triad — SENTENCE The triad > Paragraph 5 > Sentence 1: 3 compatible, 0 ambiguous, 0 outside member class
+Q2984900 Theban Triad — SENTENCE The triad > Paragraph 6 > Sentence 1: 0 compatible, 0 ambiguous, 1 outside member class
+== Source overlap (known links, not a decision) ==
+Q233458 Ennead — Members ↔ members-part-of-group: 1 shared, 8 infobox only, 1 route only
+Q727053 Four sons of Horus — Parents ↔ listed-members: 0 shared, 1 infobox only, 4 route only
+Q727053 Four sons of Horus — Parents ↔ members-part-of-group: 0 shared, 1 infobox only, 4 route only

@@ -104,7 +104,12 @@ public final class WikipediaLinkedReferenceResolver {
 
     /** Inspect retained links against retained article correspondences; never fetch redirects. */
     public Resolution resolveRetained(List<Link> links) {
-        return summarize(resolveKnownLinks(links, Map.of(), (link, candidate) -> true));
+        return resolveRetained(links, (link, candidate) -> true);
+    }
+
+    public Resolution resolveRetained(List<Link> links,
+            java.util.function.BiPredicate<Link, Viewable> admissible) {
+        return summarize(resolveKnownLinks(links, Map.of(), admissible));
     }
 
     private static Resolution summarize(LinkResolution each) {
@@ -129,14 +134,15 @@ public final class WikipediaLinkedReferenceResolver {
             return resolveKnownLinks(links, Map.of(), admissible);
         }
         List<String> unresolved = links.stream().filter(java.util.Objects::nonNull)
-                .filter(link -> !link.targetTitle().isBlank() && directQid(link) == null)
+                .filter(link -> !link.targetTitle().isBlank() && retainedQid(link) == null)
                 .map(Link::targetTitle).distinct().toList();
         Map<String, String> resolved = unresolved.isEmpty() ? Map.of()
                 : lookup.qidsByWikipediaTitles(unresolved).execute(context);
         return resolveKnownLinks(links, resolved, admissible);
     }
 
-    private String directQid(Link link) {
+    /** The unique entity denoted by a retained article correspondence, not by its label. */
+    public String retainedQid(Link link) {
         List<String> direct = byArticleTitle.getOrDefault(key(link.targetTitle()), List.of())
                 .stream().map(Viewable::getIdentifier).distinct().toList();
         return direct.size() == 1 ? direct.getFirst() : null;
@@ -156,7 +162,7 @@ public final class WikipediaLinkedReferenceResolver {
         java.util.ArrayList<Ambiguity> ambiguities = new java.util.ArrayList<>();
         for (Link link : links) {
             if (link == null || link.targetTitle().isBlank()) continue;
-            String qid = directQid(link);
+            String qid = retainedQid(link);
             if (qid == null) qid = resolvedTitles.get(link.targetTitle());
             List<Viewable> choices = qid == null ? List.of() : byQid.getOrDefault(qid, List.of())
                     .stream().filter(candidate -> accepts.test(link, candidate)).toList();

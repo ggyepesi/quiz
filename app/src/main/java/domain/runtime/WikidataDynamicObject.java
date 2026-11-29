@@ -318,6 +318,15 @@ public class WikidataDynamicObject extends objectview.ViewableAdapter
         wikidataStatements.add(value);
     }
 
+    /** The executor's own matches for one owner class and field, never a reconstruction
+     *  from statement properties. Discovery and membership explanation both read this. */
+    public List<domain.provenance.WikidataRelationRouteMatch> wikidataRelationRouteMatches(
+            String ownerClass, String field) {
+        return wikidataRelationRouteMatches().stream()
+                .filter(match -> match.ownerClass().equals(ownerClass) && match.field().equals(field))
+                .toList();
+    }
+
     public List<domain.provenance.WikidataRelationRouteMatch> wikidataRelationRouteMatches() {
         return List.copyOf(wikidataRelationRouteMatches);
     }

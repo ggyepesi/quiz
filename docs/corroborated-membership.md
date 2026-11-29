@@ -1,6 +1,8 @@
 # Corroborated membership: deciding between Wikidata and Wikipedia
 
-Status: agreed 2026-11-29, not implemented (#589, #594, #595). Two parts, agreed together:
+Status: agreed 2026-11-29. Structured article acquisition (#595) and saved Build decisions
+(#587) are implemented. The first read-only discovery slice (#594) is implemented; promotions
+and the policy (#589) remain. Two parts, agreed together:
 **discovery**, which measures where each owner's member list lives and changes nothing, and the
 **policy**, which decides between those sources. Directive 9 in `CLAUDE.md` now carries the
 agreed wording quoted under [Proposed directive change](#proposed-directive-change).
@@ -73,6 +75,16 @@ loaded instances.
   ordinary viewables in the Discovery workbench (the pattern of `RelationProfileRows`).
 - **One question, one walk.** Discovery and `MembershipEvidence` resolve links with the same
   resolver over the same retained artifacts; discovery is that explanation over a whole class.
+
+**Available in the first slice.** In Discovery, open **Membership evidence → Inspect
+membership sources**, choose a declared group-member field and run the inspection. It reads
+all loaded owners of that class, not the datasource sample. Owner and member links open the
+original instances in ObjectView. The report shows saved Wikidata matches and claims, rendered
+infobox coverage, retained sections/sentences/lists/table columns, and row-versus-route overlap
+of known links. Overlap does not treat either source as authoritative. An unknown link is not
+reported as an unloaded entity; identity and P31 are shown only where already retained. A section
+counts only its own blocks' links; its subsections are separate locations.
+`docs/membership-sources.txt` is the checked-in measurement for Egyptian Gods.
 
 **Promotions.** Each is an explicit, verb-labelled command that names its target and is saved
 only by Save model/domain:

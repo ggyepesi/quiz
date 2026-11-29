@@ -138,6 +138,21 @@ public final class WikipediaTableRows {
         }
     }
 
+    /** Link evidence by authored header, using the same logical grid as selection. */
+    public static List<SelectedCell> linkedColumns(WikipediaArticle.ArticleTable table) {
+        var rows = grid(table);
+        return table.rows().stream().flatMap(row -> row.cells().stream())
+                .filter(WikipediaArticle.TableCell::header).map(WikipediaArticle.TableCell::value)
+                .filter(label -> !label.isBlank()).distinct().map(label -> {
+                    Header header = header(rows, label);
+                    var cells = rows.subList(header.rowIndex() + 1, rows.size()).stream()
+                            .flatMap(row -> columns(header, label).stream()
+                                    .flatMap(column -> dataCells(row, column).stream()))
+                            .distinct().toList();
+                    return selectedCell(cells, label);
+                }).filter(cell -> cell != null && !cell.links().isEmpty()).toList();
+    }
+
     private static List<Column> columns(Header header, String label) {
         return header.columns().stream().filter(column -> same(column.label(), label)).toList();
     }

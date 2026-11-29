@@ -65,6 +65,7 @@ public final class DiscoveryWorkbench extends JPanel implements AutoCloseable {
     private final CommonsDiscoveryPanel commons;
     private final PageviewsDiscoveryPanel pageviews;
     private final WikidataStatementDiscoveryPanel wikidata;
+    private final MembershipSourceDiscoveryPanel membershipSources;
     private final java.util.List<RelatedRecordDiscoveryPanel> relatedRecords =
             new java.util.ArrayList<>();
     private final List<String> catalogProblems;
@@ -122,6 +123,7 @@ public final class DiscoveryWorkbench extends JPanel implements AutoCloseable {
         commons = new CommonsDiscoveryPanel(domain, selection);
         pageviews = new PageviewsDiscoveryPanel(selection);
         wikidata = new WikidataStatementDiscoveryPanel(domain, selection, queries);
+        membershipSources = new MembershipSourceDiscoveryPanel(domain::domain);
         installRelatedRecordActions(domain, datasources, unavailable);
         this.unavailableOperations = List.copyOf(unavailable);
         build(true, hostNavigator != null);
@@ -150,6 +152,7 @@ public final class DiscoveryWorkbench extends JPanel implements AutoCloseable {
         commons = new CommonsDiscoveryPanel(domain, selection);
         pageviews = new PageviewsDiscoveryPanel(selection);
         wikidata = new WikidataStatementDiscoveryPanel(domain, selection, queries);
+        membershipSources = new MembershipSourceDiscoveryPanel(domain::domain);
         installRelatedRecordActions(domain, Datasources.standard(), unavailable);
         this.unavailableOperations = List.copyOf(unavailable);
         build(false, false);
@@ -180,6 +183,12 @@ public final class DiscoveryWorkbench extends JPanel implements AutoCloseable {
     private void build(boolean showSelection, boolean mounted) {
 
         addBuiltInActions();
+        if (membershipSources.modelBacked()) {
+            var membership = navigator.addSource("membership-evidence", "Membership evidence", null);
+            actionNodes.put(MembershipSourceDiscoveryPanel.ACTION, navigator.addAction(membership,
+                    MembershipSourceDiscoveryPanel.ACTION, "Inspect membership sources",
+                    membershipSources, membershipSources::reveal));
+        }
         addConfiguredActions();
         if (!catalogProblems.isEmpty() || !unavailableOperations.isEmpty()) {
             List<String> sections = new java.util.ArrayList<>();
@@ -234,6 +243,7 @@ public final class DiscoveryWorkbench extends JPanel implements AutoCloseable {
     /** Invalidate the old scope and results after the host replaces the loaded data. */
     public void refreshInstances() {
         wikipedia.refreshProject();
+        membershipSources.refresh();
         selection.resetInstances();
         populate(null);
     }
@@ -313,6 +323,7 @@ public final class DiscoveryWorkbench extends JPanel implements AutoCloseable {
             }
         };
         wikipedia.setResultListener(listener);
+        membershipSources.setResultListener(listener);
         commons.setResultListener(listener);
         pageviews.setResultListener(listener);
         wikidata.setResultListener(listener);
@@ -406,6 +417,7 @@ public final class DiscoveryWorkbench extends JPanel implements AutoCloseable {
         if (closed) return;
         closed = true;
         wikipedia.close();
+        membershipSources.close();
         commons.close();
         pageviews.close();
         wikidata.close();

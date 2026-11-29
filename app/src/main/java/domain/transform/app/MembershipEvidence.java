@@ -102,7 +102,7 @@ final class MembershipEvidence extends ViewableAdapter {
             }
         }
         if (wikidataRoutes(owner, field) != null) {
-            var matches = routeMatches(owner, groupClass, field);
+            var matches = owner.wikidataRelationRouteMatches(groupClass, field.name());
             var memberQids = members.stream().map(SourceIdentities::wikidataQid)
                     .filter(Objects::nonNull).collect(java.util.stream.Collectors.toSet());
             if (matches.stream().anyMatch(match ->
@@ -130,13 +130,6 @@ final class MembershipEvidence extends ViewableAdapter {
         return binding != null && WikidataDatasourceProvider.ID.equals(binding.recipe().providerId())
                 && WikidataDatasourceProvider.RELATION_ROUTES.equals(binding.recipe().operationId())
                 && WikidataIds.isQid(owner.qid()) ? binding : null;
-    }
-
-    private static List<WikidataRelationRouteMatch> routeMatches(WikidataDynamicObject owner,
-            String groupClass, GeneratedFieldModel field) {
-        return owner.wikidataRelationRouteMatches().stream()
-                .filter(match -> match.ownerClass().equals(groupClass) && match.field().equals(field.name()))
-                .toList();
     }
 
     private static MembershipEvidence authoritativeRow(WikidataDynamicObject owner,
@@ -176,7 +169,7 @@ final class MembershipEvidence extends ViewableAdapter {
         // The executor's own record: which route reached which member, and the statements
         // that made that path true (#590). Nothing here re-derives a claim from properties.
         Map<String, Map<String, WikidataRelationRouteMatch>> retained = new LinkedHashMap<>();
-        for (var match : routeMatches(owner, groupClass, field)) {
+        for (var match : owner.wikidataRelationRouteMatches(groupClass, field.name())) {
             if (match.status() == WikidataRelationRouteMatch.Status.RETAINED) {
                 retained.computeIfAbsent(match.routeId(), ignored -> new LinkedHashMap<>())
                         .putIfAbsent(match.terminal().qid(), match);

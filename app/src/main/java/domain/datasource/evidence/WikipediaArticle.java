@@ -48,7 +48,7 @@ public final class WikipediaArticle extends ViewableAdapter {
     public List<Section> sections() { return sections; }
 
     public List<ArticleIntroduction.Link> articleLinks() {
-        return sections.stream().flatMap(section -> links(section).stream())
+        return sections.stream().flatMap(section -> section.links().stream())
                 .map(link -> new ArticleIntroduction.Link(link.text(), link.targetTitle(),
                         link.start(), link.end())).distinct().toList();
     }
@@ -88,6 +88,12 @@ public final class WikipediaArticle extends ViewableAdapter {
         public int level() { return level; }
         public List<Block> blocks() { return blocks; }
         public List<Section> sections() { return sections; }
+        public List<ArticleLink> links() {
+            var result = new java.util.ArrayList<ArticleLink>();
+            blocks.forEach(block -> result.addAll(block.links()));
+            sections.forEach(child -> result.addAll(child.links()));
+            return List.copyOf(result);
+        }
         public int start() { return start; }
         public int end() { return end; }
 
@@ -405,10 +411,4 @@ public final class WikipediaArticle extends ViewableAdapter {
                 .filter(Objects::nonNull).toList();
     }
 
-    private static List<ArticleLink> links(Section section) {
-        java.util.ArrayList<ArticleLink> result = new java.util.ArrayList<>();
-        section.blocks().forEach(block -> result.addAll(block.links()));
-        section.sections().forEach(child -> result.addAll(links(child)));
-        return result;
-    }
 }

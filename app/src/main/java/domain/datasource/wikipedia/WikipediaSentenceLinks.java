@@ -27,23 +27,32 @@ public final class WikipediaSentenceLinks {
             String path = parent.isEmpty() ? section.heading() : parent + " > " + section.heading();
             if (path.equalsIgnoreCase(spec.sectionPath())) {
                 for (var block : section.blocks()) {
-                    if (block.kind() != WikipediaArticle.Block.Kind.PARAGRAPH) continue;
-                    var sentences = BreakIterator.getSentenceInstance(Locale.ENGLISH);
-                    sentences.setText(block.value());
-                    for (int from = sentences.first(), to = sentences.next(); to != BreakIterator.DONE;
-                            from = to, to = sentences.next()) {
-                        String text = block.value().substring(from, to).strip();
-                        if (!text.startsWith(spec.prefix()) || (text.length() > spec.prefix().length()
-                                && Character.isLetterOrDigit(text.codePointAt(spec.prefix().length())))) continue;
-                        int start = block.start() + from;
-                        int end = block.start() + to;
-                        selected.add(new Sentence(text, block.links().stream()
-                                .filter(link -> link.start() >= start && link.end() <= end)
-                                .toList()));
+                    for (var sentence : sentences(block)) {
+                        String text = sentence.text();
+                        if (text.startsWith(spec.prefix()) && (text.length() == spec.prefix().length()
+                                || !Character.isLetterOrDigit(text.codePointAt(spec.prefix().length())))) {
+                            selected.add(sentence);
+                        }
                     }
                 }
             }
             collect(section.sections(), path, spec, selected);
         }
+    }
+
+    /** The same retained paragraph spans for exploratory and configured consumers. */
+    public static List<Sentence> sentences(WikipediaArticle.Block block) {
+        if (block.kind() != WikipediaArticle.Block.Kind.PARAGRAPH) return List.of();
+        var bounds = BreakIterator.getSentenceInstance(Locale.ENGLISH);
+        bounds.setText(block.value());
+        List<Sentence> result = new ArrayList<>();
+        for (int from = bounds.first(), to = bounds.next(); to != BreakIterator.DONE;
+                from = to, to = bounds.next()) {
+            int start = block.start() + from;
+            int end = block.start() + to;
+            result.add(new Sentence(block.value().substring(from, to).strip(), block.links().stream()
+                    .filter(link -> link.start() >= start && link.end() <= end).toList()));
+        }
+        return List.copyOf(result);
     }
 }
