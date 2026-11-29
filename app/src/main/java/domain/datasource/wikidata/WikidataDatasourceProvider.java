@@ -334,9 +334,15 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
         @Override public String id() { return RELATION_ROUTES; }
         @Override public String displayName() { return "Bounded relation routes"; }
         @Override public String summary(domain.datasource.api.SourceBinding binding) {
+            // A recipe still being configured is described, not thrown.
+            if (unconfigured(binding)) return displayName() + " — not configured";
             int count = WikidataRelationRouteSpec.parse(
                     binding.recipe().parameter(ROUTES_PARAMETER)).routes().size();
             return count + " bounded relation route" + (count == 1 ? "" : "s");
+        }
+
+        private static boolean unconfigured(domain.datasource.api.SourceBinding binding) {
+            return binding.recipe().parameter(ROUTES_PARAMETER).isBlank();
         }
         @Override public BindingScope scope() { return BindingScope.FIELD_VALUE; }
         @Override public SourceValueSchema outputSchema() {
@@ -350,6 +356,8 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
         }
         @Override public List<domain.datasource.api.ConfigurationElement>
                 configurationElements(domain.datasource.api.SourceBinding binding) {
+            if (unconfigured(binding)) return List.of(new domain.datasource.api.ConfigurationElement(
+                    ROUTES_PARAMETER, "Routes: not configured"));
             WikidataRelationRouteSpec spec = WikidataRelationRouteSpec.parse(
                     binding.recipe().parameter(ROUTES_PARAMETER));
             return java.util.stream.IntStream.range(0, spec.routes().size()).mapToObj(index -> {

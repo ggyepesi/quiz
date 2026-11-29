@@ -7,6 +7,9 @@ import domain.config.GeneratedClassModel;
 import domain.config.GeneratedFieldModel;
 import domain.config.GeneratedProjectModel;
 import domain.config.MembershipPattern;
+import domain.datasource.api.BindingScope;
+import domain.datasource.api.SourceEffect;
+import domain.datasource.api.SourceExecutionPlan;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -57,6 +60,7 @@ public final class GenerateDomainPipeline {
                             run.explain().lines().filter(line -> !line.isBlank()).toList())));
         }
         var compiled = run.model();
+        var external = externalSources(run.domainSources());
         return new ProcessWorkflowPipeline(List.of(
                 phase(PLAN, "Validate & plan",
                         "Freeze the model, compile it and derive required operations.",
@@ -77,8 +81,8 @@ public final class GenerateDomainPipeline {
                                 + "and owned-value construction until stable.",
                         semanticDetails(model), semanticExplanation(model)),
                 phase(EXTERNAL_EVIDENCE, "Acquire external evidence",
-                        "Acquire configured non-Wikidata source facts in reusable batches.",
-                        categoryDetails(model), categoryExplanation(model)),
+                        "Acquire the field sources scheduled for Generate in reusable batches.",
+                        externalDetails(external), externalExplanation(external)),
                 phase(LABELS, "Hydrate final labels",
                         "Resolve labels once for placeholder QIDs in the closed graph.",
                         List.of("English labels with multilingual fallback")),
@@ -347,73 +351,50 @@ public final class GenerateDomainPipeline {
         return out.stream().distinct().toList();
     }
 
-    /** Interpret field recipes through their owning providers without mutating the model. */
-    private static List<domain.datasource.api.PreparedSourceOperation> acquiringSources(
-            GeneratedFieldModel field) {
-        if (field == null) return List.of();
-        var registry = domain.datasource.Datasources.standard();
-        List<domain.datasource.api.PreparedSourceOperation> result = new ArrayList<>();
-        for (domain.datasource.api.SourceBinding binding : field.sourceBindings()) {
-            var operation = registry.require(binding.recipe().providerId(),
-                    binding.recipe().operationId(), domain.datasource.api.DatasourceOperation.class);
-            var prepared = operation.prepare(binding);
-            if (prepared.execution() == domain.datasource.api.PreparedSourceOperation.Execution.ACQUIRE) {
-                result.add(prepared);
-            }
-        }
-        return List.copyOf(result);
+    private record ExternalSource(SourceExecutionPlan.Step step, SourceEffect effect) { }
+
+    private static List<ExternalSource> externalSources(SourceExecutionPlan plan) {
+        if (plan == null) return List.of();
+        var families = StandardExternalSourceFamilies.create().families().stream()
+                .map(ExternalSourceFamily::id).collect(java.util.stream.Collectors.toSet());
+        return plan.steps(BindingScope.FIELD_VALUE).stream()
+                .filter(step -> step.mode() == SourceExecutionPlan.Mode.ACQUISITION
+                        && families.contains(step.prepared().familyId()))
+                .flatMap(step -> step.effect().at(SourceEffect.Stage.GENERATE).stream()
+                        .map(effect -> new ExternalSource(step, effect)))
+                .toList();
     }
 
-    private static List<String> categoryDetails(GeneratedProjectModel model) {
-        List<String> out = new ArrayList<>();
-        for (GeneratedClassModel owner : model.classes()) {
-            for (GeneratedFieldModel field : owner.fields()) {
-                acquiringSources(field).stream()
-                        .map(domain.datasource.api.PreparedSourceOperation::description)
-                        .filter(description -> !description.isBlank()).forEach(out::add);
-            }
-        }
-        return none(out, "No external category recipes");
+    private static List<String> externalDetails(List<ExternalSource> sources) {
+        return none(sources.stream().map(source -> source.step().target().description()
+                + " — " + source.effect().reads() + " — " + source.effect().changesText())
+                .toList(), "No configured field acquisition");
     }
 
-    private static PhaseExplanation categoryExplanation(GeneratedProjectModel model) {
+    private static PhaseExplanation externalExplanation(List<ExternalSource> sources) {
         List<PhaseExplanation.ModelReference> refs = new ArrayList<>();
         List<PhaseExplanation.PhaseExample> examples = new ArrayList<>();
-        for (GeneratedClassModel owner : model.classes()) {
-            for (GeneratedFieldModel field : owner.fields()) {
-                for (var prepared : acquiringSources(field)) {
-                    var ref = PhaseExplanation.ModelReference.field(
-                            owner.className(), field.name());
-                    refs.add(ref);
-                    examples.add(new PhaseExplanation.PhaseExample(
-                            PhaseExplanation.ExampleKind.PLANNED,
-                            prepared.description(),
-                            detail(prepared, "input"), detail(prepared, "operation"),
-                            detail(prepared, "output"), List.of(ref)));
-                }
+        for (ExternalSource source : sources) {
+            var target = source.step().target();
+            var fields = new ArrayList<PhaseExplanation.ModelReference>();
+            fields.add(PhaseExplanation.ModelReference.field(target.className(), target.fieldPath()));
+            if (target.contextual()) {
+                fields.add(PhaseExplanation.ModelReference.field(
+                        target.contextClassName(), target.contextFieldPath()));
             }
+            refs.addAll(fields);
+            examples.add(new PhaseExplanation.PhaseExample(
+                    PhaseExplanation.ExampleKind.PLANNED, target.description(),
+                    List.of(source.effect().reads()),
+                    List.of("Run " + source.step().operation().displayName()),
+                    List.of(source.effect().changesText()), fields));
         }
         return new PhaseExplanation(
-                "Acquire source facts once at domain scale; interpretation remains explicit and auditable.",
-                List.of("Reachable entity QIDs",
-                        "Configured DBpedia, Wikipedia-category and Infobox recipes"),
-                List.of("Join DBpedia resources to entity QIDs through owl:sameAs",
-                        "Read configured DBpedia properties in batches of 100 QIDs",
-                        "Resolve English Wikipedia sitelinks in batches of 50",
-                        "Fetch visible category memberships with continuation",
-                        "Fetch native Infobox wikitext in retryable batches of 50",
-                        "Retain page revision, evidence digest and retrieval time",
-                        "Expose matched values to generation/review according to policy"),
-                List.of("DBpedia values merged into configured fields",
-                        "Snapshot-backed category memberships",
-                        "Per-value provenance usable by Explore and TransformApp"),
-                refs, examples);
-    }
-
-    private static List<String> detail(
-            domain.datasource.api.PreparedSourceOperation prepared, String key) {
-        String value = prepared.details().getOrDefault(key, "");
-        return value.isBlank() ? List.of() : List.of(value);
+                "Acquire the configured field values and source evidence needed during Generate.",
+                List.of("Entities and owned components produced so far", "Resolved field source bindings"),
+                List.of("Read the configured source using its acquisition family"),
+                List.of("Field values or retained evidence, as listed below"),
+                refs.stream().distinct().toList(), examples);
     }
 
     private static PhaseExplanation semanticExplanation(GeneratedProjectModel model) {

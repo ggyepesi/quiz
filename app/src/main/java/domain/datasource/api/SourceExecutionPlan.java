@@ -44,6 +44,7 @@ public final class SourceExecutionPlan {
 
         public SourceBindingTarget target() { return binding.target(); }
         public SourceRecipe recipe() { return binding.recipe(); }
+        public SourceEffect effect() { return operation.effect(binding); }
     }
 
     private final List<Step> steps;

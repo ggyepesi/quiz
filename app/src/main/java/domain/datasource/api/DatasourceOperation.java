@@ -56,6 +56,28 @@ public interface DatasourceOperation {
         return parameters().stream().anyMatch(ParameterDescriptor::advanced);
     }
 
+    /**
+     * What one stored recipe of this operation reads, when it runs and what it may change.
+     *
+     * <p>The default reads the binding's stored slot and this operation's declared output.
+     * Operations whose behaviour depends on their own parameters (Build-time application,
+     * instance recipes, an owner restriction) override it from those stored parameters.</p>
+     */
+    default SourceEffect effect(SourceBinding binding) {
+        if (binding == null) throw new IllegalArgumentException("binding is required");
+        return SourceEffect.forSlot(binding, reads(binding), outputSchema());
+    }
+
+    /** What the recipe reads: its own summary when that names the recipe, otherwise the
+     *  operation with the visible configuration that identifies it (e.g. the property). */
+    default String reads(SourceBinding binding) {
+        String summary = summary(binding);
+        if (!summary.equals(displayName())) return summary;
+        String configured = String.join(", ", configurationElements(binding).stream()
+                .map(ConfigurationElement::caption).toList());
+        return configured.isBlank() ? displayName() : displayName() + " — " + configured;
+    }
+
     /** Interpret one durable recipe. Providers override when their parameters form a
      * typed executable specification; callers never decode provider keys themselves. */
     default PreparedSourceOperation prepare(SourceBinding binding) {

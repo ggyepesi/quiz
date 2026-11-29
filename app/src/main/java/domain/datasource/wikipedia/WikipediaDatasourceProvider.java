@@ -10,6 +10,7 @@ import domain.datasource.api.SourceValueSchema;
 import domain.datasource.api.SourceReferenceSchema;
 import domain.datasource.api.SourceBinding;
 import domain.datasource.api.SourceBindingSlot;
+import domain.datasource.api.SourceEffect;
 import domain.datasource.api.SourceRecipe;
 import domain.datasource.api.PreparedSourceOperation;
 import domain.datasource.api.SourceInputRequirement;
@@ -106,6 +107,11 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
                             + "evidence versioned independently of surrounding prose."));
 
     private record InfoboxParameter() implements DatasourceOperation {
+        @Override public String reads(SourceBinding binding) {
+            String parameter = infoboxParameter(binding);
+            return "English Wikipedia infobox value "
+                    + (parameter == null ? "(not configured)" : parameter);
+        }
         @Override public String id() { return INFOBOX_PARAMETER; }
         @Override public String displayName() { return "Infobox value"; }
         @Override public BindingScope scope() { return BindingScope.FIELD_VALUE; }
@@ -144,6 +150,26 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
     }
 
     private record InfoboxRowLinks() implements DatasourceOperation {
+        /** The row is retained by acquisition and reviewed in Find data; opted in, Build
+         *  adds its exact links, and for a named owner replaces that owner's list. */
+        @Override public SourceEffect effect(SourceBinding binding) {
+            String key = infoboxRowLinks(binding);
+            String owner = authoritativeInfoboxOwnerQid(binding);
+            var retain = SourceEffect.change(SourceEffect.Kind.RETAIN);
+            var activities = new ArrayList<>(List.of(
+                    SourceEffect.during(SourceEffect.Stage.GENERATE, retain),
+                    SourceEffect.during(SourceEffect.Stage.ENRICH, retain),
+                    SourceEffect.during(SourceEffect.Stage.FIND_DATA,
+                            SourceEffect.change(SourceEffect.Kind.PROPOSE))));
+            if (applyInfoboxLinksDuringBuild(binding)) {
+                var changes = new ArrayList<>(List.of(retain,
+                        SourceEffect.change(SourceEffect.Kind.ADD)));
+                if (!owner.isEmpty()) changes.add(SourceEffect.change(SourceEffect.Kind.REPLACE, owner));
+                activities.add(new SourceEffect.Activity(SourceEffect.Stage.BUILD, changes));
+            }
+            return new SourceEffect("English Wikipedia infobox row "
+                    + (key == null ? "(not configured)" : key), activities);
+        }
         @Override public String id() { return INFOBOX_ROW_LINKS; }
         @Override public String displayName() { return "Rendered infobox row links"; }
         @Override public String summary(SourceBinding binding) {
@@ -199,6 +225,16 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
     }
 
     private record ArticleSentenceLinks() implements DatasourceOperation {
+        /** Build only: reads and keeps the owner's article, adds that sentence's links. */
+        @Override public SourceEffect effect(SourceBinding binding) {
+            var spec = articleSentenceLinks(binding);
+            String owner = spec == null ? "" : spec.ownerQid();
+            return SourceEffect.of("English Wikipedia article sentence"
+                            + (spec == null || !spec.configured() ? " (not configured)" : ": " + spec.description()),
+                    List.of(SourceEffect.Stage.BUILD),
+                    SourceEffect.change(SourceEffect.Kind.RETAIN, owner),
+                    SourceEffect.change(SourceEffect.Kind.ADD, owner));
+        }
         @Override public String id() { return ARTICLE_SENTENCE_LINKS; }
         @Override public String displayName() { return "Article sentence links during Build"; }
         @Override public BindingScope scope() { return BindingScope.FIELD_VALUE; }
@@ -309,6 +345,13 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
 
     /** One explicitly selected table row becomes one reviewable typed instance. */
     private record ArticleTableRowInstances() implements DatasourceOperation {
+        /** Each row or entry is a review card; an instance exists only once accepted. */
+        @Override public SourceEffect effect(SourceBinding binding) {
+            var spec = tableRowInstanceSpec(binding.recipe());
+            return SourceEffect.of("English Wikipedia table: " + spec.description(),
+                    List.of(SourceEffect.Stage.FIND_DATA),
+                    SourceEffect.change(SourceEffect.Kind.CREATE_ON_ACCEPT, spec.ownerQid()));
+        }
         @Override public String id() { return ARTICLE_TABLE_ROW_INSTANCES; }
         @Override public String displayName() { return "Article table-row instances"; }
         @Override public String summary(SourceBinding binding) {
@@ -633,6 +676,10 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
      * class or field name is inferred by the provider.
      */
     private record ArticlePassageInstances() implements DatasourceOperation {
+        @Override public SourceEffect effect(SourceBinding binding) {
+            return SourceEffect.of(summary(binding), List.of(SourceEffect.Stage.FIND_DATA),
+                    SourceEffect.change(SourceEffect.Kind.CREATE_ON_ACCEPT));
+        }
         @Override public String id() { return ARTICLE_PASSAGE_INSTANCES; }
         @Override public String displayName() { return "Article passage instances"; }
         @Override public BindingScope scope() { return BindingScope.FIELD_VALUE; }
@@ -691,6 +738,10 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
      * review only.
      */
     private record TextPassageInstances() implements DatasourceOperation {
+        @Override public SourceEffect effect(SourceBinding binding) {
+            return SourceEffect.of(summary(binding), List.of(SourceEffect.Stage.FIND_DATA),
+                    SourceEffect.change(SourceEffect.Kind.CREATE_ON_ACCEPT));
+        }
         @Override public String id() { return TEXT_PASSAGE_INSTANCES; }
         @Override public String displayName() { return "Text passages as instances"; }
         @Override public String summary(SourceBinding binding) {

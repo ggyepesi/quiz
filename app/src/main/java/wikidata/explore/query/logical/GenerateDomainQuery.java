@@ -93,9 +93,7 @@ public class GenerateDomainQuery implements Query<GenerationRun> {
         }
         // The plan is the single resolved inventory. Consumers still migrate one
         // operation family at a time at their existing batching/cache boundary.
-        domain.datasource.api.SourceExecutionPlan sourcePlan =
-                domain.config.ModelSourceExecutionPlan.synchronizeAndCompile(
-                        project, domain.datasource.Datasources.standard());
+        var sourcePlan = compiledRun.domainSources();
         context.message(domain.config.ModelSourceExecutionPlan.generationMessage(
                 sourcePlan));
         return context.step(

@@ -103,6 +103,13 @@ public record SourceBindingTarget(
         return !contextClassName.isBlank();
     }
 
+    /** The field or class this binding applies to, including an owned production site. */
+    public String description() {
+        String target = fieldPath.isBlank() ? className : className + "." + fieldPath;
+        return contextual() ? target + " (when produced by " + contextClassName
+                + "." + contextFieldPath + ")" : target;
+    }
+
     /** Slot replacement remains compatible with callers that have not yet resolved the
      * readable class hint to an id. The id is the durable resolver; it is deliberately
      * not a second dimension of slot identity. */

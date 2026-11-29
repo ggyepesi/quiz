@@ -1,6 +1,7 @@
 package domain.workbench.execution.ui;
 
 import dataset.DomainStorage;
+import domain.build.ProjectBuild;
 import domain.config.BuildOperation;
 import domain.config.ClassPopulationMode;
 import domain.config.GeneratedClassModel;
@@ -12,9 +13,11 @@ import process.swing.workflow.ProcessWorkflowPlan;
 
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class BuildProjectWorkflowTest {
@@ -49,6 +52,61 @@ class BuildProjectWorkflowTest {
         project.buildOperations(List.of(new BuildOperation(BuildOperation.Kind.RUN_TRANSFORMATION,
                 output.declarationId()), save));
         assertFalse(plan(project).tabs().stream().anyMatch(tab -> tab.title().startsWith("Warnings")));
+    }
+
+    /** #596: the plan names every source binding with the step that runs it, what it reads
+     *  and what it may change; Build-time links are not hidden inside Save. */
+    @Test void theBuildPlanShowsWhichStepRunsEachSourceAndWhatItMayChange() throws Exception {
+        var project = new GeneratedProjectModel();
+        project.name("Groups");
+        var group = project.rootClass();
+        group.className("DeityGroup");
+        group.seedQids().add("Q233458");
+        var deity = project.getOrCreateClass("EgyptianDeity");
+        deity.seedQids().add("Q170569");
+        var members = group.addField("members", domain.datasource.schema.FieldType.ENTITY,
+                domain.config.FieldCardinality.COLLECTION);
+        members.entityClassName(deity.className());
+        domain.config.FieldSourceBindings.put(members, evidence(
+                domain.datasource.wikipedia.WikipediaDatasourceProvider.INFOBOX_ROW_LINKS,
+                Map.of("property", "Rendered.Members",
+                        domain.datasource.wikipedia.WikipediaDatasourceProvider.APPLY_INFOBOX_LINKS_DURING_BUILD, "true",
+                        domain.datasource.wikipedia.WikipediaDatasourceProvider.AUTHORITATIVE_INFOBOX_OWNER_QID, "Q233458")));
+        domain.config.FieldSourceBindings.put(members, evidence(
+                domain.datasource.wikipedia.WikipediaDatasourceProvider.ARTICLE_TABLE_COLUMN_LINKS,
+                Map.of(domain.datasource.wikipedia.WikipediaDatasourceProvider.TABLE_SECTION, "Members",
+                        domain.datasource.wikipedia.WikipediaDatasourceProvider.TABLE_COLUMN, "Name")));
+        project.buildOperations(List.of(new BuildOperation(BuildOperation.Kind.GENERATE_PROJECT, ""),
+                new BuildOperation(BuildOperation.Kind.SAVE_PROJECT_RESULT, "")));
+
+        var sourceTab = plan(project).tabs().stream().filter(tab -> tab.title().equals("Sources"))
+                .findFirst().orElseThrow();
+        assertNotNull(sourceTab.content(), "loading saved build state belongs off the Swing thread");
+        var steps = ProjectBuild.plan(project, DomainStorage.in(directory.toFile()));
+        var sources = BuildProjectWorkflow.sources(project, steps).stream()
+                .map(DynamicViewable.class::cast).toList();
+        var retained = sources.stream()
+                .filter(card -> "1 · Generate project".equals(card.get("Step")))
+                .filter(card -> card.getDisplayName().contains("Rendered infobox row links"))
+                .findFirst().orElseThrow();
+        assertEquals("retains source evidence", retained.get("May change"));
+        var applied = sources.stream().filter(card -> "2 · Save project".equals(card.get("Step")))
+                .findFirst().orElseThrow();
+        assertTrue(applied.getDisplayName().startsWith("DeityGroup.members — Rendered infobox row links"));
+        assertEquals("English Wikipedia infobox row Rendered.Members", applied.get("Reads"));
+        assertTrue(applied.get("May change").toString().contains("adds links to already-loaded instances"));
+        assertTrue(applied.get("May change").toString().contains("replaces the list (only Q233458)"));
+        var reviewOnly = sources.stream().filter(card ->
+                domain.build.BuildSources.REVIEW_ONLY.equals(card.get("Step"))).findFirst().orElseThrow();
+        assertTrue(reviewOnly.getDisplayName().contains("table-column links"));
+        assertEquals("proposes changes for review", reviewOnly.get("May change"));
+    }
+
+    private static domain.datasource.api.SourceBinding evidence(String operation, Map<String, String> parameters) {
+        return new domain.datasource.api.SourceBinding(domain.datasource.api.SourceBindingTarget.fieldValue(
+                "DeityGroup", "members", domain.datasource.api.SourceBindingSlot.CANDIDATE_EVIDENCE),
+                new domain.datasource.api.SourceRecipe(domain.datasource.wikipedia.WikipediaDatasourceProvider.ID,
+                        operation, parameters));
     }
 
     private ProcessWorkflowPlan plan(GeneratedProjectModel project) {

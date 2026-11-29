@@ -2,6 +2,9 @@ package domain.build;
 
 import domain.compile.CompiledProjectModel;
 import domain.compile.ProjectModelCompiler;
+import domain.config.ModelSourceExecutionPlan;
+import domain.datasource.Datasources;
+import domain.datasource.api.SourceExecutionPlan;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -22,7 +25,13 @@ import java.util.Optional;
 public record CompiledPipelineRun(
         PipelineRequest request,
         CompiledProjectModel model,
-        Map<PipelinePhase, PhaseDecision> decisions) {
+        Map<PipelinePhase, PhaseDecision> decisions,
+        SourceExecutionPlan domainSources) {
+
+    public CompiledPipelineRun(PipelineRequest request, CompiledProjectModel model,
+            Map<PipelinePhase, PhaseDecision> decisions) {
+        this(request, model, decisions, null);
+    }
 
     public CompiledPipelineRun {
         if (request == null) throw new IllegalArgumentException("A compiled run needs its request");
@@ -56,6 +65,7 @@ public record CompiledPipelineRun(
         CompiledProjectModel model = null;
         PipelineRequest settledRequest = request;
         String refusal = "";
+        SourceExecutionPlan domainSources = null;
         try {
             ProjectModelCompiler.Compilation compilation =
                     ProjectModelCompiler.compileSnapshot(request.model());
@@ -66,6 +76,10 @@ public record CompiledPipelineRun(
                 if (!executable.valid()) {
                     throw new ProjectModelCompiler.ModelCompilationException(executable);
                 }
+            }
+            if (request.scope().kind() == PipelineScope.Kind.WHOLE_DOMAIN && request.mayAcquire()) {
+                domainSources = ModelSourceExecutionPlan.synchronizeAndCompile(
+                        compilation.snapshot(), Datasources.standard());
             }
             model = compilation.model();
         } catch (RuntimeException uncompilable) {
@@ -112,7 +126,7 @@ public record CompiledPipelineRun(
         decisions.put(PipelinePhase.FINALIZE, PhaseDecision.run());
         decisions.put(PipelinePhase.MATERIALIZE, PhaseDecision.run());
 
-        return new CompiledPipelineRun(settledRequest, model, decisions);
+        return new CompiledPipelineRun(settledRequest, model, decisions, domainSources);
     }
 
     /**

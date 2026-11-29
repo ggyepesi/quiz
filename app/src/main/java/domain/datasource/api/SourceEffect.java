@@ -1,0 +1,150 @@
+package domain.datasource.api;
+
+import java.util.Arrays;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+
+/**
+ * What one configured binding does: what it reads, during which activities it runs, and
+ * what it may change, for which owners.
+ *
+ * <p>The operation that owns the binding's grammar states it ({@link
+ * DatasourceOperation#effect}); the editor, the configuration tree and every plan render
+ * this one value rather than each wording the binding in its own way. Nothing here is
+ * inferred from names: the default comes from the binding's stored slot, and operations
+ * whose behaviour differs (Build-time links, instance recipes, owner restrictions) say so
+ * from their stored recipe parameters.</p>
+ */
+public record SourceEffect(String reads, List<Activity> activities) {
+
+    /** The activity during which the binding runs. */
+    public enum Stage {
+        GENERATE("Generate"),
+        ENRICH("Enrich"),
+        FIND_DATA("Find data review"),
+        BUILD("Build, before Save or Publish");
+
+        private final String label;
+        Stage(String label) { this.label = label; }
+        public String label() { return label; }
+    }
+
+    /** What the binding may change. */
+    public enum Kind {
+        POPULATE("decides which instances exist"),
+        NAME("sets identity and names"),
+        RETAIN("retains source evidence"),
+        FILL("fills the field"),
+        LINK("links already-loaded instances"),
+        PROPOSE("proposes changes for review"),
+        CREATE_ON_ACCEPT("proposes new instances, created only when accepted"),
+        ADD("adds links to already-loaded instances"),
+        REPLACE("replaces the list");
+
+        private final String label;
+        Kind(String label) { this.label = label; }
+        public String label() { return label; }
+    }
+
+    /** One change and the owners it applies to; no owners means every owner. */
+    public record Change(Kind kind, List<String> owners) {
+        public Change {
+            Objects.requireNonNull(kind, "kind");
+            owners = owners == null ? List.of() : owners.stream()
+                    .filter(Objects::nonNull).map(String::trim).filter(id -> !id.isEmpty())
+                    .distinct().toList();
+        }
+
+        public String appliesTo() {
+            return owners.isEmpty() ? "all owners" : "only " + String.join(", ", owners);
+        }
+
+        /** The scope is named only when it is restricted; every owner is the norm. */
+        public String describe() {
+            return owners.isEmpty() ? kind.label() : kind.label() + " (" + appliesTo() + ")";
+        }
+    }
+
+    /** The changes one binding can make during exactly one activity. */
+    public record Activity(Stage stage, List<Change> changes) {
+        public Activity {
+            Objects.requireNonNull(stage, "stage");
+            changes = List.copyOf(changes);
+        }
+    }
+
+    public SourceEffect {
+        reads = reads == null ? "" : reads.trim();
+        activities = List.copyOf(activities);
+        if (activities.stream().map(Activity::stage).distinct().count() != activities.size()) {
+            throw new IllegalArgumentException("A source effect has only one entry per activity");
+        }
+    }
+
+    public static SourceEffect of(String reads, List<Stage> runsDuring, Change... changes) {
+        return new SourceEffect(reads, runsDuring.stream()
+                .map(stage -> during(stage, changes)).toList());
+    }
+
+    public static Activity during(Stage stage, Change... changes) {
+        return new Activity(stage, Arrays.asList(changes));
+    }
+
+    public Optional<SourceEffect> at(Stage stage) {
+        return activities.stream().filter(activity -> activity.stage() == stage)
+                .findFirst().map(activity -> new SourceEffect(reads, List.of(activity)));
+    }
+
+    public List<Stage> runsDuring() {
+        return activities.stream().map(Activity::stage).toList();
+    }
+
+    public static Change change(Kind kind) { return new Change(kind, List.of()); }
+
+    public static Change change(Kind kind, List<String> owners) { return new Change(kind, owners); }
+
+    public static Change change(Kind kind, String owner) {
+        return new Change(kind, owner == null || owner.isBlank() ? List.of() : List.of(owner));
+    }
+
+    /** The activities, in the order they occur, as the plan and the tree show them. */
+    public String runsDuringText() {
+        return String.join(", ", runsDuring().stream().map(Stage::label).toList());
+    }
+
+    public String changesText() {
+        if (activities.isEmpty()) return "";
+        if (activities.stream().allMatch(activity ->
+                activity.changes().equals(activities.getFirst().changes()))) {
+            return describe(activities.getFirst());
+        }
+        return String.join("; ", activities.stream()
+                .map(activity -> activity.stage().label() + ": " + describe(activity)).toList());
+    }
+
+    private static String describe(Activity activity) {
+        return String.join("; ", activity.changes().stream().map(Change::describe).toList());
+    }
+
+    /**
+     * The neutral default for a binding, read from its stored slot and the operation's
+     * declared output: a slot is the stored statement of a binding's role.
+     */
+    static SourceEffect forSlot(SourceBinding binding, String reads, SourceValueSchema output) {
+        boolean entities = output != null && output.kind() == SourceValueKind.ENTITY_REFERENCE;
+        List<Stage> acquisition = List.of(Stage.GENERATE, Stage.ENRICH);
+        return switch (binding.target().slot()) {
+            case CLASS_POPULATION -> of(reads, List.of(Stage.GENERATE), change(Kind.POPULATE));
+            case CLASS_IDENTITY, CLASS_LABEL, CLASS_ALIASES -> of(reads, acquisition, change(Kind.NAME));
+            case ARTICLE_CORRESPONDENCE -> of(reads, acquisition, change(Kind.RETAIN));
+            case PRIMARY_FIELD_VALUE, FALLBACK_FIELD_VALUE ->
+                    of(reads, acquisition, change(entities ? Kind.LINK : Kind.FILL));
+            case CATEGORY_EVIDENCE -> new SourceEffect(reads, List.of(
+                    during(Stage.GENERATE, change(Kind.RETAIN)),
+                    during(Stage.ENRICH, change(Kind.RETAIN)),
+                    during(Stage.FIND_DATA, change(Kind.PROPOSE))));
+            case CANDIDATE_EVIDENCE -> of(reads, List.of(Stage.FIND_DATA), change(Kind.PROPOSE));
+        };
+    }
+}

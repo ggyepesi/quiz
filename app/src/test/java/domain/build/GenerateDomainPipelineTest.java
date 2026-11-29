@@ -9,10 +9,16 @@ import domain.config.FieldProductionKind;
 import domain.datasource.schema.FieldType;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedProjectModel;
+import domain.config.GeneratedProjectModelStore;
+import domain.config.FieldSourceType;
+import domain.config.OwnedFieldSources;
+
+import java.io.File;
 
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import wikidata.api.FactDemandPlan;
 
@@ -35,32 +41,89 @@ class GenerateDomainPipelineTest {
                 .contains("BLOCKED"));
     }
 
-    /**
-     * The plan tab is read BEFORE the run, so it is what the reader trusts. It must name
-     * what acquisition will actually do — which is now decided by the BINDING, not by the
-     * legacy mapping the binding was projected from. Blanking the mapping is the whole
-     * test: if the explanation still found "Infobox film.country" through it, the two
-     * could drift the moment they stopped agreeing.
-     */
-    @Test void thePlanTabNamesTheInfoboxParameterTheBindingCarries() {
+    /** A legacy editor can have an applied change not yet banked as a binding. Generate
+     *  must describe the same resolved recipe the runner will consume, not the old one. */
+    @Test void thePlanTabShowsTheInfoboxParameterThatWillActuallyBeRead() {
         GeneratedProjectModel model = new GeneratedProjectModel();
         GeneratedClassModel movie = new GeneratedClassModel("Movie");
         var country = movie.addField("country", FieldType.STRING, FieldCardinality.SINGLE);
-        country.mapping().sourceType(domain.config.FieldSourceType.SPARQL);
-        country.mapping().propertyPid("");
-        country.sourceBindings().add(new domain.datasource.api.SourceBinding(
+        domain.config.FieldSourceBindings.put(country, new domain.datasource.api.SourceBinding(
                 domain.datasource.api.SourceBindingTarget.fieldValue("Movie", "country",
                         domain.datasource.api.SourceBindingSlot.PRIMARY_FIELD_VALUE),
                 new domain.datasource.api.SourceRecipe("wikipedia", "infobox-parameter",
-                        java.util.Map.of("property", "Infobox film.country"))));
+                        java.util.Map.of("property", "Infobox film.old"))));
+        country.mapping().propertyPid("Infobox film.country");
         model.rootClass(movie);
 
         String evidence = details(
                 GenerateDomainPipeline.configured(model),
                 GenerateDomainPipeline.EXTERNAL_EVIDENCE);
 
-        assertTrue(evidence.contains("Movie.country — native Infobox Infobox film.country"),
+        assertTrue(evidence.contains(
+                "Movie.country — English Wikipedia infobox value Infobox film.country — fills the field"),
                 evidence);
+        assertFalse(evidence.contains("Infobox film.old"), evidence);
+        assertEquals("Infobox film.old", country.sourceBindings().getFirst().recipe().parameters().get("property"),
+                "planning a run does not bank edits in the editor's model");
+    }
+
+    @Test void generateRetainsEnneadEvidenceWithoutListingBuildOrReviewWork() throws Exception {
+        var model = new GeneratedProjectModelStore().load(
+                new File("../data/wikidata/egyptiangods/egyptiangods.model.json"));
+
+        var phase = GenerateDomainPipeline.configured(model).snapshot().stream()
+                .filter(state -> state.phase().id().equals(GenerateDomainPipeline.EXTERNAL_EVIDENCE))
+                .findFirst().orElseThrow().phase();
+
+        var retained = phase.details().stream()
+                .filter(line -> line.contains("Rendered.Members")).findFirst().orElseThrow();
+        assertEquals("DeityGroup.members — English Wikipedia infobox row Rendered.Members"
+                + " — retains source evidence", retained);
+        var examples = phase.explanation().examples().toString();
+        assertTrue(examples.contains("Rendered.Members"), examples);
+        assertTrue(examples.contains("retains source evidence"), examples);
+        var text = phase.details() + " " + examples;
+        assertFalse(text.contains("replaces the list"), text);
+        assertFalse(text.contains("adds links"), text);
+        assertFalse(text.contains("proposes changes"), text);
+        assertFalse(text.contains("English Wikipedia article sentence:"), text);
+    }
+
+    @Test void generateAndBuildNameEachOwnedFieldProductionSite() {
+        var model = new GeneratedProjectModel();
+        var owner = new GeneratedClassModel("CelestialBody");
+        owner.membership(EntityBound.explicit(List.of("Q2")));
+        model.rootClass(owner);
+        var part = new GeneratedClassModel("Discovery");
+        part.ownedClass(true);
+        part.addField("date", FieldType.DATE, FieldCardinality.SINGLE);
+        model.addClass(part);
+        for (String name : List.of("firstDiscovery", "rediscovery")) {
+            var site = owner.addField(name, FieldType.ENTITY, FieldCardinality.SINGLE);
+            site.entityClassName(part.className());
+            site.mapping().productionKind(FieldProductionKind.OWNED_COMPONENT);
+            var override = OwnedFieldSources.ensureOverride(site, "date");
+            override.mapping().sourceType(FieldSourceType.WIKIPEDIA_INFOBOX);
+            override.mapping().propertyPid("Infobox body." + name);
+        }
+
+        var compiled = CompiledPipelineRun.compile(PipelineRequest.generateDomain(model));
+        assertFalse(compiled.blocked(), compiled.explain());
+        String generate = details(GenerateDomainPipeline.configured(compiled),
+                GenerateDomainPipeline.EXTERNAL_EVIDENCE);
+        var step = new domain.config.BuildOperation(
+                domain.config.BuildOperation.Kind.GENERATE_PROJECT, "");
+        var build = BuildSources.of(compiled.request().model(), List.of(
+                new ProjectBuild.Step(step, "Generate project", ProjectBuild.State.MISSING, List.of())));
+        assertEquals(2, build.stream().filter(entry -> entry.target().startsWith("Discovery.date")).count());
+
+        for (String name : List.of("firstDiscovery", "rediscovery")) {
+            String target = "Discovery.date (when produced by CelestialBody." + name + ")";
+            assertTrue(generate.contains(target + " — English Wikipedia infobox value Infobox body."
+                    + name + " — fills the field"), generate);
+            assertTrue(build.stream().anyMatch(entry -> entry.target().equals(target)
+                    && entry.effect().reads().endsWith("Infobox body." + name)), build.toString());
+        }
     }
 
     @Test void statementAcquisitionShowsItsSourcePropertyQualifiersAndConstruction() {

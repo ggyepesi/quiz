@@ -1,0 +1,230 @@
+# Egyptian Gods — which clean build step runs which source binding
+== 1 · Generate project ==
+EgyptianDeity — Members by statement
+  reads: Members by statement — Property: P31, Values: Q146083, Include subclasses: true
+  may change: decides which instances exist
+EgyptianDeity — Wikidata id (QID)
+  reads: Wikidata id (QID)
+  may change: sets identity and names
+EgyptianDeity — Label
+  reads: Label — Languages: en,mul
+  may change: sets identity and names
+EgyptianDeity — Also known as
+  reads: Also known as — Languages: en,mul
+  may change: sets identity and names
+EgyptianDeity — Wikipedia article
+  reads: Wikipedia article — Wiki: enwiki
+  may change: retains source evidence
+DeityGroupMember — Wikidata id (QID)
+  reads: Wikidata id (QID)
+  may change: sets identity and names
+DeityGroupMember — Label
+  reads: Label — Languages: en,mul
+  may change: sets identity and names
+DeityGroupMember — Also known as
+  reads: Also known as — Languages: en,mul
+  may change: sets identity and names
+AssessorOfMaat — Wikidata id (QID)
+  reads: Wikidata id (QID)
+  may change: sets identity and names
+AssessorOfMaat — Label
+  reads: Label — Languages: en,mul
+  may change: sets identity and names
+AssessorOfMaat — Also known as
+  reads: Also known as — Languages: en,mul
+  may change: sets identity and names
+DeityGroup — Direct category members
+  reads: Direct category members — Wikipedia category: Category:Groups of Egyptian deities, Maximum articles: 100
+  may change: decides which instances exist
+DeityGroup — Wikidata id (QID)
+  reads: Wikidata id (QID)
+  may change: sets identity and names
+DeityGroup — Label
+  reads: Label — Languages: en,mul
+  may change: sets identity and names
+DeityGroup — Also known as
+  reads: Also known as — Languages: en,mul
+  may change: sets identity and names
+CavernDeityEntry — Wikidata id (QID)
+  reads: Wikidata id (QID)
+  may change: sets identity and names
+CavernDeityEntry — Label
+  reads: Label — Languages: en,mul
+  may change: sets identity and names
+CavernDeityEntry — Also known as
+  reads: Also known as — Languages: en,mul
+  may change: sets identity and names
+EgyptianDeity.image — Statement property
+  reads: Statement property — Property: P18
+  may change: fills the field
+EgyptianDeity.domain — Statement property
+  reads: Statement property — Property: P2925
+  may change: fills the field
+EgyptianDeity.iconographicSymbol — Statement property
+  reads: Statement property — Property: P4185
+  may change: fills the field
+EgyptianDeity.father — Statement property
+  reads: Statement property — Property: P22
+  may change: fills the field
+EgyptianDeity.mother — Statement property
+  reads: Statement property — Property: P25
+  may change: fills the field
+EgyptianDeity.spouse — Statement property
+  reads: Statement property — Property: P26
+  may change: fills the field
+EgyptianDeity.child — Statement property
+  reads: Statement property — Property: P40
+  may change: fills the field
+EgyptianDeity.sibling — Statement property
+  reads: Statement property — Property: P3373
+  may change: fills the field
+EgyptianDeity.partOf — Statement property
+  reads: Statement property — Property: P361
+  may change: fills the field
+EgyptianDeity.equivalent — Statement property
+  reads: Statement property — Property: P460
+  may change: fills the field
+EgyptianDeity.worshippedBy — Statement property
+  reads: Statement property — Property: P1049
+  may change: fills the field
+EgyptianDeity.summary — Article introduction
+  reads: Article introduction — Article text: LEAD_SENTENCE
+  may change: fills the field
+EgyptianDeity.associatedAnimal — Wikipedia categories
+  reads: English Wikipedia categories 23 exact mapping(s)
+  may change: retains source evidence
+EgyptianDeity.symbolizedBy — Statement property
+  reads: Statement property — Property: P4878
+  may change: fills the field
+EgyptianDeity.symbol — Infobox value
+  reads: English Wikipedia infobox value Rendered.Symbol
+  may change: fills the field
+DeityGroup.members — Bounded relation routes
+  reads: 3 bounded relation routes
+  may change: links already-loaded instances
+DeityGroup.members — Rendered infobox row links
+  reads: English Wikipedia infobox row Rendered.Members
+  may change: retains source evidence
+== 8 · Generate project ==
+EgyptianDeity — Members by statement
+  reads: Members by statement — Property: P31, Values: Q146083, Include subclasses: true
+  may change: decides which instances exist
+EgyptianDeity — Wikidata id (QID)
+  reads: Wikidata id (QID)
+  may change: sets identity and names
+EgyptianDeity — Label
+  reads: Label — Languages: en,mul
+  may change: sets identity and names
+EgyptianDeity — Also known as
+  reads: Also known as — Languages: en,mul
+  may change: sets identity and names
+EgyptianDeity — Wikipedia article
+  reads: Wikipedia article — Wiki: enwiki
+  may change: retains source evidence
+DeityGroupMember — Wikidata id (QID)
+  reads: Wikidata id (QID)
+  may change: sets identity and names
+DeityGroupMember — Label
+  reads: Label — Languages: en,mul
+  may change: sets identity and names
+DeityGroupMember — Also known as
+  reads: Also known as — Languages: en,mul
+  may change: sets identity and names
+AssessorOfMaat — Wikidata id (QID)
+  reads: Wikidata id (QID)
+  may change: sets identity and names
+AssessorOfMaat — Label
+  reads: Label — Languages: en,mul
+  may change: sets identity and names
+AssessorOfMaat — Also known as
+  reads: Also known as — Languages: en,mul
+  may change: sets identity and names
+DeityGroup — Direct category members
+  reads: Direct category members — Wikipedia category: Category:Groups of Egyptian deities, Maximum articles: 100
+  may change: decides which instances exist
+DeityGroup — Wikidata id (QID)
+  reads: Wikidata id (QID)
+  may change: sets identity and names
+DeityGroup — Label
+  reads: Label — Languages: en,mul
+  may change: sets identity and names
+DeityGroup — Also known as
+  reads: Also known as — Languages: en,mul
+  may change: sets identity and names
+CavernDeityEntry — Wikidata id (QID)
+  reads: Wikidata id (QID)
+  may change: sets identity and names
+CavernDeityEntry — Label
+  reads: Label — Languages: en,mul
+  may change: sets identity and names
+CavernDeityEntry — Also known as
+  reads: Also known as — Languages: en,mul
+  may change: sets identity and names
+EgyptianDeity.image — Statement property
+  reads: Statement property — Property: P18
+  may change: fills the field
+EgyptianDeity.domain — Statement property
+  reads: Statement property — Property: P2925
+  may change: fills the field
+EgyptianDeity.iconographicSymbol — Statement property
+  reads: Statement property — Property: P4185
+  may change: fills the field
+EgyptianDeity.father — Statement property
+  reads: Statement property — Property: P22
+  may change: fills the field
+EgyptianDeity.mother — Statement property
+  reads: Statement property — Property: P25
+  may change: fills the field
+EgyptianDeity.spouse — Statement property
+  reads: Statement property — Property: P26
+  may change: fills the field
+EgyptianDeity.child — Statement property
+  reads: Statement property — Property: P40
+  may change: fills the field
+EgyptianDeity.sibling — Statement property
+  reads: Statement property — Property: P3373
+  may change: fills the field
+EgyptianDeity.partOf — Statement property
+  reads: Statement property — Property: P361
+  may change: fills the field
+EgyptianDeity.equivalent — Statement property
+  reads: Statement property — Property: P460
+  may change: fills the field
+EgyptianDeity.worshippedBy — Statement property
+  reads: Statement property — Property: P1049
+  may change: fills the field
+EgyptianDeity.summary — Article introduction
+  reads: Article introduction — Article text: LEAD_SENTENCE
+  may change: fills the field
+EgyptianDeity.associatedAnimal — Wikipedia categories
+  reads: English Wikipedia categories 23 exact mapping(s)
+  may change: retains source evidence
+EgyptianDeity.symbolizedBy — Statement property
+  reads: Statement property — Property: P4878
+  may change: fills the field
+EgyptianDeity.symbol — Infobox value
+  reads: English Wikipedia infobox value Rendered.Symbol
+  may change: fills the field
+DeityGroup.members — Bounded relation routes
+  reads: 3 bounded relation routes
+  may change: links already-loaded instances
+DeityGroup.members — Rendered infobox row links
+  reads: English Wikipedia infobox row Rendered.Members
+  may change: retains source evidence
+== 9 · Save project ==
+DeityGroup.members — Rendered infobox row links
+  reads: English Wikipedia infobox row Rendered.Members
+  may change: retains source evidence; adds links to already-loaded instances; replaces the list (only Q233458)
+DeityGroup.members — Article sentence links during Build
+  reads: English Wikipedia article sentence: The triad — sentence starting “The group consisted of”
+  may change: retains source evidence (only Q2984900); adds links to already-loaded instances (only Q2984900)
+== Not run by Build (Find data review only) ==
+DeityGroup.members — Article table-row instances
+  reads: English Wikipedia table: section ‘Description > List of names, provenances and tasks (Wilkinson et al)’, display column ‘Name of the deity’
+  may change: proposes new instances, created only when accepted
+DeityGroup.members — Article table-row instances
+  reads: English Wikipedia table: section ‘Description and partition > Deities of the first eleven caves (Hart)’, display column ‘Deities’ paired with ‘Cavern’, owner Q48803719
+  may change: proposes new instances, created only when accepted (only Q48803719)
+DeityGroup.members — Article table-row instances
+  reads: English Wikipedia table: section ‘Description and partition > Deities in the 10th cavern (Wilkinson)’, display column ‘Deities’ paired with ‘Beneficent deeds’, owner Q48803719
+  may change: proposes new instances, created only when accepted (only Q48803719)

@@ -6,6 +6,7 @@ import domain.datasource.api.ParameterDescriptor;
 import domain.datasource.api.SourceValueKind;
 import domain.datasource.api.SourceValueSchema;
 import domain.datasource.api.SourceBinding;
+import domain.datasource.api.SourceEffect;
 import domain.datasource.api.PreparedSourceOperation;
 import domain.datasource.api.SourceInputRequirement;
 import domain.datasource.api.discovery.DiscoveredSourceValue;
@@ -63,6 +64,22 @@ public final class WikipediaCategoryDiscoveryOperation implements SourceDiscover
     }
     @Override public SourceValueSchema outputSchema() {
         return SourceValueSchema.collection(SourceValueKind.TEXT);
+    }
+
+    /** Memberships are retained by acquisition; only the REVIEW policy proposes values,
+     *  EVIDENCE_ONLY corroborates existing ones and proposes nothing. */
+    @Override public SourceEffect effect(SourceBinding binding) {
+        var rule = WikipediaDatasourceProvider.categoryRule(binding);
+        var retain = SourceEffect.change(SourceEffect.Kind.RETAIN);
+        var activities = new ArrayList<>(List.of(
+                SourceEffect.during(SourceEffect.Stage.GENERATE, retain),
+                SourceEffect.during(SourceEffect.Stage.ENRICH, retain)));
+        if (rule == null || domain.config.CategoryCandidatePolicy.REVIEW.name().equals(rule.policy())) {
+            activities.add(SourceEffect.during(SourceEffect.Stage.FIND_DATA,
+                    SourceEffect.change(SourceEffect.Kind.PROPOSE)));
+        }
+        return new SourceEffect("English Wikipedia categories"
+                + (rule == null ? " (not configured)" : " " + rule.description()), activities);
     }
 
     @Override public PreparedSourceOperation prepare(SourceBinding binding) {

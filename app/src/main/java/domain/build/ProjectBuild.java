@@ -222,6 +222,27 @@ public final class ProjectBuild {
                 || operation.kind() == BuildOperation.Kind.RUN_TRANSFORMATION;
     }
 
+    /** Place link work before the first running Save or Publish of each working run.
+     *  Reused steps do not change that run. Known stops make later work unreachable. */
+    static List<Step> wikipediaLinkSteps(GeneratedProjectModel model, List<Step> plan) {
+        if (!orderProblems(model).isEmpty()) return List.of();
+        var placements = new ArrayList<Step>();
+        boolean pending = true;
+        for (Step step : plan) {
+            if (step.state() != State.CURRENT && !step.runs()) break;
+            if (!step.runs()) continue;
+            BuildOperation operation = step.operation();
+            if (operation.kind() == BuildOperation.Kind.GENERATE_PROJECT || mutatesRun(operation)) {
+                pending = true;
+            } else if (pending && (operation.kind() == BuildOperation.Kind.SAVE_PROJECT_RESULT
+                    || operation.kind() == BuildOperation.Kind.PUBLISH_POPULATION)) {
+                placements.add(step);
+                pending = false;
+            }
+        }
+        return List.copyOf(placements);
+    }
+
     /**
      * Steps that would read a membership an earlier step has silently discarded, keyed by
      * operation declaration id. Generate replaces the whole run and carries forward only
@@ -651,8 +672,8 @@ public final class ProjectBuild {
         List<String> files = new ArrayList<>();
         Map<String, ProjectSave.Publication> publications = new LinkedHashMap<>();
         var wikipediaLinks = WikipediaBuildLinks.configured(model);
+        var linkSteps = wikipediaLinks.isEmpty() ? List.<Step>of() : wikipediaLinkSteps(model, plan);
         GenerationRun run = null;
-        GenerationRun resolvedWikipediaRun = null;
         // The last reused Generate: a later step that runs starts from its output.
         GenerationStepOutputStore reusedGeneration = null;
         // A misordered build is refused before any step runs: running the steps before the
@@ -686,31 +707,26 @@ public final class ProjectBuild {
             BuildOperation operation = step.operation();
             say.accept("Run: " + step.description());
             observer.started(model.name(), step);
-            if (!wikipediaLinks.isEmpty()
-                    && (operation.kind() == BuildOperation.Kind.SAVE_PROJECT_RESULT
-                        || operation.kind() == BuildOperation.Kind.PUBLISH_POPULATION)) {
+            if (linkSteps.contains(step)) {
                 run = run != null ? run : loaded(model, storage, snapshot, reusedGeneration, say);
-                if (run != resolvedWikipediaRun) {
-                    var curation = domain.curation.ManualCuration.forSnapshot(snapshot);
-                    curation.projectClasses(domain.config.ConstructInventory.of(model),
-                            storage.savedInventory(model.name()));
-                    WikipediaBuildLinks.Result linked;
-                    try {
-                        linked = WikipediaBuildLinks.apply(model, wikipediaLinks,
-                                run.dynamicObjects(), curation, context, say);
-                    } catch (java.io.IOException | batch.BatchExecutor.BatchFailedException failure) {
-                        context.cancellation().throwIfCancelled();
-                        linked = new WikipediaBuildLinks.Result(State.INCOMPLETE,
-                                "Wikipedia member links could not be read: " + failure.getMessage());
-                    }
-                    say.accept(linked.summary());
-                    if (linked.state() != State.CURRENT) {
-                        outcome = linked.state();
-                        record(done, new Done(step, Action.STOPPED, linked.summary()),
-                                outcome, observer, model.name());
-                        continue;
-                    }
-                    resolvedWikipediaRun = run;
+                var curation = domain.curation.ManualCuration.forSnapshot(snapshot);
+                curation.projectClasses(domain.config.ConstructInventory.of(model),
+                        storage.savedInventory(model.name()));
+                WikipediaBuildLinks.Result linked;
+                try {
+                    linked = WikipediaBuildLinks.apply(model, wikipediaLinks,
+                            run.dynamicObjects(), curation, context, say);
+                } catch (java.io.IOException | batch.BatchExecutor.BatchFailedException failure) {
+                    context.cancellation().throwIfCancelled();
+                    linked = new WikipediaBuildLinks.Result(State.INCOMPLETE,
+                            "Wikipedia member links could not be read: " + failure.getMessage());
+                }
+                say.accept(linked.summary());
+                if (linked.state() != State.CURRENT) {
+                    outcome = linked.state();
+                    record(done, new Done(step, Action.STOPPED, linked.summary()),
+                            outcome, observer, model.name());
+                    continue;
                 }
             }
             switch (operation.kind()) {
