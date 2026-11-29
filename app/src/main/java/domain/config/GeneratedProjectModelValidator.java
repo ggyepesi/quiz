@@ -1,6 +1,7 @@
 package domain.config;
 
 import domain.datasource.schema.FieldType;
+import domain.datasource.wikipedia.WikipediaDatasourceProvider;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -68,7 +69,7 @@ public final class GeneratedProjectModelValidator {
             validateArticlePassageInstances(project, clazz, problems);
             validateArticleTableRowInstances(project, clazz, problems);
             validateTextPassageInstances(project, clazz, problems);
-            validateInfoboxRowLinks(clazz, problems);
+            validateWikipediaBuildLinkRecipes(clazz, problems);
             validateAggregateClass(project, clazz, problems);
             validateGraphClass(project, clazz, problems);
             validateGroupClass(project, clazz, problems);
@@ -737,20 +738,28 @@ public final class GeneratedProjectModelValidator {
         }
     }
 
-    private static void validateInfoboxRowLinks(
+    private static void validateWikipediaBuildLinkRecipes(
             GeneratedClassModel owner, List<Problem> problems) {
         for (GeneratedFieldModel field : owner.fields()) {
             if (field == null) continue;
             for (domain.datasource.api.SourceBinding binding : FieldSourceBindings.bindings(
                     field, domain.datasource.api.SourceBindingSlot.CANDIDATE_EVIDENCE)) {
-                if (!domain.datasource.wikipedia.WikipediaDatasourceProvider
-                        .infoboxRowLinkOperation(binding)) continue;
+                boolean infobox = WikipediaDatasourceProvider.infoboxRowLinkOperation(binding);
+                var sentence = WikipediaDatasourceProvider.articleSentenceLinks(binding);
+                if (!infobox && sentence == null) continue;
                 String where = path(owner, field);
                 if (field.type() != FieldType.ENTITY
                         || field.cardinality() != FieldCardinality.COLLECTION
                         || field.entityClassName().isBlank()) {
-                    problems.add(Problem.error(where, "Rendered infobox links require a "
+                    problems.add(Problem.error(where, "Wikipedia links require a "
                             + "list-valued ENTITY field with a declared target class."));
+                }
+                if (sentence != null) {
+                    if (!sentence.configured() || binding.target().fieldPath().contains(".")) {
+                        problems.add(Problem.error(where, "Article sentence links during Build require "
+                                + "an owner QID, a section path, a sentence prefix and a direct field."));
+                    }
+                    continue;
                 }
                 if (domain.datasource.wikipedia.WikipediaDatasourceProvider
                         .infoboxRowLinks(binding) == null) {

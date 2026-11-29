@@ -26,7 +26,7 @@ public final class BuildProcess implements Process<ProjectBuild.Report> {
     private final DomainStorage storage;
     private final Completion completion;
     private final ProjectSaveGuard saveGuard;
-    private final WikipediaInfoboxBuildLinks.Review infoboxReview;
+    private final WikipediaBuildLinks.Review wikipediaReview;
     private final ProcessWorkflowPipeline pipeline;
 
     /**
@@ -66,12 +66,12 @@ public final class BuildProcess implements Process<ProjectBuild.Report> {
 
     public BuildProcess(GeneratedProjectModel model, DomainStorage storage,
                         ProjectSaveGuard saveGuard, Completion completion,
-                        WikipediaInfoboxBuildLinks.Review infoboxReview) {
+                        WikipediaBuildLinks.Review wikipediaReview) {
         this.model = Objects.requireNonNull(model, "model");
         this.storage = Objects.requireNonNull(storage, "storage");
         this.completion = completion;
         this.saveGuard = saveGuard;
-        this.infoboxReview = infoboxReview;
+        this.wikipediaReview = wikipediaReview;
         this.pipeline = configuredPipeline(model, completion);
     }
 
@@ -90,8 +90,8 @@ public final class BuildProcess implements Process<ProjectBuild.Report> {
             throws Exception {
         pipeline.reset();
         ProjectBuild.Report report = ProjectBuild.run(
-                model, storage, infoboxReview == null ? context.queries()
-                        : context.queries().with(WikipediaInfoboxBuildLinks.Review.class, infoboxReview),
+                model, storage, wikipediaReview == null ? context.queries()
+                        : context.queries().with(WikipediaBuildLinks.Review.class, wikipediaReview),
                 context::message,
                 new PipelineObserver(model.name(), pipeline), saveGuard);
         String summary = "Build " + report.outcome() + "; manifest "

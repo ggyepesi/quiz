@@ -50,7 +50,7 @@ Without the opt-in, nothing changes: primary routes fill the field and evidence 
 - **Route coverage** already records owner, field, route id, terminal entity and whether it was
   retained. It gains the route's claim kind; the policy reads coverage and never reconstructs a
   route from statement properties.
-- **Build-time infobox links** (`WikipediaInfoboxBuildLinks`) already read the group-side
+- **Build-time infobox links** (`WikipediaBuildLinks`) already read the group-side
   Wikipedia list during Build through the shared acquisition and stop on conflicts. The policy
   generalises their conflict step rather than adding a second one.
 - **Curation corrections** are the decision record. An automatic outcome writes the same kind of

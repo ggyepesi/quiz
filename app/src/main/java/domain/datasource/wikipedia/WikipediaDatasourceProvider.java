@@ -35,6 +35,10 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
     public static final String INFOBOX_ROW_LINKS = "infobox-row-links";
     public static final String APPLY_INFOBOX_LINKS_DURING_BUILD = "applyDuringBuild";
     public static final String AUTHORITATIVE_INFOBOX_OWNER_QID = "authoritativeOwnerQid";
+    /** Links from one explicitly selected sentence, added to loaded instances during Build. */
+    public static final String ARTICLE_SENTENCE_LINKS = "article-sentence-links";
+    public static final String SENTENCE_OWNER_QID = "ownerQid";
+    public static final String SENTENCE_PREFIX = "sentencePrefix";
     /** Links from one explicitly selected column of a retained article table. */
     public static final String ARTICLE_TABLE_COLUMN_LINKS = "article-table-column-links";
     public static final String FAMILY_ARTICLE_TABLE_COLUMN_LINKS =
@@ -84,6 +88,7 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
             new WikipediaCategoryDiscoveryOperation(),
             new InfoboxParameter(),
             new InfoboxRowLinks(),
+            new ArticleSentenceLinks(),
             new ArticleTableColumnLinks(),
             new ArticleTableRowInstances(),
             new ArticleIntroduction(),
@@ -189,6 +194,53 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
                                     : "Propose loaded target-class instances for review"),
                     new InfoboxValueSpec(parameter, false), articleCorrespondence());
         }
+    }
+
+    private record ArticleSentenceLinks() implements DatasourceOperation {
+        @Override public String id() { return ARTICLE_SENTENCE_LINKS; }
+        @Override public String displayName() { return "Article sentence links during Build"; }
+        @Override public BindingScope scope() { return BindingScope.FIELD_VALUE; }
+        @Override public String summary(SourceBinding binding) {
+            var spec = articleSentenceLinks(binding);
+            return displayName() + " — " + (spec == null || !spec.configured() ? "incomplete"
+                    : spec.ownerQid() + " — " + spec.description());
+        }
+        @Override public List<ParameterDescriptor> parameters() {
+            return List.of(
+                    ParameterDescriptor.reference(SENTENCE_OWNER_QID, "Owner QID", true, "",
+                            "Only this loaded owner is checked.",
+                            new domain.datasource.api.SourceReferenceSchema("wikidata",
+                                    domain.datasource.api.SourceReferenceSchema.Kind.ENTITY, false)),
+                    new ParameterDescriptor(TABLE_SECTION, "Section path",
+                            ParameterDescriptor.Kind.TEXT, true, "", List.of(),
+                            "Exact section path, separated by >."),
+                    new ParameterDescriptor(SENTENCE_PREFIX, "Sentence starts with",
+                            ParameterDescriptor.Kind.TEXT, true, "", List.of(),
+                            "The opening words of one sentence that explicitly lists the members."));
+        }
+        @Override public SourceValueSchema outputSchema() {
+            return SourceValueSchema.collection(
+                    SourceValueKind.ENTITY_REFERENCE, domain.datasource.EntityRef.WIKIDATA);
+        }
+        @Override public PreparedSourceOperation prepare(SourceBinding binding) {
+            // Build reads the owner's structured article when none is retained, so the
+            // plan must say it acquires; RETAIN would tell the reader nothing is fetched.
+            return new PreparedSourceOperation(ARTICLE_SENTENCE_LINKS, displayName(),
+                    PreparedSourceOperation.Execution.ACQUIRE,
+                    binding.target().className() + "." + binding.target().fieldPath()
+                            + " — " + summary(binding),
+                    java.util.Map.of("input", "The configured owner's structured Wikipedia article",
+                            "operation", "Select links from one explicit sentence in the named section",
+                            "output", "Add only already-loaded compatible targets; review ambiguity"),
+                    articleSentenceLinks(binding), articleCorrespondence());
+        }
+    }
+
+    public record ArticleSentenceLinkSpec(String ownerQid, String sectionPath, String prefix) {
+        public boolean configured() {
+            return wikidata.WikidataIds.isQid(ownerQid) && !sectionPath.isBlank() && !prefix.isBlank();
+        }
+        public String description() { return sectionPath + " — sentence starting “" + prefix + "”"; }
     }
 
     /** A structured table column is authored source structure, but its links still
@@ -809,6 +861,15 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
     public static boolean applyInfoboxLinksDuringBuild(SourceBinding binding) {
         return infoboxRowLinkOperation(binding)
                 && Boolean.parseBoolean(binding.recipe().parameter(APPLY_INFOBOX_LINKS_DURING_BUILD));
+    }
+
+    public static ArticleSentenceLinkSpec articleSentenceLinks(SourceBinding binding) {
+        if (binding == null || binding.target().slot() != SourceBindingSlot.CANDIDATE_EVIDENCE
+                || !ID.equals(binding.recipe().providerId())
+                || !ARTICLE_SENTENCE_LINKS.equals(binding.recipe().operationId())) return null;
+        var recipe = binding.recipe();
+        return new ArticleSentenceLinkSpec(recipe.parameter(SENTENCE_OWNER_QID).trim(),
+                recipe.parameter(TABLE_SECTION).trim(), recipe.parameter(SENTENCE_PREFIX).trim());
     }
 
     public static String authoritativeInfoboxOwnerQid(SourceBinding binding) {

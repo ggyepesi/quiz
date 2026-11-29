@@ -3,7 +3,7 @@ package domain.workbench.execution.ui;
 import dataset.DomainStorage;
 import domain.build.BuildProcess;
 import domain.build.ProjectBuild;
-import domain.build.WikipediaInfoboxBuildLinks;
+import domain.build.WikipediaBuildLinks;
 import domain.config.GeneratedProjectModel;
 import domain.config.GeneratedProjectModelValidator;
 import domain.persistence.ProjectSaveGuard;
@@ -94,7 +94,7 @@ public final class BuildProjectWorkflow {
                     var result = reload.read(context::message);
                     loaded.set(result);
                     return result.summary();
-                }), conflict -> reviewInfoboxConflict(owner, conflict));
+                }), conflict -> reviewWikipediaConflict(owner, conflict));
         return new ProcessWorkflowAction<>() {
             @Override public String id() { return "build-project"; }
             @Override public ProcessWorkflowPipeline pipeline() { return build.pipeline(); }
@@ -195,10 +195,10 @@ public final class BuildProjectWorkflow {
                         ? "Close — build already saved" : "Close");
     }
 
-    private static int reviewInfoboxConflict(java.awt.Component owner,
-            WikipediaInfoboxBuildLinks.Conflict conflict)
+    private static int reviewWikipediaConflict(java.awt.Component owner,
+            WikipediaBuildLinks.Conflict conflict)
             throws Exception {
-        if (java.awt.GraphicsEnvironment.isHeadless()) return WikipediaInfoboxBuildLinks.Review.STOP;
+        if (java.awt.GraphicsEnvironment.isHeadless()) return WikipediaBuildLinks.Review.STOP;
         List<String> options = new ArrayList<>();
         for (var candidate : conflict.choices()) {
             options.add("Use " + candidate.getDisplayName() + " (" + candidate.identityTypeName() + ")");
@@ -213,8 +213,8 @@ public final class BuildProjectWorkflow {
         if (javax.swing.SwingUtilities.isEventDispatchThread()) prompt.run();
         else javax.swing.SwingUtilities.invokeAndWait(prompt);
         int index = selected.get();
-        if (index == options.size() - 1) return WikipediaInfoboxBuildLinks.Review.STOP;
-        if (index == options.size() - 2) return WikipediaInfoboxBuildLinks.Review.SKIP;
+        if (index < 0 || index == options.size() - 1) return WikipediaBuildLinks.Review.STOP;
+        if (index == options.size() - 2) return WikipediaBuildLinks.Review.SKIP;
         return index;
     }
 

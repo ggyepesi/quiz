@@ -1,6 +1,7 @@
 package domain.transform.ui;
 
 import domain.datasource.api.SourceBinding;
+import domain.datasource.wikipedia.WikipediaDatasourceProvider;
 import domain.datasource.wikipedia.WikipediaEvidenceRecipes;
 import domain.workbench.ui.WorkbenchActionResultNavigator;
 
@@ -58,6 +59,11 @@ public final class ConfiguredFieldEvidenceActions {
             var detail = details.computeIfAbsent(recipe, ignored -> new JPanel(new BorderLayout()));
             actions.put(recipe, navigator.addAction(group, "recipe-" + index, label, detail, () -> {
                 if (detail.getComponentCount() > 0) return;
+                if (WikipediaDatasourceProvider.articleSentenceLinks(recipe) != null) {
+                    detail.add(new JLabel("Build project runs this recipe on its configured owner."),
+                            BorderLayout.NORTH);
+                    return;
+                }
                 var panel = detailFor.apply(recipe);
                 if (panel == null) {
                     detail.add(new JLabel("Select one or more instances for this recipe."), BorderLayout.NORTH);

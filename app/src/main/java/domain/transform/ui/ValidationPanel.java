@@ -1653,7 +1653,9 @@ public final class ValidationPanel extends JPanel {
         if (fixedCandidateEvidence != null) return java.util.List.of(fixedCandidateEvidence);
         FieldRulePromoter ruleModel = domain.capability(FieldRulePromoter.class);
         return ruleModel == null ? java.util.List.of() : ruleModel.declaredBindings(
-                ownerType, field, SourceBindingSlot.CANDIDATE_EVIDENCE);
+                ownerType, field, SourceBindingSlot.CANDIDATE_EVIDENCE).stream()
+                .filter(binding -> WikipediaDatasourceProvider.articleSentenceLinks(binding) == null)
+                .toList();
     }
 
     /** A property mapping names its property; any other declared binding names its

@@ -240,9 +240,17 @@ class GroupInstancesPresentationTest {
             assertTrue(memberCaptions.stream().allMatch(value -> value.urls().isEmpty()));
         } else {
             assertEquals("https://www.wikidata.org/wiki/" + qid + "#P527", url);
-            assertTrue(memberCaptions.stream().allMatch(value -> value.urls().stream()
-                    .anyMatch(link -> link.startsWith("https://www.wikidata.org/wiki/" + qid + "#" + qid + "$"))));
-            claim = memberCaptions.getFirst().urls().getFirst();
+            var savedGroup = (WikidataDynamicObject) group.getKeyRef();
+            var recorded = savedGroup.wikidataRelationRouteMatches().stream()
+                    .filter(match -> "listed-members".equals(match.routeId()) && match.status()
+                            == domain.provenance.WikidataRelationRouteMatch.Status.RETAINED)
+                    .flatMap(match -> match.statements().stream())
+                    .map(domain.provenance.SourceIdentities::wikidataStatementPermalink)
+                    .filter(link -> !link.isEmpty()).collect(java.util.stream.Collectors.toSet());
+            assertEquals(recorded, memberCaptions.stream().flatMap(value -> value.urls().stream())
+                    .collect(java.util.stream.Collectors.toSet()),
+                    "old snapshots lack statement ids; newer ones must render exactly the saved claims");
+            claim = recorded.stream().findFirst().orElse(null);
         }
 
         var card = find(host, Card.class, value -> value.renderedInstance() == group);

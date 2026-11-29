@@ -37,13 +37,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Build uses the final typed pool and saves nothing on an unresolved source conflict. */
-class WikipediaInfoboxBuildLinksTest {
+class WikipediaBuildLinksTest {
     @TempDir Path root;
 
     @Test void buildAddsOnlyLoadedCompatibleNewMembersAndKeepsExistingValues() throws Exception {
         var fixture = fixture(false);
         var logs = new ArrayList<String>();
-        var context = new QueryContext().with(WikipediaInfoboxBuildLinks.Review.class, conflict -> {
+        var context = new QueryContext().with(WikipediaBuildLinks.Review.class, conflict -> {
             throw new AssertionError("No review is needed: " + conflict);
         });
         var report = ProjectBuild.run(fixture.model(), fixture.storage(), context, logs::add);
@@ -65,7 +65,7 @@ class WikipediaInfoboxBuildLinksTest {
         assertTrue(stopped.steps().getLast().detail().contains("Q170569"));
         assertEquals(before, Files.readString(fixture.storage().snapshotFile(fixture.model().name()).toPath()));
         var asked = new AtomicInteger();
-        var context = new QueryContext().with(WikipediaInfoboxBuildLinks.Review.class, conflict -> {
+        var context = new QueryContext().with(WikipediaBuildLinks.Review.class, conflict -> {
             asked.incrementAndGet();
             assertEquals("Atum", conflict.link());
             assertEquals(2, conflict.choices().size());
@@ -115,6 +115,115 @@ class WikipediaInfoboxBuildLinksTest {
         String detail = report.steps().getLast().detail();
         assertTrue(detail.contains("Ennead") && detail.contains("Mars"), detail);
         assertEquals(before, Files.readString(path));
+    }
+
+    @Test void buildUsesOnlyTheConfiguredSentencesLinksAndRetainsTheArticle() throws Exception {
+        var fixture = sentenceFixture(false);
+        var reads = new AtomicInteger();
+        var context = articleContext(reads, TRIAD_HTML).with(WikipediaBuildLinks.Review.class,
+                conflict -> { throw new AssertionError("No review is needed: " + conflict); });
+        var report = ProjectBuild.run(fixture.model(), fixture.storage(), context, null);
+        assertEquals(ProjectBuild.State.CURRENT, report.outcome(), report::toString);
+        assertEquals(List.of("Q58373", "Q29409", "Q190521"),
+                members(fixture, "Q2984900").stream().map(Viewable::getIdentifier).toList());
+        assertEquals("1353673520", savedOwner(fixture, "Q2984900").wikipediaArticle().document().revision());
+        assertTrue(members(fixture, "Q1518117").isEmpty(), "keep an untargeted group with no members");
+        assertEquals(1, reads.get());
+        assertEquals(ProjectBuild.Action.REUSED,
+                ProjectBuild.run(fixture.model(), fixture.storage(), context, null)
+                        .steps().getLast().action());
+        assertEquals(1, reads.get(), "reusing a current build does not fetch the article");
+    }
+
+    @Test void aMissingSentenceKeepsTheEmptyGroupAndAReadFailureIsNotAnEmptyAnswer() throws Exception {
+        var fixture = sentenceFixture(false);
+        var snapshot = fixture.storage().snapshotFile(fixture.model().name()).toPath();
+        String before = Files.readString(snapshot);
+        var failed = ProjectBuild.run(fixture.model(), fixture.storage(), new QueryContext()
+                .with(wikipedia.WikipediaArticleClient.Fetcher.class, uri -> {
+                    throw new java.io.IOException("provider failed");
+                }), null);
+        assertEquals(ProjectBuild.State.INCOMPLETE, failed.outcome());
+        assertEquals(before, Files.readString(snapshot));
+
+        List<String> log = new ArrayList<>();
+        var empty = ProjectBuild.run(fixture.model(), fixture.storage(),
+                articleContext(new AtomicInteger(), "<h2>The triad</h2><p>No explicit list here.</p>"), log::add);
+        assertEquals(ProjectBuild.State.CURRENT, empty.outcome());
+        assertTrue(members(fixture, "Q2984900").isEmpty());
+        assertTrue(log.stream().anyMatch(line -> line.contains("kept the existing group and members")));
+        assertTrue(savedOwner(fixture, "Q2984900").wikipediaArticleAnswered());
+    }
+
+    @Test void ambiguousSentenceMembersStopBeforeSavingUntilAnExplicitDecision() throws Exception {
+        var fixture = sentenceFixture(true);
+        var snapshot = fixture.storage().snapshotFile(fixture.model().name()).toPath();
+        String before = Files.readString(snapshot);
+        var context = articleContext(new AtomicInteger(), TRIAD_HTML);
+        var stopped = ProjectBuild.run(fixture.model(), fixture.storage(), context, null);
+        assertEquals(ProjectBuild.State.AWAITING_DECISION, stopped.outcome());
+        assertEquals(before, Files.readString(snapshot));
+        assertTrue(stopped.steps().getLast().detail().contains("Amun"));
+        var reviewed = ProjectBuild.run(fixture.model(), fixture.storage(),
+                context.with(WikipediaBuildLinks.Review.class, conflict -> {
+                    assertEquals(2, conflict.choices().size());
+                    assertTrue(conflict.article().endsWith("/1353673520"), conflict.article());
+                    return WikipediaBuildLinks.Review.SKIP;
+                }), null);
+        assertEquals(ProjectBuild.State.CURRENT, reviewed.outcome());
+        assertEquals(List.of("Q29409", "Q190521"),
+                members(fixture, "Q2984900").stream().map(Viewable::getIdentifier).toList());
+    }
+
+    // A second sentence in the same paragraph and another section can link to other loaded records.
+    private static final String TRIAD_HTML = """
+            <h2>Unrelated</h2><p>The group consisted of <a href="/wiki/Atum">Atum</a>.</p>
+            <h2>The triad</h2><p>The group consisted of <a href="/wiki/Amun">Amun</a>,
+            his consort <a href="/wiki/Mut">Mut</a> and their son <a href="/wiki/Khonsu">Khonsu</a>.
+            They also appear next to <a href="/wiki/Atum">Atum</a>.</p>
+            """;
+
+    private static QueryContext articleContext(AtomicInteger reads, String html) {
+        return new QueryContext().with(wikipedia.WikipediaArticleClient.Fetcher.class, uri -> {
+            assertTrue(uri.toString().contains("Theban"), "only the configured owner is fetched: " + uri);
+            reads.incrementAndGet();
+            return new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(Map.of(
+                    "parse", Map.of("title", "Theban Triad", "revid", 1353673520, "text", html)));
+        });
+    }
+
+    private Fixture sentenceFixture(boolean ambiguous) throws Exception {
+        var storage = DomainStorage.in(root.toFile());
+        var model = new GeneratedProjectModel();
+        model.name("Theban Triad test");
+        var group = model.getOrCreateClass("DeityGroup");
+        group.seedQids().addAll(List.of("Q2984900", "Q1518117"));
+        model.rootClass(group);
+        var member = model.getOrCreateClass("DeityGroupMember");
+        for (String type : List.of("EgyptianDeity", "DeityRole")) {
+            model.getOrCreateClass(type).baseClassName(member.className());
+        }
+        var field = group.addField("members", FieldType.ENTITY, FieldCardinality.COLLECTION);
+        field.entityClassName(member.className());
+        group.groupSpec(new domain.config.GroupClassSpec(field.name()));
+        FieldSourceBindings.put(field, new SourceBinding(SourceBindingTarget.fieldValue(
+                group.className(), field.name(), SourceBindingSlot.CANDIDATE_EVIDENCE),
+                new SourceRecipe(WikipediaDatasourceProvider.ID, WikipediaDatasourceProvider.ARTICLE_SENTENCE_LINKS,
+                        Map.of(WikipediaDatasourceProvider.SENTENCE_OWNER_QID, "Q2984900",
+                                WikipediaDatasourceProvider.TABLE_SECTION, "The triad",
+                                WikipediaDatasourceProvider.SENTENCE_PREFIX, "The group consisted of"))));
+        var pool = new ArrayList<>(List.of(entity("Q2984900", "Theban Triad", "DeityGroup"),
+                entity("Q1518117", "Hemsut", "DeityGroup"), entity("Q58373", "Amun", "EgyptianDeity"),
+                entity("Q29409", "Mut", "EgyptianDeity"), entity("Q190521", "Khonsu", "EgyptianDeity"),
+                entity("Q170569", "Atum", "EgyptianDeity")));
+        if (ambiguous) pool.add(entity("Q58373", "Amun", "DeityRole"));
+        var generate = new BuildOperation(BuildOperation.Kind.GENERATE_PROJECT, "");
+        model.buildOperations(List.of(generate, new BuildOperation(BuildOperation.Kind.SAVE_PROJECT_RESULT, "")));
+        ProjectSave.plan(new ProjectSave.Input(model,
+                new ProjectSave.Run(pool, List.of(), null, model.copy()), null, List.of()), storage).write();
+        GenerationStepOutputStore.of(storage, model.name(), generate.declarationId()).save(model,
+                pool, List.of(), SelfReferenceLedger.EMPTY, GraphDiscoveryState.EMPTY, Map.of());
+        return new Fixture(model, storage);
     }
 
     private record Fixture(GeneratedProjectModel model, DomainStorage storage) { }
@@ -192,10 +301,14 @@ class WikipediaInfoboxBuildLinksTest {
     }
 
     private static List<Viewable> members(Fixture fixture, String qid) throws Exception {
+        var value = savedOwner(fixture, qid).get("members");
+        return value == null ? List.of()
+                : ((Collection<?>) value).stream().map(Viewable.class::cast).toList();
+    }
+
+    private static WikidataDynamicObject savedOwner(Fixture fixture, String qid) throws Exception {
         var saved = ProjectLoad.read(fixture.storage().snapshotFile(fixture.model().name()));
-        var group = saved.memberRoots().stream().filter(v -> v.qid().equals(qid))
-                .findFirst().orElseThrow();
-        return ((Collection<?>) group.get("members")).stream().map(Viewable.class::cast).toList();
+        return saved.memberRoots().stream().filter(v -> v.qid().equals(qid)).findFirst().orElseThrow();
     }
 
     private static WikidataDynamicObject entity(String qid, String name, String type) {

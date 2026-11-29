@@ -11,26 +11,32 @@ import domain.datasource.Datasources;
 import domain.datasource.api.SourceBinding;
 import domain.datasource.api.SourceExecutionPlan;
 import domain.datasource.evidence.InfoboxParameters;
+import domain.datasource.evidence.SourceDocument;
+import domain.datasource.evidence.WikipediaArticle;
+import domain.datasource.wikipedia.WikipediaSentenceLinks;
 import domain.datasource.wikipedia.WikipediaDatasourceProvider;
 import domain.enrichment.WikimediaEntityLookup;
 import domain.enrichment.WikipediaLinkedReferenceResolver;
+import domain.provenance.WikipediaCorrespondence;
 import domain.runtime.GenerationLog;
 import domain.runtime.WikidataDynamicObject;
 import objectview.Viewable;
 import objectview.field.FieldAccess;
 import wikidata.WikidataIds;
+import wikipedia.WikipediaArticleClient;
 import wikidata.query.core.WikidataAccess;
 import work.QueryContext;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 
-/** The opt-in application of a configured rendered row, on the final staged Build pool. */
-public final class WikipediaInfoboxBuildLinks {
-    private WikipediaInfoboxBuildLinks() { }
+/** Applies explicitly configured Wikipedia links to the final staged Build pool. */
+public final class WikipediaBuildLinks {
+    private WikipediaBuildLinks() { }
 
     public record Conflict(String owner, String field, String row, String article,
                            String link, String reason, List<Viewable> choices) {
@@ -49,26 +55,35 @@ public final class WikipediaInfoboxBuildLinks {
     }
 
     record Result(ProjectBuild.State state, String summary) { }
+    private record Evidence(SourceDocument document, String location,
+                            List<WikipediaArticle.ArticleLink> links) {
+        String article() {
+            return evidenceUrl(document);
+        }
+    }
     private record Addition(WikidataDynamicObject owner, String field, Viewable member) {}
     private record Replacement(WikidataDynamicObject owner, String field, List<Viewable> members,
                                String row, String article) {}
 
     static List<SourceBinding> configured(GeneratedProjectModel model) {
         return FieldSourceBindings.collect(model).stream()
-                .filter(WikipediaDatasourceProvider::applyInfoboxLinksDuringBuild).toList();
+                .filter(binding -> WikipediaDatasourceProvider.applyInfoboxLinksDuringBuild(binding)
+                        || WikipediaDatasourceProvider.articleSentenceLinks(binding) != null).toList();
     }
 
     static Result apply(GeneratedProjectModel model, List<SourceBinding> bindings,
             List<WikidataDynamicObject> pool, ManualCuration curation,
             QueryContext context, Consumer<String> log) throws Exception {
-        log.accept("Apply configured Wikipedia infobox rows to loaded compatible instances.");
-        var plan = SourceExecutionPlan.compile(bindings, Datasources.standard());
+        log.accept("Apply configured Wikipedia links to loaded compatible instances.");
+        var infoboxBindings = bindings.stream()
+                .filter(WikipediaDatasourceProvider::applyInfoboxLinksDuringBuild).toList();
         GenerationLog sink = GenerationLog.of(log);
         // A reused Build checkpoint may predate the rendered evidence, or a later step
         // may have introduced an owner. Use the same acquisition, never a second reader.
-        if (bindings.stream().anyMatch(binding -> pool.stream().anyMatch(object ->
+        if (infoboxBindings.stream().anyMatch(binding -> pool.stream().anyMatch(object ->
                 WikidataIds.isQid(object.qid()) && !object.renderedInfoboxAnswered()
                         && applies(model, object, binding)))) {
+            var plan = SourceExecutionPlan.compile(infoboxBindings, Datasources.standard());
             var api = WikidataAccess.api(context);
             var fetcher = context.optional(WikipediaInfoboxAcquisition.Fetcher.class);
             var acquisition = fetcher == null
@@ -83,6 +98,9 @@ public final class WikipediaInfoboxBuildLinks {
             }
         }
         var lookup = new WikimediaEntityLookup();
+        var fetcher = context.optional(WikipediaArticleClient.Fetcher.class);
+        var articles = fetcher == null ? new WikipediaArticleClient()
+                : new WikipediaArticleClient(fetcher);
         var review = context.optional(Review.class);
         var resolver = new WikipediaLinkedReferenceResolver(pool.stream()
                 .filter(member -> !member.isPart() && member.hasTypeStamp()).toList());
@@ -92,7 +110,7 @@ public final class WikipediaInfoboxBuildLinks {
                 .forEach(c -> authored.computeIfAbsent(c.qid(), ignored -> new ArrayList<>()).add(c));
         List<Addition> additions = new ArrayList<>();
         List<Replacement> replacements = new ArrayList<>();
-        int withoutRow = 0;
+        int withoutEvidence = 0;
         int unresolved = 0;
         for (var binding : bindings) {
             var target = binding.target();
@@ -101,11 +119,15 @@ public final class WikipediaInfoboxBuildLinks {
             if (field == null || path.contains(".") || !field.collection()
                     || field.type() != domain.datasource.schema.FieldType.ENTITY
                     || field.entityClassName().isBlank()) {
-                throw new IllegalArgumentException("Build infobox links require a declared reference-list "
+                throw new IllegalArgumentException("Build Wikipedia links require a declared reference-list "
                         + "field, not " + target.className() + "." + path);
             }
             var targetClass = model.findClass(field.entityClassName());
             var key = InfoboxParameters.Key.parse(WikipediaDatasourceProvider.infoboxRowLinks(binding));
+            var sentence = WikipediaDatasourceProvider.articleSentenceLinks(binding);
+            if (sentence != null && !sentence.configured()) {
+                throw new IllegalArgumentException("Article sentence links require an owner QID, a section and a sentence prefix.");
+            }
             String authoritative = WikipediaDatasourceProvider.authoritativeInfoboxOwnerQid(binding);
             if (!authoritative.isEmpty() && pool.stream().filter(owner ->
                     authoritative.equals(owner.qid()) && applies(model, owner, binding)).count() != 1) {
@@ -114,17 +136,40 @@ public final class WikipediaInfoboxBuildLinks {
             }
             for (var owner : pool) {
                 context.cancellation().throwIfCancelled();
-                if (!applies(model, owner, binding)) continue;
+                if (!applies(model, owner, binding)
+                        || sentence != null && !sentence.ownerQid().equals(owner.qid())) continue;
                 boolean replace = !authoritative.isEmpty() && authoritative.equals(owner.qid());
-                var infobox = owner.infoboxParameters();
-                var row = infobox == null ? null : infobox.renderedFragment(key);
-                if (row == null) {
+                Evidence evidence;
+                if (sentence != null) {
+                    var article = article(owner, articles, lookup, context, log);
+                    var selected = WikipediaSentenceLinks.select(article, sentence);
+                    if (selected.size() > 1) {
+                        var conflict = new Conflict(owner.getDisplayName() + " (" + owner.qid() + ")",
+                                path, sentence.description(), evidenceUrl(article.document()), sentence.prefix(),
+                                "more than one sentence matches this recipe", List.of());
+                        if (decide(review, conflict, context, log) != Review.SKIP) return awaiting(conflict);
+                        continue;
+                    }
+                    evidence = selected.isEmpty() ? null : new Evidence(article.document(),
+                            sentence.description(), selected.getFirst().links());
+                    if (evidence == null || evidence.links().isEmpty()) {
+                        log.accept(owner.getDisplayName() + " (" + owner.qid() + ")." + path
+                                + ": no member links in " + sentence.description()
+                                + (article == null ? " (no Wikipedia article)" : " in " + evidenceUrl(article.document()))
+                                + "; kept the existing group and members.");
+                    }
+                } else {
+                    var infobox = owner.infoboxParameters();
+                    var row = key == null || infobox == null ? null : infobox.renderedFragment(key);
+                    evidence = row == null ? null : new Evidence(infobox.document(), key.toString(), row.links());
+                }
+                if (evidence == null || !replace && evidence.links().isEmpty()) {
                     if (replace) return incomplete(owner, path, key, "the row is missing");
-                    withoutRow++;
+                    withoutEvidence++;
                     continue;
                 }
                 var resolution = resolver.resolveDetailed(
-                        WikipediaLinkedReferenceResolver.fragmentLinks(row.links()), lookup, context,
+                        WikipediaLinkedReferenceResolver.fragmentLinks(evidence.links()), lookup, context,
                         (link, member) -> member instanceof WikidataDynamicObject candidate
                                 && FieldSourceTargeting.applies(model, candidate, targetClass, null));
                 unresolved += resolution.unresolvedLinks().size();
@@ -154,18 +199,23 @@ public final class WikipediaInfoboxBuildLinks {
                         return incomplete(owner, path, key, "more than one row is configured to replace this list");
                     }
                     replacements.add(new Replacement(owner, path, exact,
-                            key.toString(), infobox.document().url()));
+                            evidence.location(), evidence.article()));
                     continue;
                 }
                 for (var match : resolution.matches()) {
                     if (contains(current, match.candidate())) continue;
                     if (rejects(ownerEdits, match.candidate())) {
-                        var conflict = conflict(owner, path, key, infobox, match.link().targetTitle(),
+                        var conflict = conflict(owner, path, evidence, match.link().targetTitle(),
                                 "the addition contradicts a saved replacement for this field", List.of());
                         if (decide(review, conflict, context, log) != Review.SKIP) return awaiting(conflict);
                         continue;
                     }
                     additions.add(new Addition(owner, path, match.candidate()));
+                    if (sentence != null) {
+                        log.accept(owner.getDisplayName() + " (" + owner.qid() + ")." + path
+                                + ": matched " + match.candidate().getDisplayName() + " ("
+                                + match.candidate().getIdentifier() + ") from " + evidence.article() + ".");
+                    }
                 }
                 for (var ambiguity : resolution.ambiguities()) {
                     if (ambiguity.candidates().stream().anyMatch(candidate -> contains(current, candidate))) {
@@ -181,7 +231,7 @@ public final class WikipediaInfoboxBuildLinks {
                         additions.add(new Addition(owner, path, allowed.getFirst()));
                         continue;
                     }
-                    var conflict = conflict(owner, path, key, infobox, ambiguity.link().targetTitle(),
+                    var conflict = conflict(owner, path, evidence, ambiguity.link().targetTitle(),
                             allowed.isEmpty() ? "no compatible target agrees with the saved replacement"
                                     : "more than one compatible loaded instance has this QID: "
                                             + allowed.stream().map(value -> value.identityTypeName() + " "
@@ -215,10 +265,36 @@ public final class WikipediaInfoboxBuildLinks {
         if (!replacements.isEmpty()) {
             WikidataRelationRouteCoverage.settle(replacements.stream().map(Replacement::owner).distinct().toList());
         }
-        return new Result(ProjectBuild.State.CURRENT, "Wikipedia infobox links: added " + changed
+        return new Result(ProjectBuild.State.CURRENT, "Wikipedia links: added " + changed
                 + (replacements.isEmpty() ? "" : "; replaced " + replacements.size() + " owner list(s)")
-                + "; " + withoutRow + " with no configured row; " + unresolved
+                + "; " + withoutEvidence + " without the configured row or sentence; " + unresolved
                 + " links with no loaded compatible target");
+    }
+
+    private static WikipediaArticle article(WikidataDynamicObject owner, WikipediaArticleClient articles,
+            WikimediaEntityLookup lookup, QueryContext context, Consumer<String> log) throws Exception {
+        if (owner.wikipediaArticleAnswered() || owner.wikipediaArticle() != null) return owner.wikipediaArticle();
+        String title = WikipediaCorrespondence.title(owner);
+        if (title.isBlank()) {
+            var record = lookup.byQid(owner.qid()).execute(context);
+            title = record == null ? "" : record.sitelink(wikidata.WikidataLanguageDefaults.wikipediaSite());
+        }
+        log.accept(title.isBlank() ? "No Wikipedia article for " + owner.getDisplayName() + " (" + owner.qid() + ")."
+                : "Read structured article " + WikipediaArticleClient.pageUrl(title)
+                        + " for " + owner.getDisplayName() + " (" + owner.qid() + ").");
+        var page = title.isBlank() ? null : articles.structuredByTitle(title).execute(context);
+        var article = page == null ? null : page.article().structuredArticle();
+        if (!title.isBlank() && article == null) {
+            throw new IOException("No structured Wikipedia response for "
+                    + WikipediaArticleClient.pageUrl(title) + " (" + owner.qid() + ")");
+        }
+        owner.wikipediaArticleEvidence(article, true);
+        return article;
+    }
+
+    private static String evidenceUrl(SourceDocument document) {
+        String revision = WikipediaCorrespondence.revisionUrl(document);
+        return revision.isEmpty() ? document.url() : revision;
     }
 
     private static Result incomplete(WikidataDynamicObject owner, String path,
@@ -265,10 +341,9 @@ public final class WikipediaInfoboxBuildLinks {
     }
 
     private static Conflict conflict(WikidataDynamicObject owner, String field,
-            InfoboxParameters.Key key, InfoboxParameters infobox, String link,
-            String reason, List<Viewable> choices) {
+            Evidence evidence, String link, String reason, List<Viewable> choices) {
         return new Conflict(owner.getDisplayName() + " (" + owner.qid() + ")", field,
-                key.toString(), infobox.document().url(), link, reason, choices);
+                evidence.location(), evidence.article(), link, reason, choices);
     }
 
     private static int decide(Review review, Conflict conflict, QueryContext context,

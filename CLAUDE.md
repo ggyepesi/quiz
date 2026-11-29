@@ -213,6 +213,10 @@ construct per thing produced:
    row instance rather than a direct compatible-member mapping.
    An unlinked label may nominate a candidate only when it identifies one loaded target;
    when loaded targets share the label, retained source links must resolve the identity.
+   For Build, an explicitly configured owner, section and sentence prefix may select one
+   sentence that states a member list. Only links within that sentence may add already-loaded
+   compatible members. Build keeps existing links, leaves empty groups in place, and sends
+   ambiguous matches to the same review as rendered infobox links.
 10. **Inspection is not an action.** Selecting, highlighting, hovering or navigating may change
    inspection state only; it must not silently configure another tool, mutate the model, or
    start expensive work. A mutation is an explicit, verb-labelled command that names its target

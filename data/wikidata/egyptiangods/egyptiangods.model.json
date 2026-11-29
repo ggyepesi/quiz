@@ -3108,6 +3108,27 @@
             "property" : "Rendered.Members"
           }
         }
+      }, {
+        "target" : {
+          "scope" : "FIELD_VALUE",
+          "className" : "DeityGroup",
+          "fieldPath" : "members",
+          "slot" : "CANDIDATE_EVIDENCE",
+          "classDeclarationId" : "decl:6184ac84-21fa-4382-86ee-220f84220e21",
+          "contextClassName" : "",
+          "contextFieldPath" : "",
+          "contextClassDeclarationId" : ""
+        },
+        "recipe" : {
+          "providerId" : "wikipedia",
+          "operationId" : "article-sentence-links",
+          "parameters" : {
+            "@class" : "java.util.ImmutableCollections$MapN",
+            "ownerQid" : "Q2984900",
+            "section" : "The triad",
+            "sentencePrefix" : "The group consisted of"
+          }
+        }
       } ] ],
       "fields" : [ "java.util.ArrayList", [ ] ]
     } ] ],

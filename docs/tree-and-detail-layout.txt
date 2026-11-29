@@ -40,6 +40,10 @@ stored configuration: DeityGroup.members
       stored configuration: Rendered infobox row: Rendered.Members
       stored configuration: Add exact links during Build: true
       stored configuration: Replace from row for owner QID: Q233458
+    stored configuration: Wikipedia — Article sentence links during Build — Q2984900 — The triad — sentence starting “The group consisted of”
+      stored configuration: Owner QID: Q2984900
+      stored configuration: Section path: The triad
+      stored configuration: Sentence starts with: The group consisted of
     available slot: + Add evidence recipe
   reference: Uses
     reference: entity field target: DeityGroupMember
@@ -57,6 +61,7 @@ Datasources
   Configured field evidence
     Table rows — section ‘Description > List of names, provenances and tasks (Wilkinson et al)’, display column ‘Name of the deity’
     Infobox row links — Rendered.Members — replace for Q233458 during Build; add for other owners
+    Article sentence links during Build — Q2984900 — The triad — sentence starting “The group consisted of”
 
 == Field source with Advanced settings folded ==
 Produced by

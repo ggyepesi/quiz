@@ -652,7 +652,7 @@ subjects from Person
   box: Configured evidence recipes
     list
     label: Add:
-    combo: 8 item(s)  (disabled)
+    combo: 9 item(s)  (disabled)
     button: Add  (disabled)
     button: Remove  (disabled)
     button: Up  (disabled)
@@ -697,7 +697,7 @@ subjects from Person
   box: Configured evidence recipes
     list
     label: Add:
-    combo: 8 item(s)
+    combo: 9 item(s)
     button: Add  (disabled)
     button: Remove
     button: Up  (disabled)

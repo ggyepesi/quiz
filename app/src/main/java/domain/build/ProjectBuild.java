@@ -471,10 +471,10 @@ public final class ProjectBuild {
                     because.add("the population's class has no transformation producer");
                     break;
                 }
-                if (!WikipediaInfoboxBuildLinks.configured(model).isEmpty()
-                        && !infoboxBuildIsCurrent(model, storage)) {
+                if (!WikipediaBuildLinks.configured(model).isEmpty()
+                        && !wikipediaLinksAreCurrent(model, storage)) {
                     state = State.STALE;
-                    because.add("configured Wikipedia infobox links must be applied before publication");
+                    because.add("configured Wikipedia links must be applied before publication");
                     break;
                 }
                 File output = storage.publishedPopulationFile(
@@ -570,10 +570,10 @@ public final class ProjectBuild {
                 }
             }
             case SAVE_PROJECT_RESULT -> {
-                if (!WikipediaInfoboxBuildLinks.configured(model).isEmpty()
-                        && !infoboxBuildIsCurrent(model, storage)) {
+                if (!WikipediaBuildLinks.configured(model).isEmpty()
+                        && !wikipediaLinksAreCurrent(model, storage)) {
                     state = State.STALE;
-                    because.add("configured Wikipedia infobox links have not been applied "
+                    because.add("configured Wikipedia links have not been applied "
                             + "to the saved instances for this configuration and curation");
                 } else {
                     state = State.CURRENT;
@@ -650,9 +650,9 @@ public final class ProjectBuild {
         List<Done> done = new ArrayList<>();
         List<String> files = new ArrayList<>();
         Map<String, ProjectSave.Publication> publications = new LinkedHashMap<>();
-        var infoboxLinks = WikipediaInfoboxBuildLinks.configured(model);
+        var wikipediaLinks = WikipediaBuildLinks.configured(model);
         GenerationRun run = null;
-        GenerationRun resolvedInfoboxRun = null;
+        GenerationRun resolvedWikipediaRun = null;
         // The last reused Generate: a later step that runs starts from its output.
         GenerationStepOutputStore reusedGeneration = null;
         // A misordered build is refused before any step runs: running the steps before the
@@ -686,22 +686,22 @@ public final class ProjectBuild {
             BuildOperation operation = step.operation();
             say.accept("Run: " + step.description());
             observer.started(model.name(), step);
-            if (!infoboxLinks.isEmpty()
+            if (!wikipediaLinks.isEmpty()
                     && (operation.kind() == BuildOperation.Kind.SAVE_PROJECT_RESULT
                         || operation.kind() == BuildOperation.Kind.PUBLISH_POPULATION)) {
                 run = run != null ? run : loaded(model, storage, snapshot, reusedGeneration, say);
-                if (run != resolvedInfoboxRun) {
+                if (run != resolvedWikipediaRun) {
                     var curation = domain.curation.ManualCuration.forSnapshot(snapshot);
                     curation.projectClasses(domain.config.ConstructInventory.of(model),
                             storage.savedInventory(model.name()));
-                    WikipediaInfoboxBuildLinks.Result linked;
+                    WikipediaBuildLinks.Result linked;
                     try {
-                        linked = WikipediaInfoboxBuildLinks.apply(model, infoboxLinks,
+                        linked = WikipediaBuildLinks.apply(model, wikipediaLinks,
                                 run.dynamicObjects(), curation, context, say);
                     } catch (java.io.IOException | batch.BatchExecutor.BatchFailedException failure) {
                         context.cancellation().throwIfCancelled();
-                        linked = new WikipediaInfoboxBuildLinks.Result(State.INCOMPLETE,
-                                "Wikipedia infobox links could not be read: " + failure.getMessage());
+                        linked = new WikipediaBuildLinks.Result(State.INCOMPLETE,
+                                "Wikipedia member links could not be read: " + failure.getMessage());
                     }
                     say.accept(linked.summary());
                     if (linked.state() != State.CURRENT) {
@@ -710,7 +710,7 @@ public final class ProjectBuild {
                                 outcome, observer, model.name());
                         continue;
                     }
-                    resolvedInfoboxRun = run;
+                    resolvedWikipediaRun = run;
                 }
             }
             switch (operation.kind()) {
@@ -995,8 +995,8 @@ public final class ProjectBuild {
         manifest.put("project", model.name());
         manifest.put("builtAt", java.time.LocalDateTime.now().withNano(0).toString());
         manifest.put("outcome", outcome.name());
-        if (outcome == State.CURRENT && !WikipediaInfoboxBuildLinks.configured(model).isEmpty()) {
-            manifest.put("infoboxLinkInputs", infoboxLinkInputs(model, storage));
+        if (outcome == State.CURRENT && !WikipediaBuildLinks.configured(model).isEmpty()) {
+            manifest.put("wikipediaLinkInputs", wikipediaLinkInputs(model, storage));
         }
         List<Map<String, Object>> steps = new ArrayList<>();
         for (Done step : done) {
@@ -1017,18 +1017,18 @@ public final class ProjectBuild {
         return file;
     }
 
-    private static boolean infoboxBuildIsCurrent(GeneratedProjectModel model, DomainStorage storage) {
+    private static boolean wikipediaLinksAreCurrent(GeneratedProjectModel model, DomainStorage storage) {
         if (!storage.snapshotFile(model.name()).isFile()) return false;
         try {
             var saved = new ObjectMapper().readTree(storage.buildManifestFile(model.name()));
             return State.CURRENT.name().equals(saved.path("outcome").asText())
-                    && infoboxLinkInputs(model, storage).equals(saved.path("infoboxLinkInputs").asText());
+                    && wikipediaLinkInputs(model, storage).equals(saved.path("wikipediaLinkInputs").asText());
         } catch (java.io.IOException unreadable) {
             return false;
         }
     }
 
-    private static String infoboxLinkInputs(GeneratedProjectModel model, DomainStorage storage)
+    private static String wikipediaLinkInputs(GeneratedProjectModel model, DomainStorage storage)
             throws java.io.IOException {
         var file = domain.curation.ManualCuration.fileForSnapshot(storage.snapshotFile(model.name()));
         var snapshot = storage.snapshotFile(model.name()).toPath();

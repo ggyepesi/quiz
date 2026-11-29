@@ -10,6 +10,7 @@ import domain.datasource.graph.RelationRoute;
 import domain.datasource.wikidata.WikidataDatasourceProvider;
 import domain.datasource.wikidata.WikidataRelationRouteSpec;
 import domain.datasource.wikipedia.WikipediaDatasourceProvider;
+import domain.datasource.wikipedia.WikipediaSentenceLinks;
 import domain.enrichment.WikipediaLinkedReferenceResolver;
 import domain.provenance.SourceIdentities;
 import domain.provenance.WikidataRelationRouteMatch;
@@ -82,6 +83,22 @@ final class MembershipEvidence extends ViewableAdapter {
                         + " row. This check does not cover article text or tables.");
             } else {
                 sources.add("Wikipedia: no completed check of the " + rowName + " infobox row is recorded.");
+            }
+        }
+        for (var binding : FieldSourceBindings.bindings(field, SourceBindingSlot.CANDIDATE_EVIDENCE)) {
+            var sentence = WikipediaDatasourceProvider.articleSentenceLinks(binding);
+            if (sentence == null || !sentence.configured() || !sentence.ownerQid().equals(owner.qid())) continue;
+            if (!owner.wikipediaArticleAnswered() && owner.wikipediaArticle() == null) {
+                sources.add("Wikipedia Build: no saved article check for " + sentence.description() + ".");
+                continue;
+            }
+            var matches = WikipediaSentenceLinks.select(owner.wikipediaArticle(), sentence);
+            if (matches.size() > 1) {
+                sources.add("Wikipedia Build: more than one sentence matched " + sentence.description() + ".");
+            } else {
+                int links = matches.isEmpty() ? 0 : matches.getFirst().links().size();
+                sources.add("Wikipedia Build: " + sentence.description() + " has "
+                        + (links == 0 ? "no source links" : links + " source links") + ".");
             }
         }
         if (wikidataRoutes(owner, field) != null) {

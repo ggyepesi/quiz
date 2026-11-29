@@ -5,6 +5,12 @@ import domain.config.FieldCardinality;
 import domain.config.FieldProductionKind;
 import domain.config.FieldSourceType;
 import domain.datasource.schema.FieldType;
+import domain.datasource.api.SourceBinding;
+import domain.datasource.api.SourceBindingSlot;
+import domain.datasource.api.SourceBindingTarget;
+import domain.datasource.api.SourceRecipe;
+import domain.datasource.wikipedia.WikipediaDatasourceProvider;
+import domain.config.FieldSourceBindings;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedFieldModel;
 import domain.config.GeneratedProjectModel;
@@ -17,6 +23,7 @@ import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JCheckBox;
 import javax.swing.JLabel;
+import javax.swing.JTextField;
 import java.awt.Component;
 import java.awt.Container;
 import java.util.ArrayList;
@@ -24,6 +31,7 @@ import java.util.ArrayDeque;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -115,6 +123,34 @@ class FieldSourcePanelRowsTest {
         assertEquals(List.of("Infobox row links — Rendered.Parents"
                         + " — replace for Q42 during Build; add for other owners"),
                 panel.candidateEvidenceRecipeDescriptions());
+    }
+
+    @Test void theBuildSentenceRecipeShowsAndKeepsItsOwnerAndExactLocation() {
+        var members = field("members", FieldType.ENTITY, FieldProductionKind.AUTO, "Character");
+        members.cardinality(FieldCardinality.COLLECTION);
+        var project = projectContaining(members, true);
+        var owner = project.classes().stream().filter(type -> type.fields().contains(members))
+                .findFirst().orElseThrow();
+        var target = SourceBindingTarget.fieldValue(owner.className(), members.name(),
+                SourceBindingSlot.CANDIDATE_EVIDENCE);
+        var parameters = Map.of(WikipediaDatasourceProvider.SENTENCE_OWNER_QID, "Q2984900",
+                WikipediaDatasourceProvider.TABLE_SECTION, "The triad",
+                WikipediaDatasourceProvider.SENTENCE_PREFIX, "The group consisted of");
+        FieldSourceBindings.put(members, new SourceBinding(target, new SourceRecipe(
+                WikipediaDatasourceProvider.ID, WikipediaDatasourceProvider.ARTICLE_SENTENCE_LINKS,
+                parameters)));
+
+        var panel = new FieldSourcePanel();
+        panel.setProjectModel(project);
+        panel.edit(members);
+        panel.selectConfigurationDetail(domain.config.FieldConfigurationProjection.EVIDENCE);
+        assertTrue(visibleRowLabels(panel).containsAll(
+                List.of("Owner QID:", "Article section path:", "Sentence starts with:")));
+        var text = components(panel, JTextField.class).stream().map(JTextField::getText).toList();
+        assertTrue(text.containsAll(parameters.values()));
+        button(panel, "Apply field source").doClick();
+        assertEquals(parameters, FieldSourceBindings.bindings(members, SourceBindingSlot.CANDIDATE_EVIDENCE)
+                .getFirst().recipe().parameters());
     }
 
     @Test void aReferenceCollectionCanPersistArticleTableColumnLinkEvidence() {

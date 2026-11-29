@@ -70,6 +70,18 @@ class EgyptianGodsSavedModelTest {
         assertEquals("Q233458", WikipediaDatasourceProvider.authoritativeInfoboxOwnerQid(row));
     }
 
+    @Test void thebanTriadUsesOneNamedSentenceRatherThanAListOfMemberQids() throws Exception {
+        var model = new GeneratedProjectModelStore().load(
+                new File("../data/wikidata/egyptiangods/egyptiangods.model.json"));
+        var members = model.findClass("DeityGroup").fields().stream()
+                .filter(field -> "members".equals(field.name())).findFirst().orElseThrow();
+        var spec = FieldSourceBindings.bindings(members, SourceBindingSlot.CANDIDATE_EVIDENCE)
+                .stream().map(WikipediaDatasourceProvider::articleSentenceLinks)
+                .filter(java.util.Objects::nonNull).toList();
+        assertEquals(List.of(new WikipediaDatasourceProvider.ArticleSentenceLinkSpec(
+                "Q2984900", "The triad", "The group consisted of")), spec);
+    }
+
     @Test void savedAssessorsReuseLoadedDeitiesInsteadOfCreatingDuplicateRows()
             throws Exception {
         GeneratedProjectModel model = new GeneratedProjectModelStore().load(
@@ -216,7 +228,7 @@ class EgyptianGodsSavedModelTest {
                 .findFirst().orElseThrow();
         var evidenceRecipes = FieldSourceBindings.bindings(
                 members, SourceBindingSlot.CANDIDATE_EVIDENCE);
-        assertEquals(2, evidenceRecipes.size());
+        assertEquals(3, evidenceRecipes.size());
         var tableEvidence = evidenceRecipes.stream()
                 .filter(domain.datasource.wikipedia.WikipediaDatasourceProvider
                         ::articleTableRowInstanceOperation)
