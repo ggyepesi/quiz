@@ -8,6 +8,7 @@ import java.awt.BorderLayout;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -55,6 +56,20 @@ class DatasourceOperationFormTest {
         form.show(new SourceRecipe("dbpedia", "property", Map.of("property", "country")));
 
         assertNull(form.recipe());
+    }
+
+    @Test void operationsThatOnlyProduceOrRetainEvidenceAreNotPrimaryValueChoices() {
+        var form = new DatasourceOperationForm(domain.datasource.Datasources.standard(),
+                domain.config.FieldSourceBindings::registryOnly);
+        var operations = form.choices().stream().map(choice -> choice.operation().id()).toList();
+
+        for (String review : java.util.List.of("text-passage-instances", "article-introduction-mentions",
+                "article-passages", "article-passage-instances", "article-table-column-links",
+                "article-table-row-instances", "infobox-row-links", "article-sentence-links")) {
+            assertFalse(operations.contains(review), review);
+        }
+        assertTrue(operations.contains("article-views"));
+        assertTrue(operations.contains("relation-routes"));
     }
 
     @Test void relationRoutesRoundTripThroughTheStructuralParameterControl() {

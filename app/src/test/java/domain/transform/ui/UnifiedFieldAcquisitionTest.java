@@ -9,6 +9,7 @@ import domain.config.FieldSourceType;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedProjectModel;
 import domain.config.RuleDirection;
+import domain.config.TextSource;
 import domain.curation.Curatable;
 import domain.curation.CorrectionPolicy;
 import domain.curation.ManualCuration;
@@ -18,6 +19,7 @@ import domain.datasource.api.SourceBindingSlot;
 import domain.datasource.api.SourceBindingTarget;
 import domain.datasource.api.SourceRecipe;
 import domain.datasource.wikipedia.WikipediaDatasourceProvider;
+import domain.datasource.text.TextDatasourceProvider;
 import domain.datasource.EvidenceRecipes;
 import domain.datasource.evidence.ArticleIntroduction;
 import domain.datasource.evidence.ExtractedClaim;
@@ -29,6 +31,8 @@ import domain.runtime.WikidataDynamicObject;
 import domain.transform.app.DomainCatalog;
 import domain.workbench.configuration.ui.ProjectConfigurationPanel;
 import domain.workbench.execution.ui.SwingQuerySession;
+import domain.workbench.execution.ui.SwingQueryRunner;
+import work.QueryContext;
 import domain.workbench.modelbuilder.ui.SingleRootClassModelPanel;
 import domain.workbench.ui.ConfigurationTreePanel;
 import domain.workbench.ui.WorkbenchActionResultNavigator;
@@ -82,6 +86,83 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** The unified action runs the shared value lookup and review on its live field mapping. */
 class UnifiedFieldAcquisitionTest {
     @TempDir Path directory;
+
+    @Test void passageConfirmationNamesOnlyTheDocumentsTheWorkerWillRead() throws Exception {
+        var storage = DomainStorage.in(directory.toFile());
+        var project = new GeneratedProjectModel();
+        project.name("Selected works");
+        var work = project.getOrCreateClass("Work");
+        work.seedQids().addAll(List.of("Q205882", "Q817383"));
+        project.rootClass(work);
+        var passage = project.getOrCreateClass("Passage");
+        passage.addField("text", FieldType.TEXT, FieldCardinality.SINGLE);
+        passage.addField("work", FieldType.ENTITY, FieldCardinality.SINGLE).entityClassName("Work");
+        var field = work.addField("passages", FieldType.ENTITY, FieldCardinality.COLLECTION);
+        field.entityClassName("Passage");
+        var edda = new TextSource("Brodeur edition");
+        edda.workQid("Q205882");
+        edda.pages(List.of("Prose Edda/Gylfaginning"));
+        var other = new TextSource("Unselected edition");
+        other.workQid("Q817383");
+        other.pages(List.of("Other work/Chapter"));
+        project.addTextSource(edda);
+        project.addTextSource(other);
+        var recipe = new SourceBinding(SourceBindingTarget.fieldValue("Work", "passages",
+                SourceBindingSlot.CANDIDATE_EVIDENCE), new SourceRecipe(TextDatasourceProvider.ID,
+                TextDatasourceProvider.TEXT_PASSAGE_INSTANCES, Map.of(
+                        TextDatasourceProvider.TEXT_SOURCES, edda.declarationId() + " | " + other.declarationId(),
+                        TextDatasourceProvider.PASSAGE_TEXT_FIELD, "text",
+                        TextDatasourceProvider.PASSAGE_SOURCE_FIELD, "work")));
+        FieldSourceBindings.put(field, recipe);
+        var selected = new WikidataDynamicObject("Q205882", "Prose Edda");
+        selected.type("Work");
+        var unselected = new WikidataDynamicObject("Q817383", "Library");
+        unselected.type("Work");
+        ProjectSave.plan(new ProjectSave.Input(project,
+                new ProjectSave.Run(List.of(selected, unselected), List.of(), null, project),
+                null, List.of()), storage).write();
+        var opened = DomainCatalog.modelBacked(storage).getFirst().opener().open();
+
+        var requests = new java.util.concurrent.CopyOnWriteArrayList<java.net.URI>();
+        var reader = new WikipediaArticleClient(uri -> {
+            requests.add(uri);
+            return """
+                    {"parse":{"title":"Prose Edda/Gylfaginning","revid":7,
+                    "text":"<p><b>VI.</b> Odin speaks.</p>","categories":[]}}
+                    """;
+        });
+        var reviewed = new CountDownLatch(1);
+        var results = new AtomicReference<List<domain.enrichment.EnrichmentProposal>>();
+        SwingUtilities.invokeAndWait(() -> {
+            var runner = new SwingQueryRunner(new QueryContext().with(WikipediaArticleClient.class, reader), null);
+            var selectedWork = opened.instances().stream()
+                    .filter(instance -> "Q205882".equals(instance.getIdentifier())).toList();
+            var panel = new ValidationPanel(opened, selectedWork, runner,
+                    null, null, WorkbenchPurpose.DATASOURCE);
+            panel.useConfiguredEvidenceTarget("Work", "passages", "Selected work", recipe,
+                    () -> true, ignored -> { });
+            panel.acquisitionConfirmation((title, message) -> {
+                assertEquals(0, requests.size(), "the confirmation starts no request");
+                assertTrue(message.contains("Brodeur edition — Wikisource (English) (Prose Edda/Gylfaginning)"),
+                        message);
+                assertFalse(message.contains("Unselected edition"), message);
+                assertFalse(message.contains("Other work/Chapter"), message);
+                assertTrue(message.contains("Eligible members: <b>1</b>"), message);
+                return true;
+            });
+            panel.acquisitionReview((title, prompt, proposals, report, accept) -> {
+                results.set(proposals);
+                reviewed.countDown();
+            });
+            find(panel, JButton.class, button -> "Find text passages…".equals(button.getText())).doClick();
+        });
+        assertTrue(reviewed.await(10, TimeUnit.SECONDS), "the selected passage reached review");
+        assertEquals(1, requests.size());
+        assertTrue(requests.getFirst().getQuery().contains("page=Prose Edda/Gylfaginning"),
+                requests.toString());
+        assertEquals(List.of("Q205882"), results.get().stream().map(value -> value.subject().id()).toList());
+        assertEquals(1, results.get().getFirst().instances().size());
+    }
 
     @Test void changingInstanceScopeReopensTheRecipeOnTheNewScope() throws Exception {
         SwingUtilities.invokeAndWait(() -> {

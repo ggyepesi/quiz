@@ -278,7 +278,7 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
      * nominate references for review; they never admit or mutate model instances. */
     private record ArticleTableColumnLinks() implements DatasourceOperation {
         @Override public SourceEffect effect(SourceBinding binding) {
-            return withStructuredRetention(binding, DatasourceOperation.super.effect(binding));
+            return withStructuredRetention(binding, reviewProposals(reads(binding)));
         }
 
         @Override public String id() { return ARTICLE_TABLE_COLUMN_LINKS; }
@@ -586,6 +586,9 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
      * matches are review candidates and therefore remain RETAIN work in generation.
      */
     private record ArticleIntroductionMentions() implements DatasourceOperation {
+        @Override public SourceEffect effect(SourceBinding binding) {
+            return reviewProposals(reads(binding));
+        }
         @Override public String id() { return ARTICLE_INTRODUCTION_MENTIONS; }
         @Override public String displayName() { return "Article introduction mentions"; }
         @Override public String summary(SourceBinding binding) {
@@ -620,7 +623,7 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
      * entity or event is inferred merely because the article names it. */
     private record ArticlePassages() implements DatasourceOperation {
         @Override public SourceEffect effect(SourceBinding binding) {
-            return withStructuredRetention(binding, DatasourceOperation.super.effect(binding));
+            return withStructuredRetention(binding, reviewProposals(reads(binding)));
         }
 
         @Override public String id() { return ARTICLE_PASSAGES; }
@@ -792,6 +795,11 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
     public static boolean applyInfoboxLinksDuringBuild(SourceBinding binding) {
         return infoboxRowLinkOperation(binding)
                 && Boolean.parseBoolean(binding.recipe().parameter(APPLY_INFOBOX_LINKS_DURING_BUILD));
+    }
+
+    private static SourceEffect reviewProposals(String reads) {
+        return SourceEffect.of(reads, List.of(SourceEffect.Stage.FIND_DATA),
+                SourceEffect.change(SourceEffect.Kind.PROPOSE));
     }
 
     private static SourceEffect withStructuredRetention(SourceBinding binding, SourceEffect effect) {

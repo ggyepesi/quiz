@@ -44,6 +44,10 @@ public enum SourceBindingSlot {
      *  configured and run on its own; false when one recipe replaces another. */
     public boolean additive() { return additive; }
 
+    public boolean suppliesFieldValues() {
+        return this == PRIMARY_FIELD_VALUE || this == FALLBACK_FIELD_VALUE;
+    }
+
     public static SourceBindingSlot require(String id) {
         String clean = id == null ? "" : id.trim();
         return Arrays.stream(values()).filter(slot -> slot.id.equals(clean)).findFirst()

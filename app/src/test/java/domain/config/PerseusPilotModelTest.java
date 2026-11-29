@@ -7,7 +7,9 @@ import domain.datasource.Datasources;
 import domain.datasource.api.SourceEffect;
 import domain.datasource.text.TextDatasourceProvider;
 import domain.datasource.wikipedia.WikipediaDatasourceProvider;
+import domain.datasource.api.SourceBinding;
 import domain.datasource.api.SourceBindingSlot;
+import domain.datasource.api.SourceBindingTarget;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -20,6 +22,7 @@ import java.util.stream.Stream;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PerseusPilotModelTest {
@@ -127,6 +130,30 @@ class PerseusPilotModelTest {
 
     private static Stream<ConfigurationNode> flatten(ConfigurationNode node) {
         return Stream.concat(Stream.of(node), node.children().stream().flatMap(PerseusPilotModelTest::flatten));
+    }
+
+    @Test void theReviewRecipeIsInvalidAsAPrimaryOrFallbackValueSource() throws Exception {
+        for (var slot : List.of(SourceBindingSlot.PRIMARY_FIELD_VALUE, SourceBindingSlot.FALLBACK_FIELD_VALUE)) {
+            var registry = Datasources.standard();
+            var model = new GeneratedProjectModelStore().load(
+                    new File("../data/wikidata/mythology/mythology.model.json"));
+            var field = model.findClass("ClassicalWork").fields().stream()
+                    .filter(value -> value.name().equals("passages")).findFirst().orElseThrow();
+            var review = FieldSourceBindings.bindings(field, SourceBindingSlot.CANDIDATE_EVIDENCE).getFirst();
+            FieldSourceBindings.put(field, new SourceBinding(
+                    SourceBindingTarget.fieldValue("ClassicalWork", field.name(), slot), review.recipe()));
+            if (slot == SourceBindingSlot.PRIMARY_FIELD_VALUE) {
+                field.mapping().sourceType(FieldSourceType.DATASOURCE);
+            }
+            var validation = GeneratedProjectModelValidator.validate(model);
+            assertFalse(validation.valid(), slot.toString());
+            assertTrue(validation.format().contains("does not supply field values during Generate or Enrich"),
+                    validation.format());
+            var error = assertThrows(IllegalArgumentException.class,
+                    () -> ModelSourceExecutionPlan.compileStored(model, registry));
+            assertTrue(error.getMessage().contains("does not supply field values during Generate or Enrich"),
+                    error.getMessage());
+        }
     }
 
     @Test void aCompiledStepKeepsItsDescriptionUntilTheModelIsRecompiled() throws Exception {

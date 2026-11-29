@@ -103,10 +103,12 @@ public final class SourceExecutionPlan {
                     + binding.recipe().providerId() + "." + binding.recipe().operationId()
                     + " does not produce a field value");
         }
+        SourceEffect effect = operation.effect(binding);
+        String problem = binding.fieldValueSlotProblem(effect);
+        if (!problem.isEmpty()) throw new IllegalArgumentException(problem);
         PreparedSourceOperation prepared = operation.prepare(binding);
         Mode mode = prepared.execution() == PreparedSourceOperation.Execution.ACQUIRE
                 ? Mode.ACQUISITION : Mode.DECLARATION;
-        SourceEffect effect = operation.effect(binding);
         List<String> inputs = operation.configurationReferences(binding).stream()
                 .map(describeReference).filter(Objects::nonNull).filter(input -> !input.isBlank()).toList();
         if (!inputs.isEmpty()) {
@@ -123,8 +125,7 @@ public final class SourceExecutionPlan {
         return new SourceExecutionPlan(steps(BindingScope.FIELD_VALUE).stream()
                 .filter(step -> className.equals(step.target().className())
                         && fieldPath.equals(step.target().fieldPath())
-                        && (step.target().slot() == SourceBindingSlot.PRIMARY_FIELD_VALUE
-                                || step.target().slot() == SourceBindingSlot.FALLBACK_FIELD_VALUE))
+                        && step.target().slot().suppliesFieldValues())
                 .toList());
     }
 

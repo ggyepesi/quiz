@@ -103,7 +103,7 @@ class TextPassageInstanceEvidenceProviderTest {
             return response;
         });
 
-        var proposal = provider.discover(request()).execute(context);
+        var proposal = provider.forWork(request().subject().id()).discover(request()).execute(context);
 
         assertEquals("en.wikisource.org", requests.getFirst().getHost());
         var stories = proposal.instances();
@@ -139,7 +139,7 @@ class TextPassageInstanceEvidenceProviderTest {
                 "NorseCharacter", domain());
 
         var context = mediaWiki(uri -> { throw new AssertionError("the recipe does not name this text source"); });
-        assertTrue(provider.discover(request()).execute(context).instances().isEmpty());
+        assertTrue(provider.forWork(request().subject().id()).discover(request()).execute(context).instances().isEmpty());
     }
 
     @ParameterizedTest
@@ -153,7 +153,7 @@ class TextPassageInstanceEvidenceProviderTest {
         var provider = new TextPassageInstanceEvidenceProvider(spec, List.of(proseEdda),
                 List.of(), "", domain());
         var context = mediaWiki(uri -> { throw new AssertionError("Unresolved sources must not fetch pages"); });
-        var job = new FindDataProcess(request(), List.of(provider), false);
+        var job = new FindDataProcess(request(), List.of(provider.forWork(request().subject().id())), false);
         var outcome = new ProcessRunner(context, null, ProcessInputHandler.unsupported())
                 .run(new FindDataBatchProcess(List.of(job), 0, "stories"), new CancellationToken());
 
@@ -175,7 +175,7 @@ class TextPassageInstanceEvidenceProviderTest {
                         "text", "<p>VI. Text on " + uri.getHost() + ".</p>",
                         "categories", List.of()))));
 
-        var candidates = provider.discover(request()).execute(context).instances();
+        var candidates = provider.forWork(request().subject().id()).discover(request()).execute(context).instances();
         assertEquals(2, candidates.size());
         var wikisource = candidates.getFirst();
         var wikipedia = candidates.getLast();
@@ -186,7 +186,7 @@ class TextPassageInstanceEvidenceProviderTest {
         accepted.type("NorseStory");
         var nextRequest = new EnrichmentRequest(request().subject(), "stories", true, List.of(),
                 request().targetSchema(), List.of(accepted));
-        var remaining = provider.discover(nextRequest).execute(context).instances();
+        var remaining = provider.forWork(nextRequest.subject().id()).discover(nextRequest).execute(context).instances();
         assertEquals(List.of(wikipedia.id()),
                 remaining.stream().map(EnrichmentProposal.InstanceCandidate::id).toList());
     }
@@ -235,7 +235,7 @@ class TextPassageInstanceEvidenceProviderTest {
                     return TEI;
                 });
 
-        var result = provider.discover(request).execute(context);
+        var result = provider.forWork(request.subject().id()).discover(request).execute(context);
         assertEquals(List.of("https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/master/data/"
                 + "tlg0548/tlg001/tlg0548.tlg001.perseus-eng2.xml"),
                 requests.stream().map(URI::toString).toList());
@@ -255,7 +255,7 @@ class TextPassageInstanceEvidenceProviderTest {
         assertTrue(evidence.document().title().contains("Frazer, 1921"));
         assertEquals(-1, evidence.startOffset(), "CTS, not a fabricated XML byte offset, locates the quotation");
 
-        var edited = provider.discover(request).execute(new QueryContext().with(
+        var edited = provider.forWork(request.subject().id()).discover(request).execute(new QueryContext().with(
                 PerseusTextClient.Fetcher.class, uri -> TEI.replace("went", "travelled")));
         assertEquals(passages.getLast().id(), edited.instances().getLast().id());
         assertNotEquals(evidence.document().contentDigest(),
@@ -284,7 +284,7 @@ class TextPassageInstanceEvidenceProviderTest {
                 List.of(), null, null, null);
 
         var context = mediaWiki(uri -> { throw new AssertionError("no text source names this work"); });
-        assertTrue(provider.discover(other).execute(context).instances().isEmpty());
+        assertTrue(provider.forWork(other.subject().id()).discover(other).execute(context).instances().isEmpty());
     }
 
     private static QueryContext mediaWiki(WikipediaArticleClient.Fetcher fetcher) {

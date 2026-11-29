@@ -34,7 +34,7 @@ import java.util.Set;
  * bulk-accepted; a name several loaded instances share is a review warning, never a
  * reference (directive 9).</p>
  */
-public final class TextPassageInstanceEvidenceProvider implements EnrichmentProvider {
+public final class TextPassageInstanceEvidenceProvider {
     static final String RECIPE_VERSION = "text-passage-instances-v1";
 
     private final TextDatasourceProvider.TextPassageInstanceSpec spec;
@@ -60,23 +60,46 @@ public final class TextPassageInstanceEvidenceProvider implements EnrichmentProv
         this.domain = java.util.Objects.requireNonNull(domain);
     }
 
-    @Override public String name() { return "Text passage instances"; }
-
-    @Override public boolean supports(EnrichmentRequest request) {
-        return request != null && request.subject() != null
-                && WikidataIds.isQid(request.subject().id())
-                && request.targetSchema() != null && request.targetSchema().collection()
-                && request.targetSchema().valueKind() == FieldKind.REFERENCE
-                && spec.configured();
+    /** Resolve the documents once. The confirmation and the worker both use this prepared work. */
+    public Work forWork(String qid) {
+        var sources = texts.stream().filter(text -> text.workQid().equalsIgnoreCase(qid))
+                .map(TextSource::copy).toList();
+        return new Work(qid, sources);
     }
 
-    @Override public Query<EnrichmentProposal> discover(EnrichmentRequest request) {
-        if (!supports(request)) {
-            throw new IllegalArgumentException("Text passage instances require configured text "
-                    + "sources and a reference-list target field");
+    public final class Work implements EnrichmentProvider {
+        private final String qid;
+        private final List<TextSource> sources;
+
+        private Work(String qid, List<TextSource> sources) {
+            this.qid = qid;
+            this.sources = sources;
         }
-        List<TextSource> sources = texts.stream()
-                .filter(text -> text.workQid().equalsIgnoreCase(request.subject().id())).toList();
+
+        public List<String> sourceDescriptions() {
+            return sources.stream().map(TextSource::documentDescription).toList();
+        }
+
+        @Override public String name() { return "Text passage instances"; }
+
+        @Override public boolean supports(EnrichmentRequest request) {
+            return request != null && request.subject() != null && WikidataIds.isQid(qid)
+                    && qid.equalsIgnoreCase(request.subject().id())
+                    && request.targetSchema() != null && request.targetSchema().collection()
+                    && request.targetSchema().valueKind() == FieldKind.REFERENCE
+                    && spec.configured();
+        }
+
+        @Override public Query<EnrichmentProposal> discover(EnrichmentRequest request) {
+            if (!supports(request)) {
+                throw new IllegalArgumentException("Text passage instances require configured text "
+                        + "sources for the selected work and a reference-list target field");
+            }
+            return passageQuery(request, sources);
+        }
+    }
+
+    private Query<EnrichmentProposal> passageQuery(EnrichmentRequest request, List<TextSource> sources) {
         List<String> locations = sources.stream().flatMap(text -> text.pages().stream()).toList();
         return new Query<>() {
             private int passages;

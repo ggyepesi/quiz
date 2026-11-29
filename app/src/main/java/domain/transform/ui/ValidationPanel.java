@@ -20,6 +20,7 @@ import objectview.viewconfig.FieldRow;
 import objectview.viewconfig.FieldTableContributor;
 import objectview.viewconfig.ViewConfig;
 import objectview.viewconfig.ViewConfigEditor;
+import domain.enrichment.TextPassageInstanceEvidenceProvider;
 import domain.enrichment.EnrichmentDecision;
 import domain.enrichment.EnrichmentDecisionApplier;
 import domain.enrichment.EnrichmentProposal;
@@ -2057,12 +2058,14 @@ public final class ValidationPanel extends JPanel {
                 || textPassageSpec.referencesField().isBlank() ? null
                 : DomainSchemas.resolve(domain, fieldSchema.targetType(),
                         textPassageSpec.referencesField());
-        EnrichmentProvider provider = textPassageInstances
-                ? new domain.enrichment.TextPassageInstanceEvidenceProvider(textPassageSpec,
-                        projectTextSources(),
+        var textPassages = textPassageInstances
+                ? new TextPassageInstanceEvidenceProvider(textPassageSpec, projectTextSources(),
                         namedSchema == null || namedSchema.targetType().isBlank() ? List.of()
                                 : domain.instancesOf(namedSchema.targetType()),
                         namedSchema == null ? "" : namedSchema.targetType(), domain)
+                : null;
+        var passageSources = new java.util.LinkedHashSet<String>();
+        EnrichmentProvider provider = textPassageInstances ? null
                 : articleTableRowInstances
                 ? new WikipediaTableRowInstanceEvidenceProvider(
                         tableRowSpec, rowCandidates,
@@ -2140,12 +2143,18 @@ public final class ValidationPanel extends JPanel {
                     member instanceof domain.runtime.WikidataDynamicObject wikidata
                             ? wikidata.categoryMemberships() : List.of(),
                     introduction, retainedArticle, infobox);
-            EnrichmentRoute route = EnrichmentRoute.all(List.of(provider))
+            var work = textPassages == null ? null : textPassages.forWork(qid);
+            if (work != null && work.sourceDescriptions().isEmpty()) {
+                skipped++;
+                continue;
+            }
+            EnrichmentRoute route = EnrichmentRoute.all(List.of(work == null ? provider : work))
                     .applicableTo(request);
             if (route.isEmpty()) {
                 skipped++;
                 continue;
             }
+            if (work != null) passageSources.addAll(work.sourceDescriptions());
             jobs.add(new FindDataProcess(request, route, false, wikidataMember));
         }
         String enrichFirst = awaitingInfobox == 0 ? "" : awaitingInfobox
@@ -2153,6 +2162,8 @@ public final class ValidationPanel extends JPanel {
                 + "their articles; Save keeps them with the instances.";
         if (jobs.isEmpty()) {
             JOptionPane.showMessageDialog(this, !enrichFirst.isEmpty() ? enrichFirst
+                    : textPassageInstances
+                            ? "No selected work with a Wikidata identity has a configured text source for this recipe."
                     : articleTableRowInstances
                             ? tableRowSpec.ownerQid().isEmpty()
                                     ? "No selected group has a Wikidata identity."
@@ -2185,11 +2196,10 @@ public final class ValidationPanel extends JPanel {
                         + ". Unresolved links create no entity. These exact configured rows "
                         + "are included in Stage all safe results.<br>"
                 : textPassageInstances
-                ? "Read the selected work's configured text sources: "
-                        + String.join("; ", projectTextSources().stream()
-                                .filter(text -> textPassageSpec.textSources().contains(text.declarationId()))
-                                .map(text -> text.description().replace("&", "&amp;")
-                                        .replace("<", "&lt;").replace(">", "&gt;")).toList())
+                ? "Read the configured text sources for the selected works: "
+                        + passageSources.stream().map(source -> source.replace("&", "&amp;")
+                                .replace("<", "&lt;").replace(">", "&gt;"))
+                                .collect(java.util.stream.Collectors.joining("; "))
                         + ". Review each cited passage and its suggested links to loaded instances.<br>"
                 : articlePassageInstances
                 ? "Each selected member's full article is read once. Every bounded content "
@@ -2251,8 +2261,9 @@ public final class ValidationPanel extends JPanel {
                 + (fixedCandidateEvidence == null ? "" : EvidenceRecipes.describe(fixedCandidateEvidence) + "<br>")
                 + "<br>Eligible members: <b>" + jobs.size() + "</b><br>"
                 + "Skipped: <b>" + skipped + "</b> ("
-                + (textPassageInstances || articleTableRowInstances
-                        ? "no Wikidata identity"
+                + (textPassageInstances
+                        ? "no Wikidata identity or no configured text source for the work"
+                        : articleTableRowInstances ? "no Wikidata identity"
                         : tableColumnLinks
                         ? "no configured table-column candidates or no identity"
                         : infoboxRowLinks
@@ -2261,7 +2272,7 @@ public final class ValidationPanel extends JPanel {
                 + ")<br>"
                 + (enrichFirst.isEmpty() ? "" : enrichFirst + "<br>")
                 + "<br>"
-                + (provider.needsStructuredWikipediaArticle()
+                + (provider != null && provider.needsStructuredWikipediaArticle()
                         ? "Reuse retained Wikipedia articles; read and retain missing articles before review.<br>"
                         : "")
                 + (textPassageInstances || infoboxRowLinks || tableColumnLinks || articleTableRowInstances ? ""

@@ -61,6 +61,10 @@ public class TextSource {
 
     public String displayName() { return name() + " — " + site().label(); }
 
+    public String documentDescription() {
+        return displayName() + " (" + String.join(", ", pages()) + ")";
+    }
+
     public String declarationId() { return DeclarationIds.clean(declarationId); }
     void ensureDeclarationId(String projectName) {
         if (declarationId().isBlank()) {

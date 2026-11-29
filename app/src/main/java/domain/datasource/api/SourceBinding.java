@@ -14,6 +14,21 @@ public record SourceBinding(SourceBindingTarget target, SourceRecipe recipe) {
         return recipe.resolve(registry, target.scope());
     }
 
+    /** A value slot needs actual field acquisition, not just retained or reviewable evidence. */
+    public String fieldValueSlotProblem(SourceEffect effect) {
+        if (!target.slot().suppliesFieldValues()) return "";
+        boolean suppliesValues = effect.activities().stream()
+                .filter(activity -> activity.stage() == SourceEffect.Stage.GENERATE
+                        || activity.stage() == SourceEffect.Stage.ENRICH)
+                .flatMap(activity -> activity.changes().stream())
+                .anyMatch(change -> change.kind() == SourceEffect.Kind.FILL
+                        || change.kind() == SourceEffect.Kind.LINK);
+        return suppliesValues ? ""
+                : "Datasource operation " + recipe.providerId() + "." + recipe.operationId()
+                        + " does not supply field values during Generate or Enrich and cannot be used at "
+                        + target.description();
+    }
+
     /** Whether another binding names the same semantic slot. Additive callers use this
      * only to group the children, never to collapse them. */
     public boolean sameTarget(SourceBinding other) {

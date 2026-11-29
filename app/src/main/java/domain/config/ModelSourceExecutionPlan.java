@@ -59,7 +59,7 @@ public final class ModelSourceExecutionPlan {
             if (reference.kind() != ModelConfigurationReference.Kind.TEXT_SOURCE) return null;
             var text = textSource.apply(reference.declarationId());
             return text == null ? "Undeclared text source: " + reference.declarationId()
-                    : text.displayName() + " (" + String.join(", ", text.pages()) + ")";
+                    : text.documentDescription();
         };
     }
 

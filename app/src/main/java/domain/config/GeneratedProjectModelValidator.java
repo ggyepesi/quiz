@@ -46,9 +46,12 @@ public final class GeneratedProjectModelValidator {
         validateDependencyCycles(project, problems);
         FieldSourceBindings.datasourceConfigurationProblems(project).forEach(problem ->
                 problems.add(Problem.error(problem.location(), problem.message())));
+        var datasources = domain.datasource.Datasources.standard();
+        FieldSourceCompatibility.placementProblems(project, datasources).forEach(problem ->
+                problems.add(Problem.error(problem.location(), problem.message())));
         // A warning, not an error: errors refuse Save model, and a half-finished edit
         // must stay savable. Generate refuses the same mismatch when it compiles the plan.
-        FieldSourceCompatibility.problems(project, domain.datasource.Datasources.standard())
+        FieldSourceCompatibility.problems(project, datasources)
                 .forEach(problem -> problems.add(
                         Problem.warning(problem.location(), problem.message())));
 

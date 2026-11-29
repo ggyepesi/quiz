@@ -1025,7 +1025,7 @@ public class FieldSourcePanel extends JPanel {
                 datasources, domain.datasource.api.BindingScope.FIELD_VALUE);
         domain.config.FieldSourceCompatibility.requireCompatible(
                 binding, operation, field.type(), field.cardinality().isCollection());
-        operation.prepare(binding);
+        domain.datasource.api.SourceExecutionPlan.prepareStep(binding, operation, ignored -> null);
 
         FieldSourceMapping source = activeSourceMapping(site != null);
         source.sourceType(FieldSourceType.DATASOURCE);
@@ -1167,7 +1167,7 @@ public class FieldSourcePanel extends JPanel {
         domain.config.FieldSourceCompatibility.requireCompatible(binding, operation,
                 (FieldType) typeBox.getSelectedItem(),
                 shape != null && shape.isCollection());
-        operation.prepare(binding);
+        domain.datasource.api.SourceExecutionPlan.prepareStep(binding, operation, ignored -> null);
         return binding;
     }
 

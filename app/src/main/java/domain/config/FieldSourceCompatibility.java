@@ -1,8 +1,8 @@
 package domain.config;
 
 import domain.datasource.api.DatasourceOperation;
+import domain.datasource.api.DatasourceRegistry;
 import domain.datasource.api.SourceBinding;
-import domain.datasource.api.SourceBindingSlot;
 import domain.datasource.api.SourceExecutionPlan;
 
 import java.util.ArrayList;
@@ -78,10 +78,25 @@ public final class FieldSourceCompatibility {
         return List.copyOf(problems);
     }
 
+    /** A saved binding in the wrong slot is an error, even if its output type would fit. */
+    public static List<FieldSourceBindings.ConfigurationProblem> placementProblems(
+            GeneratedProjectModel project, DatasourceRegistry registry) {
+        List<FieldSourceBindings.ConfigurationProblem> problems = new ArrayList<>();
+        for (SourceBinding binding : FieldSourceBindings.collect(project)) {
+            if (!binding.target().slot().suppliesFieldValues()) continue;
+            var operation = registry.provider(binding.recipe().providerId())
+                    .flatMap(provider -> provider.operation(binding.recipe().operationId())).orElse(null);
+            if (operation == null || operation.scope() != binding.target().scope()) continue;
+            String problem = binding.fieldValueSlotProblem(operation.effect(binding));
+            if (!problem.isEmpty()) {
+                problems.add(new FieldSourceBindings.ConfigurationProblem(displayTarget(binding), problem));
+            }
+        }
+        return List.copyOf(problems);
+    }
+
     private static boolean fillsField(SourceBinding binding) {
-        SourceBindingSlot slot = binding.target().slot();
-        return slot == SourceBindingSlot.PRIMARY_FIELD_VALUE
-                || slot == SourceBindingSlot.FALLBACK_FIELD_VALUE;
+        return binding.target().slot().suppliesFieldValues();
     }
 
     private static String displayTarget(SourceBinding binding) {

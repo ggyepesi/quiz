@@ -5,6 +5,9 @@ import domain.datasource.api.DatasourceOperation;
 import domain.datasource.api.DatasourceProvider;
 import domain.datasource.api.DatasourceRegistry;
 import domain.datasource.api.ParameterDescriptor;
+import domain.datasource.api.SourceBinding;
+import domain.datasource.api.SourceBindingSlot;
+import domain.datasource.api.SourceBindingTarget;
 import domain.datasource.api.SourceRecipe;
 
 import javax.swing.*;
@@ -70,8 +73,14 @@ public final class DatasourceOperationForm extends JPanel {
                 if (operation.scope() != requested) continue;
                 if (requested == BindingScope.FIELD_VALUE
                         && !operation.outputSchema().kind().bindableToField()) continue;
-                if (!filter.test(new SourceRecipe(provider.id(), operation.id(), Map.of())))
-                    continue;
+                var recipe = new SourceRecipe(provider.id(), operation.id(), Map.of());
+                if (!filter.test(recipe)) continue;
+                if (requested == BindingScope.FIELD_VALUE) {
+                    // This form chooses the primary value source, not candidate evidence.
+                    var probe = new SourceBinding(SourceBindingTarget.fieldValue(
+                            "Class", "field", SourceBindingSlot.PRIMARY_FIELD_VALUE), recipe);
+                    if (!probe.fieldValueSlotProblem(operation.effect(probe)).isEmpty()) continue;
+                }
                 operations.addItem(new Choice(provider, operation));
             }
         }
