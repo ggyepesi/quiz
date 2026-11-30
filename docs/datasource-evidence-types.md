@@ -1,0 +1,103 @@
+# Datasource evidence types and uses
+
+**Proposal.** A datasource is not itself an evidence type. Wikipedia can supply a literal
+infobox value, a cited passage, a table, or an editorial category. MANTO and Wikidata both
+supply structured assertions, but their assertions answer different questions. Classify the
+output of the **configured operation**, not the brand, endpoint, or file format.
+
+The [MANTO Argonauts pilot](manto-argonauts-pilot.md) is the forcing example. A MANTO tie
+and a Perseus passage can cite the same ancient text. One tells us how a modern editor
+modeled it; the other lets us read the wording. Counting them as two independent votes
+would make the same source look more reliable merely because we acquired it twice.
+
+## Four separate questions
+
+1. **Form: what can be read without interpretation?** An identity record, scalar value,
+   set or list, structured document, cited passage, or attributed assertion. Keep the
+   source's actual structure: qualifiers, row or section locations, role slots, and links.
+   XML, JSON, and HTML describe transport, not what the data means.
+2. **Scope: what does the query start from, and what can it return?** A population rule
+   can discover entities without first naming them. An owner-bound query starts from a
+   known item, article, or work. A query can also discover source records from a citation
+   or search term without establishing domain membership. State the input selector, the
+   result unit, and the limit together.
+3. **Support: what is it evidence for?** A direct field value, a whole list as stated by
+   its owner, one membership assertion, a mention, a text's wording, or an assertion
+   attributed to an author or editor. Judge support for the **particular target use**:
+   exact citation or revision, directness, resolved identity, completeness of the answer,
+   and agreement with genuinely independent evidence. Preserve qualification and uncertainty
+   instead of assigning a global reliability score. Rank is a source preference, not proof;
+   a table can be explicitly incomplete, and a structured claim can still be an inference.
+4. **Permission: what may the project do with it?** Retain and inspect; fill an explicitly
+   typed field; link a compatible loaded instance; propose a change for review; or admit
+   an instance through an explicitly configured population rule or accepted proposal.
+   Permission comes from the binding's slot and effect plus the field's decision policy,
+   never from form, a provider name, or a high score. Discovery never grants permission.
+   **Reuse rights are a separate permission.** A source's licence or terms decide whether
+   its records may be retained, served through the web app, or redistributed in a snapshot,
+   independently of slot and effect. MANTO's data is CC BY-NC 4.0; Perseus TEI is CC BY-SA
+   4.0. The condition belongs to the source and is checked when publishing; nothing enforces
+   it yet.
+
+## Discovery and query scope
+
+Each row says what is available as a configured operation **today**; everything else is a
+possibility, not something a reader can configure yet.
+
+| Scope | Input → result | Examples and boundaries | Today |
+|---|---|---|---|
+| Population discovery | A membership condition → a collection of source identities | Wikidata can find all items matching a configured statement or graph boundary; the starting items aren't already known. A Wikipedia category can enumerate its direct member articles, but that is an editorial list, not a typed entity query. Resolving articles to QIDs and admitting them are separate steps. | Yes: Wikidata statement membership and explicit lists; Wikipedia direct category members. |
+| Known-owner inspection | Selected QIDs or corresponding article titles → facts or structures for each owner | Ask Wikidata for selected entities' statements, or inspect selected Wikipedia pages for infobox rows, sections, links, or tables. Wikipedia can show which **selected pages** have a structure; that isn't a search for every entity with that property. | Yes: Wikidata statements and relation routes; Wikipedia infobox and retained article structures; Pageviews. |
+| Document or edition scope | A known article, work, exact page list, or chapter range → authored blocks or cited excerpts | Perseus can read a configured edition and chapter and enumerate its numbered sections. That answers “what is in this chapter?”, not “find all stories about this figure.” An inspected chapter doesn't establish coverage of the rest of the corpus. | Yes: text sources (Perseus chapters, Wikisource and Wikipedia pages). |
+| Indexed search | Text, label, or identifier → bounded candidates | Wikidata text search and a library's text or catalog search help find useful starting points. A result is not proof of fit or completeness. MANTO's citation search nominated ties in the pilot; only their structured source references established which citations they carried. | Partly: the Met's configured search → detail. Wikidata entity search is used in Explore, not as a datasource operation. MANTO search: not yet (the pilot was run by hand). |
+| Related-record or graph discovery | Known entity, relation, or citation plus a boundary → connected source records or candidates | MANTO can find asserted roles through a passage or entity; Wikidata can follow a configured relation; Met and Commons can return related catalog or media records. The result may be an assertion, artwork, or candidate—not necessarily a domain entity. Show the direction, depth or record cap, and what was cut off. | Partly: Wikidata relation routes and graph constraints; Met tagged artifacts and Commons depictions in Discovery. MANTO: not yet. |
+
+These are **scopes of operations**, not exclusive classes of providers: the same provider
+can offer population discovery and known-owner inspection. In a plan, show scope in plain
+language: **“Inspect 156 loaded deity articles for an infobox row”** isn't **“find all
+Egyptian deities.”** Also keep the scope of reading separate from **Applies to**, which
+names the owners whose values may change. Sampling and truncation must be visible so a
+reader can tell *not found here* from *not found anywhere*.
+
+## Starting classification
+
+| Source operation | Native form and what it supports | What we can automate without silently interpreting it |
+|---|---|---|
+| Wikidata identity, labels, aliases | Entity ID and labeled names in requested languages. A label or alias is not an identifier. | Materialize identities from a configured population; automatically fill declared names. Don't match two records solely because the names agree. |
+| Wikidata statement or relation route | Typed claims with ranks and qualifiers, or the retained statement path proving a route reached its endpoint. A route is not automatically a domain statement. | Read the configured property, keep qualifiers, and fill or link through the declared mapping. Retain source conditions. Resolve population admission only through its own construct. |
+| Wikipedia sitelink and category | A page correspondence and editorial grouping. A category can contain things other than the domain class. | Resolve the page; use a category as a population source only when explicitly chosen and bounded, with unresolved pages reported. Don't infer a class from arbitrary category presence. |
+| Wikipedia rendered infobox | Named row containing a scalar, links, or a list. `Symbol` can supply the wording printed on the page; `Members` may be a group-side list. | Read the configured row; project a scalar through a primary binding if intended. Exact compatible links can become proposals or be handled by an explicit Build policy. Missing rows, ambiguous links, and conflicting values aren't the same outcome. |
+| Wikipedia sections, lists, and tables | Retained article blocks, labeled rows/columns, and nested lists at an exact revision. Authorial grouping and links are distinct from our inferred relations. | Retain and project the chosen structures without reparsing their flattened text. Project exact cells/links through a configured recipe; review ambiguous row interpretations and any proposed new record. |
+| Wikipedia article prose; Perseus or Wikisource passage | Wording at a revision or a precise edition citation. An occurrence of a name supports a mention, not necessarily participation, ownership, parentage, or membership. | Acquire bounded text, keep the original locator, suggest compatible loaded names for review. Never silently turn mentions into relations or prose into episode instances. |
+| MANTO tie | An assertion with a predicate, named roles and one or more ancient-source citations; it may be interpretive, uncertain, duplicated or at odds with another account. | Automatically read source-native roles, retain the record and its citations, and propose an exact compatible link where the source supplies one unambiguous QID. Review mapping to domain relations or `Episode`; keep alternative accounts separate. |
+| DBpedia resource property | A structured resource value. When extracted from Wikipedia it is another projection of that source, not independent confirmation of the infobox. | Fill a declared typed value or suggest a compatible link only after explicit resource correspondence. Preserve the extraction/source locator when available. |
+| Met Collection record or Commons depiction | A separate catalog or media record with metadata and, where available, an explicit relationship to a depicted entity. | Show exact tagged records and linked source metadata. Don't turn a depiction into a claim that the depicted event occurred or that the object belonged to the figure. |
+| Pageviews or another measured indicator | A value for a specified subject, window, and method. It measures the signal, not the subject's objective importance. | Fill a declared metric field with its window and source; distinguish a valid zero, unavailable data, and provider failure. Don't use the number as admission or rank unless explicitly configured. |
+
+## Policy and UI
+
+- **Show the source's effect once.** Use the existing binding description for **Reads**,
+  **Runs during**, **May change**, and **Applies to**. Extend it with what the operation's
+  result supports or which discovery scope it accepts only when a consumer needs that
+  distinction. Don't add form or confidence
+  fields for every binding just to fill out the table. The operation knows its native output;
+  the author declares the intended role if that output admits more than one use.
+- **Measure, don't guess reliability.** Show separate counts for coverage, exact compatible
+  matches, ambiguities, absence, conflicting assertions, and provider failure. A reader can
+  inspect the supporting records. A category with broad coverage and a cited excerpt with
+  narrow coverage are not competitors unless they answer the same field question.
+- **Automatic acquisition is not automatic acceptance.** Reading and retaining evidence can
+  happen during a configured activity. An automatic domain decision needs a named policy.
+  Apply the [corroborated-membership policy](corroborated-membership.md) to membership; don't
+  invent a generic vote count. Keep provider failure separate from examined-empty and retain
+  the applied decision so Build repeats it only on unchanged evidence.
+- **Keep the original shape where it matters.** Use the shared actions, logging, cancellation,
+  ObjectView, and review lifecycle without requiring every provider to have the same query
+  grammar. The same retained document or record serves every later use. A relationship with
+  roles and citations is not a passage with extra strings and doesn't belong in a scalar row.
+
+For the first MANTO UI slice, read a bounded set of **assertions**, show their roles and
+exact citations, and report which entities link to loaded instances. Keep Perseus as the
+**passage reader** that opens the ancient evidence. Show both before designing admission or
+field automation; the pilot provides no reason to change `Episode` or add a general
+reliability engine.

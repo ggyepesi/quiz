@@ -117,6 +117,14 @@ each owner, with links to unloaded entities set aside:
 
 Without the opt-in, nothing changes: primary routes fill the field and evidence recipes propose.
 
+**Proposed amendment: agreement means independent agreement.** Lists that trace back to the
+same underlying document count once. A DBpedia list extracted from a Wikipedia revision and that
+revision's infobox row are one list; a MANTO assertion and a Perseus passage citing the same
+text are one account read twice. Rules 1 and 3 count agreement only between evidence whose
+underlying documents differ, so retained provenance must record what each piece was derived
+from. See [Datasource evidence types and uses](datasource-evidence-types.md); to be settled
+before #589 is built.
+
 ## What it reuses
 
 - **Route coverage** already records owner, field, route id, terminal entity and whether it was
