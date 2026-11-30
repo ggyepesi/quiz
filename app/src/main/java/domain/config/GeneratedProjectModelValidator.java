@@ -94,6 +94,15 @@ public final class GeneratedProjectModelValidator {
             GeneratedClassModel clazz,
             List<Problem> problems) {
         GroupClassSpec spec = clazz.groupSpec();
+        for (var field : clazz.fields()) {
+            if (field != null && field.corroboratedMembership()) {
+                try {
+                    CorroboratedMembershipInputs.resolve(project, clazz, field);
+                } catch (IllegalArgumentException invalid) {
+                    problems.add(Problem.error(clazz.className() + "." + field.name(), invalid.getMessage()));
+                }
+            }
+        }
         if (spec == null) return;
         GeneratedFieldModel members = clazz.effectiveFields(project).stream()
                 .filter(field -> field != null

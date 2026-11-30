@@ -41,6 +41,21 @@ class DomainCountsTest {
         return o;
     }
 
+    @Test void reopeningAndSavingDoesNotTurnABareReferenceIntoAClassMember() throws Exception {
+        var group = object("Q1", "Group", "Group");
+        var bare = new WikidataDynamicObject("Q2", "Referenced concept");
+        group.put("related", List.of(bare));
+        var store = new WikidataDynamicObjectJsonStore();
+        var first = dir.resolve("first.snapshot.json").toFile();
+        store.saveWithFieldGraph(List.of(group), first);
+        var loaded = store.loadAllWithFieldGraph(first);
+        var candidate = loaded.objects().stream().filter(value -> "Q2".equals(value.qid())).findFirst().orElseThrow();
+        assertFalse(candidate.hasTypeStamp());
+        assertTrue(candidate.directClassNames().isEmpty());
+        String newCounts = rowForSaved(loaded.memberRoots());
+        assertEquals("total=1\tGroup=1", newCounts);
+    }
+
     @Test void aReifiedRecordIsCountedDespiteItsStatementId() throws Exception {
         WikidataDynamicObject nomination = object(
                 "Q72717$67ADCA97-2FF9-43AD-A4DC-0349086680AC", "Elia Kazan", "Nomination");

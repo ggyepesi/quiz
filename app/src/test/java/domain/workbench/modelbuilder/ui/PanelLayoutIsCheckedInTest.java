@@ -155,6 +155,7 @@ class PanelLayoutIsCheckedInTest {
         FieldSourcePanel groupField = new FieldSourcePanel();
         groupField.setProjectModel(egypt);
         groupField.edit(members);
+        describe(actual, "Corroborated membership policy - DeityGroup.members", groupField);
         var infobox = groupField.configurationTree().nodes().stream().filter(node ->
                 node.caption().equals("Wikipedia — Rendered infobox row links")).findFirst().orElseThrow();
         groupField.configurationTree().select(infobox.id());

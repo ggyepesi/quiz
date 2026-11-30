@@ -64,6 +64,12 @@ class CorroboratedMembershipAcceptanceTest {
     @Test void reviewBuildRemapAndTheWebKeepTheSameTypedMembershipAndProof() throws Exception {
         var fixture = fixture(false, FOUR);
         var preview = fixture.preview();
+        var model = fixture.reload();
+        var policy = BuildSources.of(model, ProjectBuild.plan(model, fixture.storage())).stream()
+                .filter(entry -> entry.operation().equals(domain.config.CorroboratedMembershipInputs.POLICY_NAME))
+                .findFirst().orElseThrow();
+        assertEquals(domain.config.CorroboratedMembershipInputs.effect(model.findClass("DeityGroup").fields().getFirst()),
+                policy.effect(), "the plan describes the same field policy as the editor");
         assertEquals(CorroboratedMembership.Rule.AGREED_LISTS, preview.decision().rule());
         assertEquals(FOUR, ids(preview.decision()));
         assertEquals(2, preview.evidence().size());

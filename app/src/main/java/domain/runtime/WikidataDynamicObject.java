@@ -769,9 +769,9 @@ public class WikidataDynamicObject extends objectview.ViewableAdapter
     @Override public java.util.Set<String> directClassNames() {
         if (!directClasses.isEmpty()) return java.util.Collections.unmodifiableSet(
                 new java.util.LinkedHashSet<>(directClasses));
-        String fallback = typeName();
-        return fallback == null || fallback.isBlank()
-                ? java.util.Set.of() : java.util.Set.of(fallback);
+        // typeName() can display the Java carrier for an unclassified reference.
+        // That display fallback is not membership evidence.
+        return hasTypeStamp() ? java.util.Set.of(type) : java.util.Set.of();
     }
 
     public String typeKey() {

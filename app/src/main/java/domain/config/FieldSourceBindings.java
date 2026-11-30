@@ -246,6 +246,14 @@ public final class FieldSourceBindings {
                 .findFirst().orElse(null);
     }
 
+    /** The primary source Save would store, without changing the field being validated. */
+    static SourceBinding effectivePrimary(String owner, GeneratedFieldModel field) {
+        var bindings = new ArrayList<>(field.sourceBindings());
+        replacePrimary(bindings, field.mapping(), primary(owner, field.name(), field.mapping()));
+        return bindings.stream().filter(binding -> binding.target().slot() == SourceBindingSlot.PRIMARY_FIELD_VALUE)
+                .findFirst().orElse(null);
+    }
+
     /** Every configured child in one additive slot, in authored order. A singular
      *  projection must never be used for a slot whose children are independently
      *  configured and executed. */

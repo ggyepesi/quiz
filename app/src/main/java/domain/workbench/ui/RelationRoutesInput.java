@@ -4,6 +4,7 @@ import domain.datasource.graph.GraphTraversalDirection;
 import domain.datasource.graph.RelationRoute;
 import domain.datasource.persistence.RelationRouteJsonCodec;
 import domain.datasource.wikidata.WikidataRouteRelation;
+import domain.membership.CorroboratedMembership.Kind;
 import wikidata.ui.WikidataLinks;
 
 import javax.swing.*;
@@ -51,6 +52,9 @@ final class RelationRoutesInput extends JPanel {
                 new JComboBox<>(WikidataRouteRelation.Kind.values())));
         table.getColumnModel().getColumn(4).setCellEditor(new DefaultCellEditor(
                 new JComboBox<>(GraphTraversalDirection.values())));
+        var claim = new JComboBox<>(new String[] {
+                claimLabel(null), claimLabel(Kind.GROUP_LIST), claimLabel(Kind.MEMBER_CLAIM)});
+        table.getColumnModel().getColumn(RouteTableModel.CLAIM).setCellEditor(new DefaultCellEditor(claim));
         WikidataLinks.installOnColumn(table, 3);
 
         JButton addRoute = new JButton("Add route");
@@ -82,8 +86,8 @@ final class RelationRoutesInput extends JPanel {
         south.add(new JScrollPane(preview), BorderLayout.CENTER);
 
         JPanel content = new JPanel(new BorderLayout(6, 6));
-        content.add(new JLabel("Each route is finite. Rows with the same route name form "
-                + "one ordered path; routes are unioned."), BorderLayout.NORTH);
+        content.add(new JLabel("Rows with the same route name form one ordered path. "
+                + "The membership claim belongs to the whole route."), BorderLayout.NORTH);
         content.add(new JScrollPane(table), BorderLayout.CENTER);
         content.add(south, BorderLayout.SOUTH);
 
@@ -135,7 +139,9 @@ final class RelationRoutesInput extends JPanel {
         if (edited.isEmpty()) return "No routes. Add at least one route.";
         StringBuilder text = new StringBuilder();
         for (RelationRoute route : edited) {
-            text.append(route.label()).append('\n');
+            text.append(route.label());
+            if (route.membershipClaimKind() != null) text.append(" — ").append(claimLabel(route.membershipClaimKind()));
+            text.append('\n');
             domain.build.WikidataGraphAdjacencyAcquisition
                     .requestEstimate(route)
                     .forEach(line -> text.append("  ").append(line).append('\n'));
@@ -148,7 +154,8 @@ final class RelationRoutesInput extends JPanel {
         int steps = routes.stream().mapToInt(route -> route.steps().size()).sum();
         summary.setText(routes.isEmpty() ? "No routes configured"
                 : routes.size() + " route(s), " + steps + " explicit step(s)");
-        summary.setToolTipText(routes.stream().map(route -> route.label() + ": "
+        summary.setToolTipText(routes.stream().map(route -> route.label()
+                + (route.membershipClaimKind() == null ? "" : " (" + claimLabel(route.membershipClaimKind()) + ")") + ": "
                 + route.steps().stream().map(step -> arrow(step.direction())
                         + step.relation().relationId())
                         .collect(java.util.stream.Collectors.joining(" → ")))
@@ -157,6 +164,13 @@ final class RelationRoutesInput extends JPanel {
 
     private static String arrow(GraphTraversalDirection direction) {
         return direction == GraphTraversalDirection.INCOMING ? "incoming " : "outgoing ";
+    }
+
+    private static String claimLabel(Kind kind) {
+        return kind == null ? "Not set" : switch (kind) {
+            case GROUP_LIST -> "Group-side list";
+            case MEMBER_CLAIM -> "Member-side claim";
+        };
     }
 
     private static final class Row {
@@ -178,10 +192,10 @@ final class RelationRoutesInput extends JPanel {
 
     static final class RouteTableModel extends AbstractTableModel {
         private static final String[] COLUMNS = {
-                "Route", "Step", "Relation kind", "Property", "Direction"};
+                "Route", "Step", "Relation kind", "Property", "Direction", "Membership claim"};
+        static final int CLAIM = 5;
         private final List<Row> rows = new ArrayList<>();
-        private final Map<String, domain.membership.CorroboratedMembership.Kind> membershipKinds =
-                new LinkedHashMap<>();
+        private final Map<String, Kind> membershipKinds = new LinkedHashMap<>();
         private int nextRoute = 1;
 
         RouteTableModel(List<RelationRoute> routes) {
@@ -198,7 +212,7 @@ final class RelationRoutesInput extends JPanel {
         @Override public int getColumnCount() { return COLUMNS.length; }
         @Override public String getColumnName(int column) { return COLUMNS[column]; }
         @Override public boolean isCellEditable(int row, int column) {
-            return column != 1;
+            return column != 1 && (column != CLAIM || stepNumber(row) == 1);
         }
         @Override public Class<?> getColumnClass(int column) {
             return column == 1 ? Integer.class
@@ -213,6 +227,7 @@ final class RelationRoutesInput extends JPanel {
                 case 2 -> value.kind;
                 case 3 -> value.pid;
                 case 4 -> value.direction;
+                case CLAIM -> stepNumber(row) == 1 ? claimLabel(membershipKinds.get(value.routeId)) : "";
                 default -> "";
             };
         }
@@ -229,6 +244,13 @@ final class RelationRoutesInput extends JPanel {
                 case 2 -> current.kind = (WikidataRouteRelation.Kind) value;
                 case 3 -> current.pid = value == null ? "" : value.toString().trim().toUpperCase();
                 case 4 -> current.direction = (GraphTraversalDirection) value;
+                case CLAIM -> {
+                    if (stepNumber(row) != 1) return;
+                    membershipKinds.remove(current.routeId);
+                    for (Kind kind : Kind.values()) {
+                        if (claimLabel(kind).equals(value)) membershipKinds.put(current.routeId, kind);
+                    }
+                }
                 default -> { }
             }
             fireTableRowsUpdated(row, row);
@@ -262,8 +284,9 @@ final class RelationRoutesInput extends JPanel {
 
         void remove(int selected) {
             if (selected < 0 || selected >= rows.size()) return;
-            rows.remove(selected);
-            fireTableRowsDeleted(selected, selected);
+            String id = rows.remove(selected).routeId;
+            if (!containsRoute(id)) membershipKinds.remove(id);
+            fireTableDataChanged();
         }
 
         List<RelationRoute> routes() {

@@ -241,9 +241,14 @@ decision.
 The offline acceptance fixture opts the group member field into `corroboratedMembership`.
 Its Wikidata relation routes declare a `membershipClaimKind` of `GROUP_LIST` or `MEMBER_CLAIM`;
 a retained rendered infobox row declares `GROUP_LIST` with the legacy per-owner Build mode off.
-ModelBuilder exposes the infobox declaration as **Membership claim** on the row recipe.
-Editing the membership-policy opt-in and the Wikidata route claim kind is tracked in
-[#602](https://github.com/ggyepesi/quiz/issues/602).
+ModelBuilder exposes **Agreement and group-side lists decide; review the rest** on the
+class's declared members field. Build may add or remove members before Save or Publish;
+the field editor and Build plan show that field-level effect beside the individual
+sources' acquisition effects.
+In **Configure routes**, set **Membership claim** on the first row of each route: **Group-side
+list**, **Member-side claim**, or **Not set**. This is one authored choice for the whole route;
+the property and direction do not infer it. The rendered Wikipedia infobox recipe exposes
+its own **Membership claim** declaration. Use **Apply field source**, then save the project.
 The Four Sons fixture supplies the already resolved Wikipedia lead list as a retained row. It
 does not assert that the live article has such an infobox row, and this slice does not extract
 lists from unstructured leads or switch on the policy in the shipped Egyptian Gods model.
@@ -255,3 +260,22 @@ test checks the reopened choice, offline Remap, and the generic Java HTTP endpoi
 Links without a compatible loaded member are counted and shown under their evidence, for both
 Wikidata and Wikipedia. They do not add a member or stop Build. This is distinct from a source
 that could not be read, or a link with several compatible loaded targets.
+
+### Local Egyptian Gods pilot
+
+**Egyptian Gods Membership Pilot** is a disposable, non-serving model prepared in the local
+checkout, not a shipped project. Its companion snapshot is ignored by Git and is required
+for this replay; committing only the model and its metadata would not make the pilot runnable
+on another checkout. The shipped **Egyptian Gods** model and its legacy rules stay unchanged.
+
+The pilot uses the retained evidence and loaded deities from Egyptian Gods, with only Ennead
+and Ogdoad as group owners. Its Build contains no acquisition step. In Unified Workbench,
+open the pilot, run **Build project**, and choose **Keep the group-side list** when Ennead
+asks about Mut. The expected result is nine Ennead members (Nephthys included, Mut excluded)
+and eight Ogdoad members without a prompt. Closing review without choosing leaves the previous
+snapshot unchanged.
+
+The pilot census counts modeled members, not every record needed to resolve a reference.
+The original pilot's 69 `WikidataDynamicObject` entries were unstamped reference targets
+already present in the retained input, not candidates reached by either group's membership
+routes. They remain usable reference targets but no longer count toward any class after reload.

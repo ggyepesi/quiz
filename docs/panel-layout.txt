@@ -795,6 +795,66 @@ subjects from Person
   button: Re-fetch on next enrich
   button: Apply field source
 
+== Corroborated membership policy - DeityGroup.members ==
+  box: Field settings
+  box: Field definition
+    label: Field name:
+    text: [members]
+    label: Holds:
+    combo: 8 item(s)
+    label: Of class:
+    combo: 11 item(s)
+      text: [DeityGroupMember]
+    check: no class (keep label)
+    label: Count:
+    combo: 2 item(s)
+    label: Display:
+    combo: 3 item(s)
+  label: Load as:
+  combo: 11 item(s)
+  label: Corroborated membership:
+  check: Agreement and group-side lists decide; review the rest
+  Applied source for DeityGroup.members
+    Reads: 3 bounded relation routes
+    Runs during: Generate, Enrich
+    May change: links already-loaded instances
+  label: Reads
+  label: From:
+  combo: 11 item(s)
+  label: Operation:
+  combo: 3 item(s)
+  label: Routes *:
+  label: 3 route(s), 3 explicit step(s)
+  button: Configure routes…
+  label: Routes: Finite ordered relation routes. Configure them with the route editor; no route repeats or follows an implicit closure.
+  label: Statement qualifier:
+  ids: []
+    text: []
+    button: Set  (disabled)
+    button: Cancel  (disabled)
+  label: Property:
+  text: []  (disabled)
+  label: Value language:
+  text: []
+  label: Only statements where:
+  label: qualifier
+  ids: []
+    text: []
+    button: Set  (disabled)
+    button: Cancel  (disabled)
+  label: is one of
+  ids: []
+    text: []
+    button: Add  (disabled)
+    list
+    button: Remove  (disabled)
+    button: Open  (disabled)
+  label: Found on:
+  combo: 2 item(s)
+  button: Examples…
+  button: Re-fetch on next enrich
+  button: Apply field source
+
 == Field section field-candidate-evidence - rendered infobox ==
   box: Field settings
   label: Wikipedia evidence:

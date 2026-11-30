@@ -41,7 +41,9 @@ public record SourceEffect(String reads, List<Activity> activities) {
         PROPOSE("proposes changes for review"),
         CREATE_ON_ACCEPT("proposes new instances, created only when accepted"),
         ADD("adds links to already-loaded instances"),
-        REPLACE("replaces the list");
+        REPLACE("replaces the list"),
+        DECIDE_MEMBERSHIP("decides the whole member list (may add or remove members)"),
+        REVIEW_CONFLICTS("asks for review when the evidence disagrees");
 
         private final String label;
         Kind(String label) { this.label = label; }

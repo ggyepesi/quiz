@@ -1,12 +1,39 @@
 package domain.workbench.ui;
 
 import domain.datasource.wikidata.WikidataRelationRouteSpec;
+import domain.membership.CorroboratedMembership.Kind;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 /** The route editor previews the exact routes and the requests each step makes. */
 class RelationRoutesInputTest {
+
+    @Test void eachRouteOwnsItsExplicitClaimKindAcrossEditsAndRecipeRoundTrip() {
+        var editor = new RelationRoutesInput.RouteTableModel(WikidataRelationRouteSpec.parse("""
+                [{"id":"list","label":"Listed members","steps":[
+                   {"relation":"P527","direction":"OUTGOING"},
+                   {"relation":"P527","direction":"OUTGOING"}]},
+                 {"id":"claim","label":"Members claiming part of","steps":[
+                   {"relation":"P361","direction":"INCOMING"}]}]
+                """).routes());
+        int claimColumn = RelationRoutesInput.RouteTableModel.CLAIM;
+        assertEquals("Not set", editor.getValueAt(0, claimColumn));
+        assertNull(editor.routes().getFirst().membershipClaimKind(), "P527 does not imply any claim kind");
+        assertFalse(editor.isCellEditable(1, claimColumn));
+        editor.setValueAt("Group-side list", 0, claimColumn);
+        editor.setValueAt("Member-side claim", 2, claimColumn);
+        editor.remove(0);
+        var saved = WikidataRelationRouteSpec.parse(new WikidataRelationRouteSpec(editor.routes()).toJson());
+        assertEquals(Kind.GROUP_LIST, saved.routes().getFirst().membershipClaimKind());
+        assertEquals(Kind.MEMBER_CLAIM, saved.routes().getLast().membershipClaimKind());
+        var reopened = new RelationRoutesInput.RouteTableModel(saved.routes());
+        assertEquals("Group-side list", reopened.getValueAt(0, claimColumn));
+        reopened.setValueAt("Not set", 0, claimColumn);
+        assertNull(reopened.routes().getFirst().membershipClaimKind());
+    }
 
     @Test void thePreviewNamesEveryStepAndItsRequests() {
         var routes = WikidataRelationRouteSpec.parse("""

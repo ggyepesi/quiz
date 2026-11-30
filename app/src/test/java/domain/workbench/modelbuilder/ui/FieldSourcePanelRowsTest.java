@@ -14,6 +14,8 @@ import domain.config.FieldSourceBindings;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedFieldModel;
 import domain.config.GeneratedProjectModel;
+import domain.config.GeneratedProjectModelStore;
+import domain.config.GroupClassSpec;
 import domain.config.StatementClassSource;
 import domain.config.StatementFieldSemantics;
 import domain.config.OwnedFieldSource;
@@ -33,6 +35,8 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.nio.file.Path;
+import org.junit.jupiter.api.io.TempDir;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -46,6 +50,58 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * held the label, so nothing could be hidden and there was no visible set to assert.
  */
 class FieldSourcePanelRowsTest {
+
+    @Test void theGroupMembershipPolicyIsADraftUntilAppliedAndSurvivesSaveAndReopen(@TempDir Path temp)
+            throws Exception {
+        var members = field("members", FieldType.ENTITY, FieldProductionKind.AUTO, "Deity");
+        members.cardinality(FieldCardinality.COLLECTION);
+        var project = projectContaining(members, true);
+        var owner = project.declaringClass(members);
+        owner.groupSpec(new GroupClassSpec("members"));
+        var ordinary = owner.addField("ordinary", FieldType.ENTITY, FieldCardinality.COLLECTION);
+        ordinary.entityClassName("Deity");
+        javax.swing.SwingUtilities.invokeAndWait(() -> {
+            var panel = new FieldSourcePanel();
+            panel.showLocalFieldEditor();
+            panel.setProjectModel(project);
+            panel.edit(ordinary);
+            assertFalse(panel.corroboratedMembershipControl().isVisible());
+            panel.edit(members);
+            assertTrue(panel.corroboratedMembershipControl().isVisible());
+            assertFalse(panel.corroboratedMembershipControl().isSelected());
+            panel.corroboratedMembershipControl().doClick();
+            assertFalse(members.corroboratedMembership(), "the checkbox changes only the draft");
+            assertTrue(panel.hasUnappliedEdits());
+            assertTrue(panel.appliedMembershipDescription().isEmpty());
+            assertFalse(panel.applyUnappliedEdits(), "a policy without any declared source is not applied");
+            assertFalse(members.corroboratedMembership());
+            panel.addCandidateEvidenceRecipe("Loaded target instances linked from a rendered infobox row");
+            panel.infoboxEvidenceKeyField().setText("Rendered.Members");
+            panel.infoboxGroupList().doClick();
+            button(panel, "Apply field source").doClick();
+            assertTrue(members.corroboratedMembership());
+            assertFalse(panel.hasUnappliedEdits());
+            var expected = domain.config.CorroboratedMembershipInputs.effect(members).descriptionElements();
+            for (var row : expected) assertTrue(panel.appliedMembershipDescription().contains(row.caption()));
+        });
+        var modelFile = temp.resolve("membership.model.json").toFile();
+        var store = new GeneratedProjectModelStore();
+        store.save(project, modelFile);
+        var saved = store.load(modelFile);
+        var savedMembers = saved.findClass(owner.className()).fields().getFirst();
+        javax.swing.SwingUtilities.invokeAndWait(() -> {
+            var reopened = new FieldSourcePanel();
+            reopened.setProjectModel(saved);
+            reopened.edit(savedMembers);
+            assertTrue(reopened.corroboratedMembershipControl().isSelected());
+            assertTrue(reopened.appliedMembershipDescription().contains("may add or remove members"));
+            assertTrue(reopened.appliedMembershipDescription().contains("asks for review"));
+            reopened.corroboratedMembershipControl().doClick();
+            button(reopened, "Apply field source").doClick();
+            assertFalse(savedMembers.corroboratedMembership());
+            assertTrue(reopened.appliedMembershipDescription().isEmpty());
+        });
+    }
 
     @Test void aReferenceCollectionCanPersistWikipediaIntroductionMentions() {
         GeneratedFieldModel characters = field("characters", FieldType.ENTITY,

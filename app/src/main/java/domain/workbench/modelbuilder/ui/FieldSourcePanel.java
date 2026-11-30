@@ -117,6 +117,10 @@ public class FieldSourcePanel extends JPanel {
     private FormRow inverseFieldRow;
     private FormRow unionSourcesRow;
     private FormRow graphExpansionRow;
+    private FormRow corroboratedMembershipRow;
+    private final JCheckBox corroboratedMembership =
+            new JCheckBox(CorroboratedMembershipInputs.POLICY_NAME);
+    private final JTextArea appliedMembershipPolicy = descriptionArea("field.membership.description");
     private FormRow subjectFieldRow;
     private FormRow matchValueRow;
     private FormRow matchRoleRow;
@@ -908,6 +912,7 @@ public class FieldSourcePanel extends JPanel {
 
 
         fieldDefinitionPanel.edit(field.definition());
+        corroboratedMembership.setSelected(field.corroboratedMembership());
         refreshSourceContexts(previousSite);
         // What is stored, not a guess: a blank class is an unclassed reference to
         // generation, and showing a class derived from the field name made the flush
@@ -944,6 +949,7 @@ public class FieldSourcePanel extends JPanel {
         updateRecommendation();
         refreshOwnedComponentControls();
         refreshGraphExpansionControl();
+        refreshMembershipPolicyControl();
         refreshConfigurationTree();
         markClean();
     }
@@ -1873,6 +1879,8 @@ public class FieldSourcePanel extends JPanel {
         unionSourcesRow = FormRow.add(form, c, y++, "Union of fields:",
                 unionSourcesHolder);
         graphExpansionRow = FormRow.add(form, c, y++, "Graph expansion:", graphExpansionBox);
+        corroboratedMembershipRow = FormRow.add(form, c, y++, "Corroborated membership:", corroboratedMembership);
+        GridBagUtils.wideRow(form, y++, appliedMembershipPolicy);
         assignRows(detailForRow, definitionStart, y, FieldConfigurationProjection.DEFINITION);
 
         // --- Where it comes from ---
@@ -2259,6 +2267,9 @@ public class FieldSourcePanel extends JPanel {
         renderModeBox.addActionListener(e -> updateRecommendation());
         typeBox.addActionListener(e -> refreshGraphExpansionControl());
         objectTypeBox.addActionListener(e -> refreshGraphExpansionControl());
+        typeBox.addActionListener(e -> refreshMembershipPolicyControl());
+        objectTypeBox.addActionListener(e -> refreshMembershipPolicyControl());
+        shapeBox.addActionListener(e -> refreshMembershipPolicyControl());
     }
 
     private static void assignRows(Map<Integer, String> rows,
@@ -2334,20 +2345,31 @@ public class FieldSourcePanel extends JPanel {
     }
 
     private JTextArea appliedSourceDescription(SourceBindingSlot slot) {
+        var area = descriptionArea("field.source.description." + slot.id());
+        appliedSourceDescriptions.put(slot, area);
+        return area;
+    }
+
+    private static JTextArea descriptionArea(String name) {
         var area = new JTextArea();
-        area.setName("field.source.description." + slot.id());
+        area.setName(name);
         area.setColumns(48);
         area.setEditable(false);
         area.setLineWrap(true);
         area.setWrapStyleWord(true);
         area.setOpaque(false);
         area.setVisible(false);
-        appliedSourceDescriptions.put(slot, area);
         return area;
     }
 
     /** Describe the applied binding, never the current text in an unapplied form. */
     private void refreshAppliedSourceDescriptions() {
+        boolean membershipApplied = field != null && field.corroboratedMembership();
+        appliedMembershipPolicy.setVisible(membershipApplied);
+        appliedMembershipPolicy.setText(membershipApplied ? "Applied membership policy\n"
+                + String.join("\n", CorroboratedMembershipInputs.effect(field).descriptionElements()
+                        .stream().map(ConfigurationElement::caption).toList()) : "");
+        appliedMembershipPolicy.setCaretPosition(0);
         var override = field == null ? null : activeOverride(false);
         List<SourceBinding> sources = field == null ? List.of()
                 : override == null ? field.sourceBindings() : override.sourceBindings();
@@ -2679,6 +2701,7 @@ public class FieldSourcePanel extends JPanel {
         // does not name one — "numbermainstars", "Infobox film.country" — so the source
         // itself says whether there is a PID here to inspect.
         field.definition(fieldDefinitionPanel.definition());
+        field.corroboratedMembership(corroboratedMembership.isSelected());
         boolean autoAdjusted = false;
         if (typeBox.getSelectedItem() == FieldType.AUTO
                 && source != null && !source.sourceType().filledAfterExtraction()) {
@@ -3401,6 +3424,19 @@ public class FieldSourcePanel extends JPanel {
                 + "with a Pxx property.");
     }
 
+    private void refreshMembershipPolicyControl() {
+        var owner = ownerClass();
+        boolean groupMembers = owner != null && owner.groupSpec() != null
+                && owner.groupSpec().membersField().equals(field.name())
+                && GroupClassSpec.acceptsMembersDefinition(fieldDefinitionPanel.definition());
+        applicable(corroboratedMembershipRow, groupMembers || corroboratedMembership.isSelected());
+        corroboratedMembership.setEnabled(owner != null && !owner.isImported()
+                && (groupMembers || corroboratedMembership.isSelected()));
+    }
+
+    JCheckBox corroboratedMembershipControl() { return corroboratedMembership; }
+    String appliedMembershipDescription() { return appliedMembershipPolicy.getText(); }
+
     private String suggestEntityClassName(String lower) {
         if (projectModel != null && (
                 lower.contains("border")
@@ -3531,6 +3567,8 @@ public class FieldSourcePanel extends JPanel {
         directionBox.setSelectedItem(RuleDirection.ITEM_TO_ROOT);
         productionBox.setSelectedItem(FieldProductionKind.AUTO);
         graphExpansionBox.setSelectedItem(GraphExpansionPolicy.NONE);
+        corroboratedMembership.setSelected(false);
+        refreshMembershipPolicyControl();
         refreshGraphExpansionControl();
         filterOpBox.setSelectedItem(NO_OP);
         filterValueField.setText("");

@@ -21,6 +21,10 @@ public record GroupClassSpec(String membersField) {
     }
 
     public static boolean acceptsMembersField(GeneratedFieldModel field) {
+        return field != null && acceptsMembersDefinition(field.definition());
+    }
+
+    public static boolean acceptsMembersDefinition(FieldDefinition field) {
         return field != null && field.type() == FieldType.ENTITY
                 && field.cardinality() == FieldCardinality.COLLECTION
                 && !field.entityClassName().isBlank();

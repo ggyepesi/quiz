@@ -1,6 +1,7 @@
 package domain.build;
 
 import domain.config.BuildOperation;
+import domain.config.CorroboratedMembershipInputs;
 import domain.config.GeneratedProjectModel;
 import domain.config.ModelSourceExecutionPlan;
 import domain.datasource.Datasources;
@@ -43,11 +44,8 @@ public final class BuildSources {
                 }
                 if (linkSteps.contains(planned)) {
                     add(entries, plan, step, SourceEffect.Stage.BUILD);
-                    for (String target : MembershipBuild.targets(model)) {
-                        entries.add(new Entry(step, target, "Corroborated membership", SourceEffect.of(
-                                "retained group lists and member claims", List.of(SourceEffect.Stage.BUILD),
-                                new SourceEffect.Change(SourceEffect.Kind.REPLACE, List.of()))));
-                    }
+                    MembershipBuild.effects(model).forEach((target, effect) ->
+                            entries.add(new Entry(step, target, CorroboratedMembershipInputs.POLICY_NAME, effect)));
                 }
             }
         }

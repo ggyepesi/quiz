@@ -1,16 +1,13 @@
 package domain.build;
 
-import domain.config.FieldSourceBindings;
+import domain.config.CorroboratedMembershipInputs;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedFieldModel;
 import domain.config.GeneratedProjectModel;
-import domain.config.GroupClassSpec;
 import domain.curation.ManualCuration;
-import domain.datasource.api.SourceBindingSlot;
+import domain.datasource.api.SourceEffect;
 import domain.datasource.evidence.ContentDigest;
 import domain.datasource.evidence.InfoboxParameters;
-import domain.datasource.wikidata.WikidataDatasourceProvider;
-import domain.datasource.wikidata.WikidataRelationRouteSpec;
 import domain.datasource.wikipedia.WikipediaDatasourceProvider;
 import domain.enrichment.WikipediaLinkedReferenceResolver;
 import domain.membership.CorroboratedMembership;
@@ -65,8 +62,12 @@ public final class MembershipBuild {
         return !fields(model).isEmpty();
     }
 
-    static List<String> targets(GeneratedProjectModel model) {
-        return fields(model).stream().map(Field::toString).toList();
+    static Map<String, SourceEffect> effects(GeneratedProjectModel model) {
+        var effects = new LinkedHashMap<String, SourceEffect>();
+        for (var field : fields(model)) {
+            effects.put(field.toString(), CorroboratedMembershipInputs.effect(field.field()));
+        }
+        return effects;
     }
 
     private static List<Field> fields(GeneratedProjectModel model) {
@@ -98,35 +99,13 @@ public final class MembershipBuild {
         List<Inspection> result = new ArrayList<>();
         for (var configured : fields(model)) {
             var field = configured.field();
-            var group = configured.owner().groupSpec();
-            var memberClass = model.findClass(field.entityClassName());
-            if (group == null || !group.membersField().equals(field.name()) || memberClass == null
-                    || !GroupClassSpec.acceptsMembersField(field)) {
-                throw new IOException(configured + " is not a declared group member collection");
+            CorroboratedMembershipInputs inputs;
+            try {
+                inputs = CorroboratedMembershipInputs.resolve(model, configured.owner(), field);
+            } catch (IllegalArgumentException invalid) {
+                throw new IOException(configured + ": " + invalid.getMessage(), invalid);
             }
-            var routesBinding = FieldSourceBindings.binding(field, SourceBindingSlot.PRIMARY_FIELD_VALUE);
-            if (routesBinding != null && (!WikidataDatasourceProvider.ID.equals(routesBinding.recipe().providerId())
-                    || !WikidataDatasourceProvider.RELATION_ROUTES.equals(routesBinding.recipe().operationId()))) {
-                throw new IOException(configured + " requires declared Wikidata relation routes as its primary source");
-            }
-            var routes = routesBinding == null ? List.<domain.datasource.graph.RelationRoute>of()
-                    : WikidataRelationRouteSpec.parse(routesBinding.recipe().parameter(
-                            WikidataDatasourceProvider.ROUTES_PARAMETER)).routes();
-            if (routes.stream().anyMatch(route -> route.membershipClaimKind() == null)) {
-                throw new IOException(configured + ": declare a membership claim kind on every route");
-            }
-            var rows = FieldSourceBindings.bindings(field, SourceBindingSlot.CANDIDATE_EVIDENCE).stream()
-                    .filter(WikipediaDatasourceProvider::infoboxRowLinkOperation).toList();
-            for (var row : rows) {
-                if (WikipediaDatasourceProvider.infoboxMembershipClaimKind(row) != Kind.GROUP_LIST
-                        || WikipediaDatasourceProvider.infoboxRowLinks(row) == null
-                        || WikipediaDatasourceProvider.applyInfoboxLinksDuringBuild(row)
-                        || !WikipediaDatasourceProvider.authoritativeInfoboxOwnerQid(row).isEmpty()) {
-                    throw new IOException(configured + ": declare the rendered infobox row as GROUP_LIST "
-                            + "and turn off the legacy Build link mode");
-                }
-            }
-            if (routes.isEmpty() && rows.isEmpty()) throw new IOException(configured + " has no declared membership sources");
+            var memberClass = inputs.memberClass();
             for (var owner : owners) {
                 context.cancellation().throwIfCancelled();
                 if (!FieldSourceTargeting.applies(model, owner, configured.owner(), null)) continue;
@@ -138,7 +117,7 @@ public final class MembershipBuild {
                 }
                 var evidence = new ArrayList<Evidence>();
                 var matches = owner.wikidataRelationRouteMatches(configured.owner().className(), field.name());
-                for (var route : routes) {
+                for (var route : inputs.routes()) {
                     var reached = matches.stream().filter(match -> route.id().equals(match.routeId())).toList();
                     if (reached.isEmpty()) continue;
                     var members = new ArrayList<Identity>();
@@ -163,7 +142,7 @@ public final class MembershipBuild {
                             sources.stream().map(WikidataStatementSource::statementUrl).toList(),
                             setAside.stream().distinct().toList()));
                 }
-                for (var binding : rows) {
+                for (var binding : inputs.rows()) {
                     var key = InfoboxParameters.Key.parse(WikipediaDatasourceProvider.infoboxRowLinks(binding));
                     var box = owner.infoboxParameters();
                     var row = box == null ? null : box.renderedFragment(key);
