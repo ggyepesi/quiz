@@ -15,6 +15,7 @@ import domain.datasource.api.SourceRecipe;
 import domain.datasource.api.PreparedSourceOperation;
 import domain.datasource.api.SourceInputRequirement;
 import domain.datasource.api.ModelConfigurationReference;
+import domain.membership.CorroboratedMembership.Kind;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -34,6 +35,7 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
     public static final String FAMILY_INFOBOX_FIELD = "wikipedia-infobox-field";
     /** Links retained in one rendered infobox row, proposed as typed references. */
     public static final String INFOBOX_ROW_LINKS = "infobox-row-links";
+    public static final String MEMBERSHIP_CLAIM_KIND = "membershipClaimKind";
     public static final String APPLY_INFOBOX_LINKS_DURING_BUILD = "applyDuringBuild";
     public static final String AUTHORITATIVE_INFOBOX_OWNER_QID = "authoritativeOwnerQid";
     /** Links from one explicitly selected sentence, added to loaded instances during Build. */
@@ -161,7 +163,8 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
                 activities.add(new SourceEffect.Activity(SourceEffect.Stage.BUILD, changes));
             }
             return new SourceEffect("English Wikipedia infobox row "
-                    + (key == null ? "(not configured)" : key), activities);
+                    + (key == null ? "(not configured)" : key)
+                    + membershipClaimDescription(binding), activities);
         }
         @Override public String id() { return INFOBOX_ROW_LINKS; }
         @Override public String displayName() { return "Rendered infobox row links"; }
@@ -169,6 +172,7 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
             String key = infoboxRowLinks(binding);
             String owner = authoritativeInfoboxOwnerQid(binding);
             return "Infobox row links" + (key == null ? " — incomplete" : " — " + key)
+                    + membershipClaimDescription(binding)
                     + (!applyInfoboxLinksDuringBuild(binding) ? ""
                             : owner.isEmpty() ? " — add during Build"
                             : " — replace for " + owner + " during Build; add for other owners");
@@ -178,6 +182,10 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
             return List.of(new ParameterDescriptor("property", "Rendered infobox row",
                     ParameterDescriptor.Kind.TEXT, true, "", List.of(),
                     "The rendered infobox row whose retained article links are read."),
+                    new ParameterDescriptor(MEMBERSHIP_CLAIM_KIND, "Membership claim kind",
+                            ParameterDescriptor.Kind.CHOICE, false, "", List.of(Kind.GROUP_LIST.name()),
+                            "Declare this row as a group-side list for corroborated membership. "
+                                    + "Leave unset for an ordinary evidence recipe."),
                     new ParameterDescriptor(APPLY_INFOBOX_LINKS_DURING_BUILD,
                             "Add exact links during Build", ParameterDescriptor.Kind.BOOLEAN,
                             false, "false", List.of(),
@@ -795,6 +803,15 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
     public static boolean applyInfoboxLinksDuringBuild(SourceBinding binding) {
         return infoboxRowLinkOperation(binding)
                 && Boolean.parseBoolean(binding.recipe().parameter(APPLY_INFOBOX_LINKS_DURING_BUILD));
+    }
+
+    public static Kind infoboxMembershipClaimKind(SourceBinding binding) {
+        return infoboxRowLinkOperation(binding) && Kind.GROUP_LIST.name().equals(
+                binding.recipe().parameter(MEMBERSHIP_CLAIM_KIND)) ? Kind.GROUP_LIST : null;
+    }
+
+    private static String membershipClaimDescription(SourceBinding binding) {
+        return infoboxMembershipClaimKind(binding) == Kind.GROUP_LIST ? " — group-side membership list" : "";
     }
 
     private static SourceEffect reviewProposals(String reads) {

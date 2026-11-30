@@ -405,6 +405,7 @@ public final class ViewableToWdo {
         copy.wikidataEntityMissing(source.isWikidataEntityMissing());
         copy.wikidataStatementSources(source.wikidataStatementSources());
         copy.wikidataRelationRouteMatches(source.wikidataRelationRouteMatches());
+        copy.membershipDecisions(source.membershipDecisions());
         copy.fieldStatuses(source.fieldStatuses());
         copy.dynamicFieldSchema(source.dynamicFieldSchema());
         source.fieldOrigins().forEach(copy::recordOrigin);

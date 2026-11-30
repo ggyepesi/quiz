@@ -41,7 +41,14 @@ public final class BuildSources {
                 if (planned.operation().kind() == BuildOperation.Kind.GENERATE_PROJECT) {
                     add(entries, plan, step, SourceEffect.Stage.GENERATE);
                 }
-                if (linkSteps.contains(planned)) add(entries, plan, step, SourceEffect.Stage.BUILD);
+                if (linkSteps.contains(planned)) {
+                    add(entries, plan, step, SourceEffect.Stage.BUILD);
+                    for (String target : MembershipBuild.targets(model)) {
+                        entries.add(new Entry(step, target, "Corroborated membership", SourceEffect.of(
+                                "retained group lists and member claims", List.of(SourceEffect.Stage.BUILD),
+                                new SourceEffect.Change(SourceEffect.Kind.REPLACE, List.of()))));
+                    }
+                }
             }
         }
         for (var step : plan.steps()) {

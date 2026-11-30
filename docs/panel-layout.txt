@@ -816,6 +816,8 @@ subjects from Person
   label: Reads
   label: Infobox value key:
   text: [Rendered.Members]
+  label: Membership claim:
+  check: Group-side list for corroborated membership
   label: Runs during
   label: During Build:
   check: Add exact links during Build; review conflicts

@@ -161,6 +161,23 @@ public class WikidataDynamicObject extends objectview.ViewableAdapter
     private final List<domain.provenance.WikidataRelationRouteMatch> wikidataRelationRouteMatches =
             new ArrayList<>();
 
+    @Hidden @JsonIgnore
+    private final Map<String, domain.membership.CorroboratedMembership.Decision> membershipDecisions =
+            new LinkedHashMap<>();
+
+    public Map<String, domain.membership.CorroboratedMembership.Decision> membershipDecisions() {
+        return Map.copyOf(membershipDecisions);
+    }
+
+    public void membershipDecisions(Map<String, domain.membership.CorroboratedMembership.Decision> values) {
+        membershipDecisions.clear();
+        if (values != null) membershipDecisions.putAll(values);
+    }
+
+    public void membershipDecision(String field, domain.membership.CorroboratedMembership.Decision value) {
+        membershipDecisions.put(field, value);
+    }
+
     /** Acquired source facts, kept outside the rendered field graph until a configured
      * recipe interprets them. */
     @Hidden
@@ -842,6 +859,7 @@ public class WikidataDynamicObject extends objectview.ViewableAdapter
         copy.wikidataStatements.addAll(wikidataStatements);
         copy.wikidataRelationRouteMatches.clear();
         copy.wikidataRelationRouteMatches.addAll(wikidataRelationRouteMatches);
+        copy.membershipDecisions.putAll(membershipDecisions);
         copy.wikidataEntityMissing = wikidataEntityMissing;
         copy.dynamicFieldSchema = dynamicFieldSchema;
         copy.fieldStatuses = fieldStatuses == null

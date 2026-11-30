@@ -180,10 +180,13 @@ final class RelationRoutesInput extends JPanel {
         private static final String[] COLUMNS = {
                 "Route", "Step", "Relation kind", "Property", "Direction"};
         private final List<Row> rows = new ArrayList<>();
+        private final Map<String, domain.membership.CorroboratedMembership.Kind> membershipKinds =
+                new LinkedHashMap<>();
         private int nextRoute = 1;
 
         RouteTableModel(List<RelationRoute> routes) {
             for (RelationRoute route : routes) {
+                membershipKinds.put(route.id(), route.membershipClaimKind());
                 for (RelationRoute.Step step : route.steps()) {
                     rows.add(row(route, step));
                 }
@@ -280,7 +283,7 @@ final class RelationRoutesInput extends JPanel {
                             new WikidataRouteRelation(row.kind, row.pid).relation(),
                             row.direction));
                 }
-                result.add(new RelationRoute(entry.getKey(), label, steps));
+                result.add(new RelationRoute(entry.getKey(), label, steps, membershipKinds.get(entry.getKey())));
             }
             // The same typed-walk rules the saved recipe is checked against, so the
             // dialog refuses what configuration would refuse later.

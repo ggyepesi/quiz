@@ -80,6 +80,7 @@ public class FieldSourcePanel extends JPanel {
             CandidateEvidenceChoice> candidateEvidenceRecipes =
             new ConfiguredConstructList<>("Configured evidence recipes");
     private final JTextField infoboxEvidenceKeyField = new JTextField(24);
+    private final JCheckBox infoboxGroupList = new JCheckBox("Group-side list for corroborated membership");
     private final JCheckBox applyInfoboxLinksDuringBuild = new JCheckBox(
             "Add exact links during Build; review conflicts");
     private final JTextField authoritativeInfoboxOwner = new JTextField(12);
@@ -146,6 +147,7 @@ public class FieldSourcePanel extends JPanel {
     private FormRow passageSourceFieldRow;
     private FormRow passageBlockKindRow;
     private FormRow infoboxEvidenceKeyRow;
+    private FormRow infoboxGroupListRow;
     private FormRow infoboxBuildRow;
     private FormRow authoritativeInfoboxOwnerRow;
     private FormRow evidenceOwnerQidRow;
@@ -826,6 +828,7 @@ public class FieldSourcePanel extends JPanel {
     }
 
     JCheckBox infoboxBuildMode() { return applyInfoboxLinksDuringBuild; }
+    JCheckBox infoboxGroupList() { return infoboxGroupList; }
     JTextField authoritativeInfoboxOwner() { return authoritativeInfoboxOwner; }
 
     javax.swing.JTextField tableEvidenceSectionField() {
@@ -1246,6 +1249,7 @@ public class FieldSourcePanel extends JPanel {
         sentencePrefixField.setText(sentence == null ? "" : sentence.prefix());
         infoboxEvidenceKeyField.setText(choice == CandidateEvidenceChoice.INFOBOX_ROW_LINKS
                 && binding != null ? binding.recipe().parameter("property") : "");
+        infoboxGroupList.setSelected(WikipediaDatasourceProvider.infoboxMembershipClaimKind(binding) != null);
         applyInfoboxLinksDuringBuild.setSelected(domain.datasource.wikipedia.WikipediaDatasourceProvider
                 .applyInfoboxLinksDuringBuild(binding));
         authoritativeInfoboxOwner.setText(domain.datasource.wikipedia.WikipediaDatasourceProvider
@@ -1515,6 +1519,7 @@ public class FieldSourcePanel extends JPanel {
                 == CandidateEvidenceChoice.ARTICLE_PASSAGE_INSTANCES;
         boolean articlePassages = selected == CandidateEvidenceChoice.ARTICLE_PASSAGES;
         applicable(infoboxEvidenceKeyRow, infobox);
+        applicable(infoboxGroupListRow, infobox);
         applicable(infoboxBuildRow, infobox);
         applicable(authoritativeInfoboxOwnerRow, infobox);
         applyInfoboxLinksDuringBuild.setEnabled(referenceCollection);
@@ -1653,6 +1658,8 @@ public class FieldSourcePanel extends JPanel {
     private java.util.Map<String, String> infoboxLinkParameters() {
         var parameters = new java.util.LinkedHashMap<String, String>();
         parameters.put("property", infoboxEvidenceKeyField.getText().trim());
+        if (infoboxGroupList.isSelected()) parameters.put(WikipediaDatasourceProvider.MEMBERSHIP_CLAIM_KIND,
+                domain.membership.CorroboratedMembership.Kind.GROUP_LIST.name());
         if (applyInfoboxLinksDuringBuild.isSelected()) {
             parameters.put(domain.datasource.wikipedia.WikipediaDatasourceProvider
                     .APPLY_INFOBOX_LINKS_DURING_BUILD, "true");
@@ -1981,6 +1988,7 @@ public class FieldSourcePanel extends JPanel {
                         + "Rendered.Parents.");
         infoboxEvidenceKeyRow = FormRow.add(form, c, y++,
                 "Infobox value key:", infoboxEvidenceKeyField);
+        infoboxGroupListRow = FormRow.add(form, c, y++, "Membership claim:", infoboxGroupList);
         sentencePrefixRow = FormRow.add(form, c, y++, "Sentence starts with:", sentencePrefixField);
         tableEvidenceSectionField.setToolTipText(
                 "Exact heading path shown by Wikipedia Discovery, separated by >.");
@@ -2034,7 +2042,7 @@ public class FieldSourcePanel extends JPanel {
         authoritativeInfoboxOwnerRow = FormRow.add(form, c, y++,
                 "Replace from row for owner QID:", authoritativeInfoboxOwner);
         evidenceOwnerQidRow = FormRow.add(form, c, y++, "Owner QID:", evidenceOwnerQidField);
-        evidenceHeadingRows.put(evidenceReadsHeading, List.of(infoboxEvidenceKeyRow, sentencePrefixRow,
+        evidenceHeadingRows.put(evidenceReadsHeading, List.of(infoboxEvidenceKeyRow, infoboxGroupListRow, sentencePrefixRow,
                 tableEvidenceSectionRow, tableEvidenceNameRow, tableEvidenceColumnRow,
                 tableContextColumnRow, passageBlockKindRow, textPassageSourcesRow));
         evidenceHeadingRows.put(evidenceActivitiesHeading, List.of(infoboxBuildRow));

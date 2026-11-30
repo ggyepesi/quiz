@@ -188,6 +188,7 @@ final class PerseusChapterBrowser extends JPanel {
         clearPreview();
         run("Preview Perseus chapter", citation, "Read the selected chapter from the edition already loaded.",
                 context -> loaded.chapter(citation, source.name()), List::size, passages -> {
+                    if (!citation.equals(selectedChapter)) return;
                     showPreview(passages);
                     previewed = citation;
                     status.setText(citation + " — " + passages.size() + " numbered sections. "

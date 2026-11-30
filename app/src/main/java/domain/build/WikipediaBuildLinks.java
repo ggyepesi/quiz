@@ -81,6 +81,7 @@ public final class WikipediaBuildLinks {
 
     static List<SourceBinding> configured(GeneratedProjectModel model) {
         return FieldSourceBindings.collect(model).stream()
+                .filter(binding -> !MembershipBuild.manages(model, binding.target().className(), binding.target().fieldPath()))
                 .filter(binding -> WikipediaDatasourceProvider.applyInfoboxLinksDuringBuild(binding)
                         || WikipediaDatasourceProvider.articleSentenceLinks(binding) != null).toList();
     }

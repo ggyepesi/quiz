@@ -77,7 +77,7 @@ public final class WorkingDomain extends DelegatingDomainModel
 
     public static final String GROUP_PATH_SEPARATOR = " ▸ ";
 
-    private Map<String, List<Viewable>> groupSelections() {
+    private synchronized Map<String, List<Viewable>> groupSelections() {
         Map<String, List<Viewable>> out = new java.util.LinkedHashMap<>();
         // Only trees that can hold a group: one opened here, or one saved with the domain.
         // A tree already built is read as it stands — the workbench refreshes it whenever
@@ -279,7 +279,7 @@ public final class WorkingDomain extends DelegatingDomainModel
         }
     }
 
-    private int assignSubclass(String name, String baseType, List<Viewable> matched,
+    private synchronized int assignSubclass(String name, String baseType, List<Viewable> matched,
                                SavedSubclassProducer producer) {
         String subtype = name.trim();
         String base = baseType.trim();
@@ -354,7 +354,9 @@ public final class WorkingDomain extends DelegatingDomainModel
             qids = List.copyOf(qids == null ? List.of() : qids);
         }
     }
-    public domain.transform.EditableGroup editableGroupRoot(String type) {
+    /** The background render and a user action can both reach the cache first.
+     *  Publish one root and refresh its membership under the same lock. */
+    public synchronized domain.transform.EditableGroup editableGroupRoot(String type) {
         if (type == null) return null;
         domain.transform.EditableGroup root =
                 groupRoots.computeIfAbsent(type, this::createGroupRoot);

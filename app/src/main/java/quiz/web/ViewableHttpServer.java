@@ -201,7 +201,8 @@ public class ViewableHttpServer {
         String id = urlDecode(path.substring(slash + 1));
 
         try {
-            Viewable q = store.get(addressed(ex, type), id);
+            var address = addressed(ex, type);
+            Viewable q = store.get(address, id);
             if (q == null) {
                 writeJson(ex, 404, Map.of("error", "not found: " + type + "/" + id));
                 return;
@@ -210,11 +211,12 @@ public class ViewableHttpServer {
             String rootId = queryParam(ex, "rootId");
             // A collection member renders under its collection's config: the chip names
             // the card whose config that is and the path below it.
-            Viewable root = rootType == null || rootId == null
-                    ? null : store.get(addressed(ex, rootType), rootId);
-            writeJson(ex, 200, root == null ? ViewableJson.of(q)
-                    : ViewableJson.member(q, root, queryParam(ex, "path")),
-                    addressed(ex, type));
+            var rootAddress = rootType == null || rootId == null ? null : addressed(ex, rootType);
+            Viewable root = address != null && rootAddress != null
+                    && address.domain().equals(rootAddress.domain()) ? store.get(rootAddress, rootId) : null;
+            var renderer = store.renderer(root == null ? address : rootAddress);
+            writeJson(ex, 200, root == null ? renderer.servedCard(q)
+                    : renderer.servedMember(q, root, null, queryParam(ex, "path")), address);
         } catch (Exception e) {
             writeJson(ex, 500, Map.of("error", String.valueOf(e.getMessage())));
         }
@@ -379,7 +381,8 @@ public class ViewableHttpServer {
         String path = queryParam(ex, "path");
 
         try {
-            Collection<Viewable> qs = store.list(addressed(ex, type));
+            var address = addressed(ex, type);
+            Collection<Viewable> qs = store.list(address);
             if (qs == null) {
                 writeJson(ex, 404, Map.of("error", "unknown type: " + type));
                 return;
@@ -397,7 +400,7 @@ public class ViewableHttpServer {
             // The type's schema names its fields; an instance only names the type.
             Viewable first = qs.isEmpty() ? null : qs.iterator().next();
             for (objectview.field.FieldRef field
-                    : ViewableJson.typeFields(first, nested ? path : null)) {
+                    : store.renderer(address).servedFields(first, nested ? path : null)) {
                 if (field.structural()) continue;
                 kinds.putIfAbsent(field.name(), ViewableJson.webKind(field));
                 labels.putIfAbsent(field.name(), field.label());

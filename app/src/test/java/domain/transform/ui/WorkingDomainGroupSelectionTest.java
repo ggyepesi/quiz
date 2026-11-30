@@ -1,5 +1,6 @@
 package domain.transform.ui;
 
+import domain.DelegatingDomainModel;
 import objectview.Viewable;
 import org.junit.jupiter.api.Test;
 import domain.transform.EditableGroup;
@@ -8,9 +9,16 @@ import domain.runtime.SnapshotDomain;
 import domain.runtime.WikidataDynamicObject;
 
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -23,6 +31,45 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * each reached the same 9,416 people; a narrower boundary is exactly what a group is.
  */
 class WorkingDomainGroupSelectionTest {
+
+    @Test void anActionAndTheRendererShareOneWorkingGroupRoot() throws Exception {
+        var entered = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        var actionStarted = new CountDownLatch(1);
+        var creations = new AtomicInteger();
+        var louis = entity("Q1", "Person");
+        var base = new DelegatingDomainModel(new SnapshotDomain(List.of(louis))) {
+            @Override public objectview.group.ViewableGroup<?> groupRoot(String type) {
+                if (creations.incrementAndGet() != 1) return null;
+                entered.countDown();
+                try {
+                    assertTrue(release.await(5, TimeUnit.SECONDS));
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw new AssertionError(interrupted);
+                }
+                return null;
+            }
+        };
+        var domain = new WorkingDomain(base);
+        try (var threads = Executors.newFixedThreadPool(2)) {
+            var render = threads.submit(() -> domain.editableGroupRoot("Person"));
+            try {
+                assertTrue(entered.await(5, TimeUnit.SECONDS));
+                var action = threads.submit(() -> {
+                    actionStarted.countDown();
+                    return domain.editableGroupRoot("Person");
+                });
+                assertTrue(actionStarted.await(5, TimeUnit.SECONDS));
+                assertThrows(TimeoutException.class, () -> action.get(150, TimeUnit.MILLISECONDS));
+                release.countDown();
+                assertSame(render.get(5, TimeUnit.SECONDS), action.get(5, TimeUnit.SECONDS));
+                assertEquals(1, creations.get());
+            } finally {
+                release.countDown();
+            }
+        }
+    }
 
     @Test void aGroupIsSelectableByItsPlaceInTheTree() {
         WikidataDynamicObject louis = entity("Q1", "Person");

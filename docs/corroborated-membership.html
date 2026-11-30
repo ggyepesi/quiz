@@ -165,13 +165,14 @@ each owner, with links to unloaded entities set aside:</p>
 <li>A single group-side list is accepted (Ennead's infobox).</li>
 <li>A member-side claim corroborated by a group-side list is accepted (Ogdoad's <code>P361</code> claims and
 Nephthys's <code>P361</code> claim).</li>
-<li>An uncorroborated member-side claim is not added; it becomes a review item (Mut).</li>
+<li>An uncorroborated member-side claim is not added automatically; it becomes a review item (Mut).
+The reviewer can keep the group-side list alone, or explicitly add the unmatched claims.</li>
 <li>Group-side lists that disagree go to review. The decision is persisted (#587) and never asked
 again until one of the lists changes.</li>
 <li>With no group-side list at all, member-side claims stand as today.</li>
 </ol>
 <p>Without the opt-in, nothing changes: primary routes fill the field and evidence recipes propose.</p>
-<p><strong>Proposed amendment: evidence with a recorded shared origin counts once.</strong> Rules 1 and 3
+<p><strong>Evidence with a recorded shared origin counts once.</strong> Rules 1 and 3
 count agreement between pieces of evidence unless retained provenance records that they share
 an origin. A DBpedia extract and the Wikipedia list it came from are one list; a MANTO assertion
 and a Perseus passage of the same ancient account do not corroborate each other. Keep those
@@ -181,8 +182,7 @@ from counting as agreement under this policy, and agreement is not proof of inde
 Ogdoad and Nephthys keep their rule 3 outcomes without needing proof about the sources behind
 the Wikidata claims or the infobox row. Requiring proof of independence would be a stricter,
 separately chosen opt-in. Rule 2 is unchanged.
-See <a href="datasource-evidence-types.html">Datasource evidence types and uses</a>; to be settled before
-#589 is built.</p>
+See <a href="datasource-evidence-types.html">Datasource evidence types and uses</a>.</p>
 <h2 id="what-it-reuses">What it reuses</h2>
 <ul>
 <li><strong>Route coverage</strong> already records owner, field, route id, terminal entity and whether it was
@@ -191,10 +191,10 @@ route from statement properties.</li>
 <li><strong>Build-time infobox links</strong> (<code>WikipediaBuildLinks</code>) already read the group-side
 Wikipedia list during Build through the shared acquisition and stop on conflicts. The policy
 generalises their conflict step rather than adding a second one.</li>
-<li><strong>Curation corrections</strong> are the decision record. An automatic outcome writes the same kind of
-record a person writes, with its sources and its rule ("agreed", "single group-side list",
-"uncorroborated member-side claim"), so the instances view can say why Mut is absent and a
-later edit can override it.</li>
+<li><strong>Membership decisions are not field corrections.</strong> The generated snapshot retains the applied
+decision, typed member identities, and supporting source links, whether automatic or reviewed.
+An explicit review choice lives in the curation sidecar and is reusable only for the same
+evidence. Remap and serving consume the saved members; neither re-evaluates the evidence.</li>
 <li><strong>Persisted review decisions</strong> (#587) make rule 5 repeatable in unattended builds. Build already
 saves rendered-infobox link choices and skips in the curation sidecar. It reuses them only for
 the same owner, field, row and link, with the same row text, linked entries and typed candidates.
@@ -295,6 +295,23 @@ choice lets the next build pass without asking.</p>
 the policy never changes a field that did not opt in.</p>
 </li>
 </ul>
+<h2 id="first-implementation-slice">First implementation slice</h2>
+<p>The offline acceptance fixture opts the group member field into <code>corroboratedMembership</code>.
+Its Wikidata relation routes declare a <code>membershipClaimKind</code> of <code>GROUP_LIST</code> or <code>MEMBER_CLAIM</code>;
+a retained rendered infobox row declares <code>GROUP_LIST</code> with the legacy per-owner Build mode off.
+ModelBuilder exposes the infobox declaration as <strong>Membership claim</strong> on the row recipe.
+Editing the membership-policy opt-in and the Wikidata route claim kind is tracked in
+<a href="https://github.com/ggyepesi/quiz/issues/602">#602</a>.
+The Four Sons fixture supplies the already resolved Wikipedia lead list as a retained row. It
+does not assert that the live article has such an infobox row, and this slice does not extract
+lists from unstructured leads or switch on the policy in the shipped Egyptian Gods model.</p>
+<p>Build and the <strong>Membership review</strong> tab use the same evaluator and retained evidence. When Build
+has not yet prepared new inputs, it prepares them first and stops if a choice is needed. A
+changed list reopens review without replacing the last successfully saved output. The acceptance
+test checks the reopened choice, offline Remap, and the generic Java HTTP endpoint.
+Links without a compatible loaded member are counted and shown under their evidence, for both
+Wikidata and Wikipedia. They do not add a member or stop Build. This is distinct from a source
+that could not be read, or a link with several compatible loaded targets.</p>
 
     </main>
     <footer>Generated from <code>docs/corroborated-membership.md</code>; edit the Markdown, not this page.</footer>

@@ -48,7 +48,20 @@ public final class ViewableJson {
     private static final ObjectMapper MAPPER =
             new ObjectMapper().setSerializationInclusion(JsonInclude.Include.NON_NULL);
 
-    private ViewableJson() {}
+    private static final ViewableJson UNSCOPED = new ViewableJson(type -> null);
+    private final java.util.function.Function<String, FieldSchema> typeSchemas;
+
+    ViewableJson(java.util.function.Function<String, FieldSchema> typeSchemas) {
+        this.typeSchemas = typeSchemas;
+    }
+
+    ViewableView servedCard(Viewable q) {
+        return render(q, null, Disclosure.INITIAL);
+    }
+
+    private ViewableView render(Viewable q, ViewConfig config, Disclosure disclosure) {
+        return card(q, viewConfig(q, config), q, FieldPath.ROOT, renderExecutor(disclosure));
+    }
 
     /** The card of {@code q} under its type's saved config, else the default. */
     public static ViewableView of(Viewable q) {
@@ -57,13 +70,13 @@ public final class ViewableJson {
 
     /** The card of {@code q} under {@code config} instead of its saved one. */
     static ViewableView of(Viewable q, ViewConfig config) {
-        return card(q, literalFor(q, config), q, FieldPath.ROOT, executor());
+        return UNSCOPED.render(q, config, Disclosure.INITIAL);
     }
 
     /** Test/adapter entry point that applies the same disclosure state as another
      * renderer. Production cards use {@link Disclosure#INITIAL}. */
     static ViewableView of(Viewable q, ViewConfig config, Disclosure disclosure) {
-        return card(q, literalFor(q, config), q, FieldPath.ROOT, executor(disclosure));
+        return UNSCOPED.render(q, config, disclosure);
     }
 
     /** A collection member fetched by its chip: the projection the collection's config
@@ -76,14 +89,18 @@ public final class ViewableJson {
      * saved one. */
     static ViewableView member(Viewable q, Viewable root, ViewConfig rootConfig,
                                String path) {
+        return UNSCOPED.servedMember(q, root, rootConfig, path);
+    }
+
+    ViewableView servedMember(Viewable q, Viewable root, ViewConfig rootConfig, String path) {
         FieldPath at = path == null || path.isBlank() ? FieldPath.ROOT : FieldPath.parse(path);
-        ViewConfig config = literalFor(root, rootConfig);
+        ViewConfig config = viewConfig(root, rootConfig);
         for (String segment : at.segments()) {
             config = config == null ? null : config.getFieldConfig(segment);
             // An inherited field reads its ancestor's config (#368).
             if (config != null) config = config.effective();
         }
-        return card(q, config == null ? ViewConfig.leaf() : config, root, at, executor());
+        return card(q, config == null ? ViewConfig.leaf() : config, root, at, renderExecutor(Disclosure.INITIAL));
     }
 
     public static String json(Viewable q) {
@@ -102,6 +119,10 @@ public final class ViewableJson {
      *  null. A path like {@code namedAfter.area} walks the reference(s) then
      *  reads the leaf field — so quizzes can use nested fields. */
     public static ViewableView.Field fieldOf(Viewable owner, String path) {
+        return UNSCOPED.servedField(owner, path);
+    }
+
+    ViewableView.Field servedField(Viewable owner, String path) {
         int dot = path == null ? -1 : path.indexOf('.');
         if (dot < 0) {
             return fieldOfSingle(owner, path);
@@ -117,12 +138,12 @@ public final class ViewableJson {
             return null;
         }
         if (targets.size() == 1) {
-            return fieldOf(targets.get(0), rest);
+            return servedField(targets.get(0), rest);
         }
 
         List<ViewableView.Field> leaves = new ArrayList<>();
         for (Viewable t : targets) {
-            ViewableView.Field f = fieldOf(t, rest);
+            ViewableView.Field f = servedField(t, rest);
             if (f != null) {
                 leaves.add(f);
             }
@@ -359,7 +380,7 @@ public final class ViewableJson {
     }
 
     /** Render-model for a single named field of {@code owner}, or null. */
-    private static ViewableView.Field fieldOfSingle(Viewable owner, String fieldName) {
+    private ViewableView.Field fieldOfSingle(Viewable owner, String fieldName) {
         // Resolve metadata from the FieldSet and the value through the shared path
         // reader, then use the common builder. No dynamic/declared fork.
         objectview.field.FieldSet fs = objectview.field.FieldSet.of(owner);
@@ -376,10 +397,10 @@ public final class ViewableJson {
         }
         // The one field under the child config the card gives it, painted by the
         // same sink as the card.
-        ViewConfig child = literalFor(owner, null).getFieldConfig(fieldName);
+        ViewConfig child = viewConfig(owner, null).getFieldConfig(fieldName);
         ViewConfig one = ViewConfig.leaf();
         one.addField(fieldName, child == null ? ViewConfig.leaf() : child);
-        return card(owner, one, owner, FieldPath.ROOT, executor()).fields().stream()
+        return card(owner, one, owner, FieldPath.ROOT, renderExecutor(Disclosure.INITIAL)).fields().stream()
                 .filter(field -> fieldName.equals(field.name()))
                 .findFirst().orElse(null);
     }
@@ -430,41 +451,6 @@ public final class ViewableJson {
     private static final ViewConfig NO_CONFIG = new ViewConfig();
     private static final Map<String, ViewConfig> CONFIG_CACHE = new ConcurrentHashMap<>();
 
-    // Per-type STRUCTURAL fields — plumbing that isn't a user-facing attribute, e.g. a
-    // reified statement class's "source" back-reference. Populated by the serving source
-    // (which has the model) at register time. They reach the executor as the schema's
-    // structural flag, so shorthand never includes them (rule 11) and a tick still shows
-    // them, exactly as on the desktop.
-    private static final Map<String, Set<String>> STRUCTURAL_BY_TYPE =
-            new ConcurrentHashMap<>();
-
-    // The schemas of the served types, by name: each served snapshot registers its field
-    // graph. A nested field's target type is looked up here, never read off its value.
-    private static final List<java.util.function.Function<String, FieldSchema>> TYPE_SCHEMAS =
-            new java.util.concurrent.CopyOnWriteArrayList<>();
-
-    /** Registers a source of served type schemas (a snapshot's field graph). */
-    public static void registerTypeSchemas(
-            java.util.function.Function<String, FieldSchema> schemas) {
-        if (schemas != null) TYPE_SCHEMAS.add(schemas);
-    }
-
-    private static FieldSchema typeSchema(String typeName) {
-        if (typeName == null) return null;
-        for (java.util.function.Function<String, FieldSchema> schemas : TYPE_SCHEMAS) {
-            FieldSchema schema = schemas.apply(typeName);
-            if (schema != null) return schema;
-        }
-        return null;
-    }
-
-    /** Registers the fields to hide for a served type (see {@link #STRUCTURAL_BY_TYPE}). */
-    public static void registerStructural(String type, Set<String> fields) {
-        if (type != null && !type.isBlank() && fields != null && !fields.isEmpty()) {
-            STRUCTURAL_BY_TYPE.put(type, Set.copyOf(fields));
-        }
-    }
-
     private static ViewConfig savedConfig(String typeName) {
         if (typeName == null || typeName.isBlank()) return null;
         ViewConfig c = CONFIG_CACHE.computeIfAbsent(typeName, t -> {
@@ -477,7 +463,11 @@ public final class ViewableJson {
     /** The literal config {@code q}'s card renders under: {@code given}, else its type's
      * saved config, else the one default — rewritten here, where it enters the web. */
     static ViewConfig literalFor(Viewable q, ViewConfig given) {
-        TypeShape shape = TypeShape.of(q, schema(q), ViewableJson::typeSchema);
+        return UNSCOPED.viewConfig(q, given);
+    }
+
+    private ViewConfig viewConfig(Viewable q, ViewConfig given) {
+        TypeShape shape = TypeShape.of(q, schema(q), typeSchemas);
         ViewConfig config = given != null ? given : savedConfig(q.typeName());
         return config == null ? ViewDefaults.newView(shape)
                 : ViewConfigDesugar.preparedView(config, shape);
@@ -487,15 +477,13 @@ public final class ViewableJson {
      * a loaded object carries, with the registered structural fields and internal "__"
      * plumbing marked structural. Null for a declared class, whose reflected fields are
      * its schema. Never the keys an object happens to hold. */
-    private static FieldSchema schema(Viewable q) {
-        FieldSchema base = typeSchema(q.typeName());
+    private FieldSchema schema(Viewable q) {
+        FieldSchema base = typeSchemas.apply(q.typeName());
         if (base == null) base = FieldSet.carriedSchema(q);
         if (base == null) return null;
-        Set<String> structural = STRUCTURAL_BY_TYPE.getOrDefault(q.typeName(), Set.of());
         List<FieldRef> fields = new ArrayList<>();
         for (FieldRef field : base.fields()) {
-            boolean plumbing = structural.contains(field.name())
-                    || (field.name() != null && field.name().startsWith("__"));
+            boolean plumbing = field.name() != null && field.name().startsWith("__");
             fields.add(plumbing && !field.structural()
                     ? FieldRef.withStructural(field, true) : field);
         }
@@ -513,8 +501,12 @@ public final class ViewableJson {
     /** The fields of {@code instance}'s type, or of the type {@code path} leads to from
      * it: read from the schemas, never from the values any instance holds. */
     public static List<FieldRef> typeFields(Viewable instance, String path) {
+        return UNSCOPED.servedFields(instance, path);
+    }
+
+    List<FieldRef> servedFields(Viewable instance, String path) {
         if (instance == null) return List.of();
-        TypeShape shape = TypeShape.of(instance, schema(instance), ViewableJson::typeSchema);
+        TypeShape shape = TypeShape.of(instance, schema(instance), typeSchemas);
         if (path != null && !path.isBlank()) {
             for (String segment : FieldPath.parse(path).segments()) {
                 FieldRef field = shape == null ? null : shape.fields().stream()
@@ -537,13 +529,13 @@ public final class ViewableJson {
         return collection ? "list" : "text";
     }
 
-    private static RenderExecutor executor() {
-        return executor(Disclosure.INITIAL);
-    }
-
     /** The executor the web renders with; the disclosure is the client's to change. */
     static RenderExecutor executor(Disclosure disclosure) {
-        return new RenderExecutor(new PlanResolver(), ViewableJson::schema,
+        return UNSCOPED.renderExecutor(disclosure);
+    }
+
+    private RenderExecutor renderExecutor(Disclosure disclosure) {
+        return new RenderExecutor(new PlanResolver(), this::schema,
                 ViewableJson::navigable, disclosure,
                 wikidata.ui.WikidataLinks.valueLinker());
     }

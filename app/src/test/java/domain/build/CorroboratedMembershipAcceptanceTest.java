@@ -1,0 +1,354 @@
+package domain.build;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import dataset.DomainStorage;
+import domain.compile.transform.SelfReferenceLedger;
+import domain.config.BuildOperation;
+import domain.config.FieldCardinality;
+import domain.config.FieldSourceBindings;
+import domain.config.GeneratedProjectModel;
+import domain.config.GeneratedProjectModelStore;
+import domain.config.GroupClassSpec;
+import domain.curation.ManualCuration;
+import domain.datasource.api.SourceBinding;
+import domain.datasource.api.SourceBindingSlot;
+import domain.datasource.api.SourceBindingTarget;
+import domain.datasource.api.SourceRecipe;
+import domain.datasource.evidence.InfoboxParameters;
+import domain.datasource.evidence.WikipediaArticle;
+import domain.datasource.evidence.WikipediaFragment;
+import domain.datasource.graph.GraphDiscoveryState;
+import domain.datasource.graph.GraphTraversalDirection;
+import domain.datasource.graph.RelationRoute;
+import domain.datasource.schema.FieldType;
+import domain.datasource.wikidata.WikidataDatasourceProvider;
+import domain.datasource.wikidata.WikidataRelationRouteSpec;
+import domain.datasource.wikidata.WikidataRouteRelation;
+import domain.datasource.wikipedia.WikipediaDatasourceProvider;
+import domain.membership.CorroboratedMembership;
+import domain.provenance.WikidataRelationRouteMatch;
+import domain.provenance.WikidataSource;
+import domain.provenance.WikidataStatementSource;
+import domain.runtime.WikidataDynamicObject;
+import objectview.Viewable;
+import objectview.field.FieldSet;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import quiz.web.ViewableHttpServer;
+import quiz.web.ViewableStore;
+import quiz.web.sources.GeneratedSource;
+import work.QueryContext;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/** The Review/Build/Remap/HTTP acceptance slice uses fixed, already-resolved source membership. */
+class CorroboratedMembershipAcceptanceTest {
+    private static final String OWNER = "Q727053";
+    private static final List<String> FOUR = List.of("Q1128502", "Q1141220", "Q1164867", "Q1344074");
+    private static final List<String> NAMES = List.of("Imsety", "Hapy", "Duamutef", "Qebehsenuef");
+    private static final String ARTICLE = "https://en.wikipedia.org/wiki/Four_sons_of_Horus";
+    @TempDir Path root;
+
+    @Test void reviewBuildRemapAndTheWebKeepTheSameTypedMembershipAndProof() throws Exception {
+        var fixture = fixture(false, FOUR);
+        var preview = fixture.preview();
+        assertEquals(CorroboratedMembership.Rule.AGREED_LISTS, preview.decision().rule());
+        assertEquals(FOUR, ids(preview.decision()));
+        assertEquals(2, preview.evidence().size());
+        assertTrue(preview.evidence().stream().flatMap(value -> value.sources().stream())
+                .anyMatch(url -> url.endsWith("1387857680")));
+        assertEquals(ProjectBuild.State.CURRENT, fixture.build().outcome());
+        var saved = fixture.savedOwner();
+        assertEquals(preview.decision(), saved.membershipDecisions().get("members"));
+        assertEquals(FOUR, members(saved));
+
+        // Remap has no datasource context; it consumes the exact saved membership.
+        var reloaded = fixture.reload();
+        var loaded = ProjectLoad.load(reloaded, fixture.storage(), fixture.snapshot(), null).run();
+        try {
+            var remapped = new GenerationPipeline().remap(loaded, reloaded);
+            try {
+                var raw = remapped.dynamicObjects().stream().filter(value -> OWNER.equals(value.qid()))
+                        .findFirst().orElseThrow();
+                assertEquals(preview.decision(), raw.membershipDecisions().get("members"));
+                var owner = remapped.instances().stream().filter(value -> OWNER.equals(value.getIdentifier()))
+                        .findFirst().orElseThrow();
+                assertEquals(FOUR, members(owner));
+                assertEquals(Set.of("EgyptianDeity"), memberTypes(owner));
+            } finally {
+                remapped.runtime().close();
+            }
+        } finally {
+            loaded.runtime().close();
+        }
+        JsonNode web = fixture.webCard();
+        var memberField = web.path("fields").iterator();
+        JsonNode field = null;
+        while (memberField.hasNext()) {
+            JsonNode next = memberField.next();
+            if ("members".equals(next.path("name").asText())) field = next;
+        }
+        assertNotNull(field, web::toPrettyString);
+        var refs = new ArrayList<String>();
+        for (var ref : field.path("refs")) {
+            assertEquals("EgyptianDeity", ref.path("type").asText(), ref::toPrettyString);
+            refs.add(ref.path("name").asText());
+        }
+        assertEquals(NAMES, refs);
+        fixture.checkWebMembers();
+    }
+
+    @Test void recordedSharedOriginCountsOnceEvenWhenTheFourMembersDoNotChange() throws Exception {
+        var fixture = fixture(true, FOUR);
+        var preview = fixture.preview();
+        assertEquals(CorroboratedMembership.Rule.SINGLE_LIST, preview.decision().rule());
+        assertEquals(2, preview.evidence().size(), "both records remain inspectable");
+        assertEquals(1, preview.evidence().stream().map(CorroboratedMembership.Evidence::origin).distinct().count());
+        assertEquals(ProjectBuild.State.CURRENT, fixture.build().outcome());
+        assertEquals(FOUR, members(fixture.savedOwner()));
+        assertEquals(preview.decision(), fixture.savedOwner().membershipDecisions().get("members"));
+    }
+
+    @Test void wikipediaAndRouteLinksWithoutLoadedMembersAreReportedButDoNotBlockBuild() throws Exception {
+        var fixture = fixture(false, FOUR);
+        fixture.retainRow(FOUR, "Duat");
+        fixture.pool().getFirst().addWikidataRelationRouteMatch(new WikidataRelationRouteMatch(
+                "DeityGroup", "members", "listed-members", "Listed members",
+                new WikidataSource("Q9999", "Unloaded candidate"),
+                WikidataRelationRouteMatch.Status.MATCHED, List.of()));
+        fixture.checkpoint();
+        var assessment = fixture.preview();
+        assertEquals(FOUR, ids(assessment.decision()));
+        assertEquals(List.of("Unloaded candidate (Q9999)", "Duat"), assessment.evidence().stream()
+                .flatMap(evidence -> evidence.setAside().stream()).map(CorroboratedMembership.SetAside::label).toList());
+        var messages = new ArrayList<String>();
+        assertEquals(ProjectBuild.State.CURRENT,
+                ProjectBuild.run(fixture.reload(), fixture.storage(), offline(), messages::add).outcome());
+        assertEquals(assessment.decision(), fixture.savedOwner().membershipDecisions().get("members"));
+        assertTrue(messages.stream().anyMatch(message -> message.contains("set aside 1") && message.contains("Duat")));
+        assertTrue(messages.stream().anyMatch(message -> message.contains("set aside 1")
+                && message.contains("Unloaded candidate")));
+    }
+
+    @Test void aReviewedConflictSurvivesReopeningButChangedEvidenceStopsWithoutReplacingTheOutput() throws Exception {
+        var fixture = fixture(false, FOUR.subList(0, 3));
+        var preview = fixture.preview();
+        assertTrue(preview.awaitingDecision());
+        byte[] before = Files.readAllBytes(fixture.snapshot().toPath());
+        assertEquals(ProjectBuild.State.AWAITING_DECISION, fixture.build().outcome());
+        assertArrayEquals(before, Files.readAllBytes(fixture.snapshot().toPath()));
+
+        int choice = preview.choices().getFirst().members().size() == 4 ? 0 : 1;
+        MembershipBuild.saveChoice(ManualCuration.forSnapshot(fixture.snapshot()), preview, choice);
+        assertEquals(List.of(preview.choose(choice)),
+                ManualCuration.forSnapshot(fixture.snapshot()).membershipReviewChoices());
+        var reopened = fixture.preview();
+        assertEquals(preview.evidenceKey(), reopened.evidenceKey());
+        assertEquals(CorroboratedMembership.Rule.REVIEWED, reopened.decision().rule());
+        assertEquals(ProjectBuild.State.CURRENT, fixture.build().outcome());
+        assertEquals(reopened.decision(), fixture.savedOwner().membershipDecisions().get("members"));
+        assertEquals(FOUR, members(fixture.savedOwner()));
+
+        // Change the retained upstream evidence, not the last published snapshot.
+        fixture.retainRow(FOUR.subList(0, 2));
+        fixture.checkpoint();
+        byte[] published = Files.readAllBytes(fixture.snapshot().toPath());
+        assertEquals(ProjectBuild.State.AWAITING_DECISION, fixture.build().outcome());
+        assertArrayEquals(published, Files.readAllBytes(fixture.snapshot().toPath()));
+        assertEquals(FOUR, members(fixture.savedOwner()));
+    }
+
+    private Fixture fixture(boolean sharedOrigin, List<String> wiki) throws Exception {
+        var storage = DomainStorage.in(root.toFile());
+        var model = new GeneratedProjectModel();
+        model.name("Four Sons of Horus acceptance");
+        var group = model.getOrCreateClass("DeityGroup");
+        model.rootClass(group);
+        group.seedQids().add(OWNER);
+        var deity = model.getOrCreateClass("EgyptianDeity");
+        var field = group.addField("members", FieldType.ENTITY, FieldCardinality.COLLECTION);
+        field.entityClassName(deity.className());
+        field.corroboratedMembership(true);
+        group.groupSpec(new GroupClassSpec("members"));
+        var listed = new RelationRoute("listed-members", "Listed members", List.of(new RelationRoute.Step(
+                new WikidataRouteRelation(WikidataRouteRelation.Kind.PROPERTY, "P527").relation(), GraphTraversalDirection.OUTGOING)),
+                CorroboratedMembership.Kind.GROUP_LIST);
+        FieldSourceBindings.put(field, new SourceBinding(SourceBindingTarget.fieldValue(
+                group.className(), field.name(), SourceBindingSlot.PRIMARY_FIELD_VALUE),
+                new SourceRecipe(WikidataDatasourceProvider.ID, WikidataDatasourceProvider.RELATION_ROUTES,
+                        Map.of(WikidataDatasourceProvider.ROUTES_PARAMETER, new WikidataRelationRouteSpec(List.of(listed)).toJson()))));
+        FieldSourceBindings.put(field, new SourceBinding(SourceBindingTarget.fieldValue(
+                group.className(), field.name(), SourceBindingSlot.CANDIDATE_EVIDENCE),
+                new SourceRecipe(WikipediaDatasourceProvider.ID, WikipediaDatasourceProvider.INFOBOX_ROW_LINKS,
+                        Map.of("property", "Rendered.Members", WikipediaDatasourceProvider.MEMBERSHIP_CLAIM_KIND, "GROUP_LIST"))));
+        var generate = new BuildOperation(BuildOperation.Kind.GENERATE_PROJECT, "");
+        model.buildOperations(List.of(generate, new BuildOperation(BuildOperation.Kind.SAVE_PROJECT_RESULT, "")));
+        var owner = entity(OWNER, "Four sons of Horus", "DeityGroup");
+        var pool = new ArrayList<>(List.of(owner));
+        for (int i = 0; i < FOUR.size(); i++) {
+            var member = entity(FOUR.get(i), NAMES.get(i), "EgyptianDeity");
+            pool.add(member);
+            String statementId = OWNER + "$" + (i + 1);
+            var references = sharedOrigin
+                    ? List.of(new WikidataStatementSource.Reference("r", Map.of("P854", List.of(ARTICLE)))) : List.<WikidataStatementSource.Reference>of();
+            owner.addWikidataStatementSource(new WikidataStatementSource(statementId, OWNER, "P527",
+                    member.qid(), member.getDisplayName(), "normal", Map.of(), references));
+            owner.addWikidataRelationRouteMatch(new WikidataRelationRouteMatch(group.className(), field.name(),
+                    listed.id(), listed.label(), new WikidataSource(member.qid(), member.getDisplayName()),
+                    WikidataRelationRouteMatch.Status.MATCHED, List.of(statementId)));
+        }
+        pool.add(entity("Q49012", "Not a member of this group", "EgyptianDeity"));
+        owner.put("members", List.of(pool.get(1)));
+        var fixture = new Fixture(model, storage, generate, pool);
+        fixture.retainRow(wiki);
+        ProjectSave.plan(new ProjectSave.Input(model, new ProjectSave.Run(pool, List.of(), null, model.copy()),
+                null, List.of()), storage).write();
+        fixture.checkpoint();
+        return fixture;
+    }
+
+    private record Fixture(GeneratedProjectModel model, DomainStorage storage, BuildOperation generate,
+                           List<WikidataDynamicObject> pool) {
+        java.io.File snapshot() { return storage.snapshotFile(model.name()); }
+        java.io.File modelFile() { return storage.modelFileOf(model.name()); }
+
+        GeneratedProjectModel reload() throws Exception {
+            return new GeneratedProjectModelStore().load(modelFile());
+        }
+
+        void retainRow(List<String> ids, String... additionalLinks) {
+            var links = new ArrayList<WikipediaArticle.ArticleLink>();
+            var text = new StringBuilder();
+            var names = new ArrayList<>(ids.stream().map(id -> NAMES.get(FOUR.indexOf(id))).toList());
+            names.addAll(List.of(additionalLinks));
+            for (String name : names) {
+                if (!text.isEmpty()) text.append(", ");
+                int start = text.length();
+                text.append(name);
+                links.add(new WikipediaArticle.ArticleLink(name, name, start, text.length()));
+            }
+            // The offline fixture supplies the resolved names from the pinned lead,
+            // projected as a retained membership row, not a claim that the live infobox has this key.
+            pool.getFirst().infoboxEvidence(InfoboxParameters.fromEnglishWikipediaStructured("", Map.of(),
+                    Map.of("Members", new WikipediaFragment(text.toString(), links, List.of())),
+                    "Four sons of Horus", "1387857680"), true, true);
+        }
+
+        void checkpoint() throws Exception {
+            GenerationStepOutputStore.of(storage, model.name(), generate.declarationId()).save(model,
+                    pool, List.of(), SelfReferenceLedger.EMPTY, GraphDiscoveryState.EMPTY, Map.of());
+        }
+
+        CorroboratedMembership.Assessment preview() throws Exception {
+            var current = reload();
+            return ProjectBuild.inspectMembership(current, storage, ManualCuration.forSnapshot(snapshot()),
+                    offline()).getFirst().assessment();
+        }
+
+        ProjectBuild.Report build() throws Exception {
+            return ProjectBuild.run(reload(), storage, offline(), null);
+        }
+
+        WikidataDynamicObject savedOwner() throws Exception {
+            return ProjectLoad.read(snapshot()).memberRoots().stream()
+                    .filter(value -> OWNER.equals(value.qid())).findFirst().orElseThrow();
+        }
+
+        JsonNode webCard() throws Exception {
+            return web(server -> get(server, "/api/viewable/DeityGroup/" + OWNER));
+        }
+
+        void checkWebMembers() throws Exception {
+            web(server -> {
+                var group = groupWithId(get(server, "/api/groups?type=EgyptianDeity"), OWNER);
+                assertNotNull(group);
+                assertEquals(4, group.path("count").asInt());
+                String key = java.net.URLEncoder.encode(group.path("fullName").asText(),
+                        java.nio.charset.StandardCharsets.UTF_8);
+                List<String> ids = new ArrayList<>();
+                for (var ref : get(server, "/api/viewables?type=EgyptianDeity&group=" + key)) {
+                    assertEquals("EgyptianDeity", ref.path("type").asText(), ref::toPrettyString);
+                    ids.add(ref.path("id").asText());
+                }
+                assertEquals(FOUR, ids);
+                return null;
+            });
+        }
+
+        private static JsonNode groupWithId(JsonNode group, String id) {
+            if (id.equals(group.path("ref").path("id").asText())) return group;
+            for (var child : group.path("children")) {
+                var match = groupWithId(child, id);
+                if (match != null) return match;
+            }
+            return null;
+        }
+
+        private static JsonNode get(ViewableHttpServer server, String path) throws Exception {
+            var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + server.port() + path)).build();
+            var response = HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
+            assertEquals(200, response.statusCode(), response.body());
+            return new ObjectMapper().readTree(response.body());
+        }
+
+        @FunctionalInterface
+        private interface Request { JsonNode run(ViewableHttpServer server) throws Exception; }
+
+        private JsonNode web(Request request) throws Exception {
+            var store = new ViewableStore();
+            for (String type : List.of("DeityGroup", "EgyptianDeity")) {
+                store.register(new GeneratedSource(type, snapshot(), modelFile()));
+            }
+            var server = new ViewableHttpServer(store);
+            server.start(0);
+            try {
+                return request.run(server);
+            } finally {
+                server.stop();
+            }
+        }
+    }
+
+    private static QueryContext offline() {
+        return new QueryContext().with(wikipedia.WikipediaArticleClient.Fetcher.class, uri -> {
+            throw new AssertionError("No Wikipedia request is allowed: " + uri);
+        });
+    }
+
+    private static WikidataDynamicObject entity(String qid, String name, String type) {
+        var value = new WikidataDynamicObject(qid, name);
+        value.type(type);
+        value.enwikiTitle(name);
+        return value;
+    }
+
+    private static List<String> ids(CorroboratedMembership.Decision decision) {
+        return decision.members().stream().map(CorroboratedMembership.Identity::id).toList();
+    }
+
+    private static List<String> members(Viewable group) {
+        return memberViewables(group).stream().map(Viewable::getIdentifier).toList();
+    }
+
+    private static Set<String> memberTypes(Viewable group) {
+        return memberViewables(group).stream().map(Viewable::identityTypeName).collect(java.util.stream.Collectors.toSet());
+    }
+
+    private static List<Viewable> memberViewables(Viewable group) {
+        var field = FieldSet.of(group).read("members");
+        return field instanceof java.util.Collection<?> items
+                ? items.stream().map(Viewable.class::cast).toList() : List.of();
+    }
+}

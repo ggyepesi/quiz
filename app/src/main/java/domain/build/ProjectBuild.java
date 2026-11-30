@@ -109,6 +109,39 @@ public final class ProjectBuild {
         return plan(model, storage, saved);
     }
 
+    /** Inspect precisely the retained input a pending membership step can reuse. */
+    public static List<MembershipBuild.Inspection> inspectMembership(GeneratedProjectModel model,
+            DomainStorage storage, domain.curation.ManualCuration curation, QueryContext context)
+            throws Exception {
+        Saved saved = Saved.read(model, storage, ignored -> { });
+        var planned = plan(model, storage, saved);
+        var placements = wikipediaLinkSteps(model, planned);
+        var objects = saved.objects();
+        if (!placements.isEmpty()) {
+            Step checkpoint = null;
+            boolean needsWork = false;
+            for (Step step : planned) {
+                if (step.equals(placements.getFirst())) break;
+                var op = step.operation();
+                if (op.kind() == BuildOperation.Kind.GENERATE_PROJECT) {
+                    checkpoint = step;
+                    needsWork = step.runs();
+                } else if (step.runs() && mutatesRun(op)) {
+                    needsWork = true;
+                }
+            }
+            if (needsWork) throw new java.io.IOException(
+                    "Build must prepare the input first. It will stop for review if the new evidence conflicts.");
+            if (checkpoint != null) {
+                var artifact = GenerationStepOutputStore.of(storage, model.name(),
+                        checkpoint.operation().declarationId());
+                objects = ProjectLoad.project(model, storage, artifact.snapshotFile()).objects();
+            }
+        }
+        curation.projectClasses(domain.config.ConstructInventory.of(model), storage.savedInventory(model.name()));
+        return MembershipBuild.inspect(model, objects, curation, context);
+    }
+
     /** The saved state a build starts from: the snapshot read onto the current model, and
      *  the graph results restored beside it. */
     private record Saved(ProjectLoad.Projection projection, GraphResults results) {
@@ -492,10 +525,10 @@ public final class ProjectBuild {
                     because.add("the population's class has no transformation producer");
                     break;
                 }
-                if (!WikipediaBuildLinks.configured(model).isEmpty()
+                if (hasMembershipWork(model)
                         && !wikipediaLinksAreCurrent(model, storage)) {
                     state = State.STALE;
-                    because.add("configured Wikipedia links must be applied before publication");
+                    because.add("configured membership links must be applied before publication");
                     break;
                 }
                 File output = storage.publishedPopulationFile(
@@ -591,10 +624,10 @@ public final class ProjectBuild {
                 }
             }
             case SAVE_PROJECT_RESULT -> {
-                if (!WikipediaBuildLinks.configured(model).isEmpty()
+                if (hasMembershipWork(model)
                         && !wikipediaLinksAreCurrent(model, storage)) {
                     state = State.STALE;
-                    because.add("configured Wikipedia links have not been applied "
+                    because.add("configured membership links have not been applied "
                             + "to the saved instances for this configuration and curation");
                 } else {
                     state = State.CURRENT;
@@ -672,7 +705,8 @@ public final class ProjectBuild {
         List<String> files = new ArrayList<>();
         Map<String, ProjectSave.Publication> publications = new LinkedHashMap<>();
         var wikipediaLinks = WikipediaBuildLinks.configured(model);
-        var linkSteps = wikipediaLinks.isEmpty() ? List.<Step>of() : wikipediaLinkSteps(model, plan);
+        boolean membership = MembershipBuild.configured(model);
+        var linkSteps = wikipediaLinks.isEmpty() && !membership ? List.<Step>of() : wikipediaLinkSteps(model, plan);
         GenerationRun run = null;
         // The last reused Generate: a later step that runs starts from its output.
         GenerationStepOutputStore reusedGeneration = null;
@@ -712,22 +746,33 @@ public final class ProjectBuild {
                 var curation = domain.curation.ManualCuration.forSnapshot(snapshot, guard);
                 curation.projectClasses(domain.config.ConstructInventory.of(model),
                         storage.savedInventory(model.name()));
-                WikipediaBuildLinks.Result linked;
-                try {
-                    linked = WikipediaBuildLinks.apply(model, wikipediaLinks,
+                if (!wikipediaLinks.isEmpty()) {
+                    WikipediaBuildLinks.Result linked;
+                    try {
+                        linked = WikipediaBuildLinks.apply(model, wikipediaLinks,
                             run.dynamicObjects(), saved.objects(), curation, context, say,
                             file -> { if (!files.contains(file)) files.add(file); });
-                } catch (java.io.IOException | batch.BatchExecutor.BatchFailedException failure) {
-                    context.cancellation().throwIfCancelled();
-                    linked = new WikipediaBuildLinks.Result(State.INCOMPLETE,
-                            "Wikipedia member links could not be completed: " + failure.getMessage());
+                    } catch (java.io.IOException | batch.BatchExecutor.BatchFailedException failure) {
+                        context.cancellation().throwIfCancelled();
+                        linked = new WikipediaBuildLinks.Result(State.INCOMPLETE,
+                                "Wikipedia member links could not be completed: " + failure.getMessage());
+                    }
+                    say.accept(linked.summary());
+                    if (linked.state() != State.CURRENT) {
+                        outcome = linked.state();
+                        record(done, new Done(step, Action.STOPPED, linked.summary()), outcome, observer, model.name());
+                        continue;
+                    }
                 }
-                say.accept(linked.summary());
-                if (linked.state() != State.CURRENT) {
-                    outcome = linked.state();
-                    record(done, new Done(step, Action.STOPPED, linked.summary()),
-                            outcome, observer, model.name());
-                    continue;
+                if (membership) {
+                    var decided = MembershipBuild.apply(model, run.dynamicObjects(), curation, context, say,
+                            file -> { if (!files.contains(file)) files.add(file); });
+                    say.accept(decided.message());
+                    if (decided.state() != State.CURRENT) {
+                        outcome = decided.state();
+                        record(done, new Done(step, Action.STOPPED, decided.message()), outcome, observer, model.name());
+                        continue;
+                    }
                 }
             }
             switch (operation.kind()) {
@@ -1012,7 +1057,7 @@ public final class ProjectBuild {
         manifest.put("project", model.name());
         manifest.put("builtAt", java.time.LocalDateTime.now().withNano(0).toString());
         manifest.put("outcome", outcome.name());
-        if (outcome == State.CURRENT && !WikipediaBuildLinks.configured(model).isEmpty()) {
+        if (outcome == State.CURRENT && hasMembershipWork(model)) {
             manifest.put("wikipediaLinkInputs", wikipediaLinkInputs(model, storage));
         }
         List<Map<String, Object>> steps = new ArrayList<>();
@@ -1045,15 +1090,32 @@ public final class ProjectBuild {
         }
     }
 
+    private static boolean hasMembershipWork(GeneratedProjectModel model) {
+        return MembershipBuild.configured(model) || !WikipediaBuildLinks.configured(model).isEmpty();
+    }
+
     private static String wikipediaLinkInputs(GeneratedProjectModel model, DomainStorage storage)
             throws java.io.IOException {
         var file = domain.curation.ManualCuration.fileForSnapshot(storage.snapshotFile(model.name()));
         var snapshot = storage.snapshotFile(model.name()).toPath();
         var attributes = java.nio.file.Files.readAttributes(snapshot,
                 java.nio.file.attribute.BasicFileAttributes.class);
+        var retained = new StringBuilder();
+        if (MembershipBuild.configured(model)) {
+            for (var operation : model.buildOperations()) {
+                if (operation.kind() != BuildOperation.Kind.GENERATE_PROJECT) continue;
+                var checkpoint = GenerationStepOutputStore.of(storage, model.name(),
+                        operation.declarationId()).snapshotFile();
+                if (!checkpoint.isFile()) continue;
+                var input = java.nio.file.Files.readAttributes(checkpoint.toPath(),
+                        java.nio.file.attribute.BasicFileAttributes.class);
+                retained.append(':').append(operation.declarationId()).append(':')
+                        .append(input.size()).append(':').append(input.lastModifiedTime());
+            }
+        }
         return DomainSave.signature(model) + ":" + attributes.size() + ":"
                 + attributes.lastModifiedTime() + ":" + (file.isFile()
                 ? domain.datasource.evidence.ContentDigest.sha256(
-                        java.nio.file.Files.readString(file.toPath())).encoded() : "");
+                        java.nio.file.Files.readString(file.toPath())).encoded() : "") + retained;
     }
 }

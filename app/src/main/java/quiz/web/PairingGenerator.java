@@ -37,6 +37,7 @@ public final class PairingGenerator {
         answerFields = QuizGenerator.withoutCoveredParents(answerFields);
 
         Collection<Viewable> all = store.members(address, group);
+        var renderer = store.renderer(address);
         if (all == null || promptFields.isEmpty() || answerFields.isEmpty()) {
             return new Pairing(type, join(promptFields), join(answerFields), List.of());
         }
@@ -45,7 +46,7 @@ public final class PairingGenerator {
         for (Viewable q : all) {
             List<ViewableView.Field> prompts = new ArrayList<>();
             for (String pf : promptFields) {
-                ViewableView.Field fv = ViewableJson.fieldOf(q, pf);
+                ViewableView.Field fv = renderer.servedField(q, pf);
                 if (fv != null) {
                     prompts.add(QuizGenerator.blurredIfNeeded(type, q, pf, fv));
                 }

@@ -226,6 +226,34 @@ class FieldSourcePanelRowsTest {
         assertTrue(reopened.infoboxBuildMode().isSelected(), "the recipe restores its opt-in");
     }
 
+    @Test void anInfoboxGroupSideListIsAnOperationSettingAndSurvivesEditing() {
+        var provider = new domain.datasource.wikipedia.WikipediaDatasourceProvider();
+        var operation = provider.operations().stream().filter(op -> op.id().equals(
+                domain.datasource.wikipedia.WikipediaDatasourceProvider.INFOBOX_ROW_LINKS)).findFirst().orElseThrow();
+        assertTrue(operation.parameters().stream().anyMatch(parameter ->
+                parameter.key().equals(domain.datasource.wikipedia.WikipediaDatasourceProvider.MEMBERSHIP_CLAIM_KIND)
+                        && parameter.options().equals(List.of("GROUP_LIST"))));
+
+        var members = field("members", FieldType.ENTITY, FieldProductionKind.AUTO, "Deity");
+        members.cardinality(FieldCardinality.COLLECTION);
+        var project = projectContaining(members, true);
+        var panel = new FieldSourcePanel();
+        panel.setProjectModel(project);
+        panel.edit(members);
+        panel.addCandidateEvidenceRecipe("Loaded target instances linked from a rendered infobox row");
+        panel.infoboxEvidenceKeyField().setText("Rendered.Members");
+        assertFalse(panel.infoboxGroupList().isSelected());
+        panel.infoboxGroupList().doClick();
+        button(panel, "Apply field source").doClick();
+
+        var reopened = new FieldSourcePanel();
+        reopened.setProjectModel(project);
+        reopened.edit(members);
+        assertTrue(reopened.infoboxGroupList().isSelected());
+        assertEquals(List.of("Infobox row links — Rendered.Members — group-side membership list"),
+                reopened.candidateEvidenceRecipeDescriptions());
+    }
+
     @Test void oneTextValueCanPersistBoundedWikipediaArticlePassages() {
         GeneratedFieldModel narrative = field("narrativeText", FieldType.TEXT,
                 FieldProductionKind.AUTO, "");

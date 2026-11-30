@@ -8,6 +8,7 @@ import domain.datasource.api.SourceBinding;
 import domain.datasource.api.SourceBindingTarget;
 import domain.datasource.api.SourceBindingSlot;
 import domain.persistence.ProjectSaveGuard;
+import domain.membership.CorroboratedMembership;
 
 import java.io.File;
 import java.io.IOException;
@@ -186,6 +187,7 @@ public final class ManualCuration implements CorrectionSource {
             // carry them forward, not replace them with its earlier working copy.
             Doc doc = new Doc();
             doc.infoboxLinkDecisions = readDoc().infoboxLinkDecisions;
+            doc.membershipReviewChoices = readDoc().membershipReviewChoices;
             doc.classDeclarations = classDeclarations;
             for (Correction c : entries) doc.corrections.add(new Entry(c));
             for (FieldDeclaration field : fieldDeclarations) {
@@ -236,6 +238,20 @@ public final class ManualCuration implements CorrectionSource {
 
     private Doc readDoc() throws IOException {
         return file.isFile() ? MAPPER.readValue(file, Doc.class) : new Doc();
+    }
+
+    public List<CorroboratedMembership.ReviewChoice> membershipReviewChoices() throws IOException {
+        return List.copyOf(readDoc().membershipReviewChoices);
+    }
+
+    public void saveMembershipReviewChoice(CorroboratedMembership.ReviewChoice decision) throws IOException {
+        write(() -> {
+            Doc doc = readDoc();
+            doc.membershipReviewChoices.removeIf(previous -> previous.site().equals(decision.site()));
+            doc.membershipReviewChoices.add(decision);
+            writeDoc(doc);
+            return null;
+        });
     }
 
     private <T> T write(ProjectSaveGuard.Write<T> action) throws IOException {
@@ -474,6 +490,8 @@ public final class ManualCuration implements CorrectionSource {
         public List<InstanceEntry> instances = new ArrayList<>();
         @JsonInclude(JsonInclude.Include.NON_EMPTY)
         public List<InfoboxLinkDecision> infoboxLinkDecisions = new ArrayList<>();
+        @JsonInclude(JsonInclude.Include.NON_EMPTY)
+        public List<CorroboratedMembership.ReviewChoice> membershipReviewChoices = new ArrayList<>();
     }
 
     static final class Entry {

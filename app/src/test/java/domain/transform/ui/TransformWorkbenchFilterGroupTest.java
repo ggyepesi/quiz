@@ -174,21 +174,26 @@ class TransformWorkbenchFilterGroupTest {
         assertFalse(TransformWorkbenchPanel.withoutWikidataLabel(new State("France")));
     }
 
-    @Test void newlyAddedFilterGroupBecomesTheActiveVisibleGroup() {
-        TransformWorkbenchPanel panel = new TransformWorkbenchPanel(
-                new ReflectionDomain(List.of(new State("France"), new State("Germany"))));
-        FilterCondition condition = new FilterCondition(
-                new DomainField("State", "name", false, false),
-                FilterOperator.EQUALS, "France", null);
+    @Test void newlyAddedFilterGroupBecomesTheActiveVisibleGroup() throws Exception {
+        javax.swing.SwingUtilities.invokeAndWait(() -> {
+            TransformWorkbenchPanel panel = new TransformWorkbenchPanel(
+                    new ReflectionDomain(List.of(new State("France"), new State("Germany"))));
+            try {
+                FilterCondition condition = new FilterCondition(
+                        new DomainField("State", "name", false, false),
+                        FilterOperator.EQUALS, "France", null);
 
-        OperationGroup created = panel.addFilterGroup("Only France", condition);
+                OperationGroup created = panel.addFilterGroup("Only France", condition);
 
-        assertEquals("Only France", created.name());
-        assertEquals("Only France", created.getDisplayName(),
-                "the tree shows the short name; the condition is available on request");
-        assertSame(created, panel.activeGroupForTest(),
-                "the result of Add filter group must be selected and shown");
-        panel.close();
+                assertEquals("Only France", created.name());
+                assertEquals("Only France", created.getDisplayName(),
+                        "the tree shows the short name; the condition is available on request");
+                assertSame(created, panel.activeGroupForTest(),
+                        "the result of Add filter group must be selected and shown");
+            } finally {
+                panel.close();
+            }
+        });
     }
 
     private static domain.transform.DynamicViewable value(String id, String label) {

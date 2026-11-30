@@ -40,6 +40,7 @@ public class GeneratedSource implements ViewableSource {
     // {"forWork.genre","genre"} — retained for field coverage, never auto-grouped.
     private final List<String[]> nestedVocabularyPaths;
     private final domain.config.GeneratedProjectModel model;   // for field expectations
+    private domain.runtime.SnapshotFieldGraph fieldGraph;
     private List<WikidataDynamicObject> groupRoots;
     private List<WikidataDynamicObjectJsonStore.LoadedGroupRoot> groupRootBindings = List.of();
     private List<WikidataDynamicObject> allObjects = List.of();
@@ -62,8 +63,6 @@ public class GeneratedSource implements ViewableSource {
         this.structural = structuralFor(type, model);
         this.nestedVocabularyPaths = nestedVocabularyPaths(type, model);
         this.model = model;
-        // The card/field renderer (ViewableJson) hides the same structural fields.
-        quiz.web.ViewableJson.registerStructural(type, this.structural);
     }
 
     // Nested vocabulary paths for a type: for each entity field F -> a modeled class C,
@@ -176,13 +175,7 @@ public class GeneratedSource implements ViewableSource {
                     store.loadAllWithFieldGraph(file);
             List<WikidataDynamicObject> all = loaded.objects();
             allObjects = all;
-            // The served types' schemas, so the web reads nested types off the field
-            // graph rather than off the objects.
-            if (loaded.fieldGraph() != null) {
-                domain.runtime.SnapshotFieldGraph graph = loaded.fieldGraph();
-                quiz.web.ViewableJson.registerTypeSchemas(
-                        name -> graph.fieldSchema(name, java.util.Set.of()));
-            }
+            fieldGraph = loaded.fieldGraph();
             groupRoots = loaded.groupRoots();
             groupRootBindings = loaded.groupRootBindings();
             // Bare references (unstamped, no substance — e.g. type values) read
@@ -265,6 +258,12 @@ public class GeneratedSource implements ViewableSource {
         if (conflicts != null && !conflicts.isEmpty()) {
             throw new IllegalStateException(String.join(System.lineSeparator(), conflicts));
         }
+    }
+
+    @Override
+    public synchronized objectview.field.FieldSchema fieldSchema(String logicalType) {
+        return fieldGraph == null ? null : fieldGraph.fieldSchema(
+                logicalType, type.equals(logicalType) ? structural : structuralFor(logicalType, model));
     }
 
     @Override

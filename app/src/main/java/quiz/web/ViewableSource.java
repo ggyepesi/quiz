@@ -18,6 +18,11 @@ public interface ViewableSource {
     /** Loads (or fetches) the instances. May be slow; the store caches it. */
     Collection<? extends Viewable> load() throws Exception;
 
+    /** A loaded dataset's declared schema, including nested types not served on their own. */
+    default objectview.field.FieldSchema fieldSchema(String logicalType) {
+        return null;
+    }
+
     /**
      * Optional group hierarchy (root). Lets quizzes be scoped to a subgroup
      * (e.g. NBA teams, European states). Null when the source has no groups.

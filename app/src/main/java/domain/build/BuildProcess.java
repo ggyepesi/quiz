@@ -27,6 +27,7 @@ public final class BuildProcess implements Process<ProjectBuild.Report> {
     private final Completion completion;
     private final ProjectSaveGuard saveGuard;
     private final WikipediaBuildLinks.Review wikipediaReview;
+    private final MembershipBuild.Review membershipReview;
     private final ProcessWorkflowPipeline pipeline;
 
     /**
@@ -67,11 +68,18 @@ public final class BuildProcess implements Process<ProjectBuild.Report> {
     public BuildProcess(GeneratedProjectModel model, DomainStorage storage,
                         ProjectSaveGuard saveGuard, Completion completion,
                         WikipediaBuildLinks.Review wikipediaReview) {
+        this(model, storage, saveGuard, completion, wikipediaReview, null);
+    }
+
+    public BuildProcess(GeneratedProjectModel model, DomainStorage storage,
+                        ProjectSaveGuard saveGuard, Completion completion,
+                        WikipediaBuildLinks.Review wikipediaReview, MembershipBuild.Review membershipReview) {
         this.model = Objects.requireNonNull(model, "model");
         this.storage = Objects.requireNonNull(storage, "storage");
         this.completion = completion;
         this.saveGuard = saveGuard;
         this.wikipediaReview = wikipediaReview;
+        this.membershipReview = membershipReview;
         this.pipeline = configuredPipeline(model, completion);
     }
 
@@ -89,9 +97,10 @@ public final class BuildProcess implements Process<ProjectBuild.Report> {
     @Override public ProcessOutcome<ProjectBuild.Report> execute(ProcessContext context)
             throws Exception {
         pipeline.reset();
-        ProjectBuild.Report report = ProjectBuild.run(
-                model, storage, wikipediaReview == null ? context.queries()
-                        : context.queries().with(WikipediaBuildLinks.Review.class, wikipediaReview),
+        var queries = context.queries();
+        if (wikipediaReview != null) queries = queries.with(WikipediaBuildLinks.Review.class, wikipediaReview);
+        if (membershipReview != null) queries = queries.with(MembershipBuild.Review.class, membershipReview);
+        ProjectBuild.Report report = ProjectBuild.run(model, storage, queries,
                 context::message,
                 new PipelineObserver(model.name(), pipeline), saveGuard);
         String summary = "Build " + report.outcome() + "; manifest "

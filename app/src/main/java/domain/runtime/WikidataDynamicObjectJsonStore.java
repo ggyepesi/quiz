@@ -482,6 +482,7 @@ public class WikidataDynamicObjectJsonStore {
             }
         }
         e.wikidataRelationRouteMatches.addAll(routeMatches.values());
+        for (WikidataDynamicObject instance : instances) e.membershipDecisions.putAll(instance.membershipDecisions());
         java.util.LinkedHashSet<domain.datasource.evidence.CategoryMembership> categories =
                 new java.util.LinkedHashSet<>();
         for (WikidataDynamicObject o : instances) categories.addAll(o.categoryMemberships());
@@ -930,6 +931,7 @@ public class WikidataDynamicObjectJsonStore {
         object.enwikiTitle(e.enwikiTitle);
         object.wikidataStatementSources(e.wikidataStatements);
         object.wikidataRelationRouteMatches(e.wikidataRelationRouteMatches);
+        object.membershipDecisions(e.membershipDecisions);
         if (e.categoryMembershipsAnswered || !e.wikipediaCategories.isEmpty()) {
             object.categoryMemberships(categoryMemberships(e));
         }
@@ -1102,6 +1104,7 @@ public class WikidataDynamicObjectJsonStore {
         e.enwikiTitle = w.enwikiTitle();
         e.wikidataStatements.addAll(w.wikidataStatementSources());
         e.wikidataRelationRouteMatches.addAll(w.wikidataRelationRouteMatches());
+        e.membershipDecisions.putAll(w.membershipDecisions());
         if (!w.categoryMemberships().isEmpty()) {
             e.wikipediaCategoryDocument = w.categoryMemberships().getFirst().document();
             w.categoryMemberships().stream()
@@ -1144,6 +1147,7 @@ public class WikidataDynamicObjectJsonStore {
         o.enwikiTitle(e.enwikiTitle);
         o.wikidataStatementSources(e.wikidataStatements);
         o.wikidataRelationRouteMatches(e.wikidataRelationRouteMatches);
+        o.membershipDecisions(e.membershipDecisions);
         if (e.categoryMembershipsAnswered || !e.wikipediaCategories.isEmpty()) {
             o.categoryMemberships(categoryMemberships(e));
         }
@@ -1220,6 +1224,8 @@ public class WikidataDynamicObjectJsonStore {
         /** Configured relation-route matches retained for per-route coverage. */
         public List<domain.provenance.WikidataRelationRouteMatch> wikidataRelationRouteMatches =
                 new ArrayList<>();
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+        public Map<String, domain.membership.CorroboratedMembership.Decision> membershipDecisions = new LinkedHashMap<>();
         public domain.datasource.evidence.SourceDocument wikipediaCategoryDocument;
         public List<String> wikipediaCategories = new ArrayList<>();
         @com.fasterxml.jackson.annotation.JsonInclude(

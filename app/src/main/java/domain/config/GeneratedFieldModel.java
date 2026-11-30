@@ -23,6 +23,12 @@ public class GeneratedFieldModel {
     @com.fasterxml.jackson.annotation.JsonInclude(
             com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
     private GraphExpansionPolicy graphExpansionPolicy;
+    @com.fasterxml.jackson.annotation.JsonInclude(
+            com.fasterxml.jackson.annotation.JsonInclude.Include.NON_DEFAULT)
+    private boolean corroboratedMembership;
+
+    public boolean corroboratedMembership() { return corroboratedMembership; }
+    public void corroboratedMembership(boolean value) { corroboratedMembership = value; }
 
     // When true the field's property is a membership constraint: its triple is
     // emitted non-OPTIONAL, so only entities that actually have the property
@@ -265,6 +271,7 @@ public class GeneratedFieldModel {
         c.unclassedEntity = unclassedEntity;
         c.renderMode = renderMode;
         c.graphExpansionPolicy = graphExpansionPolicy;
+        c.corroboratedMembership = corroboratedMembership;
         c.required = required;
         c.expectation = expectation;
         c.filterOperator = filterOperator;

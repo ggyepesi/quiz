@@ -10,7 +10,9 @@ import java.util.List;
  * represented by more explicit steps. Providers prepare their persisted recipe into
  * this type once, and the common executor consumes only this typed form.</p>
  */
-public record RelationRoute(String id, String label, List<Step> steps) {
+public record RelationRoute(String id, String label, List<Step> steps,
+                            domain.membership.CorroboratedMembership.Kind membershipClaimKind) {
+    public RelationRoute(String id, String label, List<Step> steps) { this(id, label, steps, null); }
     public RelationRoute {
         id = required(id, "Route id is required");
         label = label == null || label.isBlank() ? id : label.trim();

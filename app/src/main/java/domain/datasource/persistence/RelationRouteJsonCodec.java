@@ -37,14 +37,15 @@ public final class RelationRouteJsonCodec {
         }
     }
 
-    private record RouteJson(String id, String label, List<StepJson> steps) {
+    private record RouteJson(String id, String label, List<StepJson> steps,
+                             domain.membership.CorroboratedMembership.Kind membershipClaimKind) {
         RelationRoute toRoute(String defaultProviderId) {
             return new RelationRoute(id, label, steps == null ? List.of()
-                    : steps.stream().map(step -> step.toStep(defaultProviderId)).toList());
+                    : steps.stream().map(step -> step.toStep(defaultProviderId)).toList(), membershipClaimKind);
         }
         static RouteJson from(RelationRoute route, String defaultProviderId) {
             return new RouteJson(route.id(), route.label(), route.steps().stream()
-                    .map(step -> StepJson.from(step, defaultProviderId)).toList());
+                    .map(step -> StepJson.from(step, defaultProviderId)).toList(), route.membershipClaimKind());
         }
     }
 

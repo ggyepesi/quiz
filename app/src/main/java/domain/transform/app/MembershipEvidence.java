@@ -12,6 +12,7 @@ import domain.datasource.wikidata.WikidataRelationRouteSpec;
 import domain.datasource.wikipedia.WikipediaDatasourceProvider;
 import domain.datasource.wikipedia.WikipediaSentenceLinks;
 import domain.enrichment.WikipediaLinkedReferenceResolver;
+import domain.membership.CorroboratedMembership;
 import domain.provenance.SourceIdentities;
 import domain.provenance.WikidataRelationRouteMatch;
 import domain.provenance.WikipediaCorrespondence;
@@ -52,7 +53,11 @@ final class MembershipEvidence extends ViewableAdapter {
 
     static List<MembershipEvidence> of(Viewable group, String groupClass,
             GeneratedFieldModel field, Collection<? extends Viewable> members) {
-        if (!(group instanceof WikidataDynamicObject owner) || members.isEmpty()) return List.of();
+        if (!(group instanceof WikidataDynamicObject owner)) return List.of();
+        var decision = owner.membershipDecisions().get(field.name());
+        if (decision != null) return decision.evidence().stream()
+                .map(item -> savedEvidence(item, members)).toList();
+        if (members.isEmpty()) return List.of();
         List<MembershipEvidence> evidence = new ArrayList<>();
         MembershipEvidence authority = authoritativeRow(owner, field, members);
         if (authority != null) evidence.add(authority);
@@ -64,6 +69,9 @@ final class MembershipEvidence extends ViewableAdapter {
     static String describeSources(Viewable group, String groupClass, GeneratedFieldModel field,
             Collection<? extends Viewable> members, List<MembershipEvidence> evidence) {
         if (!(group instanceof WikidataDynamicObject owner)) return "";
+        var decision = owner.membershipDecisions().get(field.name());
+        if (decision != null) return "Saved membership: " + decision.rule().label()
+                + " (" + decision.members().size() + " members).";
         var sources = new ArrayList<String>();
         var infobox = owner.infoboxParameters();
         for (var key : FieldSourceBindings.bindings(field, SourceBindingSlot.CANDIDATE_EVIDENCE)
@@ -123,6 +131,31 @@ final class MembershipEvidence extends ViewableAdapter {
 
     private static InfoboxParameters.Key memberRow(SourceBinding binding) {
         return InfoboxParameters.Key.parse(WikipediaDatasourceProvider.infoboxRowLinks(binding));
+    }
+
+    private static MembershipEvidence savedEvidence(CorroboratedMembership.Evidence evidence,
+            Collection<? extends Viewable> members) {
+        var caption = new ArrayList<LinkedTextSequence.Part>();
+        caption.add(text(evidence.key()));
+        for (String source : evidence.sources()) {
+            caption.add(text(" — "));
+            caption.add(link(source, source));
+        }
+        if (!evidence.setAside().isEmpty()) {
+            caption.add(text(" — set aside " + evidence.setAside().size() + ": "));
+            boolean first = true;
+            for (var skipped : evidence.setAside()) {
+                if (!first) caption.add(text(", "));
+                caption.add(link(skipped.label(), skipped.url()));
+                first = false;
+            }
+        }
+        var ids = evidence.members().stream().map(CorroboratedMembership.Identity::id)
+                .collect(java.util.stream.Collectors.toSet());
+        var supported = members.stream().filter(member -> ids.contains(member.getIdentifier()))
+                .map(Member::new).toList();
+        return new MembershipEvidence(evidence.key(), LinkedTextSequence.of(
+                caption.toArray(LinkedTextSequence.Part[]::new)), supported);
     }
 
     private static SourceBinding wikidataRoutes(WikidataDynamicObject owner, GeneratedFieldModel field) {

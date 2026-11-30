@@ -55,6 +55,26 @@ public class ViewableStore {
     private final Map<Address, List<Viewable>> topByType = new LinkedHashMap<>();
     private final Map<Address, ViewableGroup<?>> rootGroupByType = new LinkedHashMap<>();
 
+    /** Scope both card and nested-type schema lookup to the addressed dataset. */
+    ViewableJson renderer(Address address) {
+        return new ViewableJson(type -> {
+            if (address == null) return null;
+            var exact = sources.get(new Address(address.domain(), type));
+            var schema = exact == null ? null : exact.fieldSchema(type);
+            if (schema != null) return schema;
+            var source = sources.get(address);
+            if (source != null) return source == exact ? null : source.fieldSchema(type);
+            // A directly opened reference may be indexed but not registered as its own
+            // collection. Use a loaded source in this domain, never another domain's type.
+            for (var entry : sources.entrySet()) {
+                if (!entry.getKey().domain().equals(address.domain()) || entry.getValue() == exact) continue;
+                schema = entry.getValue().fieldSchema(type);
+                if (schema != null) return schema;
+            }
+            return null;
+        });
+    }
+
     public void register(ViewableSource source) {
         register(source, "");
     }

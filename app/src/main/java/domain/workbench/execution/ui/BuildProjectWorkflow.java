@@ -5,6 +5,8 @@ import domain.build.BuildProcess;
 import domain.build.BuildSources;
 import domain.build.ProjectBuild;
 import domain.build.WikipediaBuildLinks;
+import domain.build.MembershipBuild;
+import domain.membership.CorroboratedMembership;
 import domain.config.GeneratedProjectModel;
 import domain.config.GeneratedProjectModelValidator;
 import domain.persistence.ProjectSaveGuard;
@@ -65,6 +67,9 @@ public final class BuildProjectWorkflow {
                 objectview.field.RecordTypes.text("Step"),
                 objectview.field.RecordTypes.text("Reads"),
                 objectview.field.RecordTypes.text("May change"));
+        objectview.field.RecordTypes.declare("Membership assessment",
+                objectview.field.RecordTypes.text("Decision"), objectview.field.RecordTypes.text("Members"),
+                objectview.field.RecordTypes.value("Evidence"));
     }
 
     public record Loaded<T>(T value, String summary) { }
@@ -115,6 +120,8 @@ public final class BuildProjectWorkflow {
                 () -> sourceView(saved, storage)));
         tabs.add(ProcessWorkflowPlan.Tab.component("Saved decisions",
                 () -> decisionView(saved, storage, guard, curationWritten)));
+        if (MembershipBuild.configured(saved)) tabs.add(ProcessWorkflowPlan.Tab.component("Membership review",
+                () -> membershipView(saved, storage, guard, curationWritten)));
         tabs.add(new ProcessWorkflowPlan.Tab("Files it may read or write", files));
         if (!warnings.isEmpty()) {
             List<Viewable> cards = new ArrayList<>();
@@ -132,7 +139,8 @@ public final class BuildProjectWorkflow {
                     var result = reload.read(context::message);
                     loaded.set(result);
                     return result.summary();
-                }), conflict -> reviewWikipediaConflict(owner, conflict));
+                }), conflict -> reviewWikipediaConflict(owner, conflict),
+                (subject, assessment) -> reviewMembershipConflict(owner, subject, assessment, "Stop build"));
         return new ProcessWorkflowAction<>() {
             @Override public String id() { return "build-project"; }
             @Override public ProcessWorkflowPipeline pipeline() { return build.pipeline(); }
@@ -433,6 +441,124 @@ public final class BuildProjectWorkflow {
         if (index < 0 || index == options.size() - 1) return WikipediaBuildLinks.Review.STOP;
         if (index == options.size() - 2) return WikipediaBuildLinks.Review.SKIP;
         return index;
+    }
+
+    private static JComponent membershipView(GeneratedProjectModel model, DomainStorage storage,
+            ProjectSaveGuard guard, Runnable curationWritten) {
+        var panel = new JPanel(new BorderLayout());
+        var snapshot = storage.snapshotFile(model.name());
+        var curation = domain.curation.ManualCuration.forSnapshot(snapshot, guard);
+        panel.add(Dialogs.wrapped("Reviewing retained membership. No requests will be sent."), BorderLayout.NORTH);
+        new SwingWorker<List<MembershipBuild.Inspection>, Void>() {
+            @Override protected List<MembershipBuild.Inspection> doInBackground() throws Exception {
+                return ProjectBuild.inspectMembership(model, storage, curation, new work.QueryContext());
+            }
+
+            @Override protected void done() {
+                panel.removeAll();
+                try {
+                    var rows = get();
+                    var cards = rows.stream().map(row -> {
+                        var assessment = row.assessment();
+                        var card = card(row.owner().getIdentifier() + ":" + assessment.site().field(),
+                                row.owner().getDisplayName() + "." + assessment.site().field(), "Membership assessment");
+                        card.put("Decision", assessment.awaitingDecision()
+                                ? "Awaiting decision — " + assessment.reason() : assessment.decision().rule().label());
+                        if (!assessment.awaitingDecision()) card.put("Members", memberIds(assessment.decision().members()));
+                        var links = new ArrayList<objectview.field.LinkedTextSequence.Part>();
+                        for (var evidence : assessment.evidence()) {
+                            if (!links.isEmpty()) links.add(objectview.field.LinkedTextSequence.text("; "));
+                            links.add(objectview.field.LinkedTextSequence.text(evidence.key()));
+                            for (String url : evidence.sources()) {
+                                links.add(objectview.field.LinkedTextSequence.text(" "));
+                                links.add(objectview.field.LinkedTextSequence.link(url, url));
+                            }
+                            if (!evidence.setAside().isEmpty()) {
+                                links.add(objectview.field.LinkedTextSequence.text(
+                                        " — set aside " + evidence.setAside().size() + ": "));
+                                for (var skipped : evidence.setAside()) {
+                                    links.add(objectview.field.LinkedTextSequence.link(skipped.label(), skipped.url()));
+                                    links.add(objectview.field.LinkedTextSequence.text(" "));
+                                }
+                            }
+                        }
+                        card.put("Evidence", objectview.field.LinkedTextSequence.of(
+                                links.toArray(objectview.field.LinkedTextSequence.Part[]::new)));
+                        return card;
+                    }).toList();
+                    if (cards.isEmpty()) {
+                        panel.add(Dialogs.wrapped("No retained membership claims were found."));
+                    } else {
+                        var selected = new AtomicReference<MembershipBuild.Inspection>();
+                        var save = new javax.swing.JButton("Save membership decision…");
+                        save.setEnabled(false);
+                        var view = SearchableView.builder(cards).sample(cards.getFirst()).columns(1)
+                                .selectionListener(value -> {
+                                    int index = cards.indexOf(value);
+                                    selected.set(index < 0 ? null : rows.get(index));
+                                    save.setEnabled(index >= 0 && rows.get(index).assessment().awaitingDecision());
+                                }).build();
+                        panel.add(view, BorderLayout.CENTER);
+                        panel.add(save, BorderLayout.SOUTH);
+                        save.addActionListener(event -> {
+                            var row = selected.get();
+                            if (row == null || !row.assessment().awaitingDecision()) return;
+                            try {
+                                int choice = reviewMembershipConflict(panel, row.owner().getDisplayName(),
+                                        row.assessment(), "Leave undecided");
+                                if (choice < 0) return;
+                                MembershipBuild.saveChoice(curation, row.assessment(), choice);
+                                curationWritten.run();
+                                view.dispose();
+                                panel.removeAll();
+                                panel.add(membershipView(model, storage, guard, curationWritten));
+                                panel.revalidate();
+                                panel.repaint();
+                            } catch (Exception failure) {
+                                Dialogs.showMessage(panel, failure.getMessage(), "Could not save membership decision",
+                                        javax.swing.JOptionPane.ERROR_MESSAGE);
+                            }
+                        });
+                    }
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    panel.add(Dialogs.wrapped("Membership review interrupted."));
+                } catch (ExecutionException failure) {
+                    panel.add(Dialogs.wrapped("Membership review unavailable: " + failure.getCause().getMessage()));
+                }
+                panel.revalidate();
+                panel.repaint();
+            }
+        }.execute();
+        return panel;
+    }
+
+    private static String memberIds(List<CorroboratedMembership.Identity> members) {
+        return String.join(", ", members.stream().map(CorroboratedMembership.Identity::id).toList());
+    }
+
+    private static int reviewMembershipConflict(java.awt.Component owner, String subject,
+            CorroboratedMembership.Assessment assessment, String cancel) throws Exception {
+        if (java.awt.GraphicsEnvironment.isHeadless()) return -1;
+        var options = new ArrayList<String>();
+        var evidence = new StringBuilder();
+        for (var source : assessment.evidence()) {
+            evidence.append("\n").append(source.key()).append(": ").append(memberIds(source.members()));
+            for (String url : source.sources()) evidence.append("\n").append(url);
+            if (!source.setAside().isEmpty()) evidence.append("\nSet aside ")
+                    .append(source.setAside().size()).append(": ")
+                    .append(String.join(", ", source.setAside().stream()
+                            .map(CorroboratedMembership.SetAside::label).toList()));
+        }
+        for (var choice : assessment.choices()) options.add(choice.label());
+        options.add(cancel);
+        var selected = new java.util.concurrent.atomic.AtomicInteger();
+        Runnable prompt = () -> selected.set(Dialogs.choose(owner, "Review membership",
+                subject + " — " + assessment.reason() + "\n" + evidence,
+                options.toArray(String[]::new), options.size() - 1));
+        if (javax.swing.SwingUtilities.isEventDispatchThread()) prompt.run();
+        else javax.swing.SwingUtilities.invokeAndWait(prompt);
+        return selected.get() < assessment.choices().size() ? selected.get() : -1;
     }
 
 }

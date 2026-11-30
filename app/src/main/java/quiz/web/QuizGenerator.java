@@ -45,6 +45,7 @@ public final class QuizGenerator {
         answerFields = withoutCoveredParents(answerFields);
 
         Collection<Viewable> all = store.members(address, group);
+        var renderer = store.renderer(address);
         if (all == null || promptFields.isEmpty() || answerFields.isEmpty()) {
             return new Quiz(type, join(promptFields), join(answerFields), List.of());
         }
@@ -74,7 +75,7 @@ public final class QuizGenerator {
         for (Viewable q : all) {
             List<ViewableView.Field> prompts = new ArrayList<>();
             for (String pf : promptFields) {
-                ViewableView.Field fv = imageField(type, q, pf, selected);
+                ViewableView.Field fv = imageField(renderer, type, q, pf, selected);
                 if (fv != null) {
                     prompts.add(fv);
                 }
@@ -89,7 +90,7 @@ public final class QuizGenerator {
             // An image-valued answer field renders options as pictures; the
             // whole value (a single chart, or a set of charts) is one option.
             List<String> imgs = singleAnswer
-                    ? imageUrls(imageField(type, q, soleField, selected))
+                    ? imageUrls(imageField(renderer, type, q, soleField, selected))
                     : List.of();
 
             if (singleAnswer && !imgs.isEmpty()) {
@@ -160,9 +161,9 @@ public final class QuizGenerator {
     // field for a non-image. A nested collection image strip is blurred per
     // member unless the sibling display field is also selected (so it doesn't reveal
     // the answer); a top-level image uses the name-blur endpoint as before.
-    static ViewableView.Field imageField(
-            String type, Viewable q, String field, Set<String> selected) {
-        ViewableView.Field fv = ViewableJson.fieldOf(q, field);
+    private static ViewableView.Field imageField(
+            ViewableJson renderer, String type, Viewable q, String field, Set<String> selected) {
+        ViewableView.Field fv = renderer.servedField(q, field);
         if (fv == null) {
             return null;
         }
