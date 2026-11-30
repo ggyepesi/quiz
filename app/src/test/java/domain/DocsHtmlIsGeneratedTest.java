@@ -1,5 +1,6 @@
 package domain;
 
+import domain.DocsLinksResolveTest.LocalLink;
 import org.commonmark.ext.gfm.tables.TablesExtension;
 import org.commonmark.ext.heading.anchor.HeadingAnchorExtension;
 import org.commonmark.parser.Parser;
@@ -7,30 +8,37 @@ import org.commonmark.renderer.html.HtmlRenderer;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
-import java.util.TreeSet;
-import java.util.regex.Pattern;
+import java.util.Map;
+import java.util.TreeMap;
 
+import static domain.DocsLinksResolveTest.htmlPages;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * The Markdown notes reachable from docs/index.html are rendered into HTML pages beside them,
  * so the documentation can be read in a browser from the index. The Markdown stays the one
  * source: CLAUDE.md and the rule files point to it, and every edit is made there. A page is
- * generated, never edited; this test fails when one is stale, missing, or when an HTML page
- * still links the Markdown of a note that has a page. Regenerate with
+ * generated, never edited; this test fails when one is stale, missing or obsolete, or when an
+ * HTML page still links the Markdown of a note that has a page. Write mode never replaces a
+ * hand-authored page or removes an obsolete one. Regenerate with
  * {@code -Ddocs.html.write=true}.
  */
 class DocsHtmlIsGeneratedTest {
     private static final Path DOCS = Path.of("../docs");
-    private static final Pattern MD_LINK = Pattern.compile("\\]\\(([a-z0-9][a-z0-9-]*)\\.md(?:#[^)]*)?\\)");
-    private static final Pattern INDEX_LINK = Pattern.compile("href=\"([a-z0-9][a-z0-9-]*)\\.(?:md|html)[\"#]");
+    private static final String GENERATED_PREFIX = "<!-- Generated from ";
+    private static final String GENERATED_SUFFIX = " by DocsHtmlIsGeneratedTest. Edit the Markdown, then regenerate. -->";
 
     private static final Parser PARSER = Parser.builder()
             .extensions(List.of(TablesExtension.create())).build();
@@ -38,75 +46,173 @@ class DocsHtmlIsGeneratedTest {
             .extensions(List.of(TablesExtension.create(), HeadingAnchorExtension.create())).build();
 
     @Test void everyNoteReachableFromTheIndexHasACurrentPage() throws IOException {
-        var notes = reachableNotes();
-        boolean write = Boolean.getBoolean("docs.html.write");
-        List<String> stale = new ArrayList<>();
-        for (String note : notes) {
-            Path page = DOCS.resolve(note + ".html");
-            String html = render(note, notes);
-            if (write) {
-                Files.writeString(page, html);
-            } else if (!Files.exists(page) || !Files.readString(page).equals(html)) {
-                stale.add(page.getFileName().toString());
-            }
-        }
-        assertEquals(List.of(), stale, "Generated documentation pages are stale; re-run with -Ddocs.html.write=true");
-        assertEquals(List.of(), markdownLinksToPages(notes),
-                "Link the generated page, not its Markdown");
+        synchronize(DOCS.toAbsolutePath().normalize(), Boolean.getBoolean("docs.html.write"));
     }
 
-    /** The index's notes, plus every note they link to in turn. */
-    static TreeSet<String> reachableNotes() throws IOException {
-        var notes = new TreeSet<String>();
-        var todo = new ArrayDeque<String>();
-        var index = INDEX_LINK.matcher(Files.readString(DOCS.resolve("index.html")));
-        while (index.find()) todo.add(index.group(1));
+    @Test void parsedLinksReachNotesThroughHandwrittenPagesAndIgnoreCodeExamples(@TempDir Path docs)
+            throws IOException {
+        Files.writeString(docs.resolve("index.html"), "<a href='guide.html'>Guide</a>");
+        Files.writeString(docs.resolve("guide.html"), "<a href='first.html'>First note</a>");
+        Files.writeString(docs.resolve("first.md"), """
+                # First note
+
+                [Reference link][reference] and [relative link](./next.md?mode=full#details).
+
+                [reference]: referenced.md#reference-note
+
+                ```markdown
+                [Not a link](example.md)
+                ```
+                """);
+        Files.writeString(docs.resolve("referenced.md"), "# Reference note");
+        Files.writeString(docs.resolve("next.md"), "# Details");
+        Files.writeString(docs.resolve("example.md"), "# Only mentioned in a code fence");
+
+        synchronize(docs, true);
+        var first = Jsoup.parse(docs.resolve("first.html").toFile(), "UTF-8");
+        assertEquals(List.of("referenced.html#reference-note", "next.html?mode=full#details"),
+                first.select("main a[href]").eachAttr("href"));
+        assertTrue(Files.isRegularFile(docs.resolve("referenced.html")));
+        assertTrue(Files.isRegularFile(docs.resolve("next.html")));
+        assertFalse(Files.exists(docs.resolve("example.html")));
+        synchronize(docs, false);
+    }
+
+    @Test void aHandwrittenCollisionStopsRegenerationBeforeAnyPageIsWritten(@TempDir Path docs)
+            throws IOException {
+        Files.writeString(docs.resolve("index.html"), """
+                <a href="a-note.html">A note</a><a href="manual.html">Manual</a>
+                """);
+        Files.writeString(docs.resolve("a-note.md"), "# A note");
+        Files.writeString(docs.resolve("manual.md"), "# Another note");
+        String manual = "<h1>Handwritten original</h1>";
+        Files.writeString(docs.resolve("manual.html"), manual);
+
+        var failure = assertThrows(AssertionError.class, () -> synchronize(docs, true));
+        assertTrue(failure.getMessage().contains("manual.html (handwritten HTML would be overwritten)"));
+        assertEquals(manual, Files.readString(docs.resolve("manual.html")));
+        assertFalse(Files.exists(docs.resolve("a-note.html")));
+    }
+
+    @Test void anUnlinkedGeneratedPageIsReportedAndNotRemoved(@TempDir Path docs) throws IOException {
+        var index = docs.resolve("index.html");
+        Files.writeString(index, "<a href='note.html'>Note</a>");
+        Files.writeString(docs.resolve("note.md"), "# Note");
+        synchronize(docs, true);
+        var page = docs.resolve("note.html");
+        String generated = Files.readString(page);
+        Files.writeString(index, "<h1>Contents</h1>");
+
+        for (boolean write : List.of(false, true)) {
+            var failure = assertThrows(AssertionError.class, () -> synchronize(docs, write));
+            assertTrue(failure.getMessage().contains("note.html (obsolete generated HTML"));
+            assertEquals(generated, Files.readString(page));
+        }
+    }
+
+    private static void synchronize(Path docs, boolean write) throws IOException {
+        Map<Path, String> existing = new TreeMap<>();
+        for (Path page : htmlPages(docs)) existing.put(page, Files.readString(page));
+        var notes = reachableNotes(docs, existing);
+        Map<Path, String> expected = new TreeMap<>();
+        for (var note : notes.entrySet()) {
+            Path source = note.getKey();
+            expected.put(withExtension(source, ".html"), render(docs, source, note.getValue(), notes));
+        }
+
+        List<String> ownershipProblems = new ArrayList<>();
+        for (Path page : expected.keySet()) {
+            if (Files.isSymbolicLink(page)) {
+                ownershipProblems.add(docs.relativize(page) + " (generated page must not be a symbolic link)");
+            } else if (Files.exists(page) && !isGenerated(existing.get(page))) {
+                ownershipProblems.add(docs.relativize(page) + " (handwritten HTML would be overwritten)");
+            }
+        }
+        for (var entry : existing.entrySet()) {
+            if (isGenerated(entry.getValue()) && !expected.containsKey(entry.getKey())) {
+                ownershipProblems.add(docs.relativize(entry.getKey()) + " (obsolete generated HTML; remove or relink it)");
+            }
+        }
+        assertEquals(List.of(), ownershipProblems, "Documentation output ownership problems");
+
+        List<String> rawLinks = new ArrayList<>();
+        for (var entry : existing.entrySet()) {
+            Path page = entry.getKey();
+            if (isGenerated(entry.getValue())) continue;
+            for (var link : Jsoup.parse(entry.getValue()).select("a[href]")) {
+                var local = LocalLink.resolve(page, link.attr("href"));
+                if (local != null && notes.containsKey(local.target())) {
+                    rawLinks.add(docs.relativize(page) + " → " + link.attr("href"));
+                }
+            }
+        }
+        assertEquals(List.of(), rawLinks, "Link the generated page, not its Markdown");
+
+        List<String> stale = new ArrayList<>();
+        for (var entry : expected.entrySet()) {
+            Path page = entry.getKey();
+            if (entry.getValue().equals(existing.get(page))) continue;
+            if (write) Files.writeString(page, entry.getValue());
+            else stale.add(docs.relativize(page).toString());
+        }
+        assertEquals(List.of(), stale, "Generated documentation pages are stale; re-run with -Ddocs.html.write=true");
+    }
+
+    /** Walk the actual links in source documents, not the links in yesterday's generated HTML. */
+    private static Map<Path, Document> reachableNotes(Path docs, Map<Path, String> existing) throws IOException {
+        Map<Path, Document> notes = new TreeMap<>();
+        var visited = new HashSet<Path>();
+        var todo = new ArrayDeque<Path>();
+        todo.add(docs.resolve("index.html"));
         while (!todo.isEmpty()) {
-            String note = todo.poll();
-            Path source = DOCS.resolve(note + ".md");
-            if (!Files.exists(source) || !notes.add(note)) continue;
-            var links = MD_LINK.matcher(Files.readString(source));
-            while (links.find()) todo.add(links.group(1));
+            Path source = todo.remove();
+            String html = existing.get(source);
+            if (source.toString().endsWith(".html")) {
+                Path markdown = withExtension(source, ".md");
+                if (Files.isRegularFile(markdown) || isGenerated(html)) source = markdown;
+            }
+            if (!visited.add(source)) continue;
+            Document document;
+            if (source.toString().endsWith(".md") && Files.isRegularFile(source)) {
+                document = Jsoup.parseBodyFragment(RENDERER.render(PARSER.parse(Files.readString(source))));
+                notes.put(source, document);
+            } else if (html != null && !isGenerated(html)) {
+                document = Jsoup.parse(html);
+            } else continue;
+            for (var link : document.select("a[href]")) {
+                var local = LocalLink.resolve(source, link.attr("href"));
+                if (local != null && local.target().startsWith(docs)) todo.add(local.target());
+            }
         }
         return notes;
     }
 
-    private static String render(String note, TreeSet<String> notes) throws IOException {
-        String markdown = Files.readString(DOCS.resolve(note + ".md"));
-        Document body = Jsoup.parseBodyFragment(RENDERER.render(PARSER.parse(markdown)));
+    private static String render(Path docs, Path source, Document body, Map<Path, Document> notes) {
         body.outputSettings().prettyPrint(false);
         for (var link : body.select("a[href]")) {
-            String href = link.attr("href");
-            int hash = href.indexOf('#');
-            String path = hash < 0 ? href : href.substring(0, hash);
-            if (path.endsWith(".md") && notes.contains(path.substring(0, path.length() - 3))) {
-                link.attr("href", path.substring(0, path.length() - 3) + ".html"
-                        + (hash < 0 ? "" : href.substring(hash)));
+            var local = LocalLink.resolve(source, link.attr("href"));
+            if (local != null && !local.href().getPath().isEmpty() && notes.containsKey(local.target())) {
+                link.attr("href", local.retarget(source, withExtension(local.target(), ".html")));
             }
         }
         for (var table : body.select("table")) table.wrap("<div class=\"table-wrap\"></div>");
         var h1 = body.selectFirst("h1");
-        String title = h1 == null ? note : h1.text();
-        return TEMPLATE.replace("{{title}}", escape(title)).replace("{{source}}", note + ".md")
+        String title = h1 == null ? withExtension(source, "").getFileName().toString() : h1.text();
+        String index = source.getParent().relativize(docs.resolve("index.html")).toString().replace('\\', '/');
+        String note = escape(docs.relativize(source).toString().replace('\\', '/'));
+        return TEMPLATE.replace("{{title}}", escape(title)).replace("{{index}}", index)
+                .replace("{{source}}", note).replace("{{marker}}", GENERATED_PREFIX + note + GENERATED_SUFFIX)
                 .replace("{{body}}", body.body().html());
     }
 
-    /** HTML pages that still link a note's Markdown although the note has a page. */
-    private static List<String> markdownLinksToPages(TreeSet<String> notes) throws IOException {
-        List<String> found = new ArrayList<>();
-        try (var files = Files.list(DOCS)) {
-            for (Path page : files.filter(path -> path.toString().endsWith(".html")).sorted().toList()) {
-                for (var link : Jsoup.parse(page.toFile(), "UTF-8").select("a[href]")) {
-                    String href = link.attr("href");
-                    String path = href.contains("#") ? href.substring(0, href.indexOf('#')) : href;
-                    if (path.endsWith(".md") && !path.contains("/")
-                            && notes.contains(path.substring(0, path.length() - 3))) {
-                        found.add(page.getFileName() + " → " + href);
-                    }
-                }
-            }
-        }
-        return found;
+    private static boolean isGenerated(String html) {
+        return html != null && html.lines().limit(2)
+                .anyMatch(line -> line.startsWith(GENERATED_PREFIX) && line.endsWith(GENERATED_SUFFIX));
+    }
+
+    private static Path withExtension(Path path, String extension) {
+        String name = path.getFileName().toString();
+        return path.resolveSibling(name.substring(0, name.lastIndexOf('.')) + extension);
     }
 
     private static String escape(String text) {
@@ -115,7 +221,7 @@ class DocsHtmlIsGeneratedTest {
 
     private static final String TEMPLATE = """
             <!doctype html>
-            <!-- Generated from {{source}} by DocsHtmlIsGeneratedTest. Edit the Markdown, then regenerate. -->
+            {{marker}}
             <html lang="en">
             <head>
               <meta charset="utf-8">
@@ -154,7 +260,7 @@ class DocsHtmlIsGeneratedTest {
               </style>
             </head>
             <body>
-              <header><div class="wrap"><a href="index.html">Documentation</a> · {{title}}</div></header>
+              <header><div class="wrap"><a href="{{index}}">Documentation</a> · {{title}}</div></header>
               <div class="wrap">
                 <main>
             {{body}}
