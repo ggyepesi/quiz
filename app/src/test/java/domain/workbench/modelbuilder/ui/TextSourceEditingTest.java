@@ -11,10 +11,16 @@ import domain.config.GeneratedProjectModel;
 import domain.config.TextSource;
 import domain.datasource.api.SourceBindingSlot;
 import domain.datasource.evidence.TextPassages;
+import domain.datasource.perseus.PerseusTextClient;
 import domain.datasource.schema.FieldType;
+import domain.transform.DynamicViewable;
 import domain.workbench.ui.FieldDefinitionPanel;
+import domain.workbench.execution.ui.SwingQueryRunner;
+import objectview.field.LinkedTextSequence;
+import objectview.view.SearchableView;
 import org.junit.jupiter.api.Test;
 import wikidata.ui.WikidataLabels;
+import work.QueryContext;
 
 import javax.swing.AbstractButton;
 import javax.swing.JComboBox;
@@ -22,10 +28,14 @@ import javax.swing.JList;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.JTextPane;
+import javax.swing.SwingUtilities;
 import java.awt.Component;
 import java.awt.Container;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BooleanSupplier;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -222,6 +232,77 @@ class TextSourceEditingTest {
         var overview = tree.nodes().stream().filter(node -> node.caption().equals("Overview"))
                 .findFirst().orElseThrow();
         tree.select(overview.id());
+    }
+
+    @Test void browsingAndPreviewUseOneEditionReadAndOnlyAddChangesTheTextSource() throws Exception {
+        String edition = "urn:cts:greekLit:tlg0548.tlg001.perseus-eng2";
+        String configured = edition + ":2.5";
+        String candidate = edition + ":2.6";
+        var text = new TextSource("Library");
+        text.site(TextSource.Site.PERSEUS);
+        text.workQid("Q817383");
+        text.pages(List.of(configured));
+        var fetched = new AtomicInteger();
+        var context = new QueryContext().with(PerseusTextClient.Fetcher.class, uri -> {
+            fetched.incrementAndGet();
+            return """
+                    <TEI xmlns="http://www.tei-c.org/ns/1.0"><text><body xml:base="%s">
+                      <div type="edition"><div subtype="book" n="2">
+                        <div subtype="chapter" n="5"><div subtype="section" n="1"><p>Configured.</p></div></div>
+                        <div subtype="chapter" n="6"><div subtype="section" n="2"><p>Preview this.</p></div></div>
+                      </div></div>
+                    </body></text></TEI>
+                    """.formatted(edition);
+        });
+        var runner = new SwingQueryRunner(context, null);
+        var panel = new AtomicReference<PerseusChapterBrowser>();
+        SwingUtilities.invokeAndWait(() -> {
+            var editor = new TextSourceEditorPanel();
+            editor.edit(project(text), text);
+            panel.set(new PerseusChapterBrowser(text, runner, chapter -> {
+                assertTrue(editor.addPerseusChapter(chapter));
+                assertFalse(editor.addPerseusChapter(chapter), "an already configured citation is not duplicated");
+                assertFalse(editor.differs(), "the explicit add is applied, not another unsafe draft");
+            }));
+            assertEquals(0, fetched.get(), "opening and selection are not acquisition");
+            button(panel.get(), "Load chapters").doClick();
+        });
+        var browser = panel.get();
+        awaitEdt(() -> find(browser, JList.class).getModel().getSize() == 2);
+        SwingUtilities.invokeAndWait(() -> {
+            var chapters = find(browser, JList.class);
+            assertEquals(configured, chapters.getModel().getElementAt(0));
+            assertEquals(candidate, chapters.getModel().getElementAt(1));
+            chapters.setSelectedIndex(1);
+            assertFalse(button(browser, "Add chapter citation").isEnabled());
+            assertEquals(List.of(configured), text.pages());
+            button(browser, "Preview chapter").doClick();
+        });
+        awaitEdt(() -> button(browser, "Add chapter citation").isEnabled());
+        SwingUtilities.invokeAndWait(() -> {
+            var view = find(browser, SearchableView.class);
+            var section = (DynamicViewable) view.cardList().getVirtualList().items().getFirst();
+            assertEquals("Preview this.", section.get("Text"));
+            var citation = (LinkedTextSequence) section.get("Citation");
+            assertEquals(candidate + ".2", citation.toString());
+            assertEquals("https://scaife.perseus.org/reader/" + candidate + ".2/", citation.parts().getFirst().url());
+            view.dispose();
+            assertEquals(1, fetched.get(), "preview reuses the fetched edition");
+            assertEquals(List.of(configured), text.pages(), "preview does not change configuration");
+            button(browser, "Add chapter citation").doClick();
+        });
+        assertEquals(List.of(configured, candidate), text.pages());
+    }
+
+    private static void awaitEdt(BooleanSupplier ready) throws Exception {
+        var complete = new java.util.concurrent.atomic.AtomicBoolean();
+        long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5);
+        while (System.nanoTime() < deadline) {
+            SwingUtilities.invokeAndWait(() -> complete.set(ready.getAsBoolean()));
+            if (complete.get()) return;
+            Thread.sleep(20);
+        }
+        throw new AssertionError("The chapter browser did not deliver its result");
     }
 
     @Test void renamingTheSelectedTextKeepsItsPageDraftUntilItIsApplied() {

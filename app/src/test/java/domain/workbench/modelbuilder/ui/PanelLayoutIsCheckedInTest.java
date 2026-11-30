@@ -139,6 +139,7 @@ class PanelLayoutIsCheckedInTest {
         perseus.site(domain.config.TextSource.Site.PERSEUS);
         perseus.workQid("Q817383");
         perseus.pages(List.of("urn:cts:greekLit:tlg0548.tlg001.perseus-eng2:2.5"));
+        text.browseChapters(() -> { });
         text.edit(stories, perseus);
         describe(actual, "Perseus text source - TextSourceEditorPanel", text);
         FieldSourcePanel storiesField = new FieldSourcePanel();

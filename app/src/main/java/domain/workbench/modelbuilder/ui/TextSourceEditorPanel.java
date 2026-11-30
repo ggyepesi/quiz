@@ -4,11 +4,13 @@ import domain.config.ConfigurationReferenceProjection;
 import domain.config.GeneratedProjectModel;
 import domain.config.TextSource;
 import domain.datasource.evidence.TextPassages;
+import domain.datasource.perseus.PerseusChapterUrn;
 import domain.datasource.text.TextDatasourceProvider;
 import domain.workbench.ui.ConfigurationTreePanel;
 import objectview.utils.swing.GridBagUtils;
 
 import javax.swing.BorderFactory;
+import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -18,9 +20,11 @@ import javax.swing.JTextField;
 import javax.swing.JTextPane;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
+import java.awt.FlowLayout;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
@@ -44,6 +48,7 @@ final class TextSourceEditorPanel extends JPanel {
     private final CardLayout divisionLayout = new CardLayout();
     private final JPanel divisionControl = new JPanel(divisionLayout);
     private final JTextArea pagesArea = new JTextArea(6, 48);
+    private final JButton browseChapters = new JButton("Browse Perseus chapters…");
     private final JLabel locatorsLabel = new JLabel();
     private final JLabel title = new JLabel(" ");
     private final ConfigurationTreePanel configuration =
@@ -52,6 +57,7 @@ final class TextSourceEditorPanel extends JPanel {
     private final JTextPane overview = new JTextPane();
     private final JScrollPane overviewDetail = ConfigurationTreePanel.scrollDetail(overview);
     private TextSource shown;
+    private Runnable browse;
 
     TextSourceEditorPanel() {
         super(new BorderLayout(4, 4));
@@ -91,7 +97,14 @@ final class TextSourceEditorPanel extends JPanel {
         int y = 0;
         GridBagUtils.labeledRow(form, c, y++, "Work (Wikidata item):", WikidataIdLines.qid(workField));
         GridBagUtils.labeledRow(form, c, y++, "Site:", siteBox);
-        GridBagUtils.labeledRow(form, c, y++, locatorsLabel, new JScrollPane(pagesArea));
+        JPanel locations = new JPanel(new BorderLayout(2, 2));
+        locations.add(new JScrollPane(pagesArea), BorderLayout.CENTER);
+        JPanel browsing = new JPanel(new FlowLayout(FlowLayout.LEADING, 0, 0));
+        browseChapters.setVisible(false);
+        browseChapters.addActionListener(event -> { if (browse != null) browse.run(); });
+        browsing.add(browseChapters);
+        locations.add(browsing, BorderLayout.SOUTH);
+        GridBagUtils.labeledRow(form, c, y++, locatorsLabel, locations);
         divisionControl.add(divisionBox, "configurable");
         divisionControl.add(new JLabel("Numbered sections (from the edition)"), "edition");
         GridBagUtils.labeledRow(form, c, y++, "Divided by:", divisionControl);
@@ -116,6 +129,8 @@ final class TextSourceEditorPanel extends JPanel {
 
     private void updateLocatorControls() {
         boolean perseus = site() == TextSource.Site.PERSEUS;
+        browseChapters.setVisible(perseus && browse != null);
+        browseChapters.setEnabled(shown != null && !shown.isImported());
         locatorsLabel.setText(perseus ? "CTS chapter URNs, one per line:" : "Pages, one per line:");
         pagesArea.setToolTipText(perseus
                 ? "Use a versioned English CTS URN, e.g. urn:cts:greekLit:tlg0548.tlg001.perseus-eng2:2.5"
@@ -142,6 +157,26 @@ final class TextSourceEditorPanel extends JPanel {
     }
 
     ConfigurationTreePanel configurationTree() { return configuration; }
+
+    void browseChapters(Runnable action) {
+        browse = action;
+        updateLocatorControls();
+    }
+
+    /** Adds only the selected citation to the applied source. Any draft is resolved by the host first. */
+    boolean addPerseusChapter(String citation) {
+        var chapter = PerseusChapterUrn.parse(citation);
+        if (shown == null || shown.isImported() || differs() || shown.site() != TextSource.Site.PERSEUS
+                || chapter == null || shown.pages().contains(citation)
+                || shown.pages().stream().map(PerseusChapterUrn::parse).filter(Objects::nonNull)
+                        .noneMatch(configured -> configured.edition().equals(chapter.edition()))) return false;
+        var locations = new ArrayList<>(shown.pages());
+        locations.add(citation);
+        shown.pages(locations);
+        pagesArea.setText(String.join("\n", locations));
+        refreshOverview();
+        return true;
+    }
 
     /** Whether the draft differs from the shown text source. */
     boolean differs() {

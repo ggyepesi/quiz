@@ -16,6 +16,17 @@ the review recipe only maps passages to fields. Perseus uses the edition’s
 numbered sections; there is no division setting to save. Build lists the recipe and its
 document under **Not run by Build (Find data review)**.
 
+## Browse another chapter
+
+In **ModelBuilder**, open **Text sources → the Perseus source → Definition → Browse Perseus
+chapters…**. The edition comes from a valid chapter URN already configured on that source.
+Choose the edition if there is more than one, then click **Load chapters**. This reads its TEI
+once and lists the numbered chapters in document order. Select one and click **Preview chapter**
+to read its numbered sections and exact source links from the same copy, without another request.
+Click **Add chapter citation** to append that chapter’s full CTS URN to the text source in memory.
+Chapters already configured can be previewed but are not added twice. Save the model or domain to
+persist the change. Browsing does not generate passages, change Build, or run the review below.
+
 ## Run a review
 
 1. Open **Mythology** in Unified Workbench. If your snapshot predates the pilot,
@@ -47,6 +58,6 @@ document under **Not run by Build (Find data review)**.
   recorded, only the SHA-256 digest of the whole file, so an upstream commit
   changes the digest on every passage of that work. A passage's identity is its
   CTS citation, not the digest, so already-accepted passages are not proposed again.
-- **Each chapter reads the whole edition file.** A text source naming several
-  chapters of the same work fetches that file once per chapter. The pilot names
-  one chapter; batching or retaining the file is needed before it names many.
+- **Find data still reads the whole edition file once per configured chapter.** The chapter
+  browser reuses one edition read for its previews, but the later passage review has its own
+  acquisition. Batching or retaining editions for review is not part of this workflow.

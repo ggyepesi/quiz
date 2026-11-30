@@ -19,6 +19,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
@@ -36,20 +37,38 @@ public final class PerseusTextClient {
 
     public List<EvidenceFragment> chapter(String urn, String editionCredit, QueryContext context)
             throws Exception {
+        var locator = requireChapter(urn);
+        return context.step("Read Perseus TEI for " + urn, "Perseus Digital Library", teiUrl(locator),
+                Map.of("CTS chapter", urn), step -> loadEdition(locator, context).chapter(urn, editionCredit));
+    }
+
+    /** Reads the edition named by an already configured chapter; the chapter need not be fetched separately. */
+    public Edition edition(String configuredChapter, QueryContext context) throws Exception {
+        var locator = requireChapter(configuredChapter);
+        return context.step("Load Perseus chapters for " + locator.edition(), "Perseus Digital Library",
+                teiUrl(locator), Map.of("CTS edition", locator.edition()), step -> loadEdition(locator, context));
+    }
+
+    private static PerseusChapterUrn requireChapter(String urn) {
         var locator = PerseusChapterUrn.parse(urn);
         if (locator == null) throw new IllegalArgumentException(
                 "Perseus needs an English edition CTS URN ending in book.chapter: " + urn);
+        return locator;
+    }
+
+    private static String teiUrl(PerseusChapterUrn locator) {
         String path = locator.author() + "/" + locator.work() + "/" + locator.author()
                 + "." + locator.work() + "." + locator.version() + ".xml";
-        URI uri = URI.create("https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/master/data/" + path);
-        return context.step("Read Perseus TEI for " + urn, "Perseus Digital Library", uri.toString(),
-                Map.of("CTS chapter", urn), step -> {
-                    context.cancellation().throwIfCancelled();
-                    Fetcher fetcher = context.optional(Fetcher.class);
-                    String xml = fetcher == null ? fetch(uri) : fetcher.read(uri);
-                    context.cancellation().throwIfCancelled();
-                    return extract(xml, locator.edition(), locator.book(), locator.chapter(), editionCredit);
-                });
+        return "https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/master/data/" + path;
+    }
+
+    private static Edition loadEdition(PerseusChapterUrn locator, QueryContext context) throws Exception {
+        context.cancellation().throwIfCancelled();
+        URI uri = URI.create(teiUrl(locator));
+        Fetcher fetcher = context.optional(Fetcher.class);
+        String xml = fetcher == null ? fetch(uri) : fetcher.read(uri);
+        context.cancellation().throwIfCancelled();
+        return parseEdition(xml, locator.edition());
     }
 
     private static String fetch(URI uri) throws Exception {
@@ -62,8 +81,7 @@ public final class PerseusTextClient {
         }
     }
 
-    private static List<EvidenceFragment> extract(String xml, String edition,
-            String book, String chapter, String editionCredit) throws Exception {
+    private static Edition parseEdition(String xml, String edition) throws Exception {
         var factory = DocumentBuilderFactory.newInstance();
         factory.setNamespaceAware(true);
         factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
@@ -73,17 +91,47 @@ public final class PerseusTextClient {
         var parser = factory.newDocumentBuilder();
         parser.setErrorHandler(new DefaultHandler());
         Element root = parser.parse(new InputSource(new StringReader(xml))).getDocumentElement();
-        String chapterUrn = edition + ":" + book + "." + chapter;
         Element body = requiredChild(requiredChild(root, "text"), "body");
         if (!edition.equals(body.getAttributeNS(XMLConstants.XML_NS_URI, "base"))) {
             throw new IOException("Perseus TEI does not identify the requested edition: " + edition);
         }
         Element editionDiv = requiredChild(body, "div");
-        Element chapterDiv = division(division(editionDiv, "book", book), "chapter", chapter);
-        if (chapterDiv == null) throw new IOException("Missing Perseus chapter: " + chapterUrn);
+        Map<String, Element> chapters = new LinkedHashMap<>();
+        for (Element book : numberedDivisions(editionDiv, "book")) {
+            for (Element chapter : numberedDivisions(book, "chapter")) {
+                String citation = edition + ":" + book.getAttribute("n") + "." + chapter.getAttribute("n");
+                if (chapters.putIfAbsent(citation, chapter) != null) {
+                    throw new IOException("Duplicate Perseus chapter: " + citation);
+                }
+            }
+        }
+        if (chapters.isEmpty()) throw new IOException("No numbered chapters in Perseus edition: " + edition);
+        return new Edition(chapters, ContentDigest.sha256(xml), Instant.now().toString());
+    }
 
-        ContentDigest digest = ContentDigest.sha256(xml);
-        String retrievedAt = Instant.now().toString();
+    /** One retrieved edition indexed in document order, shared by listing and passage projection. */
+    public static final class Edition {
+        private final Map<String, Element> chapters;
+        private final ContentDigest digest;
+        private final String retrievedAt;
+
+        private Edition(Map<String, Element> chapters, ContentDigest digest, String retrievedAt) {
+            this.chapters = chapters;
+            this.digest = digest;
+            this.retrievedAt = retrievedAt;
+        }
+
+        public List<String> chapterCitations() { return List.copyOf(chapters.keySet()); }
+
+        public List<EvidenceFragment> chapter(String citation, String editionCredit) throws IOException {
+            Element chapter = chapters.get(citation);
+            if (chapter == null) throw new IOException("Missing Perseus chapter: " + citation);
+            return extractChapter(chapter, citation, editionCredit, digest, retrievedAt);
+        }
+    }
+
+    private static List<EvidenceFragment> extractChapter(Element chapterDiv, String chapterUrn,
+            String editionCredit, ContentDigest digest, String retrievedAt) throws IOException {
         List<EvidenceFragment> result = new ArrayList<>();
         var seen = new HashSet<String>();
         for (Element section : children(chapterDiv, "div")) {
@@ -129,13 +177,10 @@ public final class PerseusTextClient {
         return matches.getFirst();
     }
 
-    private static Element division(Element parent, String type, String number) throws IOException {
-        if (parent == null) return null;
-        List<Element> matches = children(parent, "div").stream()
+    private static List<Element> numberedDivisions(Element parent, String type) {
+        return children(parent, "div").stream()
                 .filter(div -> type.equals(div.getAttribute("subtype"))
-                        && number.equals(div.getAttribute("n"))).toList();
-        if (matches.size() > 1) throw new IOException("Duplicate TEI " + type + " " + number);
-        return matches.isEmpty() ? null : matches.getFirst();
+                        && NUMBER.matcher(div.getAttribute("n")).matches()).toList();
     }
 
     private static List<Element> children(Element parent, String name) {

@@ -750,6 +750,7 @@ subjects from Person
   combo: 3 item(s)
   label: CTS chapter URNs, one per line:
   textarea
+  button: Browse Perseus chapters…
   label: Divided by:
   label: Numbered sections (from the edition)
   label: A story recipe reads the text sources it names; each work reads those that name it.

@@ -17,7 +17,9 @@ import domain.config.OwnedFieldSources;
 import domain.config.ProductionChain;
 import domain.config.RuleDirection;
 import domain.config.StatementClassSource;
+import domain.config.TextSource;
 import domain.workbench.execution.ui.SwingQueryRunner;
+import process.swing.Dialogs;
 import wikidata.explore.query.logical.SampleEffectiveClassQuery;
 import wikidata.explore.query.logical.SampleDerivedClassQuery;
 import wikidata.explore.query.logical.SampleStatementClassQuery;
@@ -205,6 +207,30 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
         categoryPanel.setQueryRunner(queryRunner);
         graphPatternPanel.setQueryRunner(queryRunner);
         entityRelationPanel.setQueryRunner(queryRunner);
+        textSourceEditor.browseChapters(queryRunner == null ? null : () -> browsePerseus(queryRunner));
+    }
+
+    private void browsePerseus(SwingQueryRunner runner) {
+        if (!(selected instanceof TextSource text) || !canEditSelectedConstruct() || runner.isRunning()) return;
+        if (hasUnappliedEdits()) {
+            switch (Dialogs.unappliedEdits(this, editedConstructName(), "browsing the configured Perseus edition")) {
+                case APPLY -> { if (!applyUnappliedEdits()) return; }
+                case DISCARD -> discardUnappliedEdits();
+                case STAY -> { return; }
+            }
+        }
+        if (selected != text || text.site() != TextSource.Site.PERSEUS) return;
+        String citation = PerseusChapterBrowser.show(this, text, runner);
+        if (citation == null) return;
+        // The shared runner posts its lock release on the EDT after publishing the preview.
+        SwingUtilities.invokeLater(() -> {
+            if (selected == text && canEditSelectedConstruct() && textSourceEditor.addPerseusChapter(citation)) {
+                afterChange.accept(null);
+            } else {
+                Dialogs.showMessage(this, "The current text source could not accept " + citation + ".",
+                        "Chapter not added", JOptionPane.WARNING_MESSAGE);
+            }
+        });
     }
 
     public void setProcessRunner(process.swing.SwingProcessRunner processRunner) {
