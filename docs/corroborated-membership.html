@@ -1,0 +1,303 @@
+<!doctype html>
+<!-- Generated from corroborated-membership.md by DocsHtmlIsGeneratedTest. Edit the Markdown, then regenerate. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Corroborated membership: deciding between Wikidata and Wikipedia · quiz docs</title>
+  <style>
+    :root { color-scheme: light; --paper: #f6f7f3; --card: #fff; --ink: #182721;
+      --muted: #485c51; --green: #176043; --line: #d6e1d9; --night: #143629; --code: #eef2ee; }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) { --paper: #121716; --card: #1a2120; --ink: #e3e9e6;
+        --muted: #9aa8a3; --green: #6cc4b2; --line: #2e3836; --night: #0e2219; --code: #222b29;
+        color-scheme: dark; }
+    }
+    :root[data-theme="dark"] { --paper: #121716; --card: #1a2120; --ink: #e3e9e6;
+      --muted: #9aa8a3; --green: #6cc4b2; --line: #2e3836; --night: #0e2219; --code: #222b29;
+      color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.6 system-ui, sans-serif; }
+    header { background: var(--night); color: #dcefe3; padding: .9rem 0; font-size: .9rem; }
+    header a { color: #f4fff8; }
+    .wrap { max-width: 56rem; margin: auto; padding: 0 1rem; }
+    main { margin: 1.5rem auto 3rem; padding: clamp(1rem, 3vw, 2rem); background: var(--card);
+      border: 1px solid var(--line); border-radius: .8rem; }
+    h1, h2, h3 { font-family: Georgia, serif; line-height: 1.2; }
+    h1 { margin-top: 0; font-size: clamp(1.8rem, 1.3rem + 2.2vw, 2.6rem); overflow-wrap: anywhere; }
+    a { color: var(--green); text-underline-offset: .18em; overflow-wrap: anywhere; }
+    code { background: var(--code); padding: .05em .3em; border-radius: .25em; font-size: .9em; }
+    pre { background: var(--code); padding: .8rem 1rem; border-radius: .5rem; overflow-x: auto; }
+    pre code { background: none; padding: 0; }
+    .table-wrap { overflow-x: auto; margin: 1rem 0; }
+    table { border-collapse: collapse; min-width: 100%; font-size: .92rem; }
+    th, td { border: 1px solid var(--line); padding: .4rem .6rem; text-align: left; vertical-align: top; }
+    th { background: var(--code); }
+    blockquote { margin: 1rem 0; padding: .2rem 1rem; border-left: 3px solid var(--green); color: var(--muted); }
+    footer { color: var(--muted); font-size: .85rem; padding-bottom: 2rem; }
+  </style>
+</head>
+<body>
+  <header><div class="wrap"><a href="index.html">Documentation</a> · Corroborated membership: deciding between Wikidata and Wikipedia</div></header>
+  <div class="wrap">
+    <main>
+<h1 id="corroborated-membership-deciding-between-wikidata-and-wikipedia">Corroborated membership: deciding between Wikidata and Wikipedia</h1>
+<p>Status: agreed 2026-11-29. Structured article acquisition (#595) and saved Build decisions
+(#587) are implemented. The first read-only discovery slice (#594) is implemented; promotions
+and the policy (#589) remain. Two parts, agreed together:
+<strong>discovery</strong>, which measures where each owner's member list lives and changes nothing, and the
+<strong>policy</strong>, which decides between those sources. Directive 9 in <code>CLAUDE.md</code> now carries the
+agreed wording quoted under <a href="#proposed-directive-change">Proposed directive change</a>.
+The plan, in context, is in <code>docs/datasource-architecture.html</code>.</p>
+<h2 id="the-problem">The problem</h2>
+<p>A collection field such as <code>DeityGroup.members</code> can be fed by several configured sources that
+disagree. Today the reader settles each disagreement by hand with a curation correction. The
+Egyptian gods project made two such decisions on 2026-11-28, and both followed one pattern:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Wikidata, on the group (P527 has part)</th>
+<th>Wikidata, on the members (P361 part of)</th>
+<th>Wikipedia infobox <code>Rendered.Members</code></th>
+<th>Decision</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ogdoad (Q265177)</td>
+<td>the 8</td>
+<td>the same 8</td>
+<td>—</td>
+<td>keep the 8</td>
+</tr>
+<tr>
+<td>Ennead (Q233458)</td>
+<td>none</td>
+<td>Nephthys, Mut</td>
+<td>Atum, Shu, Tefnut, Geb, Nut, Osiris, Isis, Set, Nephthys</td>
+<td>the infobox's 9; Mut out</td>
+</tr>
+</tbody>
+</table></div>
+<p>The question was never "is Wikidata or Wikipedia more reliable". The group-side lists and
+individual member claims play different roles. Ogdoad's one group-side list agrees with its
+member-side claims; it is not an example of two agreeing group-side lists. This note makes
+those distinctions part of a stored, visible field policy.</p>
+<h2 id="two-kinds-of-claim">Two kinds of claim</h2>
+<p>Every route or recipe that feeds a membership field makes one of two kinds of claim. The kind is
+<strong>stored on the route or recipe</strong> (directive 13), shown in the field editor, and never inferred
+from a property number or a name.</p>
+<ul>
+<li><strong>Group-side list</strong> — an authored statement of the whole membership, made on the owner:
+Wikidata P527 on the group; the infobox Members row on the group's own article; a configured
+table column on the group's article.</li>
+<li><strong>Member-side claim</strong> — an assertion made by one member about the owner: P361 or P463 pointing
+at the group.</li>
+</ul>
+<h2 id="discovery-where-each-owners-member-list-lives">Discovery: where each owner's member list lives</h2>
+<p>Before a policy can weigh sources, someone has to know which routes and rows state whole lists
+and which owners they cover. The per-group fixes of 2026-11-28 (the Ennead's replace QID, the
+Theban Triad's sentence recipe, the Nephthys-only admission) were that work done by hand for one
+group at a time and then frozen into class configuration. Discovery does it once for every owner
+of a class.</p>
+<p><strong>Scope.</strong> One membership field of one owner class, for example <code>DeityGroup.members</code>, over the
+loaded instances.</p>
+<p><strong>What it measures</strong>, from retained evidence only:</p>
+<ol>
+<li><strong>Wikidata routes.</strong> For each configured route, which owners it reached members for and which
+it reached nothing for. Route matches already carry their terminals, retained status and
+statement ids (#590); discovery reads them and re-derives nothing.</li>
+<li><strong>Infobox rows.</strong> Across all owners, which rendered infobox labels contain links that resolve
+to exactly one loaded compatible instance, and for how many owners: "Members resolves for 9
+of 12 groups; Consort for 1".</li>
+<li><strong>Article structures.</strong> Sections, sentences, lists and table columns whose links resolve to
+the target class, ranked by how many resolved links they hold, with their exact location and
+revision. The Triad's "The group consisted of" sentence appears here as a candidate rather
+than as a hand-typed recipe.</li>
+<li><strong>Linked but not loaded.</strong> Links from any of the above that resolve to an entity outside the
+loaded population, with what its retained P31 says. Nephthys appears here: linked from the
+Ennead's infobox and by her own P361, not an <code>EgyptianDeity</code>.</li>
+<li><strong>Agreement per owner.</strong> For each owner, whether its group-side lists agree, disagree or
+exist on one side only, and which member-side claims they corroborate. This is the policy's
+reliability report computed before the policy runs.</li>
+</ol>
+<p><strong>Rules.</strong></p>
+<ul>
+<li><strong>Inspection only</strong> (directives 10 and 23). Opening discovery, selecting a row or reading a
+measure changes no configuration, population or instance.</li>
+<li><strong>Retained evidence only.</strong> Discovery never fetches. Owners without the needed artifact are
+counted and named, and sent to Enrich, as Find data already does for unread infoboxes.</li>
+<li><strong>Measures carry their instances.</strong> Every count opens the owners and members it counts, as
+ordinary viewables in the Discovery workbench (the pattern of <code>RelationProfileRows</code>).</li>
+<li><strong>One question, one walk.</strong> Discovery and <code>MembershipEvidence</code> resolve links with the same
+resolver over the same retained artifacts; discovery is that explanation over a whole class.</li>
+</ul>
+<p><strong>Available in the first slice.</strong> In Discovery, open <strong>Membership evidence → Inspect
+membership sources</strong>, choose a declared group-member field and run the inspection. It reads
+all loaded owners of that class, not the datasource sample. Owner and member links open the
+original instances in ObjectView. The report shows saved Wikidata matches and claims, rendered
+infobox coverage, retained sections/sentences/lists/table columns, and row-versus-route overlap
+of known links. Overlap does not treat either source as authoritative. An unknown link is not
+reported as an unloaded entity; identity and P31 are shown only where already retained. A section
+counts only its own blocks' links; its subsections are separate locations.
+<code>docs/membership-sources.txt</code> is the checked-in measurement for Egyptian Gods.</p>
+<p><strong>Promotions.</strong> Each is an explicit, verb-labelled command that names its target and is saved
+only by Save model/domain:</p>
+<ul>
+<li><strong>Declare claim kind</strong> — mark a route or evidence recipe as a group-side list or a member-side
+claim (the stored fact the policy reads).</li>
+<li><strong>Use for the class</strong> — add the measured infobox row, or a structural pattern found across
+owners, as an evidence recipe on the field. A single-owner location is never promoted as a
+per-owner recipe; it is shown as that owner's evidence.</li>
+<li><strong>Admit</strong> — add selected linked-but-unloaded entities to a named <code>PopulationSelection</code>
+referenced by the member class's population, so the next Generate acquires them. Admission
+stays a separate construct and is never a side effect of membership.</li>
+</ul>
+<p><strong>Prerequisite.</strong> Measures 3 and 4 need structured articles retained for the owner class. That is
+one Enrich-style acquisition through the shared batch executor (progress, retry, cancellation,
+examined-empty kept apart from failure), replacing Build's single-owner article read.</p>
+<h2 id="the-policy">The policy</h2>
+<p>A membership field may opt into <strong>Agreement and group-side lists decide; review the rest</strong>. For
+each owner, with links to unloaded entities set aside:</p>
+<ol>
+<li>Two or more group-side lists that agree are accepted (see the Four Sons of Horus test below).</li>
+<li>A single group-side list is accepted (Ennead's infobox).</li>
+<li>A member-side claim corroborated by a group-side list is accepted (Ogdoad's <code>P361</code> claims and
+Nephthys's <code>P361</code> claim).</li>
+<li>An uncorroborated member-side claim is not added; it becomes a review item (Mut).</li>
+<li>Group-side lists that disagree go to review. The decision is persisted (#587) and never asked
+again until one of the lists changes.</li>
+<li>With no group-side list at all, member-side claims stand as today.</li>
+</ol>
+<p>Without the opt-in, nothing changes: primary routes fill the field and evidence recipes propose.</p>
+<p><strong>Proposed amendment: evidence with a recorded shared origin counts once.</strong> Rules 1 and 3
+count agreement between pieces of evidence unless retained provenance records that they share
+an origin. A DBpedia extract and the Wikipedia list it came from are one list; a MANTO assertion
+and a Perseus passage of the same ancient account do not corroborate each other. Keep those
+records separately inspectable, but count their shared origin only once, so retained provenance
+must record what each derived piece was taken from. Unknown provenance does not stop evidence
+from counting as agreement under this policy, and agreement is not proof of independence.
+Ogdoad and Nephthys keep their rule 3 outcomes without needing proof about the sources behind
+the Wikidata claims or the infobox row. Requiring proof of independence would be a stricter,
+separately chosen opt-in. Rule 2 is unchanged.
+See <a href="datasource-evidence-types.html">Datasource evidence types and uses</a>; to be settled before
+#589 is built.</p>
+<h2 id="what-it-reuses">What it reuses</h2>
+<ul>
+<li><strong>Route coverage</strong> already records owner, field, route id, terminal entity and whether it was
+retained. It gains the route's claim kind; the policy reads coverage and never reconstructs a
+route from statement properties.</li>
+<li><strong>Build-time infobox links</strong> (<code>WikipediaBuildLinks</code>) already read the group-side
+Wikipedia list during Build through the shared acquisition and stop on conflicts. The policy
+generalises their conflict step rather than adding a second one.</li>
+<li><strong>Curation corrections</strong> are the decision record. An automatic outcome writes the same kind of
+record a person writes, with its sources and its rule ("agreed", "single group-side list",
+"uncorroborated member-side claim"), so the instances view can say why Mut is absent and a
+later edit can override it.</li>
+<li><strong>Persisted review decisions</strong> (#587) make rule 5 repeatable in unattended builds. Build already
+saves rendered-infobox link choices and skips in the curation sidecar. It reuses them only for
+the same owner, field, row and link, with the same row text, linked entries and typed candidates.
+An unrelated article revision does not invalidate a decision. These are review records, not
+field corrections; the corroboration policy can build on that distinction. The Build plan's
+<strong>Saved decisions</strong> tab lists them, and <strong>Forget decision</strong> removes one so the next Build asks
+again.</li>
+</ul>
+<h2 id="boundaries">Boundaries</h2>
+<ul>
+<li><strong>Admission stays separate.</strong> The policy decides which loaded entities are members. It never
+admits an entity: Nephthys still enters <code>EgyptianDeity</code> through an explicit population
+construct (<code>EnneadMemberAdmission</code>). A route links; it never admits (directive 3).</li>
+<li><strong>Agreement is not truth.</strong> Infoboxes are sometimes copied from Wikidata and the reverse.
+Rule 5 keeps a person on real disagreements, and the report below says when the policy should
+not run unattended.</li>
+<li><strong>Declared, never guessed.</strong> No claim kind, precedence or policy is inferred from a source's
+name, a property number or sampled values.</li>
+</ul>
+<h2 id="reporting">Reporting</h2>
+<p>Each run reports, per field and owner class: owners decided by agreement, by a single group-side
+list, by corroboration, sent to review, and left to member-side claims only. Across the
+population this is the source-reliability measure: a field whose sources disagree for a large
+share of owners is a field to review by hand, not to automate.</p>
+<h2 id="proposed-directive-change">Proposed directive change</h2>
+<p>Directive 9 currently allows two Build-time exceptions by name (rendered infobox links and one
+configured sentence). Proposed replacement for those sentences, to be agreed and then edited into
+<code>CLAUDE.md</code> by the user:</p>
+<blockquote>
+<p>A membership field may opt into corroborated membership (<code>docs/corroborated-membership.md</code>).
+Its routes and evidence recipes then declare whether they state a group-side list or make a
+member-side claim. The policy may keep or add an already-loaded compatible member without a
+review card only when agreeing group-side lists, a single group-side list, or a group-side list
+corroborating a member-side claim supports it, and records each outcome as a curation decision
+with its sources and rule. Disagreeing group-side lists and uncorroborated member-side claims
+go to review, whose decisions are persisted. The policy never admits an entity. Discovery
+measures where member lists live from retained evidence and changes nothing; only its explicit
+promotions change configuration or populations.</p>
+</blockquote>
+<h2 id="what-it-retires">What it retires</h2>
+<p>When discovery and the policy exist, these per-group constructs are removed and Egyptian Gods is
+regenerated (#592):</p>
+<ul>
+<li>the infobox "replace for owner QID" option (Ennead, Q233458);</li>
+<li>the article-sentence-links recipe (Theban Triad, Q2984900);</li>
+<li>the "Nephthys" population and the <code>EnneadMemberAdmission</code> graph, replaced by an admission
+promoted from discovery if still needed.</li>
+</ul>
+<p>Until then they stay, and no new per-group recipe is added; a further one-off fix is a curation
+decision.</p>
+<h2 id="order-of-work">Order of work</h2>
+<ol>
+<li>Agree this note and the directive wording.</li>
+<li>Batched retention of structured articles for an owner class.</li>
+<li>Persisted review decisions (#587).</li>
+<li>Membership source discovery with its three promotions.</li>
+<li>Declared claim kinds on routes and evidence recipes.</li>
+<li>The corroboration policy and its report.</li>
+<li>Retire the per-group constructs and regenerate.</li>
+</ol>
+<h2 id="forcing-tests">Forcing tests</h2>
+<ul>
+<li>
+<p>Discovery over the saved Egyptian Gods evidence reports the Ogdoad's <code>P527</code> group-side list
+agreeing with its <code>P361</code> member-side claims, and the Ennead's infobox list agreeing with
+Nephthys's <code>P361</code> claim but not Mut's. Before admission it reports Nephthys as linked but
+not loaded.</p>
+</li>
+<li>
+<p>Opening discovery and selecting any measure leaves the model, populations and snapshot
+byte-identical, and performs no request.</p>
+</li>
+<li>
+<p>An owner without the retained artifact is counted as unread and named, never as an empty list.</p>
+</li>
+<li>
+<p>Ogdoad and Ennead, from retained evidence, produce exactly today's hand decisions with no
+review item except Mut.</p>
+</li>
+<li>
+<p><strong>Rule 1 — Four Sons of Horus (<code>Q727053</code>).</strong> Use two whole lists stated on the group:
+<a href="https://www.wikidata.org/wiki/Special:PermanentLink/2556093011#P527">the Wikidata item's <code>P527</code> claims</a>
+and <a href="https://en.wikipedia.org/wiki/Special:PermanentLink/1387857680">the names enumerated in the Wikipedia lead</a>.
+Supply both as resolved group-side lists with the same four loaded members: Imsety (<code>Q1128502</code>),
+Hapy (<code>Q1141220</code>), Duamutef (<code>Q1164867</code>), and Qebehsenuef (<code>Q1344074</code>). Use fixed inputs,
+no member-side claims and no live requests; this
+tests the policy, not name resolution. With no recorded shared origin, assert that the decision
+accepts exactly the four under rule 1, records both lists, and creates no review item. In a
+second fixture, mark the two lists as having a shared origin: assert that they count as a single
+list under rule 2, not as agreement under rule 1.</p>
+</li>
+<li>
+<p>Disagreeing group-side lists stop an unattended build at <code>AWAITING_DECISION</code>; a persisted
+choice lets the next build pass without asking.</p>
+</li>
+<li>
+<p>A route without a declared claim kind cannot be used by the policy (validation error), and
+the policy never changes a field that did not opt in.</p>
+</li>
+</ul>
+
+    </main>
+    <footer>Generated from <code>docs/corroborated-membership.md</code>; edit the Markdown, not this page.</footer>
+  </div>
+</body>
+</html>

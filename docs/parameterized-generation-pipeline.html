@@ -1,0 +1,713 @@
+<!doctype html>
+<!-- Generated from parameterized-generation-pipeline.md by DocsHtmlIsGeneratedTest. Edit the Markdown, then regenerate. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>One Parameterized Generation Pipeline · quiz docs</title>
+  <style>
+    :root { color-scheme: light; --paper: #f6f7f3; --card: #fff; --ink: #182721;
+      --muted: #485c51; --green: #176043; --line: #d6e1d9; --night: #143629; --code: #eef2ee; }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) { --paper: #121716; --card: #1a2120; --ink: #e3e9e6;
+        --muted: #9aa8a3; --green: #6cc4b2; --line: #2e3836; --night: #0e2219; --code: #222b29;
+        color-scheme: dark; }
+    }
+    :root[data-theme="dark"] { --paper: #121716; --card: #1a2120; --ink: #e3e9e6;
+      --muted: #9aa8a3; --green: #6cc4b2; --line: #2e3836; --night: #0e2219; --code: #222b29;
+      color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.6 system-ui, sans-serif; }
+    header { background: var(--night); color: #dcefe3; padding: .9rem 0; font-size: .9rem; }
+    header a { color: #f4fff8; }
+    .wrap { max-width: 56rem; margin: auto; padding: 0 1rem; }
+    main { margin: 1.5rem auto 3rem; padding: clamp(1rem, 3vw, 2rem); background: var(--card);
+      border: 1px solid var(--line); border-radius: .8rem; }
+    h1, h2, h3 { font-family: Georgia, serif; line-height: 1.2; }
+    h1 { margin-top: 0; font-size: clamp(1.8rem, 1.3rem + 2.2vw, 2.6rem); overflow-wrap: anywhere; }
+    a { color: var(--green); text-underline-offset: .18em; overflow-wrap: anywhere; }
+    code { background: var(--code); padding: .05em .3em; border-radius: .25em; font-size: .9em; }
+    pre { background: var(--code); padding: .8rem 1rem; border-radius: .5rem; overflow-x: auto; }
+    pre code { background: none; padding: 0; }
+    .table-wrap { overflow-x: auto; margin: 1rem 0; }
+    table { border-collapse: collapse; min-width: 100%; font-size: .92rem; }
+    th, td { border: 1px solid var(--line); padding: .4rem .6rem; text-align: left; vertical-align: top; }
+    th { background: var(--code); }
+    blockquote { margin: 1rem 0; padding: .2rem 1rem; border-left: 3px solid var(--green); color: var(--muted); }
+    footer { color: var(--muted); font-size: .85rem; padding-bottom: 2rem; }
+  </style>
+</head>
+<body>
+  <header><div class="wrap"><a href="index.html">Documentation</a> · One Parameterized Generation Pipeline</div></header>
+  <div class="wrap">
+    <main>
+<h1 id="one-parameterized-generation-pipeline">One Parameterized Generation Pipeline</h1>
+<h2 id="status">Status</h2>
+<p>Design proposal. This document describes how Generate domain, Generate class preview,
+Sample, Enrich and Remap should become parameterizations of one compiled pipeline. It
+does not require old snapshots to be migrated and does not authorize automatic model
+changes.</p>
+<p>The immediate forcing reason is not merely duplicated methods. The five flows currently
+describe similar phases separately, can compile the same model more than once, and do
+not always begin from the same shape of graph. Consequently a preview can omit modeled
+construction, Enrich must manually reproduce downstream ordering, and Remap has a
+different capability before and after application restart.</p>
+<p>This design builds on the existing <code>GenerationPipeline</code>, <code>GenerateDomainPipeline</code>,
+<code>GenerationRun</code>, <code>RemapState</code>, <code>SourceExecutionPlan</code>, <code>SemanticConvergence</code>, shared
+process workflow and batch/checkpoint mechanisms. It should factor those owners together,
+not introduce a second generation implementation.</p>
+<h2 id="decision">Decision</h2>
+<p>There is one generation pipeline. A run is selected by explicit input, scope,
+acquisition permission, limits and output disposition:</p>
+<pre><code class="language-text">Pipeline request
+      |
+      v
+Compile one execution plan
+      |
+      v
+Select and validate a starting checkpoint
+      |
+      v
+Execute required phases; explain skipped phases
+      |
+      v
+Produce one GenerationRun
+      |
+      v
+Preview --------------------&gt; explicit Apply
+</code></pre>
+<p>Generate domain, Generate class preview, Sample, Enrich and Remap are named request
+factories for this pipeline. They are not separate implementations and are not encoded
+as a large mode switch.</p>
+<h2 id="the-independent-run-dimensions">The independent run dimensions</h2>
+<p>The current commands are combinations of four decisions:</p>
+<ol>
+<li><strong>Input</strong> — where the graph comes from and which processing stage it represents.</li>
+<li><strong>Scope</strong> — which population and production chain this run may operate on.</li>
+<li><strong>Acquisition</strong> — whether external facts may be requested.</li>
+<li><strong>Output</strong> — how the result is presented and whether it may replace the current run.</li>
+</ol>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Flow</th>
+<th>Starting point</th>
+<th>Population scope</th>
+<th>Acquisition</th>
+<th>Transformation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Generate domain</td>
+<td>empty graph</td>
+<td>all producible classes</td>
+<td>all required facts</td>
+<td>complete</td>
+</tr>
+<tr>
+<td>Generate class preview</td>
+<td>empty graph</td>
+<td>one bounded production chain</td>
+<td>allowed, bounded</td>
+<td>complete</td>
+</tr>
+<tr>
+<td>Sample</td>
+<td>empty graph</td>
+<td>one class, very small bound</td>
+<td>allowed, tightly bounded</td>
+<td>complete</td>
+</tr>
+<tr>
+<td>Enrich</td>
+<td>saved graph</td>
+<td>existing population</td>
+<td>missing facts only</td>
+<td>rebuild affected results</td>
+</tr>
+<tr>
+<td>Remap</td>
+<td>best saved/cached graph</td>
+<td>existing population</td>
+<td>forbidden</td>
+<td>local reconstruction only</td>
+</tr>
+</tbody>
+</table></div>
+<p>The public API should be readable without exposing those combinations as booleans:</p>
+<pre><code class="language-java">PipelineRequest.generateDomain(...)
+PipelineRequest.generateClassPreview(...)
+PipelineRequest.sampleClass(...)
+PipelineRequest.enrich(...)
+PipelineRequest.remap(...)
+</code></pre>
+<p>The factories only construct immutable request data. They do not contain alternate
+execution sequences.</p>
+<h2 id="request-model">Request model</h2>
+<p>Conceptually:</p>
+<pre><code class="language-text">PipelineRequest
+  model
+  input (empty, or the actual typed checkpoint)
+  scope
+  acquisition
+  limits
+  output
+</code></pre>
+<h3 id="input">Input</h3>
+<pre><code class="language-text">PipelineInput
+  Empty
+  Checkpoint(GraphCheckpoint)
+</code></pre>
+<p>Input is not only a collection of objects. It names what has already happened to those
+objects, because reifying an already-reified graph or treating a final snapshot as raw
+source output is incorrect. The checkpoint itself owns its stage; the request must not
+carry a parallel stage enum that can disagree with it.</p>
+<h3 id="scope">Scope</h3>
+<pre><code class="language-text">WHOLE_DOMAIN
+CLASS_PRODUCTION_CHAIN(class)
+EXISTING_POPULATION
+</code></pre>
+<p>Scope owns population bounds, not individual acquisition or transform stages. A class
+sample follows the production chain required to make that class; it must not pretend a
+derived, statement, aggregate or owned class can be sampled as an unrelated root.</p>
+<h3 id="acquisition">Acquisition</h3>
+<pre><code class="language-text">ALL_REQUIRED
+MISSING_ONLY
+NONE
+</code></pre>
+<p>This is a permission and demand policy. It is not a promise that a request will occur.
+The compiled demand plan and checkpoint coverage determine the actual work.</p>
+<h3 id="limits">Limits</h3>
+<p>Limits are explicit values such as sample size, class limit, traversal depth and
+request/resource budgets. A preview is bounded through these values rather than by
+silently omitting semantic phases.</p>
+<h3 id="output">Output</h3>
+<pre><code class="language-text">PREVIEW
+REPLACEMENT_CANDIDATE
+</code></pre>
+<p>Every interactive run is inspectable before it mutates application state. Applying a
+replacement remains an explicit UI action.</p>
+<h2 id="typed-graph-checkpoints">Typed graph checkpoints</h2>
+<p>The largest obstacle to honest unification is that a <code>List&lt;WikidataDynamicObject&gt;</code> does
+not say what it contains. The pipeline needs a typed checkpoint:</p>
+<pre><code class="language-text">GraphCheckpoint
+  stage
+  objects
+  constructed records (an identity selection from objects)
+  retained evidence graph (the prior settled graph for local reconstruction)
+  loaded declarations
+  retained source evidence (on the normalized objects and loaded declarations)
+  graph-discovery ledger
+  quality
+  model fingerprint
+</code></pre>
+<p>Initial checkpoint stages:</p>
+<pre><code class="language-text">NORMALIZED_SOURCE_GRAPH
+CONSTRUCTED_GRAPH
+FINAL_GRAPH
+</code></pre>
+<p>The names describe semantic state, not storage location. A checkpoint may be in memory
+or restored from a snapshot.</p>
+<p><code>GenerationRun.RemapState.enrichedPool()</code> is the current partial form of a normalized
+checkpoint. It enables full reconstruction while it remains in memory. After restart,
+only a later-stage graph may be available, so Remap can safely run fewer transformations.
+The first refactor must represent that limitation explicitly rather than pretending the
+two cases are equivalent:</p>
+<pre><code class="language-text">Remap capability
+  FULL_RECONSTRUCTION
+  IDEMPOTENT_ONLY
+</code></pre>
+<p>The UI and query log must state which capability was planned and why. Persisting an
+additional normalized checkpoint is a later decision, forced by measured value rather
+than assumed by this refactor.</p>
+<h2 id="one-phase-vocabulary">One phase vocabulary</h2>
+<p>Every request is explained using the same ordered phases:</p>
+<pre><code class="language-text">1. Compile
+2. Stage input graph
+3. Discover population
+4. Acquire source facts
+5. Construct modeled records
+6. Resolve semantic worklist
+7. Acquire remaining external evidence
+8. Refresh derived values
+9. Hydrate names
+10. Finalize and validate
+11. Materialize instances
+</code></pre>
+<p>The compiled run plan marks each phase:</p>
+<pre><code class="language-text">RUN       required and permitted
+SKIP      unnecessary, with a reason
+BLOCKED   required but impossible under this request
+</code></pre>
+<p>For example, Remap should display the common pipeline rather than a separately authored
+short diagram:</p>
+<pre><code class="language-text">Compile                       RUN
+Stage input graph             RUN
+Discover population           SKIP — using existing population
+Acquire source facts          SKIP — acquisition forbidden
+Construct modeled records     RUN or limited by checkpoint stage
+Resolve semantic worklist     RUN
+External evidence             SKIP — acquisition forbidden
+Refresh derived values        RUN
+Hydrate names                 RUN locally or SKIP with reason
+Finalize and validate         RUN
+Materialize instances         RUN
+</code></pre>
+<p>This replaces <code>configured(...)</code>, <code>configuredRemap(...)</code> and <code>configuredEnrich(...)</code>
+with one description derived from the same compiled plan that execution consumes.</p>
+<h2 id="compiled-execution-plan">Compiled execution plan</h2>
+<p>The model and datasource bindings are compiled exactly once, before external work:</p>
+<pre><code class="language-text">CompiledPipelineRun
+  request
+  compiled model
+  compiled datasource plan
+  fact demands
+  ordered phase decisions
+  starting checkpoint capability
+</code></pre>
+<p>Neither the UI nor an individual phase re-derives these decisions. Preview diagrams,
+logs and execution consume the same object.</p>
+<p>Each executable step declares:</p>
+<pre><code class="language-text">requires artifacts/stage
+produces artifacts/stage
+whether network access is possible
+whether it supports the input checkpoint
+human explanation
+execute(context, state)
+</code></pre>
+<p>The planner validates all requirements before the first request. A malformed model,
+missing datasource capability or insufficient checkpoint therefore becomes an explained
+<code>BLOCKED</code> decision rather than a late exception or wasted acquisition.</p>
+<h2 id="shared-execution-state">Shared execution state</h2>
+<p>Every step receives one context:</p>
+<pre><code class="language-text">PipelineContext
+  compiled run
+  datasource services
+  cancellation
+  generation log
+  quality tracker
+  fact store
+  batch/checkpoint services
+</code></pre>
+<p>and advances one state:</p>
+<pre><code class="language-text">PipelineState
+  current graph checkpoint
+  produced roots
+  statement records
+  completed declarations
+  graph-discovery coverage
+  audits
+  materialized instances
+</code></pre>
+<p>The existing owners remain responsible for their concepts. For example,
+<code>SemanticConvergence</code> still owns its fixed point, the source execution plan still owns
+resolved datasource operations, and the batch package still owns retry and request
+checkpointing. The pipeline coordinates them; it does not reimplement them.</p>
+<h2 id="preview-and-sample-semantics">Preview and Sample semantics</h2>
+<p>The invariant is:</p>
+<blockquote>
+<p>A preview may contain fewer instances, but every included instance is produced with
+the same semantics as full generation.</p>
+</blockquote>
+<p>Therefore Generate class preview and Sample differ from Generate domain by scope and
+limits, not by ad-hoc phase omissions. Applicable statement construction, keyed
+reduction, owned composition, finalization and materialization still run.</p>
+<p>If a phase genuinely cannot produce a faithful bounded result, the planner marks it
+<code>SKIP</code> or <code>BLOCKED</code> with a visible reason. It must not quietly return a differently
+shaped instance. <code>GenerationPipeline.fullRun()</code> should ultimately disappear; its meaning
+becomes <code>run(PipelineRequest.generateClassPreview(...))</code>.</p>
+<h2 id="enrich-semantics">Enrich semantics</h2>
+<p>Enrich is:</p>
+<pre><code class="language-text">input       = saved graph
+scope       = existing population
+acquisition = missing only
+output      = replacement candidate
+</code></pre>
+<p>The planner computes missing demands before acquisition. Newly acquired facts invalidate
+and rerun the downstream phases that depend on them:</p>
+<pre><code class="language-text">new fact
+  -&gt; construct, when statement/model structure depends on it
+  -&gt; semantic convergence
+  -&gt; external evidence dependencies
+  -&gt; names
+  -&gt; finalization
+  -&gt; materialization
+</code></pre>
+<p>This dependency belongs to the phase/artifact contract. Enrich must not maintain a
+manually copied ordering that has to be updated whenever a new acquisition family is
+introduced.</p>
+<h2 id="remap-semantics">Remap semantics</h2>
+<p>Remap is:</p>
+<pre><code class="language-text">input       = best available checkpoint
+scope       = existing population
+acquisition = none
+output      = replacement candidate
+</code></pre>
+<p>With a normalized checkpoint it performs complete local reconstruction. With only a
+final graph it executes only operations proven safe on that stage and reports
+<code>IDEMPOTENT_ONLY</code>. Thus Remap and Enrich primarily differ in acquisition permission;
+they do not need different coordinators.</p>
+<h2 id="quality-and-history">Quality and history</h2>
+<p>Failure events remain historical; quality describes the final state. A later phase or
+iteration may satisfy a demand that failed earlier. The common pipeline therefore feeds
+one <code>GenerationQualityTracker</code> and derives quality after the final graph is known.</p>
+<p>Phase status is per run and checkpoint stage. It must not be inferred from whether a
+historical request failed or whether a collection happens to be empty.</p>
+<h2 id="migration-plan">Migration plan</h2>
+<h3 id="milestone-0--characterize-the-five-flows--done">Milestone 0 — characterize the five flows — <strong>DONE</strong></h3>
+<p>Recorded by <code>PipelineFlowsCharacterizationTest</code>, which reads executable call markers
+from each flow's source, excluding comments, because that is where the order is written
+and these flows need a network to run. This is temporary characterization evidence;
+Milestone 2 replaces it with the compiled phase decisions that execution itself
+consumes. What it found:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>flow</th>
+<th>order today</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Generate domain</td>
+<td>compile → plan → extract → acquire-statements → <strong>construct records + refresh derived values</strong> → semantic → external-evidence → finalize → materialize</td>
+</tr>
+<tr>
+<td>Enrich</td>
+<td>compile → semantic → external-evidence → <strong>refresh derived values</strong> → finalize</td>
+</tr>
+<tr>
+<td>Remap</td>
+<td>compile → <strong>construct</strong> → owned-components-only → finalize</td>
+</tr>
+<tr>
+<td>Generate class preview (<code>fullRun</code>)</td>
+<td>compile → extract → external-evidence → construct → canonicalize → materialize</td>
+</tr>
+<tr>
+<td>Sample</td>
+<td>extract → acquire-statements → construct-records → semantic → aggregate → materialize</td>
+</tr>
+</tbody>
+</table></div>
+<p>Five flows, five orderings. Three discrepancies to remove, and one invariant already
+held:</p>
+<ol>
+<li>
+<p><strong>The apparent Construct/Semantic inversion combines two different operations.</strong>
+Generate starts from normalized source data, so it must construct statement records
+before semantic work can see them. Enrich starts from an already-constructed saved
+graph and does not reify again; its <code>StatementTransforms.applyIdempotent</code> call is a
+refresh of aggregates, restrictions, inverts and projections after newly declared and
+external values have been acquired. The checkpoint therefore decides whether
+<strong>construct records</strong> runs; this is not a per-flow ordering option.</p>
+<p>A narrower, real discrepancy remains. Generate performs the replayable derived-value
+refresh inside <code>StatementTransforms.apply</code>, before semantic and external acquisition,
+and does not refresh again afterwards. Enrich refreshes after both. If either
+acquisition supplies an input to an aggregate, restriction, invert or projection, the
+flows can disagree. Milestone 2 must expose <strong>construct records</strong> and <strong>refresh derived
+values</strong> as separate decisions. The latter is scheduled from dependencies after its
+last contributing producer (or reported as the present Generate discrepancy until
+execution is unified), never selected by a <code>generate/enrich</code> ordering flag.</p>
+</li>
+<li>
+<p>~~<strong>Remap composes parts without the semantic worklist</strong>, calling <code>OwnedComponents</code>
+directly. Composition depends on kinds, so this is the variation most likely to be a
+latent bug rather than an economy.~~ <strong>This finding was wrong.</strong> Remap classified kinds
+from stored evidence before composing, and said so in a comment. The record could not
+see the call because the marker set had no entry for <code>SnapshotEntityKindClassifier</code>,
+and the gap was read as evidence of absence.</p>
+<p>What Remap actually lacked is smaller and still real: it stamped roles only on the
+components it had just made, never on the pool before classifying, and it did ONE pass
+where the worklist runs to a fixed point. Composition can unlock composition, so one
+pass is a different answer rather than a cheaper one. Routing Remap onto
+<code>SemanticWorklistStep</code> adds both.</p>
+</li>
+<li>
+<p><strong>The preview omits the semantic worklist entirely, and neither it nor Sample
+finalizes.</strong> The preview says so in a comment and explains why; the design's answer is
+that a bounded run differs by scope and limits, never by dropping a phase. Sample
+gained the semantic worklist while this was being written (a sampled Oscars Nominee
+was never classified, so it never became a Person and its P31 field never loaded);
+finalization is what it still skips.</p>
+</li>
+</ol>
+<p>Held already: <strong>Remap reaches no network</strong> — no extract, no statement acquisition, no
+external evidence.</p>
+<p>Result counts and input graph shape are not yet recorded; they need a representative
+run against saved domains and belong with Milestone 4's comparison.</p>
+<h3 id="milestone-1--request-and-checkpoint-vocabulary--done">Milestone 1 — request and checkpoint vocabulary — <strong>DONE</strong></h3>
+<p><code>PipelineRequest</code> (with <code>PipelineInput</code>, <code>Acquisition</code>, <code>Output</code>), <code>PipelineScope</code>,
+<code>PipelineLimits</code> and <code>GraphCheckpoint</code> (with <code>Stage</code> and <code>RemapCapability</code>). Nothing
+executes yet; this is the vocabulary the flows will be described in.</p>
+<p>Decisions taken while writing it:</p>
+<ul>
+<li><strong>A scope is one value, one way of being scoped</strong>, following <code>EntityBound</code>. Two
+independent fields would let a run name a class AND claim the whole domain, and
+something would have to rank them. <code>CLASS_PRODUCTION_CHAIN</code> names its class; the
+others may not.</li>
+<li><strong>Unbounded means the model's own limits, not the absence of limits.</strong> A bounded run
+adds a bound; it never removes the ones the model already carries.</li>
+<li><strong>Two unanswerable requests are refused where they are made</strong>: starting from an empty
+graph with acquisition <code>NONE</code> has no source at all, and starting from an empty graph
+scoped to the existing population has no population. Everything else is a run that
+does something, and what a phase can do under it is the planner's question.</li>
+<li><strong>Remap capability is derived from the checkpoint stage</strong>, not stored. It was implicit
+in whether <code>RemapState</code> happened to be null: with the enriched pool in memory a Remap
+rebuilt everything, and after a restart it quietly did less.
+<code>GenerationRun.remapCheckpoint(graphDiscovery)</code> now says which it is —
+<code>NORMALIZED_SOURCE_GRAPH</code> → <code>FULL_RECONSTRUCTION</code>, otherwise <code>IDEMPOTENT_ONLY</code>.</li>
+<li><strong><code>RemapState.enrichedPool</code> is a normalized source graph</strong> under another name, which is
+why full reconstruction is possible from it. Recorded on both, adapted rather than
+replaced.</li>
+<li><strong>A checkpoint carries the fingerprint of the model that made it</strong>
+(<code>DomainSave.signature</code>), and an unknown signature on either side makes no claim
+rather than answering "yes".</li>
+<li><strong>The checkpoint is the input.</strong> <code>PipelineInput</code> is either empty or carries the actual
+<code>GraphCheckpoint</code>; there is no second input-stage enum to contradict
+<code>GraphCheckpoint.Stage</code>.</li>
+<li><strong>Depth zero remains a real bound.</strong> It means “follow no child edges,” as it does in
+<code>RuleTreeExtractor</code>. “Use the model's configured limit” is represented separately as
+<code>AS_CONFIGURED</code> and invalid negative values are refused rather than reinterpreted.</li>
+<li><strong>Checkpoint state is not invented.</strong> A <code>GenerationRun</code> checkpoint requires the
+current graph-discovery ledger explicitly and carries the run's quality. It may not
+silently substitute an empty ledger for state owned by the loaded snapshot/UI.</li>
+</ul>
+<p>Not built, for want of a forcing reason: request/resource budgets, which the design
+lists among limits but nothing in the code asks for yet.</p>
+<h3 id="milestone-2--compile-once--in-progress">Milestone 2 — compile once — <strong>IN PROGRESS</strong></h3>
+<p>Done: <code>PipelinePhase</code>, <code>PhaseDecision</code> and <code>CompiledPipelineRun</code>, which decides every
+phase from the request alone. No flow name reaches the planner; there is no
+generate/enrich order switch.</p>
+<ul>
+<li><strong>Construct records is derived from the input checkpoint.</strong> Empty or
+<code>NORMALIZED_SOURCE_GRAPH</code> → RUN; <code>CONSTRUCTED_GRAPH</code> or <code>FINAL_GRAPH</code> → SKIP, because
+reifying again would build a second copy of every record. This is what dissolved the
+apparent Generate/Enrich inversion.</li>
+<li><strong>Refresh derived values is scheduled from dependencies.</strong>
+<code>refreshDerivedValuesAfter()</code> returns the last phase that both produces field values
+and actually runs, so Generate and Enrich converge on <code>ACQUIRE_EXTERNAL_EVIDENCE</code>
+without anyone choosing, and a run that acquires nothing converges on the semantic
+worklist. <code>PipelinePhase.producesFieldValues()</code> is where that dependency is stated —
+a coarse first form: it names the phases that can supply a value, not yet the fields
+each transform consumes.</li>
+<li><strong>A phase that does not run carries a reason</strong>, enforced in <code>PhaseDecision</code>: a silent
+skip is indistinguishable from a phase somebody forgot. A phase that runs may not
+carry one either — it explains itself by running.</li>
+<li><strong>An uncompilable model BLOCKS every phase after COMPILE</strong>, with the validation report
+as the reason, before anything is fetched. So does a scope naming a class the model
+does not contain.</li>
+<li><strong>Sample and Generate domain produce identical phase decisions</strong>, which is the design's
+invariant made checkable: they differ by scope and limits and by nothing else.</li>
+</ul>
+<p><strong>Compile once is now true of the model.</strong> Every production flow that executes a run —
+Generate domain, Generate class preview, Sample, Enrich and Remap — reads
+<code>CompiledPipelineRun.model()</code> instead of compiling for itself. Generate, Enrich and
+Remap also carry the same compiled-run object from the UI description into the query. A
+Generate run previously compiled the model twice, once to say what would happen and once
+to make it happen, and the two could describe different models the moment anything edited
+one between them. Each flow now also refuses a blocked plan before it fetches, with the
+model's validation report as the reason. Generate performs this refusal before unit
+lookup, which is itself an external request rather than harmless preparation.</p>
+<p>Phase decisions are exhaustive: constructing a <code>CompiledPipelineRun</code> without one
+decision per <code>PipelinePhase</code> is refused. An omitted entry can no longer become implicit
+permission to run through a default.</p>
+<p>The semantic worklist is not itself classified as a network phase. It always contains
+local stamping, stored-evidence classification and owned composition; acquisition
+permission controls the missing-fact operation inside it. This lets Remap run the local
+semantic subset under <code>NONE</code> while still receiving no acquisition client.</p>
+<p><code>OneCompilePerRunTest</code> holds it, and states the distinction it rests on: an advisor
+explaining a class, a panel deriving inverts and a transform deriving reifications each
+compile for a question of their own and are not runs. What may not compile for itself is
+a flow that executes one.</p>
+<p>Still open in this milestone:</p>
+<ul>
+<li>The compiled datasource plan and fact demands are not yet owned here; today they are
+built inside the flows.</li>
+<li>The explanatory diagram is built from the compiled run but still enumerates its own
+phases in <code>configured(...)</code>, <code>configuredRemap(...)</code> and <code>configuredEnrich(...)</code>.
+<code>CompiledPipelineRun.explain()</code> derives one description from the decisions; switching
+the UI onto it changes what a reader sees — Generate would gain "Stage input graph"
+and "Refresh derived values" rows — so it is a deliberate step, not a tidy-up.</li>
+<li><code>HYDRATE_NAMES</code> is SKIPped under acquisition <code>NONE</code>. Whether names can be hydrated
+locally from stored labels is unverified; the reason says what was assumed, and it
+should be checked rather than left as an assumption.</li>
+</ul>
+<h3 id="milestone-3--common-executor-and-local-tail--in-progress">Milestone 3 — common executor and local tail — <strong>IN PROGRESS</strong></h3>
+<p>Done: <code>PipelineStep</code>, <code>PipelineState</code>, <code>PipelineContext</code>, <code>PipelineExecutor</code>, and the
+local tail as steps — <code>FinalizeStep</code> and <code>MaterializeStep</code>. The steps reimplement
+nothing: finalization is still <code>DomainFinalization</code>, materialization still
+<code>GenerationPipeline.buildRuntime</code>/<code>materialize</code>. What is new is the contract they are
+called through.</p>
+<ul>
+<li><strong>The order is <code>PipelinePhase</code>'s and belongs to nobody else.</strong> Steps are registered in
+any order and run in the vocabulary's.</li>
+<li><strong>Three refusals, each before a step runs rather than during it</strong>: a phase the plan did
+not mark RUN is not run and the plan's reason is reported; a step whose required stage
+the graph has not reached is refused; and a step that reaches the network under a run
+forbidden to acquire is refused even if a plan wrongly said RUN. The last is a second
+lock on the invariant the whole Remap flow rests on.</li>
+<li><strong>A context for a forbidden run is not given a client to acquire with.</strong> "Reaches no
+network" becomes a property of what a step HAS, not of what it remembers not to call.</li>
+<li><strong>A stage is reached, not set.</strong> <code>PipelineState.reached</code> refuses to move a graph
+backwards, so a step cannot quietly undo the stage another established.</li>
+<li><strong>Cancellation does not return an incomplete success.</strong> The executor throws before
+the next step runs. A caller therefore cannot continue and dereference finalization or
+materialization artifacts which cancellation deliberately prevented.</li>
+</ul>
+<p><strong>Generate domain's tail is routed.</strong> <code>DomainFinalization</code> and materialization are
+reached through <code>FinalizeStep</code> and <code>MaterializeStep</code>, over one <code>PipelineState</code>.</p>
+<p>Two decisions worth recording:</p>
+<ul>
+<li><strong>Two executor calls, not one.</strong> About 120 lines of reporting sit between the two
+phases in <code>GenerateDomainQuery</code>, and folding them into a single call would move what a
+reader sees mid-run. The ordering guarantee does not come from a single call: materialize
+requires a <code>FINAL_GRAPH</code> and only finalize leaves one, so calling them the wrong way
+round is refused rather than quietly mapping an unfinalized graph.</li>
+<li><strong>The state shares the flow's pool rather than copying it</strong>, via <code>PipelineState.over</code>.
+Finalization prunes — dead stubs, orphans, records missing a required field — and a copy
+would prune the copy while the flow kept holding what was removed. A state built
+<code>from</code> a checkpoint makes one graph-preserving deep copy, because a checkpoint records
+what was and a run does not edit its own history. Its constructed-record selection is
+copied with the graph so every selected record remains the same object as its pool
+member after resume.</li>
+</ul>
+<p>The characterization recognised the change: with the tail behind the executor,
+<code>GenerateDomainQuery</code> no longer contains <code>DomainFinalization.apply</code> or <code>buildRuntime</code>. A
+routed phase is now recognised by the step it registers — the record migrating, one phase
+at a time, towards the decisions themselves.</p>
+<p><strong>Network permission is per operation, not per phase.</strong> <code>PipelineStep.networkUse()</code>
+replaces the boolean with <code>NONE</code> / <code>OPTIONAL</code> / <code>REQUIRED</code>, and the executor refuses only
+<code>REQUIRED</code> under acquisition <code>NONE</code>.</p>
+<ul>
+<li><code>SemanticConvergence</code> now runs its LOCAL subset when it has no client — stamping roles,
+classifying kinds from stored evidence, composing owned parts. A run forbidden to
+acquire is not a run forbidden to think, and this is what lets a Remap converge instead
+of reaching past the worklist for <code>OwnedComponents</code> alone and skipping the two steps
+composition depends on. That removes the shortcut Milestone 0 recorded as a
+discrepancy, in principle; routing Remap onto the step is what makes it true in fact.</li>
+<li>The subset is chosen by what the context HAS, not by what a step remembers not to call:
+a forbidden run carries no client, so the acquiring half is unreachable.</li>
+<li>Companion matching is the only acquiring part of construction, so the two operations
+are explicit: <code>ConstructRecordsStep.acquiring(...)</code> is <code>REQUIRED</code>, while
+<code>replaying(cachedSets)</code> is <code>NONE</code>. No arbitrary function is admitted on the local
+path. This is what makes acquisition permission enforceable rather than a promise by
+the caller.</li>
+<li>A normalized Remap checkpoint carries the prior final graph as retained evidence.
+Local convergence reads that graph for kind classification and owned-part reuse; a QID
+for which neither the normalized nor retained graph has evidence remains explicitly
+unresolved, but is not recorded as a new network failure under acquisition <code>NONE</code>.</li>
+</ul>
+<p><strong>Generate is routed end to end.</strong> Construction, the worklist, finalization and
+materialization all run through the executor over ONE <code>PipelineState</code>, created where the
+reify pool is and carried to the end. Generate's phases operate on the same list
+throughout — <code>pool</code> IS <code>reifyPool</code>, and the worklist's roots are that pool — so one state
+spans them without any phase needing a view of its own.</p>
+<p>The steps return their whole result, not a count: the run reads the companion sets it
+fetched (to cache for a later Remap), the self-references construction found, the records
+a projection changed, and what the worklist settled or could not. A step that reported
+only a number would make its caller re-derive the rest, which is how a second answer gets
+into a run.</p>
+<p><strong>Remap's and Enrich's tails are routed too.</strong> Both finalize and materialize through the
+executor over one state. Remap's context carries no client, so finalization's local form
+is the only reachable one rather than the one it is trusted to choose; Enrich's carries
+one, so the same step does more because it was given more. <code>FinalizeStep</code> therefore
+declares OPTIONAL network use: canonicalization and pruning are local; disambiguation
+evidence is acquired only when the context provides a client.</p>
+<p><code>MaterializeStep</code> uses a runtime the flow already built, when there is one. Enrich and
+Remap build one before acquisition deliberately — compiling the model's classes is slow
+and proves the model compiles at all, so a failure costs a moment instead of minutes of
+fetching. Building a second one to map through would compile the same classes twice and
+leave the run carrying a runtime that did not produce its own instances.</p>
+<p><strong>Both Remap scopes run the same executable steps.</strong> A loaded final snapshot starts with
+the replayable derived transforms; an in-memory normalized graph additionally runs
+<code>ConstructRecordsStep.replaying(cachedSets)</code>. From there both use
+<code>SemanticWorklistStep</code>, <code>FinalizeStep</code> and <code>MaterializeStep</code>. The local path reads the
+previous run's objects as evidence, which is what <code>GraphCheckpoint</code>'s retained evidence
+exists for. Roles are stamped on the pool before classification, and the worklist
+iterates to a fixed point where the old paths performed one pass.</p>
+<p>If retained evidence cannot settle a kind, Remap carries those QIDs into final-state
+quality and tells the reader that Enrich can acquire the missing evidence. It does not
+record a network failure, because no network operation was attempted under <code>NONE</code>.</p>
+<p>That is a behaviour change on a flow that produces saved data, and it has not been run.
+A Remap before and after, compared on counts, is what would settle it — Nobel's baseline
+makes that comparison meaningful now.</p>
+<p><strong>Verified against real data (2026-09-05).</strong> Nobel regenerated with Generate's four
+phases routed reproduces the baseline exactly:</p>
+<pre><code>2026-09-04T17:12:05  total=3367 Name=989 Person=989 LaureatesWithMotivation=716 NobelPrize=634 Laureate=33 Categories=6
+2026-09-05T14:32:15  total=3367 Name=989 Person=989 LaureatesWithMotivation=716 NobelPrize=634 Laureate=33 Categories=6
+</code></pre>
+<p>The query log shows the four phases running through the executor, in order, reporting
+what each step returned — 716 records constructed, 989 owned parts and 989 kinds settled
+over 6743 field values, nothing dead or orphaned at finalization, 3361 instances
+materialized. Convergence reached its fixed point after two productive iterations.</p>
+<p>Not verified: the snapshot is 845 bytes larger than the previous run's. It is not tracked
+and the previous file was overwritten, so the difference cannot be attributed — a day of
+live Wikidata is the likely cause, and the counts are the artifact this project uses for
+"did the numbers move". Quality, graph coverage and source-yield reporting are compared
+only as far as the log shows them.</p>
+<h3 id="milestone-4--generate-domain--partly-done">Milestone 4 — Generate domain — <strong>PARTLY DONE</strong></h3>
+<p>Generate is on the executor for construction, the worklist, finalization and
+materialization, and a real regeneration of Nobel reproduces the previous run's counts
+exactly (see Milestone 3). What is not yet compared is a domain with statement-heavy
+external evidence and a non-trivial quality report — Oscars, which is the next
+regeneration to make.</p>
+<p>Original scope:</p>
+<ul>
+<li>Move Generate domain onto the executor without changing output.</li>
+<li>Compare instance counts, quality, graph coverage, source-yield reporting and query
+logs against a saved representative run.</li>
+</ul>
+<h3 id="milestone-5--bounded-production">Milestone 5 — bounded production</h3>
+<ul>
+<li>Express Generate class preview and Sample as bounded production scopes.</li>
+<li>Remove semantic omissions; where faithful bounded execution is impossible, expose the
+planner's reason.</li>
+<li>Verify that sampled instances have the same shape as their full-run counterparts.</li>
+</ul>
+<h3 id="milestone-6--enrich-and-remap">Milestone 6 — Enrich and Remap</h3>
+<ul>
+<li>Route Enrich with <code>MISSING_ONLY</code> and dependency-driven downstream invalidation.</li>
+<li>Route Remap with <code>NONE</code> and checkpoint-dependent capability.</li>
+<li>Verify behavior both with an in-memory normalized checkpoint and after restoring a
+saved final graph.</li>
+</ul>
+<h3 id="milestone-7--delete-parallel-orchestration">Milestone 7 — delete parallel orchestration</h3>
+<ul>
+<li>Remove <code>fullRun()</code> and separately authored Generate/Enrich/Remap phase descriptions.</li>
+<li>Remove overloads whose only role was to reconstruct context or recompile plans.</li>
+<li>Keep named request factories as the user-facing vocabulary.</li>
+</ul>
+<p>Deletion follows forcing tests and representative domain comparisons; it is not done in
+advance merely to make the new abstraction appear complete.</p>
+<h2 id="acceptance-criteria">Acceptance criteria</h2>
+<ul>
+<li>Every flow compiles exactly one <code>CompiledPipelineRun</code> before external work.</li>
+<li>One phase vocabulary and one compiled decision set drive both the diagram and execution.</li>
+<li>Every skipped phase has a visible, factual reason.</li>
+<li>Network work is impossible when acquisition is <code>NONE</code>.</li>
+<li>Enrich requests only demands not answered by its checkpoint and reruns every affected
+downstream phase.</li>
+<li>Remap states whether it is full reconstruction or idempotent-only.</li>
+<li>Preview and Sample differ from full generation only by declared scope and limits;
+included instances have the same semantics.</li>
+<li>Cancellation, quality, graph-discovery coverage and audits reach <code>GenerationRun</code>
+through the same state for all flows.</li>
+<li>No UI action applies a run without explicit confirmation.</li>
+</ul>
+<h2 id="non-goals">Non-goals</h2>
+<ul>
+<li>Migrating old snapshots.</li>
+<li>Persisting a normalized checkpoint before measurements justify it.</li>
+<li>Replacing <code>SemanticConvergence</code>, datasource operations, the fact store or the batch
+executor.</li>
+<li>Introducing a general-purpose workflow language.</li>
+<li>Hiding flow differences behind booleans or a five-valued mode switch.</li>
+</ul>
+
+    </main>
+    <footer>Generated from <code>docs/parameterized-generation-pipeline.md</code>; edit the Markdown, not this page.</footer>
+  </div>
+</body>
+</html>

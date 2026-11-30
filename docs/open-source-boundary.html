@@ -1,0 +1,291 @@
+<!doctype html>
+<!-- Generated from open-source-boundary.md by DocsHtmlIsGeneratedTest. Edit the Markdown, then regenerate. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Open-source boundary: evidence model builder · quiz docs</title>
+  <style>
+    :root { color-scheme: light; --paper: #f6f7f3; --card: #fff; --ink: #182721;
+      --muted: #485c51; --green: #176043; --line: #d6e1d9; --night: #143629; --code: #eef2ee; }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) { --paper: #121716; --card: #1a2120; --ink: #e3e9e6;
+        --muted: #9aa8a3; --green: #6cc4b2; --line: #2e3836; --night: #0e2219; --code: #222b29;
+        color-scheme: dark; }
+    }
+    :root[data-theme="dark"] { --paper: #121716; --card: #1a2120; --ink: #e3e9e6;
+      --muted: #9aa8a3; --green: #6cc4b2; --line: #2e3836; --night: #0e2219; --code: #222b29;
+      color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.6 system-ui, sans-serif; }
+    header { background: var(--night); color: #dcefe3; padding: .9rem 0; font-size: .9rem; }
+    header a { color: #f4fff8; }
+    .wrap { max-width: 56rem; margin: auto; padding: 0 1rem; }
+    main { margin: 1.5rem auto 3rem; padding: clamp(1rem, 3vw, 2rem); background: var(--card);
+      border: 1px solid var(--line); border-radius: .8rem; }
+    h1, h2, h3 { font-family: Georgia, serif; line-height: 1.2; }
+    h1 { margin-top: 0; font-size: clamp(1.8rem, 1.3rem + 2.2vw, 2.6rem); overflow-wrap: anywhere; }
+    a { color: var(--green); text-underline-offset: .18em; overflow-wrap: anywhere; }
+    code { background: var(--code); padding: .05em .3em; border-radius: .25em; font-size: .9em; }
+    pre { background: var(--code); padding: .8rem 1rem; border-radius: .5rem; overflow-x: auto; }
+    pre code { background: none; padding: 0; }
+    .table-wrap { overflow-x: auto; margin: 1rem 0; }
+    table { border-collapse: collapse; min-width: 100%; font-size: .92rem; }
+    th, td { border: 1px solid var(--line); padding: .4rem .6rem; text-align: left; vertical-align: top; }
+    th { background: var(--code); }
+    blockquote { margin: 1rem 0; padding: .2rem 1rem; border-left: 3px solid var(--green); color: var(--muted); }
+    footer { color: var(--muted); font-size: .85rem; padding-bottom: 2rem; }
+  </style>
+</head>
+<body>
+  <header><div class="wrap"><a href="index.html">Documentation</a> · Open-source boundary: evidence model builder</div></header>
+  <div class="wrap">
+    <main>
+<h1 id="open-source-boundary-evidence-model-builder">Open-source boundary: evidence model builder</h1>
+<h2 id="purpose">Purpose</h2>
+<p>The first open-source part of this project should be the engine that turns a
+declarative domain model and heterogeneous source data into an explainable,
+reproducible typed snapshot.</p>
+<p>Its working product statement is:</p>
+<blockquote>
+<p>Define a domain model, bind its classes and fields to data sources, inspect the
+acquisition plan, execute it safely, and trace how every resulting value and
+classification was produced.</p>
+</blockquote>
+<p>This is useful without the quiz application. ModelBuilder is its authoring client;
+TransformApp and quiz generation are downstream consumers of its snapshots.</p>
+<p>“Evidence model builder” is a working description, not yet a repository or module
+name. A public name should wait until the boundary has survived the History example.</p>
+<h2 id="the-boundary">The boundary</h2>
+<pre><code class="language-text">Domain definition + source recipes
+                 |
+                 v
+        compile and validate
+                 |
+                 v
+       immutable execution plan
+                 |
+                 v
+  checkpointed source acquisition
+                 |
+                 v
+      evidence / retained facts
+                 |
+                 v
+       semantic convergence
+                 |
+                 v
+ typed snapshot + quality + lineage
+</code></pre>
+<p>The compiled execution plan is the central seam. A durable <code>SourceRecipe</code> says
+what the author configured. A <code>DatasourceProvider</code> resolves it into a prepared,
+provider-owned operation. The execution plan validates conflicting targets and
+records what will acquire data versus what an existing acquisition pass retains.</p>
+<p>The present <code>domain.datasource.api.SourceExecutionPlan</code> is the beginning of this seam,
+not the finished public API. Today some prepared families still execute at their
+existing Wikidata generation boundaries. Extraction is complete only when the
+engine owns orchestration without duplicating those carefully tuned batching,
+caching and checkpoint implementations.</p>
+<h2 id="inputs">Inputs</h2>
+<ul>
+<li>A domain definition: classes, inheritance, fields, cardinality, reference
+targets, statement and owned-component structure, and served roots.</li>
+<li>Source bindings attached to typed configuration slots such as class population,
+class identity/name, and field value.</li>
+<li>A registry of installed datasource providers.</li>
+<li>Run policy: cancellation, retry, concurrency, cache budget and checkpoint path.</li>
+<li>An optional prior snapshot for incremental work.</li>
+</ul>
+<p>Provider-specific request grammar remains inside its provider. The common layer
+asks for capabilities such as class population or field values; it must not grow a
+lowest-common-denominator query language that attempts to reproduce SPARQL, MediaWiki
+requests and future relational queries.</p>
+<h2 id="outputs">Outputs</h2>
+<p>One generation result should carry all of the following together:</p>
+<ul>
+<li>the typed snapshot;</li>
+<li>its model fingerprint and source bindings;</li>
+<li>final generation quality, including unavailable identifiers and incomplete
+declarations;</li>
+<li>source-yield and acquisition measurements;</li>
+<li>evidence lineage and source document versions;</li>
+<li>an execution record suitable for the explanatory pipeline view;</li>
+<li>checkpoint/resume metadata.</li>
+</ul>
+<p>Failure events are history; quality describes the final state. A request that failed,
+split and later succeeded remains visible in the execution record but must not make
+the resulting entity partial.</p>
+<h2 id="initial-public-concepts">Initial public concepts</h2>
+<p>The first headless API should expose concepts, not desktop widgets:</p>
+<pre><code class="language-java">CompilationResult compile(DomainDefinition definition,
+                          DatasourceRegistry providers);
+
+GenerationResult generate(CompilationResult compilation,
+                          GenerationContext context,
+                          ProgressSink progress);
+</code></pre>
+<p>The exact Java signatures are intentionally unsettled. The required properties are:</p>
+<ol>
+<li>Compilation is read-only and produces an immutable plan.</li>
+<li>Execution consumes the exact plan that was explained to the user.</li>
+<li>Cancellation, progress, retries and checkpoints are explicit inputs or outputs.</li>
+<li>Headless execution does not import Swing, ModelBuilder or TransformApp.</li>
+<li>Providers own their request grammar and backend-specific optimization.</li>
+<li>Snapshots do not require provider-specific Java object identities to deserialize.</li>
+</ol>
+<p>Likely public capability areas are:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Area</th>
+<th>Responsibility</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Model</td>
+<td>Typed classes, fields, structures and source-binding targets</td>
+</tr>
+<tr>
+<td>Datasource</td>
+<td>Providers, recipes, prepared operations and capability discovery</td>
+</tr>
+<tr>
+<td>Planning</td>
+<td>Validation, demand closure and an immutable execution manifest</td>
+</tr>
+<tr>
+<td>Acquisition</td>
+<td>Batching, bounded concurrency, retry/split, cancellation and checkpointing</td>
+</tr>
+<tr>
+<td>Evidence</td>
+<td>Source references, document versions, fragments and value lineage</td>
+</tr>
+<tr>
+<td>Construction</td>
+<td>Reification, owned composition, classification and canonical references</td>
+</tr>
+<tr>
+<td>Convergence</td>
+<td>Bounded iterations until nothing is discovered, loaded, classified or composed</td>
+</tr>
+<tr>
+<td>Quality</td>
+<td>Final completeness, unavailable work and validation findings</td>
+</tr>
+<tr>
+<td>Reporting</td>
+<td>Source yield, cache/request measurements and phase execution history</td>
+</tr>
+<tr>
+<td>Snapshot</td>
+<td>Stable provider-neutral persistence and model fingerprinting</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="included-in-the-first-extraction">Included in the first extraction</h2>
+<ul>
+<li>Datasource provider, registry, recipe, binding and execution-plan contracts.</li>
+<li>Class-population, class-name/identity and field-value bindings.</li>
+<li>Wikidata as the primary structured provider.</li>
+<li>Wikipedia categories and infoboxes as a structurally different secondary provider.</li>
+<li>The existing adaptive batch executor and append-only checkpoint semantics.</li>
+<li>Demand planning, retained-fact caching and source-yield measurement.</li>
+<li>Evidence records and structural media/value persistence.</li>
+<li>Semantic convergence, typed snapshot construction and generation quality.</li>
+<li>A headless runner and a machine-readable execution record.</li>
+<li>The model behind the explanatory pipeline diagram.</li>
+</ul>
+<h2 id="outside-the-first-extraction">Outside the first extraction</h2>
+<ul>
+<li>Quiz assembly, question generation and play.</li>
+<li>TransformApp's complete curation workflow.</li>
+<li>Swing dialogs and <code>objectview</code> rendering as public dependencies.</li>
+<li>Domain-specific presentation, search and grouping configuration.</li>
+<li>Compatibility constructors and legacy model controls as public API.</li>
+<li>DBpedia unless the History example demonstrates unique value from it.</li>
+<li>A generic source-neutral query AST.</li>
+<li>A SQL provider until a concrete relational dataset can test the abstraction.</li>
+</ul>
+<p>These can remain clients or later extensions. Excluding them is not a judgement on
+their value; it keeps the first public promise small enough to explain and maintain.</p>
+<h2 id="dependency-rule">Dependency rule</h2>
+<p>The target dependency direction is:</p>
+<pre><code class="language-text">provider implementations
+          |
+          v
+source-to-snapshot engine
+          |
+          v
+snapshot/domain contracts
+       /         \
+ModelBuilder   TransformApp / quiz
+</code></pre>
+<p>In practical terms, code inside the extracted engine must not import packages owned
+by ModelBuilder, TransformApp, quiz generation, Swing or <code>objectview</code>. A temporary
+adapter may translate the existing <code>GeneratedProjectModel</code> into the headless domain
+definition, but the public engine must not accept that UI-era model directly.</p>
+<p><code>DomainModel</code> currently mixes a useful domain contract with declarations referring
+to <code>domain.config</code>. That is evidence that the persistent domain definition
+and the served/curatable snapshot view still need to be separated before extraction.</p>
+<h2 id="extraction-sequence">Extraction sequence</h2>
+<h3 id="1-pin-current-behaviour">1. Pin current behaviour</h3>
+<ul>
+<li>Save execution records for Movies and Oscar Nominations as regression fixtures.</li>
+<li>Record root counts, final object counts, quality, source yield and representative
+lineage—not request order or wall-clock timing.</li>
+<li>Add the History example as an acceptance test before moving packages.</li>
+</ul>
+<h3 id="2-introduce-the-headless-facade">2. Introduce the headless facade</h3>
+<ul>
+<li>Define compilation and generation results around the existing plan and pipeline.</li>
+<li>Run it from a test without constructing either desktop application.</li>
+<li>Make the explanatory component consume its execution record.</li>
+</ul>
+<h3 id="3-move-one-dependency-closed-vertical-path">3. Move one dependency-closed vertical path</h3>
+<p>Move or factor contracts in this order:</p>
+<ol>
+<li>datasource recipes, bindings, providers and prepared operations;</li>
+<li>immutable planning and demand manifest;</li>
+<li>acquisition/checkpoint contracts and evidence records;</li>
+<li>construction, convergence, quality and snapshot output.</li>
+</ol>
+<p>After each move, ModelBuilder must call the extracted path. Do not leave a parallel
+“new engine” implementation beside the production generator.</p>
+<h3 id="4-prove-the-boundary-with-history">4. Prove the boundary with History</h3>
+<p>History must be configured and generated only through public contracts. Any reach
+into a ModelBuilder class is a missing public concept or an adapter responsibility.
+The example should remain deliberately small enough to regenerate during development.</p>
+<h3 id="5-publish-only-after-the-second-provider-is-real">5. Publish only after the second provider is real</h3>
+<p>Wikidata plus Wikipedia should exercise different acquisition shapes and prevent a
+Wikidata-shaped plugin API. At that point the package can become a separate module or
+repository with semantic versioning and provider authoring documentation.</p>
+<h2 id="acceptance-criteria-for-the-first-public-slice">Acceptance criteria for the first public slice</h2>
+<ul>
+<li>A clean checkout can generate the History snapshot headlessly.</li>
+<li>The user can inspect the exact compiled plan before permitting network work.</li>
+<li>The explained plan and executed plan are the same immutable value.</li>
+<li>Interrupting and resuming produces the same final snapshot as an uninterrupted run.</li>
+<li>Every stored external value can report its provider and source document/version.</li>
+<li>The report distinguishes request history from final completeness.</li>
+<li>Adding a provider requires implementing datasource contracts, not editing the engine.</li>
+<li>Neither ModelBuilder nor TransformApp is needed on the engine's runtime classpath.</li>
+<li>Movies and Oscar Nominations retain their semantic output through the extraction.</li>
+</ul>
+<h2 id="open-decisions">Open decisions</h2>
+<ul>
+<li>Public project/module name.</li>
+<li>Whether the first stable snapshot format remains JSON or gains a versioned envelope.</li>
+<li>How much of the current rule-tree model belongs in the public domain definition.</li>
+<li>Whether identity/name is one source binding with two projections or two explicit slots.</li>
+<li>Which History facts warrant Wikipedia or Wikisource evidence strongly enough to make
+the value of multiple providers visible.</li>
+</ul>
+<p>The History experiment should answer these questions before APIs are declared stable.</p>
+
+    </main>
+    <footer>Generated from <code>docs/open-source-boundary.md</code>; edit the Markdown, not this page.</footer>
+  </div>
+</body>
+</html>

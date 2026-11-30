@@ -1,0 +1,166 @@
+<!doctype html>
+<!-- Generated from effective-class-explanation-and-sampling.md by DocsHtmlIsGeneratedTest. Edit the Markdown, then regenerate. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Effective Class Explanation and Uniform Sampling · quiz docs</title>
+  <style>
+    :root { color-scheme: light; --paper: #f6f7f3; --card: #fff; --ink: #182721;
+      --muted: #485c51; --green: #176043; --line: #d6e1d9; --night: #143629; --code: #eef2ee; }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) { --paper: #121716; --card: #1a2120; --ink: #e3e9e6;
+        --muted: #9aa8a3; --green: #6cc4b2; --line: #2e3836; --night: #0e2219; --code: #222b29;
+        color-scheme: dark; }
+    }
+    :root[data-theme="dark"] { --paper: #121716; --card: #1a2120; --ink: #e3e9e6;
+      --muted: #9aa8a3; --green: #6cc4b2; --line: #2e3836; --night: #0e2219; --code: #222b29;
+      color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.6 system-ui, sans-serif; }
+    header { background: var(--night); color: #dcefe3; padding: .9rem 0; font-size: .9rem; }
+    header a { color: #f4fff8; }
+    .wrap { max-width: 56rem; margin: auto; padding: 0 1rem; }
+    main { margin: 1.5rem auto 3rem; padding: clamp(1rem, 3vw, 2rem); background: var(--card);
+      border: 1px solid var(--line); border-radius: .8rem; }
+    h1, h2, h3 { font-family: Georgia, serif; line-height: 1.2; }
+    h1 { margin-top: 0; font-size: clamp(1.8rem, 1.3rem + 2.2vw, 2.6rem); overflow-wrap: anywhere; }
+    a { color: var(--green); text-underline-offset: .18em; overflow-wrap: anywhere; }
+    code { background: var(--code); padding: .05em .3em; border-radius: .25em; font-size: .9em; }
+    pre { background: var(--code); padding: .8rem 1rem; border-radius: .5rem; overflow-x: auto; }
+    pre code { background: none; padding: 0; }
+    .table-wrap { overflow-x: auto; margin: 1rem 0; }
+    table { border-collapse: collapse; min-width: 100%; font-size: .92rem; }
+    th, td { border: 1px solid var(--line); padding: .4rem .6rem; text-align: left; vertical-align: top; }
+    th { background: var(--code); }
+    blockquote { margin: 1rem 0; padding: .2rem 1rem; border-left: 3px solid var(--green); color: var(--muted); }
+    footer { color: var(--muted); font-size: .85rem; padding-bottom: 2rem; }
+  </style>
+</head>
+<body>
+  <header><div class="wrap"><a href="index.html">Documentation</a> · Effective Class Explanation and Uniform Sampling</div></header>
+  <div class="wrap">
+    <main>
+<h1 id="effective-class-explanation-and-uniform-sampling">Effective Class Explanation and Uniform Sampling</h1>
+<h2 id="status">Status</h2>
+<p>Accepted design. Milestone 1 is implemented as a read-only effective-class explanation
+in the ModelBuilder <strong>Explanation</strong> tab. Milestone 2 has begun with Source-class
+sampling through normal extraction and the shared Instances presentation. Statement
+sampling now uses bounded subject discovery followed by the same statement/qualifier
+acquisition and reification constructs as generation. Owned and Aggregate adapters
+remain subsequent milestones.</p>
+<h2 id="problem">Problem</h2>
+<p>The current editors show individual declarations, but generation runs the effective
+model assembled from imports, inheritance, class construction, fields, inverses and
+classification rules. A reader can see each piece and still not answer:</p>
+<ul>
+<li>Where do this class's instances come from?</li>
+<li>Which model owns the declaration?</li>
+<li>Which fields are inherited or imported, and which are local?</li>
+<li>Which other fields or rules make instances appear as this class?</li>
+<li>What concrete objects will generation produce?</li>
+</ul>
+<p>Imports make the gap unavoidable. An imported Person can be visible and read-only
+while its role in OfficeHolding.source and Person.spouse remains hidden.</p>
+<h2 id="one-explanatory-construct">One explanatory construct</h2>
+<p>The compiled model is the authority for the effective shape. A single explanation
+derived from it answers five questions for every class kind:</p>
+<ol>
+<li><strong>Declaration</strong> — local, imported from a named model, or a local extension.</li>
+<li><strong>Instances</strong> — population query, statement construction, owner production,
+aggregation, reference/classification, or an explicit combination. The existing
+<code>MembershipPattern</code> is the single owner of this classification until compilation
+grows an equivalent explicit production description; the explanation delegates to
+it rather than reconstructing the cases.</li>
+<li><strong>Fields</strong> — the effective fields and where each declaration comes from. Asked as a
+difference rather than by re-walking bases: <code>CompiledClass</code> carries both
+<code>ownFields()</code> and <code>effectiveFields()</code>, so what is local and what arrived by
+inheritance or import is already decided by compilation.</li>
+<li><strong>Uses</strong> — fields and classification/representation rules that refer to the class.
+This is the one answer nothing computes today, and it is already spoken for:
+<code>ModelDeclarationGraph</code> in
+<a href="declaration-change-plans.html">Declaration Change Plans</a> is the single index of
+declarations and their ownership and reference edges, built so Copy and Remove can
+show their closure. "Which fields and rules refer to this class" is that index read
+in the other direction. It is asked there, not derived again here — two reverse
+indexes over one model would be free to disagree.</li>
+<li><strong>Sample</strong> — bounded real instances produced by the same compiled plan as generation.</li>
+</ol>
+<p>Authorship metadata such as importedFrom is read from declarations; effective names,
+fields and construction semantics come from compilation. That split is forced rather
+than stylistic: <code>CompiledClass</code> does not carry <code>importedFrom</code> at all, so compilation
+cannot answer question 1 and the declarations cannot answer questions 2 and 3. A
+reader who "simplifies" by looking for authorship on the compiled class will conclude
+the design is confused; it is the only route available.</p>
+<p>If the draft does not compile, the explanation says why instead of inventing a
+fallback interpretation.</p>
+<h2 id="presentation">Presentation</h2>
+<p>An <strong>Explanation</strong> tab sits beside <strong>Configuration</strong> and follows the model-tree
+selection. It is explanatory and read-only. Existing editors remain the places where
+explicit configuration changes are made. Selecting a class shows its complete
+effective shape; selecting a field starts with a short field explanation and then
+shows the owning class for context. This keeps explanation available without making
+the everyday configuration form longer.</p>
+<p>Example:</p>
+<pre><code>Effective class: Person
+  Declaration: imported from model Person
+  Instances: evidence-derived kind (P31 = Q5)
+  Fields: structuredName, dateOfBirth, dateOfDeath, image, citizenship
+  Used by: OfficeHolding.source; Person.spouse; classification P31 = Q5
+</code></pre>
+<p>For a statement class, the same section complements the statement anatomy already
+shown by its editor: one source statement becomes one instance; subject, value and
+qualifier roles are explicit; an inverse such as Person.offices is a resulting list.</p>
+<p>Inspection must not mutate the model or start network work.</p>
+<h2 id="uniform-class-sampling">Uniform class sampling</h2>
+<p>The user action is always <strong>Sample class instances</strong>. Class kind selects the production
+adapter, not a different user workflow:</p>
+<ul>
+<li>Source — sample its population plan.</li>
+<li>Statement — sample source statements and apply subject/value/qualifier mappings.</li>
+<li>Owned — sample producing owners and construct their components. The rule for which
+population that is already exists in <code>ModelSourceWorkbenchPanel.samplingClass()</code>: a
+component has no members to query, its instances being the owner's entities under the
+owner's QID, so the owner one hop up is sampled. The adapter asks that rule; it does
+not decide it a second time.</li>
+<li>Aggregate — sample source records and apply grouping.</li>
+<li>Imported or extended — use the effective compiled class in the importing project.
+Note what this cannot mean: population is <strong>not</strong> inherited and an import carries
+none, so an imported Person in Nobel has no population of its own to sample. It is
+sampled through the role that represents it — which is the reference/classification
+case below, and is why imports are the motivating example rather than an awkward
+edge of it.</li>
+<li>Reference/classification-derived — sample the bounded evidence population that can
+actually establish membership.</li>
+</ul>
+<p>Every adapter returns the same result contract and uses the shared query runner,
+logging, cancellation and limit. The result opens in a sample window containing the
+existing <strong>Instances</strong> view; sampled instances are not a second presentation kind.
+They therefore use the same cards/table, nested-field expansion, links and
+search/sort/view configuration as generated instances. The separate window preserves
+the currently generated domain result rather than silently replacing it with a bounded
+sample.</p>
+<p>The Instances view adds only sample-run context above the ordinary result:</p>
+<ul>
+<li>the sampled effective class;</li>
+<li>the requested limit;</li>
+<li>the production route used; and</li>
+<li>whether the bounded result is complete or truncated.</li>
+</ul>
+<p>Sampling is inspection only.</p>
+<h2 id="milestones">Milestones</h2>
+<ol>
+<li>Add the compiled, read-only effective-class explanation to ModelBuilder.</li>
+<li>Define one class-sample request/result contract, adapt the existing Source sample,
+and present its result through the existing Instances view.</li>
+<li>Add Statement sampling by reusing normal statement acquisition and construction.
+<strong>Implemented.</strong></li>
+<li>Add Owned and Aggregate adapters only when exercised by real configurations.</li>
+<li>Reuse the explanation and sample result in Explorer and the generation diagram.</li>
+</ol>
+
+    </main>
+    <footer>Generated from <code>docs/effective-class-explanation-and-sampling.md</code>; edit the Markdown, not this page.</footer>
+  </div>
+</body>
+</html>

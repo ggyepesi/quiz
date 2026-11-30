@@ -19,9 +19,10 @@ Egyptian gods project made two such decisions on 2026-11-28, and both followed o
 | Ogdoad (Q265177) | the 8 | the same 8 | — | keep the 8 |
 | Ennead (Q233458) | none | Nephthys, Mut | Atum, Shu, Tefnut, Geb, Nut, Osiris, Isis, Set, Nephthys | the infobox's 9; Mut out |
 
-The question was never "is Wikidata or Wikipedia more reliable". Whole lists stated on the group
-outranked piecemeal claims made by individual members, and agreement between independent sources
-settled the rest. This note makes that rule a stored, visible field policy.
+The question was never "is Wikidata or Wikipedia more reliable". The group-side lists and
+individual member claims play different roles. Ogdoad's one group-side list agrees with its
+member-side claims; it is not an example of two agreeing group-side lists. This note makes
+those distinctions part of a stored, visible field policy.
 
 ## Two kinds of claim
 
@@ -107,9 +108,10 @@ examined-empty kept apart from failure), replacing Build's single-owner article 
 A membership field may opt into **Agreement and group-side lists decide; review the rest**. For
 each owner, with links to unloaded entities set aside:
 
-1. Group-side lists that agree are accepted (Ogdoad).
+1. Two or more group-side lists that agree are accepted (see the Four Sons of Horus test below).
 2. A single group-side list is accepted (Ennead's infobox).
-3. A member-side claim corroborated by a group-side list is accepted (Nephthys).
+3. A member-side claim corroborated by a group-side list is accepted (Ogdoad's `P361` claims and
+   Nephthys's `P361` claim).
 4. An uncorroborated member-side claim is not added; it becomes a review item (Mut).
 5. Group-side lists that disagree go to review. The decision is persisted (#587) and never asked
    again until one of the lists changes.
@@ -122,10 +124,11 @@ count agreement between pieces of evidence unless retained provenance records th
 an origin. A DBpedia extract and the Wikipedia list it came from are one list; a MANTO assertion
 and a Perseus passage of the same ancient account do not corroborate each other. Keep those
 records separately inspectable, but count their shared origin only once, so retained provenance
-must record what each derived piece was taken from. Unrelated sources still corroborate each
-other: Ogdoad (rule 1) and Nephthys (rule 3) keep the agreed outcome, although neither the
-Wikidata statement nor the infobox row records its own source. Requiring proof of independence
-before agreement counts would be a stricter, separately chosen opt-in. Rule 2 is unchanged.
+must record what each derived piece was taken from. Unknown provenance does not stop evidence
+from counting as agreement under this policy, and agreement is not proof of independence.
+Ogdoad and Nephthys keep their rule 3 outcomes without needing proof about the sources behind
+the Wikidata claims or the infobox row. Requiring proof of independence would be a stricter,
+separately chosen opt-in. Rule 2 is unchanged.
 See [Datasource evidence types and uses](datasource-evidence-types.md); to be settled before
 #589 is built.
 
@@ -208,15 +211,26 @@ decision.
 
 ## Forcing tests
 
-- Discovery over the saved Egyptian Gods evidence reports the Ogdoad's two Wikidata routes in
-  agreement, the Ennead's infobox list with Nephthys corroborated by P361 and Mut uncorroborated,
-  and Nephthys as linked but not loaded before admission.
+- Discovery over the saved Egyptian Gods evidence reports the Ogdoad's `P527` group-side list
+  agreeing with its `P361` member-side claims, and the Ennead's infobox list agreeing with
+  Nephthys's `P361` claim but not Mut's. Before admission it reports Nephthys as linked but
+  not loaded.
 - Opening discovery and selecting any measure leaves the model, populations and snapshot
   byte-identical, and performs no request.
 - An owner without the retained artifact is counted as unread and named, never as an empty list.
 
 - Ogdoad and Ennead, from retained evidence, produce exactly today's hand decisions with no
   review item except Mut.
+- **Rule 1 — Four Sons of Horus (`Q727053`).** Use two whole lists stated on the group:
+  [the Wikidata item's `P527` claims](https://www.wikidata.org/wiki/Special:PermanentLink/2556093011#P527)
+  and [the names enumerated in the Wikipedia lead](https://en.wikipedia.org/wiki/Special:PermanentLink/1387857680).
+  Supply both as resolved group-side lists with the same four loaded members: Imsety (`Q1128502`),
+  Hapy (`Q1141220`), Duamutef (`Q1164867`), and Qebehsenuef (`Q1344074`). Use fixed inputs,
+  no member-side claims and no live requests; this
+  tests the policy, not name resolution. With no recorded shared origin, assert that the decision
+  accepts exactly the four under rule 1, records both lists, and creates no review item. In a
+  second fixture, mark the two lists as having a shared origin: assert that they count as a single
+  list under rule 2, not as agreement under rule 1.
 - Disagreeing group-side lists stop an unattended build at `AWAITING_DECISION`; a persisted
   choice lets the next build pass without asking.
 - A route without a declared claim kind cannot be used by the policy (validation error), and

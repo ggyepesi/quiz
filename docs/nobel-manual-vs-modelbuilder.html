@@ -1,0 +1,188 @@
+<!doctype html>
+<!-- Generated from nobel-manual-vs-modelbuilder.md by DocsHtmlIsGeneratedTest. Edit the Markdown, then regenerate. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nobel Prizes: manual domain and configured domain · quiz docs</title>
+  <style>
+    :root { color-scheme: light; --paper: #f6f7f3; --card: #fff; --ink: #182721;
+      --muted: #485c51; --green: #176043; --line: #d6e1d9; --night: #143629; --code: #eef2ee; }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) { --paper: #121716; --card: #1a2120; --ink: #e3e9e6;
+        --muted: #9aa8a3; --green: #6cc4b2; --line: #2e3836; --night: #0e2219; --code: #222b29;
+        color-scheme: dark; }
+    }
+    :root[data-theme="dark"] { --paper: #121716; --card: #1a2120; --ink: #e3e9e6;
+      --muted: #9aa8a3; --green: #6cc4b2; --line: #2e3836; --night: #0e2219; --code: #222b29;
+      color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.6 system-ui, sans-serif; }
+    header { background: var(--night); color: #dcefe3; padding: .9rem 0; font-size: .9rem; }
+    header a { color: #f4fff8; }
+    .wrap { max-width: 56rem; margin: auto; padding: 0 1rem; }
+    main { margin: 1.5rem auto 3rem; padding: clamp(1rem, 3vw, 2rem); background: var(--card);
+      border: 1px solid var(--line); border-radius: .8rem; }
+    h1, h2, h3 { font-family: Georgia, serif; line-height: 1.2; }
+    h1 { margin-top: 0; font-size: clamp(1.8rem, 1.3rem + 2.2vw, 2.6rem); overflow-wrap: anywhere; }
+    a { color: var(--green); text-underline-offset: .18em; overflow-wrap: anywhere; }
+    code { background: var(--code); padding: .05em .3em; border-radius: .25em; font-size: .9em; }
+    pre { background: var(--code); padding: .8rem 1rem; border-radius: .5rem; overflow-x: auto; }
+    pre code { background: none; padding: 0; }
+    .table-wrap { overflow-x: auto; margin: 1rem 0; }
+    table { border-collapse: collapse; min-width: 100%; font-size: .92rem; }
+    th, td { border: 1px solid var(--line); padding: .4rem .6rem; text-align: left; vertical-align: top; }
+    th { background: var(--code); }
+    blockquote { margin: 1rem 0; padding: .2rem 1rem; border-left: 3px solid var(--green); color: var(--muted); }
+    footer { color: var(--muted); font-size: .85rem; padding-bottom: 2rem; }
+  </style>
+</head>
+<body>
+  <header><div class="wrap"><a href="index.html">Documentation</a> · Nobel Prizes: manual domain and configured domain</div></header>
+  <div class="wrap">
+    <main>
+<h1 id="nobel-prizes-manual-domain-and-configured-domain">Nobel Prizes: manual domain and configured domain</h1>
+<p>The hand-written <code>nobel</code> domain and the ModelBuilder walkthrough converge on nearly
+the same served model. Comparing them makes the reusable configuration pattern
+visible: the manual implementation expresses it through Java classes and parser
+state; ModelBuilder expresses the source grain and field acquisition declaratively,
+then Transform performs the domain aggregation.</p>
+<h2 id="served-shapes">Served shapes</h2>
+<pre><code class="language-text">Manual Java domain                         Configured domain
+
+NobelPrize                                NobelPrize
+├── year: int                             ├── year: Date
+├── domain: Domain enum                   ├── category: Categories entity
+└── laureatesWithMotivation[]             └── laureatesWithMotivation[]
+    ├── laureates: Laureate[]                 ├── laureates: Laureate[]
+    └── motivation: Motivation                └── motivation: Text
+
+Laureate                                  Laureate role
+├── name                                  ├── Wikidata identity + label
+└── portrait                              └── Person / Organization by evidence
+</code></pre>
+<p>The structural agreement is the important result: a prize is identified by category
+and year and contains several groups, each coupling a list of laureates to one
+motivation.</p>
+<h2 id="correspondence">Correspondence</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Meaning</th>
+<th>Manual implementation</th>
+<th>ModelBuilder/Transform</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Prize boundary</td>
+<td>category/year header in the input text</td>
+<td>group P166 records by <code>category + year</code></td>
+</tr>
+<tr>
+<td>Category</td>
+<td><code>NobelPrize.Domain</code> enum</td>
+<td><code>Categories</code> vocabulary of six Wikidata QIDs</td>
+</tr>
+<tr>
+<td>Year</td>
+<td>integer parsed from the header</td>
+<td>P585 date qualifier, retaining source precision/calendar</td>
+</tr>
+<tr>
+<td>Laureate identity</td>
+<td>name-keyed <code>ManualEntity</code></td>
+<td>Wikidata QID and source label</td>
+</tr>
+<tr>
+<td>Laureate group</td>
+<td>names accumulated until a motivation line</td>
+<td>P166 subject ∪ P1706 <code>together with</code> values</td>
+</tr>
+<tr>
+<td>Motivation</td>
+<td>following quoted line, parsed into <code>Motivation</code></td>
+<td>English P6208 monolingual-text qualifier</td>
+</tr>
+<tr>
+<td>Duplicate/reciprocal grouping</td>
+<td>parser block structure</td>
+<td>canonical key over category, year, normalized laureates and motivation</td>
+</tr>
+<tr>
+<td>Human/organisation</td>
+<td>parser has separate name collections</td>
+<td>positive P31 evidence produces modeled kinds</td>
+</tr>
+<tr>
+<td>Portrait</td>
+<td>separately downloaded by name</td>
+<td>later datasource enrichment by stable entity identity</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="construction-pipelines">Construction pipelines</h2>
+<h3 id="hand-written">Hand-written</h3>
+<pre><code class="language-text">read source lines
+  → recognize category/year header
+  → accumulate person/organisation names
+  → motivation line closes one group
+  → append LaureatesWithMotivation to current NobelPrize
+  → separately resolve portraits by name
+</code></pre>
+<p>The parser's control flow owns the schema. A blank line, quotation mark, heading text,
+and the current mutable variables decide what each value means.</p>
+<h3 id="configured">Configured</h3>
+<pre><code class="language-text">Categories vocabulary bounds P166
+  → discover subjects carrying those award statements
+  → reify each P166 statement
+  → P166 value supplies category
+  → P585 supplies year
+  → subject ∪ P1706 supplies laureates
+  → P6208 supplies motivation
+  → canonical reconciliation removes reciprocal duplicates
+  → Transform groups records by category + year into NobelPrize
+</code></pre>
+<p>Here the source grain, roles and qualification paths are explicit model facts. The
+same acquisition/reification machinery can configure Oscars, offices held, marriages,
+presidencies and other qualified relations without another parser-shaped domain.</p>
+<h2 id="genuine-differences">Genuine differences</h2>
+<p>The two results are not automatically identical:</p>
+<ul>
+<li>The manual source's category/year headings directly state the prize boundary;
+Wikidata represents awards as per-laureate P166 statements and requires
+reconciliation.</li>
+<li>The manual <code>MotivationParser</code> derives topics and keywords. The first configured
+version keeps the source text; topic extraction is a later, explicit enrichment.</li>
+<li>The manual domain identifies laureates by names. ModelBuilder uses QIDs, avoiding
+name collisions and making joins to other datasources possible.</li>
+<li>P585 is absent on two measured P166 statements. The configured pipeline reports
+this as source incompleteness rather than silently inventing a year.</li>
+<li>Wikidata may disagree with the manual source about co-laureates or wording. The
+comparison should report these differences, not force one representation to mimic
+the other silently.</li>
+</ul>
+<h2 id="the-nobel-api-experiment">The Nobel API experiment</h2>
+<p><code>nobel.api.NobelPrizeAward</code> independently confirms the same shape: category/year prize
+→ achievements grouped by motivation → laureate awards. It is useful as a comparison
+and possible corroborating source, but it is not part of the first configured domain
+until domain-specific providers have a generic installation/configuration contract.</p>
+<h2 id="what-this-comparison-should-test">What this comparison should test</h2>
+<p>After the configured domain is generated and transformed, produce a structural diff:</p>
+<ol>
+<li>prize counts by category and year;</li>
+<li>laureate groups per prize;</li>
+<li>normalized participant sets per group;</li>
+<li>motivation presence and text differences;</li>
+<li>people versus organisations;</li>
+<li>records excluded because category/year evidence is missing.</li>
+</ol>
+<p>The goal is not byte-for-byte equality. It is to show that the generic pipeline
+reconstructs the same domain structure while making source evidence, identity,
+completeness and later enrichment explicit.</p>
+
+    </main>
+    <footer>Generated from <code>docs/nobel-manual-vs-modelbuilder.md</code>; edit the Markdown, not this page.</footer>
+  </div>
+</body>
+</html>

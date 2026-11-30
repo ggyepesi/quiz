@@ -1,0 +1,328 @@
+<!doctype html>
+<!-- Generated from qualified-relation-event-pattern.md by DocsHtmlIsGeneratedTest. Edit the Markdown, then regenerate. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Qualified relation events — a reusable ModelBuilder configuration pattern · quiz docs</title>
+  <style>
+    :root { color-scheme: light; --paper: #f6f7f3; --card: #fff; --ink: #182721;
+      --muted: #485c51; --green: #176043; --line: #d6e1d9; --night: #143629; --code: #eef2ee; }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) { --paper: #121716; --card: #1a2120; --ink: #e3e9e6;
+        --muted: #9aa8a3; --green: #6cc4b2; --line: #2e3836; --night: #0e2219; --code: #222b29;
+        color-scheme: dark; }
+    }
+    :root[data-theme="dark"] { --paper: #121716; --card: #1a2120; --ink: #e3e9e6;
+      --muted: #9aa8a3; --green: #6cc4b2; --line: #2e3836; --night: #0e2219; --code: #222b29;
+      color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.6 system-ui, sans-serif; }
+    header { background: var(--night); color: #dcefe3; padding: .9rem 0; font-size: .9rem; }
+    header a { color: #f4fff8; }
+    .wrap { max-width: 56rem; margin: auto; padding: 0 1rem; }
+    main { margin: 1.5rem auto 3rem; padding: clamp(1rem, 3vw, 2rem); background: var(--card);
+      border: 1px solid var(--line); border-radius: .8rem; }
+    h1, h2, h3 { font-family: Georgia, serif; line-height: 1.2; }
+    h1 { margin-top: 0; font-size: clamp(1.8rem, 1.3rem + 2.2vw, 2.6rem); overflow-wrap: anywhere; }
+    a { color: var(--green); text-underline-offset: .18em; overflow-wrap: anywhere; }
+    code { background: var(--code); padding: .05em .3em; border-radius: .25em; font-size: .9em; }
+    pre { background: var(--code); padding: .8rem 1rem; border-radius: .5rem; overflow-x: auto; }
+    pre code { background: none; padding: 0; }
+    .table-wrap { overflow-x: auto; margin: 1rem 0; }
+    table { border-collapse: collapse; min-width: 100%; font-size: .92rem; }
+    th, td { border: 1px solid var(--line); padding: .4rem .6rem; text-align: left; vertical-align: top; }
+    th { background: var(--code); }
+    blockquote { margin: 1rem 0; padding: .2rem 1rem; border-left: 3px solid var(--green); color: var(--muted); }
+    footer { color: var(--muted); font-size: .85rem; padding-bottom: 2rem; }
+  </style>
+</head>
+<body>
+  <header><div class="wrap"><a href="index.html">Documentation</a> · Qualified relation events — a reusable ModelBuilder configuration pattern</div></header>
+  <div class="wrap">
+    <main>
+<h1 id="qualified-relation-events--a-reusable-modelbuilder-configuration-pattern">Qualified relation events — a reusable ModelBuilder configuration pattern</h1>
+<h2 id="motivation">Motivation</h2>
+<p>Several domains begin with different subject matter and arrive at the same Wikidata
+shape:</p>
+<pre><code class="language-text">subject ── property ──▶ value
+              │
+              └── qualifiers describing this particular relation
+</code></pre>
+<p>The relation is the domain record. Its qualifiers do not describe the subject or value
+in general; they describe one occurrence of the relation between them.</p>
+<p>Nobel prizes and Oscar nominations make the parallel visible:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Structural role</th>
+<th>Nobel</th>
+<th>Oscars</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>subject</td>
+<td>laureate</td>
+<td>nominated work/person</td>
+</tr>
+<tr>
+<td>property</td>
+<td>award received (<code>P166</code>)</td>
+<td>nominated for (<code>P1411</code>)</td>
+</tr>
+<tr>
+<td>value</td>
+<td>Nobel category</td>
+<td>Oscar category</td>
+</tr>
+<tr>
+<td>temporal qualifier</td>
+<td>award year (<code>P585</code>)</td>
+<td>ceremony/edition (<code>P805</code>)</td>
+</tr>
+<tr>
+<td>descriptive qualifier</td>
+<td>award rationale (<code>P6208</code>)</td>
+<td>work/role qualifiers</td>
+</tr>
+<tr>
+<td>promoted record</td>
+<td><code>NobelPrize</code></td>
+<td><code>Nomination</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>Neither promoted record is simply the subject or the value. One laureate can receive
+several prizes; one nominee can have several nominations. Flattening qualifier values
+onto the subject loses which relation they belonged to.</p>
+<p>History supplies the next forcing examples:</p>
+<ul>
+<li>a person holds a position (<code>P39</code>), qualified by start/end dates, jurisdiction,
+predecessor and successor;</li>
+<li>a person serves as President of the United States, one bounded position within that
+more general office-holding relation;</li>
+<li>a person is a spouse (<code>P26</code>), with start/end time or other relationship qualifiers;</li>
+<li>an entity participates in an event through a qualified relation.</li>
+</ul>
+<p>These are not reasons to copy a Nobel or Oscar model. They are evidence that
+ModelBuilder needs one reusable configuration pattern.</p>
+<h2 id="proposed-pattern">Proposed pattern</h2>
+<p>Working name: <strong>Qualified relation event</strong>.</p>
+<p>A configuration declares:</p>
+<ol>
+<li><strong>Subject population</strong>
+<ul>
+<li>reuse members of a configured source class; or</li>
+<li>discover subjects directly from the relation.</li>
+</ul>
+</li>
+<li><strong>Relation property</strong>
+<ul>
+<li>the property whose statements become records.</li>
+</ul>
+</li>
+<li><strong>Value domain</strong>
+<ul>
+<li>a class, vocabulary, explicit selection or other bounded population;</li>
+<li>required for direct subject discovery.</li>
+</ul>
+</li>
+<li><strong>Promoted record class</strong>
+<ul>
+<li>the domain name for one statement, such as <code>NobelPrize</code>, <code>Nomination</code> or
+<code>OfficeHolding</code>.</li>
+</ul>
+</li>
+<li><strong>Role fields</strong>
+<ul>
+<li>statement subject;</li>
+<li>statement value;</li>
+<li>selected qualifier values.</li>
+</ul>
+</li>
+<li><strong>Identity grain</strong>
+<ul>
+<li>an explicit key over subject, value and distinguishing qualifiers.</li>
+</ul>
+</li>
+<li><strong>Presentation policy</strong>
+<ul>
+<li>display-name field/template;</li>
+<li>optional primary collection for canonicalizing source-denormalized copies.</li>
+</ul>
+</li>
+<li><strong>Discovery policy</strong>
+<ul>
+<li>none, bounded preview or curated graph frontier.</li>
+</ul>
+</li>
+</ol>
+<p>The pattern compiles to the existing StatementClass/reification machinery. It is a
+configuration construct, not another runtime representation.</p>
+<h2 id="common-skeleton-and-domain-specific-choices">Common skeleton and domain-specific choices</h2>
+<p>The shared pattern must not erase meaningful differences.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Decision</th>
+<th>NobelPrize</th>
+<th>Nomination</th>
+<th>OfficeHolding</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>successful by existence?</td>
+<td>yes</td>
+<td>no</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>companion result needed?</td>
+<td>no</td>
+<td><code>won</code> may be derived</td>
+<td>no</td>
+</tr>
+<tr>
+<td>statement value</td>
+<td>award category</td>
+<td>nomination category</td>
+<td>position</td>
+</tr>
+<tr>
+<td>main temporal value</td>
+<td>year</td>
+<td>ceremony/edition</td>
+<td>start/end dates</td>
+</tr>
+<tr>
+<td>subject role</td>
+<td>laureate</td>
+<td>nominee</td>
+<td>holder</td>
+</tr>
+<tr>
+<td>descriptive evidence</td>
+<td>motivation</td>
+<td>work/role</td>
+<td>jurisdiction</td>
+</tr>
+<tr>
+<td>likely key</td>
+<td>laureate + category + year</td>
+<td>nominee + category + ceremony/work</td>
+<td>holder + position + start</td>
+</tr>
+</tbody>
+</table></div>
+<p>The reusable construct supplies the structural questions and validation. Each domain
+supplies the answers.</p>
+<h2 id="configuration-ui">Configuration UI</h2>
+<p>The UI should present the pattern as one explanatory diagram and one ordered workflow:</p>
+<pre><code class="language-text">[Subject / discovered subjects]
+              │
+              ▼
+ [relation property] ─────▶ [value domain]
+              │
+              ▼
+       [promoted record]
+       ├── subject field
+       ├── value field
+       ├── qualifier fields
+       └── explicit identity key
+</code></pre>
+<p>The diagram is both explanation and navigation. Selecting a node opens the one editor
+that owns it. The workflow remains explicit:</p>
+<ol>
+<li>discover the relation from examples;</li>
+<li>declare and bound the relation;</li>
+<li>preview representative statements and qualifier coverage;</li>
+<li>choose fields and cardinalities;</li>
+<li>review the proposed identity grain;</li>
+<li>generate;</li>
+<li>inspect and apply the result.</li>
+</ol>
+<p>No action should infer a model-changing choice merely because the user highlighted a
+property or entity. Explore records reusable selections; configuration consumes them
+through an explicit action.</p>
+<h2 id="validation-supplied-by-the-pattern">Validation supplied by the pattern</h2>
+<p>One shared validator should reject or warn about:</p>
+<ul>
+<li>direct subject discovery without a bounded value domain;</li>
+<li>no field representing the statement value;</li>
+<li>no explicit way to represent the statement subject;</li>
+<li>qualifier configuration on a non-statement field;</li>
+<li>a key containing values produced only after reification;</li>
+<li>a collection used in identity without an explicit canonical-list policy;</li>
+<li>unsafe subject/value fallback hidden behind a missing qualifier;</li>
+<li>two fields claiming the same structural role;</li>
+<li>a role target whose configured kinds contradict the field's allowed types.</li>
+</ul>
+<p>These checks currently emerge in different panels and runtime derivations. The pattern
+should make them one contract.</p>
+<h2 id="discovery-and-preview">Discovery and preview</h2>
+<p>Explore should be able to propose this pattern from a representative entity:</p>
+<ol>
+<li>choose a relation such as <code>P166</code> or <code>P39</code>;</li>
+<li>sample its statements, not only its direct values;</li>
+<li>report qualifier PIDs, coverage, cardinality and example values;</li>
+<li>show candidate value domains;</li>
+<li>offer <strong>Configure as qualified relation event</strong>.</li>
+</ol>
+<p>The proposal is read-only until the user applies it. A preview should show concrete
+records—for example Einstein's Physics prize or one presidential term—beside the
+structural diagram.</p>
+<h2 id="relation-to-graph-discovery">Relation to graph discovery</h2>
+<p>A qualified relation event describes the edge record. Graph discovery describes how
+selected edge values become a frontier and how that frontier is expanded.</p>
+<p>They compose naturally:</p>
+<pre><code class="language-text">Qualified relation event: Person ──P39──▶ Position
+Graph discovery:                         Position ──configured steps──▶ Position
+</code></pre>
+<p>For History, <code>OfficeHolding</code> preserves dates and jurisdiction while graph discovery
+can expand selected positions through succession or other configured relations. The
+event pattern must not imply graph expansion, and graph reachability must not imply
+served membership.</p>
+<h2 id="implementation-path">Implementation path</h2>
+<ol>
+<li>Make statement subject and statement value explicit field-source roles.</li>
+<li>Extract a provider-neutral <code>QualifiedRelationEventSpec</code> from the declarations that
+StatementClass already carries implicitly.</li>
+<li>Compile both the current model and the new UI through the same spec; do not create a
+second reification path.</li>
+<li>Move structural validation to the spec/compiler boundary.</li>
+<li>Add a shared diagram and example-first preview.</li>
+<li>Migrate Nobel, Oscars and History configurations by proving generated recipes and
+served records remain equivalent.</li>
+<li>Only then offer <strong>Configure as qualified relation event</strong> from Explore discovery.</li>
+</ol>
+<h2 id="acceptance-examples">Acceptance examples</h2>
+<p>The abstraction is ready when the same configuration skeleton can express all three
+without domain-name branches:</p>
+<h3 id="nobel">Nobel</h3>
+<ul>
+<li>discover P166 subjects bounded by six Nobel categories;</li>
+<li>preserve laureate, category, year and motivation;</li>
+<li>do not invent a win flag or prize share.</li>
+</ul>
+<h3 id="oscars">Oscars</h3>
+<ul>
+<li>preserve nominee, category, ceremony/work and role qualifiers;</li>
+<li>allow a separately derived winner result;</li>
+<li>canonicalize source-denormalized copies explicitly.</li>
+</ul>
+<h3 id="history--us-presidents">History / US presidents</h3>
+<ul>
+<li>promote P39 statements whose value domain includes President of the United States;</li>
+<li>preserve holder, position, start/end, jurisdiction and succession evidence;</li>
+<li>allow the position domain to participate in separately configured graph discovery.</li>
+</ul>
+<p>If one of these needs a hardcoded class name, property name or special pipeline branch,
+the common pattern is not finished.</p>
+
+    </main>
+    <footer>Generated from <code>docs/qualified-relation-event-pattern.md</code>; edit the Markdown, not this page.</footer>
+  </div>
+</body>
+</html>

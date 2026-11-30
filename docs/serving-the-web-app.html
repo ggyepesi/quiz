@@ -1,0 +1,117 @@
+<!doctype html>
+<!-- Generated from serving-the-web-app.md by DocsHtmlIsGeneratedTest. Edit the Markdown, then regenerate. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Serving the web app (local, LAN, tunnel) · quiz docs</title>
+  <style>
+    :root { color-scheme: light; --paper: #f6f7f3; --card: #fff; --ink: #182721;
+      --muted: #485c51; --green: #176043; --line: #d6e1d9; --night: #143629; --code: #eef2ee; }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) { --paper: #121716; --card: #1a2120; --ink: #e3e9e6;
+        --muted: #9aa8a3; --green: #6cc4b2; --line: #2e3836; --night: #0e2219; --code: #222b29;
+        color-scheme: dark; }
+    }
+    :root[data-theme="dark"] { --paper: #121716; --card: #1a2120; --ink: #e3e9e6;
+      --muted: #9aa8a3; --green: #6cc4b2; --line: #2e3836; --night: #0e2219; --code: #222b29;
+      color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.6 system-ui, sans-serif; }
+    header { background: var(--night); color: #dcefe3; padding: .9rem 0; font-size: .9rem; }
+    header a { color: #f4fff8; }
+    .wrap { max-width: 56rem; margin: auto; padding: 0 1rem; }
+    main { margin: 1.5rem auto 3rem; padding: clamp(1rem, 3vw, 2rem); background: var(--card);
+      border: 1px solid var(--line); border-radius: .8rem; }
+    h1, h2, h3 { font-family: Georgia, serif; line-height: 1.2; }
+    h1 { margin-top: 0; font-size: clamp(1.8rem, 1.3rem + 2.2vw, 2.6rem); overflow-wrap: anywhere; }
+    a { color: var(--green); text-underline-offset: .18em; overflow-wrap: anywhere; }
+    code { background: var(--code); padding: .05em .3em; border-radius: .25em; font-size: .9em; }
+    pre { background: var(--code); padding: .8rem 1rem; border-radius: .5rem; overflow-x: auto; }
+    pre code { background: none; padding: 0; }
+    .table-wrap { overflow-x: auto; margin: 1rem 0; }
+    table { border-collapse: collapse; min-width: 100%; font-size: .92rem; }
+    th, td { border: 1px solid var(--line); padding: .4rem .6rem; text-align: left; vertical-align: top; }
+    th { background: var(--code); }
+    blockquote { margin: 1rem 0; padding: .2rem 1rem; border-left: 3px solid var(--green); color: var(--muted); }
+    footer { color: var(--muted); font-size: .85rem; padding-bottom: 2rem; }
+  </style>
+</head>
+<body>
+  <header><div class="wrap"><a href="index.html">Documentation</a> · Serving the web app (local, LAN, tunnel)</div></header>
+  <div class="wrap">
+    <main>
+<h1 id="serving-the-web-app-local-lan-tunnel">Serving the web app (local, LAN, tunnel)</h1>
+<p>Three processes, in this order:</p>
+<ol>
+<li><strong><code>quiz.web.cli.ViewableServerMain</code></strong> — the API, <code>:7070</code> by default (first arg overrides).</li>
+<li><strong>Vite dev server</strong> — <code>cd web &amp;&amp; npm run dev</code>, <code>:5173</code>. <code>vite.config.js</code> sets
+<code>host: true</code> (so a phone on the same Wi-Fi can reach it), <code>allowedHosts: true</code>,
+and proxies <code>/api</code> → <code>http://localhost:7070</code>.</li>
+<li><strong>A tunnel</strong>, optional — <code>cloudflared tunnel --url http://localhost:5173</code>
+(or <code>ngrok http 5173</code>, which has the interstitial problem below).</li>
+</ol>
+<p>The frontend calls <strong>relative</strong> <code>/api/...</code> paths (see <code>web/src/lib/api.js</code>), so the API
+and images travel through whatever serves the page: localhost, a LAN IP, or the tunnel.
+Point the tunnel at <strong>5173, not 7070</strong> — 7070 serves no HTML, and going straight to it
+skips the proxy the app relies on.</p>
+<p>That also means: if you ever serve the <em>built</em> frontend instead of the dev server,
+nothing proxies <code>/api</code> any more and the API needs its own route.</p>
+<h2 id="ngroks-interstitial-can-render-as-a-blank-page">ngrok's interstitial can render as a blank page</h2>
+<p><strong>Symptom.</strong> The tunnel URL shows nothing at all in a browser — not the app, and not
+the "You are about to visit …" warning page either. <code>curl</code> of the same URL returns the
+full app, and <code>localhost:5173</code> works. Nothing in the app's own logs.</p>
+<p><strong>Cause.</strong> ngrok's free tier serves an interstitial (<code>ERR_NGROK_6024</code>) before the app,
+and that page's own script can crash:</p>
+<pre><code>[EXCEPTION] cdn.ngrok.com/static/compiled/js/global.js
+TypeError: Cannot read properties of undefined (reading 'includes')
+    at bt (…/global.js) … at ue (…/allerrors.js)
+</code></pre>
+<p>When it does, the interstitial renders empty — so there is no "Visit Site" button to
+click, and the app never loads. <code>curl</code> is unaffected because a request carrying
+<code>ngrok-skip-browser-warning: 1</code> skips the interstitial entirely. Diagnosed 2026-08-09.</p>
+<p><strong>Confirming it is this and not the app.</strong> Check the hops in order; if all three are
+200 the stack is fine and the problem is the interstitial:</p>
+<pre><code>curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:7070/api/types
+curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:5173/api/types
+curl -s -o /dev/null -w "%{http_code}\n" -H "ngrok-skip-browser-warning: 1" \
+     https://&lt;your&gt;.ngrok-free.dev/api/types
+</code></pre>
+<p>Then fetch the URL with a browser user-agent and <em>without</em> the skip header: if you get
+~2.8 kB mentioning <code>ERR_NGROK_6024</code>, the browser is being handed the interstitial.</p>
+<p><strong>Per-browser workaround.</strong> Set the bypass cookie on that origin (devtools console),
+then reload:</p>
+<pre><code class="language-js">document.cookie =
+  'abuse_interstitial=&lt;your&gt;.ngrok-free.dev; path=/; max-age=86400'
+</code></pre>
+<p>Only affects that browser profile — a phone hits the crashed interstitial again.</p>
+<p><strong>Proper fixes.</strong> Verify the ngrok account (still free, needs a card) — that removes the
+interstitial; a paid plan or custom domain likewise. Cloudflare Tunnel has no
+interstitial and works with this setup unchanged, pointed at 5173.</p>
+<h2 id="cloudflare-tunnel">Cloudflare Tunnel</h2>
+<p>The tunnel this project uses now, because it has no interstitial:</p>
+<pre><code>brew install cloudflared
+cloudflared tunnel --url http://localhost:5173
+</code></pre>
+<p>A <strong>quick tunnel</strong>: no account, no login, no card. It prints
+<code>https://&lt;words&gt;.trycloudflare.com</code> and serves the app directly. Vite's
+<code>allowedHosts: true</code> is what lets that random hostname through; without it Vite answers
+"Blocked request", which looks like another blank page.</p>
+<p><strong>Finding the URL again.</strong> The banner prints once at startup, and a quick tunnel takes a
+NEW hostname every restart — so a scrolled-away terminal loses it. cloudflared's own
+metrics server knows the current one:</p>
+<pre><code>lsof -nP -a -p $(pgrep -f "cloudflared tunnel") -iTCP -sTCP:LISTEN   # → 127.0.0.1:&lt;port&gt;
+curl -s http://127.0.0.1:&lt;port&gt;/quicktunnel                          # → {"hostname":"…"}
+</code></pre>
+<p>A stable hostname needs a Cloudflare account with a domain on it: <code>cloudflared tunnel login</code>, <code>cloudflared tunnel create quiz</code>, <code>cloudflared tunnel route dns quiz quiz.&lt;domain&gt;</code>, then run the named tunnel instead of <code>--url</code>.</p>
+<p><strong>Checking a tunnel of either kind serves the real app</strong>, rather than a warning page:</p>
+<pre><code>curl -s -o /dev/null -w "%{http_code}\n" https://&lt;host&gt;/api/types
+curl -s -A "Mozilla/5.0 … Chrome/126.0 Safari/537.36" https://&lt;host&gt;/ | wc -c
+</code></pre>
+<p>The app page is ~16 kB; ngrok's interstitial is ~2.8 kB and says <code>ERR_NGROK_6024</code>.</p>
+
+    </main>
+    <footer>Generated from <code>docs/serving-the-web-app.md</code>; edit the Markdown, not this page.</footer>
+  </div>
+</body>
+</html>

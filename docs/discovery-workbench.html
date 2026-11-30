@@ -1,0 +1,183 @@
+<!doctype html>
+<!-- Generated from discovery-workbench.md by DocsHtmlIsGeneratedTest. Edit the Markdown, then regenerate. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Discovery workbench · quiz docs</title>
+  <style>
+    :root { color-scheme: light; --paper: #f6f7f3; --card: #fff; --ink: #182721;
+      --muted: #485c51; --green: #176043; --line: #d6e1d9; --night: #143629; --code: #eef2ee; }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) { --paper: #121716; --card: #1a2120; --ink: #e3e9e6;
+        --muted: #9aa8a3; --green: #6cc4b2; --line: #2e3836; --night: #0e2219; --code: #222b29;
+        color-scheme: dark; }
+    }
+    :root[data-theme="dark"] { --paper: #121716; --card: #1a2120; --ink: #e3e9e6;
+      --muted: #9aa8a3; --green: #6cc4b2; --line: #2e3836; --night: #0e2219; --code: #222b29;
+      color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.6 system-ui, sans-serif; }
+    header { background: var(--night); color: #dcefe3; padding: .9rem 0; font-size: .9rem; }
+    header a { color: #f4fff8; }
+    .wrap { max-width: 56rem; margin: auto; padding: 0 1rem; }
+    main { margin: 1.5rem auto 3rem; padding: clamp(1rem, 3vw, 2rem); background: var(--card);
+      border: 1px solid var(--line); border-radius: .8rem; }
+    h1, h2, h3 { font-family: Georgia, serif; line-height: 1.2; }
+    h1 { margin-top: 0; font-size: clamp(1.8rem, 1.3rem + 2.2vw, 2.6rem); overflow-wrap: anywhere; }
+    a { color: var(--green); text-underline-offset: .18em; overflow-wrap: anywhere; }
+    code { background: var(--code); padding: .05em .3em; border-radius: .25em; font-size: .9em; }
+    pre { background: var(--code); padding: .8rem 1rem; border-radius: .5rem; overflow-x: auto; }
+    pre code { background: none; padding: 0; }
+    .table-wrap { overflow-x: auto; margin: 1rem 0; }
+    table { border-collapse: collapse; min-width: 100%; font-size: .92rem; }
+    th, td { border: 1px solid var(--line); padding: .4rem .6rem; text-align: left; vertical-align: top; }
+    th { background: var(--code); }
+    blockquote { margin: 1rem 0; padding: .2rem 1rem; border-left: 3px solid var(--green); color: var(--muted); }
+    footer { color: var(--muted); font-size: .85rem; padding-bottom: 2rem; }
+  </style>
+</head>
+<body>
+  <header><div class="wrap"><a href="index.html">Documentation</a> · Discovery workbench</div></header>
+  <div class="wrap">
+    <main>
+<h1 id="discovery-workbench">Discovery workbench</h1>
+<p><code>domain.datasource.discovery.app.DiscoveryApp</code> opens one bounded workbench over a saved project. It answers
+"what could this source add to these instances?" before anything is configured.</p>
+<h2 id="one-selection-one-sourceactionresult-navigator">One selection, one source/action/result navigator</h2>
+<p>The instances are selected once, on the left, through the shared
+<code>BoundedInstanceSelection</code>: a class, a random starting sample, and ObjectView panels to
+add and remove exact instances. It admits instances with a Wikidata QID, the identity
+every source starts from.</p>
+<p>The remaining area uses the shared <code>WorkbenchActionResultNavigator</code>:</p>
+<pre><code>selection | source/action/result tree | selected action or result view
+</code></pre>
+<p>The tree is workflow navigation, not a <code>ViewableGroup</code> tree: its nodes do not claim domain
+membership. Selecting a source, action or result only reveals it. The explicit verb-labelled
+button in the action panel is the only thing that starts work. When the action completes, its
+existing <code>JTabbedPane</code> remains the result-view deck and selection model, but its horizontal tab
+strip is hidden. The navigator mirrors those exact view titles as result children and is the one
+visible result navigator. A new run replaces that action's result children; query logs retain run
+history.</p>
+<p>Each action reads exactly the shared selection:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Source / action</th>
+<th>Reads</th>
+<th>Per-run bound</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Wikipedia articles</td>
+<td>retained or fetched article structure and infobox (<code>docs/wikipedia-structure-discovery.md</code>)</td>
+<td>50 articles</td>
+</tr>
+<tr>
+<td>Commons depictions</td>
+<td>Structured Data on Commons depiction scenes (<code>docs/commons-structured-data-discovery.md</code>)</td>
+<td>20 QIDs</td>
+</tr>
+<tr>
+<td>Wikipedia pageviews</td>
+<td>English Wikipedia views by human readers over complete months</td>
+<td>50 articles</td>
+</tr>
+<tr>
+<td>Metropolitan Museum artifacts</td>
+<td>Met Egyptian Art records whose subject tag names the selected exact Wikidata entity (<code>docs/configured-rest-datasources.md</code>)</td>
+<td>10 entities, 20 candidate IDs each</td>
+</tr>
+<tr>
+<td>Wikidata statements and qualifiers</td>
+<td>every property, statement value and qualifier for the selected QIDs</td>
+<td>50 instances, queried in batches of 10 QIDs</td>
+</tr>
+</tbody>
+</table></div>
+<p>A source that needs more than a QID (an English Wikipedia article) counts the selected
+instances it cannot read and says so; it never narrows the selection for the others. A
+selection larger than a source's bound disables that source's run and names how many to
+remove. While any source runs, the selection is locked; one source finishing does not
+unlock it under another that is still running.</p>
+<p>Moving between actions never asks for the instances again and inspecting results never changes
+the project. An explicit promotion offered by a source action may add its reusable finding to
+the working ModelBuilder configuration; its separate Save action states the project file that
+will be written.</p>
+<p>Every structured source follows the same intended order (#566):</p>
+<pre><code>fetch one bounded source-native artifact
+    -&gt; show the structures actually found in that artifact
+    -&gt; explicitly choose a structure and how the model will use it
+    -&gt; save that choice as a visible configured child
+</code></pre>
+<p>The fetch is the only network step in that inspection. Opening sections, tables, statement
+groups or record fields projects the retained result and never requests the source again.
+Different sources keep their real structure: Wikipedia offers sections, lists, tables and
+infobox rows; Wikidata offers statements and qualifiers; Commons offers media records and
+structured statements; a configured REST source offers its returned record fields. The shared
+action/result navigator owns the sequence and presentation, not a made-up common source schema.
+Running a saved recipe is a later action and does not replace this discovery sequence.
+The shared navigator implements fetch → discovered-result children now. Wikipedia infobox
+results also implement the configuration handoff. Completing that handoff for table/list and
+the other source-native structures is tracked separately; until then their saved selectors are
+edited in ModelBuilder's visible recipe list.</p>
+<p>DataSourceApp embeds this same source/action/result tree below its existing instance scope; it
+does not show datasource launcher buttons or open a second selection window. Its selected
+instances span the upper work area. The lower area uses the navigator's ordinary tree/detail
+layout, so the selected action or result receives the full right-hand width instead of becoming a
+fourth narrow column. The datasource roots and their actions are visible before any instance is
+selected. With no explicit card or modeled-group selection, an action reads every currently shown
+eligible instance. Selecting cards or modeled groups narrows that input immediately. Only the
+explicit Run control applies the action's bound and may therefore be disabled; navigating the
+datasource and action tree never is.</p>
+<p>The Wikipedia source also contains the current field's <strong>Configured field evidence</strong> action group.
+For a modeled group it automatically targets the declared members field. Every configured recipe
+is a visible child, such as <strong>Table rows — section ‘Description → List of names…’</strong> and
+<strong>Infobox row links — Rendered.Members</strong>. Selecting one child reveals the ordinary run action and
+applies only that recipe to every selected group. Each selected group receives its own result card;
+a non-match remains visible rather than disappearing. For the table-row recipe, current members
+remain; a row linked to one compatible
+loaded instance proposes that existing member, while every remaining row proposes its configured
+row instance even when its display name has no Wikipedia link. This delegates to the
+same <code>ValidationPanel</code> acquisition and review path used everywhere else.</p>
+<p>The Wikipedia, Commons, Pageviews and Wikidata actions are code-backed source workflows. Further
+bounded related-record actions are discovered from the datasource registry and grouped under
+their provider source node. Their result records, source fields and limits come from checked-in
+datasource configuration; the workbench does not name or branch on Met.</p>
+<h2 id="reuse-by-other-workbenches">Reuse by other workbenches</h2>
+<p><code>WorkbenchActionResultNavigator</code> owns only stable source/action/result identities, navigation,
+the detail-card host and tree ↔ tab synchronization. A host supplies its action component and
+publishes the exact result tabs that component already produced. The navigator does not own
+selection, execution, fetching, persistence, result construction or domain grouping. This is
+the seam Configuration, Transform and other action/result-heavy workbenches can reuse without
+depending on DataSourceApp.</p>
+<h2 id="pageviews">Pageviews</h2>
+<p>The action reads, per selected article, monthly views by human readers (<code>agent=user</code>) over
+the chosen number of complete months ending last month, summed. The article title is the
+one retained Wikidata sitelink correspondence. The Pageviews service does not follow
+redirects and answers 404 when it holds nothing for a title in the window; the row then
+has no value, never zero. Rows are ordered most read first, so it shows whether the
+measure separates well-known from obscure instances before anyone binds it to a field.</p>
+<p>The same measurement is a field source: choose <strong>From: Datasource operation</strong> and
+<strong>Wikimedia Pageviews — English Wikipedia article views</strong> on a number field. Generation
+reads it after extraction through the same <code>PageviewsClient</code>. The window is the recipe's
+<code>months</code> parameter; the value changes only when the domain is generated again.</p>
+<h2 id="adding-a-source">Adding a source</h2>
+<p>A field source is a <code>DatasourceProvider</code> registered in <code>Datasources.standard()</code> plus the
+<code>ExternalSourceFamily</code> that acquires its prepared operations
+(<code>StandardExternalSourceFamilies.create()</code>). Its operations and their
+<code>ParameterDescriptor</code>s are offered by the field editor's <strong>Datasource operation</strong> choice
+without a new <code>FieldSourceType</code> constant; the stored binding is the field's whole
+configuration. A discovery view for it is one more action registered under its source and
+reading the workbench's shared selection.</p>
+<p>A bounded JSON REST related-record source may instead be installed entirely through
+<code>data/datasources/*.datasource.json</code>. It compiles into the same registry as a code-backed
+provider, executes through the shared batch/query-log path and renders through the generic
+related-record ObjectView result tabs. See <code>docs/configured-rest-datasources.md</code>.</p>
+
+    </main>
+    <footer>Generated from <code>docs/discovery-workbench.md</code>; edit the Markdown, not this page.</footer>
+  </div>
+</body>
+</html>

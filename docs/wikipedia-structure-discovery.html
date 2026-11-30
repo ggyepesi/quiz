@@ -1,0 +1,202 @@
+<!doctype html>
+<!-- Generated from wikipedia-structure-discovery.md by DocsHtmlIsGeneratedTest. Edit the Markdown, then regenerate. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Wikipedia structure discovery · quiz docs</title>
+  <style>
+    :root { color-scheme: light; --paper: #f6f7f3; --card: #fff; --ink: #182721;
+      --muted: #485c51; --green: #176043; --line: #d6e1d9; --night: #143629; --code: #eef2ee; }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) { --paper: #121716; --card: #1a2120; --ink: #e3e9e6;
+        --muted: #9aa8a3; --green: #6cc4b2; --line: #2e3836; --night: #0e2219; --code: #222b29;
+        color-scheme: dark; }
+    }
+    :root[data-theme="dark"] { --paper: #121716; --card: #1a2120; --ink: #e3e9e6;
+      --muted: #9aa8a3; --green: #6cc4b2; --line: #2e3836; --night: #0e2219; --code: #222b29;
+      color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.6 system-ui, sans-serif; }
+    header { background: var(--night); color: #dcefe3; padding: .9rem 0; font-size: .9rem; }
+    header a { color: #f4fff8; }
+    .wrap { max-width: 56rem; margin: auto; padding: 0 1rem; }
+    main { margin: 1.5rem auto 3rem; padding: clamp(1rem, 3vw, 2rem); background: var(--card);
+      border: 1px solid var(--line); border-radius: .8rem; }
+    h1, h2, h3 { font-family: Georgia, serif; line-height: 1.2; }
+    h1 { margin-top: 0; font-size: clamp(1.8rem, 1.3rem + 2.2vw, 2.6rem); overflow-wrap: anywhere; }
+    a { color: var(--green); text-underline-offset: .18em; overflow-wrap: anywhere; }
+    code { background: var(--code); padding: .05em .3em; border-radius: .25em; font-size: .9em; }
+    pre { background: var(--code); padding: .8rem 1rem; border-radius: .5rem; overflow-x: auto; }
+    pre code { background: none; padding: 0; }
+    .table-wrap { overflow-x: auto; margin: 1rem 0; }
+    table { border-collapse: collapse; min-width: 100%; font-size: .92rem; }
+    th, td { border: 1px solid var(--line); padding: .4rem .6rem; text-align: left; vertical-align: top; }
+    th { background: var(--code); }
+    blockquote { margin: 1rem 0; padding: .2rem 1rem; border-left: 3px solid var(--green); color: var(--muted); }
+    footer { color: var(--muted); font-size: .85rem; padding-bottom: 2rem; }
+  </style>
+</head>
+<body>
+  <header><div class="wrap"><a href="index.html">Documentation</a> · Wikipedia structure discovery</div></header>
+  <div class="wrap">
+    <main>
+<h1 id="wikipedia-structure-discovery">Wikipedia structure discovery</h1>
+<h2 id="purpose">Purpose</h2>
+<p>Wikipedia Discovery answers the question that comes before field configuration:</p>
+<blockquote>
+<p>What repeated, inspectable source structure exists across these selected articles,
+and what exact examples support it?</p>
+</blockquote>
+<p>It is the bounded <strong>Wikipedia articles</strong> tab of the Discovery workbench
+(<code>docs/discovery-workbench.md</code>). Inspection does not infer domain facts, add fields, edit
+the model, or create instances. A promising result may be promoted only by a separate,
+explicit action to an ordinary datasource recipe in the working ModelBuilder configuration;
+the discovery application is not a second extraction path.</p>
+<h2 id="reused-owners">Reused owners</h2>
+<pre><code class="language-text">DomainCatalog / DomainNavigator       saved projects and explicit loading
+DomainModel / TransformController     classes, membership and rendered schema
+WikipediaArticleFetchQuery            bounded structured-article acquisition
+WikipediaArticleClient                sections, blocks, links and categories
+WikipediaInfoboxClient                native parameters and rendered rows
+SwingQuerySession                     background execution, cancellation and query log
+SearchableView                        every instance and discovery-result view
+</code></pre>
+<p>The retained <code>WikipediaArticle</code> remains the one source-evidence artifact. <strong>Analyze retained
+articles</strong> reads the artifact already stored in the loaded snapshot. Generation/Build stores
+that artifact when a configured Wikipedia datasource requires article structure. <strong>Fetch
+selected articles</strong> is bounded inspection only: it does not persist the fetched page into the
+domain. It makes one <code>action=parse</code> request per article, and the structured article and its
+infobox are both read from that response, so they always describe the same revision (#461).</p>
+<h2 id="first-bounded-workflow">First bounded workflow</h2>
+<ol>
+<li>Run <code>domain.datasource.discovery.app.DiscoveryApp</code> and open one saved project through the shared domain
+chooser, or use DataSourceApp's embedded <strong>Wikipedia</strong> source node over the instances
+currently shown there.</li>
+<li>Choose a class whose loaded instances have Wikidata QIDs.</li>
+<li>Start with a random selection of at most 50 instances.</li>
+<li>Add or remove instances through the workbench's ObjectView instance panels. Selected
+instances without an English Wikipedia article correspondence are counted and not
+read.</li>
+<li>Either analyze the structured articles already retained by Generation/Build in the
+snapshot, or explicitly fetch exactly the selected articles and their infoboxes for this
+inspection session only.</li>
+<li>Inspect the ObjectView result views listed under the completed action in the tree:
+<ul>
+<li>a visible <strong>Structural groups</strong> browser, using the same group-tree plus ObjectView
+member panel as TransformApp. Its section, infobox, category, link, table-header and
+HTML-element groups are read-only views of the exact selected domain instances. The
+section branch mirrors every retained structure the generic article reader recognizes:
+sections contain their paragraphs and named definitions, lists contain their items and
+nested lists, and tables contain their rows (with cells rendered as row fields). Thus
+the Heracles article appears as <code>Mythology → Labours of Heracles → Ordered list — 12 items (Heracles) → …</code>; no mythology-specific rule creates that hierarchy. Section paths
+are shared across the selected articles, while each list or table node names its one
+article, so two articles' lists never merge. Nested items sit under the item whose list
+holds them, as the retained hierarchy states;</li>
+<li>complete structured articles;</li>
+<li>section headings with article coverage, full parent-to-child paths and exact section
+blocks. A subsection such as an individual Labour of Heracles is captioned with its
+complete path instead of looking like an unrelated top-level section;</li>
+<li>every retained section-content block with its article, full section path, source
+element, text and links. When Wikipedia expresses a named item as a definition term
+followed by one or more descriptions, the term is retained as that item's title and
+the complete term-and-description text remains its exact evidence;</li>
+<li>list items in their ordered/unordered, nested source hierarchy. The searchable list-item
+projection uses concise authored text as its caption, while <code>Item 1</code> remains visible as
+its source position; it keeps the article and section path and refers to the same
+retained item. Anonymous paragraphs and table rows follow the same rule;</li>
+<li>table rows and their header/data cells, including captions, links, row/column spans and
+exact source ranges. The searchable table-row projection reads the retained table and
+never reconstructs cells from flattened table text;</li>
+<li>table-header values with coverage and exact examples;</li>
+<li>infobox keys with observed values;</li>
+<li>visible categories with contributing articles;</li>
+<li>linked targets grouped by the section in which each link occurred;</li>
+<li>HTML elements: every structural element kind in the fetched HTML, named by its tag
+and its own classes (<code>table.infobox</code>, <code>div.poem</code>), with what the article structure
+did with it — a block kind, a section heading, folded into a surrounding block, empty, or
+not retained. The outcome is the one the section builder recorded, not a
+prediction. It needs freshly fetched HTML: a retained article keeps only the blocks
+its structure chose, so it cannot show what was dropped;</li>
+<li>unavailable inputs and their exact failures.</li>
+</ul>
+</li>
+</ol>
+<p>Selecting one section, infobox key, category, link, table-header value or HTML-element
+outcome selects its matching node in the <strong>Structural groups</strong> tab; opening that tab shows
+the original domain instances through the shared ObjectView member panel. This is an ephemeral
+structural-presence group: it states only that those retained articles contain the selected
+source structure. It neither interprets the values nor creates or saves a TransformApp group.</p>
+<p>Coverage always uses the explicit selected article count as its denominator. Failed or
+missing articles remain visible rather than silently shrinking the population.</p>
+<h2 id="configured-table-column-link-evidence">Configured table-column link evidence</h2>
+<p>Candidate evidence is an ordered visible recipe list. A field may configure several structural
+selectors at once—for example a table selector and <code>Rendered.Members</code>. The selectors do not name
+the source instances. DataSourceApp applies the selected recipe independently to every selected
+instance and keeps one result card per source instance, including an explicit examined-empty card
+when its retained page has no matching structure.</p>
+<p>A reference-list field may explicitly configure the Wikipedia datasource operation
+<code>article-table-column-links</code> in its candidate-evidence slot. Its parameters are:</p>
+<ul>
+<li>the exact section heading path shown by Wikipedia Discovery;</li>
+<li>an optional exact table caption/name; and</li>
+<li>the exact column header whose retained links are candidates.</li>
+</ul>
+<p>Execution reads the retained <code>WikipediaArticle</code> hierarchy, including row and column spans. It
+does not search flattened article text and does not assign meaning to an unconfigured table.
+The selected links may propose only already-loaded instances of the field's declared target
+class. Unlinked cell text and links to unloaded entities are reported but create no identity.
+Every proposal retains the article revision, structural location and cell text and requires
+explicit review in DataSourceApp.</p>
+<p>This operation is additive evidence beside the field's primary source. For example,
+<code>DeityGroup.members</code> can keep its Wikidata relation routes as primary values while a configured
+column of the Assessors of Maat article proposes additional loaded <code>EgyptianDeity</code> members.
+The two sources are not merged into an order-dependent primary-source rule.</p>
+<h2 id="configured-table-row-instances">Configured table-row instances</h2>
+<p>Some authored tables contain real modeled records rather than merely references to objects
+that are already loaded. A reference-list field may therefore configure
+<code>article-table-row-instances</code> in its candidate-evidence slot. The recipe names:</p>
+<ul>
+<li>the exact retained section path, optional table caption/name and display column;</li>
+<li>one concrete target class accepted by the reference field;</li>
+<li>a Text-list field on that class for the header-labelled row cells;</li>
+<li>a reference-list field on that class for the source/owner instance; and</li>
+<li>optionally, another reference-list field for links in the display cell that resolve to
+already-loaded compatible instances.</li>
+</ul>
+<p>Execution proposes one stable typed instance for every data row. Its identity comes from the
+owner, target field, configured section/table/display column, the display cell's text and the
+row's occurrence among rows with that same display text. An article edit to another cell
+therefore keeps the already-accepted instance, while two rows sharing a display label stay
+separate instances. Renaming the display cell makes a new row. These literal row projections are
+safe to stage together, but staging is still an explicit review action. When the display cell
+identifies exactly one already-loaded instance accepted by the owner field, that existing object
+is the proposed member and no duplicate row instance is created. An unlinked, ambiguous or
+incompatible row becomes the configured target-class instance; any resolved display links then
+fill its optional reference field. Red links, redirects without a loaded target and other
+unresolved links create no entity. The row's
+evidence keeps the links the article authored in its cells, marking those in the display column,
+so review shows the member's name as the link the page shows.</p>
+<p>The Egyptian Gods model uses this operation for the Assessors of Maat table. A row linked to a
+loaded <code>EgyptianDeity</code> reuses that deity as the member. Every remaining row becomes an
+<code>AssessorOfMaat</code>, keeps all cells as evidence and refers back to its <code>DeityGroup</code>. It does not
+misrepresent unlinked assessors as already-known EgyptianDeity entities.</p>
+<h2 id="boundary">Boundary</h2>
+<ul>
+<li>No article-link crawl.</li>
+<li>No identity by label.</li>
+<li>No automatic Wikidata correspondence for linked pages.</li>
+<li>No automatic field meaning from a heading, category, infobox key or link.</li>
+<li>No model mutation while inspecting or selecting.</li>
+<li>No source-specific result renderer: all rows are Viewables rendered by ObjectView.</li>
+</ul>
+<p>For example, <code>Possible animal model</code> can reveal a Bennu → Bennu heron candidate together
+with its exact paragraph. Discovery reports that structure and its coverage. A later
+configured recipe would decide whether the relation means <code>possibleAnimalModel</code>; discovery
+does not call it <code>associatedAnimal</code> or <code>symbolizedBy</code> on its own.</p>
+
+    </main>
+    <footer>Generated from <code>docs/wikipedia-structure-discovery.md</code>; edit the Markdown, not this page.</footer>
+  </div>
+</body>
+</html>

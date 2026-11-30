@@ -1,0 +1,332 @@
+<!doctype html>
+<!-- Generated from models-and-domains.md by DocsHtmlIsGeneratedTest. Edit the Markdown, then regenerate. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Models and domains · quiz docs</title>
+  <style>
+    :root { color-scheme: light; --paper: #f6f7f3; --card: #fff; --ink: #182721;
+      --muted: #485c51; --green: #176043; --line: #d6e1d9; --night: #143629; --code: #eef2ee; }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) { --paper: #121716; --card: #1a2120; --ink: #e3e9e6;
+        --muted: #9aa8a3; --green: #6cc4b2; --line: #2e3836; --night: #0e2219; --code: #222b29;
+        color-scheme: dark; }
+    }
+    :root[data-theme="dark"] { --paper: #121716; --card: #1a2120; --ink: #e3e9e6;
+      --muted: #9aa8a3; --green: #6cc4b2; --line: #2e3836; --night: #0e2219; --code: #222b29;
+      color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.6 system-ui, sans-serif; }
+    header { background: var(--night); color: #dcefe3; padding: .9rem 0; font-size: .9rem; }
+    header a { color: #f4fff8; }
+    .wrap { max-width: 56rem; margin: auto; padding: 0 1rem; }
+    main { margin: 1.5rem auto 3rem; padding: clamp(1rem, 3vw, 2rem); background: var(--card);
+      border: 1px solid var(--line); border-radius: .8rem; }
+    h1, h2, h3 { font-family: Georgia, serif; line-height: 1.2; }
+    h1 { margin-top: 0; font-size: clamp(1.8rem, 1.3rem + 2.2vw, 2.6rem); overflow-wrap: anywhere; }
+    a { color: var(--green); text-underline-offset: .18em; overflow-wrap: anywhere; }
+    code { background: var(--code); padding: .05em .3em; border-radius: .25em; font-size: .9em; }
+    pre { background: var(--code); padding: .8rem 1rem; border-radius: .5rem; overflow-x: auto; }
+    pre code { background: none; padding: 0; }
+    .table-wrap { overflow-x: auto; margin: 1rem 0; }
+    table { border-collapse: collapse; min-width: 100%; font-size: .92rem; }
+    th, td { border: 1px solid var(--line); padding: .4rem .6rem; text-align: left; vertical-align: top; }
+    th { background: var(--code); }
+    blockquote { margin: 1rem 0; padding: .2rem 1rem; border-left: 3px solid var(--green); color: var(--muted); }
+    footer { color: var(--muted); font-size: .85rem; padding-bottom: 2rem; }
+  </style>
+</head>
+<body>
+  <header><div class="wrap"><a href="index.html">Documentation</a> · Models and domains</div></header>
+  <div class="wrap">
+    <main>
+<h1 id="models-and-domains">Models and domains</h1>
+<p>Status: model configuration and model use are implemented — the latter as copy and
+import, see step 2. Instance ownership is decided: generated instances stay local to the
+project that ran, and nothing crosses an import.</p>
+<h2 id="rule-number-1-keep-it-simple">Rule number 1: keep it simple</h2>
+<p>A model is not a package, module, release or version. It has one user-given unique name.
+There is no second machine-facing name, version coordinate, digest pin or hidden identity.
+Those concepts may be introduced only if a concrete requirement later forces them.</p>
+<h2 id="model">Model</h2>
+<p>A model is a reusable collection of class configurations. It uses the same configuration
+language and editors as a domain:</p>
+<ul>
+<li>classes and fields;</li>
+<li>source mappings;</li>
+<li>vocabularies and populations;</li>
+<li>relationships and entity-kind rules;</li>
+<li>identity and presentation configuration.</li>
+</ul>
+<p>A model may contain classes that are structurally valid but not independently generatable.
+When its acquisition configuration is complete, it may also generate, load and save a local
+snapshot for curation and graph work. That snapshot remains working data of the model project;
+an importer reads only declarations and relevant selections from <code>model.json</code>.</p>
+<h3 id="what-validation-means-for-each">What validation means for each</h3>
+<p>Validation asks two different questions, and only one of them is a model's to answer.</p>
+<p><strong>Structural</strong> — do the declarations make sense together? Names unique, references
+resolving, no cycles through bases or owned components, field shapes consistent with what
+they claim to be. A model whose classes do not hold together is wrong wherever it is used,
+so these apply to both kinds.</p>
+<p><strong>Runnable</strong> — can this actually be acquired? Today that includes the rule that a statement class
+that discovers its subjects needs a bounded value domain, or its membership scan is
+unbounded. A model declaration may leave that decision open for an importing project, but
+the rule applies whenever the model itself is run.</p>
+<p>The ordinary model validator remains structural. Execution asks the same model through
+<code>validateForAcquisition()</code>, so a local model run cannot use relaxed declaration rules.</p>
+<p>The user supplies the model's unique name when creating it. The exact name is its identity.
+Class names are unique inside their owning model. A later reference from another project will
+use the visible qualified form <code>Model.Class</code>, for example <code>People.Person</code>.</p>
+<p>A model stays editable. An importing project resolves its current configuration when it is
+loaded, so a model correction becomes the configuration its importers use. This first version
+does not inspect or rewrite their saved snapshots; how a changed model and an older snapshot
+should be reconciled is deliberately left to experience with real imports.</p>
+<h2 id="domain">Domain</h2>
+<p>A domain applies configured classes to one or more populations and owns a served result.
+Unlike a model it must be runnable, and a saved domain snapshot may be registered for serving.
+Local model snapshots are never registered merely because they were generated.</p>
+<p>A domain is not restricted conceptually to one root class. The existing <code>rootClass</code> property is
+a legacy generation/UI detail, not the definition of a domain.</p>
+<h2 id="current-ui">Current UI</h2>
+<p><strong>New…</strong> asks for one name and whether the project is a Domain or Model. Both kinds use the
+ordinary configuration tree and editors. A runnable model shows generation, instance loading
+and explicit save controls. Saving its local snapshot does not register it as a served domain.</p>
+<p>The former Shared modules panel and shortcut are not part of this design. The committed
+version/pin implementation is not exposed by the first-step UI and will be removed as model use
+is implemented rather than carried forward as a compatibility contract.</p>
+<h2 id="step-2-model-use--copy-and-import">Step 2: model use — copy and import</h2>
+<p>These are two different acts sharing one mechanism, and keeping them apart is the whole
+of this step.</p>
+<p><strong>Copy and paste</strong>, as anywhere else. Copy takes the class in front of the reader — the
+source is where they are, so there is nothing to choose and nothing is asked. Paste puts
+it into whichever domain or model they have opened since. The result belongs to the
+project pasted into: freely editable, renamable, no lasting relationship, no record of
+where it came from.</p>
+<p>Pasting back into the project a class was copied from is refused. That is pasting a class
+onto itself; wanting a second one is answered by renaming the first and pasting then, not
+by the paste inventing a name. Where a name already exists in the target, the answer is
+replace or cancel — the two an ordinary paste offers.</p>
+<p>The clipboard holds a snapshot, not a live reference. Editing the source after copying
+does not change what a pending paste produces; following later changes is what an import
+does, and this is the other one.</p>
+<p><strong>Import</strong> uses a model's class where it stands. The importing project persists only the
+model name and selected class names. On load those references resolve the model's current
+class configuration and its required declarations. The resolved class is marked with its
+owner for presentation and is not edited in the importing project at all
+— not its fields, not its name, not its membership. It is edited in the model that owns
+it. Only a model can be imported from.</p>
+<p><code>isImported()</code> is the single question every editor asks, so where a class may be changed
+is decided once. The whole class editor is locked rather than each control, so a control
+added to those editors later cannot quietly escape the rule. The class may still be
+removed: dropping an import ends the use, which is the one thing about it the importing
+project does decide. Ownership survives relaying — importing a class the source had
+itself imported still names the model that owns it — and copying an imported class yields
+an ordinary class, which is how a project takes a model's configuration and then diverges
+from it.</p>
+<p>The UI marks the difference: an imported class shows <code>imported from People</code> on its tree
+row and a notice above its disabled editor naming the owning model, so a locked editor
+reads as owned rather than broken. A copy carries no mark, because it claims nothing.</p>
+<p>The lock applies to the declaration as a whole. In particular:</p>
+<ul>
+<li>the class name and alias cannot be changed in the importer;</li>
+<li>its membership/source configuration, including a Wikidata subtype/P31 declaration,
+cannot be changed in the importer;</li>
+<li>field names, types, cardinalities and source properties cannot be changed in the
+importer;</li>
+<li>the complete configuration is nevertheless shown, rather than being replaced by a
+read-only summary.</li>
+</ul>
+<p>Selections that accompany an imported class follow the same ownership rule. The importer
+may use and inspect them but cannot rename, remove or edit their values. A population change
+is made in the model that owns the <code>PopulationSelection</code>; import resolution then supplies its
+current declaration. Generated instances and graph annotations still do not cross the import.</p>
+<p>This is an ownership rule, not merely disabled Swing controls. The editor combines it
+with the temporary global lock used during generation: returning the workbench to its
+ordinary editable state must not reopen imported declarations. New controls inherit the
+same rule through the enclosing editor instead of each remembering to implement it.</p>
+<p><strong>Imported field names are deliberately stable.</strong> Renaming <code>Person.familyName</code> in one
+domain would create a local schema fork while still appearing to use the same model. It
+would also make a future union of <code>Person</code> instances from several domains require a
+per-domain field-name translation. The first version therefore forbids it. A project that
+needs a different shape must copy the class and own the divergence explicitly.</p>
+<p><strong>A subtype refinement may be useful later, but is not an ordinary edit.</strong> An importing
+domain may eventually need a population narrower than the model's declaration—for
+example, a domain-specific restriction layered over an imported <code>Person</code>. If introduced,
+this should be a separately named and visibly local refinement stored by the importer,
+not an unlocked P31 box that appears to modify the imported class. It must only narrow
+the imported population, leave the shared schema and field names unchanged, and make its
+effect on generated domain instances explicit. Until that construct exists, subtype/P31
+remains read-only with the rest of the class.</p>
+<p>The importer also preserves presentation metadata exactly; it does not invent missing
+labels. The first <code>Person</code> test exposed old fields whose PIDs were saved without property
+labels (<code>P570</code>, <code>P734</code>, <code>P735</code>). That is corrected in the owning model, not patched in each
+importer. The UI should show an absent label as absent rather than repeat the PID and
+pretend it is a label.</p>
+<p><strong>The import reference is the source of truth.</strong> <code>ModelUse</code> derives the Uses section from
+those references; the resolved classes are their current view, not a second declaration.
+Copies never appear there. A use begins with the first selected imported class and ends
+with the last.</p>
+<p>Circular imports are refused when references are resolved. <strong>Stored qualified class names</strong>
+are unnecessary: a field targets a
+class by its own name, and <code>qualifiedClassName()</code> derives <code>People.Person</code> for display.
+An import refuses a local name collision; Copy remains the explicit replacement operation.</p>
+<h3 id="example-a-reusable-statement-class">Example: a reusable statement class</h3>
+<p>An <code>OfficeHolding</code> class is a useful example because the statement structure is reusable
+while the population to search is domain-specific.</p>
+<p>The model owns the meaning and shape of one P39 statement:</p>
+<pre><code class="language-text">Model: Public office
+
+OfficeHolding                         Statement class, reifies P39
+  person       Person                statement subject
+  position     Position              statement value
+  startDate    Date                  qualifier P580
+  endDate      Date                  qualifier P582
+  replaces     Person                qualifier P155
+  replacedBy   Person                qualifier P156
+
+Identity: Wikidata statement identifier
+Display:  {person} — {position}
+</code></pre>
+<p><code>Person</code> and <code>Position</code> are class dependencies of <code>OfficeHolding</code>. Importing the statement
+class therefore shows them in its deep dependency closure. The model may own them itself or
+import them from other models; that does not change the statement shape.</p>
+<p>What the reusable class deliberately does <strong>not</strong> say is “download every P39 statement from
+Wikidata”. The importing domain supplies a bounded acquisition binding. History might say:</p>
+<pre><code class="language-text">History domain
+
+Selection: RelevantPositions
+  Apostolic King of Hungary
+  Holy Roman Emperor
+  ...
+
+Binding for imported OfficeHolding
+  statement values come from RelevantPositions
+</code></pre>
+<p>Execution then reads:</p>
+<pre><code class="language-text">RelevantPositions
+        ↓ bounded values
+P39 statement acquisition
+        ↓
+OfficeHolding instances shaped by the imported model
+</code></pre>
+<p>This binding is neither an entity-kind rule nor a field mapping:</p>
+<ul>
+<li>an entity-kind rule classifies an encountered entity, such as <code>P31 = Q5 → Person</code>;</li>
+<li>the statement binding decides which statements are acquired;</li>
+<li>a field consumes the resulting statement instances.</li>
+</ul>
+<p>For example, History may configure:</p>
+<pre><code class="language-text">Person.offices = inverse of OfficeHolding.person
+</code></pre>
+<p>That inverse field presents the holdings belonging to a Person. It does not silently launch
+P39 discovery; acquisition remains the explicit domain binding above.</p>
+<p>The first model-import slice does not yet provide this domain-side binding editor for an
+imported read-only statement class. Consequently, a statement class can currently be imported
+only when its acquisition configuration is already complete and reusable. If its population
+is domain-specific, it must currently be copied and configured locally. This example identifies
+the missing construct without implementing an overlay or exception prematurely.</p>
+<h2 id="open-what-a-model-owes-its-importers">Open: what a model owes its importers</h2>
+<p>Tracked as <a href="https://github.com/ggyepesi/quiz/issues/136">#136</a>.</p>
+<p>Only the importer knows about an import. A model records nothing about who uses it, and
+nothing asks it to. That is deliberate and it is the whole of the first version — it also
+leaves one problem unsolved, named here so it is not mistaken for an oversight.</p>
+<p><strong>The problem.</strong> A model's classes can be changed, renamed or removed while other projects
+import them. Nothing prevents it, nothing warns about it, and nothing records that it
+happened. An importer finds out only when it next resolves:</p>
+<ul>
+<li>a class that <strong>changed</strong> resolves to its new shape, silently — which is the feature, and
+is also how a domain's generated instances can stop matching the configuration that
+produced them;</li>
+<li>a class that was <strong>removed</strong> fails with <code>Cannot import People.Person</code>;</li>
+<li>a class that was <strong>renamed</strong> is indistinguishable from one that was removed, because the
+import names it by name and nothing followed the rename.</li>
+</ul>
+<p>The removal failure is legible on purpose. Legible is not the same as decided: it says what
+went wrong, not what should have happened.</p>
+<p><strong>What has to be answered.</strong> Roughly in the order the questions bite:</p>
+<ul>
+<li>Does a model know which projects import it, or is that discovered by scanning them? A
+file that lists its own importers is book-keeping in two places that can disagree — the
+failure this design avoided for the use list.</li>
+<li>Is a rename followed, so importers retarget, or refused while the class is imported?
+Following it means writing to files the reader did not open.</li>
+<li>Is a removal refused while something imports the class, or allowed, leaving importers to
+fail? Refusing needs the answer to the first question.</li>
+<li>Is a change reported at all? Live resolution is the point, so most changes should pass
+through silently — but a change that invalidates generated instances is not the same
+kind of event as one that does not.</li>
+<li>Where does any of this get recorded, given a model is one file and its importers are
+others that may not be present?</li>
+</ul>
+<p><strong>The constraint on any answer.</strong> Every option that has a model track its importers adds
+exactly the book-keeping this version does without. That needs a forcing reason, and
+"a model ought to know" is not one. Until then a broken import is discovered at resolve
+time, which is late but honest, and cheap to recover from: nothing here is expensive
+enough to regenerate.</p>
+<p>Separately open, and smaller: whether an importing project may ever override an imported
+class, and in what form. The possible narrowing refinement described above is the first
+concrete case; arbitrary field or identity overrides are explicitly not implied by it.</p>
+<h3 id="extending-an-imported-class">Extending an imported class</h3>
+<p>A domain or model may author a local subclass whose <code>Extends</code> target is imported. For
+example, History can declare <code>HistoricalPerson extends Person</code> and add <code>offices</code>, while the
+imported <code>Person</code> remains live and read-only. The subclass inherits the base's fields and
+its class-admission evidence, so it can be the explicit target of a contextual
+representation without repeating <code>Person: P31 = Q5</code>.</p>
+<p>Population is <strong>not</strong> inherited. Nothing walks the base for membership, seeds or an
+instance mapping, so a subclass declaring no population of its own generates nothing —
+it is a shape entities are represented as, not a class that acquires them. Admission
+inherits as a fallback rather than an override: a subclass that declares its own rule
+uses it, so the inherited one narrows where that is wanted.</p>
+<p>Another model may import <code>HistoricalPerson</code>; resolving that import also resolves the model
+that owns <code>Person</code>. Ownership remains exact at every level: <code>HistoricalPerson</code> belongs to
+the intermediary model and <code>Person</code> to the original one. Domains and models use the same
+mechanism. Field subtraction is deliberately not part of inheritance; a concrete need must
+force an omission construct before one is added.</p>
+<h2 id="step-3-instance-ownership--instances-stay-with-the-project-that-generated-them">Step 3: instance ownership — instances stay with the project that generated them</h2>
+<p><strong>Decided: a project owns the instances it generates, and import never transfers them.</strong>
+If Nobel and Oscars both import <code>People.Person</code>, each generates its own Marie Curie. A local
+People model run may also have one, but none of the three snapshots is shared. Importing a
+class says nothing about where its instances live.</p>
+<p>The reason is reproducibility. A domain's snapshot is currently derivable from that
+domain's own model, and every part of the pipeline leans on it: regenerating is the answer
+to almost every kind of drift, and it works because nothing outside the domain contributes
+to its contents. Sharing instances would trade that away first and hardest, and a shared
+store is recoverable later while reproducibility, once lost, is not.</p>
+<p>The cost is accepted and worth stating plainly: identity work is repeated per domain, and
+the same real entity drifts as each domain curates its own copy.</p>
+<p>A model snapshot is local working data, useful for curation, population selections and graph
+constraints. "A model's class" in an import still means configuration: its snapshot and named
+graph annotations are never resolved into the importing project.</p>
+<h3 id="what-sharing-would-have-to-answer-first">What sharing would have to answer first</h3>
+<p>Not built, and not to be started without a forcing reason — a measured cost of the
+duplication above, not the observation that it exists:</p>
+<ul>
+<li>if two domains curate the same entity differently, which wins, and where is that
+recorded;</li>
+<li>what a snapshot means once part of its content came from outside the domain, and how it
+is then reproduced;</li>
+<li>how provenance survives a value produced in one domain and read in another;</li>
+<li>how domain membership is expressed for an instance no single domain owns.</li>
+</ul>
+<p>Each of those is a mechanism this codebase does not have. Together they are the reason
+this is a decision rather than a default.</p>
+<h2 id="explicitly-deferred">Explicitly deferred</h2>
+<ul>
+<li>model versions;</li>
+<li>update pins and content digests;</li>
+<li>extension and field omission;</li>
+<li>shared instance repositories — decided against, not merely postponed (see step 3);</li>
+<li>automatic extraction of classes from a domain;</li>
+<li>automatic configuration changes of any kind;</li>
+<li>any record, in a model, of the projects that import it (see <em>What a model owes its
+importers</em>).</li>
+</ul>
+<p>Factoring classes from a domain into a model remains a desired explicit workflow, but it belongs
+after model use is defined. It must preview its exact changes and run only after user approval.</p>
+
+    </main>
+    <footer>Generated from <code>docs/models-and-domains.md</code>; edit the Markdown, not this page.</footer>
+  </div>
+</body>
+</html>

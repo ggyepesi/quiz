@@ -25,8 +25,9 @@ would make the same source look more reliable merely because we acquired it twic
    its owner, one membership assertion, a mention, a text's wording, or an assertion
    attributed to an author or editor. Judge support for the **particular target use**:
    exact citation or revision, directness, resolved identity, completeness of the answer,
-   and agreement with genuinely independent evidence. Preserve qualification and uncertainty
-   instead of assigning a global reliability score. Rank is a source preference, not proof;
+   whether other evidence agrees, and whether it is known to share an origin. Preserve
+   qualification and uncertainty instead of assigning a global reliability score. Rank is a
+   source preference, not proof;
    a table can be explicitly incomplete, and a structured claim can still be an inference.
 4. **Permission: what may the project do with it?** Retain and inspect; fill an explicitly
    typed field; link a compatible loaded instance; propose a change for review; or admit
@@ -91,9 +92,11 @@ reader can tell *not found here* from *not found anywhere*.
   narrow coverage are not competitors unless they answer the same field question.
 - **Automatic acquisition is not automatic acceptance.** Reading and retaining evidence can
   happen during a configured activity. An automatic domain decision needs a named policy.
-  Apply the [corroborated-membership policy](corroborated-membership.md) to membership; don't
-  invent a generic vote count. Keep provider failure separate from examined-empty and retain
-  the applied decision so Build repeats it only on unchanged evidence.
+  Apply the [corroborated-membership policy](corroborated-membership.md#the-policy) to membership;
+  don't invent a generic vote count. Under that proposed policy, a recorded shared origin counts
+  once. Evidence with unknown provenance may count as agreement; that is not proof of
+  independence. Keep provider failure separate from examined-empty and retain the applied
+  decision so Build repeats it only on unchanged evidence.
 - **Keep the original shape where it matters.** Use the shared actions, logging, cancellation,
   ObjectView, and review lifecycle without requiring every provider to have the same query
   grammar. The same retained document or record serves every later use. A relationship with

@@ -1,0 +1,329 @@
+<!doctype html>
+<!-- Generated from sparql-generation-rules.md by DocsHtmlIsGeneratedTest. Edit the Markdown, then regenerate. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SPARQL generation rules (WDQS) · quiz docs</title>
+  <style>
+    :root { color-scheme: light; --paper: #f6f7f3; --card: #fff; --ink: #182721;
+      --muted: #485c51; --green: #176043; --line: #d6e1d9; --night: #143629; --code: #eef2ee; }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) { --paper: #121716; --card: #1a2120; --ink: #e3e9e6;
+        --muted: #9aa8a3; --green: #6cc4b2; --line: #2e3836; --night: #0e2219; --code: #222b29;
+        color-scheme: dark; }
+    }
+    :root[data-theme="dark"] { --paper: #121716; --card: #1a2120; --ink: #e3e9e6;
+      --muted: #9aa8a3; --green: #6cc4b2; --line: #2e3836; --night: #0e2219; --code: #222b29;
+      color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.6 system-ui, sans-serif; }
+    header { background: var(--night); color: #dcefe3; padding: .9rem 0; font-size: .9rem; }
+    header a { color: #f4fff8; }
+    .wrap { max-width: 56rem; margin: auto; padding: 0 1rem; }
+    main { margin: 1.5rem auto 3rem; padding: clamp(1rem, 3vw, 2rem); background: var(--card);
+      border: 1px solid var(--line); border-radius: .8rem; }
+    h1, h2, h3 { font-family: Georgia, serif; line-height: 1.2; }
+    h1 { margin-top: 0; font-size: clamp(1.8rem, 1.3rem + 2.2vw, 2.6rem); overflow-wrap: anywhere; }
+    a { color: var(--green); text-underline-offset: .18em; overflow-wrap: anywhere; }
+    code { background: var(--code); padding: .05em .3em; border-radius: .25em; font-size: .9em; }
+    pre { background: var(--code); padding: .8rem 1rem; border-radius: .5rem; overflow-x: auto; }
+    pre code { background: none; padding: 0; }
+    .table-wrap { overflow-x: auto; margin: 1rem 0; }
+    table { border-collapse: collapse; min-width: 100%; font-size: .92rem; }
+    th, td { border: 1px solid var(--line); padding: .4rem .6rem; text-align: left; vertical-align: top; }
+    th { background: var(--code); }
+    blockquote { margin: 1rem 0; padding: .2rem 1rem; border-left: 3px solid var(--green); color: var(--muted); }
+    footer { color: var(--muted); font-size: .85rem; padding-bottom: 2rem; }
+  </style>
+</head>
+<body>
+  <header><div class="wrap"><a href="index.html">Documentation</a> · SPARQL generation rules (WDQS)</div></header>
+  <div class="wrap">
+    <main>
+<h1 id="sparql-generation-rules-wdqs">SPARQL generation rules (WDQS)</h1>
+<p>Heuristics learned while tuning the Wikidata/DBpedia query generation. They are
+written as <strong>descriptions now</strong>; the intent is to grow this list and later
+encode it as a programmatic rule set applied/linted by <code>RuleNodeQueryBuilder</code>
+(and friends) when it emits SPARQL.</p>
+<p>Format per rule: <strong>Trigger</strong> (when it applies) · <strong>Rule</strong> (what to do) ·
+<strong>Why</strong> (the evidence) · <strong>Hook</strong> (where it would be enforced in code).</p>
+<hr>
+<h2 id="r1--limit-distinct-entities-not-result-rows">R1 — Limit DISTINCT entities, not result rows</h2>
+<ul>
+<li><strong>Trigger:</strong> a query returns up to N entities but also fetches a <em>multi-valued</em>
+field (e.g. <code>P1215</code> apparent magnitude — a star has several).</li>
+<li><strong>Rule:</strong> aggregate the multi-valued field (<code>SAMPLE</code> = one value, <code>GROUP_CONCAT</code>
+= the list) and <code>GROUP BY</code> the entity; put the <code>LIMIT</code> on the grouped result.
+Never put <code>LIMIT</code> on the raw rows.</li>
+<li><strong>Why:</strong> a row <code>LIMIT</code> cross-products: <code>LIMIT 6</code> over a star with 4 magnitudes
+<ul>
+<li>one with 2 = 6 rows = <strong>2 stars</strong> (Antlia "2 instead of 6").</li>
+</ul>
+</li>
+<li><strong>Hook:</strong> <code>childQueryForParent</code> (grouped + <code>SAMPLE</code>).</li>
+</ul>
+<h2 id="r2--never-inner-distinct-subquery--an-outer-pattern-on-the-entity-var">R2 — Never inner-<code>DISTINCT</code> subquery + an outer pattern on the entity var</h2>
+<ul>
+<li><strong>Trigger:</strong> <code>SELECT * WHERE { { SELECT DISTINCT ?e … LIMIT n } &lt;outer triple on ?e&gt; }</code>.</li>
+<li><strong>Rule:</strong> keep it <strong>one</strong> query (grouped). Don't re-fetch fields in an outer
+block, and don't wrap with anything that joins on <code>?e</code>.</li>
+<li><strong>Why:</strong> Blazegraph <strong>flattens</strong> the subquery and re-scans the whole candidate
+set, discarding the inner <code>LIMIT</code> → timeout. Measured: inner alone ~1s; with an
+outer triple/SERVICE on <code>?e</code> ~60s.</li>
+<li><strong>Hook:</strong> <code>childQueryForParent</code>, <code>valuesQueryForNode</code>.</li>
+</ul>
+<h2 id="r3--label-inline-not-via-service-for-big-class-subqueries-with-a-limit">R3 — Label INLINE, not via <code>SERVICE</code>, for big-class subqueries with a <code>LIMIT</code></h2>
+<ul>
+<li><strong>Trigger:</strong> labelling a subquery that has a <code>LIMIT</code> over a large class.</li>
+<li><strong>Rule:</strong> use inline <code>?e rdfs:label ?l . FILTER(LANG(?l)="en")</code> inside the
+subquery. Reserve <code>SERVICE wikibase:label</code> for small/whole-result labelling.</li>
+<li><strong>Why:</strong> <code>SERVICE</code> is a special form of R2 — it flattens the subquery and
+re-scans (Q523 ~3M → 60s). Inline label streams <em>with</em> the <code>LIMIT</code> (~1s).
+Also: <code>SERVICE</code> in <strong>automatic</strong> mode only emits <code>?xLabel</code> for vars named in
+<code>SELECT</code>; with <code>SELECT *</code> it emits <strong>nothing</strong> — must bind manually.</li>
+<li><strong>Hook:</strong> <code>valuesQueryForNode</code> (<code>useService=false</code>), <code>labelService</code> (manual mode).</li>
+</ul>
+<h2 id="r4--a-required-label-is-a-selectivity-lever">R4 — A required label is a selectivity lever</h2>
+<ul>
+<li><strong>Trigger:</strong> a popular relation (e.g. <code>P59</code> → a constellation's ~20–30k catalog
+objects) where most targets are unnamed catalog dumps.</li>
+<li><strong>Rule:</strong> when the node requires a label, enforce it <strong>inline</strong> as a hard
+<code>FILTER(LANG=…)</code>; it both restricts the scan to <em>named</em> entities and labels.</li>
+<li><strong>Why:</strong> ~2s (named only) vs ~60s (all). Also fixes "renders as bare QID".</li>
+<li><strong>Hook:</strong> <code>childQueryForParent</code> (inline label when <code>requireLabel</code>).</li>
+</ul>
+<h2 id="r5--numeric-range-filters-are-not-index-backed">R5 — Numeric range filters are NOT index-backed</h2>
+<ul>
+<li><strong>Trigger:</strong> <code>FILTER(?v &lt;= N)</code> on a quantity (magnitude, area) over a large set.</li>
+<li><strong>Rule:</strong> don't rely on the filter to be selective — it scans. Bound the scan
+with another constraint (a selective relation, or a required label). Avoid
+<code>xsd:decimal(?v)</code> casts — they further defeat any index.</li>
+<li><strong>Why:</strong> the root Star query over Q523 + <code>magnitude&lt;=6</code> scans ~3M regardless of
+the threshold; only the label/relation bounds it.</li>
+<li><strong>Hook:</strong> value-filter emission; a future "needs a bounding constraint" lint.</li>
+</ul>
+<h2 id="r6--counterintuitive-a-looser-threshold-can-fill-a-limit-faster">R6 — Counterintuitive: a <em>looser</em> threshold can fill a <code>LIMIT</code> faster</h2>
+<ul>
+<li><strong>Trigger:</strong> scanning for the first N rows that pass a range filter.</li>
+<li><strong>Rule:</strong> don't tighten a filter to "go faster". A looser bound means more rows
+qualify early, so the streaming <code>LIMIT</code> stops sooner.</li>
+<li><strong>Why:</strong> <code>magnitude&lt;=6</code> fills <code>LIMIT 200</code> faster than <code>&lt;=4</code> (fewer qualify).</li>
+<li><strong>Hook:</strong> guidance/recipe text, not codegen.</li>
+</ul>
+<h2 id="r7--membership-is-the-narrowest-statement-evidence-that-defines-the-class">R7 — Membership is the narrowest statement evidence that defines the class</h2>
+<ul>
+<li><strong>Trigger:</strong> <code>?e wdt:P31 wd:Qx</code> membership.</li>
+<li><strong>Rule:</strong> prefer <strong>specific</strong> additional type QIDs (multi-QID <code>VALUES</code>) over a
+recursive <code>P31/P279*</code>. When membership is really a statement carrying a
+qualifier (for example <code>P528</code> catalog code qualified by <code>P972 = Bright Star Catalogue</code>), configure that statement evidence directly; do not approximate it
+with a broad entity type. Root generation and referenced-class edges compile the
+same membership. Bind allowed qualifier values with <code>VALUES</code> before the qualifier
+triple; a later <code>FILTER(... IN ...)</code> defeats the indexed lookup when the optimizer
+is disabled. A boolean membership test only asks whether one non-deprecated
+matching statement exists; apply preferred-over-normal rank selection only when
+the statement's main value is retained. Drop membership entirely on an edge only
+when another explicit constraint already defines the intended population.</li>
+<li><strong>Why:</strong> <code>P31=Q8928</code> misses Aries (= <em>zodiacal constellation</em>); <code>P31=Q523</code>
+misses Alpha Antliae (= <em>variable star</em>). <code>P279*</code> is <strong>over-broad</strong> (Q8928 → 284,
+incl. Chinese/former/gamma-ray) AND <strong>times out</strong> over big classes (stars).</li>
+<li><strong>Hook:</strong> <code>EntityBound</code> / <code>PopulationRequest</code> relation plus optional
+<code>QualifierCondition</code>, <code>additionalSourceQids</code> (root), <code>EdgeMembershipMode.NONE</code>
+(edge).</li>
+<li><strong>Explicit exception:</strong> the datasource catalogue may offer an opt-in subclass
+closure. <code>RuleNode</code> cannot express it because its source QIDs are explicit
+alternatives, not roots to expand. That query therefore has its own
+<code>RuleNodeQueryBuilder.subclassMembershipBackboneQuery</code> entry point; callers do
+not assemble the <code>P279*</code> graph path or IRIs themselves. It remains label-free
+and should not replace the preferred explicit multi-QID model above.</li>
+</ul>
+<h2 id="r8--per-parent-vs-one-batched-query">R8 — Per-parent vs one batched query</h2>
+<ul>
+<li><strong>Trigger:</strong> loading a child edge across many parents.</li>
+<li><strong>Rule:</strong> use <strong>per-parent</strong> queries when each parent's candidate set is small
+and a per-parent <code>LIMIT</code> is needed. A single batched (<code>VALUES</code> of parents)
+query can't express a per-parent limit and pulls everything.</li>
+<li><strong>Why:</strong> per-parent constellation→stars is ~7–18s each; the batched form over
+all constellations' stars times out.</li>
+<li><strong>Hook:</strong> <code>RuleTreeExtractor.loadEdgeBatched</code>.</li>
+</ul>
+<h2 id="r9--language-fallback-enmul-but-mul-is-overloaded">R9 — Language fallback <code>"en,mul"</code>, but <code>mul</code> is overloaded</h2>
+<ul>
+<li><strong>Trigger:</strong> names that live only in the multilingual (<code>mul</code>) label.</li>
+<li><strong>Rule:</strong> request <code>"en,mul"</code> so e.g. Q14044 → "Albaldah" resolves. BUT for a
+<em>"named entity"</em> filter prefer <strong>en-only</strong> — <code>mul</code> also holds catalog
+designations (e.g. <code>2MASS …</code>), so <code>en+mul</code> lets catalog junk back in.</li>
+<li><strong>Why:</strong> Q14044 has no <code>en</code> label, only <code>mul</code> = "Albaldah"; but faint catalog
+stars also carry <code>mul</code> designations.</li>
+<li><strong>Hook:</strong> <code>labelService</code> (fallback), inline label <code>FILTER</code> (en-only).</li>
+</ul>
+<h2 id="r10--a-root-over-a-huge-class-3m-is-inherently-borderline-on-public-wdqs">R10 — A root over a huge class (≈3M) is inherently borderline on public WDQS</h2>
+<ul>
+<li><strong>Trigger:</strong> generating a root class whose membership is a very large type
+(Q523 "star").</li>
+<li><strong>Rule:</strong> prefer reaching entities through a <strong>selective relation</strong> (e.g.
+Constellation→stars). Treat "all bright stars at once" as the hard case; expect
+~40–60s even when correct, and consider a curated entry (WikiProject /
+sitelink) instead of <code>P31</code> membership.</li>
+<li><strong>Why:</strong> no selective index for "magnitude range" over 3M; the streaming scan to
+find 200 named bright stars is ~40–60s cold.</li>
+<li><strong>Hook:</strong> root membership; future WikiProject/sitelink source.</li>
+</ul>
+<h2 id="r11--an-outer-order-by-also-flattens-a-big-class-subquery">R11 — An outer <code>ORDER BY</code> also flattens a big-class subquery</h2>
+<ul>
+<li><strong>Trigger:</strong> <code>SELECT * WHERE { { &lt;subquery LIMIT n&gt; } } ORDER BY ?x</code>.</li>
+<li><strong>Rule:</strong> don't sort the extraction query over a large class. Drop the outer
+<code>ORDER BY</code> (let the inner <code>LIMIT</code> stream); sort downstream (the web
+<code>GeneratedSource</code> already sorts alphabetically). Or use a <strong>named subquery</strong>
+(<code>WITH … AS %r</code>) to keep the order without flattening.</li>
+<li><strong>Why:</strong> same flatten as R2/R3 but triggered by <code>ORDER BY</code>: a notable-star root
+went <strong>2s → 66s</strong> purely from adding <code>ORDER BY ?valueLabel</code>.</li>
+<li><strong>Hook:</strong> <code>sortAfterLimit</code> (now returns the subquery unsorted).</li>
+</ul>
+<h2 id="r12--a-selective-entry-beats-filtering-a-huge-class-sitelink--notable">R12 — A selective entry beats filtering a huge class (sitelink = "notable")</h2>
+<ul>
+<li><strong>Trigger:</strong> a root over a very large type where you want the <em>notable</em> subset.</li>
+<li><strong>Rule:</strong> require an English Wikipedia article — <code>?a schema:about ?value ; schema:isPartOf &lt;https://en.wikipedia.org/&gt;</code> — as a selective entry. It bounds
+the class so the rest (magnitude, label) is cheap.</li>
+<li><strong>Why:</strong> Q523 (~3M) → ~2886 notable; the notable-star root then completes in
+<strong>~2s</strong> (vs 38–66s) and returns famous named stars.</li>
+<li><strong>Hook:</strong> <code>requireSitelink</code> (<code>appendSitelinkRequirement</code>); "Notable only" toggle.</li>
+</ul>
+<h2 id="r13--a-named-subquery-prevents-flattening-but-forces-full-materialization">R13 — A named subquery prevents flattening but FORCES full materialization</h2>
+<ul>
+<li><strong>Trigger:</strong> wrapping a limited subquery in <code>WITH { … } AS %r</code> to keep an outer
+<code>ORDER BY</code> without flattening (the documented anti-flatten tool).</li>
+<li><strong>Rule:</strong> only beneficial when the inner is <strong>efficient</strong>. The named subquery
+guarantees the inner runs to completion first — so it removes the early-stop
+streaming that hides a sloppy inner. Clean the inner first (no cross-product),
+else prefer streaming (R11).</li>
+<li><strong>Why:</strong> notable-star root, ordered: <strong>clean inner (constant membership, single
+<code>P1215</code>) = 2s; dirty inner (<code>BIND(…AS ?root)</code> + double <code>P1215</code> binding) = 51s</strong>.
+The double-bind comes from one model field emitting BOTH a value filter and an
+included field on the same PID (e.g. <code>apparentMagnitude</code> ≤6 <em>and</em> the value).</li>
+<li><strong>Hook:</strong> DONE — <code>sharedFilterVars</code> + <code>WikidataValueFilterSparql.appendWhereOnVar</code>
+dedupe the binding (root + child), so <code>sortAfterLimit</code> now uses
+<code>namedSubquerySort</code> (notable-star root: ordered, ~16s, flatten-free).</li>
+<li><strong>Corollary (done):</strong> a value filter on the same property as an included field
+binds that field's var once — <code>?value wdt:Pxx ?f . FILTER(?f …)</code> — instead of a
+second binding.</li>
+</ul>
+<h2 id="r14--put-optionaldisplay-joins-in-the-outer-part-of-a-named-subquery">R14 — Put OPTIONAL/display joins in the OUTER part of a named subquery</h2>
+<ul>
+<li><strong>Trigger:</strong> a named subquery (<code>WITH { … LIMIT n } AS %r</code>) whose inner carries
+OPTIONAL display-only patterns (e.g. a <code>P18</code> image, optional scalar fields).</li>
+<li><strong>Rule:</strong> keep only the SELECTIVE/required patterns (membership, sitelink,
+value filter, required label) in the inner; move OPTIONAL display patterns to
+the outer <code>WHERE { INCLUDE %r . OPTIONAL { … } }</code>, so they run over the <code>n</code>
+materialised rows, not the full inner scan.</li>
+<li><strong>Why:</strong> one <code>OPTIONAL ?value wdt:P18 ?image</code> in the inner added ~24s over Q523
+(18s → 42s, timeout under load); moved outer it costs ~0 (the notable-star root
+with image stays ~1s).</li>
+<li><strong>Hook:</strong> <code>valuesQueryForNode</code> (<code>outerFields</code>) + <code>namedSubquerySort(inner, outerPatterns, orderVar)</code>.</li>
+</ul>
+<h2 id="r15--bind-the-membership-constant-directly-not-via-bind-as-root">R15 — Bind the membership constant directly, not via <code>BIND(… AS ?root)</code></h2>
+<ul>
+<li><strong>Trigger:</strong> root membership emitted as <code>BIND(wd:Qxxx AS ?root) . ?value wdt:P31 ?root</code>.</li>
+<li><strong>Rule:</strong> for a single membership QID, emit the constant inline:
+<code>?value wdt:P31 wd:Qxxx</code>. (Multi-QID still needs <code>VALUES ?root { … }</code>.)</li>
+<li><strong>Why:</strong> the <code>BIND</code> hid the constant from the optimizer so it didn't use it (or
+the sitelink) as the selective entry — ~18s vs ~1s for the notable-star root.</li>
+<li><strong>Hook:</strong> <code>valuesQueryForNode</code> single-QID membership branch.</li>
+</ul>
+<hr>
+<h2 id="r16--pin-both-ends-of-a-join-with-two-values-determinism">R16 — Pin BOTH ends of a join with two <code>VALUES</code> (determinism)</h2>
+<ul>
+<li><strong>Trigger:</strong> a statement/qualifier join anchored on only one side (e.g. only
+the categories via <code>VALUES ?value</code> + a broad predicate <code>?e p:P1411 ?st</code>), so the
+intermediate spans all of Wikidata's P1411 subjects.</li>
+<li><strong>Rule:</strong> when both the entity set (a pool batch) and the value set (allowed
+QIDs, e.g. the 59 Oscar categories) are known, emit <code>VALUES ?e { … }</code> AND
+<code>VALUES ?value { … }</code>. The two-sided bound shrinks the intermediate so the query
+reliably COMPLETES, and it only loads pool entities' statements. Replaces a
+broad <code>wdt:P31 &lt;type&gt;</code> value filter.</li>
+<li><strong>Why:</strong> a one-sided heavy join soft-times-out on WDQS and returns a DIFFERENT
+partial row set each run (the 11076-vs-11142 drift). Bounding both ends removes
+the non-determinism at the source.</li>
+<li><strong>Hook:</strong> <code>QualifierLoader.buildQuery</code> (entity-anchored + <code>cfg.hasValueQids()</code>);
+<code>QualifierLoadConfig.valueQids</code> plumbed from the value field's <code>allowedQids</code>.</li>
+</ul>
+<h2 id="r17--split-a-light-membership-backbone-from-heavy-field-enrichment">R17 — Split a light membership BACKBONE from heavy field enrichment</h2>
+<ul>
+<li><strong>Trigger:</strong> the root query fetches membership AND inlined fields
+(<code>GROUP_CONCAT</code> + labels) in one query over a large membership predicate.</li>
+<li><strong>Rule:</strong> run a LIGHT membership query first (no fields → no <code>GROUP_CONCAT</code>) to
+get the COMPLETE member set, then enrich the same registry objects in a second
+query; roots = union by qid so a partial enrichment never drops a member.</li>
+<li><strong>Why:</strong> the combined query soft-times-out and drops members; the light query
+reliably completes, so membership (what's served) no longer rides on the heavy
+query. <code>RuleNode.sampleCopy</code> already yields the fields-stripped backbone.</li>
+<li><strong>Hook:</strong> <code>RuleTreeExtractor.load</code> inlined-fields branch (backbone + enrichment).</li>
+</ul>
+<h2 id="r18--a-soft-timeout-is-an-http-200-with-partial-results-silent">R18 — A soft-timeout is an HTTP 200 with PARTIAL results (silent)</h2>
+<ul>
+<li><strong>Trigger:</strong> WDQS hits its deadline mid-stream and returns <code>200</code> with a
+truncated-but-valid result set; the client checks only <code>statusCode == 200</code> and
+parses the body, so it's treated as complete (a hard <code>500</code> timeout is retried,
+not silent). The extractor ALSO swallows per-parent child-query failures
+(<code>RuleTreeExtractor</code> parallel child load) and continues.</li>
+<li><strong>Rule:</strong> a valid-JSON partial can't be detected from the body, so DON'T rely on
+the heavy query completing — apply R16/R17 to make queries light enough to
+finish. Make failures LOUD: retry (halve-and-retry) and surface an aggregate
+"N batches/parents failed" so a partial run is visible, not silent.</li>
+<li><strong>Complete population enumeration:</strong> use bounded keyset pages ordered by the
+same expression used by the cursor. A short non-empty page is progress, not
+completion: continue after the actual last row received. Confirm an empty page
+with a separate one-row request. If a bounded page is too heavy, halve that
+page's size while preserving its cursor, and keep the proven smaller size for
+later pages. If even a one-row page fails, abort the population instead of
+accepting the prefix accumulated so far. Halving shrinks the rows returned, not
+the ordering WDQS performs over the population: when the population is a
+partition of VALUES targets, split the targets first and halve only a
+single-target page.</li>
+<li><strong>Hook:</strong> <code>WikidataSparqlClient</code> (no truncation check); <code>RuleTreeExtractor</code>
+per-parent <code>catch … continue</code>; <code>WikidataKeysetPages</code> (the one keyset pager, each
+page its own logged batch unit), used by <code>RelationalObjectPopulationLoader</code> and
+incoming graph adjacency.</li>
+</ul>
+<h3 id="reusable-assembly-helper">Reusable assembly helper</h3>
+<p><code>SparqlValues.clause(var, qids)</code> builds <code>VALUES ?var { wd:Q… }</code> (cleans + dedups
+prefix handling) — the one place hand-assembled VALUES clauses go, used by
+<code>QualifierLoader</code>, <code>DiscoverRecipientTypeQuery</code>, and the stratified sample.</p>
+<hr>
+<h2 id="cross-reference-the-official-wdqs-optimization-guide">Cross-reference: the official WDQS optimization guide</h2>
+<p><a href="https://www.wikidata.org/wiki/Wikidata:SPARQL_query_service/query_optimization">Wikidata:SPARQL_query_service/query_optimization</a>
+is the authoritative source; several of our rules rediscover it, and it offers
+tools we should adopt:</p>
+<ul>
+<li><strong>Named subqueries</strong> — <code>WITH { SELECT … } AS %r WHERE { INCLUDE %r }</code> —
+<em>guarantees execution order and prevents cross-query optimization</em>. This is the
+<strong>direct fix for R2/R3 flattening</strong>: rather than inlining everything to dodge
+the flatten, a named subquery forces the inner <code>LIMIT</code> to run first, which may
+even let us keep <code>SERVICE</code> labelling (with <code>mul</code> fallback). <strong>Worth testing as
+a cleaner replacement for our inline-everything workarounds.</strong></li>
+<li><strong><code>hint:Query hint:optimizer "None"</code></strong> (or <code>hint:SubQuery …</code>) — force written
+pattern order when the planner picks a bad plan (another lever for R2/R3/R5).</li>
+<li><strong><code>hint:Prior hint:rangeSafe true</code></strong> — for type-safe range predicates (R5):
+prefer real range filters (<code>FILTER("…"^^xsd:dateTime &lt;= ?d)</code>) over functions,
+and avoid <code>xsd:decimal()</code> casts.</li>
+<li><strong>Inverse property paths</strong> (<code>?x ^wdt:P31/^wdt:P279* …</code>) and
+<strong><code>hint:Prior hint:gearing "forward"</code></strong> — selectivity for paths (relevant to R7
+if we ever need a path instead of multi-QID).</li>
+<li><strong><code>SERVICE wikibase:mwapi</code></strong> (indexed search) instead of full-text label scans
+(relevant to R4/R10 — a possible alternative selective entry).</li>
+<li><strong><code>COUNT(*)</code></strong> over <code>COUNT(?v)</code> for fast range counts; <strong><code>MINUS</code></strong> /
+<strong><code>OPTIONAL { } FILTER(!bound)</code></strong> over <code>FILTER NOT EXISTS</code> for set difference.</li>
+</ul>
+<h3 id="toward-a-programmatic-rule-set">Toward a programmatic rule set</h3>
+<p>Each rule has a <strong>Hook</strong> in <code>wikidata.query.template.rule</code>. The plan is a
+small linter/optimizer over the emitted query (or the <code>RuleNode</code>) that:
+asserts R1/R2 (no row-LIMIT on multi-valued; no outer-pattern-on-subquery),
+chooses inline-vs-SERVICE labelling per R3/R4, warns on unbounded range filters
+(R5), and prefers multi-QID over <code>P279*</code> (R7). See also the memory note
+<code>sparql_limit_distinct_entities_pattern</code>.</p>
+
+    </main>
+    <footer>Generated from <code>docs/sparql-generation-rules.md</code>; edit the Markdown, not this page.</footer>
+  </div>
+</body>
+</html>

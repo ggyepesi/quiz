@@ -1,0 +1,99 @@
+<!doctype html>
+<!-- Generated from perseus-passage-pilot.md by DocsHtmlIsGeneratedTest. Edit the Markdown, then regenerate. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Perseus passage pilot: Apollodorus, Library 2.5 · quiz docs</title>
+  <style>
+    :root { color-scheme: light; --paper: #f6f7f3; --card: #fff; --ink: #182721;
+      --muted: #485c51; --green: #176043; --line: #d6e1d9; --night: #143629; --code: #eef2ee; }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) { --paper: #121716; --card: #1a2120; --ink: #e3e9e6;
+        --muted: #9aa8a3; --green: #6cc4b2; --line: #2e3836; --night: #0e2219; --code: #222b29;
+        color-scheme: dark; }
+    }
+    :root[data-theme="dark"] { --paper: #121716; --card: #1a2120; --ink: #e3e9e6;
+      --muted: #9aa8a3; --green: #6cc4b2; --line: #2e3836; --night: #0e2219; --code: #222b29;
+      color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.6 system-ui, sans-serif; }
+    header { background: var(--night); color: #dcefe3; padding: .9rem 0; font-size: .9rem; }
+    header a { color: #f4fff8; }
+    .wrap { max-width: 56rem; margin: auto; padding: 0 1rem; }
+    main { margin: 1.5rem auto 3rem; padding: clamp(1rem, 3vw, 2rem); background: var(--card);
+      border: 1px solid var(--line); border-radius: .8rem; }
+    h1, h2, h3 { font-family: Georgia, serif; line-height: 1.2; }
+    h1 { margin-top: 0; font-size: clamp(1.8rem, 1.3rem + 2.2vw, 2.6rem); overflow-wrap: anywhere; }
+    a { color: var(--green); text-underline-offset: .18em; overflow-wrap: anywhere; }
+    code { background: var(--code); padding: .05em .3em; border-radius: .25em; font-size: .9em; }
+    pre { background: var(--code); padding: .8rem 1rem; border-radius: .5rem; overflow-x: auto; }
+    pre code { background: none; padding: 0; }
+    .table-wrap { overflow-x: auto; margin: 1rem 0; }
+    table { border-collapse: collapse; min-width: 100%; font-size: .92rem; }
+    th, td { border: 1px solid var(--line); padding: .4rem .6rem; text-align: left; vertical-align: top; }
+    th { background: var(--code); }
+    blockquote { margin: 1rem 0; padding: .2rem 1rem; border-left: 3px solid var(--green); color: var(--muted); }
+    footer { color: var(--muted); font-size: .85rem; padding-bottom: 2rem; }
+  </style>
+</head>
+<body>
+  <header><div class="wrap"><a href="index.html">Documentation</a> · Perseus passage pilot: Apollodorus, Library 2.5</div></header>
+  <div class="wrap">
+    <main>
+<h1 id="perseus-passage-pilot-apollodorus-library-25">Perseus passage pilot: Apollodorus, <em>Library</em> 2.5</h1>
+<p>The <strong>Mythology</strong> domain declares one Perseus text source for the <em>Library</em>
+(Wikidata <strong>Q817383</strong>). It uses the English translation by J. G. Frazer (1921),
+in the <a href="https://github.com/PerseusDL/canonical-greekLit/blob/master/data/tlg0548/tlg001/tlg0548.tlg001.perseus-eng2.xml">Perseus Digital Library TEI edition</a>,
+credited to the Perseus Digital Library, Tufts University under
+<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. The pilot is
+bounded to the CTS chapter <code>urn:cts:greekLit:tlg0548.tlg001.perseus-eng2:2.5</code>.
+<a href="https://www.theoi.com/Text/Apollodorus2.html">Theoi's Book 2</a> is a reference for
+comparison only; no application request, passage text or link decision uses it.</p>
+<p>The field uses the shared <strong>Configured text sources → Text passages as
+instances</strong> operation, also used by the Norse <em>Prose Edda</em>. The text-source
+declaration chooses how to read each edition (Perseus TEI or MediaWiki);
+the review recipe only maps passages to fields. Perseus uses the edition’s
+numbered sections; there is no division setting to save. Build lists the recipe and its
+document under <strong>Not run by Build (Find data review)</strong>.</p>
+<h2 id="run-a-review">Run a review</h2>
+<ol>
+<li>Open <strong>Mythology</strong> in Unified Workbench. If your snapshot predates the pilot,
+load the existing characters with <strong>Build → Project → Load instances</strong> if they
+are not already loaded. Select <strong>ClassicalWork</strong>, then choose <strong>Build → Project →
+Run a single step → Generate class to add</strong>. Click <strong>Execute</strong>, then <strong>Add to loaded
+instances</strong>. This adds <em>Library</em> (Q817383) in memory without regenerating the
+characters or running <code>DeityGroupDiscovery</code>. Use <strong>Save domain</strong> if you want the
+new work to remain available after reopening the project.</li>
+<li>Pick <code>ClassicalWork.passages</code> in the configuration tree.
+Open <strong>Datasource → Selected field → Configured field evidence → Text passages</strong>
+and click <strong>Find text passages…</strong>.</li>
+<li>Review the 12 proposed <code>ClassicalPassage</code> records individually. Each keeps the
+section’s full CTS citation, a reader link (for example,
+<a href="https://scaife.perseus.org/reader/urn:cts:greekLit:tlg0548.tlg001.perseus-eng2:2.5.5/">2.5.5, the Augean stables</a>),
+and the fetched edition’s content digest. The prose excludes editorial
+footnotes. The shared Norse matcher suggests references only to loaded
+<code>Character</code> instances by unique label or alias; a name match is not a claim
+of participation, and ambiguous names remain unlinked.</li>
+<li>Use <strong>Stage selected</strong> for the cards you want to keep. This is the same
+curation workflow as for the Norse texts. The pilot does not generate new
+character identities, change existing <code>Episode</code> instances, or change the
+Build steps.</li>
+</ol>
+<h2 id="limits-of-the-pilot">Limits of the pilot</h2>
+<ul>
+<li><strong>The edition is not pinned.</strong> The client reads the TEI file from the
+<code>master</code> branch of <code>PerseusDL/canonical-greekLit</code> on GitHub. No revision is
+recorded, only the SHA-256 digest of the whole file, so an upstream commit
+changes the digest on every passage of that work. A passage's identity is its
+CTS citation, not the digest, so already-accepted passages are not proposed again.</li>
+<li><strong>Each chapter reads the whole edition file.</strong> A text source naming several
+chapters of the same work fetches that file once per chapter. The pilot names
+one chapter; batching or retaining the file is needed before it names many.</li>
+</ul>
+
+    </main>
+    <footer>Generated from <code>docs/perseus-passage-pilot.md</code>; edit the Markdown, not this page.</footer>
+  </div>
+</body>
+</html>

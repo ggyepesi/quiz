@@ -1,0 +1,506 @@
+<!doctype html>
+<!-- Generated from nobel-prizes-first-release-guide.md by DocsHtmlIsGeneratedTest. Edit the Markdown, then regenerate. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nobel Prizes — first-release demo guide · quiz docs</title>
+  <style>
+    :root { color-scheme: light; --paper: #f6f7f3; --card: #fff; --ink: #182721;
+      --muted: #485c51; --green: #176043; --line: #d6e1d9; --night: #143629; --code: #eef2ee; }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) { --paper: #121716; --card: #1a2120; --ink: #e3e9e6;
+        --muted: #9aa8a3; --green: #6cc4b2; --line: #2e3836; --night: #0e2219; --code: #222b29;
+        color-scheme: dark; }
+    }
+    :root[data-theme="dark"] { --paper: #121716; --card: #1a2120; --ink: #e3e9e6;
+      --muted: #9aa8a3; --green: #6cc4b2; --line: #2e3836; --night: #0e2219; --code: #222b29;
+      color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.6 system-ui, sans-serif; }
+    header { background: var(--night); color: #dcefe3; padding: .9rem 0; font-size: .9rem; }
+    header a { color: #f4fff8; }
+    .wrap { max-width: 56rem; margin: auto; padding: 0 1rem; }
+    main { margin: 1.5rem auto 3rem; padding: clamp(1rem, 3vw, 2rem); background: var(--card);
+      border: 1px solid var(--line); border-radius: .8rem; }
+    h1, h2, h3 { font-family: Georgia, serif; line-height: 1.2; }
+    h1 { margin-top: 0; font-size: clamp(1.8rem, 1.3rem + 2.2vw, 2.6rem); overflow-wrap: anywhere; }
+    a { color: var(--green); text-underline-offset: .18em; overflow-wrap: anywhere; }
+    code { background: var(--code); padding: .05em .3em; border-radius: .25em; font-size: .9em; }
+    pre { background: var(--code); padding: .8rem 1rem; border-radius: .5rem; overflow-x: auto; }
+    pre code { background: none; padding: 0; }
+    .table-wrap { overflow-x: auto; margin: 1rem 0; }
+    table { border-collapse: collapse; min-width: 100%; font-size: .92rem; }
+    th, td { border: 1px solid var(--line); padding: .4rem .6rem; text-align: left; vertical-align: top; }
+    th { background: var(--code); }
+    blockquote { margin: 1rem 0; padding: .2rem 1rem; border-left: 3px solid var(--green); color: var(--muted); }
+    footer { color: var(--muted); font-size: .85rem; padding-bottom: 2rem; }
+  </style>
+</head>
+<body>
+  <header><div class="wrap"><a href="index.html">Documentation</a> · Nobel Prizes — first-release demo guide</div></header>
+  <div class="wrap">
+    <main>
+<h1 id="nobel-prizes--first-release-demo-guide">Nobel Prizes — first-release demo guide</h1>
+<p>This is the live ModelBuilder walkthrough and acceptance checklist. Every instruction
+must name a control that exists, have a visible result, and work without editing JSON.
+The reusable architecture motivated by this domain is described in
+<a href="qualified-relation-event-pattern.html">Qualified relation events</a>. The corresponding
+hand-written Java domain is compared field-by-field and phase-by-phase in
+<a href="nobel-manual-vs-modelbuilder.html">Manual Nobel domain versus ModelBuilder</a>.</p>
+<h2 id="source-and-model">Source and model</h2>
+<p>The first release uses Wikidata only. A laureate's <code>award received (P166)</code> statement
+already carries the Nobel category, year and—where recorded—the official award
+rationale. ModelBuilder first promotes each such statement into a
+<code>LaureatesWithMotivation</code> record, then its provider-neutral Aggregate class groups
+those records by category and year into one <code>NobelPrize</code>.</p>
+<pre><code class="language-text">NobelPrize                         Aggregate class: group by category + year
+├── category       → Categories
+├── year
+└── laureatesWithMotivation → LaureatesWithMotivation[]
+    ├── motivation                         P6208 qualifier
+    └── laureates           → Laureate[]   P166 subject ∪ P1706 qualifier
+
+Laureate                           role class
+├── Person                         positive human evidence
+└── Organization                   positive organisation evidence
+</code></pre>
+<p>Every P166 statement is already an award received, so there is no separate <code>won</code>
+field. Wikidata has no consistently modelled prize share, so the first release does
+not invent one.</p>
+<p>Co-laureates are related by <code>together with (P1706)</code>. The visible participant list is
+the statement subject plus those qualifier values, without privileging one laureate.
+Several such participant groups may belong to the same category/year prize, and each
+group keeps its own motivation. No prize-share source entity is invented.</p>
+<p>This is deliberately a two-stage model:</p>
+<ol>
+<li><strong>Source reification:</strong> one P166 statement becomes one
+<code>LaureatesWithMotivation</code> candidate. Its served fields are <code>laureates</code> and
+<code>motivation</code>; category and year are retained as aggregation evidence.</li>
+<li><strong>Domain aggregation in ModelBuilder:</strong> candidates are reconciled, then
+grouped by the P166 value and P585 qualifier into one <code>NobelPrize</code>, whose visible
+fields are <code>category</code> and <code>year</code>.</li>
+</ol>
+<p>The first stage is a Statement class. The second is an Aggregate class: aggregation
+changes the served domain shape without acquiring another source entity. Both are
+explicit model configuration and both replay during Remap.</p>
+<p>The isolated <code>nobel.api</code> experiment is not a configured ModelBuilder source. A
+domain-specific provider will be reconsidered only after ModelBuilder has a generic,
+explicit installation/configuration mechanism.</p>
+<h2 id="existing-starting-state">Existing starting state</h2>
+<ul>
+<li>Domain: <code>NobelPrizes</code></li>
+<li>Current saved root class: <code>NobelPrize</code></li>
+<li>Current P166 Statement class: <code>NobelAwardStatement</code>, to be renamed
+<code>LaureatesWithMotivation</code> at the continuation point below</li>
+<li>Vocabulary: <code>Categories</code></li>
+<li>Configured field: the statement class's <code>category</code>, the P166 statement value</li>
+<li>Category values:</li>
+</ul>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>QID</th>
+<th>Wikidata label</th>
+<th>awards</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Q38104</td>
+<td>Nobel Prize in Physics</td>
+<td>231</td>
+</tr>
+<tr>
+<td>Q80061</td>
+<td>Nobel Prize in Physiology or Medicine</td>
+<td>233</td>
+</tr>
+<tr>
+<td>Q44585</td>
+<td>Nobel Prize in Chemistry</td>
+<td>200</td>
+</tr>
+<tr>
+<td>Q37922</td>
+<td>Nobel Prize in Literature</td>
+<td>122</td>
+</tr>
+<tr>
+<td>Q35637</td>
+<td>Nobel Peace Prize</td>
+<td>148</td>
+</tr>
+<tr>
+<td>Q47170</td>
+<td>Prize in Economic Sciences in Memory of Alfred Nobel</td>
+<td>99</td>
+</tr>
+</tbody>
+</table></div>
+<p>The labels are the ones Wikidata carries, so a search in Explore finds them. The award
+counts are what P166 yields for each value, and together they are the number Checkpoint 7
+verifies against: <strong>1033 statements over 633 distinct category/year pairs</strong>.</p>
+<p><code>Q7191</code> "Nobel Prize" is deliberately NOT a member. It is the umbrella concept, and
+four laureates carry it directly. Those statements are outside this demo's explicit
+six-category scope; admitting the umbrella as a seventh category would make the counts
+ambiguous without establishing that the statements mean one of the six prizes.</p>
+<h2 id="restart-the-configuration-cleanly">Restart the configuration cleanly</h2>
+<p>Keep the initial root class and rename it <code>NobelPrize</code>. Then follow Checkpoints 2–5.
+The important ownership distinction is:</p>
+<ul>
+<li>P166 reification retains category and year as source/staging facts;</li>
+<li><code>LaureatesWithMotivation</code> serves laureates and motivation;</li>
+<li>Transform owns the explicit category/year aggregation into <code>NobelPrize</code>.</li>
+</ul>
+<h2 id="checkpoint-1--discover-the-source-structure">Checkpoint 1 — discover the source structure</h2>
+<p>Do not begin by typing a PID from this guide. Establish it from a concrete Wikidata
+example:</p>
+<ol>
+<li>Start ModelBuilder and choose <strong>NobelPrizes</strong> from <strong>Domain</strong>.</li>
+<li>Open <strong>Explorer tools</strong>, then <strong>Wikidata → Explore → Entity</strong>.</li>
+<li>Search for <code>Albert Einstein</code> and select the result <code>Q937</code>.</li>
+<li>Press <strong>Explore entity relations</strong>.</li>
+<li>In <strong>Relations</strong>, search for the exact PID <code>=P166</code>, or for <code>award received</code>.</li>
+<li>Select the <code>award received (P166)</code> relation. Confirm that one of its values is
+<strong>Nobel Prize in Physics (Q38104)</strong>, a member of the configured <code>Categories</code>
+vocabulary.</li>
+<li>Open Einstein's QID link and inspect that particular award statement. Its attached
+facts include <code>point in time (P585)</code> and <code>award rationale (P6208)</code>.</li>
+</ol>
+<p>What this establishes:</p>
+<ul>
+<li>the laureate is the statement <strong>subject</strong> (<code>Albert Einstein</code>);</li>
+<li><code>P166</code> is the statement <strong>property</strong> (<code>award received</code>);</li>
+<li>the Nobel category is the statement <strong>value</strong> (<code>Nobel Prize in Physics</code>);</li>
+<li>year and motivation belong to that particular award as <strong>qualifiers</strong>.</li>
+</ul>
+<h3 id="why-laureateswithmotivation-is-a-statement-class">Why <code>LaureatesWithMotivation</code> is a Statement class</h3>
+<p>A source class represents a Wikidata entity with a QID. There is no separate Wikidata
+item for “Einstein receiving the 1921 Physics prize” that can serve as this record's
+identity. The record is the P166 statement itself.</p>
+<p>Modelling only the laureate would also be lossy: one person may receive several awards,
+and every award carries its own year and motivation. Those facts must not be flattened
+onto one <code>Person</code> instance. A Statement class preserves one record per statement and
+keeps its qualifiers attached to the correct award.</p>
+<p>Its stable grain is therefore:</p>
+<pre><code class="language-text">statement subject + statement value + distinguishing qualifiers
+laureate          + category        + year
+</code></pre>
+<p>The <code>Categories</code> vocabulary bounds discovery to the six Nobel award values. Without
+that bound, “all P166 statements” would mean every award of every kind in Wikidata.</p>
+<h2 id="checkpoint-2--declare-the-statement-population">Checkpoint 2 — declare the statement population</h2>
+<p>Perform this checkpoint before adding fields.</p>
+<h3 id="discover-the-statement-property">Discover the statement property</h3>
+<p>The configuration uses <code>P166</code>, but the reader should establish that identifier from
+source evidence rather than copy an unexplained PID from this guide:</p>
+<ol>
+<li>Open <strong>Explorer tools → Wikidata → Explore → Entity</strong>.</li>
+<li>Search for <code>Albert Einstein</code> and select <strong>Albert Einstein (Q937)</strong>.</li>
+<li>Press <strong>Explore</strong>.</li>
+<li>In the resulting <strong>Relations</strong> list, search for the exact PID <code>=P166</code> (or search
+for <code>award received</code>).</li>
+<li>Select <strong>award received (P166)</strong> and inspect its values. Confirm that
+<strong>Nobel Prize in Physics (Q38104)</strong> is among them and belongs to the configured
+<code>Categories</code> vocabulary.</li>
+<li>Follow Einstein's QID link and inspect that P166 statement on Wikidata. The
+statement carries <strong>point in time (P585)</strong> and <strong>award rationale (P6208)</strong> as
+qualifiers. This is why the model needs a Statement class rather than a scalar
+<code>awards</code> field on a person.</li>
+<li>Record or add the selected property to <strong>Reusable selections</strong> as <code>P166 — award received</code>, then return to the model configuration. Reusable selection is an
+explicit handoff; merely highlighting the relation does not modify the model.</li>
+</ol>
+<p>The discovered roles are now concrete: the subject is the laureate, P166 is the
+statement property, its value is the Nobel category, and P585/P6208 describe that
+particular award statement.</p>
+<ol>
+<li>Start ModelBuilder and choose <strong>NobelPrizes</strong> from <strong>Domain</strong>.</li>
+<li>In a clean model, select the root class <strong>NobelPrizes</strong> and rename it
+<code>NobelPrize</code>.</li>
+<li>With <code>NobelPrize</code> selected, press <strong>Add class</strong> and name the new class
+<code>LaureatesWithMotivation</code>. If continuing from the saved demo state, rename the
+existing <code>NobelAwardStatement</code> instead of adding another class.</li>
+<li>Select <code>LaureatesWithMotivation</code> and change <strong>Class kind</strong> from <strong>Source class</strong>
+to <strong>Statement class</strong>.</li>
+<li>Set <strong>Reify from</strong> to the empty entry. This means subjects are discovered directly from the
+statement property.</li>
+<li>Set <strong>Statement property</strong> to the discovered <code>P166</code>.</li>
+<li>Set <strong>Value domain</strong> to <code>Categories</code>.</li>
+<li>Leave <strong>Value type filter</strong> empty.</li>
+<li>Leave <strong>Expansion policy</strong> as <code>NONE</code>.</li>
+<li>Press <strong>Refresh derived view</strong>.</li>
+<li>Save the model.</li>
+</ol>
+<p>Expected result:</p>
+<ul>
+<li><code>NobelPrize</code> remains the root and <code>LaureatesWithMotivation</code> remains a Statement
+class after navigating away and back;</li>
+<li>its derived recipe says subjects are discovered through P166;</li>
+<li>the value domain is <code>Categories</code>;</li>
+<li>validation no longer reports an unbounded discovered-subject statement class.</li>
+</ul>
+<p>Do not generate yet. The symmetric participant and motivation fields are still
+required.</p>
+<h2 id="checkpoint-3--declare-the-category-staging-fact">Checkpoint 3 — declare the category staging fact</h2>
+<ol>
+<li>Add an entity field named <code>category</code> to <code>LaureatesWithMotivation</code>.</li>
+<li>In <strong>Field definition</strong>, set <strong>Holds</strong> to <code>Entity</code>.</li>
+<li>Set <strong>Of class</strong> to <code>Categories</code>.</li>
+<li>Set <strong>Count</strong> to <code>Single value</code>.</li>
+<li>Leave <strong>Display</strong> as <code>Auto</code>.</li>
+<li>In <strong>Source</strong>, leave <strong>From</strong> as <code>Wikidata</code> and set <strong>Property</strong> to <code>P166</code>.</li>
+<li>Leave <strong>Qualifier of</strong> empty: this is the main statement value, not a qualifier.</li>
+<li>Press <strong>Apply field source</strong>.</li>
+</ol>
+<p>Expected result: the Statement class recognizes <code>category</code> as its P166 value field.
+Checkpoint 6 explicitly maps this staging fact onto <code>NobelPrize.category</code>.</p>
+<h2 id="checkpoint-4--configure-laureate-year-and-motivation">Checkpoint 4 — configure laureate, year and motivation</h2>
+<p>Start with the participant type:</p>
+<ol>
+<li>Select <code>LaureatesWithMotivation</code> and press <strong>Add class</strong>.</li>
+<li>Name the new class <code>Laureate</code>. Keep it as a <strong>Source class</strong> and leave its
+population QID empty: the Nobel statements discover the entities that play this
+role, and Checkpoint 5 classifies their actual kinds from evidence.</li>
+</ol>
+<p>The statement subject remains an internal part of the P166 statement's identity and
+provenance. It enters the visible model through the symmetric <code>laureates</code> list below,
+not through a privileged scalar field.</p>
+<p>The date is acquired on the source statement and later mapped to the outer prize:</p>
+<blockquote>
+<p><strong>Discovering P585:</strong> return to the Einstein <code>award received (P166)</code> statement
+inspected in Checkpoint 2. Its qualifier labelled <strong>point in time</strong> links to
+property <code>P585</code>. Qualifiers describe that particular award statement, so configure
+it under <strong>Qualifier of</strong>, not as the field's main <strong>Property</strong>.</p>
+</blockquote>
+<ol>
+<li>Add a field named <code>year</code> to <code>LaureatesWithMotivation</code>.</li>
+<li>Set <strong>Holds</strong> to <code>Date</code>.</li>
+<li>Set <strong>Count</strong> to <code>Single value</code>.</li>
+<li>Leave <strong>Property</strong> empty and set <strong>Qualifier of</strong> to <code>P585</code>.</li>
+<li>Set <strong>Qualifier time</strong> to <code>DATE</code>. This retains the precision and calendar stated by
+Wikidata; a year-precision value still displays as a year.</li>
+<li>Press <strong>Apply field source</strong>.</li>
+</ol>
+<p>P585 is present on 1031 of the 1033 statements. The two without it are a visible gap,
+not a configuration error.</p>
+<p>Configure the symmetric laureate list:</p>
+<ol>
+<li>Add a field named <code>laureates</code> to the statement class.</li>
+<li>Set <strong>Holds</strong> to <code>Entity</code>.</li>
+<li>Set <strong>Of class</strong> to <code>Laureate</code>.</li>
+<li>Set <strong>Count</strong> to <code>List</code>.</li>
+<li>Leave <strong>Property</strong> empty and set <strong>Qualifier of</strong> to <code>P1706</code>.</li>
+<li>Set <strong>Load as</strong> to <code>Statement participants</code>.</li>
+<li>Press <strong>Apply field source</strong>.</li>
+<li>Leave <strong>Canonical list</strong> unchanged. It controls source-copy reconciliation, not
+the domain aggregation described below.</li>
+</ol>
+<p>The resulting value is <code>P166 statement subject ∪ P1706 values</code>, deduplicated by QID.
+The subject remains internally available for statement identity and provenance, but it
+is not presented as a privileged laureate. P1706 contributes 980 qualifier values,
+but those occur on 640 statements; 393 statements have none and still produce a
+one-member list.</p>
+<p>Set the Statement class display-name template to
+<code>{laureates} — {category}</code>. This is evaluated after final reference-label hydration,
+so cards and collision reports say <code>Gérard Mourou — Nobel Prize in Physics</code>, not
+<code>Gérard Mourou — Q38104</code>.</p>
+<h3 id="the-motivation-is-multilingual--say-which-wording-you-want">The motivation is multilingual — say which wording you want</h3>
+<p>Wikidata states the rationale in about thirteen languages: <strong>2041 values for 1033
+statements</strong> — en 1025, sv 857, nn 140, then ten more with fewer than ten each.</p>
+<p><code>P6208</code> is <strong>monolingual text</strong>, where the language belongs to the literal rather than
+to a <code>P407</code> qualifier. The extraction carries that language through
+(<code>MonolingualTextCodec</code>), so the field can choose:</p>
+<ol>
+<li>Add a field named <code>motivation</code> to <code>LaureatesWithMotivation</code>.</li>
+<li>Set <strong>Holds</strong> to <code>Text</code> and <strong>Count</strong> to <code>Single value</code>.</li>
+<li>Set <strong>Qualifier of</strong> to <code>P6208</code>.</li>
+<li>Set <strong>Value language</strong> to <code>en</code>.</li>
+<li>Press <strong>Apply field source</strong>.</li>
+</ol>
+<p>After all four fields exist, return to <code>LaureatesWithMotivation</code>. Under
+<strong>Canonical identity → Same record when</strong>, select <code>category</code>, <code>year</code>, and
+<code>motivation</code>. Set <strong>When duplicates occur</strong> to <code>Merge records</code>, then press
+<strong>Refresh derived view</strong>. This is the Statement-class action that banks the canonical
+controls; there is no separate “Apply class configuration” button.</p>
+<p>The key states the grain in domain language: one record is one motivation for one
+category and year. <code>laureates</code> is deliberately not identity; Wikidata can describe
+the same achievement from several laureate statements whose participant lists are
+partial. <strong>Merge records</strong> unions those lists while retaining the preferred record's
+scalar values. Existing statement classes default to <strong>Keep one</strong>, preserving their
+historic behavior.</p>
+<p>Expected result: one rationale per award in English, stored as the text alone — the
+language was how the wording was chosen, not part of what is served.</p>
+<p>Leaving <strong>Value language</strong> blank keeps every wording, which is the honest answer when
+none was asked for, but then <strong>Count</strong> must be <code>List</code>: the field contains roughly two
+values saying the same thing in different languages. When a requested language has no
+tagged answer, an untagged value is used as the fallback; it never displaces an exact
+language match.</p>
+<h2 id="checkpoint-5--classify-laureates">Checkpoint 5 — classify laureates</h2>
+<p><code>Laureate</code> describes how an entity participates in a P166 statement. Entity-kind
+rules refine it using positive evidence:</p>
+<ul>
+<li><code>P31 = Q5</code> → <code>Person</code>;</li>
+<li>configured organisation kinds → <code>Organization</code>;</li>
+<li>otherwise retain <code>Laureate</code> and report the unknown kind.</li>
+</ul>
+<p>Never interpret “not known to be human” as evidence of an organisation.</p>
+<h3 id="give-people-a-structured-name-and-portrait">Give people a structured name and portrait</h3>
+<p>These are explicit <code>Person</code> fields, not hidden consequences of Wikidata identity or
+label acquisition. Reuse the same owned-name shape as the Oscars domain.</p>
+<p>First create the owned component:</p>
+<ol>
+<li>Add a class named <code>Name</code>.</li>
+<li>Set <strong>Class kind</strong> to <strong>Owned class</strong>. Leave its population/source mapping empty:
+a <code>Name</code> is produced for its owning <code>Person</code> and inherits that person's QID for
+acquisition.</li>
+<li>Add <code>familyName</code> to <code>Name</code>: <strong>Holds</strong> <code>Entity</code>, no <strong>Of class</strong>, <strong>Count</strong> <code>List</code>,
+<strong>Property</strong> <code>P734</code> (<code>family name</code>).</li>
+<li>Add <code>givenName</code> to <code>Name</code>: <strong>Holds</strong> <code>Entity</code>, no <strong>Of class</strong>, <strong>Count</strong> <code>List</code>,
+<strong>Property</strong> <code>P735</code> (<code>given name</code>).</li>
+</ol>
+<p>Then attach it to people:</p>
+<ol>
+<li>Add <code>structuredName</code> to <code>Person</code>.</li>
+<li>Set <strong>Holds</strong> to <code>Entity</code>, <strong>Of class</strong> to <code>Name</code>, and <strong>Count</strong> to
+<code>Single value</code>.</li>
+<li>Configure it as an <strong>Owned component</strong>. Do not enter a property: the nested
+<code>Name</code> fields fetch P734 and P735 using the owning Person's QID.</li>
+</ol>
+<p>Finally add the portrait:</p>
+<ol>
+<li>Add <code>portrait</code> to <code>Person</code>.</li>
+<li>Set <strong>Holds</strong> to <code>Image</code> and <strong>Count</strong> to <code>List</code>. Wikidata can carry more than
+one ranked P18 image, so the source should not be forced into a false scalar.</li>
+<li>Set <strong>Property</strong> to <code>P18</code> (<code>image</code>) and apply the field source.</li>
+</ol>
+<p>Expected result: a Person card keeps Wikidata's label as its display name, exposes a
+searchable/expandable structured name, and renders available P18 values as images.
+The remaining generic <code>Laureate</code> instances do not inherit these Person-only fields;
+organisation presentation can be configured after their positive P31 kinds are
+identified.</p>
+<h2 id="checkpoint-6--configure-the-aggregate-prize">Checkpoint 6 — configure the aggregate prize</h2>
+<p>Select <code>NobelPrize</code> and change <strong>Class kind</strong> to <strong>Aggregate class</strong>. Add these fields
+before completing the aggregate recipe:</p>
+<ol>
+<li><code>category</code>: <strong>Holds</strong> <code>Entity</code>, <strong>Of class</strong> <code>Categories</code>, <strong>Count</strong>
+<code>Single value</code>; leave its source property empty.</li>
+<li><code>year</code>: <strong>Holds</strong> <code>Date</code>, <strong>Count</strong> <code>Single value</code>; leave its source property
+empty.</li>
+<li><code>laureatesWithMotivation</code>: <strong>Holds</strong> <code>Entity</code>, <strong>Of class</strong>
+<code>LaureatesWithMotivation</code>, <strong>Count</strong> <code>List</code>; leave its source property empty.</li>
+</ol>
+<p>In the Aggregate-class panel set:</p>
+<ul>
+<li><strong>From class:</strong> <code>LaureatesWithMotivation</code></li>
+<li><strong>Members field:</strong> <code>laureatesWithMotivation</code></li>
+<li><strong>Group by:</strong> <code>category=category</code> and <code>year=year</code></li>
+<li><strong>Missing key:</strong> <code>EXCLUDE</code></li>
+</ul>
+<p>Under <strong>Display name fields</strong>, check <code>category</code> and <code>year</code>, then press
+<strong>Apply aggregate class</strong>. The editor assembles the title in field order and shows an
+em dash between values; the user does not enter template syntax.
+Do not configure a second canonical key: the aggregate's <strong>Group by</strong> mappings are
+already its identity authority, and the compiler deliberately keeps the ordinary
+canonical-key list empty for aggregate classes.</p>
+<p>The resulting offline domain-shaping operation is:</p>
+<pre><code class="language-text">group LaureatesWithMotivation by category + year
+
+→ NobelPrize
+  ├── category
+  ├── year
+  └── laureatesWithMotivation: List&lt;LaureatesWithMotivation&gt;
+</code></pre>
+<p>The operation excludes a source record missing category or year rather than creating
+a phantom “unknown-year NobelPrize”. It preserves every
+<code>LaureatesWithMotivation</code> record as a structured member: motivation is never
+flattened onto the prize and laureates are never merged into one undifferentiated
+year-wide list.</p>
+<p>The aggregate is a domain-derived class, not another Wikidata Statement class. Its
+identity is the configured grouping key <code>category + year</code>; those fields are owned by
+<code>NobelPrize</code>, while its members retain their statement identifiers and provenance.</p>
+<h2 id="checkpoint-7--generate-and-verify">Checkpoint 7 — generate and verify</h2>
+<p>Generate with the explanatory pipeline visible, then verify at least:</p>
+<ul>
+<li>a participant group shared by multiple people;</li>
+<li>one category/year prize containing multiple participant groups with their own
+motivations;</li>
+<li>different motivations within one category/year — with <strong>Value language</strong> set, each
+award holds one rationale, so differing text means differing achievements rather
+than differing languages;</li>
+<li>a Peace Prize awarded to an organisation;</li>
+<li>missing motivations remain visible gaps rather than dropped records;</li>
+<li>save/reload, TransformApp and the web client agree on the served records.</li>
+</ul>
+<h2 id="current-status">Current status</h2>
+<p>Verified against the saved model and the generated snapshot on 2026-08-31.</p>
+<p><strong>Done</strong></p>
+<ul>
+<li>[x] <code>Categories</code> vocabulary contains the six category QIDs.</li>
+<li>[x] Wikidata statement model agreed.</li>
+<li>[x] Statement value-domain control is explicit in ModelBuilder.</li>
+<li>[x] <code>P166</code> and its qualifier structure verified through Explore and by measurement:
+1033 statements, 1031 with <code>P585</code>, <code>P6208</code> in about thirteen languages.</li>
+<li>[x] Statement population declared in the saved model — <code>LaureatesWithMotivation</code>
+reifies <code>P166</code> bounded by <code>Categories</code>.</li>
+<li>[x] Statement subject composed into an explicit symmetric participant list
+(<code>STATEMENT_PARTICIPANTS</code>).</li>
+<li>[x] <code>category</code> and <code>year</code> retained as aggregation evidence.</li>
+<li>[x] <code>motivation</code> configured, <code>P6208</code> with <strong>Value language <code>en</code></strong>.</li>
+<li>[x] Language selection for monolingual-text values.</li>
+<li>[x] Identity settled: the grain is <code>category + year + motivation</code>; participants are
+unioned by the duplicate policy rather than identifying a record.</li>
+<li>[x] Transform aggregation configured and verified — <code>NobelPrize</code> aggregates
+<code>LaureatesWithMotivation</code> by category and year, excluding records with no year.</li>
+<li>[x] Domain generated and verified: <strong>989 Person, 33 Laureate, 716 awards, 634 prizes,
+6 categories</strong>. 716 is exactly Wikidata's distinct category/year/motivation count;
+558 prize-years resolve to one achievement.</li>
+<li>[x] Registered for serving in <code>data/wikidata/datasets.json</code> with its model, ruletree
+and snapshot paths and all four types.</li>
+</ul>
+<p><strong>Open</strong></p>
+<ul>
+<li>
+<p>[ ] <strong>Serve it and look at it.</strong> The dataset is registered, but no one has loaded this
+domain in the web client. <code>NobelPrize</code> is an aggregate class, a shape no previously
+served domain has, so this is the step with real unknowns rather than real work.</p>
+</li>
+<li>
+<p>[ ] <strong>Enrich <code>Person</code>.</strong> It has zero fields today. Coverage over the 990 human
+laureates is essentially complete and makes the demo look finished:</p>
+<pre><code>| field | property | coverage |
+|---|---|---|
+| birth date | P569 | 990 / 990 |
+| citizenship | P27 | 990 / 990 |
+| given name | P735 | 977 |
+| portrait | P18 | 970 |
+| death date | P570 | 696 (the rest are living) |
+</code></pre>
+</li>
+<li>
+<p>[ ] <strong>Classify the 33 non-people.</strong> A <code>Q5</code> entity-kind rule produces <code>Person</code>; the
+organisations that win the Peace Prize stay in the generic <code>Laureate</code> bucket
+instead of an organisation kind.</p>
+</li>
+<li>
+<p>[ ] <strong>Clean the dataset registry.</strong> A stale <code>nobel-prizes</code> entry from 2026-08-02 points
+at a snapshot that no longer exists and claims the same <code>rootClass</code> as the real
+entry. <code>President</code> and <code>SportTeam</code> have the same collision (×2 and ×3).</p>
+</li>
+</ul>
+<h2 id="what-the-remaining-numbers-mean">What the remaining numbers mean</h2>
+<p>The 78 prize-years holding more than one record are the source disagreeing with itself,
+not the model:</p>
+<ul>
+<li><strong>74</strong> genuinely have several achievements — including years where Wikidata hangs the
+prize-level motivation on one arbitrary laureate, as it does to Mourou for Physics 2018.</li>
+<li><strong>4</strong> are laureates whose rationale nobody recorded: Peace 1997, 1917, 1944 and 1963.</li>
+</ul>
+<p>Both stay visible as gaps rather than being merged into a guess. Two awards state no year
+and therefore belong to no prize, which is what the aggregate's missing-key policy says
+out loud.</p>
+
+    </main>
+    <footer>Generated from <code>docs/nobel-prizes-first-release-guide.md</code>; edit the Markdown, not this page.</footer>
+  </div>
+</body>
+</html>

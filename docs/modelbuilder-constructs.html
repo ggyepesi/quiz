@@ -1,0 +1,613 @@
+<!doctype html>
+<!-- Generated from modelbuilder-constructs.md by DocsHtmlIsGeneratedTest. Edit the Markdown, then regenerate. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Modelbuilder constructs — informal interpretations · quiz docs</title>
+  <style>
+    :root { color-scheme: light; --paper: #f6f7f3; --card: #fff; --ink: #182721;
+      --muted: #485c51; --green: #176043; --line: #d6e1d9; --night: #143629; --code: #eef2ee; }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) { --paper: #121716; --card: #1a2120; --ink: #e3e9e6;
+        --muted: #9aa8a3; --green: #6cc4b2; --line: #2e3836; --night: #0e2219; --code: #222b29;
+        color-scheme: dark; }
+    }
+    :root[data-theme="dark"] { --paper: #121716; --card: #1a2120; --ink: #e3e9e6;
+      --muted: #9aa8a3; --green: #6cc4b2; --line: #2e3836; --night: #0e2219; --code: #222b29;
+      color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.6 system-ui, sans-serif; }
+    header { background: var(--night); color: #dcefe3; padding: .9rem 0; font-size: .9rem; }
+    header a { color: #f4fff8; }
+    .wrap { max-width: 56rem; margin: auto; padding: 0 1rem; }
+    main { margin: 1.5rem auto 3rem; padding: clamp(1rem, 3vw, 2rem); background: var(--card);
+      border: 1px solid var(--line); border-radius: .8rem; }
+    h1, h2, h3 { font-family: Georgia, serif; line-height: 1.2; }
+    h1 { margin-top: 0; font-size: clamp(1.8rem, 1.3rem + 2.2vw, 2.6rem); overflow-wrap: anywhere; }
+    a { color: var(--green); text-underline-offset: .18em; overflow-wrap: anywhere; }
+    code { background: var(--code); padding: .05em .3em; border-radius: .25em; font-size: .9em; }
+    pre { background: var(--code); padding: .8rem 1rem; border-radius: .5rem; overflow-x: auto; }
+    pre code { background: none; padding: 0; }
+    .table-wrap { overflow-x: auto; margin: 1rem 0; }
+    table { border-collapse: collapse; min-width: 100%; font-size: .92rem; }
+    th, td { border: 1px solid var(--line); padding: .4rem .6rem; text-align: left; vertical-align: top; }
+    th { background: var(--code); }
+    blockquote { margin: 1rem 0; padding: .2rem 1rem; border-left: 3px solid var(--green); color: var(--muted); }
+    footer { color: var(--muted); font-size: .85rem; padding-bottom: 2rem; }
+  </style>
+</head>
+<body>
+  <header><div class="wrap"><a href="index.html">Documentation</a> · Modelbuilder constructs — informal interpretations</div></header>
+  <div class="wrap">
+    <main>
+<h1 id="modelbuilder-constructs--informal-interpretations">Modelbuilder constructs — informal interpretations</h1>
+<p>This is the intuition-level companion to the code. It reads each modelbuilder
+construct (<strong>Class</strong>, <strong>Statement</strong>, <strong>Selection</strong>) the way you'd explain it out
+loud, and ties every reading back to the concrete type that implements it. It is
+deliberately informal; for exact behaviour see the classes referenced inline.</p>
+<p>Two questions define everything you configure:</p>
+<ol>
+<li><strong>How are a class's members gathered?</strong> — its <em>membership</em>.</li>
+<li><strong>How is one member told apart from another?</strong> — its <em>identity</em>.</li>
+</ol>
+<p>Membership can be <strong>declared</strong> (you state a rule) or <strong>derived</strong> (it falls out of
+something else). Identity is one of two regimes: <strong>QID</strong> (a real Wikidata entity)
+or <strong>content</strong> (a natural key over field values). Fields are a third, separate
+thing: <em>attributes</em>, never identity for an entity class — additive enrichment.</p>
+<hr>
+<h2 id="vocabulary--one-word-per-concept">Vocabulary — one word per concept</h2>
+<p><strong>The rule: the same words for the same semantic concept.</strong> This is the counterpart of
+"look for a refactorable implementation". When you catch yourself inventing a phrase for
+something the model already names, the name usually exists and you have not looked — and
+a second name for one concept is the same latent bug as a second discovery path for one
+fact, just in prose.</p>
+<p>Where Wikidata already has a word, that word wins. Where two things differ, they get two
+names, however similar they look.</p>
+<h3 id="the-triple">The triple</h3>
+<p>Wikidata is statements, and a statement is a <strong>triple</strong>:</p>
+<pre><code class="language-text">subject ── property ──▶ object
+</code></pre>
+<p>RDF names the three <em>positions</em> subject, <strong>predicate</strong>, object. Wikidata's name for the
+<strong>entity filling</strong> the predicate position is a <strong>property</strong> (P39 is a property). So
+<code>subject · property · object</code> is the vocabulary here, and "predicate" is not a competing
+name for it — it names the slot, "property" names what sits in the slot.</p>
+<p>A statement class configures exactly one triple. Everything else it carries — qualifiers,
+rank, canonical key, display — is said <em>about</em> that triple and does not redefine it.</p>
+<h3 id="direction-belongs-to-the-traversal-not-to-the-triple">Direction belongs to the traversal, not to the triple</h3>
+<p>One triple is <strong>outgoing</strong> from its subject and <strong>incoming</strong> to its object at the same
+time. Direction is therefore not a property of the statement; it is a property of the
+walk, relative to whichever class you are standing on.</p>
+<pre><code class="language-text">⟨subject, property, ?⟩     outgoing, seen from the subject
+⟨?, property, object⟩      incoming, seen from the object
+</code></pre>
+<p>So the two pairs are not synonyms and neither replaces the other: <strong>subject/object are
+absolute positions in the triple; incoming/outgoing are relative to the class you are
+looking from.</strong> <code>RuleDirection</code> is genuinely a direction and must not be renamed to
+subject/object.</p>
+<p>This is also what the two acquisition strategies actually are:</p>
+<pre><code class="language-text">read from a subject population   start at the subjects, read outgoing
+discover from the property       start at the objects,  read incoming
+</code></pre>
+<p>Which explains a rule that otherwise reads as arbitrary: a discovering statement class
+<strong>must</strong> bound its objects. Discovery starts from the object side, so the object
+population <em>is</em> the starting set — unbounded, it is a scan of Wikidata.</p>
+<h3 id="two-ways-a-class-name-is-made-concrete--and-they-are-not-the-same-thing">Two ways a class name is made concrete — and they are not the same thing</h3>
+<p>Both the subject and the object are named by a class that is a <strong>placeholder</strong> for a
+population. Two different mechanisms make a placeholder concrete. They are <strong>orthogonal
+axes, not one per leg</strong> — either can apply at either end:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>mechanism</th>
+<th>when it acts</th>
+<th>what it answers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>bounding</strong> — allowed subjects / allowed objects</td>
+<td><em>before</em> acquisition</td>
+<td>which entities are fetched at all. Seeds, a vocabulary, or an already-extracted population.</td>
+</tr>
+<tr>
+<td><strong>represented as</strong></td>
+<td><em>after</em> acquisition, per instance</td>
+<td>what a fetched instance turns out to be. <code>PositionHolder</code> represented as <code>Person</code> when P31 contains Q5; an instance failing the evidence stays a <code>PositionHolder</code> — not discarded, not falsely stamped.</td>
+</tr>
+</tbody>
+</table></div>
+<p>The two must not share a word. "Extended via its type" would name both and is therefore
+exactly the mistake this section exists to prevent: one bounds a query, the other
+classifies a result.</p>
+<p>Which end gets bounded is a modelling choice, and <strong>both ends at once is the good case</strong>,
+not a special one: see [[sparql-generation-rules.md]] R16 — a join anchored on only one
+side spans all of Wikidata for that property, soft-times-out, and returns a different
+partial row set each run (the 11076-vs-11142 drift). When both sets are known, bind both.</p>
+<p>"Represented as" is already the model's word (<code>EntityRepresentationRule</code>); it needs
+using, not inventing. See [[contextual-entity-representation.md]].</p>
+<h3 id="type-is-retired">"Type" is retired</h3>
+<p><code>type</code> is the worst offender in the codebase for this rule. It means at least six things:
+<code>FieldType</code> (a value's shape), <code>objectview.FieldKind</code> (the same idea, named twice),
+<code>ClassKind</code>, an instance's <code>typeKey</code> stamp, P31 values (<code>"Wikidata type/class:"</code> — a
+label already hedging by saying both), and a served quiz collection.</p>
+<p>Four things are hiding under it, and <strong>all four already have a word</strong> — in Wikidata or in
+this codebase. Nothing here is invented; it is a survey, which is the point:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>concept</th>
+<th>word</th>
+<th>where the word already is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>the shape of a value</td>
+<td><strong>datatype</strong></td>
+<td>Wikidata's own: properties are <code>WikibaseItem</code>, <code>String</code>, <code>Time</code>, <code>CommonsMedia</code>, … (<code>properties.tsv</code> column 4)</td>
+</tr>
+<tr>
+<td>what P31 evidence says an entity <em>is</em></td>
+<td><strong>kind</strong></td>
+<td><code>EntityKindRule</code> — <em>"maps Wikidata evidence (normally P31 values) to one modeled entity kind"</em>; <code>MembershipPattern.EVIDENCE_KIND</code></td>
+</tr>
+<tr>
+<td>a modeled population</td>
+<td><strong>class</strong></td>
+<td><code>GeneratedClassModel</code> — <code>Person</code>, <code>Nominee</code>, <code>PositionHolder</code></td>
+</tr>
+<tr>
+<td>Source / Statement / Owned / Aggregate / Graph</td>
+<td><strong>construct</strong></td>
+<td><code>CLAUDE.md</code> and the README already say construct</td>
+</tr>
+</tbody>
+</table></div>
+<p>So <code>Nominee.type</code> — the field holding P31 values such as Q5 — is <code>Nominee.kind</code>. And
+<code>FieldType</code> and <code>objectview.FieldKind</code> collapse into one <strong>datatype</strong>, which was a
+separate cleanup and is now a consequence.</p>
+<p>This table replaces an earlier draft here that offered <em>class</em> for the P31 answer and
+<em>kind</em> for our internal shapes. That draft was written without surveying <code>EntityKindRule</code>,
+which had already answered the question — the failure this whole section warns about,
+committed in the section itself. Worth leaving on the record.</p>
+<h3 id="words-to-retire">Words to retire</h3>
+<p>The vocabulary below is the target. <strong>The code and UI do not conform yet</strong> — this table
+is what a rename converges on, not a description of today.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>retire</th>
+<th>use</th>
+<th>why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>"Reify from"</td>
+<td><strong>subject population</strong></td>
+<td>it names a source of subjects, not the subject</td>
+</tr>
+<tr>
+<td>"Statement property"</td>
+<td><strong>property</strong></td>
+<td>the triple already says which property</td>
+</tr>
+<tr>
+<td>"Value domain"</td>
+<td><strong>allowed objects</strong></td>
+<td>says what it does</td>
+</tr>
+<tr>
+<td>"Value type filter"</td>
+<td><strong>object type filter</strong></td>
+<td>it filters the object</td>
+</tr>
+<tr>
+<td>"subject entity", "statement subject"</td>
+<td><strong>subject</strong></td>
+<td></td>
+</tr>
+<tr>
+<td>"statement value", "object entity/value"</td>
+<td><strong>object</strong></td>
+<td></td>
+</tr>
+<tr>
+<td><code>ROOT_TO_ITEM</code> / "root → item"</td>
+<td><strong>outgoing</strong></td>
+<td>root/item is neither position nor direction</td>
+</tr>
+<tr>
+<td><code>ITEM_TO_ROOT</code> / "item → root"</td>
+<td><strong>incoming</strong></td>
+<td></td>
+</tr>
+<tr>
+<td>"type" (of an entity), "Wikidata type/class"</td>
+<td><strong>kind</strong></td>
+<td>what P31 evidence says it is; <code>EntityKindRule</code> already</td>
+</tr>
+<tr>
+<td>"type" (of a field), <code>FieldType</code> vs <code>FieldKind</code></td>
+<td><strong>datatype</strong></td>
+<td>Wikidata's word for a value's shape</td>
+</tr>
+<tr>
+<td><code>ClassKind</code></td>
+<td><strong>construct</strong></td>
+<td>Source / Statement / Owned / Aggregate / Graph</td>
+</tr>
+<tr>
+<td>"record"</td>
+<td><strong>instance</strong></td>
+<td>one noun for a class's members</td>
+</tr>
+</tbody>
+</table></div>
+<p>Direction is the cheapest first target: three vocabularies exist for it today — the enum
+constants, the enum's own preview text, and <code>"incoming"/"outgoing"</code> in the advisor — and
+the correct word is already one of them.</p>
+<p><strong>Settled: instance.</strong> A class's members are <em>instances</em>, statement classes included.
+"Record" is retired. A statement class's members differ from an entity class's only in
+identity regime — a content key rather than a QID — and that is a fact about identity,
+not a reason for a second noun.</p>
+<hr>
+<h2 id="class-generatedclassmodel">Class (<code>GeneratedClassModel</code>)</h2>
+<p>A class is a named kind of thing plus the fields you load on it. Its membership
+"shape" is classified by <code>MembershipPattern</code> and shown on the class-tree node.</p>
+<h3 id="entity-classes--source-identity-by-default">Entity classes — source identity by default</h3>
+<p>An entity class is produced from source entities. Its default key is the
+provider-qualified source identity — for Wikidata, the QID — so every reference to the
+same source entity resolves to one modeled instance. A modeller may instead choose a
+content key. The shared reducer then combines matching normalized candidates while the
+canonical result retains every contributing source identity; the saved acquisition
+candidates keep their QIDs for later Enrich and Remap.</p>
+<p>Declared-membership entity classes gather members by a rule:</p>
+<ul>
+<li><strong>By type</strong> — <code>P31 = Qx</code> (<code>SINGLE_TYPE</code>), or <code>P31 ∈ {type, subtypes}</code> (<code>MULTI_TYPE</code>).</li>
+<li><strong>By relation</strong> — a non-P31 relation into a target set, e.g. <code>P1411 → the award categories</code> (<code>SINGLE_TARGET_RELATION</code> / <code>MULTI_TARGET_RELATION</code>).</li>
+<li><strong>Seeded</strong> — an explicit curated QID list (<code>SEEDED</code>).</li>
+</ul>
+<h3 id="referenced-only-classes--derived-membership-the-nominee--forwork-case">Referenced-only classes — <em>derived</em> membership (the <code>Nominee</code> / <code>ForWork</code> case)</h3>
+<p>Some entity classes have <strong>no membership rule of their own</strong> — their membership is
+<strong>derived</strong> from a field that points at them. <code>Nomination.forWork</code> says "the value
+of the <code>P1686</code> qualifier"; <strong><code>ForWork</code> is exactly the set of entities at the
+value-end of that</strong>. The configuration that defines the class lives on the
+<strong>referencing field</strong>, one level up. So the class is a <strong>typed slot</strong> = <em>the range
+of <code>P1686</code> as used by <code>forWork</code></em> (if two fields point at it, the union of their
+ranges).</p>
+<p>This is the same principle as the reify value-filter
+([[reification-value-filter.md]]): <strong>don't re-specify what's already implied —
+derive it</strong>, or the two copies drift.</p>
+<p>Consequences of this framing:</p>
+<ul>
+<li>Such a class is an <strong>identity holder</strong>: until you add fields it holds only the
+QID (+ label + <code>wikidata</code> link). That is <em>not</em> "unconfigured" — a QID-identity
+class is <strong>complete the moment a field points at it</strong> (identity intrinsic,
+membership derived, fields additive). "Unconfigured" on the tree node is a
+category error; the tree node names the deriving field instead —
+<em>"Derived from Nomination.forWork (P1686)"</em> (<code>MembershipPattern.REFERENCED</code>).</li>
+<li>Even fieldless, it is <strong>load-bearing</strong>: it is the <strong>join key</strong> for the inverted
+views — "all nominations of a nominee", "every nomination for a work" are
+inverts <em>over the shared QID identity</em>. No identity holder, nothing to group by.</li>
+<li><strong>Fields on it</strong> (e.g. <code>genre</code> on <code>ForWork</code>) are not membership — they are
+<em>properties of the entities in the derived set</em>, loaded per-referent. See
+<a href="#discovering-field-properties">Discovering field properties</a> below.</li>
+</ul>
+<h3 id="population-derived-subclasses">Population-derived subclasses</h3>
+<p>A subclass may classify base instances by their stable datasource identity: the QID is
+inside, or outside, one saved <code>PopulationSelection</code>. This is ordinary subclassing, not a
+second population producer. The base instances must already be present in the generated
+object graph; semantic convergence assigns or retracts the subclass locally and then loads
+the subclass's fields through the usual referent-field path.</p>
+<h3 id="owned-components--one-projected-object-per-owner">Owned components — one projected object per owner</h3>
+<p>Select <strong>Owned class</strong> as the target class's class kind. This records only the
+population kind — never an owner. The Owned class editor consequently contains
+only its structural settings (class name, alias and base class). An Owned class
+may extend another Owned class, inheriting its fields and owner-QID identity
+semantics. Source and Statement classes cannot be Owned bases because their
+population/identity grains are different.</p>
+<p>An ENTITY field whose target is an Owned class composes one target object from
+each owner. On that field, explicitly choose <strong>Owned component (QID from
+owner)</strong>; this is the persisted owner-QID contract, not an inference from the
+target class.
+For example, <code>Person.structuredName → Name</code> creates a
+<code>Name</code> with the Person's QID, then loads <code>Name.givenName (P735)</code> and
+<code>Name.familyName (P734)</code> against that QID. The field is the production site, so
+<code>Name</code> does not repeat an owner-class setting or define a membership query.</p>
+<p>The stable identity includes the site — <code>⟨Name@Person.structuredName, Q42⟩</code> — so
+two component fields targeting <code>Name</code> do not collapse. Subclasses of <code>Person</code>
+are admitted automatically. If a class extends <code>Name</code>, it already inherits
+Name's fields and should not also compose a nested Name; validation rejects that
+redundant/cyclic shape.</p>
+<p>Every owned class visibly contains a derived, read-only singular <strong>Owner</strong> reference.
+It points to the actual instance at the production site and is not acquired from
+Wikidata. Because one owned class can have
+sites on different owner classes, the reference value carries the concrete owner's
+logical type. A multi-instance view resolves the link by the complete
+<code>&lt;logical type, identifier&gt;</code> identity, so equal QIDs in different domain types do
+not navigate to the wrong card.</p>
+<hr>
+<h3 id="graph-classes--a-population-discovered-by-traversal">Graph classes — a population discovered by traversal</h3>
+<p>A <strong>graph class</strong> (<code>ClassKind.GRAPH</code>, configured by <code>GraphClassSource</code>) is the fifth
+construct: its instances are <em>discovered</em> by following a configured relation from a start
+population and <em>classified</em> by evidence tests. Its instances are the annotation set — one
+verdict per candidate, carrying the candidate's QID, the step that reached it and the
+witnesses behind the decision — so its identity regime is neither the datasource's id nor
+a content key nor an owner, but <strong>the candidate it classifies together with the class that
+classified it</strong> (<code>ClassKind.identityFromClassifiedCandidate</code>).</p>
+<p>It is a class in every other respect: named through the shared class header, carrying a
+<code>declarationId</code> that a rename does not move, listed among the classes, edited by selecting
+it, and persisted with the rest of the model. It was a singleton field on the project
+before — which is why it had no identity apart from its name, and why a project could hold
+only one. A project may now declare several, which is what a domain needs: one graph
+narrowing the offices worth asking about, another reaching their holders.</p>
+<p>Its terminal node names exactly one <strong>output class</strong>, which is an ordinary class of
+another kind — never a graph class, and never itself. Running the graph classifies;
+<strong>applying the result NARROWS</strong> that output class to the accepted population, keeping the
+instances the project already generated for those entities and dropping the rest. It never
+replaces them with candidate shells: a candidate carries a QID, a label and a reverse
+reference to its annotation and nothing else, so installing candidates in place of
+instances silently discards every field that was acquired.</p>
+<p>See [[graph-relation-constraints.md]] for the traversal and evidence model.</p>
+<h2 id="statement-reified-class--statementclasssource--reifyconstruct">Statement (reified class — <code>StatementClassSource</code> + <code>ReifyConstruct</code>)</h2>
+<p>A <strong>statement class</strong> (e.g. <code>Nomination</code>) is the promotion of a property's
+<em>statements</em> into first-class records. <code>reifiesStatements()</code> is true; the
+<code>MembershipPattern</code> reads <code>REIFIED</code>.</p>
+<h3 id="content-identity-a-natural-key">Content identity (a natural key)</h3>
+<p>A nomination <strong>is not a Wikidata entity</strong> — there is no QID to hold — so it can
+only be identified by <strong>its content</strong>: the tuple of its field values
+(nominee + category + year …). Its identity is <em>intensional</em>, derived from what it
+contains. In the model this is <code>CanonicalSpec</code> with <code>kind = DERIVED</code> over
+<code>keyFields</code> (contrast the entity classes above, which are QID-keyed). See the
+"Canonical identity" editor in <code>StatementSourcePanel</code> and
+[[canonicalization-model.md]].</p>
+<h3 id="what-configures-it">What configures it</h3>
+<p>Configuring a statement class is four decisions, in this order:</p>
+<ol>
+<li><strong>name the subject and the object</strong> — two placeholder classes. Neither asserts what
+its instances are; that is settled afterwards by <em>represented as</em>, if at all;</li>
+<li><strong>choose the property</strong> — the PID joining them;</li>
+<li><strong>bound one end or both</strong> — allowed subjects, allowed objects, or (preferably) both;</li>
+<li><strong>say where the subject goes</strong> — which field receives it, since a subject has a place
+in the instance just as the object does.</li>
+</ol>
+<p>Steps 1–3 are the triple. Step 4 is the one the editor does not own today: the subject's
+destination is configured on the <em>field</em>, which is why the panel named after the
+statement shows every leg but that one. Bounding both ends in step 3 is the good case,
+not an exotic one — see R16 above.</p>
+<p><code>StatementClassSource</code> carries:</p>
+<ul>
+<li>the <strong>property</strong> (<code>propertyPid</code>, e.g. <code>P1411</code>) — a statement class keys on this,
+never on where its subjects came from;</li>
+<li>an optional <strong>subject population</strong> (<code>sourceClassName</code>) — already-extracted members
+whose statements are read <em>outgoing</em>. Blank ⇒ subjects are discovered <em>incoming</em>
+from the property (<code>PopulationSubjectLoader</code>);</li>
+<li><strong>allowed objects</strong> (<code>objectBound</code>) — which entities may fill the object position;</li>
+<li>optional <strong>subject-discovery objects</strong> (<code>discoveryObjectBound</code>) — the concrete objects
+followed backwards to find subjects, without filtering the statements later retained on
+those subjects. When absent, a bounded object end still supplies this starting population
+for compatibility.</li>
+</ul>
+<p>Both bullets two and three describe the same triple from opposite ends — see <em>Direction
+belongs to the traversal, not to the triple</em> above. They are acquisition
+strategies, not two kinds of statement class.</p>
+<p>Its fields come from the statement's <strong>object</strong> and its <strong>qualifiers</strong> (e.g.
+<code>nominee ← P2453</code>, <code>forWork ← P1686</code>, <code>year ← P585</code>), plus post-transform facts
+like <code>won</code> (a companion match). See
+[[modelbuilder-qualifier-cheatsheet.md]] and
+[[statementclass-explicit-roles.md]].</p>
+<hr>
+<h2 id="selection-selection-kind">Selection (<code>Selection</code>, <code>Kind</code>)</h2>
+<p>A <strong>Selection</strong> is a <em>named set over the entity pool that is referenced but never
+served</em> — it is not a product class, it shapes how other things load or render.
+Its content is inspectable in the Selections viewer (<code>SelectionViewerPanel</code>,
+resolved by <code>SelectionContentResolver</code>).</p>
+<p>Two concrete subclasses (<code>VocabularySelection</code> / <code>PopulationSelection</code>), so each
+carries only its own fields and illegal combinations are unrepresentable:</p>
+<ul>
+<li><strong><code>VocabularySelection</code></strong> — a named QID set with <strong>two roles</strong>, told apart by
+where a field's value sits relative to the set:
+<ul>
+<li><strong>allowed values</strong> — the value <em>is a member</em>. <code>category → OscarCategories</code>: the
+value <em>is</em> "Best Picture", one of the 59. Homogeneous (a fixed instance set);
+the same bound a statement class applies to its object position, where it is
+called <strong>allowed objects</strong> — one vocabulary serving a field slot and an object
+slot, never duplicated.</li>
+<li><strong>union tag set</strong> — the value <em>is an instance-of a member</em>. <code>nominee → NomineeTypes</code>: the value is Meryl Streep, whose <code>P31</code> <em>is</em> "human", one of the
+tags. The members are <em>types</em>, not values (see below).</li>
+</ul>
+</li>
+<li><strong><code>PopulationSelection</code></strong> — a named, explicit set of instances of one class. It
+stores the class name and the stable QIDs of the chosen instances, not copies of
+their mutable objects. A sample can be edited in TransformApp, saved as a population,
+and then reused exactly as a graph start without sampling again.</li>
+</ul>
+<p>A graph start is one choice: <strong>Class: Position</strong> means all currently loaded Position
+instances carrying a Wikidata source QID; <strong>Population: PositionsForHistory</strong> means the
+saved population, which already declares that its members are Positions. Class seed QIDs
+remain acquisition configuration and are not a third graph-input mode. Each graph
+constraint has an explicitly authored Java-style name and exactly one terminal output class.
+That name identifies its annotation type. Every annotation references the candidate output
+instance and the candidate carries a hidden reverse reference. The fixed All, Accepted,
+Review and Rejected ObjectView panels preserve the graph's original classification; manual
+accept/reject is stored separately as an override mark.</p>
+<p>Applying the graph result installs its effective accepted candidates as ordinary instances of
+the output class. Manual decisions override the graph decision; otherwise the authored Review
+policy decides whether Review candidates are included. <strong>Create population selection…</strong> lives
+with the class instances and records the QIDs of those loaded instances. <strong>Save model</strong> or
+<strong>Save domain</strong> is the only persistence action: it writes configuration, generated class
+instances, selections and the named graph annotation result beneath the project directory.</p>
+<p>Class, graph, population and vocabulary selection share one persistence lifecycle despite
+their different data shapes. The working project's construct inventory is the authority for
+Load instances, Show instances and Save model/domain. Removing one changes memory only; Save
+projects the object pool through the current inventory, removes only artifact files owned by
+constructs no longer present, and writes the new inventory manifest last. Closing without
+saving leaves the prior model, manifest and snapshots untouched.</p>
+<p>A reusable Model may generate and save a local snapshot when its acquisition configuration
+is complete. This is how a model such as Historical Positions obtains the Position instances
+from which a <code>PopulationSelection</code> is curated. Importing an ordinary generated class such as
+<code>Position</code> brings its configuration and class-bound population selections; it does not make
+the model's local generated instances or named graph annotations part of the importer.</p>
+<p>A materialized transformed class is the deliberate exception to that population rule. Its
+saved transformation is its population producer, so an importer resolves the compatible,
+read-only transformed object graph from the owning model's companion snapshot. It neither
+copies those instances into the importing model nor substitutes the base class's population.
+See <a href="transformation-models-as-datasources.html">Transformation Models as Datasources</a>.</p>
+<p>A Selection is the right home for an explicitly saved set; a <strong>bare identity-holder
+class</strong> is the right home for an open population discovered from data. Sampling and
+highlighting alone do not create a Selection: <strong>Create population selection</strong> names the
+selection, its class, its QID count and the model file that Save will write it to. It is
+the same operation in ModelBuilder and TransformApp: it changes the working model, and only
+Save writes the file.</p>
+<h3 id="vocabulary-as-a-unions-type--nominee-vs-ceremony">Vocabulary as a union's type — <code>nominee</code> vs <code>ceremony</code></h3>
+<p>When one field holds values of <strong>different types</strong> — a nominee can be a human, a
+film, a song — that field is a <strong>tagged union</strong>, not a class to subclass. Its type
+<em>is</em> a vocabulary: the <strong>tag set</strong> of alternatives, with a discriminator (<code>P31</code>)
+picking which one a given value is — <code>nominee : ⟨discriminator = P31, tags = {human, film, song, …}⟩</code>. The tags are independent general classes (Human, Film)
+sharing no common essence, so <code>HumanNominee</code>/<code>FilmNominee</code> were never subclasses of
+a <code>Nominee</code> — they're union members. <strong>Union the field; don't subclass the target.</strong></p>
+<p>The <em>shape of a reference</em> picks the construct:</p>
+<ul>
+<li><strong>heterogeneous</strong> field (mixed value-types) → a <strong>union</strong>; its type is a tag-set
+vocabulary. <code>nominee</code>/<code>forWork</code> — thin <em>selections over general entities</em>, holding
+nothing domain-specific but the relation membership; the type-dependent data
+(occupation, genre) belongs to whichever general class each value is.</li>
+<li><strong>homogeneous</strong> field (one type, many instances) → a <strong>value-domain</strong> vocabulary
+bounds it. <code>category</code>.</li>
+<li><strong>single-typed</strong> field pointing at a <strong>domain-owned</strong> entity with its own data →
+a real <strong>class</strong>. <code>ceremony</code> — a <code>Ceremony</code> that carries its own <code>year</code>.</li>
+</ul>
+<p>So <code>Nominee</code>/<code>ForWork</code> are selections/unions, not classes; <code>Ceremony</code> is a class.
+This is the domain boundary: the domain owns <code>Nomination</code> + the relations +
+<code>Ceremony</code>; <code>Human</code>/<code>Film</code>/<code>Song</code> are a <strong>general entity layer</strong> the domain selects
+into (see [[domain-library-extends]]).</p>
+<h3 id="how-a-vocabulary-is-built">How a vocabulary is built</h3>
+<p>One mechanism, read either direction — <strong>pin one end of a relation, collect the
+other</strong>:</p>
+<ul>
+<li><strong>pin the object</strong> (a type), collect <strong>subjects</strong> → instances-of: <code>?x wdt:P31 wd:&lt;type&gt;</code>. How a homogeneous allowed-values set like <code>OscarCategories</code> is derived (the
+category type → its instances); also what Override-QID / <code>SampleClassQuery</code> do.</li>
+<li><strong>pin the subjects</strong> (a population), collect <strong>objects</strong> → the distinct values a
+property takes: <code>NomineeTypes</code> = the <code>P31</code> objects of the nominees, <code>WorkGenres</code>
+= the <code>P136</code> objects of the works.</li>
+</ul>
+<p>And two roles it serves, distinguished by whether it <em>bounds</em> or <em>reports</em>:</p>
+<ul>
+<li><strong>constraint</strong> — authored/authoritative, <em>filters</em> the load (<code>OscarCategories</code> as
+a statement's allowed objects). Set by hand; never overwritten by data.</li>
+<li><strong>descriptive</strong> — <em>reports</em> what a field took, for faceting/subclassing
+(<code>NomineeTypes</code>, <code>WorkGenres</code>). Derived FROM the data.</li>
+</ul>
+<p>The clean way to build a <strong>descriptive</strong> vocabulary is as a <strong>by-product of loading
+the field</strong>, not a separate query: declare an entity property-field on a referenced
+class (e.g. <code>Nominee.type = P31</code>, outgoing, COLLECTION) with its <strong>target set to a
+vocabulary name</strong>, and <code>ReferentFieldLoad</code> auto-creates that <code>VocabularySelection</code>
+and refreshes it to the distinct values it loaded — <strong>exhaustive</strong> (every value, not
+a sample) and <strong>free</strong> (the load already fetched them). <em>Declaring the field IS the
+discovery.</em> (<code>ValueVocabularyDiscovery</code> — the pin-the-subjects-via-SPARQL form —
+remains for <em>previewing</em> a vocabulary ahead of loading, or authoring a constraint
+from data; the Selections viewer's "Discover vocab" row exposes it.)</p>
+<p><strong>Pending (settled, parked) — the member-class layer.</strong> A flat union of per-type
+fields on one class <em>clashes</em> on field names (Human's <code>date</code> vs Film's <code>date</code>); the
+resolution is to make the union's members real general classes and <strong>stamp a referent
+by its ACTUAL <code>P31</code> type</strong> (Human/Film), not the generic union name — so each renders
+under its own short-named schema, no prefixes. That's <code>ReferentClassStamp</code> stamping
+the member class instead of <code>Nominee</code>. Deferred until ceremony + type/genre are wired.</p>
+<hr>
+<h2 id="identity-at-a-glance">Identity at a glance</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Construct</th>
+<th>Identity regime</th>
+<th>Keyed by</th>
+<th>Fields are</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Entity class (typed / relation / seeded)</td>
+<td>QID</td>
+<td>the Wikidata QID</td>
+<td>attributes</td>
+</tr>
+<tr>
+<td>Referenced-only class (<code>Nominee</code>, <code>ForWork</code>)</td>
+<td>QID</td>
+<td>the Wikidata QID</td>
+<td>additive enrichment</td>
+</tr>
+<tr>
+<td>Statement class (<code>Nomination</code>)</td>
+<td>content</td>
+<td>natural key over <code>keyFields</code> (<code>CanonicalSpec.DERIVED</code>)</td>
+<td><em>are</em> the identity</td>
+</tr>
+<tr>
+<td>Selection (VOCABULARY / POPULATION)</td>
+<td>— (not served)</td>
+<td>the set's membership</td>
+<td>n/a</td>
+</tr>
+</tbody>
+</table></div>
+<p>Membership is <strong>declared</strong> for typed/relation/seeded classes and for the value
+domain of a Selection; it is <strong>derived</strong> for referenced-only classes (the
+referencing field's property range) and for statement subjects when there is no
+subject population (the property read incoming from the allowed objects).</p>
+<hr>
+<h2 id="discovering-field-properties">Discovering field properties</h2>
+<p>You never guess PIDs — you <strong>read them off a representative entity</strong>. To decide
+<code>Nominee.type = P31</code> and <code>ForWork.genre = P136</code>, look up a sample nominee (a
+person → <code>P31 = human</code>, plus <code>P106</code> occupation, <code>P569</code> birth date…) and a sample
+work (a film → <code>P31 = film</code>, <code>P136</code> genre, <code>P57</code> director, <code>P161</code> cast…). The
+property tells you the field.</p>
+<p>The explorer tabs in the modelbuilder (<code>ModelSourceWorkbenchPanel</code>) do this:</p>
+<ul>
+<li><strong>Discover</strong> (<code>PropertyDiscoveryPanel</code>) — samples N instances of the selected
+class and profiles which properties they carry (outgoing) or reference them
+(incoming), ranked by coverage; click a property to add it as a field with the
+PID pre-filled.</li>
+<li><strong>Explore</strong> (<code>ExploreByExamplePanel</code>) — "explore by example": name a thing, pick
+the entity, run a relation battery to surface candidate <em>sets</em> it anchors; add
+as Seed QIDs or use as the membership type.</li>
+<li><strong>Sample</strong> (<code>NodeSamplePanel</code>) — sample a field to detect its cardinality
+(Single vs Collection).</li>
+<li><strong>Properties</strong> (<code>CachedPropertyViewablePanel</code>) — the cached property catalogue;
+select one to configure a field.</li>
+<li><strong>Example-first statement view</strong> (<code>StatementSummaryPanel</code>, GitHub #91) — push in
+a few sample QIDs and see the merged coverage of <em>property → qualifiers</em>
+(badged by how many samples carry each) as clickable rows; a <code>+</code> configures the
+field / qualifier field via the Add-Field path. A <strong>Values</strong> tab shows the
+actual value labels so you can see what you'd be capturing.</li>
+</ul>
+<p><strong>Referenced-only classes and discovery.</strong> A referenced class's declared
+entity property-fields <strong>do load</strong> onto its referents on regenerate — declaring
+<code>Nominee.type (P31)</code> / <code>ForWork.genre (P136)</code> is the whole configuration
+(<code>ReferentFieldLoad</code>, run after <code>ReferentClassStamp</code>; outgoing entity claims via
+<code>wbgetentities</code>). What is still <em>pending</em> is discovery <em>convenience</em>: these tabs
+sample from a class's <em>membership</em>, and a referenced-only class has none, so today
+you feed the inspector a sample QID by hand rather than have it auto-sample a
+<code>Nominee</code> you already generated.</p>
+<hr>
+<h2 id="worked-example--the-oscars-domain">Worked example — the Oscars domain</h2>
+<ul>
+<li><strong><code>Nomination</code></strong> — a <em>Statement class</em>: reifies <code>P1411</code> statements into records;
+content identity (natural key over nominee + category + year); fields from the
+value and qualifiers (<code>nominee ← P2453</code>, <code>forWork ← P1686</code>, <code>year ← P585</code>,
+<code>won</code> companion). Allowed objects = the <code>OscarCategories</code> Selection.</li>
+<li><strong><code>OscarCategories</code></strong> — a <em>VOCABULARY Selection</em>: the 59 category QIDs. It is the
+<code>category</code> field's type <em>and</em> the statement's allowed objects.</li>
+<li><strong><code>Nominee</code> / <code>ForWork</code></strong> — <em>referenced-only entity classes</em> (identity holders):
+QID identity, membership derived from <code>Nomination.nominee (P2453)</code> /
+<code>Nomination.forWork (P1686)</code>. Bare today; <code>type = P31</code> / <code>genre = P136</code> are the
+natural first fields to add, discovered by sampling a person / a film.</li>
+</ul>
+
+    </main>
+    <footer>Generated from <code>docs/modelbuilder-constructs.md</code>; edit the Markdown, not this page.</footer>
+  </div>
+</body>
+</html>

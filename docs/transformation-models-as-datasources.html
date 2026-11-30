@@ -1,0 +1,694 @@
+<!doctype html>
+<!-- Generated from transformation-models-as-datasources.md by DocsHtmlIsGeneratedTest. Edit the Markdown, then regenerate. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Transformation Models as Datasources · quiz docs</title>
+  <style>
+    :root { color-scheme: light; --paper: #f6f7f3; --card: #fff; --ink: #182721;
+      --muted: #485c51; --green: #176043; --line: #d6e1d9; --night: #143629; --code: #eef2ee; }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) { --paper: #121716; --card: #1a2120; --ink: #e3e9e6;
+        --muted: #9aa8a3; --green: #6cc4b2; --line: #2e3836; --night: #0e2219; --code: #222b29;
+        color-scheme: dark; }
+    }
+    :root[data-theme="dark"] { --paper: #121716; --card: #1a2120; --ink: #e3e9e6;
+      --muted: #9aa8a3; --green: #6cc4b2; --line: #2e3836; --night: #0e2219; --code: #222b29;
+      color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.6 system-ui, sans-serif; }
+    header { background: var(--night); color: #dcefe3; padding: .9rem 0; font-size: .9rem; }
+    header a { color: #f4fff8; }
+    .wrap { max-width: 56rem; margin: auto; padding: 0 1rem; }
+    main { margin: 1.5rem auto 3rem; padding: clamp(1rem, 3vw, 2rem); background: var(--card);
+      border: 1px solid var(--line); border-radius: .8rem; }
+    h1, h2, h3 { font-family: Georgia, serif; line-height: 1.2; }
+    h1 { margin-top: 0; font-size: clamp(1.8rem, 1.3rem + 2.2vw, 2.6rem); overflow-wrap: anywhere; }
+    a { color: var(--green); text-underline-offset: .18em; overflow-wrap: anywhere; }
+    code { background: var(--code); padding: .05em .3em; border-radius: .25em; font-size: .9em; }
+    pre { background: var(--code); padding: .8rem 1rem; border-radius: .5rem; overflow-x: auto; }
+    pre code { background: none; padding: 0; }
+    .table-wrap { overflow-x: auto; margin: 1rem 0; }
+    table { border-collapse: collapse; min-width: 100%; font-size: .92rem; }
+    th, td { border: 1px solid var(--line); padding: .4rem .6rem; text-align: left; vertical-align: top; }
+    th { background: var(--code); }
+    blockquote { margin: 1rem 0; padding: .2rem 1rem; border-left: 3px solid var(--green); color: var(--muted); }
+    footer { color: var(--muted); font-size: .85rem; padding-bottom: 2rem; }
+  </style>
+</head>
+<body>
+  <header><div class="wrap"><a href="index.html">Documentation</a> · Transformation Models as Datasources</div></header>
+  <div class="wrap">
+    <main>
+<h1 id="transformation-models-as-datasources">Transformation Models as Datasources</h1>
+<h2 id="status">Status</h2>
+<p>Partially implemented on 2026-10-27. Class-owned saved filter sources, materialized output classes,
+headless run/publish operations, separate typed population artifacts, build manifests, and
+typed imported-population consumption now exist. The checked-in Historical Positions model
+declares that first executable workflow. Named dependency edges, fully classified staleness,
+project-level atomic replacement, additional transformation operations, and the final
+Historical Positions → History unattended delivery test remain work described by this document.</p>
+<p>The deliverable is not merely a transformed class that another editor can open. A complete
+saved project configuration must be executable headlessly, with no desktop UI present, and
+must produce the final servable domain output. ModelBuilder and TransformApp are editors and
+inspectors for that configuration; neither is the execution boundary.</p>
+<p>The worked case is:</p>
+<pre><code class="language-text">Historical Positions.Position              1,317 generated instances
+        ↓ saved TransformApp configuration
+Historical Positions.PositionWithHolders     357 materialized instances
+        ↓ saved graph expansion through P1366 (replaced by)
+Historical Positions.PositionWithHolders     357 seeds + accepted predecessors
+        ↓ consumed by History
+History.OfficeHolding                      P39 statements into the expanded positions
+</code></pre>
+<p>It complements <a href="models-and-domains.html">Models and Domains</a>,
+<a href="modelbuilder-constructs.html">ModelBuilder Constructs</a>,
+<a href="parameterized-generation-pipeline.html">Parameterized Generation Pipeline</a>, and
+<a href="open-source-boundary.html">Open-source Boundary</a>.</p>
+<h2 id="the-decision">The decision</h2>
+<p>A transformed class is a real class whose population is <strong>materialized by a saved
+transformation source on that class</strong>. It is not:</p>
+<ul>
+<li>an ordinary subclass whose population is regenerated from its base class;</li>
+<li>merely a <code>PopulationSelection</code> containing the output QIDs;</li>
+<li>a detached TransformApp-only result; or</li>
+<li>a second copy of transformation controls inside ModelBuilder.</li>
+</ul>
+<p>TransformApp edits and previews a provider-neutral transformation configuration. A shared,
+headless transformation executor runs it. ModelBuilder sees a named transformation output
+through the same population-input boundary generation uses for imported selections. That
+boundary injects the published typed roots directly and uses the ordinary compiled source plan
+only for any additional non-materialized population identities.</p>
+<p>The output class's <code>TransformationClassSource</code> remains the single source of truth for the
+transformation. It is the population-source sibling of <code>GraphClassSource</code>,
+<code>StatementClassSource</code>, and <code>AggregateClassSource</code>: it has no separate name, declaration ID,
+or output-class reference. The containing class supplies all three.
+The project build configuration is the single source of truth for when that transformation,
+generation, graph constraint, population publication, and final save run. A datasource recipe
+contains only a stable reference to one output; it does not duplicate either configuration.</p>
+<h2 id="why-the-current-subclass-representation-is-insufficient">Why the current subclass representation is insufficient</h2>
+<p>TransformApp currently persists a semantic subclass by naming its base and clearing its
+independent population. That preserves the output schema but loses how its instances were
+obtained. A later generator therefore reads:</p>
+<pre><code class="language-text">PositionWithHolders extends Position
+no independent population source
+</code></pre>
+<p>and reasonably—but incorrectly—uses all inherited <code>Position</code> members. History imports only the
+declaration and consequently generates 1,317.</p>
+<p>Measured on 2026-09-23, every copy of this class's membership that exists, and the one place it
+ought to exist:</p>
+<pre><code class="language-text">historicalpositions.model.json          PositionWithHoldersPopulation — 357 bare QIDs
+data/wikidata/transform/
+  historical-positions.snapshot.json    PositionWithHolders — 357 typed objects, detached (#272)
+history.snapshot.json                   PositionWithHolders — 1,317, the whole base population
+historicalpositions.snapshot.json       does not exist (#273)
+</code></pre>
+<p>The owning project has no instance snapshot at all, so there is currently nothing for a
+materialized class to be materialized <em>by</em>. That is not a separate accident: a class whose
+population is an output nobody stored is exactly the state this design has to make fail
+loudly, and today it fails by quietly becoming 1,317 instead.</p>
+<p>The lost fact is not “these 357 QIDs form a selection.” The lost fact is:</p>
+<blockquote>
+<p><code>PositionWithHolders</code> stores the transformation source that produces its population from
+these modeled input instances.</p>
+</blockquote>
+<p>A population selection remains useful as an exact reusable identity set for graph starts and
+statement bounds. It does not replace a transformed class carrying schema, fields, references,
+lineage, and complete typed instances.</p>
+<h3 id="which-of-the-two-a-bound-names">Which of the two a bound names</h3>
+<p>Both constructs will then describe the same 357 offices, and they answer to different things:
+the selection is a frozen identity set, the transformed class is the output of a transformation
+that can be re-run. Today <code>History.OfficeHolding</code> bounds its object end by
+<code>PositionWithHoldersPopulation</code>. Once <code>PositionWithHolders</code> is a materialized class, re-running
+the transformation moves the class and leaves the selection where it was saved, and nothing
+notices the disagreement — two routes to one fact, which is a latent bug while they still agree.</p>
+<p>The checked-in implementation keeps the existing uniform boundary: a bound names a selection,
+and a materialized class publishes one as a build output. The selection does not carry a second
+producer reference. Its <code>className</code> resolves the one class-owned producer, while the build step
+rewrites the exact published QIDs after materialization. The class says how instances are
+produced; the selection names exactly the class instances its publication carries across the
+import boundary — no subset of a larger artifact. An importer refuses a publication whose QIDs
+are missing, extra or reordered against the saved selection, and the next build's publish step
+rewrites the selection from the class's members; editing the selection by hand never changes the
+producer and does not choose a subset.</p>
+<h2 id="class-instance-handling">Class instance handling</h2>
+<p>Every class has one explicit population handling mode:</p>
+<pre><code class="language-text">GENERATED
+    Its population is obtained from its configured datasource recipe, statement source,
+    graph traversal, owned-production site, aggregate, or inherited generation rule.
+
+MATERIALIZED_TRANSFORM
+    Its population is produced by the saved TransformationClassSource on the class. Its base class
+    contributes schema only. Population membership is never inherited as a fallback.
+</code></pre>
+<p>The complete instances do not belong inline in <code>model.json</code>. “The model owns the instances”
+means that the class declaration contains its population producer and the companion snapshot
+stores the materialized object graph beneath the owning project directory.</p>
+<p>If a materialized output is missing or stale, execution fails with the output class, input
+class, and exact missing/stale file. It must never silently generate the base population.</p>
+<h2 id="class-owned-transformation-source">Class-owned transformation source</h2>
+<p>A transformation source is immutable execution configuration stored on its output class.
+Conceptually:</p>
+<pre><code class="language-text">GeneratedClassModel PositionWithHolders
+  declarationId
+  populationMode = MATERIALIZED_TRANSFORM
+  baseClass
+  transformationSource
+    inputClassDeclarationId / inputClassName
+    steps[]
+      filter
+      group
+      project/derive field
+      join/reference traversal
+      include/exclude saved selection
+      manual decision set
+</code></pre>
+<p>There is no project-level transformations list. One class has at most one population producer;
+the validator requires the source exactly when <code>populationMode</code> is <code>MATERIALIZED_TRANSFORM</code>.
+A build's <code>RUN_TRANSFORMATION</code> operation targets the output class declaration ID, and the
+materialized files are keyed by that same ID, so renaming the class neither detaches the build
+step nor orphans its artifact.</p>
+<p>Operations are ordered and typed. Their serialized form owns every parameter needed for
+re-execution. Display strings and Swing component state are not configuration.</p>
+<p>Manual work is reproducible only when it is named data. Creating a subclass from a hand-picked
+group creates a frozen <code>PopulationSelection</code> of the chosen QIDs and an <code>IN_POPULATION</code> subclass
+condition referencing it. A type-spec group is refused until a typed headless step can preserve
+its rule; it never silently becomes inherited base membership.</p>
+<h3 id="identity">Identity</h3>
+<p>Class names explain the plan to people. Stable class declaration IDs connect inputs, build
+operations, artifacts, and imports across renames. A transformation output also retains the provider-qualified source
+identities and occurrence identities of its members, using the existing canonicalization
+rules rather than inventing transformation-local identity.</p>
+<h2 id="shared-transformation-framework">Shared transformation framework</h2>
+<p>The framework is UI-neutral and has four responsibilities:</p>
+<pre><code class="language-java">TransformationCompilation compile(
+        GeneratedClassModel outputClass,
+        TransformationInputCatalog inputs);
+
+TransformationResult execute(
+        TransformationCompilation compilation,
+        TransformationInputs inputs,
+        ProgressSink progress,
+        Cancellation cancellation);
+</code></pre>
+<p>The exact Java types are deliberately unsettled. The required properties are:</p>
+<ol>
+<li>Compilation is read-only and yields one immutable, explainable plan.</li>
+<li>Execution consumes exactly that plan.</li>
+<li>The executor imports neither Swing, ModelBuilder, nor TransformApp.</li>
+<li>Input and output are provider-neutral typed object graphs with stable identities.</li>
+<li>Every output reports its schema, members, lineage, counts, warnings, and failures.</li>
+<li>Cancellation and progress use the existing process/batch reporting mechanisms.</li>
+<li>Preview and full execution differ by an explicit bounded scope, not by implementation.</li>
+</ol>
+<p>Existing transformation concepts should be factored rather than duplicated: <code>DomainModel</code>,
+group/root bindings, filter groups, <code>TransformEngine</code>, canonicalization, selections, and the
+ObjectView-facing schema adapters must converge on this compiled plan.</p>
+<h2 id="datasource-adapter">Datasource adapter</h2>
+<p>After extraction, a transformation output is exposed as a datasource capability:</p>
+<pre><code class="language-text">provider: materialized-class
+operation: output-class
+parameters:
+  classDeclarationId: PositionWithHolders declaration id
+</code></pre>
+<p>The recipe does not repeat the filter, grouping, projection, or manual decisions. It resolves
+the class and reads that class's single saved population source.</p>
+<h3 id="the-population-contract-must-carry-objects">The population contract must carry objects</h3>
+<p>The current class-population acquisition contract chiefly describes how to obtain identities:
+a relation or explicit QID set is fetched from the external datasource afterwards. A
+transformation output already contains complete typed objects, fields, and references.</p>
+<p>Therefore the datasource boundary needs a derived/materialized population result alongside
+the identity request:</p>
+<pre><code class="language-text">ClassPopulationResult
+  IdentityPopulation(PopulationRequest)
+  MaterializedPopulation(TypedObjectGraph, provenance, input signatures)
+</code></pre>
+<p>The names are provisional; the distinction is not. Converting a materialized graph back into
+QIDs and fetching it again would discard transformed fields, duplicate work, and make the
+external datasource—not the transformation—the accidental source of truth.</p>
+<p>The generation planner merges a materialized result into the ordinary object pool. All later
+construction, canonical-reference, quality, rendering, and snapshot paths remain shared.</p>
+<h2 id="dependency-execution">Dependency execution</h2>
+<p>Transformation models form a directed dependency graph with generation models, graph
+constraints, curated decisions, populations, and saved outputs:</p>
+<pre><code class="language-text">generation output → transformation input → transformation output → generation input
+</code></pre>
+<p>For the worked case:</p>
+<pre><code class="language-text">Historical Positions generation
+  produces Position
+
+Historical Positions transformation
+  consumes Position
+  produces the initial PositionWithHolders instances
+
+Historical Positions predecessor graph
+  consumes the initial materialized PositionWithHolders class instances
+  follows incoming P1366
+  produces reviewed additions to PositionWithHolders
+
+History generation
+  consumes the expanded PositionWithHolders
+  produces OfficeHolding and related classes
+</code></pre>
+<p>A build coordinator, not either desktop application, resolves this graph. It performs a
+topological build and rejects cycles with the complete dependency path.</p>
+<p>For each node it may:</p>
+<ol>
+<li>reuse a compatible saved output;</li>
+<li>run missing external acquisition/generation;</li>
+<li>run the compiled transformation;</li>
+<li>save the materialized output atomically; and</li>
+<li>continue downstream.</li>
+</ol>
+<p>An initial implementation may require an already saved upstream snapshot and stop when it is
+missing. The target architecture, however, includes automatic upstream generation: a delivered
+configuration is complete only when the coordinator can build its final servable output from
+the declared external inputs and persisted curation data without opening ModelBuilder or
+TransformApp.</p>
+<h2 id="project-build-as-a-domain-specific-makefile">Project build as a domain-specific Makefile</h2>
+<p>The saved build is a Makefile-style artifact dependency graph. Its common presentation may be
+an ordered operation list, but the stored meaning includes named inputs, outputs, prerequisites,
+and signatures so one output may feed several consumers and several inputs may converge on one
+output.</p>
+<p>Model declarations are not operations. A class configuration, graph constraint, transformation,
+or population declaration says <em>what</em>. An operation says <em>run, apply, publish, or save it</em>.
+Conceptually:</p>
+<pre><code class="language-text">BuildOperation
+  declarationId
+  kind
+  configurationReference
+  inputs[]
+  outputs[]
+  executionSettings
+  prerequisiteOperations[]
+</code></pre>
+<p>The first operation vocabulary should be small and explicit:</p>
+<pre><code class="language-text">GENERATE_PROJECT          configured class and statement generation
+RUN_GRAPH_CONSTRAINT     read-only graph acquisition and classification
+APPLY_GRAPH_DECISIONS    apply saved/default decisions to a named class population
+RUN_TRANSFORMATION       execute one compiled transformation output
+PUBLISH_POPULATION       publish an exact identity set from named class instances
+SAVE_PROJECT_RESULT      atomically persist model, instances, annotations, and lineage
+BUILD_DEPENDENCY         consume another owning project's compatible named output
+</code></pre>
+<p>Every elementary operation:</p>
+<ol>
+<li>accepts immutable compiled configuration and explicit typed inputs;</li>
+<li>runs without Swing, ModelBuilder, or TransformApp;</li>
+<li>returns typed outputs plus counts, lineage, warnings, failures, and completeness;</li>
+<li>reports through the shared process/progress/cancellation mechanism;</li>
+<li>identifies every file it reads or writes through <code>DomainStorage</code>;</li>
+<li>is deterministic apart from declared external datasource state; and</li>
+<li>can be tested and invoked independently of the coordinator.</li>
+</ol>
+<p>The coordinator is intentionally thin. It validates the graph, compares input/configuration
+signatures with saved output signatures, topologically executes missing or stale operations,
+reuses current outputs, and atomically publishes the requested target. It does not contain
+generation, graph, transformation, or curation semantics.</p>
+<h3 id="build-states">Build states</h3>
+<p>Each output has one visible state:</p>
+<pre><code class="language-text">MISSING
+CURRENT
+STALE
+RUNNING
+AWAITING_DECISION
+FAILED
+INCOMPLETE
+</code></pre>
+<p>Staleness is explained as a dependency path, not as a generic dirty flag. For example:</p>
+<pre><code class="language-text">History servable output is stale
+  because PositionWithHoldersPopulation is stale
+  because the PositionWithHolders transformation used holderCount from Position snapshot abc…
+  and the current Position snapshot is def…
+</code></pre>
+<h3 id="curation-without-a-ui-dependency">Curation without a UI dependency</h3>
+<p>Review is data, not a UI operation. <code>RUN_GRAPH_CONSTRAINT</code> produces immutable candidate
+annotations. <code>APPLY_GRAPH_DECISIONS</code> consumes:</p>
+<ul>
+<li>saved per-candidate decisions;</li>
+<li>a configured default for newly accepted, rejected, and review candidates; and</li>
+<li>an explicit policy for unresolved decisions.</li>
+</ul>
+<p>A fully unattended delivered build must choose a non-interactive policy or contain decisions
+for every candidate. A configuration that requires manual review remains valid, but a headless
+run stops in <code>AWAITING_DECISION</code>, writes no replacement final output, and names the exact graph
+result requiring decisions. A desktop application may edit those decisions and resume the same
+build; it does not perform a different kind of apply.</p>
+<p>This preserves explicit curation without making a window part of execution. It also makes a
+project's automation claim precise: “headlessly executable” means no operation can reach
+<code>AWAITING_DECISION</code> under its saved policies and inputs.</p>
+<p><strong>Implemented (2026-10-02).</strong> The policy is the evidence condition's <code>ReviewDisposition</code>, stored
+on the graph class: <code>AWAIT_DECISION</code> (the default), <code>INCLUDE_AND_REPORT</code> or <code>EXCLUDE_AND_REPORT</code>.
+The walk continues through an entry awaiting a decision, so the reviewer sees everything it
+reaches. <code>GraphApplication.apply</code> is the one apply operation: it returns <code>AwaitingDecision</code>
+naming every undecided Review entry, or <code>Applied</code> with the new run and the result marked as
+applied. The desktop refuses Apply with that message and keeps its results dialog open. Known
+entry counts only while a chain from the start reaches it through entries that are not rejected
+by hand or by evidence, so rejecting one takes what was reached only through it out of the result
+(#312). Waiting is offered only on the output node: an intermediate node's entities are not in
+the result, so it chooses Include or Exclude.</p>
+<h3 id="historical-positions-build">Historical Positions build</h3>
+<p>The worked build is:</p>
+<pre><code class="language-text">generate-position
+  GENERATE_PROJECT
+  output: Position instances
+
+discover-position
+  RUN_GRAPH_CONSTRAINT PositionDiscoveryConstraint
+  requires: generate-position
+  output: Position candidate annotations
+
+apply-position
+  APPLY_GRAPH_DECISIONS
+  requires: discover-position
+  output: curated Position instances
+
+positions-with-holders
+  RUN_TRANSFORMATION PositionWithHolders
+  requires: apply-position
+  output: initial PositionWithHolders instances
+
+discover-position-predecessors
+  RUN_GRAPH_CONSTRAINT PositionPredecessorConstraint
+  start: loaded class PositionWithHolders
+  edge: incoming P1366 (replaced by)
+  requires: positions-with-holders
+  output: predecessor candidate annotations
+
+apply-position-predecessors
+  APPLY_GRAPH_DECISIONS
+  requires: discover-position-predecessors
+  output: expanded PositionWithHolders instances
+
+acquire-position-predecessors
+  GENERATE_PROJECT
+  requires: apply-position-predecessors
+  input: accepted additive graph identities as supplemental PositionWithHolders roots
+  output: full modeled fields for the predecessor positions
+
+restore-transformed-and-expanded-membership
+  APPLY_GRAPH_DECISIONS PositionDiscoveryConstraint
+  then RUN_TRANSFORMATION PositionWithHolders
+  then APPLY_GRAPH_DECISIONS PositionPredecessorConstraint
+  requires: acquire-position-predecessors
+  output: filtered positions plus the accepted predecessor expansion
+
+publish-position-population
+  PUBLISH_POPULATION PositionWithHoldersPopulation
+  requires: restore-transformed-and-expanded-membership
+  output: final exact population
+
+save-historical-positions
+  SAVE_PROJECT_RESULT
+  requires: publish-position-population
+  output: compatible Historical Positions model, snapshot, annotations, and build manifest
+
+generate-history
+  BUILD_DEPENDENCY save-historical-positions
+  then GENERATE_PROJECT History
+  output: final servable History domain
+</code></pre>
+<p>Generate replaces the whole run and carries forward only graph results that add members, so it
+discards every narrowing applied before it; a transformation rebuilds its output class and so
+discards graph memberships added to that class. That is why the restore step re-applies the
+discovery constraint before the filter and the predecessor expansion after it. Narrowing changes
+one class membership, never the pool: a Position the discovery constraint does not accept leaves
+that output class, keeps any other class memberships, and stays the generated Position entity it
+is. That is what lets the predecessor expansion,
+applied after the filter, still find the predecessors the second Generate acquired; while
+narrowing deleted them, that apply found 8 of 71 (#423). Save writes such an unclassed entity
+only while something references it. An additive Apply with accepted identities still missing may
+continue only when a later Generate step will acquire that graph result; otherwise the build stops
+<code>INCOMPLETE</code> before publication and Save. The coordinator
+refuses, before running anything, a build in which a later step would read a membership such a
+step discarded (<code>ProjectBuild.orderProblems</code>, held by <code>BuildOrderTest</code>).</p>
+<p><code>CURRENT</code> means that an operation's durable result can be reused; it does not mean that the
+operation's mutation of the run can be omitted. If any later operation must run from a saved
+Generate checkpoint, the coordinator replays every intervening Apply and transformation in
+order before it. The last transformation of a class is also current only when every identity in
+its materialized population is a member of that class in the final project snapshot. These two
+checks prevent a repair from loading a Generate artifact, skipping the current narrowing and
+transformation, and saving only a later additive graph's members (#432).</p>
+<p>A Generate acquires the pending identities only of graph results that are current at its
+place in the build: results of graphs that ran and were applied earlier in this build, or
+saved results of graphs the build does not run again. A saved result whose graph runs again
+later in the build contributes nothing to an earlier Generate. Its identities would otherwise
+already be in that graph's input, so the rerun would no longer reach them, and each build's
+output would depend on the previous build. In the build above, the first Generate therefore
+acquires only the configured population, and <code>acquire-position-predecessors</code> acquires what the
+predecessor expansion accepted in this build (<code>ProjectBuild.resultsAcquiredBy</code>, held by
+<code>ProjectBuildTest</code>).</p>
+<p>Each Generate step keeps its own output, keyed by the step's declaration id
+(<code>&lt;step&gt;.generation.snapshot.json</code> with its metadata, <code>GenerationStepOutputStore</code>). The project
+snapshot is Save project's output, already narrowed, transformed and expanded by the steps after
+Generate. So a reused Generate hands the next step what it produced itself, never that
+snapshot. Its output is current while the model signature and the exact supplemental identities
+it requested match its metadata. The request is every accepted identity of the results it
+acquires, by acquiring class, with nothing subtracted for an earlier pool, because a Generate
+replaces the run.</p>
+<p>The checked-in first implementation uses list order as the authority inside one project and an
+explicit <code>BUILD_DEPENDENCY</code> across projects. The named requirements above are the next stored
+form when the coordinator gains arbitrary same-project dependency edges. Even the ordered form
+prevents the manual ModelBuilder → TransformApp → ModelBuilder sequence from becoming hidden
+application state.</p>
+<h2 id="persistence-and-compatibility">Persistence and compatibility</h2>
+<p>The owning project directory contains, conceptually:</p>
+<pre><code class="language-text">historicalpositions.model.json
+historicalpositions.snapshot.json
+decldc7e9cd5ff6d4bc38bafd1bd87e0f18e.population.snapshot.json
+decldc7e9cd5ff6d4bc38bafd1bd87e0f18e.population.json
+declcdf5dab950474e99865ac7ada2512393.publication.snapshot.json
+declcdf5dab950474e99865ac7ada2512393.publication.json
+historicalpositions.build.json
+</code></pre>
+<p>Each file has exactly one producer. <code>RUN_TRANSFORMATION</code> writes the <code>*.population.*</code> pair: the
+transformation's own output, exactly the members its steps kept, keyed by the normalized
+<code>PositionWithHolders.declarationId</code> so a class rename leaves it attached. <code>PUBLISH_POPULATION</code>
+stages the <code>*.publication.*</code> pair, keyed by the population selection's declaration id: the class's
+members at publication, which include the memberships the predecessor expansion added after the
+filter. It crosses the import boundary only when the following <code>SAVE_PROJECT_RESULT</code> writes it, so
+a refused or failed save leaves the previous complete publication and saved selection together.
+Both metadata files record the transformation signature and input snapshot signature they were
+drawn from, so either goes stale when those change; neither stands in for the other. A population
+owns a publication only while a publish step targets it; removing that step, or the selection,
+makes Save remove the publication.</p>
+<p>The build refuses, before anything runs, a publish step with no Save after it, and one with no
+<code>RUN_TRANSFORMATION</code> of its class since the last Generate: the publication is labelled with the
+class's current transformation, so its members must come from that transformation in this build,
+not from a snapshot an earlier filter left behind.</p>
+<p>The exact filenames should follow <code>DomainStorage</code>; no UI or provider constructs paths locally.
+One explicit Save model/domain operation states and writes every affected file.</p>
+<p>Each materialized output records:</p>
+<ul>
+<li>class-owned transformation-source signature;</li>
+<li>upstream model and snapshot signatures;</li>
+<li>input class declaration IDs;</li>
+<li>referenced selection/decision signatures;</li>
+<li>output class declaration ID and schema signature;</li>
+<li>execution time, counts, and completeness status.</li>
+</ul>
+<p>The project result additionally contains a build manifest recording:</p>
+<ul>
+<li>build-configuration signature and requested target;</li>
+<li>every executed or reused operation and its input/output signatures;</li>
+<li>external datasource/cache identity where available;</li>
+<li>saved curation policy and decision-set signatures;</li>
+<li>exact produced filenames; and</li>
+<li>whether the requested output is complete and servable.</li>
+</ul>
+<p>Compatibility is based on classified dependencies, not a single undifferentiated dirty bit.
+Changing an unrelated vocabulary does not stale the output. Changing an input field used by a
+filter does. The change-classification design tracked in issue #37 supplies the user-facing
+consequences: keep, remap, enrich, rerun transformation, or regenerate upstream.</p>
+<p>Writes are atomic at the project-result level. A new class declaration cannot become visible
+without the snapshot containing its instances, and a failed transformation cannot replace the
+last complete output.</p>
+<p>Atomicity is per write, and says nothing about two writers. Both applications already write
+<code>model.json</code> (#244), which now contains transformation sources on classes, and a save loads the
+owning model, edits it and writes it back — so a session holding unsaved edits
+in the other application loses them silently, with the last writer winning. Every write to a
+file another application also owns states the signature it read and refuses when that signature
+has moved, the way a recovery graph refuses a model whose fingerprint has changed. A refusal
+that names the file and what changed is the minimum; merging is a later question.</p>
+<h2 id="import-and-ownership">Import and ownership</h2>
+<p>Class configuration and instance publication cross different boundaries:</p>
+<ul>
+<li>an imported class declaration is read-only schema in the importer;</li>
+<li>the owner's class snapshot stays in the owning model and is never imported;</li>
+<li>the importer never reruns the imported class's original population producer;</li>
+<li>a referenced <code>PopulationSelection</code> is the explicit publication boundary and contributes
+exactly its saved identities, typed by the population's class;</li>
+<li>the class declaration follows transitively as the schema needed to type those members;</li>
+<li>unreferenced populations and imported classes contribute no instances; and</li>
+<li>several referenced populations of one class contribute their identity union.</li>
+</ul>
+<p>An ordinary referenced population's QIDs enter the shared acquisition and materialization
+pipeline, so its members receive the imported class schema without importing the owner's
+intermediate objects. A population over a materialized class uses the same selection boundary;
+the selection also owns one separate typed <code>*.publication.snapshot.json</code> artifact, staged by
+<code>PUBLISH_POPULATION</code> and written by Save project. The importer loads only the selected members of that publication into the
+shared object graph: transformed fields and
+links survive, no population request is issued, and the owner's complete snapshot remains
+private. This is not class-snapshot import under another name.</p>
+<p>The UI action is therefore one concept: import/use a population. Showing the class configuration
+that follows it is explanation of its type, not a separate instance-import operation.</p>
+<h2 id="application-responsibilities">Application responsibilities</h2>
+<h3 id="transformapp">TransformApp</h3>
+<ul>
+<li>edits a materialized class's transformation source;</li>
+<li>previews a bounded execution through the shared executor;</li>
+<li>shows input/output counts and lineage;</li>
+<li>saves the class-owned transformation configuration and explicit curation data;</li>
+<li>never edits the project build list: Save names any Run transformation / Publish population
+step the saved class still needs, or any step left targeting a class that is no longer
+transformed, and the user places or removes it in ModelBuilder's Build list;</li>
+<li>runs and materializes an output when asked;</li>
+<li>never owns a private execution path.</li>
+<li>edits the same saved operation/configuration references used by headless builds.</li>
+</ul>
+<h3 id="modelbuilder">ModelBuilder</h3>
+<ul>
+<li>references a published population whose class configuration follows as read-only schema;</li>
+<li>explains the upstream files, classes, transformations, and counts that will be used;</li>
+<li>invokes the shared build/execution services;</li>
+<li>never imports or regenerates the owner model's intermediate class snapshot;</li>
+<li>presents the same materialized instances through the normal multi-instance/ObjectView path.</li>
+<li>edits and explains project build operations, but does not own their executor.</li>
+</ul>
+<p>Neither application launches or automates the other.</p>
+<h3 id="build-coordinator">Build coordinator</h3>
+<ul>
+<li>loads and validates the saved project build graph;</li>
+<li>compiles every referenced declaration before starting expensive work;</li>
+<li>explains what will run, what will be reused, and every filename read or written;</li>
+<li>executes operations headlessly in dependency order;</li>
+<li>stops safely at an unresolved curation gate;</li>
+<li>resumes from compatible completed outputs; and</li>
+<li>publishes the final servable result only when all required outputs are complete.</li>
+</ul>
+<h2 id="user-visible-workflow">User-visible workflow</h2>
+<p>For authoring Historical Positions:</p>
+<ol>
+<li>Generate and enrich <code>Position</code> in ModelBuilder.</li>
+<li>Open the project in TransformApp.</li>
+<li>Configure the holder-count/sitelink-count filter group and create the subclass
+<code>PositionWithHolders</code> from it; the filter chain becomes that class's transformation source.</li>
+<li>Save the model: the transformation is stored on the class in <code>historicalpositions.model.json</code>.</li>
+<li>Run it: the confirmation names the input snapshot, output class, output population
+artifact, and expected replacement behavior.</li>
+<li>Configure <code>PositionPredecessorConstraint</code> from the loaded <code>PositionWithHolders</code> class through
+incoming <code>P1366</code>, save its application policy/decisions, and publish the expanded class as
+<code>PositionWithHoldersPopulation</code>.</li>
+<li>Save the project build with final target <code>Historical Positions servable result</code>.</li>
+<li>In History, reference the owner-controlled transformed class and declare the Historical
+Positions result as a build dependency.</li>
+<li>Request <code>History servable result</code>. The coordinator builds or reuses Historical Positions,
+loads the expanded materialized position population, and then performs P39 discovery.</li>
+</ol>
+<p>After authoring, a command-line entry point, service process, or <strong>Build final result</strong> action
+performs the complete build with no UI interaction. These are adapters over the same build
+coordinator, not separate pipelines.</p>
+<h2 id="failures-must-be-direct">Failures must be direct</h2>
+<p>Examples:</p>
+<pre><code class="language-text">Cannot produce History.OfficeHolding.
+Historical Positions.PositionWithHolders (saved transformation) requires
+data/wikidata/historicalpositions/historicalpositions.snapshot.json,
+but that snapshot does not exist. Generate and save Historical Positions.Position first.
+</code></pre>
+<pre><code class="language-text">PositionWithHolders is stale.
+Its saved transformation used Position snapshot signature abc…, while the current saved
+Position snapshot is def…. Rerun the PositionWithHolders transformation.
+</code></pre>
+<p>The system must not say only “run generation,” silently use all base instances, or hide the
+failure inside a request list.</p>
+<h2 id="implementation-order-and-current-state">Implementation order and current state</h2>
+<ol>
+<li><strong>Implemented: define artifact and elementary-operation contracts.</strong> Inventory existing generation,
+graph, transform, population, apply, and save entry points. Reuse their current owners;
+do not design parallel execution or filter/group models.</li>
+<li><strong>Implemented for filters: extract transformation compilation and execution.</strong> Put a headless facade over the
+existing transform engine and force preview/full runs through it.</li>
+<li><strong>Implemented: extract graph application and curation data.</strong> Keep graph acquisition read-only; make
+decisions and population application a separate headless operation shared with the UI.</li>
+<li><strong>Implemented: persist one class-owned transformation source.</strong> Support filter-to-subclass first, including named
+selections and deterministic output schema.</li>
+<li><strong>Implemented: add materialized class population mode.</strong> Transformed subclasses do not
+inherit base membership. Historical Positions now declares <code>PositionWithHolders</code> as the
+output of its holder-count filter; its next build creates the separate artifact.</li>
+<li><strong>Implemented: make population publication and project save operations.</strong> They accept named typed inputs,
+use <code>DomainStorage</code>, report exact files, and write an atomic result plus build manifest.</li>
+<li><strong>Implemented at the generation boundary: add the typed population adapter.</strong> Extend the population result to carry a typed object graph
+and merge it through the normal generation pool.</li>
+<li><strong>Implemented: resolve imported outputs.</strong> Load the referenced selection's separate typed
+population artifact; do not read the owner snapshot or locally regenerate it.</li>
+<li><strong>Partially implemented: add the Make-style build configuration and coordinator.</strong> The
+ordered operation list and coordinator exist; named dependency edges and the complete
+Historical Positions → History forcing build remain, then generalizing the operation
+editor.</li>
+<li><strong>Apply classified change consequences.</strong> Explain precisely which upstream generation,
+transformation, graph result, or downstream snapshot is affected.</li>
+<li><strong>Add headless delivery entry points.</strong> A CLI/service invocation requests a named final
+target and produces the same files as the desktop action without loading UI classes.</li>
+</ol>
+<h2 id="forcing-tests">Forcing tests</h2>
+<ul>
+<li>A transformed subclass with 357 saved members never expands to its base's 1,317 members.</li>
+<li>Its base fields remain available on every transformed instance.</li>
+<li>The saved transformation reruns headlessly with no Swing or TransformApp classes loaded.</li>
+<li>Every elementary build operation runs with no Swing, ModelBuilder, or TransformApp classes
+loaded and accepts only compiled configuration plus explicit inputs.</li>
+<li>Preview and full execution compile the same plan; only scope differs.</li>
+<li>A materialized output preserves transformed fields and references, not only QIDs.</li>
+<li>Consuming a published materialized population receives only that declared output as
+read-only typed objects; the owner's class snapshot and intermediate instances stay in the
+owning model.</li>
+<li>Importing an ordinary <code>PopulationSelection</code> imports only the identity set; importing a
+transformation-produced one brings exactly its selected members from that selection's publication.</li>
+<li>A missing/stale input names the exact model, class, transformation, and file and never falls
+back to inherited membership.</li>
+<li>An unrelated model-only edit does not stale the transformation output.</li>
+<li>A used filter field, operation parameter, selection, or upstream population change does.</li>
+<li>A failed/cancelled transformation leaves the previous complete output intact.</li>
+<li>A failed/cancelled build leaves the previous complete servable project result intact.</li>
+<li>A graph requiring unresolved decisions stops as <code>AWAITING_DECISION</code>; a graph with complete
+saved decisions or a non-interactive policy applies identically with and without a UI.</li>
+<li>A current operation is reused, while changing one used input reruns it and only its downstream
+dependants.</li>
+<li>A complete Historical Positions → History configuration builds the final servable History
+output from a headless entry point without loading desktop application classes.</li>
+<li>The build manifest names every operation executed/reused and every file produced.</li>
+<li>History discovers P39 subjects from exactly the final published transformed-plus-predecessor
+population, never from all 1,317 inherited <code>Position</code> members or only the 357 unexpanded seeds.</li>
+<li>Saving a working domain opened from a saved project writes that project's own files and
+leaves no same-name export under <code>data/wikidata/transform/</code> (#272).</li>
+<li>A write to a file the other application also owns refuses when the signature it read has
+moved, naming the file and what changed, rather than overwriting (#244).</li>
+</ul>
+<h2 id="non-goals">Non-goals</h2>
+<ul>
+<li>Driving TransformApp windows from ModelBuilder.</li>
+<li>Embedding complete instance graphs in <code>model.json</code>.</li>
+<li>Treating every saved population selection as a transformed class.</li>
+<li>Re-fetching materialized objects from Wikidata merely because they have QIDs.</li>
+<li>Allowing the importer to mutate an owner model's transformation or instances.</li>
+<li>Automatically inferring and saving a transformation from the current visual grouping without
+an explicit Save transformation action.</li>
+<li>Making the coordinator reproduce business logic already owned by generation, graph, transform,
+population, or persistence components.</li>
+<li>Silently resolving a manual-review gate merely to make an unattended build finish.</li>
+</ul>
+<h2 id="done-when">Done when</h2>
+<p><code>PositionWithHolders</code> has one definition, one executable transformation producing its initial
+members, and an explicit predecessor-graph stage producing reviewed additions, all owned by
+Historical Positions. TransformApp and ModelBuilder edit and preview the same saved declarations;
+neither owns a private execution path. A headless build request produces the complete compatible
+Historical Positions result and then the final servable History output, recording exact lineage
+and files, without user interaction when its saved curation policies are complete. No context can
+reinterpret the class as all inherited <code>Position</code> members or silently bypass a review gate.</p>
+
+    </main>
+    <footer>Generated from <code>docs/transformation-models-as-datasources.md</code>; edit the Markdown, not this page.</footer>
+  </div>
+</body>
+</html>

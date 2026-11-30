@@ -1,0 +1,145 @@
+<!doctype html>
+<!-- Generated from package-structure.md by DocsHtmlIsGeneratedTest. Edit the Markdown, then regenerate. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Package ownership · quiz docs</title>
+  <style>
+    :root { color-scheme: light; --paper: #f6f7f3; --card: #fff; --ink: #182721;
+      --muted: #485c51; --green: #176043; --line: #d6e1d9; --night: #143629; --code: #eef2ee; }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) { --paper: #121716; --card: #1a2120; --ink: #e3e9e6;
+        --muted: #9aa8a3; --green: #6cc4b2; --line: #2e3836; --night: #0e2219; --code: #222b29;
+        color-scheme: dark; }
+    }
+    :root[data-theme="dark"] { --paper: #121716; --card: #1a2120; --ink: #e3e9e6;
+      --muted: #9aa8a3; --green: #6cc4b2; --line: #2e3836; --night: #0e2219; --code: #222b29;
+      color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.6 system-ui, sans-serif; }
+    header { background: var(--night); color: #dcefe3; padding: .9rem 0; font-size: .9rem; }
+    header a { color: #f4fff8; }
+    .wrap { max-width: 56rem; margin: auto; padding: 0 1rem; }
+    main { margin: 1.5rem auto 3rem; padding: clamp(1rem, 3vw, 2rem); background: var(--card);
+      border: 1px solid var(--line); border-radius: .8rem; }
+    h1, h2, h3 { font-family: Georgia, serif; line-height: 1.2; }
+    h1 { margin-top: 0; font-size: clamp(1.8rem, 1.3rem + 2.2vw, 2.6rem); overflow-wrap: anywhere; }
+    a { color: var(--green); text-underline-offset: .18em; overflow-wrap: anywhere; }
+    code { background: var(--code); padding: .05em .3em; border-radius: .25em; font-size: .9em; }
+    pre { background: var(--code); padding: .8rem 1rem; border-radius: .5rem; overflow-x: auto; }
+    pre code { background: none; padding: 0; }
+    .table-wrap { overflow-x: auto; margin: 1rem 0; }
+    table { border-collapse: collapse; min-width: 100%; font-size: .92rem; }
+    th, td { border: 1px solid var(--line); padding: .4rem .6rem; text-align: left; vertical-align: top; }
+    th { background: var(--code); }
+    blockquote { margin: 1rem 0; padding: .2rem 1rem; border-left: 3px solid var(--green); color: var(--muted); }
+    footer { color: var(--muted); font-size: .85rem; padding-bottom: 2rem; }
+  </style>
+</head>
+<body>
+  <header><div class="wrap"><a href="index.html">Documentation</a> · Package ownership</div></header>
+  <div class="wrap">
+    <main>
+<h1 id="package-ownership">Package ownership</h1>
+<p>The delivered concept is a <strong>domain</strong>. A quiz consumes a built domain; it does not own
+configuration, acquisition, transformation, curation, discovery, persistence or the
+workbenches that produce one.</p>
+<h2 id="top-level-ownership">Top-level ownership</h2>
+<pre><code class="language-text">quiz                         quiz engine, quiz modes and quiz-specific presentation
+domain                       runtime domain/schema contracts
+domain.runtime               runtime object graph and generated values
+domain.config                saved class, field, source and rule declarations
+domain.compile               compiled configuration and execution plans
+domain.datasource            source contracts, adapters and discovery
+domain.build                 headless generation and artifact production
+domain.transform             headless transformations and grouping
+domain.curation              corrections, merges and explicit decisions
+domain.enrichment            source-backed proposals, review and application
+domain.provenance            retained source identity and evidence
+domain.persistence           project, snapshot and registry ownership
+domain.workbench             shared workbench UI that is not owned by one operation
+wikidata / wikipedia / ...   low-level protocol clients and parsers only
+batch / process / work       shared execution infrastructure
+</code></pre>
+<p>Generic Swing process and dialog lifecycle helpers live under <code>process.swing</code>; domain
+workbenches and quiz presentation both depend on that neutral implementation.</p>
+<p>Discovery is a datasource capability. Shared discovery contracts and UI live below
+<code>domain.datasource.discovery</code>; provider implementations live below their provider, for
+example <code>domain.datasource.wikipedia.discovery</code>. A discovery result changes nothing until
+an explicit promotion writes domain configuration.</p>
+<h2 id="executable-conventions">Executable conventions</h2>
+<ul>
+<li>A desktop application entry point lives in a dedicated <code>.app</code> package and its class ends
+in <code>App</code>: <code>domain.datasource.app.DataSourceApp</code>,
+<code>domain.datasource.discovery.app.DiscoveryApp</code>,
+<code>domain.transform.app.TransformApp</code>, and
+<code>domain.workbench.modelbuilder.app.ModelBuilderApp</code>.</li>
+<li>Reusable Swing code lives in <code>.ui</code>, never in <code>.app</code>.</li>
+<li>A command-line entry point lives in <code>.cli</code> and its class ends in <code>Main</code>.</li>
+<li>A demo lives in <code>.demo</code>; a benchmark lives in <code>.benchmark</code>.</li>
+<li>An <code>.app</code> class is a composition root and window-lifecycle owner. Reusable actions,
+state and panels remain in the operation package or <code>.ui</code>.</li>
+<li>Packages are lower-case singular concept names. An application name is not an ownership
+root merely because it was the first consumer of the code.</li>
+<li>Tests mirror the production package they test.</li>
+</ul>
+<p>These rules govern product entry points. The older hand-written importers and inspection
+programs under roots such as <code>flag</code>, <code>nobel</code>, <code>misc</code> and <code>aux</code> are legacy conversion tooling,
+not examples to copy. They move under <code>domain.legacy</code> only when their ownership is examined;
+they are not mechanically renamed into misleading product applications.</p>
+<h2 id="lower-level-conventions">Lower-level conventions</h2>
+<ul>
+<li>Package by the fact or operation that owns the code, not by the first screen that used it.
+<code>domain.datasource.wikipedia.discovery</code> is a provider capability;
+<code>domain.workbench.modelbuilder.ui</code> is presentation of model configuration.</li>
+<li>Import domain-owned types and use their simple names in executable code. Do not spell a
+package-qualified <code>domain.*</code> type inside a method: local variables named <code>domain</code> and
+<code>datasource</code> then silently change how Java resolves it.</li>
+<li>A headless package exposes the smallest intentional public seam its UI needs. Do not keep
+UI in the provider package merely to reach package-private constructors or helpers.</li>
+<li>Persistent declarations live in <code>domain.config</code>; stored registries and artifacts live in
+<code>domain.persistence</code>; values present in the executable object graph live in
+<code>domain.runtime</code>. A class does not move between those owners according to which app opens it.</li>
+<li>Shared controls belong in <code>domain.workbench.ui</code>. An operation-specific control stays with
+its operation, for example <code>domain.enrichment.ui</code>.</li>
+<li>Low-level source clients (<code>wikidata</code>, <code>wikipedia</code>, and similar roots) expose protocols and
+parsed source data. They do not import domain workbench UI or quiz code.</li>
+<li>Package moves have no compatibility launchers or duplicate interfaces. All callers, tests,
+documentation, service declarations and IDE targets move in the same change.</li>
+</ul>
+<h2 id="dependency-direction">Dependency direction</h2>
+<pre><code class="language-text">quiz -&gt; domain.runtime
+
+domain workbench UI -&gt; domain operations
+domain.build -&gt; config + compile + datasource + runtime + persistence
+domain.enrichment -&gt; datasource + runtime + curation
+domain.datasource adapters -&gt; low-level source clients
+</code></pre>
+<p><code>domain</code> never imports <code>quiz</code>. Low-level clients know neither domain workbench UI nor quiz.
+Headless operations never import <code>.app</code> or <code>.ui</code>. Hand-written conversion inputs are inventoried
+by <code>domain.legacy.LegacyDomains</code>; QuizFactory consumes only saved configured domains.</p>
+<h2 id="migration">Migration</h2>
+<p>Moves are made as complete ownership slices, without compatibility wrappers. Completed slices:</p>
+<ol>
+<li>datasource contracts/providers, datasource discovery and enrichment;</li>
+<li>provenance and curation;</li>
+<li>transformations and their workbench;</li>
+<li>domain configuration, compilation, build and ModelBuilder;</li>
+<li>persistence/runtime consolidation and shared group/dialog ownership.</li>
+</ol>
+<p>The read-only ModelBuilder HTTP surface lives with ModelBuilder under
+<code>domain.workbench.modelbuilder.web</code>; <code>quiz.web</code> only hosts it alongside quiz delivery.</p>
+<p><code>wikidata.explore.query.logical</code> and <code>.result</code> remain temporarily because that package mixes
+build execution, configuration discovery and source exploration. They must be split by those
+owners rather than mechanically renamed to another catch-all package. <code>quiz.web</code> remains quiz
+delivery; quiz-only graph, OCR and round code also remain under <code>quiz</code>.</p>
+<p>Each slice updates package declarations, imports, tests, documentation, service files and
+IDE entry points together, then passes a clean reactor build. A checked-in package guard
+prevents new code entering a retired package while the remaining legacy allow-list shrinks.</p>
+
+    </main>
+    <footer>Generated from <code>docs/package-structure.md</code>; edit the Markdown, not this page.</footer>
+  </div>
+</body>
+</html>
