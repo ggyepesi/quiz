@@ -117,13 +117,17 @@ each owner, with links to unloaded entities set aside:
 
 Without the opt-in, nothing changes: primary routes fill the field and evidence recipes propose.
 
-**Proposed amendment: agreement means independent agreement.** Lists that trace back to the
-same underlying document count once. A DBpedia list extracted from a Wikipedia revision and that
-revision's infobox row are one list; a MANTO assertion and a Perseus passage citing the same
-text are one account read twice. Rules 1 and 3 count agreement only between evidence whose
-underlying documents differ, so retained provenance must record what each piece was derived
-from. See [Datasource evidence types and uses](datasource-evidence-types.md); to be settled
-before #589 is built.
+**Proposed amendment: evidence with a recorded shared origin counts once.** Rules 1 and 3
+count agreement between pieces of evidence unless retained provenance records that they share
+an origin. A DBpedia extract and the Wikipedia list it came from are one list; a MANTO assertion
+and a Perseus passage of the same ancient account do not corroborate each other. Keep those
+records separately inspectable, but count their shared origin only once, so retained provenance
+must record what each derived piece was taken from. Unrelated sources still corroborate each
+other: Ogdoad (rule 1) and Nephthys (rule 3) keep the agreed outcome, although neither the
+Wikidata statement nor the infobox row records its own source. Requiring proof of independence
+before agreement counts would be a stricter, separately chosen opt-in. Rule 2 is unchanged.
+See [Datasource evidence types and uses](datasource-evidence-types.md); to be settled before
+#589 is built.
 
 ## What it reuses
 

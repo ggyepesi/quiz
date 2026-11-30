@@ -33,24 +33,27 @@ would make the same source look more reliable merely because we acquired it twic
    an instance through an explicitly configured population rule or accepted proposal.
    Permission comes from the binding's slot and effect plus the field's decision policy,
    never from form, a provider name, or a high score. Discovery never grants permission.
-   **Reuse rights are a separate permission.** A source's licence or terms decide whether
-   its records may be retained, served through the web app, or redistributed in a snapshot,
-   independently of slot and effect. MANTO's data is CC BY-NC 4.0; Perseus TEI is CC BY-SA
-   4.0. The condition belongs to the source and is checked when publishing; nothing enforces
-   it yet.
+   **Reuse rights are separate from permission to change the domain.** Record the licence
+   or terms for the material actually read: the edition, release, or individual asset, not
+   just the provider. For example, the [MANTO data release](https://zenodo.org/records/22239985)
+   is CC BY-NC 4.0; the [Frazer TEI edition used in the pilot](https://github.com/PerseusDL/canonical-greekLit/blob/master/data/tlg0548/tlg001/tlg0548.tlg001.perseus-eng2.xml)
+   is CC BY-SA 4.0. The proposed checks would apply at the action the terms govern, whether
+   retaining material, serving it through the web app, or redistributing it in a snapshot.
+   The app does not enforce these terms today.
 
 ## Discovery and query scope
 
-Each row says what is available as a configured operation **today**; everything else is a
-possibility, not something a reader can configure yet.
+The **Available today** column distinguishes configurable operations from interactive tools
+and proposed capabilities. Supplying identities is shown separately from discovering them.
 
-| Scope | Input → result | Examples and boundaries | Today |
+| Scope | Input → result | Examples and boundaries | Available today |
 |---|---|---|---|
-| Population discovery | A membership condition → a collection of source identities | Wikidata can find all items matching a configured statement or graph boundary; the starting items aren't already known. A Wikipedia category can enumerate its direct member articles, but that is an editorial list, not a typed entity query. Resolving articles to QIDs and admitting them are separate steps. | Yes: Wikidata statement membership and explicit lists; Wikipedia direct category members. |
-| Known-owner inspection | Selected QIDs or corresponding article titles → facts or structures for each owner | Ask Wikidata for selected entities' statements, or inspect selected Wikipedia pages for infobox rows, sections, links, or tables. Wikipedia can show which **selected pages** have a structure; that isn't a search for every entity with that property. | Yes: Wikidata statements and relation routes; Wikipedia infobox and retained article structures; Pageviews. |
-| Document or edition scope | A known article, work, exact page list, or chapter range → authored blocks or cited excerpts | Perseus can read a configured edition and chapter and enumerate its numbered sections. That answers “what is in this chapter?”, not “find all stories about this figure.” An inspected chapter doesn't establish coverage of the rest of the corpus. | Yes: text sources (Perseus chapters, Wikisource and Wikipedia pages). |
-| Indexed search | Text, label, or identifier → bounded candidates | Wikidata text search and a library's text or catalog search help find useful starting points. A result is not proof of fit or completeness. MANTO's citation search nominated ties in the pilot; only their structured source references established which citations they carried. | Partly: the Met's configured search → detail. Wikidata entity search is used in Explore, not as a datasource operation. MANTO search: not yet (the pilot was run by hand). |
-| Related-record or graph discovery | Known entity, relation, or citation plus a boundary → connected source records or candidates | MANTO can find asserted roles through a passage or entity; Wikidata can follow a configured relation; Met and Commons can return related catalog or media records. The result may be an assertion, artwork, or candidate—not necessarily a domain entity. Show the direction, depth or record cap, and what was cut off. | Partly: Wikidata relation routes and graph constraints; Met tagged artifacts and Commons depictions in Discovery. MANTO: not yet. |
+| Supplied population (not discovery) | Explicit QIDs or a saved population selection → those source identities | The caller supplies the member identities. Fetching records for those identities does not discover additional members. | Configurable: explicit QIDs and referenced population selections. |
+| Population discovery | A membership condition or named category → matching source identities or member records | A Wikidata statement query finds items without first naming the candidates. A Wikipedia category enumerates its direct member articles: an editorial list, not a typed entity query. Resolving articles to QIDs and admitting them are separate steps. | Configurable: Wikidata statement membership and direct Wikipedia category members. |
+| Known-owner inspection | Selected QIDs or corresponding article titles → facts or structures for each owner | Ask Wikidata for selected entities' statements, or inspect selected Wikipedia pages for infobox rows, sections, links, or tables. Wikipedia can show which **selected pages** have a structure; that isn't a search for every entity with that property. | Configurable: Wikidata field reads; Wikipedia infobox values and article introductions; Pageviews; the configured Find data recipes over retained article structures (infobox row links, sentence links, table columns and rows, passages). Interactive: Wikidata statement and retained article inspection in Discovery. |
+| Document or edition scope | A known article, explicit page list, or edition and chapter → authored blocks or cited excerpts | Perseus can read a configured edition and chapter and enumerate its numbered sections. That answers “what is in this chapter?”, not “find all stories about this figure.” An inspected chapter doesn't establish coverage of the rest of the corpus. | Configurable: text sources (exact Perseus chapters, Wikisource and Wikipedia pages). |
+| Indexed search | Text, label, or identifier → bounded candidates | Wikidata text search and a library's text or catalog search help find useful starting points. A result is not proof of fit or completeness. MANTO's citation search nominated ties in the pilot; only their structured source references established which citations they carried. | Interactive: the Met's search → detail (a configured provider, run from Discovery); Wikidata entity search in Explore. MANTO search: not yet (the pilot was run by hand). |
+| Related-record or graph discovery | Known seeds or a citation, plus configured relations and limits as applicable → connected source records or candidates | MANTO can find asserted roles through a passage or entity; Wikidata can follow a configured relation from known seeds and reach additional candidates; Met and Commons can return related catalog or media records. The result may be an assertion, artwork, or candidate—not necessarily a domain entity. Show the direction, depth or record cap, and what was cut off. | Configurable: Wikidata relation routes and graph constraints. Interactive: Met tagged artifacts (the same configured provider, run from Discovery) and Commons depictions. MANTO: not yet. |
 
 These are **scopes of operations**, not exclusive classes of providers: the same provider
 can offer population discovery and known-owner inspection. In a plan, show scope in plain
