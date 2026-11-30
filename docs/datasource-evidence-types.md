@@ -1,6 +1,9 @@
 # Datasource evidence types and uses
 
-**Proposal.** A datasource is not itself an evidence type. Wikipedia can supply a literal
+**Status: adopted for text-source declarations; proposed elsewhere.** The Text sources
+Overview is the first use of the four questions below (see [#600](https://github.com/ggyepesi/quiz/issues/600)).
+
+A datasource is not itself an evidence type. Wikipedia can supply a literal
 infobox value, a cited passage, a table, or an editorial category. MANTO and Wikidata both
 supply structured assertions, but their assertions answer different questions. Classify the
 output of the **configured operation**, not the brand, endpoint, or file format.
@@ -79,6 +82,12 @@ reader can tell *not found here* from *not found anywhere*.
 | Pageviews or another measured indicator | A value for a specified subject, window, and method. It measures the signal, not the subject's objective importance. | Fill a declared metric field with its window and source; distinguish a valid zero, unavailable data, and provider failure. Don't use the number as admission or rank unless explicitly configured. |
 
 ## Policy and UI
+
+In ModelBuilder or Unified Workbench, select a declaration under **Text sources**, then open
+**Overview**. It describes the configured edition or pages using the four questions above and
+shows how the first configured location would be divided, with illustrative citation numbers
+for a Perseus chapter. It reads only applied configuration: selecting it does not fetch texts,
+apply edits, or start Find data. To edit the declaration, use **Definition** in ModelBuilder.
 
 - **Show the source's effect once.** Use the existing binding description for **Reads**,
   **Runs during**, **May change**, and **Applies to**. Extend it with what the operation's

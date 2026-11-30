@@ -21,6 +21,7 @@ import javax.swing.JComboBox;
 import javax.swing.JList;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
+import javax.swing.JTextPane;
 import java.awt.Component;
 import java.awt.Container;
 import java.util.List;
@@ -143,6 +144,84 @@ class TextSourceEditingTest {
 
         assertFalse(editor.applyEdits());
         assertEquals(List.of(GYLFAGINNING), text.pages());
+    }
+
+    @Test void everyTextSourceSiteShowsItsBoundedScopeAndAnExampleWithoutEditingTheDeclaration() {
+        var examples = Map.of(TextSource.Site.PERSEUS, "…:3.7.1, …:3.7.2; not fetched",
+                TextSource.Site.WIKISOURCE, "Award collection/Preface → one passage for each of its section headings",
+                TextSource.Site.WIKIPEDIA, "Award collection → one passage for each of its numbered chapters");
+        var locations = Map.of(TextSource.Site.PERSEUS, "urn:cts:greekLit:tlg0012.tlg001.perseus-eng3:3.7",
+                TextSource.Site.WIKISOURCE, "Award collection/Preface",
+                TextSource.Site.WIKIPEDIA, "Award collection");
+        for (var site : TextSource.Site.values()) {
+            TextSource text = new TextSource("Example edition");
+            text.workQid("Q817383");
+            text.site(site);
+            text.pages(List.of(locations.get(site)));
+            if (site == TextSource.Site.WIKISOURCE) text.division(TextPassages.Division.SECTIONS);
+            var editor = new TextSourceEditorPanel();
+            editor.edit(project(text), text);
+
+            EditableComponents.setEditable(editor, true);
+            selectOverview(editor);
+            var overview = (JTextPane) named(editor, "textSource.overview");
+            assertFalse(overview.isEditable());
+            String shown = overview.getText();
+            assertTrue(shown.contains("Form: Cited text passages from " + site.label()));
+            assertTrue(shown.contains("Scope: Document or edition, not a corpus-wide search"));
+            assertTrue(shown.contains("Work: Q817383"));
+            assertTrue(shown.contains(locations.get(site)));
+            assertTrue(shown.contains("Support: The wording at the cited location"));
+            assertTrue(shown.contains("Permission: If a recipe names this source, Find data review"));
+            assertTrue(shown.contains("created only when accepted"));
+            String example = shown.lines().filter(line -> line.startsWith("Example:")).findFirst().orElseThrow();
+            assertTrue(example.contains(locations.get(site)), example);
+            assertTrue(example.contains(examples.get(site)), example);
+            assertFalse(editor.differs());
+            assertEquals(List.of(locations.get(site)), text.pages());
+        }
+    }
+
+    @Test void theOverviewShowsAppliedLocationsWithoutDiscardingTheEditorDraft() {
+        var text = proseEdda();
+        var editor = new TextSourceEditorPanel();
+        editor.edit(project(text), text);
+        ((JTextArea) named(editor, "textSource.pages")).setText("Draft page");
+        ((JComboBox<?>) named(editor, "textSource.division")).setSelectedItem(TextPassages.Division.SECTIONS);
+
+        selectOverview(editor);
+        var overview = (JTextPane) named(editor, "textSource.overview");
+        assertTrue(overview.getText().contains("Example: " + GYLFAGINNING
+                + " → one passage for each of its numbered chapters"));
+        assertFalse(overview.getText().contains("Draft page"));
+        assertTrue(editor.differs());
+        assertEquals(List.of(GYLFAGINNING), text.pages());
+        assertTrue(editor.applyEdits());
+        assertTrue(overview.getText().contains("Example: Draft page → one passage for each of its section headings"));
+    }
+
+    @Test void theOverviewDoesNotInventAnExampleWithoutAValidLocator() {
+        var text = new TextSource("Unconfigured edition");
+        var project = project(text);
+        var editor = new TextSourceEditorPanel();
+        editor.edit(project, text);
+        selectOverview(editor);
+        var overview = (JTextPane) named(editor, "textSource.overview");
+        assertTrue(overview.getText().contains("Example: " + text.locatorProblem()));
+
+        text.site(TextSource.Site.PERSEUS);
+        text.pages(List.of("not a chapter URN"));
+        editor.edit(project, text);
+        selectOverview(editor);
+        assertTrue(overview.getText().contains("Example: " + text.locatorProblem()));
+        assertFalse(overview.getText().contains("illustrative citations"));
+    }
+
+    private static void selectOverview(TextSourceEditorPanel editor) {
+        var tree = editor.configurationTree();
+        var overview = tree.nodes().stream().filter(node -> node.caption().equals("Overview"))
+                .findFirst().orElseThrow();
+        tree.select(overview.id());
     }
 
     @Test void renamingTheSelectedTextKeepsItsPageDraftUntilItIsApplied() {

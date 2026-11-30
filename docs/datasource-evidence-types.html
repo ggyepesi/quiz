@@ -42,7 +42,9 @@
   <div class="wrap">
     <main>
 <h1 id="datasource-evidence-types-and-uses">Datasource evidence types and uses</h1>
-<p><strong>Proposal.</strong> A datasource is not itself an evidence type. Wikipedia can supply a literal
+<p><strong>Status: adopted for text-source declarations; proposed elsewhere.</strong> The Text sources
+Overview is the first use of the four questions below (see <a href="https://github.com/ggyepesi/quiz/issues/600">#600</a>).</p>
+<p>A datasource is not itself an evidence type. Wikipedia can supply a literal
 infobox value, a cited passage, a table, or an editorial category. MANTO and Wikidata both
 supply structured assertions, but their assertions answer different questions. Classify the
 output of the <strong>configured operation</strong>, not the brand, endpoint, or file format.</p>
@@ -202,6 +204,11 @@ reader can tell <em>not found here</em> from <em>not found anywhere</em>.</p>
 </tbody>
 </table></div>
 <h2 id="policy-and-ui">Policy and UI</h2>
+<p>In ModelBuilder or Unified Workbench, select a declaration under <strong>Text sources</strong>, then open
+<strong>Overview</strong>. It describes the configured edition or pages using the four questions above and
+shows how the first configured location would be divided, with illustrative citation numbers
+for a Perseus chapter. It reads only applied configuration: selecting it does not fetch texts,
+apply edits, or start Find data. To edit the declaration, use <strong>Definition</strong> in ModelBuilder.</p>
 <ul>
 <li><strong>Show the source's effect once.</strong> Use the existing binding description for <strong>Reads</strong>,
 <strong>Runs during</strong>, <strong>May change</strong>, and <strong>Applies to</strong>. Extend it with what the operation's

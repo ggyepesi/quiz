@@ -4,6 +4,7 @@ import domain.config.ConfigurationReferenceProjection;
 import domain.config.GeneratedProjectModel;
 import domain.config.TextSource;
 import domain.datasource.evidence.TextPassages;
+import domain.datasource.text.TextDatasourceProvider;
 import domain.workbench.ui.ConfigurationTreePanel;
 import objectview.utils.swing.GridBagUtils;
 
@@ -14,6 +15,7 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
+import javax.swing.JTextPane;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.GridBagConstraints;
@@ -47,6 +49,8 @@ final class TextSourceEditorPanel extends JPanel {
     private final ConfigurationTreePanel configuration =
             new ConfigurationTreePanel("text-source-configuration", "Text source settings");
     private final JPanel definition = new JPanel(new BorderLayout(4, 4));
+    private final JTextPane overview = new JTextPane();
+    private final JScrollPane overviewDetail = ConfigurationTreePanel.scrollDetail(overview);
     private TextSource shown;
 
     TextSourceEditorPanel() {
@@ -56,6 +60,9 @@ final class TextSourceEditorPanel extends JPanel {
         siteBox.setName("textSource.site");
         divisionBox.setName("textSource.division");
         pagesArea.setName("textSource.pages");
+        overview.setName("textSource.overview");
+        EditableComponents.keepReadOnly(overview);
+        overview.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
         workField.setToolTipText("The Wikidata item of the work this is the text of, e.g. Q205882");
         siteBox.addActionListener(e -> updateLocatorControls());
         siteBox.setRenderer(new javax.swing.DefaultListCellRenderer() {
@@ -121,9 +128,17 @@ final class TextSourceEditorPanel extends JPanel {
     void refreshDeclaration(GeneratedProjectModel project) {
         title.setText(shown == null ? "Select a text source."
                 : "<html><b>" + escape(shown.name()) + "</b></html>");
+        refreshOverview();
         configuration.setVisible(shown != null);
         configuration.show(shown == null ? null
-                : ConfigurationReferenceProjection.forTextSource(project, shown), node -> definition);
+                : ConfigurationReferenceProjection.forTextSource(project, shown),
+                node -> ConfigurationReferenceProjection.TEXT_SOURCE_OVERVIEW.equals(node.detailKey())
+                        ? overviewDetail : definition);
+    }
+
+    private void refreshOverview() {
+        overview.setText(shown == null ? "" : String.join("\n\n", TextDatasourceProvider.documentOverview(shown)));
+        overview.setCaretPosition(0);
     }
 
     ConfigurationTreePanel configurationTree() { return configuration; }
@@ -143,6 +158,7 @@ final class TextSourceEditorPanel extends JPanel {
         shown.site(site());
         shown.division(division());
         shown.pages(pages());
+        refreshOverview();
         return true;
     }
 

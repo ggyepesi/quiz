@@ -1,5 +1,6 @@
 package domain.datasource.text;
 
+import domain.config.TextSource;
 import domain.datasource.api.BindingScope;
 import domain.datasource.api.DatasourceOperation;
 import domain.datasource.api.DatasourceProvider;
@@ -10,9 +11,11 @@ import domain.datasource.api.SourceBinding;
 import domain.datasource.api.SourceEffect;
 import domain.datasource.api.SourceValueKind;
 import domain.datasource.api.SourceValueSchema;
+import domain.datasource.perseus.PerseusChapterUrn;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /** A review operation over the model's declared editions, not over an article correspondence. */
@@ -26,10 +29,46 @@ public final class TextDatasourceProvider implements DatasourceProvider {
     public static final String PASSAGE_PART_FIELD = "passagePartField";
     public static final String PASSAGE_REFERENCES_FIELD = "passageReferencesField";
 
+    private static final SourceEffect PASSAGE_REVIEW = SourceEffect.of("Authored passages",
+            List.of(SourceEffect.Stage.FIND_DATA), SourceEffect.change(SourceEffect.Kind.CREATE_ON_ACCEPT));
+
     @Override public String id() { return ID; }
     @Override public String displayName() { return "Configured text sources"; }
     @Override public List<? extends DatasourceOperation> operations() {
         return List.of(new TextPassageInstances());
+    }
+
+    /** Read-only description of a declared document input; neither resolves nor fetches it. */
+    public static List<String> documentOverview(TextSource source) {
+        String divisions = source.site().hasConfigurableDivision() ? source.division().label()
+                : "Numbered sections from the edition";
+        String locatorKind = source.site() == TextSource.Site.PERSEUS ? "edition chapters" : "pages";
+        String locations = source.pages().isEmpty() ? "No " + locatorKind + " configured."
+                : "Configured " + locatorKind + ": " + String.join(", ", source.pages()) + ".";
+        String work = source.workQid().isBlank() ? "No work configured." : "Work: " + source.workQid() + ".";
+        return List.of(
+                "Form: Cited text passages from " + source.site().label() + ". " + divisions + ".",
+                "Scope: Document or edition, not a corpus-wide search. " + work + " " + locations,
+                "Support: The wording at the cited location. A mention can suggest a link to a loaded"
+                        + " instance for review; it does not establish a domain relation or membership.",
+                "Permission: If a recipe names this source, " + PASSAGE_REVIEW.runsDuringText()
+                        + " " + PASSAGE_REVIEW.changesText() + ". Looking at this overview sends no requests.",
+                "Reuse rights: Check the exact edition or page. This overview does not verify its terms.",
+                "Example: " + passageExample(source));
+    }
+
+    private static String passageExample(TextSource source) {
+        String problem = source.locatorProblem();
+        if (!problem.isEmpty()) return problem;
+        String location = source.pages().getFirst();
+        if (source.site().hasConfigurableDivision()) {
+            return location + " → one passage for each of its "
+                    + source.division().label().toLowerCase(Locale.ROOT) + ".";
+        }
+        var chapter = PerseusChapterUrn.parse(location);
+        String citation = "…:" + chapter.book() + "." + chapter.chapter();
+        return location + " → one passage per numbered section (illustrative citations: "
+                + citation + ".1, " + citation + ".2; not fetched).";
     }
 
     /**
@@ -42,8 +81,7 @@ public final class TextDatasourceProvider implements DatasourceProvider {
      */
     private record TextPassageInstances() implements DatasourceOperation {
         @Override public SourceEffect effect(SourceBinding binding) {
-            return SourceEffect.of("Authored passages", List.of(SourceEffect.Stage.FIND_DATA),
-                    SourceEffect.change(SourceEffect.Kind.CREATE_ON_ACCEPT));
+            return PASSAGE_REVIEW;
         }
         @Override public String id() { return TEXT_PASSAGE_INSTANCES; }
         @Override public String displayName() { return "Text passages as instances"; }

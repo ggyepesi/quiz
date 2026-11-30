@@ -8,6 +8,7 @@ import java.util.Optional;
 /** Projects the reference inventory into the same Uses and Used by branches for each editor. */
 public final class ConfigurationReferenceProjection {
     static final String DETAIL = "reference";
+    public static final String TEXT_SOURCE_OVERVIEW = "text-source-overview";
 
     private ConfigurationReferenceProjection() { }
 
@@ -17,6 +18,8 @@ public final class ConfigurationReferenceProjection {
         List<ConfigurationNode> children = new ArrayList<>();
         children.add(new ConfigurationNode(id(site, "definition"),
                 ConfigurationNode.Kind.STORED_CONFIGURATION, "Definition", "definition", List.of()));
+        children.add(new ConfigurationNode(id(site, TEXT_SOURCE_OVERVIEW),
+                ConfigurationNode.Kind.INVENTORY_SUMMARY, "Overview", TEXT_SOURCE_OVERVIEW, List.of()));
         if (project != null) {
             var inventory = ConfigurationReferenceInventory.of(project);
             usedBy(site, inventory.referencesToTextSource(text)).ifPresent(children::add);
