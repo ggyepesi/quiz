@@ -268,19 +268,21 @@ class TextSourceEditingTest {
             button(panel.get(), "Load chapters").doClick();
         });
         var browser = panel.get();
-        awaitEdt(() -> find(browser, JList.class).getModel().getSize() == 2);
+        awaitEdt(() -> named(browser, "perseus.chapters") != null);
         SwingUtilities.invokeAndWait(() -> {
-            var chapters = find(browser, JList.class);
-            assertEquals(configured, chapters.getModel().getElementAt(0));
-            assertEquals(candidate, chapters.getModel().getElementAt(1));
-            chapters.setSelectedIndex(1);
+            var chapters = (SearchableView) named(browser, "perseus.chapters");
+            var cards = chapters.cardList().getVirtualList().items();
+            assertEquals(configured, ((DynamicViewable) cards.get(0)).getIdentifier());
+            assertEquals("Configured", ((DynamicViewable) cards.get(0)).get("Status"));
+            assertEquals(candidate, ((DynamicViewable) cards.get(1)).getIdentifier());
+            chapters.renderContext().select(cards.get(1));
             assertFalse(button(browser, "Add chapter citation").isEnabled());
             assertEquals(List.of(configured), text.pages());
             button(browser, "Preview chapter").doClick();
         });
         awaitEdt(() -> button(browser, "Add chapter citation").isEnabled());
         SwingUtilities.invokeAndWait(() -> {
-            var view = find(browser, SearchableView.class);
+            var view = (SearchableView) named(browser, "perseus.sections");
             var section = (DynamicViewable) view.cardList().getVirtualList().items().getFirst();
             assertEquals("Preview this.", section.get("Text"));
             var citation = (LinkedTextSequence) section.get("Citation");

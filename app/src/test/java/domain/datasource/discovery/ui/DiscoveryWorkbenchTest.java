@@ -266,7 +266,7 @@ class DiscoveryWorkbenchTest {
                 JTree tree = workbench.navigator().tree();
                 assertEquals("workbench.action-result.tree", tree.getName());
                 assertEquals(List.of("Wikipedia", "Commons", "Wikipedia pageviews",
-                                "Wikidata", "Metropolitan Museum of Art Collection"),
+                                "Wikidata", "MANTO", "Metropolitan Museum of Art Collection"),
                         children(tree, root(tree)));
                 DefaultMutableTreeNode wikipedia = child(root(tree), "Wikipedia");
                 assertEquals(List.of("Analyze retained articles",
@@ -278,6 +278,55 @@ class DiscoveryWorkbenchTest {
                 workbench.close();
             }
         });
+    }
+
+    @Test void theCitationLedMantoActionNeedsNoInstancesAndRunsOnlyOnRequest() throws Exception {
+        var requests = new java.util.concurrent.atomic.AtomicInteger();
+        var read = new CountDownLatch(5);
+        var client = new domain.datasource.configured.ConfiguredRestClient(uri -> {
+            requests.incrementAndGet();
+            read.countDown();
+            return uri.getPath().endsWith("/model/type/6582")
+                    ? """
+                      {"data":{"types":{"6582":{"object_descriptions":{"32855":{},"17807":{}}}}}}
+                      """
+                    : """
+                      {"data":{"objects":[],"total_filtered":0}}
+                      """;
+        });
+        try (var host = new SwingQuerySession(new work.QueryContext()
+                .with(domain.datasource.configured.ConfiguredRestClient.class, client))) {
+            var workbench = new AtomicReference<DiscoveryWorkbench>();
+            SwingUtilities.invokeAndWait(() -> {
+                var controller = new TransformController(domain(), new DomainSaver());
+                workbench.set(new DiscoveryWorkbench(controller,
+                        new domain.workbench.ui.WorkbenchActionResultNavigator(), host));
+                workbench.get().showSource(DiscoveryWorkbench.Source.MANTO);
+                assertEquals(0, requests.get(), "navigating to the action must not fetch");
+                var panel = field(workbench.get(), "manto", MantoDiscoveryPanel.class);
+                assertSame(host.logs(), field(panel, "queries", SwingQuerySession.class).logs());
+                var button = field(panel, "fetch", JButton.class);
+                assertEquals(0, workbench.get().selection().size());
+                assertTrue(button.isEnabled());
+                button.doClick(0);
+            });
+            try {
+                assertTrue(read.await(5, TimeUnit.SECONDS));
+                var published = new java.util.concurrent.atomic.AtomicBoolean();
+                for (int tries = 0; tries < 100 && !published.get(); tries++) {
+                    SwingUtilities.invokeAndWait(() -> {
+                        var tree = workbench.get().navigator().tree();
+                        var action = child(child(root(tree), "MANTO"), "Read Argonauts assertions");
+                        published.set(children(tree, action).equals(List.of("Assertions — 0")));
+                    });
+                    if (!published.get()) Thread.sleep(20);
+                }
+                assertTrue(published.get(), "the shared navigator should display MANTO's result");
+                assertEquals(5, requests.get());
+            } finally {
+                SwingUtilities.invokeAndWait(workbench.get()::close);
+            }
+        }
     }
 
     @Test void aCompletedActionPublishesItsExistingResultTabsBelowThatAction()
@@ -525,6 +574,7 @@ class DiscoveryWorkbenchTest {
 
     private static javax.swing.JTextArea textArea(java.awt.Container root) {
         for (java.awt.Component component : root.getComponents()) {
+            if (!component.isVisible()) continue;
             if (component instanceof javax.swing.JTextArea text) return text;
             if (component instanceof java.awt.Container child) {
                 try {

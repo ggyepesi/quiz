@@ -13,15 +13,11 @@ import process.swing.SwingCancellationConfirmation;
 import work.Query;
 import work.QueryContext;
 
-import javax.swing.DefaultListCellRenderer;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
-import javax.swing.JList;
 import javax.swing.JPanel;
-import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
 import javax.swing.JTextArea;
-import javax.swing.ListSelectionModel;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dimension;
@@ -35,12 +31,24 @@ import java.util.function.ToIntFunction;
 
 /** Browse one of a text source's configured editions, then return only an explicitly added citation. */
 final class PerseusChapterBrowser extends JPanel {
+    private static final String CHAPTER = "Perseus chapter";
+    private static final String SECTION = "Perseus section";
+
+    static {
+        objectview.field.RecordTypes.declare(CHAPTER, objectview.field.RecordTypes.display("Chapter"),
+                objectview.field.RecordTypes.text("Citation"), objectview.field.RecordTypes.text("Status"));
+        objectview.field.RecordTypes.declare(SECTION, objectview.field.RecordTypes.text("Text"),
+                objectview.field.RecordTypes.value("Citation"));
+    }
+
     private final TextSource source;
     private final SwingQueryRunner runner;
     private final Map<String, PerseusTextClient.Edition> editions = new LinkedHashMap<>();
     private final Map<String, String> configuredEditions = new LinkedHashMap<>();
     private final JComboBox<String> editionBox = new JComboBox<>();
-    private final JList<String> chapters = new JList<>();
+    private final JPanel chapterPanel = new JPanel(new BorderLayout());
+    private SearchableView chapterView;
+    private String selectedChapter;
     private final JButton load = new JButton("Load chapters");
     private final JButton preview = new JButton("Preview chapter");
     private final JButton add = new JButton("Add chapter citation");
@@ -74,6 +82,7 @@ final class PerseusChapterBrowser extends JPanel {
         } finally {
             browser.closed = true;
             browser.clearPreview();
+            browser.showChapters(List.of());
             dialog.dispose();
         }
         return result.get();
@@ -89,25 +98,6 @@ final class PerseusChapterBrowser extends JPanel {
         }
         configuredEditions.keySet().forEach(editionBox::addItem);
         editionBox.addActionListener(event -> showEdition());
-        chapters.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        chapters.setCellRenderer(new DefaultListCellRenderer() {
-            @Override public Component getListCellRendererComponent(JList<?> list, Object value,
-                    int index, boolean selected, boolean focus) {
-                super.getListCellRendererComponent(list, value, index, selected, focus);
-                if (value instanceof String citation) {
-                    String number = citation.substring(citation.lastIndexOf(':') + 1);
-                    setText(number + (source.pages().contains(citation) ? " — configured" : ""));
-                }
-                return this;
-            }
-        });
-        chapters.addListSelectionListener(event -> {
-            if (event.getValueIsAdjusting()) return;
-            clearPreview();
-            String citation = chapters.getSelectedValue();
-            if (citation != null) status.setText("Selected: " + citation);
-            updateButtons();
-        });
         status.setEditable(false);
         status.setLineWrap(true);
         status.setWrapStyleWord(true);
@@ -116,10 +106,9 @@ final class PerseusChapterBrowser extends JPanel {
         inputs.add(editionBox);
         inputs.add(load);
         add(inputs, BorderLayout.NORTH);
-        var chapterList = new JScrollPane(chapters);
-        chapterList.setPreferredSize(new Dimension(180, 320));
-        var split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, chapterList, previewPanel);
-        split.setDividerLocation(180);
+        chapterPanel.setPreferredSize(new Dimension(260, 320));
+        var split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, chapterPanel, previewPanel);
+        split.setDividerLocation(260);
         add(split, BorderLayout.CENTER);
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.TRAILING));
         actions.add(preview);
@@ -144,7 +133,7 @@ final class PerseusChapterBrowser extends JPanel {
         clearPreview();
         String edition = (String) editionBox.getSelectedItem();
         var loaded = editions.get(edition);
-        chapters.setListData(loaded == null ? new String[0] : loaded.chapterCitations().toArray(String[]::new));
+        showChapters(loaded == null ? List.of() : loaded.chapterCitations());
         status.setText(edition == null ? "Configure a valid Perseus chapter citation in Definition first."
                 : loaded == null ? "Load the numbered chapters of " + edition + "."
                 : loaded.chapterCitations().size() + " chapters. Select one, then click Preview chapter.");
@@ -163,8 +152,37 @@ final class PerseusChapterBrowser extends JPanel {
                 });
     }
 
+    /** The edition's chapters as searchable cards; selecting one only says what Preview would read. */
+    private void showChapters(List<String> citations) {
+        selectedChapter = null;
+        if (chapterView != null) chapterView.dispose();
+        chapterView = null;
+        chapterPanel.removeAll();
+        if (!citations.isEmpty()) {
+            List<DynamicViewable> cards = citations.stream().map(citation -> {
+                var card = new DynamicViewable(citation, citation.substring(citation.lastIndexOf(':') + 1));
+                card.type(CHAPTER);
+                card.put("Chapter", card.getDisplayName());
+                card.put("Citation", citation);
+                card.put("Status", source.pages().contains(citation) ? "Configured" : "");
+                return card;
+            }).toList();
+            chapterView = SearchableView.builder(cards).sample(cards.getFirst()).columns(1)
+                    .selectionListener(value -> {
+                        clearPreview();
+                        selectedChapter = value instanceof DynamicViewable card ? card.getIdentifier() : null;
+                        if (selectedChapter != null) status.setText("Selected: " + selectedChapter);
+                        updateButtons();
+                    }).build();
+            chapterView.setName("perseus.chapters");
+            chapterPanel.add(chapterView, BorderLayout.CENTER);
+        }
+        chapterPanel.revalidate();
+        chapterPanel.repaint();
+    }
+
     private void previewChapter() {
-        String citation = chapters.getSelectedValue();
+        String citation = selectedChapter;
         var loaded = editions.get(editionBox.getSelectedItem());
         if (citation == null || loaded == null || busy || runner.isRunning()) return;
         clearPreview();
@@ -180,13 +198,14 @@ final class PerseusChapterBrowser extends JPanel {
     private void showPreview(List<EvidenceFragment> passages) {
         List<DynamicViewable> cards = passages.stream().map(passage -> {
             var card = new DynamicViewable(passage.section(), passage.section());
-            card.type("Perseus section");
+            card.type(SECTION);
             card.put("Text", passage.excerpt());
             card.put("Citation", LinkedTextSequence.of(
                     LinkedTextSequence.link(passage.section(), passage.document().url())));
             return card;
         }).toList();
         previewView = SearchableView.builder(cards).sample(cards.getFirst()).columns(1).build();
+        previewView.setName("perseus.sections");
         previewPanel.add(previewView, BorderLayout.CENTER);
         previewPanel.revalidate();
         previewPanel.repaint();
@@ -203,16 +222,16 @@ final class PerseusChapterBrowser extends JPanel {
     }
 
     private boolean canAdd() {
-        return !busy && previewed != null && previewed.equals(chapters.getSelectedValue())
+        return !busy && previewed != null && previewed.equals(selectedChapter)
                 && !source.pages().contains(previewed);
     }
 
     private void updateButtons() {
         Object edition = editionBox.getSelectedItem();
         editionBox.setEnabled(!busy && editionBox.getItemCount() > 1);
-        chapters.setEnabled(!busy);
+        if (chapterView != null) chapterView.setEnabled(!busy);
         load.setEnabled(!busy && edition != null && !editions.containsKey(edition));
-        preview.setEnabled(!busy && chapters.getSelectedValue() != null);
+        preview.setEnabled(!busy && selectedChapter != null);
         add.setEnabled(canAdd());
         cancel.setEnabled(busy);
     }

@@ -46,6 +46,18 @@
 Apollodorus, <em>Library</em> 1.9.23–25, not every record about Jason. This report is a review
 artifact, not an import or a new datasource operation. No Build, model edits, curation,
 or changes to <code>Episode</code> were made.</p>
+<h2 id="run-the-read-only-pilot">Run the read-only pilot</h2>
+<p>In Unified Workbench or DiscoveryApp, open <strong>Discovery → MANTO → Read Argonauts assertions</strong>,
+then press <strong>Read Argonauts assertions</strong>. No instance sample is needed: the input is the fixed
+citation scope <em>Library</em> 1.9.23–25. Open <strong>Assertions</strong> under the action to see MANTO records,
+their native role names, and exact Perseus links. A candidate link opens an original loaded
+instance, of whatever class, only if MANTO publishes exactly one QID and that QID identifies
+exactly one loaded instance; the candidate names its class. Missing and ambiguous mappings remain visible; nothing is accepted or saved.</p>
+<p>The pilot checks three citation searches (at most 80 ties each) against up to 35 passage records
+for <em>Library</em> 1.9. It reads up to 100 distinct referenced entities in batches of 25. The result
+reports caps or missing responses rather than claiming complete coverage of the voyage. Check
+<strong>Query logs</strong> for actual requests. The pilot neither fetches Perseus text nor serves MANTO data
+through the web app.</p>
 <h2 id="what-the-sources-supplied">What the sources supplied</h2>
 <ul>
 <li><a href="https://github.com/PerseusDL/canonical-greekLit/blob/master/data/tlg0548/tlg001/tlg0548.tlg001.perseus-eng2.xml">Perseus's Frazer edition</a>
@@ -151,9 +163,9 @@ overlapping ranges separately. Never use <code>search</code> labels alone to ass
 field (<code>32773</code>) and identifying information. Compare only published QIDs to the
 <code>Character</code> roots in <code>mythology.snapshot.json</code>. Review claims and links separately.</li>
 </ol>
-<p><strong>Next:</strong> a read-only, citeable assertion-discovery view would be more useful than more
-uncategorized passages. See <a href="datasource-evidence-types.html">Datasource evidence types and uses</a>
-for what this view should share with the workbench and what should remain source-specific.</p>
+<p>See <a href="datasource-evidence-types.html">Datasource evidence types and uses</a> for why this read-only
+assertion view is distinct from the Perseus passage reader and does not imply admission or
+field automation.</p>
 
     </main>
     <footer>Generated from <code>docs/manto-argonauts-pilot.md</code>; edit the Markdown, not this page.</footer>

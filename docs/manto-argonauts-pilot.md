@@ -5,6 +5,21 @@ Apollodorus, *Library* 1.9.23–25, not every record about Jason. This report is
 artifact, not an import or a new datasource operation. No Build, model edits, curation,
 or changes to `Episode` were made.
 
+## Run the read-only pilot
+
+In Unified Workbench or DiscoveryApp, open **Discovery → MANTO → Read Argonauts assertions**,
+then press **Read Argonauts assertions**. No instance sample is needed: the input is the fixed
+citation scope *Library* 1.9.23–25. Open **Assertions** under the action to see MANTO records,
+their native role names, and exact Perseus links. A candidate link opens an original loaded
+instance, of whatever class, only if MANTO publishes exactly one QID and that QID identifies
+exactly one loaded instance; the candidate names its class. Missing and ambiguous mappings remain visible; nothing is accepted or saved.
+
+The pilot checks three citation searches (at most 80 ties each) against up to 35 passage records
+for *Library* 1.9. It reads up to 100 distinct referenced entities in batches of 25. The result
+reports caps or missing responses rather than claiming complete coverage of the voyage. Check
+**Query logs** for actual requests. The pilot neither fetches Perseus text nor serves MANTO data
+through the web app.
+
 ## What the sources supplied
 
 - [Perseus's Frazer edition](https://github.com/PerseusDL/canonical-greekLit/blob/master/data/tlg0548/tlg001/tlg0548.tlg001.perseus-eng2.xml)
@@ -79,6 +94,6 @@ visible when deciding whether and how this can be served.
    field (`32773`) and identifying information. Compare only published QIDs to the
    `Character` roots in `mythology.snapshot.json`. Review claims and links separately.
 
-**Next:** a read-only, citeable assertion-discovery view would be more useful than more
-uncategorized passages. See [Datasource evidence types and uses](datasource-evidence-types.md)
-for what this view should share with the workbench and what should remain source-specific.
+See [Datasource evidence types and uses](datasource-evidence-types.md) for why this read-only
+assertion view is distinct from the Perseus passage reader and does not imply admission or
+field automation.
