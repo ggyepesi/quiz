@@ -719,7 +719,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
                                 .filter(step -> step.kind() == BuildOperation.Kind.APPLY_GRAPH_DECISIONS)
                                 .map(step -> step.target(project.projectModel()))
                                 .filter(Objects::nonNull).findFirst().orElse(null);
-                    }, () -> sessionGuard.acceptWritesFrom(guard));
+                    }, () -> sessionGuard.acceptWritesFrom(guard), configuration::openSavedFieldConfiguration);
             buildPlanOpen = true;
             SwingProcessWorkflow.embed(buildRunner, action, new SwingProcessWorkflow.Embedded(
                     buildDetail, () -> {

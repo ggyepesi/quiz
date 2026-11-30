@@ -20,6 +20,7 @@ import domain.config.StatementClassSource;
 import domain.config.TextSource;
 import domain.workbench.execution.ui.SwingQueryRunner;
 import process.swing.Dialogs;
+import process.swing.DetachablePanel;
 import wikidata.explore.query.logical.SampleEffectiveClassQuery;
 import wikidata.explore.query.logical.SampleDerivedClassQuery;
 import wikidata.explore.query.logical.SampleStatementClassQuery;
@@ -52,6 +53,14 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
             new ClassSourcePanel();
     private final FieldSourcePanel fieldSourcePanel =
             new FieldSourcePanel();
+    private Runnable restoreFieldInspection;
+    private final DetachablePanel fieldDock = DetachablePanel.externallyOpened(fieldSourcePanel, detached -> {
+        if (!detached && restoreFieldInspection != null) {
+            var restore = restoreFieldInspection;
+            restoreFieldInspection = null;
+            restore.run();
+        }
+    });
     private final StatementSourcePanel statementSourcePanel =
             new StatementSourcePanel();
     private final OwnedClassPanel ownedClassPanel;
@@ -338,6 +347,25 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
         return selected;
     }
 
+    /** Lend the actual field editor to a review, leaving the project and its selection alone. */
+    public Runnable openSavedFieldConfiguration(Component review, GeneratedProjectModel saved,
+            GeneratedFieldModel field, String title, String explanation) {
+        if (!fieldDock.revealWindow()) {
+            if (hasUnappliedEdits()) {
+                throw new IllegalStateException("The configuration editor has unapplied changes. "
+                        + "Close the review and apply or discard them before opening saved field settings.");
+            }
+            restoreFieldInspection = fieldSourcePanel.inspectSavedField(saved, field, this::applySelectionEditability);
+            fieldDock.toWindow(SwingUtilities.getWindowAncestor(review), title, editor -> {
+                var tabs = new JTabbedPane();
+                tabs.addTab("Configuration", editor);
+                tabs.addTab("Explanation", new JScrollPane(Dialogs.wrapped(explanation)));
+                return tabs;
+            });
+        }
+        return fieldDock::backToPanel;
+    }
+
     public NodeSamplePanel samplePanel() {
         return samplePanel;
     }
@@ -593,7 +621,7 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
         for (Component editor : cardPanel.getComponents()) {
             if (editor == domainOverview) continue;
             if (localConfiguration() && editor == selectionEditor) continue;
-            if (editor == fieldSourcePanel) fieldSourcePanel.setEditingEnabled(editable);
+            if (editor == fieldDock) fieldSourcePanel.setEditingEnabled(editable);
             else EditableComponents.setEditable(editor, editable);
         }
         boolean editingProject = editingEnabled && selected instanceof GeneratedProjectModel;
@@ -1246,7 +1274,7 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
                 "owned");
         cardPanel.add(aggregateClassPanel, "aggregate");
         cardPanel.add(
-                fieldSourcePanel,
+                fieldDock,
                 "field");
         cardPanel.add(graphConstraintsPanel, "graph-constraints");
         cardPanel.add(textSourceEditor, "text-source");
@@ -1620,6 +1648,7 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
 
     /** Releases helper tools that hold more than memory. */
     @Override public void close() {
+        fieldDock.backToPanel();
         entityRelationPanel.close();
     }
 }

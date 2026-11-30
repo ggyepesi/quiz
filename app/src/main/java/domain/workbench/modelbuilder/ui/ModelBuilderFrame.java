@@ -869,7 +869,7 @@ public class ModelBuilderFrame extends JFrame {
                                     .fileForSnapshot(builtSnapshot).getPath())) {
                         sessionGuard.acceptWritesFrom(buildGuard);
                     }
-                }, () -> sessionGuard.acceptWritesFrom(buildGuard));
+                }, () -> sessionGuard.acceptWritesFrom(buildGuard), sourceWorkbench::openSavedFieldConfiguration);
         logWindow.registerPipeline("Build project — " + saved.name(), action.pipeline(),
                 saved.name(), storage.snapshotFile(saved.name()).getParentFile().toPath());
         process.swing.workflow.SwingProcessWorkflow.start(this, processRunner, action);

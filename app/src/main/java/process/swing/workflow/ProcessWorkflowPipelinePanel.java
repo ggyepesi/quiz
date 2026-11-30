@@ -120,12 +120,21 @@ public final class ProcessWorkflowPipelinePanel extends JPanel {
     /** The phase whose explanation is visible; package-private for the UI contract test. */
     String selectedPhaseId() { return selectedId; }
 
-    private static String html(ProcessWorkflowPipeline.PhaseState state) {
+    private String html(ProcessWorkflowPipeline.PhaseState state) {
         String elapsed = isTimed(state) ? " · " + formatElapsed(state.elapsedMillis()) : "";
-        String summary = state.summary().isBlank() ? "" : "<br><small>"
+        String summary = state.summary().isBlank() || !waiting(state).isBlank() ? "" : "<br><small>"
                 + escape(shorten(state.summary(), 55)) + "</small>";
         return "<html><center><b>" + escape(state.phase().title()) + "</b><br>"
-                + state.status() + elapsed + summary + "</center></html>";
+                + escape(statusText(state)) + elapsed + summary + "</center></html>";
+    }
+
+    private String statusText(ProcessWorkflowPipeline.PhaseState state) {
+        String wait = waiting(state);
+        return wait.isBlank() ? state.status().toString() : wait;
+    }
+
+    private String waiting(ProcessWorkflowPipeline.PhaseState state) {
+        return state.status() == ProcessWorkflowPipeline.Status.RUNNING ? pipeline.decisionWait() : "";
     }
 
     private void showExplanation(ProcessWorkflowPipeline.PhaseState state) {
@@ -141,9 +150,9 @@ public final class ProcessWorkflowPipelinePanel extends JPanel {
                 BorderFactory.createLineBorder(color(state.status()).darker()),
                 BorderFactory.createEmptyBorder(6, 8, 6, 8)));
         run.setBackground(color(state.status()));
-        run.add(new JLabel("Status: " + state.status()
+        run.add(new JLabel("Status: " + statusText(state)
                 + (isTimed(state) ? " · " + formatElapsed(state.elapsedMillis()) : "")));
-        if (!state.summary().isBlank()) run.add(wrapped("Run: " + state.summary()));
+        if (waiting(state).isBlank() && !state.summary().isBlank()) run.add(wrapped("Run: " + state.summary()));
         details.add(run);
         details.add(Box.createVerticalStrut(8));
 

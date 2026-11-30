@@ -24,6 +24,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
@@ -70,9 +71,21 @@ public final class DetachablePanel extends JPanel {
         this(content, title, opener, null, null, ignored -> { });
     }
 
+    /** A separate action (for example a review) is the only way to detach this editor. */
+    public static DetachablePanel externallyOpened(JComponent content, Consumer<Boolean> dockingListener) {
+        return new DetachablePanel(content, null, SwingWindowActivation::showAndFocus,
+                null, null, dockingListener, false);
+    }
+
     private DetachablePanel(JComponent content, Supplier<String> title, Consumer<JDialog> opener,
                             JComponent dockControls, JComponent windowControls,
                             Consumer<Boolean> dockingListener) {
+        this(content, title, opener, dockControls, windowControls, dockingListener, true);
+    }
+
+    private DetachablePanel(JComponent content, Supplier<String> title, Consumer<JDialog> opener,
+                            JComponent dockControls, JComponent windowControls,
+                            Consumer<Boolean> dockingListener, boolean showDockButton) {
         super(new BorderLayout());
         this.content = Objects.requireNonNull(content, "content");
         this.title = title == null ? () -> "" : title;
@@ -88,7 +101,7 @@ public final class DetachablePanel extends JPanel {
         JPanel bar = new JPanel(new FlowLayout(FlowLayout.RIGHT, 2, 0));
         bar.add(toWindow);
         if (dockControls != null) bar.add(dockControls);
-        docked.add(bar, BorderLayout.NORTH);
+        if (showDockButton) docked.add(bar, BorderLayout.NORTH);
         docked.add(content, BorderLayout.CENTER);
 
         JButton back = new JButton(BACK_TO_PANEL);
@@ -120,9 +133,13 @@ public final class DetachablePanel extends JPanel {
 
     /** Moves the content into its window, creating the window on first use. */
     public void toWindow() {
+        toWindow(SwingUtilities.getWindowAncestor(this), windowTitle(), Function.identity());
+    }
+
+    /** Move the same content under an explicit owner, optionally adding window-only views. */
+    public void toWindow(Window owner, String windowTitle, Function<JComponent, JComponent> windowView) {
         if (revealWindow()) return;
-        Window owner = SwingUtilities.getWindowAncestor(this);
-        JDialog dialog = Dialogs.workbenchToolWindow(owner, windowTitle());
+        JDialog dialog = Dialogs.workbenchToolWindow(owner, windowTitle);
         JButton back = new JButton(BACK_TO_PANEL);
         back.setName("detachable.window.back");
         back.addActionListener(event -> backToPanel());
@@ -136,7 +153,7 @@ public final class DetachablePanel extends JPanel {
         pane.add(header, BorderLayout.NORTH);
         dockedScroll = scrollPositions();
         docked.remove(content);
-        pane.add(content, BorderLayout.CENTER);
+        pane.add(windowView.apply(content), BorderLayout.CENTER);
         dialog.setContentPane(pane);
         // Closing the window is the same as Back to panel: nothing is ever lost with it.
         dialog.addWindowListener(new WindowAdapter() {
@@ -169,7 +186,7 @@ public final class DetachablePanel extends JPanel {
                 .map(position -> position.returningFrom(dockedScroll))
                 .toList();
         dockedScroll = List.of();
-        closing.getContentPane().remove(content);
+        content.getParent().remove(content);
         if (windowControls != null) windowControls.getParent().remove(windowControls);
         docked.add(content, BorderLayout.CENTER);
         swap(docked);

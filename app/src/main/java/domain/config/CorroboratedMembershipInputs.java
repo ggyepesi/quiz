@@ -1,8 +1,10 @@
 package domain.config;
 
+import domain.datasource.api.ConfigurationElement;
 import domain.datasource.api.SourceBinding;
 import domain.datasource.api.SourceBindingSlot;
 import domain.datasource.api.SourceEffect;
+import domain.datasource.evidence.InfoboxParameters;
 import domain.datasource.graph.RelationRoute;
 import domain.datasource.wikidata.WikidataDatasourceProvider;
 import domain.datasource.wikidata.WikidataRelationRouteSpec;
@@ -17,6 +19,21 @@ public record CorroboratedMembershipInputs(
         GeneratedClassModel memberClass, List<RelationRoute> routes, List<SourceBinding> rows) {
 
     public static final String POLICY_NAME = "Agreement and group-side lists decide; review the rest";
+    private static final String POLICY_DETAILS = """
+            A group-side list names the members together on the group's own record or article. \
+            A member-side claim is recorded on a member and points back to the group.
+
+            • Build uses a single group-side list, or the common list when several group-side \
+            lists agree. Member-side claims already on that list do not add duplicates.
+            • Build asks when group-side lists disagree, or when a member-side claim names someone \
+            missing from the list. In the latter case you can keep the list or add the claimed member.
+            • If there is no group-side list, Build uses the member-side claims it can resolve. \
+            With no evidence of either kind, the group can remain empty.
+            • Only compatible instances already loaded in this project can be linked. \
+            An unresolved link is set aside; a source that wasn't read is not treated as an empty list.
+            • Build reuses your saved choice for the same evidence. If the evidence changes, \
+            Build evaluates it again and asks if there is still a conflict.
+            """;
 
     public static CorroboratedMembershipInputs resolve(GeneratedProjectModel model,
             GeneratedClassModel owner, GeneratedFieldModel field) {
@@ -64,13 +81,39 @@ public record CorroboratedMembershipInputs(
             reads.add("retained Wikidata relation routes");
         }
         for (var row : infoboxRows(field)) {
-            var key = WikipediaDatasourceProvider.infoboxRowLinks(row);
-            if (key != null) reads.add("retained Wikipedia infobox row " + key);
+            var key = InfoboxParameters.Key.parse(WikipediaDatasourceProvider.infoboxRowLinks(row));
+            if (key != null) reads.add("retained Wikipedia infobox row “" + key.parameter() + "”");
         }
         return SourceEffect.of(String.join(" and ", reads), List.of(SourceEffect.Stage.BUILD),
                 SourceEffect.change(SourceEffect.Kind.DECIDE_MEMBERSHIP),
                 SourceEffect.change(SourceEffect.Kind.REVIEW_CONFLICTS));
     }
+
+    /** The field editor and Build review describe the same applied declaration. */
+    public static String describe(GeneratedProjectModel model, GeneratedClassModel owner, GeneratedFieldModel field) {
+        var description = new StringBuilder("Applied membership policy: ").append(POLICY_NAME);
+        effect(field).descriptionElements().stream().map(ConfigurationElement::caption)
+                .forEach(line -> description.append('\n').append(line));
+        try {
+            var inputs = resolve(model, owner, field);
+            description.append("\n\nSources configured on this field");
+            for (var route : inputs.routes()) {
+                description.append("\n• ").append(sourceName(route)).append(": ")
+                        .append(route.membershipClaimKind() == Kind.GROUP_LIST
+                                ? "group-side list" : "member-side claims");
+            }
+            for (var row : inputs.rows()) {
+                var key = InfoboxParameters.Key.parse(WikipediaDatasourceProvider.infoboxRowLinks(row));
+                description.append("\n• ").append(sourceName(key)).append(" (infobox row): group-side list");
+            }
+        } catch (IllegalArgumentException invalid) {
+            description.append("\n\nConfiguration needs attention: ").append(invalid.getMessage());
+        }
+        return description.append("\n\nHow Build decides\n").append(POLICY_DETAILS.stripTrailing()).toString();
+    }
+
+    public static String sourceName(RelationRoute route) { return "Wikidata — " + route.label(); }
+    public static String sourceName(InfoboxParameters.Key row) { return "Wikipedia — " + row.parameter(); }
 
     private static List<SourceBinding> infoboxRows(GeneratedFieldModel field) {
         return FieldSourceBindings.bindings(field, SourceBindingSlot.CANDIDATE_EVIDENCE).stream()

@@ -192,6 +192,9 @@ public final class SwingProcessWorkflow {
         final JFrame window;
         final ProcessWorkflowPipeline pipeline;
         final ProcessWorkflowPipelinePanel pipelinePanel;
+        final JLabel runningHeading = new JLabel();
+        final Runnable updateRunningHeading = () -> SwingUtilities.invokeLater(this::refreshRunningHeading);
+        String runningDescription = "";
         final Embedded embedded;
         final BooleanSupplier beforeExecute;
         boolean reviewingPrepared;
@@ -281,7 +284,10 @@ public final class SwingProcessWorkflow {
                     || !beforeExecute.getAsBoolean()) return;
             state.execute();
             if (pipeline != null) pipeline.reset();
-            JPanel panel = page("2 · Running", action.process().plan().description());
+            runningDescription = action.process().plan().description();
+            refreshRunningHeading();
+            if (pipeline != null) pipeline.addListener(updateRunningHeading);
+            JPanel panel = page(runningHeading);
             panel.add(pipelinePanel == null
                     ? new JLabel("Queries are running. Progress is recorded in Query logs.")
                     : pipelinePanel, BorderLayout.CENTER);
@@ -308,6 +314,7 @@ public final class SwingProcessWorkflow {
         }
 
         void completed(ProcessOutcome<R> outcome) {
+            if (pipeline != null) pipeline.removeListener(updateRunningHeading);
             if (pipeline != null && outcome != null) {
                 pipeline.finish(outcome.status(), outcome.summary());
             }
@@ -645,10 +652,22 @@ public final class SwingProcessWorkflow {
         }
 
         private JPanel page(String stage, String description) {
+            return page(new JLabel(heading(stage, description)));
+        }
+
+        private void refreshRunningHeading() {
+            String wait = pipeline == null ? "" : pipeline.decisionWait();
+            runningHeading.setText(heading("2 · " + (wait.isBlank() ? "Running" : wait), runningDescription));
+        }
+
+        private static String heading(String stage, String description) {
+            return "<html><b>" + html(stage) + "</b><br>" + html(description) + "</html>";
+        }
+
+        private JPanel page(JLabel heading) {
             JPanel panel = new JPanel(new BorderLayout(8, 8));
             panel.setBorder(javax.swing.BorderFactory.createEmptyBorder(10, 10, 10, 10));
-            panel.add(new JLabel("<html><b>" + stage + "</b><br>"
-                    + html(description) + "</html>"), BorderLayout.NORTH);
+            panel.add(heading, BorderLayout.NORTH);
             return panel;
         }
 
@@ -669,6 +688,7 @@ public final class SwingProcessWorkflow {
         private Component dialogParent() { return window == null ? owner : window; }
 
         private void dismiss() {
+            if (pipeline != null) pipeline.removeListener(updateRunningHeading);
             if (embedded == null) window.dispose();
             else embedded.close().run();
         }

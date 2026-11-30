@@ -1,10 +1,19 @@
 package domain.workbench.modelbuilder.ui;
 
 import java.util.List;
+import java.util.Map;
 import domain.config.EntityBound;
 import org.junit.jupiter.api.Test;
 import domain.config.FieldCardinality;
+import domain.config.FieldSourceBindings;
+import domain.datasource.api.SourceBinding;
+import domain.datasource.api.SourceBindingSlot;
+import domain.datasource.api.SourceBindingTarget;
+import domain.datasource.api.SourceRecipe;
 import domain.datasource.schema.FieldType;
+import domain.datasource.wikidata.WikidataDatasourceProvider;
+import domain.workbench.ui.DatasourceOperationForm;
+import wikidata.ui.WikidataIdText;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedProjectModel;
 import domain.config.EntityKindRule;
@@ -13,23 +22,96 @@ import domain.config.StatementClassSource;
 import domain.config.VocabularySelection;
 
 import javax.swing.JComboBox;
+import javax.swing.JDialog;
+import javax.swing.JPanel;
 import javax.swing.JTabbedPane;
 import javax.swing.JTextField;
 import javax.swing.UIManager;
 import javax.swing.text.JTextComponent;
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.event.WindowEvent;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import javax.swing.SwingUtilities;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
 class ModelSourceWorkbenchPanelTest {
+
+    @Test void reviewMovesTheActualFieldEditorAndReturnsItWhenEitherWindowCloses() throws Exception {
+        var host = new AtomicReference<ModelSourceWorkbenchPanel>();
+        var editor = new AtomicReference<FieldSourcePanel>();
+        var dock = new AtomicReference<Container>();
+        var review = new AtomicReference<JDialog>();
+        var floating = new AtomicReference<JDialog>();
+        SwingUtilities.invokeAndWait(() -> {
+            var model = new GeneratedProjectModel();
+            var owner = model.rootClass();
+            owner.className("DeityGroup");
+            var workingField = owner.addField("workingField", FieldType.TEXT, FieldCardinality.SINGLE);
+            var saved = model.copy();
+            var savedField = saved.rootClass().addField("savedField", FieldType.ENTITY, FieldCardinality.COLLECTION);
+            savedField.entityClassName(saved.getOrCreateClass("Deity").className());
+            FieldSourceBindings.put(savedField, new SourceBinding(
+                    SourceBindingTarget.fieldValue("DeityGroup", "savedField", SourceBindingSlot.PRIMARY_FIELD_VALUE),
+                    new SourceRecipe(WikidataDatasourceProvider.ID, WikidataDatasourceProvider.RELATION_ROUTES,
+                            Map.of(WikidataDatasourceProvider.ROUTES_PARAMETER, """
+                                    [{"id":"list","label":"Listed members","steps":[
+                                      {"relation":"P527","direction":"OUTGOING"}],"membershipClaimKind":"GROUP_LIST"}]
+                                    """))));
+            FieldSourceBindings.synchronizeForSave(saved);
+            host.set(new ModelSourceWorkbenchPanel(model));
+            host.get().edit(workingField);
+            editor.set(component(host.get(), FieldSourcePanel.class));
+            dock.set(editor.get().getParent());
+            review.set(process.swing.Dialogs.reviewDialog(null, "Review membership"));
+            var reviewContent = new JPanel();
+            review.get().setContentPane(reviewContent);
+            review.get().addNotify();
+
+            host.get().openSavedFieldConfiguration(reviewContent, saved, savedField, "Saved settings", "Explanation");
+            var child = (JDialog) SwingUtilities.getWindowAncestor(editor.get());
+            assertSame(review.get(), child.getOwner());
+            assertNotSame(dock.get(), editor.get().getParent());
+            var tabs = (JTabbedPane) editor.get().getParent();
+            assertEquals(List.of("Configuration", "Explanation"),
+                    List.of(tabs.getTitleAt(0), tabs.getTitleAt(1)));
+            assertSame(editor.get(), tabs.getComponentAt(0));
+            assertEquals("DeityGroup.savedField", editor.get().relationRouteTargetName());
+            var relationships = component(component(editor.get(), DatasourceOperationForm.class), WikidataIdText.class);
+            assertTrue(relationships.isShowing(), "the Configuration tab lists the saved relationships immediately");
+            assertTrue(relationships.plainText().contains("Listed members (Group-side list): This record → P527"));
+            assertFalse(anyEditableText(editor.get()));
+            assertSame(workingField, host.get().selected());
+
+            host.get().openSavedFieldConfiguration(reviewContent, saved, savedField, "Saved settings", "Explanation");
+            assertSame(child, SwingUtilities.getWindowAncestor(editor.get()));
+            child.dispatchEvent(new WindowEvent(child, WindowEvent.WINDOW_CLOSING));
+            assertSame(dock.get(), editor.get().getParent());
+            assertEquals("DeityGroup.workingField", editor.get().relationRouteTargetName());
+
+            host.get().openSavedFieldConfiguration(reviewContent, saved, savedField, "Saved settings", "Explanation");
+            floating.set((JDialog) SwingUtilities.getWindowAncestor(editor.get()));
+            review.get().dispose();
+        });
+        SwingUtilities.invokeAndWait(() -> {
+            try {
+                assertFalse(floating.get().isDisplayable());
+                assertSame(dock.get(), editor.get().getParent());
+                assertEquals("DeityGroup.workingField", editor.get().relationRouteTargetName());
+            } finally {
+                review.get().dispose();
+                host.get().close();
+            }
+        });
+    }
 
     @Test void choosingGraphKindCreatesAGraphClassAndOpensItsEditor() {
         GeneratedProjectModel model = new GeneratedProjectModel();

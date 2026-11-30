@@ -34,6 +34,10 @@ second spelling of one question answers differently eventually — derive the ye
 the same method that answers the detailed form (`hasStatementSubjectBinding` delegates to
 `subjectDestination`), rather than walking the model again.
 
+Explain a setting where it is authored. An execution prompt explains the current decision
+and its evidence; it can point to the owning setting and show the same applied description
+read-only, but should not write its own explanation of the class or policy.
+
 ## A Swing control's selection is never the stored configuration
 
 A multi-select list replaces its selection on a plain click, so clicking a row to READ it

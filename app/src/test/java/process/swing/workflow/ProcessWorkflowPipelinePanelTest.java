@@ -11,10 +11,28 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** How a phase's run state READS — the panel's own concern, not the pipeline's. */
 class ProcessWorkflowPipelinePanelTest {
+
+    @Test void theActiveStepShowsTheDecisionItIsWaitingForInsteadOfRunning() throws Exception {
+        var pipeline = new ProcessWorkflowPipeline(List.of(
+                new ProcessWorkflowPipeline.Phase("save", "Save project", "", List.of())));
+        var panel = new AtomicReference<ProcessWorkflowPipelinePanel>();
+        SwingUtilities.invokeAndWait(() -> panel.set(new ProcessWorkflowPipelinePanel(pipeline)));
+        pipeline.start("save", "RUNNING — Save project");
+        pipeline.awaitDecision("Awaiting membership decision", () -> {
+            SwingUtilities.invokeAndWait(() -> {
+                String label = findButton(panel.get()).getText();
+                assertTrue(label.contains("Awaiting membership decision"), label);
+                assertFalse(label.contains("RUNNING"), label);
+            });
+            return 0;
+        });
+        SwingUtilities.invokeAndWait(() -> assertTrue(findButton(panel.get()).getText().contains("RUNNING")));
+    }
 
     @Test void theExplanationFollowsThePhaseThatStartsRunning() throws Exception {
         ProcessWorkflowPipeline pipeline = new ProcessWorkflowPipeline(List.of(

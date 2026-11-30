@@ -1,15 +1,62 @@
 package domain.workbench.ui;
 
+import domain.workbench.modelbuilder.ui.EditableComponents;
 import domain.datasource.wikidata.WikidataRelationRouteSpec;
 import domain.membership.CorroboratedMembership.Kind;
 import org.junit.jupiter.api.Test;
+import wikidata.ui.WikidataIdText;
+
+import javax.swing.JButton;
+import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
+import java.awt.BorderLayout;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The route editor previews the exact routes and the requests each step makes. */
 class RelationRoutesInputTest {
+
+    @Test void readOnlyConfigurationListsTheRelationshipsWithoutOpeningTheEditor() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            var input = new RelationRoutesInput("wikidata", """
+                    [{"id":"list","label":"Listed members","steps":[
+                        {"relation":"P527","direction":"OUTGOING"}],"membershipClaimKind":"GROUP_LIST"},
+                     {"id":"part","label":"Part of the group","steps":[
+                        {"relation":"P361","direction":"INCOMING"}],"membershipClaimKind":"MEMBER_CLAIM"},
+                     {"id":"member","label":"Member of the group","steps":[
+                        {"relation":"P463","direction":"INCOMING"}],"membershipClaimKind":"MEMBER_CLAIM"},
+                     {"id":"chain","label":"Qualified child","steps":[
+                        {"relation":"statement:P40","direction":"OUTGOING"},
+                        {"relation":"qualifier:P3831","direction":"OUTGOING"}]}]
+                    """, () -> { throw new AssertionError("Inspection must not edit the routes"); });
+            String saved = input.value();
+            EditableComponents.setEditable(input, false);
+            var layout = (BorderLayout) input.getLayout();
+            var summary = (WikidataIdText) layout.getLayoutComponent(BorderLayout.CENTER);
+            var button = (JButton) ((JPanel) layout.getLayoutComponent(BorderLayout.SOUTH)).getComponent(0);
+
+            assertTrue(summary.isVisible());
+            assertEquals("""
+                    Listed members (Group-side list): This record → P527 → related record
+                    Part of the group (Member-side claim): Related record → P361 → this record
+                    Member of the group (Member-side claim): Related record → P463 → this record
+                    Qualified child
+                    Step 1: This record → P40 statement → related record
+                    Step 2: This record → P3831 qualifier → related record""", summary.plainText());
+            assertTrue(summary.getText().contains("https://www.wikidata.org/wiki/Property:P527"));
+            assertTrue(summary.getText().contains("https://www.wikidata.org/wiki/Property:P361"));
+            assertTrue(summary.getText().contains("https://www.wikidata.org/wiki/Property:P463"));
+            assertEquals("Edit Wikidata relationships…", button.getText());
+            assertFalse(button.isEnabled());
+            EditableComponents.setEditable(input, true);
+            assertTrue(button.isEnabled());
+            assertFalse(summary.isEditable(), "the inline list itself is never an editor");
+            assertEquals(saved, input.value());
+        });
+    }
 
     @Test void eachRouteOwnsItsExplicitClaimKindAcrossEditsAndRecipeRoundTrip() {
         var editor = new RelationRoutesInput.RouteTableModel(WikidataRelationRouteSpec.parse("""

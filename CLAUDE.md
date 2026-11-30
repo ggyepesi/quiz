@@ -304,6 +304,13 @@ construct per thing produced:
    to ask whether a running operation is loading, downloading, recomputing, saving or
    stuck.)*
 
+   User-facing text must make sense without knowing the code or the datasource's internals.
+   Name the decision, the affected objects and what each action will do in the user's terms.
+   Do not substitute internal names, identifiers or raw URLs for an explanation. When an
+   exact identifier or citation is useful, keep it in clearly labelled evidence or technical
+   details. Links must be clickable even in dialogs and use readable text that says what
+   opens; the exact URL remains available as the link's destination.
+
    An action that continues after its click immediately disables its trigger and names
    the current work on the button or adjacent status. Expensive work runs off the Swing
    event thread so that state can actually be painted, and every success or failure path

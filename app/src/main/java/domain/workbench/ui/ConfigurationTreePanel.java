@@ -55,6 +55,7 @@ public final class ConfigurationTreePanel extends JPanel {
     private Consumer<ConfigurationReferenceInventory.Site> navigationListener =
             ignored -> { };
     private Predicate<ConfigurationReferenceInventory.Site> canNavigate = site -> true;
+    private boolean referenceNavigationEnabled = true;
 
     public ConfigurationTreePanel(String componentNamePrefix, String outlineTitle) {
         super(new BorderLayout());
@@ -93,6 +94,11 @@ public final class ConfigurationTreePanel extends JPanel {
 
     public void navigationAvailableWhen(Predicate<ConfigurationReferenceInventory.Site> value) {
         canNavigate = value;
+        updateReferenceDetail(selectedNode());
+    }
+
+    public void setReferenceNavigationEnabled(boolean enabled) {
+        referenceNavigationEnabled = enabled;
         updateReferenceDetail(selectedNode());
     }
 
@@ -217,7 +223,7 @@ public final class ConfigurationTreePanel extends JPanel {
     }
 
     private void updateReferenceDetail(ConfigurationNode node) {
-        boolean available = selectedReference != null && canNavigate.test(selectedReference);
+        boolean available = referenceNavigationEnabled && selectedReference != null && canNavigate.test(selectedReference);
         openReference.setEnabled(available);
         if (selectedReference == null) {
             referenceLabel.setText("Select a reference to open it.");

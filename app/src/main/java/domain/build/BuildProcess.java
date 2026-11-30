@@ -99,7 +99,9 @@ public final class BuildProcess implements Process<ProjectBuild.Report> {
         pipeline.reset();
         var queries = context.queries();
         if (wikipediaReview != null) queries = queries.with(WikipediaBuildLinks.Review.class, wikipediaReview);
-        if (membershipReview != null) queries = queries.with(MembershipBuild.Review.class, membershipReview);
+        if (membershipReview != null) queries = queries.with(MembershipBuild.Review.class,
+                (source, inspection) -> pipeline.awaitDecision("Awaiting membership decision",
+                        () -> membershipReview.decide(source, inspection)));
         ProjectBuild.Report report = ProjectBuild.run(model, storage, queries,
                 context::message,
                 new PipelineObserver(model.name(), pipeline), saveGuard);

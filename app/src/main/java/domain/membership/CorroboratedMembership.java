@@ -44,7 +44,10 @@ public final class CorroboratedMembership {
         }
     }
 
-    public record Choice(String label, List<Identity> members) {
+    /** What a review choice does, so a presentation never infers it from the choice's position. */
+    public enum ChoiceRole { USE_LIST, KEEP_LIST, ADD_CLAIMED_MEMBERS }
+
+    public record Choice(ChoiceRole role, String label, List<Identity> members) {
         public Choice { members = ordered(members); }
     }
 
@@ -58,9 +61,18 @@ public final class CorroboratedMembership {
         public ReviewChoice { members = ordered(members); }
     }
 
+    public enum Conflict {
+        LISTS_DISAGREE("Group-side lists disagree."),
+        MEMBER_NOT_LISTED("Some member-side claims are not in the group-side list.");
+
+        private final String reason;
+        Conflict(String reason) { this.reason = reason; }
+    }
+
     public record Assessment(Site site, String evidenceKey, List<Evidence> evidence, Decision decision,
-                             String reason, List<Choice> choices) {
+                             Conflict conflict, List<Choice> choices) {
         public boolean awaitingDecision() { return decision == null; }
+        public String reason() { return conflict == null ? "" : conflict.reason; }
         public ReviewChoice choose(int index) {
             return new ReviewChoice(site, evidenceKey, choices.get(index).members());
         }
@@ -75,8 +87,8 @@ public final class CorroboratedMembership {
         if (evidence.isEmpty()) return decide(site, key, evidence, Rule.NO_CLAIMS, List.of());
         var distinctLists = lists.stream().map(Evidence::members).distinct().toList();
         if (distinctLists.size() > 1) {
-            return ask(site, key, evidence, saved, "Group-side lists disagree.", distinctLists.stream()
-                    .map(members -> new Choice(lists.stream().filter(list -> list.members().equals(members))
+            return ask(site, key, evidence, saved, Conflict.LISTS_DISAGREE, distinctLists.stream()
+                    .map(members -> new Choice(ChoiceRole.USE_LIST, lists.stream().filter(list -> list.members().equals(members))
                             .map(Evidence::key).reduce((a, b) -> a + "; " + b).orElseThrow(), members)).toList());
         }
         if (lists.isEmpty()) return decide(site, key, evidence, Rule.MEMBER_CLAIMS, claimedMembers);
@@ -85,10 +97,10 @@ public final class CorroboratedMembership {
             var extra = claimedMembers.stream().filter(candidate -> !members.contains(candidate)).toList();
             var combined = new ArrayList<>(members);
             combined.addAll(extra);
-            String added = String.join(", ", extra.stream().map(Identity::id).toList());
-            return ask(site, key, evidence, saved, "Some member-side claims are not in the group-side list.",
-                    List.of(new Choice("Keep the group-side list", members),
-                            new Choice("Keep the group-side list and add " + added, combined)));
+            return ask(site, key, evidence, saved, Conflict.MEMBER_NOT_LISTED,
+                    List.of(new Choice(ChoiceRole.KEEP_LIST, "Keep the group-side list", members),
+                            new Choice(ChoiceRole.ADD_CLAIMED_MEMBERS,
+                                    "Keep the group-side list and add the claimed members", combined)));
         }
         long origins = lists.stream().map(list -> list.origin().isBlank()
                 ? List.of("unrecorded", list.key()) : List.of("recorded", list.origin())).distinct().count();
@@ -99,16 +111,16 @@ public final class CorroboratedMembership {
     }
 
     private static Assessment ask(Site site, String key, List<Evidence> evidence, ReviewChoice saved,
-                                  String reason, List<Choice> choices) {
+                                  Conflict conflict, List<Choice> choices) {
         if (saved != null && site.equals(saved.site()) && key.equals(saved.evidenceKey())
                 && choices.stream().anyMatch(choice -> choice.members().equals(saved.members()))) {
             return decide(site, key, evidence, Rule.REVIEWED, saved.members());
         }
-        return new Assessment(site, key, evidence, null, reason, List.copyOf(choices));
+        return new Assessment(site, key, evidence, null, conflict, List.copyOf(choices));
     }
 
     private static Assessment decide(Site site, String key, List<Evidence> evidence, Rule rule, List<Identity> members) {
-        return new Assessment(site, key, evidence, new Decision(site, key, rule, members, evidence), "", List.of());
+        return new Assessment(site, key, evidence, new Decision(site, key, rule, members, evidence), null, List.of());
     }
 
     private static List<Identity> ordered(List<Identity> values) {

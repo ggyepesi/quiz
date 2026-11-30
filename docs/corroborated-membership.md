@@ -20,7 +20,7 @@ Egyptian gods project made two such decisions on 2026-11-28, and both followed o
 | Ennead (Q233458) | none | Nephthys, Mut | Atum, Shu, Tefnut, Geb, Nut, Osiris, Isis, Set, Nephthys | the infobox's 9; Mut out |
 
 The question was never "is Wikidata or Wikipedia more reliable". The group-side lists and
-individual member claims play different roles. Ogdoad's one group-side list agrees with its
+member-side claims play different roles. Ogdoad's one group-side list agrees with its
 member-side claims; it is not an example of two agreeing group-side lists. This note makes
 those distinctions part of a stored, visible field policy.
 
@@ -245,7 +245,7 @@ ModelBuilder exposes **Agreement and group-side lists decide; review the rest** 
 class's declared members field. Build may add or remove members before Save or Publish;
 the field editor and Build plan show that field-level effect beside the individual
 sources' acquisition effects.
-In **Configure routes**, set **Membership claim** on the first row of each route: **Group-side
+In **Edit Wikidata relationships…**, set **Membership claim** on the first row of each route: **Group-side
 list**, **Member-side claim**, or **Not set**. This is one authored choice for the whole route;
 the property and direction do not infer it. The rendered Wikipedia infobox recipe exposes
 its own **Membership claim** declaration. Use **Apply field source**, then save the project.
@@ -268,12 +268,25 @@ checkout, not a shipped project. Its companion snapshot is ignored by Git and is
 for this replay; committing only the model and its metadata would not make the pilot runnable
 on another checkout. The shipped **Egyptian Gods** model and its legacy rules stay unchanged.
 
-The pilot uses the retained evidence and loaded deities from Egyptian Gods, with only Ennead
-and Ogdoad as group owners. Its Build contains no acquisition step. In Unified Workbench,
-open the pilot, run **Build project**, and choose **Keep the group-side list** when Ennead
-asks about Mut. The expected result is nine Ennead members (Nephthys included, Mut excluded)
-and eight Ogdoad members without a prompt. Closing review without choosing leaves the previous
-snapshot unchanged.
+The pilot tests one policy on two groups using evidence already saved from Egyptian Gods.
+It does not fetch new data or add new deities. Ennead's Wikipedia **Members** row lists nine,
+including Nephthys, while a member-side Wikidata claim points from Mut to Ennead. Build asks
+whether to **Keep the listed 9 members** or add Mut. Ogdoad's Wikidata group-side list agrees with its
+member-side claims, so Build accepts its eight members without asking.
+
+The policy and source settings belong to **DeityGroup → Fields → members**. In the Keep
+dialog, **View membership configuration…** moves the field editor into a read-only
+**Configuration** tab beside **Explanation**. The Wikidata relationships are listed in
+**Configuration** with clickable properties, direction, and claim kind. Clicking again brings that window forward;
+closing either window returns the editor to the workbench. **View sources and member
+lists…** shows the evidence for the group being reviewed.
+
+An unchanged rerun reuses the saved result and says **Already up to date — nothing
+changed**. To test the Keep dialog again, use a separately named local copy of the pilot's
+model and snapshot without copying its curation or Build manifest. In the copy, open
+**Build project → Execute**. While Ennead is awaiting a choice, Build says **Awaiting
+membership decision**. Use **Stop build** to leave that copy undecided for another test.
+The original pilot's saved choice and instances stay intact.
 
 The pilot census counts modeled members, not every record needed to resolve a reference.
 The original pilot's 69 `WikidataDynamicObject` entries were unstamped reference targets

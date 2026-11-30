@@ -43,6 +43,7 @@ public class FieldSourcePanel extends JPanel {
 
     private GeneratedFieldModel field;
     private GeneratedProjectModel projectModel;
+    private boolean inspectingSavedField;
     // Evaluated on every edit, never captured: a class renamed or added since this
     // panel was built must appear in the target list without rebuilding anything.
     private java.util.function.Supplier<java.util.List<String>> targetClassCandidates =
@@ -585,8 +586,40 @@ public class FieldSourcePanel extends JPanel {
     }
 
     void setEditingEnabled(boolean editable) {
+        editable &= !inspectingSavedField;
         EditableComponents.setEditable(this, editable);
         if (editable) refreshRecipeShapeAccess();
+    }
+
+    /** Temporarily bind this very editor to the saved field the review is about. */
+    Runnable inspectSavedField(GeneratedProjectModel saved, GeneratedFieldModel declaration, Runnable restored) {
+        var previousModel = projectModel;
+        var previousField = field;
+        var previousNode = configuration.selectedNode();
+        Runnable restore = () -> {
+            inspectingSavedField = false;
+            configuration.setReferenceNavigationEnabled(true);
+            loadForInspection(previousModel, previousField);
+            if (previousNode != null) configuration.select(previousNode.id());
+            restored.run();
+        };
+        inspectingSavedField = true;
+        configuration.setReferenceNavigationEnabled(false);
+        try {
+            loadForInspection(saved, declaration);
+            setEditingEnabled(false);
+            return restore;
+        } catch (RuntimeException failure) {
+            restore.run();
+            throw failure;
+        }
+    }
+
+    private void loadForInspection(GeneratedProjectModel model, GeneratedFieldModel declaration) {
+        wikidata.ui.WikidataLabels.withCachedLabels(() -> {
+            projectModel = model;
+            edit(declaration);
+        });
     }
 
     /** Whether this field is fetched through its own property. Only then do the
@@ -2158,7 +2191,14 @@ public class FieldSourcePanel extends JPanel {
         installConfigurationDetails(form, detailForRow);
         add(configuration, BorderLayout.CENTER);
         add(buttons, BorderLayout.SOUTH);
-        configuration.onSelection(this::configurationSelected);
+        configuration.onSelection(node -> {
+            if (!inspectingSavedField) {
+                configurationSelected(node);
+                return;
+            }
+            wikidata.ui.WikidataLabels.withCachedLabels(() -> configurationSelected(node));
+            setEditingEnabled(false);
+        });
 
         applyButton.addActionListener(e -> apply());
         reloadFieldButton.addActionListener(e -> requestReload());
@@ -2177,7 +2217,7 @@ public class FieldSourcePanel extends JPanel {
         sourceContextBox.addActionListener(e -> {
             if (updatingSourceContext) return;
             int wanted = sourceContextBox.getSelectedIndex();
-            if (fieldEditsOnly && shownSourceContext >= 0
+            if (!inspectingSavedField && fieldEditsOnly && shownSourceContext >= 0
                     && wanted != shownSourceContext) {
                 restoreSourceContext(shownSourceContext);
                 if (!leaveSourceContext()) return;
@@ -2354,7 +2394,7 @@ public class FieldSourcePanel extends JPanel {
         var area = new JTextArea();
         area.setName(name);
         area.setColumns(48);
-        area.setEditable(false);
+        EditableComponents.keepReadOnly(area);
         area.setLineWrap(true);
         area.setWrapStyleWord(true);
         area.setOpaque(false);
@@ -2364,11 +2404,11 @@ public class FieldSourcePanel extends JPanel {
 
     /** Describe the applied binding, never the current text in an unapplied form. */
     private void refreshAppliedSourceDescriptions() {
-        boolean membershipApplied = field != null && field.corroboratedMembership();
-        appliedMembershipPolicy.setVisible(membershipApplied);
-        appliedMembershipPolicy.setText(membershipApplied ? "Applied membership policy\n"
-                + String.join("\n", CorroboratedMembershipInputs.effect(field).descriptionElements()
-                        .stream().map(ConfigurationElement::caption).toList()) : "");
+        var owner = ownerClass();
+        boolean membershipApplied = owner != null && field.corroboratedMembership();
+        appliedMembershipPolicy.setVisible(membershipApplied && !inspectingSavedField);
+        appliedMembershipPolicy.setText(membershipApplied
+                ? CorroboratedMembershipInputs.describe(projectModel, owner, field) : "");
         appliedMembershipPolicy.setCaretPosition(0);
         var override = field == null ? null : activeOverride(false);
         List<SourceBinding> sources = field == null ? List.of()
@@ -2541,7 +2581,7 @@ public class FieldSourcePanel extends JPanel {
 
     private boolean apply(boolean announce) {
         GeneratedClassModel owner = ownerClass();
-        if (field == null || (owner != null && owner.isImported())
+        if (inspectingSavedField || field == null || (owner != null && owner.isImported())
                 || OwnedClassSemantics.isOwnerReferenceField(owner, field)) {
             return false;
         }

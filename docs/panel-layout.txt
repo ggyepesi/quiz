@@ -823,10 +823,12 @@ subjects from Person
   combo: 11 item(s)
   label: Operation:
   combo: 3 item(s)
-  label: Routes *:
-  label: 3 route(s), 3 explicit step(s)
-  button: Configure routes…
-  label: Routes: Finite ordered relation routes. Configure them with the route editor; no route repeats or follows an implicit closure.
+  label: Wikidata relationships *:
+  label: Listed members: This record → P527 → related record
+Members with part of group: Related record → P361 → this record
+Members of group: Related record → P463 → this record
+  button: Edit Wikidata relationships…
+  label: Wikidata relationships: Read each arrow in the direction of the Wikidata claim. For a path with several steps, each step starts where the previous one ended.
   label: Statement qualifier:
   ids: []
     text: []

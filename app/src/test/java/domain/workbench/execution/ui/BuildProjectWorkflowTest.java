@@ -9,6 +9,7 @@ import domain.config.GeneratedProjectModel;
 import domain.transform.DynamicViewable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import process.ProcessOutcome;
 import process.swing.workflow.ProcessWorkflowPlan;
 
 import java.nio.file.Path;
@@ -22,6 +23,33 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class BuildProjectWorkflowTest {
     @TempDir Path directory;
+
+    @Test void reusingAllStepsSaysNothingChangedButRunningAStepStillReportsTheSave() {
+        var project = new GeneratedProjectModel();
+        project.name("Groups");
+        var manifest = directory.resolve("groups.build.json").toFile();
+        var save = new BuildOperation(BuildOperation.Kind.SAVE_PROJECT_RESULT, "");
+        var current = new ProjectBuild.Step(save, "Save project", ProjectBuild.State.CURRENT, List.of());
+        var reused = new ProjectBuild.Done(current, ProjectBuild.Action.REUSED, "current");
+        var report = new ProjectBuild.Report(List.of(reused), ProjectBuild.State.CURRENT, List.of(), manifest);
+        var result = BuildProjectWorkflow.results(project, ProcessOutcome.succeeded(report, ""), "Inspect instances");
+        assertTrue(result.summary().startsWith("Already up to date — nothing changed"));
+        assertEquals("Close", result.closeVerb());
+
+        var generate = new BuildOperation(BuildOperation.Kind.GENERATE_PROJECT, "");
+        var reusedGenerate = new ProjectBuild.Done(
+                new ProjectBuild.Step(generate, "Generate project", ProjectBuild.State.CURRENT, List.of()),
+                ProjectBuild.Action.REUSED, "current");
+        var saveAgain = new ProjectBuild.Step(save, "Save project", ProjectBuild.State.STALE,
+                List.of("membership evidence changed"));
+        var saved = new ProjectBuild.Done(saveAgain, ProjectBuild.Action.RAN, "161 instances saved");
+        var changed = new ProjectBuild.Report(List.of(reusedGenerate, saved), ProjectBuild.State.CURRENT,
+                List.of("groups.snapshot.json"), manifest);
+        result = BuildProjectWorkflow.results(project, ProcessOutcome.succeeded(changed, ""), "Inspect instances");
+        assertTrue(result.summary().startsWith("Build completed and saved."));
+        assertTrue(result.summary().contains("Inspect instances"));
+        assertEquals("Close — build already saved", result.closeVerb());
+    }
 
     @Test void aBuildPlanShowsTheMissingTransformationBeforeExecution() {
         var project = new GeneratedProjectModel();

@@ -83,6 +83,10 @@ class FieldSourcePanelRowsTest {
             assertFalse(panel.hasUnappliedEdits());
             var expected = domain.config.CorroboratedMembershipInputs.effect(members).descriptionElements();
             for (var row : expected) assertTrue(panel.appliedMembershipDescription().contains(row.caption()));
+            assertTrue(panel.appliedMembershipDescription().contains("Wikipedia — Members (infobox row): group-side list"));
+            assertTrue(panel.appliedMembershipDescription().contains("missing from the list"));
+            assertTrue(panel.appliedMembershipDescription().contains("reuses your saved choice for the same evidence"));
+            assertFalse(panel.appliedMembershipDescription().contains("Rendered.Members"));
         });
         var modelFile = temp.resolve("membership.model.json").toFile();
         var store = new GeneratedProjectModelStore();

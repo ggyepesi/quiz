@@ -6,7 +6,7 @@ import domain.build.BuildSources;
 import domain.build.ProjectBuild;
 import domain.build.WikipediaBuildLinks;
 import domain.build.MembershipBuild;
-import domain.membership.CorroboratedMembership;
+import domain.config.GeneratedFieldModel;
 import domain.config.GeneratedProjectModel;
 import domain.config.GeneratedProjectModelValidator;
 import domain.persistence.ProjectSaveGuard;
@@ -26,6 +26,7 @@ import javax.swing.JComponent;
 import javax.swing.JPanel;
 import javax.swing.SwingWorker;
 import java.awt.BorderLayout;
+import java.awt.Component;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
@@ -37,6 +38,8 @@ import java.util.stream.Stream;
 /** The saved build's shared plan, process and inspection-only report. */
 public final class BuildProjectWorkflow {
     private BuildProjectWorkflow() { }
+
+    private static final String BUILD_REUSED = "Already up to date — nothing changed";
 
     private static final String MODEL_BUILDER_REVIEW =
             "In ModelBuilder, load the instances, accept or reject the Review entries "
@@ -67,8 +70,12 @@ public final class BuildProjectWorkflow {
                 objectview.field.RecordTypes.text("Step"),
                 objectview.field.RecordTypes.text("Reads"),
                 objectview.field.RecordTypes.text("May change"));
+        objectview.field.RecordTypes.declare("Membership source",
+                objectview.field.RecordTypes.text("Members named"),
+                objectview.field.RecordTypes.value("Citations"));
         objectview.field.RecordTypes.declare("Membership assessment",
-                objectview.field.RecordTypes.text("Decision"), objectview.field.RecordTypes.text("Members"),
+                objectview.field.RecordTypes.text("Decision"), objectview.field.RecordTypes.text("Question"),
+                objectview.field.RecordTypes.text("Members"),
                 objectview.field.RecordTypes.value("Evidence"));
     }
 
@@ -79,21 +86,28 @@ public final class BuildProjectWorkflow {
         Loaded<T> read(Consumer<String> log) throws Exception;
     }
 
+    @FunctionalInterface
+    public interface SavedFieldView {
+        /** Show or raise the host's field panel and return the action that docks it. */
+        Runnable open(Component review, GeneratedProjectModel saved, GeneratedFieldModel field,
+                String title, String explanation);
+    }
+
     public static <T> ProcessWorkflowAction<ProjectBuild.Report, ProjectBuild.Report> action(
             java.awt.Component owner, GeneratedProjectModel saved, File modelFile,
             DomainStorage storage, ProjectSaveGuard guard,
             String reloadTitle, Reload<T> reload, Consumer<T> install, String inspection) {
         return action(owner, saved, modelFile, storage, guard, reloadTitle, reload, install, inspection,
-                MODEL_BUILDER_REVIEW, ignored -> { }, () -> { });
+                MODEL_BUILDER_REVIEW, ignored -> { }, () -> { }, null);
     }
 
     public static <T> ProcessWorkflowAction<ProjectBuild.Report, ProjectBuild.Report> action(
             java.awt.Component owner, GeneratedProjectModel saved, File modelFile,
             DomainStorage storage, ProjectSaveGuard guard,
             String reloadTitle, Reload<T> reload, Consumer<T> install, String inspection,
-            Consumer<ProjectBuild.Report> completed, Runnable curationWritten) {
+            Consumer<ProjectBuild.Report> completed, Runnable curationWritten, SavedFieldView savedFieldView) {
         return action(owner, saved, modelFile, storage, guard, reloadTitle, reload, install, inspection,
-                MODEL_BUILDER_REVIEW, completed, curationWritten);
+                MODEL_BUILDER_REVIEW, completed, curationWritten, savedFieldView);
     }
 
     public static <T> ProcessWorkflowAction<ProjectBuild.Report, ProjectBuild.Report> action(
@@ -101,7 +115,7 @@ public final class BuildProjectWorkflow {
             DomainStorage storage, ProjectSaveGuard guard,
             String reloadTitle, Reload<T> reload, Consumer<T> install, String inspection,
             String reviewInstructions, Consumer<ProjectBuild.Report> completed,
-            Runnable curationWritten) {
+            Runnable curationWritten, SavedFieldView savedFieldView) {
         List<Viewable> steps = saved.buildOperations().stream()
                 .map(operation -> (Viewable) card(operation.declarationId(), operation.describe(saved), "Build step"))
                 .toList();
@@ -121,7 +135,7 @@ public final class BuildProjectWorkflow {
         tabs.add(ProcessWorkflowPlan.Tab.component("Saved decisions",
                 () -> decisionView(saved, storage, guard, curationWritten)));
         if (MembershipBuild.configured(saved)) tabs.add(ProcessWorkflowPlan.Tab.component("Membership review",
-                () -> membershipView(saved, storage, guard, curationWritten)));
+                () -> membershipView(saved, storage, guard, curationWritten, savedFieldView)));
         tabs.add(new ProcessWorkflowPlan.Tab("Files it may read or write", files));
         if (!warnings.isEmpty()) {
             List<Viewable> cards = new ArrayList<>();
@@ -140,7 +154,7 @@ public final class BuildProjectWorkflow {
                     loaded.set(result);
                     return result.summary();
                 }), conflict -> reviewWikipediaConflict(owner, conflict),
-                (subject, assessment) -> reviewMembershipConflict(owner, subject, assessment, "Stop build"));
+                (source, row) -> reviewMembershipConflict(owner, source, row, true, savedFieldView));
         return new ProcessWorkflowAction<>() {
             @Override public String id() { return "build-project"; }
             @Override public ProcessWorkflowPipeline pipeline() { return build.pipeline(); }
@@ -390,11 +404,17 @@ public final class BuildProjectWorkflow {
         for (String line : report.files()) {
             files.add(new ProcessWorkflowResults.Card<>(card(line, line, "Written"), null, false));
         }
+        boolean reused = report.outcome() == ProjectBuild.State.CURRENT && !report.steps().isEmpty()
+                && report.steps().stream().allMatch(step -> step.action() == ProjectBuild.Action.REUSED);
         String summary = switch (report.outcome()) {
-            case CURRENT -> outcome.error() == null
-                    ? "Build completed and saved. " + inspection
-                    : "Build completed and saved. Opening the built project failed: "
+            case CURRENT -> {
+                String result = reused ? BUILD_REUSED : "Build completed and saved.";
+                if (outcome.error() != null) {
+                    yield result + " Opening the " + (reused ? "saved" : "built") + " project failed: "
                             + outcome.error().getMessage();
+                }
+                yield reused ? result : result + " " + inspection;
+            }
             case AWAITING_DECISION -> report.steps().stream()
                     .filter(step -> step.action() == ProjectBuild.Action.STOPPED
                             && !step.planned().operation().kind().targetsGraph())
@@ -412,11 +432,11 @@ public final class BuildProjectWorkflow {
         } + " Manifest: " + report.manifest().getPath();
         return new ProcessWorkflowResults<>(
                 "Build " + project.name() + " — " + report.outcome(), summary,
-                "Build already saved",
+                reused ? BUILD_REUSED : "Build already saved",
                 List.of(
                         new ProcessWorkflowResults.Tab<>("Steps", steps),
                         new ProcessWorkflowResults.Tab<>("Files written", files)),
-                null, report.outcome() == ProjectBuild.State.CURRENT
+                null, report.outcome() == ProjectBuild.State.CURRENT && !reused
                         ? "Close — build already saved" : "Close");
     }
 
@@ -444,7 +464,7 @@ public final class BuildProjectWorkflow {
     }
 
     private static JComponent membershipView(GeneratedProjectModel model, DomainStorage storage,
-            ProjectSaveGuard guard, Runnable curationWritten) {
+            ProjectSaveGuard guard, Runnable curationWritten, SavedFieldView savedFieldView) {
         var panel = new JPanel(new BorderLayout());
         var snapshot = storage.snapshotFile(model.name());
         var curation = domain.curation.ManualCuration.forSnapshot(snapshot, guard);
@@ -461,29 +481,15 @@ public final class BuildProjectWorkflow {
                     var cards = rows.stream().map(row -> {
                         var assessment = row.assessment();
                         var card = card(row.owner().getIdentifier() + ":" + assessment.site().field(),
-                                row.owner().getDisplayName() + "." + assessment.site().field(), "Membership assessment");
+                                row.owner().getDisplayName(), "Membership assessment");
                         card.put("Decision", assessment.awaitingDecision()
-                                ? "Awaiting decision — " + assessment.reason() : assessment.decision().rule().label());
-                        if (!assessment.awaitingDecision()) card.put("Members", memberIds(assessment.decision().members()));
-                        var links = new ArrayList<objectview.field.LinkedTextSequence.Part>();
-                        for (var evidence : assessment.evidence()) {
-                            if (!links.isEmpty()) links.add(objectview.field.LinkedTextSequence.text("; "));
-                            links.add(objectview.field.LinkedTextSequence.text(evidence.key()));
-                            for (String url : evidence.sources()) {
-                                links.add(objectview.field.LinkedTextSequence.text(" "));
-                                links.add(objectview.field.LinkedTextSequence.link(url, url));
-                            }
-                            if (!evidence.setAside().isEmpty()) {
-                                links.add(objectview.field.LinkedTextSequence.text(
-                                        " — set aside " + evidence.setAside().size() + ": "));
-                                for (var skipped : evidence.setAside()) {
-                                    links.add(objectview.field.LinkedTextSequence.link(skipped.label(), skipped.url()));
-                                    links.add(objectview.field.LinkedTextSequence.text(" "));
-                                }
-                            }
+                                ? "Awaiting decision" : assessment.decision().rule().label());
+                        if (assessment.awaitingDecision()) {
+                            card.put("Question", MembershipReviewPresentation.prompt(row).question());
+                        } else {
+                            card.put("Members", MembershipReviewPresentation.names(row, assessment.decision().members()));
                         }
-                        card.put("Evidence", objectview.field.LinkedTextSequence.of(
-                                links.toArray(objectview.field.LinkedTextSequence.Part[]::new)));
+                        card.put("Evidence", membershipEvidenceCards(row));
                         return card;
                     }).toList();
                     if (cards.isEmpty()) {
@@ -504,14 +510,13 @@ public final class BuildProjectWorkflow {
                             var row = selected.get();
                             if (row == null || !row.assessment().awaitingDecision()) return;
                             try {
-                                int choice = reviewMembershipConflict(panel, row.owner().getDisplayName(),
-                                        row.assessment(), "Leave undecided");
+                                int choice = reviewMembershipConflict(panel, model, row, false, savedFieldView);
                                 if (choice < 0) return;
                                 MembershipBuild.saveChoice(curation, row.assessment(), choice);
                                 curationWritten.run();
                                 view.dispose();
                                 panel.removeAll();
-                                panel.add(membershipView(model, storage, guard, curationWritten));
+                                panel.add(membershipView(model, storage, guard, curationWritten, savedFieldView));
                                 panel.revalidate();
                                 panel.repaint();
                             } catch (Exception failure) {
@@ -533,32 +538,68 @@ public final class BuildProjectWorkflow {
         return panel;
     }
 
-    private static String memberIds(List<CorroboratedMembership.Identity> members) {
-        return String.join(", ", members.stream().map(CorroboratedMembership.Identity::id).toList());
+    private static List<DynamicViewable> membershipEvidenceCards(MembershipBuild.Inspection row) {
+        return row.assessment().evidence().stream().map(source -> {
+            var card = card(source.key(), row.sourceName(source), "Membership source");
+            card.put("Members named", MembershipReviewPresentation.names(row, source.members()));
+            card.put("Citations", MembershipReviewPresentation.citations(source));
+            return card;
+        }).toList();
     }
 
-    private static int reviewMembershipConflict(java.awt.Component owner, String subject,
-            CorroboratedMembership.Assessment assessment, String cancel) throws Exception {
+    private static int reviewMembershipConflict(java.awt.Component owner, GeneratedProjectModel model,
+            MembershipBuild.Inspection row, boolean building, SavedFieldView savedFieldView) throws Exception {
         if (java.awt.GraphicsEnvironment.isHeadless()) return -1;
-        var options = new ArrayList<String>();
-        var evidence = new StringBuilder();
-        for (var source : assessment.evidence()) {
-            evidence.append("\n").append(source.key()).append(": ").append(memberIds(source.members()));
-            for (String url : source.sources()) evidence.append("\n").append(url);
-            if (!source.setAside().isEmpty()) evidence.append("\nSet aside ")
-                    .append(source.setAside().size()).append(": ")
-                    .append(String.join(", ", source.setAside().stream()
-                            .map(CorroboratedMembership.SetAside::label).toList()));
-        }
-        for (var choice : assessment.choices()) options.add(choice.label());
-        options.add(cancel);
+        var presentation = MembershipReviewPresentation.prompt(row);
+        var options = new ArrayList<>(presentation.options());
+        options.add(building ? "Stop build" : "Leave undecided");
         var selected = new java.util.concurrent.atomic.AtomicInteger();
-        Runnable prompt = () -> selected.set(Dialogs.choose(owner, "Review membership",
-                subject + " — " + assessment.reason() + "\n" + evidence,
-                options.toArray(String[]::new), options.size() - 1));
+        Runnable prompt = () -> {
+            var content = new JPanel(new BorderLayout(0, 6));
+            String status = building ? "Build is waiting for your decision.\n\n" : "";
+            content.add(Dialogs.wrapped(status + presentation.question()), BorderLayout.CENTER);
+            var evidence = new javax.swing.JButton("View sources and member lists…");
+            var actions = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 0, 0));
+            actions.add(evidence);
+            Runnable[] dock = {() -> { }};
+            if (savedFieldView != null) {
+                var configuration = MembershipReviewPresentation.configuration(model, row);
+                var viewConfiguration = new javax.swing.JButton("View membership configuration…");
+                viewConfiguration.setToolTipText("Read saved configuration: " + configuration.fieldPath());
+                viewConfiguration.addActionListener(event -> {
+                    try {
+                        dock[0] = savedFieldView.open(viewConfiguration, model, configuration.declaration(),
+                                "Saved configuration — " + configuration.fieldPath(), configuration.summary());
+                    } catch (IllegalStateException unavailable) {
+                        Dialogs.showMessage(viewConfiguration, unavailable.getMessage(),
+                                "Saved configuration unavailable", javax.swing.JOptionPane.INFORMATION_MESSAGE);
+                    }
+                });
+                actions.add(viewConfiguration);
+            }
+            content.add(actions, BorderLayout.SOUTH);
+            evidence.addActionListener(event -> {
+                var cards = membershipEvidenceCards(row);
+                var detail = SearchableView.builder(cards).sample(cards.getFirst()).columns(1)
+                        .collapsible(false).build();
+                detail.setPreferredSize(new java.awt.Dimension(560, 320));
+                try {
+                    Dialogs.showRaisedMessage(evidence, detail, row.owner().getDisplayName() + " — Membership evidence",
+                            javax.swing.JOptionPane.PLAIN_MESSAGE);
+                } finally {
+                    detail.dispose();
+                }
+            });
+            try {
+                selected.set(Dialogs.choose(owner, "Review membership", content,
+                        options.toArray(String[]::new), options.size() - 1));
+            } finally {
+                dock[0].run();
+            }
+        };
         if (javax.swing.SwingUtilities.isEventDispatchThread()) prompt.run();
         else javax.swing.SwingUtilities.invokeAndWait(prompt);
-        return selected.get() < assessment.choices().size() ? selected.get() : -1;
+        return selected.get() < row.assessment().choices().size() ? selected.get() : -1;
     }
 
 }

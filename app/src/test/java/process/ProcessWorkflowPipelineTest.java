@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ProcessWorkflowPipelineTest {
@@ -12,6 +13,24 @@ class ProcessWorkflowPipelineTest {
         return new ProcessWorkflowPipeline(List.of(
                 new ProcessWorkflowPipeline.Phase("a", "A", "first", List.of("P31")),
                 new ProcessWorkflowPipeline.Phase("b", "B", "second", List.of())));
+    }
+
+    @Test void awaitingAChoiceIsLiveOnlyForTheDurationOfThePrompt() throws Exception {
+        var pipeline = pipeline();
+        pipeline.start("a", "Saving");
+        var messages = new java.util.ArrayList<String>();
+        pipeline.addListener(() -> messages.add(pipeline.decisionWait()));
+        assertEquals("Keep the nine", pipeline.awaitDecision("Awaiting membership decision", () -> {
+            assertEquals("Awaiting membership decision", pipeline.decisionWait());
+            assertEquals(ProcessWorkflowPipeline.Status.RUNNING, pipeline.snapshot().getFirst().status(),
+                    "the operation is still live and cancellable");
+            return "Keep the nine";
+        }));
+        assertEquals(List.of("Awaiting membership decision", ""), messages);
+        assertThrows(IllegalStateException.class, () -> pipeline.awaitDecision("Awaiting membership decision", () -> {
+            throw new IllegalStateException("dialog closed unexpectedly");
+        }));
+        assertEquals("", pipeline.decisionWait());
     }
 
     @Test void startingTheNextPhaseCompletesThePreviousOne() {

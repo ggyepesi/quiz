@@ -42,10 +42,14 @@ public final class MembershipBuild {
 
     @FunctionalInterface public interface Review {
         /** The index of a listed whole-list choice, or -1 to leave it for review. */
-        int decide(String owner, Assessment assessment) throws Exception;
+        int decide(GeneratedProjectModel model, Inspection inspection) throws Exception;
     }
 
-    public record Inspection(WikidataDynamicObject owner, Assessment assessment) { }
+    public record Inspection(WikidataDynamicObject owner, Assessment assessment, String configuredClass,
+                             Map<Identity, String> memberNames, Map<String, String> sourceNames) {
+        public String memberName(Identity member) { return memberNames.getOrDefault(member, "Unnamed member"); }
+        public String sourceName(Evidence source) { return sourceNames.getOrDefault(source.key(), "Retained evidence"); }
+    }
 
     public static Assessment saveChoice(ManualCuration curation, Assessment assessment, int answer)
             throws IOException {
@@ -89,12 +93,18 @@ public final class MembershipBuild {
         var owners = pool.stream().filter(value -> !value.isPart() && value.hasTypeStamp()).toList();
         var resolver = new WikipediaLinkedReferenceResolver(owners);
         var byQid = new LinkedHashMap<String, List<WikidataDynamicObject>>();
+        var memberNames = new LinkedHashMap<Identity, String>();
         var statements = new LinkedHashMap<String, WikidataStatementSource>();
         for (var instance : owners) {
+            String name = instance.getDisplayName();
+            if (name != null && !name.isBlank() && !name.equals(instance.qid())) {
+                memberNames.putIfAbsent(identity(model, instance), name);
+            }
             var qid = SourceIdentities.wikidataQid(instance);
             if (qid != null) byQid.computeIfAbsent(qid, ignored -> new ArrayList<>()).add(instance);
             instance.wikidataStatementSources().forEach(statement -> statements.putIfAbsent(statement.statement(), statement));
         }
+        var names = Map.copyOf(memberNames);
 
         List<Inspection> result = new ArrayList<>();
         for (var configured : fields(model)) {
@@ -116,6 +126,7 @@ public final class MembershipBuild {
                             + " has a saved field correction; review or remove it before using corroborated membership");
                 }
                 var evidence = new ArrayList<Evidence>();
+                var sourceNames = new LinkedHashMap<String, String>();
                 var matches = owner.wikidataRelationRouteMatches(configured.owner().className(), field.name());
                 for (var route : inputs.routes()) {
                     var reached = matches.stream().filter(match -> route.id().equals(match.routeId())).toList();
@@ -137,7 +148,9 @@ public final class MembershipBuild {
                     }
                     var sources = ids.stream().sorted().map(statements::get).filter(Objects::nonNull).toList();
                     String origin = sharedReference(sources, ids.size());
-                    evidence.add(new Evidence("Wikidata route: " + route.id(), route.membershipClaimKind(),
+                    String evidenceKey = "Wikidata route: " + route.id();
+                    sourceNames.put(evidenceKey, CorroboratedMembershipInputs.sourceName(route));
+                    evidence.add(new Evidence(evidenceKey, route.membershipClaimKind(),
                             origin, ids.stream().sorted().toList().toString(), members,
                             sources.stream().map(WikidataStatementSource::statementUrl).toList(),
                             setAside.stream().distinct().toList()));
@@ -169,11 +182,15 @@ public final class MembershipBuild {
                     String content = ContentDigest.sha256(row.text().strip() + "\n"
                             + rowLinks.stream().map(link -> link.text().strip() + " → "
                                     + link.targetTitle().replace('_', ' ').strip()).toList()).encoded();
-                    evidence.add(new Evidence("Wikipedia row: " + key, Kind.GROUP_LIST, origin(box.document().url()),
+                    String evidenceKey = "Wikipedia row: " + key;
+                    sourceNames.put(evidenceKey, CorroboratedMembershipInputs.sourceName(key));
+                    evidence.add(new Evidence(evidenceKey, Kind.GROUP_LIST, origin(box.document().url()),
                             content, members, url.isBlank() ? List.of() : List.of(url), setAside));
                 }
                 var site = new Site(identity(model, owner), field.name());
-                result.add(new Inspection(owner, CorroboratedMembership.assess(site, evidence, known.get(site))));
+                result.add(new Inspection(owner, CorroboratedMembership.assess(site, evidence, known.get(site)),
+                        configured.owner().className(),
+                        names, Map.copyOf(sourceNames)));
             }
         }
         return List.copyOf(result);
@@ -226,7 +243,7 @@ public final class MembershipBuild {
                         + String.join(", ", source.setAside().stream().map(SetAside::label).toList()));
             }
             if (assessment.awaitingDecision()) {
-                int answer = reviewer == null ? -1 : reviewer.decide(name, assessment);
+                int answer = reviewer == null ? -1 : reviewer.decide(model, inspection);
                 context.cancellation().throwIfCancelled();
                 if (answer < 0) return new Result(ProjectBuild.State.AWAITING_DECISION,
                         name + ": " + assessment.reason() + " Open Build project to review the lists.");

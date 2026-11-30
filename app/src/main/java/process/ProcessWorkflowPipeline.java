@@ -41,6 +41,7 @@ public final class ProcessWorkflowPipeline {
     private final Map<String, PhaseState> states = new LinkedHashMap<>();
     private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
     private String activeId;
+    private String decisionWait = "";
 
     public ProcessWorkflowPipeline(List<Phase> phases) {
         this.phases = phases == null ? List.of() : List.copyOf(phases);
@@ -83,9 +84,31 @@ public final class ProcessWorkflowPipeline {
         if (listener != null) listeners.add(listener);
     }
 
+    public void removeListener(Runnable listener) {
+        listeners.remove(listener);
+    }
+
     public synchronized void reset() {
         states.replaceAll((id, state) -> pending(state.phase()));
         activeId = null;
+        decisionWait = "";
+        changed();
+    }
+
+    /** A live run can be paused for input without ending its phase or canceling it. */
+    public <T> T awaitDecision(String message, java.util.concurrent.Callable<T> choose) throws Exception {
+        setDecisionWait(message);
+        try {
+            return choose.call();
+        } finally {
+            setDecisionWait("");
+        }
+    }
+
+    public synchronized String decisionWait() { return decisionWait; }
+
+    private synchronized void setDecisionWait(String message) {
+        decisionWait = clean(message);
         changed();
     }
 
@@ -182,6 +205,7 @@ public final class ProcessWorkflowPipeline {
             update(id, status, summary);
         }
         activeId = null;
+        decisionWait = "";
         changed();
     }
 

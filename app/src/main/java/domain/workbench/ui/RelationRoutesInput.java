@@ -5,6 +5,7 @@ import domain.datasource.graph.RelationRoute;
 import domain.datasource.persistence.RelationRouteJsonCodec;
 import domain.datasource.wikidata.WikidataRouteRelation;
 import domain.membership.CorroboratedMembership.Kind;
+import wikidata.ui.WikidataIdText;
 import wikidata.ui.WikidataLinks;
 
 import javax.swing.*;
@@ -14,12 +15,13 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 /** Structural editor for a persisted finite relation-route list. */
 final class RelationRoutesInput extends JPanel {
     private final String providerId;
-    private final JLabel summary = new JLabel("No routes configured");
-    private final JButton configure = new JButton("Configure routes…");
+    private final WikidataIdText summary = new WikidataIdText();
+    private final JButton configure = new JButton("Edit Wikidata relationships…");
     private List<RelationRoute> routes;
     private final Runnable changed;
 
@@ -28,9 +30,12 @@ final class RelationRoutesInput extends JPanel {
         this.providerId = providerId == null ? "" : providerId.trim();
         this.changed = changed == null ? () -> { } : changed;
         this.routes = RelationRouteJsonCodec.parse(value, this.providerId);
+        ReadOnlyText.keep(summary);
         configure.addActionListener(event -> edit());
         add(summary, BorderLayout.CENTER);
-        add(configure, BorderLayout.EAST);
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        actions.add(configure);
+        add(actions, BorderLayout.SOUTH);
         refreshSummary();
     }
 
@@ -39,7 +44,6 @@ final class RelationRoutesInput extends JPanel {
     @Override public void setEnabled(boolean enabled) {
         super.setEnabled(enabled);
         configure.setEnabled(enabled);
-        summary.setEnabled(enabled);
     }
 
     private void edit() {
@@ -92,7 +96,7 @@ final class RelationRoutesInput extends JPanel {
         content.add(south, BorderLayout.SOUTH);
 
         Window owner = SwingUtilities.getWindowAncestor(this);
-        JDialog dialog = new JDialog(owner, "Configure bounded relation routes",
+        JDialog dialog = new JDialog(owner, "Edit Wikidata relationships",
                 Dialog.ModalityType.APPLICATION_MODAL);
         JButton apply = new JButton("Use routes");
         JButton cancel = new JButton("Cancel");
@@ -151,19 +155,32 @@ final class RelationRoutesInput extends JPanel {
     }
 
     private void refreshSummary() {
-        int steps = routes.stream().mapToInt(route -> route.steps().size()).sum();
-        summary.setText(routes.isEmpty() ? "No routes configured"
-                : routes.size() + " route(s), " + steps + " explicit step(s)");
-        summary.setToolTipText(routes.stream().map(route -> route.label()
-                + (route.membershipClaimKind() == null ? "" : " (" + claimLabel(route.membershipClaimKind()) + ")") + ": "
-                + route.steps().stream().map(step -> arrow(step.direction())
-                        + step.relation().relationId())
-                        .collect(java.util.stream.Collectors.joining(" → ")))
-                .collect(java.util.stream.Collectors.joining("; ")));
+        summary.setPlainText(routes.isEmpty() ? "None configured"
+                : routes.stream().map(RelationRoutesInput::describeRoute).collect(Collectors.joining("\n")));
     }
 
-    private static String arrow(GraphTraversalDirection direction) {
-        return direction == GraphTraversalDirection.INCOMING ? "incoming " : "outgoing ";
+    private static String describeRoute(RelationRoute route) {
+        String header = route.label() + (route.membershipClaimKind() == null ? ""
+                : " (" + claimLabel(route.membershipClaimKind()) + ")");
+        if (route.steps().size() == 1) return header + ": " + describeStep(route.steps().getFirst());
+        var lines = new ArrayList<String>();
+        lines.add(header);
+        for (int i = 0; i < route.steps().size(); i++) {
+            lines.add("Step " + (i + 1) + ": " + describeStep(route.steps().get(i)));
+        }
+        return String.join("\n", lines);
+    }
+
+    private static String describeStep(RelationRoute.Step step) {
+        var relation = WikidataRouteRelation.parse(step.relation());
+        String property = relation == null ? step.relation().relationId() : switch (relation.kind()) {
+            case PROPERTY -> relation.pid();
+            case STATEMENT -> relation.pid() + " statement";
+            case QUALIFIER -> relation.pid() + " qualifier";
+        };
+        return step.direction() == GraphTraversalDirection.INCOMING
+                ? "Related record → " + property + " → this record"
+                : "This record → " + property + " → related record";
     }
 
     private static String claimLabel(Kind kind) {

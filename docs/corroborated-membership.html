@@ -81,7 +81,7 @@ Egyptian gods project made two such decisions on 2026-11-28, and both followed o
 </tbody>
 </table></div>
 <p>The question was never "is Wikidata or Wikipedia more reliable". The group-side lists and
-individual member claims play different roles. Ogdoad's one group-side list agrees with its
+member-side claims play different roles. Ogdoad's one group-side list agrees with its
 member-side claims; it is not an example of two agreeing group-side lists. This note makes
 those distinctions part of a stored, visible field policy.</p>
 <h2 id="two-kinds-of-claim">Two kinds of claim</h2>
@@ -303,7 +303,7 @@ ModelBuilder exposes <strong>Agreement and group-side lists decide; review the r
 class's declared members field. Build may add or remove members before Save or Publish;
 the field editor and Build plan show that field-level effect beside the individual
 sources' acquisition effects.
-In <strong>Configure routes</strong>, set <strong>Membership claim</strong> on the first row of each route: <strong>Group-side
+In <strong>Edit Wikidata relationships…</strong>, set <strong>Membership claim</strong> on the first row of each route: <strong>Group-side
 list</strong>, <strong>Member-side claim</strong>, or <strong>Not set</strong>. This is one authored choice for the whole route;
 the property and direction do not infer it. The rendered Wikipedia infobox recipe exposes
 its own <strong>Membership claim</strong> declaration. Use <strong>Apply field source</strong>, then save the project.
@@ -322,12 +322,23 @@ that could not be read, or a link with several compatible loaded targets.</p>
 checkout, not a shipped project. Its companion snapshot is ignored by Git and is required
 for this replay; committing only the model and its metadata would not make the pilot runnable
 on another checkout. The shipped <strong>Egyptian Gods</strong> model and its legacy rules stay unchanged.</p>
-<p>The pilot uses the retained evidence and loaded deities from Egyptian Gods, with only Ennead
-and Ogdoad as group owners. Its Build contains no acquisition step. In Unified Workbench,
-open the pilot, run <strong>Build project</strong>, and choose <strong>Keep the group-side list</strong> when Ennead
-asks about Mut. The expected result is nine Ennead members (Nephthys included, Mut excluded)
-and eight Ogdoad members without a prompt. Closing review without choosing leaves the previous
-snapshot unchanged.</p>
+<p>The pilot tests one policy on two groups using evidence already saved from Egyptian Gods.
+It does not fetch new data or add new deities. Ennead's Wikipedia <strong>Members</strong> row lists nine,
+including Nephthys, while a member-side Wikidata claim points from Mut to Ennead. Build asks
+whether to <strong>Keep the listed 9 members</strong> or add Mut. Ogdoad's Wikidata group-side list agrees with its
+member-side claims, so Build accepts its eight members without asking.</p>
+<p>The policy and source settings belong to <strong>DeityGroup → Fields → members</strong>. In the Keep
+dialog, <strong>View membership configuration…</strong> moves the field editor into a read-only
+<strong>Configuration</strong> tab beside <strong>Explanation</strong>. The Wikidata relationships are listed in
+<strong>Configuration</strong> with clickable properties, direction, and claim kind. Clicking again brings that window forward;
+closing either window returns the editor to the workbench. <strong>View sources and member
+lists…</strong> shows the evidence for the group being reviewed.</p>
+<p>An unchanged rerun reuses the saved result and says <strong>Already up to date — nothing
+changed</strong>. To test the Keep dialog again, use a separately named local copy of the pilot's
+model and snapshot without copying its curation or Build manifest. In the copy, open
+<strong>Build project → Execute</strong>. While Ennead is awaiting a choice, Build says <strong>Awaiting
+membership decision</strong>. Use <strong>Stop build</strong> to leave that copy undecided for another test.
+The original pilot's saved choice and instances stay intact.</p>
 <p>The pilot census counts modeled members, not every record needed to resolve a reference.
 The original pilot's 69 <code>WikidataDynamicObject</code> entries were unstamped reference targets
 already present in the retained input, not candidates reached by either group's membership

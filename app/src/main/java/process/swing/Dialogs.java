@@ -149,7 +149,12 @@ public final class Dialogs {
     /** One decision among named, complete actions; closing the dialog chooses the default. */
     public static int choose(Component parent, String title, String message,
             String[] options, int defaultOption) {
-        int answer = JOptionPane.showOptionDialog(owner(parent), wrapped(message), title,
+        return choose(parent, title, wrapped(message), options, defaultOption);
+    }
+
+    public static int choose(Component parent, String title, JComponent content,
+            String[] options, int defaultOption) {
+        int answer = JOptionPane.showOptionDialog(owner(parent), content, title,
                 JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE, null, options,
                 options[defaultOption]);
         return answer < 0 ? defaultOption : answer;

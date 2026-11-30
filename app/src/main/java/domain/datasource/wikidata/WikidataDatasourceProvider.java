@@ -359,15 +359,15 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
             return SourceValueSchema.collection(SourceValueKind.ENTITY_REFERENCE, ID);
         }
         @Override public List<ParameterDescriptor> parameters() {
-            return List.of(new ParameterDescriptor(ROUTES_PARAMETER, "Routes",
+            return List.of(new ParameterDescriptor(ROUTES_PARAMETER, "Wikidata relationships",
                     ParameterDescriptor.Kind.RELATION_ROUTES, true, "", List.of(),
-                    "Finite ordered relation routes. Configure them with the route editor; "
-                            + "no route repeats or follows an implicit closure."));
+                    "Read each arrow in the direction of the Wikidata claim. For a path with "
+                            + "several steps, each step starts where the previous one ended."));
         }
         @Override public List<domain.datasource.api.ConfigurationElement>
                 configurationElements(domain.datasource.api.SourceBinding binding) {
             if (unconfigured(binding)) return List.of(new domain.datasource.api.ConfigurationElement(
-                    ROUTES_PARAMETER, "Routes: not configured"));
+                    ROUTES_PARAMETER, "Wikidata relationships: not configured"));
             WikidataRelationRouteSpec spec = WikidataRelationRouteSpec.parse(
                     binding.recipe().parameter(ROUTES_PARAMETER));
             return java.util.stream.IntStream.range(0, spec.routes().size()).mapToObj(index -> {

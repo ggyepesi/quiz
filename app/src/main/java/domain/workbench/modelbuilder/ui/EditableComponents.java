@@ -1,6 +1,7 @@
 package domain.workbench.modelbuilder.ui;
 
 import domain.workbench.ui.ConfigurationTreePanel;
+import domain.workbench.ui.ReadOnlyText;
 
 import javax.swing.AbstractButton;
 import javax.swing.JComboBox;
@@ -34,9 +35,6 @@ public final class EditableComponents {
             EditableComponents.class.getName() + ".originalBackground";
     private static final String INACTIVE_STYLE =
             EditableComponents.class.getName() + ".inactiveStyle";
-    private static final String ALWAYS_READ_ONLY =
-            EditableComponents.class.getName() + ".alwaysReadOnly";
-
     /** Rows sampled to decide whether a table can be typed into. A configuration table
      *  declares the same editability for every row, so sampling keeps a long one cheap. */
     private static final int EDITABLE_SAMPLE_ROWS = 50;
@@ -46,14 +44,13 @@ public final class EditableComponents {
     /** Declare text that is informational even while its surrounding editor is unlocked. */
     public static void keepReadOnly(JTextComponent text) {
         if (text == null) return;
-        text.putClientProperty(ALWAYS_READ_ONLY, Boolean.TRUE);
-        text.setEditable(false);
+        ReadOnlyText.keep(text);
     }
 
     /** Whether {@code text} was declared informational by {@link #keepReadOnly}: it shows,
      *  and nothing typed or rendered into it is configuration. */
     public static boolean isInformational(JTextComponent text) {
-        return text != null && Boolean.TRUE.equals(text.getClientProperty(ALWAYS_READ_ONLY));
+        return ReadOnlyText.declared(text);
     }
 
     public static void setEditable(Component component, boolean editable) {
@@ -79,7 +76,7 @@ public final class EditableComponents {
             // Remember the writable appearance before giving them that opportunity;
             // otherwise unlocking faithfully restores the inactive grey it recorded.
             boolean writable = editable
-                    && !Boolean.TRUE.equals(text.getClientProperty(ALWAYS_READ_ONLY));
+                    && !ReadOnlyText.declared(text);
             if (!writable) {
                 styleText(text, false);
                 text.setEditable(false);
