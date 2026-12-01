@@ -25,9 +25,13 @@ import objectview.render.FieldLabels;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /** Another, read-only view of the saved configuration, with Build placements as details. */
@@ -51,6 +55,110 @@ public final class BuildSources {
     }
 
     public enum Use { SCHEDULED, REUSED }
+
+    /** One line of the compact view. It keeps the contributions, not just their captions. */
+    public record Row(String source, String className, String role, List<Contribution> contributions) {
+        public Row { contributions = List.copyOf(contributions); }
+
+        public List<Item> items() {
+            return contributions.stream().flatMap(contribution -> contribution.mappings().stream()
+                    .map(mapping -> new Item(mapping, contribution.methodDescription()))).toList();
+        }
+
+        public String how() {
+            return contributions.stream().map(Contribution::methodDescription).distinct()
+                    .collect(Collectors.joining("\n"));
+        }
+
+        public String when() {
+            var byStage = new EnumMap<SourceEffect.Stage, LinkedHashSet<SourceEffect.Change>>(SourceEffect.Stage.class);
+            items().forEach(item -> item.mapping().effect().activities().forEach(activity ->
+                    byStage.computeIfAbsent(activity.stage(), ignored -> new LinkedHashSet<>())
+                            .addAll(activity.changes())));
+            return new SourceEffect("", byStage.entrySet().stream()
+                    .map(entry -> new SourceEffect.Activity(entry.getKey(), List.copyOf(entry.getValue())))
+                    .toList()).activitiesText();
+        }
+    }
+
+    /** A mapping together with its own method, even when several share a compact row. */
+    public record Item(Mapping mapping, String how) {
+        public String caption(Function<String, String> names) {
+            String input = readable(mapping.input(), names);
+            return mapping.output().isBlank() ? input : mapping.output() + " ← " + input;
+        }
+
+        public String when() { return mapping.effect().activitiesText(); }
+    }
+
+    private static final List<String> ROLE_ORDER = List.of("Finds instances", "Admitted by review",
+            "Identity and names", "Fills fields", "Links existing instances", "Evidence");
+
+    /** The compact rows, merged by datasource, class and role, in reading order. */
+    public static List<Row> rows(List<Source> sources) {
+        var merged = new LinkedHashMap<List<String>, List<Contribution>>();
+        for (var source : sources) {
+            for (var contribution : source.contributions()) {
+                merged.computeIfAbsent(List.of(source.name(), contribution.className(), role(contribution)),
+                        ignored -> new ArrayList<>()).add(contribution);
+            }
+        }
+        var classOrder = new ArrayList<String>();
+        merged.keySet().forEach(key -> { if (!classOrder.contains(key.get(1))) classOrder.add(key.get(1)); });
+        var sourceOrder = sources.stream().map(Source::name).distinct().toList();
+        return merged.entrySet().stream().map(entry -> new Row(entry.getKey().get(0), entry.getKey().get(1),
+                        entry.getKey().get(2), entry.getValue()))
+                .sorted(Comparator.<Row>comparingInt(row -> sourceOrder.indexOf(row.source()))
+                        .thenComparingInt(row -> classOrder.indexOf(row.className()))
+                        .thenComparingInt(row -> ROLE_ORDER.indexOf(row.role())))
+                .toList();
+    }
+
+    private static String role(Contribution contribution) {
+        return switch (contribution.role()) {
+            case DISCOVERY -> "Finds instances";
+            case IDENTITY, CORRESPONDENCE -> "Identity and names";
+            case VALUES -> contribution.mappings().stream().allMatch(mapping -> mapping.source() != null
+                    && mapping.source().target().scope() == BindingScope.CLASS_NAMES)
+                    ? "Identity and names" : "Fills fields";
+            case LINKS -> "Links existing instances";
+            case EVIDENCE -> "Evidence";
+            case ADMISSION -> "Admitted by review";
+        };
+    }
+
+    private static final java.util.regex.Pattern TABLE =
+            java.util.regex.Pattern.compile("section ‘([^’]*)’[^;]*?(?:, owner (Q\\d+))?$");
+    private static final java.util.regex.Pattern QID = java.util.regex.Pattern.compile("\\b(Q\\d+)\\b");
+
+    /** Names instead of identifiers: a table by its own heading, an instance by its label. */
+    public static String readable(String text, java.util.function.Function<String, String> names) {
+        var table = TABLE.matcher(text);
+        if (text.contains("Wikipedia table") && table.find()) {
+            String[] path = table.group(1).split(" > ");
+            text = "table “" + path[path.length - 1] + "”" + (table.group(2) == null ? "" : " for " + table.group(2));
+        }
+        return QID.matcher(text).replaceAll(match -> java.util.regex.Matcher.quoteReplacement(
+                names.apply(match.group(1))));
+    }
+
+    /** Labels of the saved instances, so the view can name them; empty when nothing is saved. */
+    public static Map<String, String> savedLabels(GeneratedProjectModel model, DomainStorage storage) {
+        var snapshot = storage.snapshotFile(model.name());
+        if (!snapshot.isFile()) return Map.of();
+        try {
+            var labels = new LinkedHashMap<String, String>();
+            for (var object : ProjectLoad.project(model, storage, snapshot).objects()) {
+                String qid = object.qid(), label = object.getDisplayName();
+                if (!qid.isBlank() && label != null && !label.isBlank() && !label.equals(qid)) {
+                    labels.putIfAbsent(qid, label);
+                }
+            }
+            return Map.copyOf(labels);
+        } catch (Exception unreadable) {
+            return Map.of();
+        }
+    }
 
     public record Placement(String step, SourceEffect.Stage stage, Use use) {
         public String description() { return use == Use.REUSED ? step + " (reused)" : step; }
@@ -107,11 +215,13 @@ public final class BuildSources {
         public String caption() { return role.verb + target + " — " + method.name(); }
 
         public String how() {
+            return role == Role.DISCOVERY
+                    ? methodDescription() + " Selection: " + mappingSummaries() + "." : methodDescription();
+        }
+
+        String methodDescription() {
             var article = inputs.stream().filter(input ->
                     input.kind() == SourceInputRequirement.Kind.ARTICLE_CORRESPONDENCE).findFirst();
-            if (role == Role.DISCOVERY) {
-                return method.how() + " Selection: " + mappingSummaries() + ".";
-            }
             if (article.isEmpty()) return method.how();
             String link = "Follows the Wikipedia article link";
             if (article.get().sourceId().equals(EntityRef.WIKIDATA)) {
@@ -244,7 +354,8 @@ public final class BuildSources {
                     new Group(owner.className(), target, Role.EVIDENCE,
                             new ContributionMethod("Selected membership sentence",
                                     CorroboratedMembershipInputs.SELECTED_SENTENCE_RULE), List.of()),
-                    new Mapping(null, null, document, Kind.GROUP_LIST.label(), target,
+                    new Mapping(null, null, document + " (" + Kind.GROUP_LIST.label() + ")",
+                            "evidence for " + FieldLabels.humanize(field), target,
                             "Saved curation → " + document + " → selected membership sentence",
                             effect, List.of(), List.of(),
                             placements.stream().filter(p -> p.stage() == SourceEffect.Stage.BUILD).toList(), null));
@@ -341,35 +452,37 @@ public final class BuildSources {
                         SourceEffect.change(SourceEffect.Kind.ADMIT)), settings, List.of(), placements, input);
     }
 
-    /** The plain-text artifact renders the same structure as the workbench. */
+    /** The plain-text artifact renders the same compact rows as the workbench. */
     public static String describe(List<Source> sources) {
+        var rows = rows(sources);
         var out = new StringBuilder();
-        for (var source : sources) {
-            out.append("== ").append(source.name()).append(" ==\n");
-            for (var contribution : source.contributions()) {
-                out.append(contribution.caption()).append('\n')
-                        .append("  how: ").append(contribution.how()).append('\n')
-                        .append("  provides: ").append(contribution.provides()).append('\n');
-                for (var mapping : contribution.mappings()) {
-                    out.append("  - ").append(mapping.summary()).append('\n')
-                            .append("    target: ").append(mapping.target()).append('\n')
-                            .append("    configured at: ").append(mapping.configuredAt()).append('\n')
-                            .append("    Build: ").append(mapping.buildPlacement()).append('\n');
-                    mapping.effect().descriptionElements().forEach(row ->
-                            out.append("    ").append(row.caption()).append('\n'));
-                    mapping.referencedInputs().forEach(input ->
-                            out.append("    referenced input: ").append(input).append('\n'));
-                    describeSettings(out, mapping.settings(), "    ");
+        String source = null, className = null;
+        for (var row : rows) {
+            if (!row.source().equals(source)) {
+                source = row.source();
+                className = null;
+                out.append("== ").append(source).append(" ==\n");
+            }
+            if (!row.className().equals(className)) {
+                className = row.className();
+                out.append(className).append('\n');
+            }
+            out.append("  ").append(row.role()).append(": ")
+                    .append(row.items().stream().map(item -> item.caption(Function.identity())).distinct()
+                            .collect(Collectors.joining(" · "))).append('\n');
+            out.append("    How: ").append(row.how().replace("\n", "\n         ")).append('\n')
+                    .append("    When: ").append(row.when()).append('\n');
+            for (var item : row.items()) {
+                var mapping = item.mapping();
+                out.append("    - ").append(item.caption(Function.identity()))
+                        .append(" — configured at ").append(mapping.configuredAt())
+                        .append(" — Build: ").append(mapping.buildPlacement()).append('\n');
+                if (!item.when().equals(row.when())) {
+                    out.append("      When: ").append(item.when()).append('\n');
                 }
             }
         }
         return out.toString();
     }
 
-    private static void describeSettings(StringBuilder out, List<ConfigurationElement> settings, String indent) {
-        for (var setting : settings) {
-            out.append(indent).append("- ").append(setting.caption()).append('\n');
-            describeSettings(out, setting.children(), indent + "  ");
-        }
-    }
 }

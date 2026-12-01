@@ -185,21 +185,24 @@ public final class BuildProjectWorkflow {
         panel.add(Dialogs.wrapped("Reading the saved datasource configuration and checking the Build plan. "
                 + "No datasources are being fetched."),
                 BorderLayout.NORTH);
-        new SwingWorker<List<BuildSources.Source>, Void>() {
-            @Override protected List<BuildSources.Source> doInBackground() throws Exception {
-                return BuildSources.saved(saved, storage);
+        record Inputs(List<BuildSources.Source> sources, java.util.Map<String, String> labels) { }
+        new SwingWorker<Inputs, Void>() {
+            @Override protected Inputs doInBackground() throws Exception {
+                return new Inputs(BuildSources.saved(saved, storage), BuildSources.savedLabels(saved, storage));
             }
 
             @Override protected void done() {
                 panel.removeAll();
                 try {
-                    var cards = get();
-                    if (cards.stream().noneMatch(BuildSources.Source::scheduled)) {
+                    var inputs = get();
+                    var cards = inputs.sources();
+                    if (cards.stream().filter(source -> source.provider() != null)
+                            .noneMatch(BuildSources.Source::scheduled)) {
                         panel.add(Dialogs.wrapped("No datasource inputs are scheduled for this Build. The saved configuration is shown below."),
                                 BorderLayout.NORTH);
                     }
                     if (!cards.isEmpty()) {
-                        panel.add(BuildInputsView.grouped(cards), BorderLayout.CENTER);
+                        panel.add(BuildInputsView.grouped(cards, inputs.labels()), BorderLayout.CENTER);
                     }
                 } catch (InterruptedException interrupted) {
                     Thread.currentThread().interrupt();

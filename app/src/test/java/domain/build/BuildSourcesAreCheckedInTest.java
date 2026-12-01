@@ -10,6 +10,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -34,9 +35,15 @@ class BuildSourcesAreCheckedInTest {
         var sources = BuildSources.saved(model, storage);
         var wikipedia = sources.stream().filter(source -> source.name().equals("Wikipedia")).findFirst().orElseThrow();
         assertTrue(wikipedia.contributions().stream().anyMatch(contribution ->
-                contribution.provides().contains("Theban Triad → group-side list")));
+                contribution.provides().contains("Theban Triad (group-side list) → evidence for Members")));
+        var savedCuration = sources.stream().filter(source -> source.name().equals(BuildSources.SAVED_CURATION))
+                .findFirst().orElseThrow();
+        assertTrue(savedCuration.contributions().stream().allMatch(c -> c.role() == BuildSources.Role.ADMISSION),
+                "saved review choices are not scheduled datasource inputs");
         String actual = "# Egyptian Gods — Build inputs and sources, grouped by contribution (clean Build)\n"
                 + BuildSources.describe(sources);
+        assertFalse(actual.contains("Decides members"));
+        assertFalse(actual.contains("saved choice of"));
 
         Path actualFile = GOLDEN.resolveSibling("build-sources.actual.txt");
         if (Boolean.getBoolean("build.sources.write")) {

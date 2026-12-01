@@ -126,6 +126,12 @@ public record SourceEffect(String reads, List<Activity> activities) {
                 .map(activity -> activity.stage().label() + ": " + describe(activity)).toList());
     }
 
+    /** A compact explanation that always says when each effect takes place. */
+    public String activitiesText() {
+        if (activities.isEmpty()) return "";
+        return sameChangesInEveryActivity() ? runsDuringText() + ": " + changesText() : changesText();
+    }
+
     /** The key of the Reads row in {@link #descriptionElements()}. */
     public static final String READS = "reads";
 

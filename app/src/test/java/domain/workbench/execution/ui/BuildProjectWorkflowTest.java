@@ -122,40 +122,81 @@ class BuildProjectWorkflowTest {
         assertNotNull(sourceTab.content(), "loading saved build state belongs off the Swing thread");
         var steps = ProjectBuild.plan(project, DomainStorage.in(directory.toFile()));
         var entries = BuildSources.of(project, steps);
-        var grouped = BuildInputsView.cards(entries);
-        var sources = grouped.get("Wikipedia");
-        var infobox = sources.stream()
-                .filter(card -> card.getDisplayName().contains("Infobox row links"))
-                .toList();
-        assertEquals(1, infobox.size(), "retaining and applying the same binding do not duplicate it");
-        var card = infobox.getFirst();
-        assertTrue(card.getDisplayName().startsWith("Supplies evidence for DeityGroup.members"));
+        var rows = BuildSources.rows(entries);
+        // A shared row is compact without losing the separate effects of its inputs.
+        var evidence = rows.stream().filter(row -> row.source().equals("Wikipedia")
+                && row.className().equals("DeityGroup") && row.role().equals("Evidence")).toList();
+        assertEquals(1, evidence.size(), rows.toString());
+        var row = evidence.getFirst();
+        assertEquals(2, row.items().size(), "retaining and applying the same binding do not duplicate it");
+
+        var card = BuildInputsView.card(row, java.util.function.Function.identity(), false);
+        assertTrue(card.getDisplayName().contains("evidence for Members"));
+        assertEquals("DeityGroup", card.get("Class"));
         assertTrue(card.get("How").toString().contains("Follows the Wikipedia article link"));
-        assertTrue(card.get("Provides").toString().contains("replaces the list (only Q233458)"));
-        var mappings = (List<?>) card.get("Mappings");
-        assertEquals(1, mappings.size());
-        var mapping = (DynamicViewable) mappings.getFirst();
-        assertEquals("1 · Generate project; 2 · Save project", mapping.get("Build"));
-        var configuration = reference(mapping, "Configured at");
+        var timing = card.get("When").toString();
+        assertTrue(timing.contains("Generate: retains source evidence"), timing);
+        assertTrue(timing.contains("Build, before Save or Publish:"), timing);
+        var mappings = (List<?>) card.get("Settings");
+        assertEquals(2, mappings.size());
+        var infobox = mappings.stream().map(DynamicViewable.class::cast)
+                .filter(mapping -> "1 · Generate project; 2 · Save project".equals(mapping.get("Build")))
+                .findFirst().orElseThrow();
+        assertTrue(infobox.get("When").toString().contains("replaces the list (only Q233458)"));
+        assertTrue(infobox.get("How").toString().contains("Reads links from the configured infobox row"));
+        var configuration = reference(infobox, "Configured at");
         assertTrue(configuration.getDisplayName().contains("Fields → members"));
         assertTrue(FieldSet.of(configuration).read("Settings") instanceof List<?> settings
                 && settings.stream().map(Viewable.class::cast).anyMatch(setting ->
                         setting.getDisplayName().contains("Rendered.Members")));
-
-        var reviewOnly = sources.stream().filter(row -> row.getDisplayName().contains("table-column links"))
+        var reviewOnly = mappings.stream().map(DynamicViewable.class::cast)
+                .filter(mapping -> "Enrich retains evidence; changes need review".equals(mapping.get("Build")))
                 .findFirst().orElseThrow();
-        assertTrue(reviewOnly.get("Provides").toString().endsWith("(changes need review)"));
-        var reviewMapping = (DynamicViewable) ((List<?>) reviewOnly.get("Mappings")).getFirst();
-        assertEquals("Enrich retains evidence; changes need review", reviewMapping.get("Build"));
+        assertFalse(reviewOnly.get("When").toString().contains("Build, before Save or Publish"));
+        assertTrue(reviewOnly.get("When").toString().contains("Find data review: proposes changes for review"));
 
         SwingUtilities.invokeAndWait(() -> {
-            var view = assertInstanceOf(GroupView.class, BuildInputsView.grouped(entries));
+            var panel = BuildInputsView.grouped(entries, Map.of());
+            var view = find(panel, GroupView.class);
             var root = view.getRootGroup();
             var children = root.getChildren().stream().map(Viewable::getDisplayName).toList();
             assertTrue(children.containsAll(List.of("Wikipedia", "Wikidata")), children.toString());
-            assertEquals(sources.size(), root.getChild("Wikipedia").getMembers().size());
-            assertTrue(view.selectedGroup() != root, "open on one datasource, not all the contributions");
+            assertEquals(1, root.getChild("Wikipedia")
+                    .getChild("DeityGroup").getMembers().size());
+            assertTrue(view.selectedGroup() != root, "open on one datasource, not all the inputs");
+
+            var byClass = (javax.swing.JToggleButton) findNamed(panel, "build.inputs.by-class");
+            byClass.doClick();
+            var classes = find(panel, GroupView.class).getRootGroup();
+            assertNotNull(classes.getChild("EgyptianDeity"));
+            var byClassEvidence = classes.getChild("DeityGroup").getMembers().stream()
+                    .map(DynamicViewable.class::cast)
+                    .filter(item -> item.getDisplayName().startsWith("Evidence — ")).findFirst().orElseThrow();
+            assertEquals(timing, byClassEvidence.get("When"));
+            assertEquals("Wikipedia", byClassEvidence.get("Datasource"));
         });
+    }
+
+    private static <T extends java.awt.Component> T find(java.awt.Container root, Class<T> type) {
+        for (var child : root.getComponents()) {
+            if (type.isInstance(child)) return type.cast(child);
+            if (child instanceof java.awt.Container container) {
+                var found = find(container, type);
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
+    private static java.awt.Component findNamed(java.awt.Container root, String name) {
+        for (var child : root.getComponents()) {
+            if (name.equals(child.getName())) return child;
+            if (child instanceof java.awt.Container container) {
+                var found = findNamed(container, name);
+                if (found != null) return found;
+            }
+        }
+        return null;
     }
 
     private static Viewable reference(DynamicViewable card, String field) {

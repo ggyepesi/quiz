@@ -114,6 +114,18 @@ class BuildSourcesTest {
         assertTrue(explanation.contains("reuse a saved choice for the same evidence or ask for review"));
     }
 
+    @Test void compactEvidenceKeepsItsDestinationAndHowTheArticleIsMatched() throws Exception {
+        var row = BuildSources.rows(BuildSources.of(egyptianGods(), List.of())).stream()
+                .filter(value -> value.source().equals("Wikipedia") && value.className().equals("EgyptianDeity")
+                        && value.role().equals("Evidence"))
+                .findFirst().orElseThrow();
+        var item = row.items().getFirst();
+        assertEquals("EgyptianDeity.associatedAnimal", item.mapping().target());
+        assertTrue(item.caption(java.util.function.Function.identity()).contains("evidence for Associated Animal"));
+        assertTrue(row.how().contains("Wikipedia article link supplied by Wikidata"));
+        assertEquals(row.how(), item.how());
+    }
+
     @Test void theSchemaOnlyGroupMemberBaseIsNotShownAsASeparateDatasourceTarget() throws Exception {
         var model = egyptianGods();
         assertEquals("DeityGroupMember", model.findClass("EgyptianDeity").baseClassName());
