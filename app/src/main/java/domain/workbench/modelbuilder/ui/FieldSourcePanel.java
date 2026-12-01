@@ -121,7 +121,8 @@ public class FieldSourcePanel extends JPanel {
     private FormRow corroboratedMembershipRow;
     private final JCheckBox corroboratedMembership =
             new JCheckBox(CorroboratedMembershipInputs.POLICY_NAME);
-    private final JTextArea appliedMembershipPolicy = descriptionArea("field.membership.description");
+    private final EffectiveClassPanel explanation = new EffectiveClassPanel();
+    private String appliedMembershipDescription = "";
     private FormRow subjectFieldRow;
     private FormRow matchValueRow;
     private FormRow matchRoleRow;
@@ -131,8 +132,6 @@ public class FieldSourcePanel extends JPanel {
     private FormRow qualifierTimeRow;
     private FormRow missingQualifierRow;
     private FormRow reifyRoleRow;
-    private final Map<SourceBindingSlot, JTextArea> appliedSourceDescriptions =
-            new java.util.EnumMap<>(SourceBindingSlot.class);
     private final JComponent evidenceReadsHeading = sectionLabel("Reads");
     private final JComponent evidenceActivitiesHeading = sectionLabel("Runs during");
     private final JComponent evidenceChangesHeading = sectionLabel("May change");
@@ -1913,12 +1912,10 @@ public class FieldSourcePanel extends JPanel {
                 unionSourcesHolder);
         graphExpansionRow = FormRow.add(form, c, y++, "Graph expansion:", graphExpansionBox);
         corroboratedMembershipRow = FormRow.add(form, c, y++, "Corroborated membership:", corroboratedMembership);
-        GridBagUtils.wideRow(form, y++, appliedMembershipPolicy);
         assignRows(detailForRow, definitionStart, y, FieldConfigurationProjection.DEFINITION);
 
         // --- Where it comes from ---
         int primaryStart = y;
-        GridBagUtils.wideRow(form, y++, appliedSourceDescription(SourceBindingSlot.PRIMARY_FIELD_VALUE));
         sourceContextBox.setToolTipText("Shared default, or a source override used only "
                 + "when this owned component is produced by the selected owner field.");
         JPanel sourceContextPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
@@ -1974,7 +1971,6 @@ public class FieldSourcePanel extends JPanel {
         assignRows(detailForRow, primaryStart, y, FieldConfigurationProjection.PRIMARY);
 
         int fallbackStart = y;
-        GridBagUtils.wideRow(form, y++, appliedSourceDescription(SourceBindingSlot.FALLBACK_FIELD_VALUE));
         GridBagUtils.wideRow(form, y++, sectionLabel("Reads"));
         JPanel fallbackRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
         fallbackLabel.setForeground(new java.awt.Color(90, 90, 90));
@@ -1997,7 +1993,6 @@ public class FieldSourcePanel extends JPanel {
         GridBagUtils.labeledRow(form, c, y++, "Wikipedia fallback:", fallbackRow);
         assignRows(detailForRow, fallbackStart, y, FieldConfigurationProjection.FALLBACK);
         int categoryStart = y;
-        GridBagUtils.wideRow(form, y++, appliedSourceDescription(SourceBindingSlot.CATEGORY_EVIDENCE));
         GridBagUtils.wideRow(form, y++, sectionLabel("Reads"));
         JPanel categoryRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
         categoryLabel.setForeground(new java.awt.Color(90, 90, 90));
@@ -2022,7 +2017,6 @@ public class FieldSourcePanel extends JPanel {
         int evidenceStart = y;
         GridBagUtils.labeledRow(form, c, y++, "Wikipedia evidence:",
                 candidateEvidenceRecipes);
-        GridBagUtils.wideRow(form, y++, appliedSourceDescription(SourceBindingSlot.CANDIDATE_EVIDENCE));
         GridBagUtils.wideRow(form, y++, evidenceReadsHeading);
         infoboxEvidenceKeyField.setToolTipText(
                 "Rendered.<label> selected in Wikipedia Discovery, for example "
@@ -2384,37 +2378,20 @@ public class FieldSourcePanel extends JPanel {
                 ConfigurationTreePanel.scrollDetail(advanced));
     }
 
-    private JTextArea appliedSourceDescription(SourceBindingSlot slot) {
-        var area = descriptionArea("field.source.description." + slot.id());
-        appliedSourceDescriptions.put(slot, area);
-        return area;
-    }
+    JComponent explanationView() { return explanation; }
 
-    private static JTextArea descriptionArea(String name) {
-        var area = new JTextArea();
-        area.setName(name);
-        area.setColumns(48);
-        EditableComponents.keepReadOnly(area);
-        area.setLineWrap(true);
-        area.setWrapStyleWord(true);
-        area.setOpaque(false);
-        area.setVisible(false);
-        return area;
-    }
-
-    /** Describe the applied binding, never the current text in an unapplied form. */
+    /** Explain applied settings, never the current text in an unapplied form. */
     private void refreshAppliedSourceDescriptions() {
         var owner = ownerClass();
-        boolean membershipApplied = owner != null && field.corroboratedMembership();
-        appliedMembershipPolicy.setVisible(membershipApplied && !inspectingSavedField);
-        appliedMembershipPolicy.setText(membershipApplied
-                ? CorroboratedMembershipInputs.describe(projectModel, owner, field) : "");
-        appliedMembershipPolicy.setCaretPosition(0);
+        appliedMembershipDescription = owner != null && field.corroboratedMembership()
+                ? CorroboratedMembershipInputs.describe(projectModel, owner, field) : "";
+        List<String> sections = new ArrayList<>();
+        if (!appliedMembershipDescription.isBlank()) sections.add(appliedMembershipDescription);
         var override = field == null ? null : activeOverride(false);
         List<SourceBinding> sources = field == null ? List.of()
                 : override == null ? field.sourceBindings() : override.sourceBindings();
-        for (var entry : appliedSourceDescriptions.entrySet()) {
-            SourceBindingSlot slot = entry.getKey();
+        for (var slot : List.of(SourceBindingSlot.PRIMARY_FIELD_VALUE, SourceBindingSlot.FALLBACK_FIELD_VALUE,
+                SourceBindingSlot.CATEGORY_EVIDENCE, SourceBindingSlot.CANDIDATE_EVIDENCE)) {
             SourceBinding binding;
             if (slot == SourceBindingSlot.CANDIDATE_EVIDENCE) {
                 var selected = candidateEvidenceRecipes.selected();
@@ -2424,12 +2401,7 @@ public class FieldSourcePanel extends JPanel {
                 binding = sources.stream().filter(source -> source.target().slot() == slot)
                         .findFirst().orElse(null);
             }
-            var area = entry.getValue();
-            if (binding == null) {
-                area.setText("");
-                area.setVisible(false);
-                continue;
-            }
+            if (binding == null) continue;
             String title = "Applied source for " + binding.target().description();
             String details;
             try {
@@ -2439,10 +2411,9 @@ public class FieldSourcePanel extends JPanel {
             } catch (IllegalArgumentException | IllegalStateException invalid) {
                 details = "Could not describe this source: " + invalid.getMessage();
             }
-            area.setText(title + "\n" + details);
-            area.setCaretPosition(0);
-            area.setVisible(true);
+            sections.add(title + "\n" + details);
         }
+        explanation.showField(projectModel, owner, field, sections);
     }
 
     private void refreshConfigurationTree() {
@@ -3475,7 +3446,7 @@ public class FieldSourcePanel extends JPanel {
     }
 
     JCheckBox corroboratedMembershipControl() { return corroboratedMembership; }
-    String appliedMembershipDescription() { return appliedMembershipPolicy.getText(); }
+    String appliedMembershipDescription() { return appliedMembershipDescription; }
 
     private String suggestEntityClassName(String lower) {
         if (projectModel != null && (

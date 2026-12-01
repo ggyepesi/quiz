@@ -1,5 +1,6 @@
 package domain.datasource.wikipedia;
 
+import domain.datasource.api.ConfigurationElement;
 import domain.datasource.api.DatasourceOperation;
 import domain.datasource.api.DatasourceProvider;
 
@@ -145,6 +146,15 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
     }
 
     private record InfoboxRowLinks() implements DatasourceOperation {
+        /** The stored claim kind reads in the editors' words, not as its saved value. */
+        @Override public List<ConfigurationElement> configurationElements(SourceBinding binding) {
+            return DatasourceOperation.super.configurationElements(binding).stream()
+                    .map(element -> !MEMBERSHIP_CLAIM_KIND.equals(element.key()) ? element
+                            : new ConfigurationElement(element.key(), "Membership claim: "
+                                    + (infoboxMembershipClaimKind(binding) == Kind.GROUP_LIST
+                                            ? "Group-side list" : "not set"), List.of(), element.advancedSummary()))
+                    .toList();
+        }
         /** The row is retained by acquisition and reviewed in Find data; opted in, Build
          *  adds its exact links, and for a named owner replaces that owner's list. */
         @Override public SourceEffect effect(SourceBinding binding) {
@@ -182,7 +192,7 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
             return List.of(new ParameterDescriptor("property", "Rendered infobox row",
                     ParameterDescriptor.Kind.TEXT, true, "", List.of(),
                     "The rendered infobox row whose retained article links are read."),
-                    new ParameterDescriptor(MEMBERSHIP_CLAIM_KIND, "Membership claim kind",
+                    new ParameterDescriptor(MEMBERSHIP_CLAIM_KIND, "Membership claim",
                             ParameterDescriptor.Kind.CHOICE, false, "", List.of(Kind.GROUP_LIST.name()),
                             "Declare this row as a group-side list for corroborated membership. "
                                     + "Leave unset for an ordinary evidence recipe."),

@@ -22,6 +22,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The shipped forcing field uses the same projection and editor in ModelBuilder. */
@@ -80,11 +81,9 @@ class FieldConfigurationTreeTest {
                     .findFirst().orElseThrow();
             panel.configurationTree().select(infobox.id());
 
-            var description = visible(panel).filter(JTextArea.class::isInstance)
-                    .map(JTextArea.class::cast).filter(area ->
-                            "field.source.description.candidate-evidence".equals(area.getName()))
-                    .findFirst().orElseThrow();
-            String applied = description.getText();
+            // The applied description is in the field's Explanation tab, beside the editor.
+            var explanation = (EffectiveClassPanel) panel.explanationView();
+            String applied = explanation.plainText();
             var labels = visible(panel).filter(JLabel.class::isInstance)
                     .map(JLabel.class::cast).map(JLabel::getText).toList();
             assertTrue(labels.indexOf("Reads") >= 0
@@ -96,14 +95,15 @@ class FieldConfigurationTreeTest {
                     labels.toString());
             infobox.children().stream().map(ConfigurationNode::caption)
                     .filter(caption -> !caption.equals("Settings"))
-                    .forEach(caption -> assertTrue(applied.lines().anyMatch(caption::equals), caption));
-            assertTrue(applied.contains("replaces the list (only Q233458)"), applied);
+                    .forEach(caption -> assertTrue(applied.contains(caption), caption));
+            assertTrue(applied.contains("group-side membership list"), applied);
+            assertFalse(applied.contains("only Q233458"), applied);
 
             panel.infoboxEvidenceKeyField().setText("Rendered.AlternateMembers");
-            assertEquals(applied, description.getText(), "the description still names the applied binding");
+            assertEquals(applied, explanation.plainText(), "the description still names the applied binding");
             panel.applyEdits();
-            assertTrue(description.getText().contains("Reads: English Wikipedia infobox row Rendered.AlternateMembers"),
-                    description.getText());
+            assertTrue(explanation.plainText().contains("Reads: English Wikipedia infobox row Rendered.AlternateMembers"),
+                    explanation.plainText());
         });
     }
 

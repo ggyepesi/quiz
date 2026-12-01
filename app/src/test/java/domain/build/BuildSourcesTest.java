@@ -50,7 +50,7 @@ class BuildSourcesTest {
         assertFalse(entries.stream().anyMatch(entry ->
                 entry.effect().runsDuring().contains(SourceEffect.Stage.GENERATE)));
         assertTrue(entries.stream().filter(entry -> entry.step().equals("3 · Publish population"))
-                .anyMatch(entry -> entry.effect().changesText().contains("replaces the list (only Q233458)")));
+                .anyMatch(entry -> entry.effect().changesText().contains("decides the whole member list")));
     }
 
     private static ProjectBuild.Step step(BuildOperation.Kind kind, ProjectBuild.State state) {

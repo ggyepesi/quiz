@@ -1091,6 +1091,11 @@ class UnifiedWorkbenchPanelTest {
                 assertNull(actionNode(discovery, "Field values"));
                 var build = navigatorIn(tabs, "Build");
                 assertEquals("Project", actionNode(build, "Build project").getParent().toString());
+                assertEquals("Project", actionNode(build, "Membership review").getParent().toString());
+                selectAction(workbench, "Membership review");
+                var review = find(workbench, JButton.class, b -> "Review saved membership…".equals(b.getText()));
+                assertTrue(visibleWithin(review, build), "membership review is available without planning a build");
+                assertFalse(review.isEnabled(), "this fixture has no membership policy");
                 assertNull(actionNode(build, "Preview population"));
 
                 selectAction(workbench, "Find membership types");

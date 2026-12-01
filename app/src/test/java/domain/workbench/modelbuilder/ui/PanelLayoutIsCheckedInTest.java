@@ -347,9 +347,6 @@ class PanelLayoutIsCheckedInTest {
         }
         if (component instanceof JTextArea area) {
             if ("load.instances.status".equals(area.getName())) return "label: " + plain(area.getText());
-            if (area.getName() != null && area.getName().startsWith("field.source.description.")) {
-                return String.join("\n    ", area.getText().lines().toList());
-            }
             return "field.acquisition.plan".equals(area.getName())
                     ? "plan: " + plain(area.getText()).replaceAll("\\s+", " ")
                     : "textarea";

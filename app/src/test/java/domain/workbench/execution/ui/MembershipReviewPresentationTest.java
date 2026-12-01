@@ -1,7 +1,6 @@
 package domain.workbench.execution.ui;
 
 import domain.build.MembershipBuild.Inspection;
-import domain.config.CorroboratedMembershipInputs;
 import domain.config.FieldCardinality;
 import domain.config.FieldSourceBindings;
 import domain.config.GeneratedProjectModel;
@@ -25,6 +24,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MembershipReviewPresentationTest {
@@ -74,12 +74,8 @@ class MembershipReviewPresentationTest {
                         Map.of("property", "Rendered.Members",
                                 WikipediaDatasourceProvider.MEMBERSHIP_CLAIM_KIND, "GROUP_LIST"))));
         var configuration = MembershipReviewPresentation.configuration(model, inspection(Kind.MEMBER_CLAIM));
-        assertEquals("DeityGroup → Fields → members", configuration.fieldPath());
-        assertTrue(configuration.summary().contains("Egyptian Gods Membership Pilot"));
-        assertTrue(configuration.summary().contains("Wikipedia — Members (infobox row): group-side list"));
-        assertTrue(configuration.summary().endsWith(CorroboratedMembershipInputs.describe(model, owner, field)));
-        assertFalse(configuration.summary().contains("Ennead"), "the field policy applies to the whole class");
-        assertFalse(configuration.summary().contains("Rendered.Members"));
+        assertEquals("DeityGroup.members", configuration.fieldPath());
+        assertSame(field, configuration.declaration());
     }
 
     private static Inspection inspection(Kind wikidataKind) {

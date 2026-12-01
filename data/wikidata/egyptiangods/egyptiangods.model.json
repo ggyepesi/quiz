@@ -2572,7 +2572,6 @@
     "@class" : "domain.config.GeneratedClassModel",
     "declarationId" : "decl:9c9d0e36-e22b-40fc-9cbe-c92aac509ea0",
     "className" : "DeityGroupMember",
-    "excludeFromQuiz" : true,
     "baseClassName" : "",
     "discriminatorPid" : "",
     "discriminatorQid" : "",
@@ -2581,6 +2580,7 @@
       "includeDescendants" : false
     },
     "alias" : "",
+    "excludeFromQuiz" : true,
     "importedFrom" : "",
     "classKind" : "SOURCE",
     "graphSource" : null,
@@ -3010,6 +3010,7 @@
       "unclassedEntity" : false,
       "cardinality" : "COLLECTION",
       "renderMode" : "REFERENCE",
+      "corroboratedMembership" : true,
       "required" : false,
       "filterOperator" : null,
       "filterValue" : null,
@@ -3060,7 +3061,7 @@
           "operationId" : "relation-routes",
           "parameters" : {
             "@class" : "java.util.ImmutableCollections$Map1",
-            "routes" : "[{\"id\":\"listed-members\",\"label\":\"Listed members\",\"steps\":[{\"relation\":\"P527\",\"direction\":\"OUTGOING\"}]},{\"id\":\"members-part-of-group\",\"label\":\"Members with part of group\",\"steps\":[{\"relation\":\"P361\",\"direction\":\"INCOMING\"}]},{\"id\":\"members-of-group\",\"label\":\"Members of group\",\"steps\":[{\"relation\":\"P463\",\"direction\":\"INCOMING\"}]}]"
+            "routes" : "[{\"id\":\"listed-members\",\"label\":\"Listed members\",\"steps\":[{\"relation\":\"P527\",\"direction\":\"OUTGOING\"}],\"membershipClaimKind\":\"GROUP_LIST\"},{\"id\":\"members-part-of-group\",\"label\":\"Members with part of group\",\"steps\":[{\"relation\":\"P361\",\"direction\":\"INCOMING\"}],\"membershipClaimKind\":\"MEMBER_CLAIM\"},{\"id\":\"members-of-group\",\"label\":\"Members of group\",\"steps\":[{\"relation\":\"P463\",\"direction\":\"INCOMING\"}],\"membershipClaimKind\":\"MEMBER_CLAIM\"}]"
           }
         }
       }, {
@@ -3104,30 +3105,8 @@
           "operationId" : "infobox-row-links",
           "parameters" : {
             "@class" : "java.util.ImmutableCollections$MapN",
-            "applyDuringBuild" : "true",
-            "authoritativeOwnerQid" : "Q233458",
+            "membershipClaimKind" : "GROUP_LIST",
             "property" : "Rendered.Members"
-          }
-        }
-      }, {
-        "target" : {
-          "scope" : "FIELD_VALUE",
-          "className" : "DeityGroup",
-          "fieldPath" : "members",
-          "slot" : "CANDIDATE_EVIDENCE",
-          "classDeclarationId" : "decl:6184ac84-21fa-4382-86ee-220f84220e21",
-          "contextClassName" : "",
-          "contextFieldPath" : "",
-          "contextClassDeclarationId" : ""
-        },
-        "recipe" : {
-          "providerId" : "wikipedia",
-          "operationId" : "article-sentence-links",
-          "parameters" : {
-            "@class" : "java.util.ImmutableCollections$MapN",
-            "ownerQid" : "Q2984900",
-            "section" : "The triad",
-            "sentencePrefix" : "The group consisted of"
           }
         }
       }, {
@@ -3632,7 +3611,6 @@
     "@class" : "domain.config.GeneratedClassModel",
     "declarationId" : "decl:e19323a6-bdce-4f04-89da-4594918a0724",
     "className" : "CavernDeityEntry",
-    "excludeFromQuiz" : true,
     "baseClassName" : "DeityGroupMember",
     "baseClassId" : "decl:9c9d0e36-e22b-40fc-9cbe-c92aac509ea0",
     "discriminatorPid" : "",
@@ -3642,6 +3620,7 @@
       "includeDescendants" : false
     },
     "alias" : "",
+    "excludeFromQuiz" : true,
     "importedFrom" : "",
     "classKind" : "SOURCE",
     "graphSource" : null,

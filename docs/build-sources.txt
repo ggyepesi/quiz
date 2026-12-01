@@ -103,7 +103,7 @@ DeityGroup.members — Bounded relation routes
   reads: 3 bounded relation routes
   may change: links already-loaded instances
 DeityGroup.members — Rendered infobox row links
-  reads: English Wikipedia infobox row Rendered.Members
+  reads: English Wikipedia infobox row Rendered.Members — group-side membership list
   may change: retains source evidence
 == 8 · Generate project ==
 EgyptianDeity — Members by statement
@@ -209,15 +209,12 @@ DeityGroup.members — Bounded relation routes
   reads: 3 bounded relation routes
   may change: links already-loaded instances
 DeityGroup.members — Rendered infobox row links
-  reads: English Wikipedia infobox row Rendered.Members
+  reads: English Wikipedia infobox row Rendered.Members — group-side membership list
   may change: retains source evidence
 == 9 · Save project ==
-DeityGroup.members — Rendered infobox row links
-  reads: English Wikipedia infobox row Rendered.Members
-  may change: retains source evidence; adds links to already-loaded instances; replaces the list (only Q233458)
-DeityGroup.members — Article sentence links during Build
-  reads: English Wikipedia article sentence: The triad — sentence starting “The group consisted of”
-  may change: retains source evidence (only Q2984900); adds links to already-loaded instances (only Q2984900)
+DeityGroup.members — Agreement and group-side lists decide; review the rest
+  reads: retained Wikidata relation routes and retained Wikipedia infobox row “Members” and any Wikipedia membership sentence selected in curation
+  may change: retains source evidence; decides the whole member list (may add or remove members); asks for review when the evidence disagrees
 == Not run by Build (Find data review) ==
 DeityGroup.members — Article table-row instances
   reads: English Wikipedia table: section ‘Description > List of names, provenances and tasks (Wilkinson et al)’, display column ‘Name of the deity’

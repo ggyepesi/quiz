@@ -139,12 +139,15 @@ class FieldConfigurationProjectionTest {
         assertTrue(captions.contains("+ Add category relation"));
         assertTrue(captions.contains("+ Add evidence recipe"));
 
-        assertTrue(captions.contains("Reads: English Wikipedia infobox row Rendered.Members"));
+        assertTrue(captions.contains("Reads: English Wikipedia infobox row Rendered.Members — group-side membership list"));
         assertTrue(captions.contains("May change during Generate: retains source evidence"));
         assertTrue(captions.contains("May change during Find data review: proposes changes for review"));
-        assertTrue(captions.stream().anyMatch(caption -> caption.startsWith(
-                "May change during Build, before Save or Publish:")
-                && caption.endsWith("replaces the list (only Q233458)")));
+        // #592: Egyptian Gods' members are decided by the membership policy; the infobox row is a
+        // group-side list and no longer replaces Ennead's list during Build.
+        assertTrue(captions.stream().noneMatch(caption -> caption.contains("only Q233458")), captions.toString());
+        assertTrue(project.findClass("DeityGroup").fields().stream()
+                .filter(value -> value.name().equals("members")).findFirst().orElseThrow()
+                .corroboratedMembership());
         long projectedBindings = nodes.stream()
                 .filter(FieldConfigurationProjectionTest::bindingRoot).count();
         long inventoryBindings = ConfigurationReferenceInventory.of(project)

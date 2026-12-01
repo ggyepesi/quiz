@@ -4882,5 +4882,54 @@
         "warnings" : [ "The configured source structure defines one row instance; review decides whether it belongs in this field." ]
       } ]
     }
+  } ],
+  "membershipReviewChoices" : [ {
+    "site" : {
+      "owner" : {
+        "declaration" : "decl:6184ac84-21fa-4382-86ee-220f84220e21",
+        "id" : "Q233458"
+      },
+      "field" : "members"
+    },
+    "evidenceKey" : "sha256:8b0edf9e9234ada78b21e464e5c0f6c55b39105b43193b66e905b36a0889d4d0",
+    "members" : [ {
+      "declaration" : "decl:147b94be-885e-455d-a798-4d15ce600b3a",
+      "id" : "Q116273"
+    }, {
+      "declaration" : "decl:147b94be-885e-455d-a798-4d15ce600b3a",
+      "id" : "Q131795"
+    }, {
+      "declaration" : "decl:147b94be-885e-455d-a798-4d15ce600b3a",
+      "id" : "Q165496"
+    }, {
+      "declaration" : "decl:147b94be-885e-455d-a798-4d15ce600b3a",
+      "id" : "Q168444"
+    }, {
+      "declaration" : "decl:147b94be-885e-455d-a798-4d15ce600b3a",
+      "id" : "Q169040"
+    }, {
+      "declaration" : "decl:147b94be-885e-455d-a798-4d15ce600b3a",
+      "id" : "Q170138"
+    }, {
+      "declaration" : "decl:147b94be-885e-455d-a798-4d15ce600b3a",
+      "id" : "Q170569"
+    }, {
+      "declaration" : "decl:147b94be-885e-455d-a798-4d15ce600b3a",
+      "id" : "Q46491"
+    }, {
+      "declaration" : "decl:147b94be-885e-455d-a798-4d15ce600b3a",
+      "id" : "Q79876"
+    } ]
+  } ],
+  "membershipSentenceLists" : [ {
+    "site" : {
+      "owner" : {
+        "declaration" : "decl:6184ac84-21fa-4382-86ee-220f84220e21",
+        "id" : "Q2984900"
+      },
+      "field" : "members"
+    },
+    "documentId" : "Wikipedia (English):Theban Triad",
+    "contentKey" : "sha256:c6523b8c1142a14795704dddd8a88f2c2a403f12b2ed7843d2096490477149fa"
   } ]
 }

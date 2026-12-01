@@ -69,6 +69,9 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
     private final GraphConstraintsPanel graphConstraintsPanel;
     private final TextSourceEditorPanel textSourceEditor = new TextSourceEditorPanel();
     private final JTabbedPane editorTabs = new JTabbedPane();
+    private final JPanel explanationSlot = new JPanel(new BorderLayout());
+    private final DetachablePanel configurationDock = new DetachablePanel(editorTabs,
+            this::configurationWindowTitle);
 
     /**
      * The kinds themselves, not labels standing in for them.
@@ -267,8 +270,6 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
             graphConfigurationDiagram.refresh();
             if (selected instanceof GeneratedClassModel clazz) {
                 effectiveClassPanel.showClass(projectModel, clazz);
-            } else if (selected instanceof GeneratedFieldModel field) {
-                effectiveClassPanel.showField(projectModel, owningClassOf(field), field);
             }
             downstream.accept(null);
         };
@@ -349,17 +350,20 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
 
     /** Lend the actual field editor to a review, leaving the project and its selection alone. */
     public Runnable openSavedFieldConfiguration(Component review, GeneratedProjectModel saved,
-            GeneratedFieldModel field, String title, String explanation) {
+            GeneratedFieldModel field, String title) {
         if (!fieldDock.revealWindow()) {
             if (hasUnappliedEdits()) {
                 throw new IllegalStateException("The configuration editor has unapplied changes. "
                         + "Close the review and apply or discard them before opening saved field settings.");
             }
-            restoreFieldInspection = fieldSourcePanel.inspectSavedField(saved, field, this::applySelectionEditability);
+            restoreFieldInspection = fieldSourcePanel.inspectSavedField(saved, field, () -> {
+                showSelectedExplanation();
+                applySelectionEditability();
+            });
             fieldDock.toWindow(SwingUtilities.getWindowAncestor(review), title, editor -> {
                 var tabs = new JTabbedPane();
                 tabs.addTab("Configuration", editor);
-                tabs.addTab("Explanation", new JScrollPane(Dialogs.wrapped(explanation)));
+                tabs.addTab("Explanation", fieldSourcePanel.explanationView());
                 return tabs;
             });
         }
@@ -675,7 +679,6 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
             showImportedNotice(clazz);
         } else if (selected
                 instanceof GeneratedFieldModel field) {
-            effectiveClassPanel.showField(projectModel, owningClassOf(field), field);
             kindBox.setEnabled(editingEnabled);
             kindHeader.setVisible(false);
             showImportedNotice(null);
@@ -730,6 +733,8 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
             layout.show(cardPanel, "empty");
         }
 
+        showSelectedExplanation();
+        configurationDock.titleChanged();
         discoveryPanel.refreshNodeTitle();
         discoveryPanel.refreshRelationRouteTarget();
         subclassDiscoveryPanel.showClass(projectModel, classForExplorerMembership());
@@ -745,6 +750,17 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
         // Ownership and the process-wide lock are the final authority and therefore run
         // afterwards on every selection, including when editing is globally enabled.
         applySelectionEditability();
+    }
+
+    private void showSelectedExplanation() {
+        explanationSlot.removeAll();
+        if (selected instanceof GeneratedFieldModel) {
+            if (!fieldDock.isDetached()) explanationSlot.add(fieldSourcePanel.explanationView());
+        } else {
+            explanationSlot.add(effectiveClassPanel);
+        }
+        explanationSlot.revalidate();
+        explanationSlot.repaint();
     }
 
     /**
@@ -845,6 +861,17 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
         fieldSourcePanel.edit(null);
         graphConstraintsPanel.abandon();
         edit(null);
+    }
+
+    private String configurationWindowTitle() {
+        String subject = switch (selected) {
+            case GeneratedClassModel clazz -> clazz.className();
+            case GeneratedFieldModel field -> fieldSourcePanel.editedConstructName();
+            case domain.config.TextSource text -> text.name();
+            case domain.config.Selection selection -> selection.name();
+            case null, default -> projectModel.name();
+        };
+        return "Configuration — " + subject;
     }
 
     private String selectedNodeTitle() {
@@ -1425,13 +1452,13 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
         config.add(graphConfigurationDiagram, BorderLayout.SOUTH);
 
         editorTabs.addTab("Configuration", config);
-        editorTabs.addTab("Explanation", effectiveClassPanel);
+        editorTabs.addTab("Explanation", explanationSlot);
         // Sampling asks what the SELECTED CLASS produces: it compiles the effective
         // class and runs its own production route. Explorer tools explore Wikidata and
         // know nothing about this model, which is the opposite question — so the sample
         // belongs beside the class's editor and its explanation.
         editorTabs.addTab("Sample", samplePanel);
-        add(editorTabs, BorderLayout.CENTER);
+        add(configurationDock, BorderLayout.CENTER);
     }
 
     private work.Query<ClassSampleResult> classSampleQueryForSelected() {
@@ -1649,6 +1676,7 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
     /** Releases helper tools that hold more than memory. */
     @Override public void close() {
         fieldDock.backToPanel();
+        configurationDock.backToPanel();
         entityRelationPanel.close();
     }
 }

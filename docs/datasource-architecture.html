@@ -142,7 +142,7 @@
     <section id="effect">
       <h2>One description per binding</h2>
       <p>Every configured binding states, through the operation that owns its grammar, <b>what it reads</b> and, <b>for each activity it takes part in, what it may change and for which owners</b>. The field editor, the configuration tree, the Datasource tab and the plans render this one description instead of wording the binding their own way (#596).</p>
-      <p>The field editor shows the <b>applied source</b> above its controls. Source selectors and input settings sit under <b>Reads</b>; where editable, activity choices, destination mappings and owner restrictions sit under <b>Runs during</b>, <b>May change</b> and <b>Applies to</b>. The description changes on Apply, not while typing.</p>
+      <p>The field’s <b>Explanation</b> tab, beside its editor, shows the <b>applied source</b> and, when the field opts in, the applied membership policy; a setting is explained where it is authored. In the editor, source selectors and input settings sit under <b>Reads</b>; where editable, activity choices, destination mappings and owner restrictions sit under <b>Runs during</b>, <b>May change</b> and <b>Applies to</b>. The description changes on Apply, not while typing.</p>
       <div class="table-wrap">
         <table>
           <thead><tr><th>Part</th><th>Values</th><th>Where it comes from</th></tr></thead>
@@ -272,7 +272,7 @@
     <section id="steps">
       <h2>Steps to get there</h2>
       <ol class="steps">
-        <li><h3>One description everywhere</h3><p>The configuration tree and the Datasource tab render each binding’s description instead of summary strings. The field editor shows the applied description and groups the existing controls by the same questions.</p><span class="meta">#596 · implemented</span></li>
+        <li><h3>One description everywhere</h3><p>The configuration tree and the Datasource tab render each binding’s description instead of summary strings. The field’s Explanation tab shows the applied description, and the editor groups the existing controls by the same questions.</p><span class="meta">#596 · implemented</span></li>
         <li><h3>One article acquisition</h3><p>Enrich retains structured articles for configured recipe owners through the batch executor. Find data and Build use that acquisition only for unread articles; their recipes consume the retained revision. A confirmed missing page is recorded separately from a failed request.</p><span class="meta">#595 · shared acquisition</span></li>
         <li><h3>Persist Build infobox reviews</h3><p>Build saves a target choice or skip in curation and reuses it while the retained row and typed candidates match. A changed conflict needs a new decision. The Find data review is unchanged.</p><span class="meta">#587 · persisted Build decisions</span></li>
         <li><h3>Membership source discovery</h3><p>Class-wide measures from retained evidence, with three promotions: declare claim kind, use for the class, admit.</p><span class="meta">#594</span></li>

@@ -45,25 +45,15 @@ stored configuration: DeityGroup.members
           stored configuration: Source instance: groups
           stored configuration: Resolved links: deities
     stored configuration: Wikipedia — Rendered infobox row links
-      stored configuration: Reads: English Wikipedia infobox row Rendered.Members
-      stored configuration: Runs during: Generate, Enrich, Find data review, Build, before Save or Publish
+      stored configuration: Reads: English Wikipedia infobox row Rendered.Members — group-side membership list
+      stored configuration: Runs during: Generate, Enrich, Find data review
       stored configuration: May change during Generate: retains source evidence
       stored configuration: May change during Enrich: retains source evidence
       stored configuration: May change during Find data review: proposes changes for review
-      stored configuration: May change during Build, before Save or Publish: retains source evidence; adds links to already-loaded instances; replaces the list (only Q233458)
       stored configuration: Settings
         stored configuration: Rendered infobox row: Rendered.Members
-        stored configuration: Add exact links during Build: true
-        stored configuration: Replace from row for owner QID: Q233458
-    stored configuration: Wikipedia — Article sentence links during Build
-      stored configuration: Reads: English Wikipedia article sentence: The triad — sentence starting “The group consisted of”
-      stored configuration: Runs during: Enrich, Build, before Save or Publish
-      stored configuration: May change during Enrich: retains source evidence (only Q2984900)
-      stored configuration: May change during Build, before Save or Publish: retains source evidence (only Q2984900); adds links to already-loaded instances (only Q2984900)
-      stored configuration: Settings
-        stored configuration: Owner QID: Q2984900
-        stored configuration: Section path: The triad
-        stored configuration: Sentence starts with: The group consisted of
+        stored configuration: Membership claim: Group-side list
+        stored configuration: Add exact links during Build: false
     stored configuration: Wikipedia — Article table-row instances — English Wikipedia table: section ‘Description and partition > Deities of the first eleven caves (Hart)’, display column ‘Deities’ paired with ‘Cavern’, owner Q48803719
       stored configuration: Runs during: Enrich, Find data review
       stored configuration: May change during Enrich: retains source evidence (only Q48803719)
@@ -114,8 +104,7 @@ stored configuration: DeityGroup.members
 Datasources
   Configured field evidence
     Table rows — section ‘Description > List of names, provenances and tasks (Wilkinson et al)’, display column ‘Name of the deity’
-    Infobox row links — Rendered.Members — replace for Q233458 during Build; add for other owners
-    Article sentence links during Build — Q2984900 — The triad — sentence starting “The group consisted of”
+    Infobox row links — Rendered.Members — group-side membership list
     Table rows — section ‘Description and partition > Deities of the first eleven caves (Hart)’, display column ‘Deities’ paired with ‘Cavern’, owner Q48803719
     Table rows — section ‘Description and partition > Deities in the 10th cavern (Wilkinson)’, display column ‘Deities’ paired with ‘Beneficent deeds’, owner Q48803719
 

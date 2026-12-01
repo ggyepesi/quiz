@@ -6,6 +6,7 @@ import domain.datasource.graph.GraphTraversalDirection;
 import domain.datasource.schema.FieldType;
 import domain.curation.ManualCuration;
 import domain.datasource.wikipedia.WikipediaDatasourceProvider;
+import domain.membership.CorroboratedMembership;
 import org.junit.jupiter.api.Test;
 import domain.runtime.RuleTreeExtractor;
 import domain.build.CompiledPipelineRun;
@@ -39,7 +40,7 @@ class EgyptianGodsSavedModelTest {
         assertTrue(model.findClass("DeityGroup").quizInput());
     }
 
-    @Test void onlyEnneadUsesItsWikipediaRowAsAuthoritativeAndAdmitsNephthys()
+    @Test void theClassWidePolicyReusesTheReviewedEnneadListAndStillAdmitsNephthys()
             throws Exception {
         File folder = new File("../data/wikidata/egyptiangods");
         GeneratedProjectModel model = new GeneratedProjectModelStore().load(
@@ -67,31 +68,47 @@ class EgyptianGodsSavedModelTest {
         assertTrue(steps.subList(applied + 1, steps.size()).stream()
                 .anyMatch(step -> step.kind() == BuildOperation.Kind.GENERATE_PROJECT));
 
-        var corrections = new ManualCuration(new File(folder, "egyptiangods.curation.json"))
-                .load().corrections();
+        var curation = new ManualCuration(new File(folder, "egyptiangods.curation.json")).load();
+        var corrections = curation.corrections();
         assertTrue(corrections.stream().noneMatch(c -> "Q233458".equals(c.qid())
                 && "members".equals(c.field())), "Ennead's list must not be frozen in curation");
         assertTrue(corrections.stream().noneMatch(c -> "Q265177".equals(c.qid())
                 && "members".equals(c.field())), "Ogdoad keeps its generated membership");
-        var members = model.findClass("DeityGroup").fields().stream()
+        var group = model.findClass("DeityGroup");
+        var members = group.fields().stream()
                 .filter(field -> "members".equals(field.name())).findFirst().orElseThrow();
-        var row = FieldSourceBindings.bindings(members, SourceBindingSlot.CANDIDATE_EVIDENCE).stream()
-                .filter(WikipediaDatasourceProvider::applyInfoboxLinksDuringBuild)
-                .findFirst().orElseThrow();
+        assertTrue(members.corroboratedMembership());
+        var inputs = CorroboratedMembershipInputs.resolve(model, group, members);
+        assertEquals(List.of(CorroboratedMembership.Kind.GROUP_LIST,
+                CorroboratedMembership.Kind.MEMBER_CLAIM, CorroboratedMembership.Kind.MEMBER_CLAIM),
+                inputs.routes().stream().map(route -> route.membershipClaimKind()).toList());
+        var row = inputs.rows().getFirst();
         assertEquals("Rendered.Members", WikipediaDatasourceProvider.infoboxRowLinks(row));
-        assertEquals("Q233458", WikipediaDatasourceProvider.authoritativeInfoboxOwnerQid(row));
+        assertFalse(WikipediaDatasourceProvider.applyInfoboxLinksDuringBuild(row));
+        assertEquals("", WikipediaDatasourceProvider.authoritativeInfoboxOwnerQid(row));
+        var choice = curation.membershipReviewChoices().getFirst();
+        assertEquals(new CorroboratedMembership.Site(
+                new CorroboratedMembership.Identity(group.declarationId(), "Q233458"), "members"), choice.site());
+        var memberIds = choice.members().stream().map(CorroboratedMembership.Identity::id).toList();
+        assertEquals(9, memberIds.size());
+        assertTrue(memberIds.contains("Q169040"));
+        assertFalse(memberIds.contains("Q29409"));
     }
 
-    @Test void thebanTriadUsesOneNamedSentenceRatherThanAListOfMemberQids() throws Exception {
-        var model = new GeneratedProjectModelStore().load(
-                new File("../data/wikidata/egyptiangods/egyptiangods.model.json"));
-        var members = model.findClass("DeityGroup").fields().stream()
+    @Test void thebanTriadUsesADurableSentenceSelectionInsteadOfAnOwnerSpecificBuildRecipe() throws Exception {
+        var folder = new File("../data/wikidata/egyptiangods");
+        var model = new GeneratedProjectModelStore().load(new File(folder, "egyptiangods.model.json"));
+        var group = model.findClass("DeityGroup");
+        var members = group.fields().stream()
                 .filter(field -> "members".equals(field.name())).findFirst().orElseThrow();
-        var spec = FieldSourceBindings.bindings(members, SourceBindingSlot.CANDIDATE_EVIDENCE)
-                .stream().map(WikipediaDatasourceProvider::articleSentenceLinks)
-                .filter(java.util.Objects::nonNull).toList();
-        assertEquals(List.of(new WikipediaDatasourceProvider.ArticleSentenceLinkSpec(
-                "Q2984900", "The triad", "The group consisted of")), spec);
+        assertTrue(FieldSourceBindings.bindings(members, SourceBindingSlot.CANDIDATE_EVIDENCE)
+                .stream().noneMatch(binding -> WikipediaDatasourceProvider.articleSentenceLinks(binding) != null));
+        var curation = new ManualCuration(new File(folder, "egyptiangods.curation.json")).load();
+        var sentence = curation.membershipSentenceLists().getFirst();
+        assertEquals(new CorroboratedMembership.Site(
+                new CorroboratedMembership.Identity(group.declarationId(), "Q2984900"), "members"), sentence.site());
+        assertEquals("Wikipedia (English):Theban Triad", sentence.documentId());
+        assertTrue(sentence.contentKey().startsWith("sha256:"));
     }
 
     @Test void cavernEntriesUseBothSourceTablesAndAreScopedToTheCavernGroup() throws Exception {
@@ -257,7 +274,7 @@ class EgyptianGodsSavedModelTest {
                 .findFirst().orElseThrow();
         var evidenceRecipes = FieldSourceBindings.bindings(
                 members, SourceBindingSlot.CANDIDATE_EVIDENCE);
-        assertEquals(5, evidenceRecipes.size());
+        assertEquals(4, evidenceRecipes.size());
         var tableEvidence = evidenceRecipes.stream()
                 .filter(domain.datasource.wikipedia.WikipediaDatasourceProvider
                         ::articleTableRowInstanceOperation)

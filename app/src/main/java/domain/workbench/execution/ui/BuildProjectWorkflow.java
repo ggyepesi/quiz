@@ -90,7 +90,7 @@ public final class BuildProjectWorkflow {
     public interface SavedFieldView {
         /** Show or raise the host's field panel and return the action that docks it. */
         Runnable open(Component review, GeneratedProjectModel saved, GeneratedFieldModel field,
-                String title, String explanation);
+                String title);
     }
 
     public static <T> ProcessWorkflowAction<ProjectBuild.Report, ProjectBuild.Report> action(
@@ -98,7 +98,7 @@ public final class BuildProjectWorkflow {
             DomainStorage storage, ProjectSaveGuard guard,
             String reloadTitle, Reload<T> reload, Consumer<T> install, String inspection) {
         return action(owner, saved, modelFile, storage, guard, reloadTitle, reload, install, inspection,
-                MODEL_BUILDER_REVIEW, ignored -> { }, () -> { }, null);
+                MODEL_BUILDER_REVIEW, ignored -> { }, () -> { }, null, true);
     }
 
     public static <T> ProcessWorkflowAction<ProjectBuild.Report, ProjectBuild.Report> action(
@@ -107,7 +107,7 @@ public final class BuildProjectWorkflow {
             String reloadTitle, Reload<T> reload, Consumer<T> install, String inspection,
             Consumer<ProjectBuild.Report> completed, Runnable curationWritten, SavedFieldView savedFieldView) {
         return action(owner, saved, modelFile, storage, guard, reloadTitle, reload, install, inspection,
-                MODEL_BUILDER_REVIEW, completed, curationWritten, savedFieldView);
+                MODEL_BUILDER_REVIEW, completed, curationWritten, savedFieldView, true);
     }
 
     public static <T> ProcessWorkflowAction<ProjectBuild.Report, ProjectBuild.Report> action(
@@ -115,7 +115,7 @@ public final class BuildProjectWorkflow {
             DomainStorage storage, ProjectSaveGuard guard,
             String reloadTitle, Reload<T> reload, Consumer<T> install, String inspection,
             String reviewInstructions, Consumer<ProjectBuild.Report> completed,
-            Runnable curationWritten, SavedFieldView savedFieldView) {
+            Runnable curationWritten, SavedFieldView savedFieldView, boolean membershipReviewInPlan) {
         List<Viewable> steps = saved.buildOperations().stream()
                 .map(operation -> (Viewable) card(operation.declarationId(), operation.describe(saved), "Build step"))
                 .toList();
@@ -134,7 +134,7 @@ public final class BuildProjectWorkflow {
                 () -> sourceView(saved, storage)));
         tabs.add(ProcessWorkflowPlan.Tab.component("Saved decisions",
                 () -> decisionView(saved, storage, guard, curationWritten)));
-        if (MembershipBuild.configured(saved)) tabs.add(ProcessWorkflowPlan.Tab.component("Membership review",
+        if (membershipReviewInPlan && MembershipBuild.configured(saved)) tabs.add(ProcessWorkflowPlan.Tab.component("Membership review",
                 () -> membershipView(saved, storage, guard, curationWritten, savedFieldView)));
         tabs.add(new ProcessWorkflowPlan.Tab("Files it may read or write", files));
         if (!warnings.isEmpty()) {
@@ -465,79 +465,139 @@ public final class BuildProjectWorkflow {
 
     private static JComponent membershipView(GeneratedProjectModel model, DomainStorage storage,
             ProjectSaveGuard guard, Runnable curationWritten, SavedFieldView savedFieldView) {
-        var panel = new JPanel(new BorderLayout());
-        var snapshot = storage.snapshotFile(model.name());
-        var curation = domain.curation.ManualCuration.forSnapshot(snapshot, guard);
-        panel.add(Dialogs.wrapped("Reviewing retained membership. No requests will be sent."), BorderLayout.NORTH);
-        new SwingWorker<List<MembershipBuild.Inspection>, Void>() {
-            @Override protected List<MembershipBuild.Inspection> doInBackground() throws Exception {
-                return ProjectBuild.inspectMembership(model, storage, curation, new work.QueryContext());
-            }
-
-            @Override protected void done() {
-                panel.removeAll();
-                try {
-                    var rows = get();
-                    var cards = rows.stream().map(row -> {
-                        var assessment = row.assessment();
-                        var card = card(row.owner().getIdentifier() + ":" + assessment.site().field(),
-                                row.owner().getDisplayName(), "Membership assessment");
-                        card.put("Decision", assessment.awaitingDecision()
-                                ? "Awaiting decision" : assessment.decision().rule().label());
-                        if (assessment.awaitingDecision()) {
-                            card.put("Question", MembershipReviewPresentation.prompt(row).question());
-                        } else if (assessment.decision().rule() == domain.membership.CorroboratedMembership.Rule.CURATED) {
-                            card.put("Members", "Kept as set in saved curation.");
-                        } else {
-                            card.put("Members", MembershipReviewPresentation.names(row, assessment.decision().members()));
-                        }
-                        card.put("Evidence", membershipEvidenceCards(row));
-                        return card;
-                    }).toList();
-                    if (cards.isEmpty()) {
-                        panel.add(Dialogs.wrapped("No retained membership claims were found."));
-                    } else {
-                        var selected = new AtomicReference<MembershipBuild.Inspection>();
-                        var save = new javax.swing.JButton("Save membership decision…");
-                        save.setEnabled(false);
-                        var view = SearchableView.builder(cards).sample(cards.getFirst()).columns(1)
-                                .selectionListener(value -> {
-                                    int index = cards.indexOf(value);
-                                    selected.set(index < 0 ? null : rows.get(index));
-                                    save.setEnabled(index >= 0 && rows.get(index).assessment().awaitingDecision());
-                                }).build();
-                        panel.add(view, BorderLayout.CENTER);
-                        panel.add(save, BorderLayout.SOUTH);
-                        save.addActionListener(event -> {
-                            var row = selected.get();
-                            if (row == null || !row.assessment().awaitingDecision()) return;
-                            try {
-                                int choice = reviewMembershipConflict(panel, model, row, false, savedFieldView);
-                                if (choice < 0) return;
-                                MembershipBuild.saveChoice(curation, row.assessment(), choice);
-                                curationWritten.run();
-                                view.dispose();
-                                panel.removeAll();
-                                panel.add(membershipView(model, storage, guard, curationWritten, savedFieldView));
-                                panel.revalidate();
-                                panel.repaint();
-                            } catch (Exception failure) {
-                                Dialogs.showMessage(panel, failure.getMessage(), "Could not save membership decision",
-                                        javax.swing.JOptionPane.ERROR_MESSAGE);
-                            }
-                        });
-                    }
-                } catch (InterruptedException interrupted) {
-                    Thread.currentThread().interrupt();
-                    panel.add(Dialogs.wrapped("Membership review interrupted."));
-                } catch (ExecutionException failure) {
-                    panel.add(Dialogs.wrapped("Membership review unavailable: " + failure.getCause().getMessage()));
-                }
-                panel.revalidate();
-                panel.repaint();
-            }
-        }.execute();
+        var panel = new MembershipReview(model, storage, guard, curationWritten, savedFieldView);
+        panel.refresh();
         return panel;
+    }
+
+    /** Inspect the same retained evidence as ModelBuilder's plan tab, independently of running Build. */
+    public static void showMembershipReview(Component owner, GeneratedProjectModel model, DomainStorage storage,
+            ProjectSaveGuard guard, Runnable curationWritten, SavedFieldView savedFieldView) {
+        var dialog = Dialogs.reviewDialog(owner, "Membership review — " + model.name());
+        var panel = new MembershipReview(model, storage, guard, curationWritten, savedFieldView);
+        dialog.setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
+        dialog.setContentPane(panel);
+        dialog.setSize(840, 620);
+        dialog.setLocationRelativeTo(owner);
+        try {
+            panel.refresh();
+            dialog.setVisible(true);
+        } finally {
+            panel.clearReview();
+            dialog.dispose();
+        }
+    }
+
+    private static final class MembershipReview extends JPanel {
+        private final GeneratedProjectModel model;
+        private final DomainStorage storage;
+        private final ProjectSaveGuard guard;
+        private final Runnable curationWritten;
+        private final SavedFieldView savedFieldView;
+        private SearchableView view;
+        private SwingWorker<List<MembershipBuild.Inspection>, Void> inspection;
+
+        private MembershipReview(GeneratedProjectModel model, DomainStorage storage, ProjectSaveGuard guard,
+                Runnable curationWritten, SavedFieldView savedFieldView) {
+            super(new BorderLayout());
+            this.model = model;
+            this.storage = storage;
+            this.guard = guard;
+            this.curationWritten = curationWritten;
+            this.savedFieldView = savedFieldView;
+        }
+
+        private void clearReview() {
+            if (inspection != null) {
+                var old = inspection;
+                inspection = null;
+                old.cancel(true);
+            }
+            if (view != null) {
+                view.dispose();
+                view = null;
+            }
+            removeAll();
+        }
+
+        private void refresh() {
+            clearReview();
+            var snapshot = storage.snapshotFile(model.name());
+            var curation = domain.curation.ManualCuration.forSnapshot(snapshot, guard);
+            add(Dialogs.wrapped("Reviewing retained membership. No requests will be sent."), BorderLayout.NORTH);
+            inspection = new SwingWorker<>() {
+                @Override protected List<MembershipBuild.Inspection> doInBackground() throws Exception {
+                    guard.check();
+                    var result = ProjectBuild.inspectMembership(model, storage, curation, new work.QueryContext());
+                    guard.check();
+                    return result;
+                }
+
+                @Override protected void done() {
+                    if (inspection != this) return;
+                    inspection = null;
+                    removeAll();
+                    try {
+                        var rows = get();
+                        var cards = rows.stream().map(row -> {
+                            var assessment = row.assessment();
+                            var card = card(row.owner().getIdentifier() + ":" + assessment.site().field(),
+                                    row.owner().getDisplayName(), "Membership assessment");
+                            card.put("Decision", assessment.awaitingDecision()
+                                    ? "Awaiting decision" : assessment.decision().rule().label());
+                            if (assessment.awaitingDecision()) {
+                                card.put("Question", MembershipReviewPresentation.prompt(row).question());
+                            } else if (assessment.decision().rule() == domain.membership.CorroboratedMembership.Rule.CURATED) {
+                                card.put("Members", "Kept as set in saved curation.");
+                            } else {
+                                card.put("Members", MembershipReviewPresentation.names(row, assessment.decision().members()));
+                            }
+                            card.put("Evidence", membershipEvidenceCards(row));
+                            return card;
+                        }).toList();
+                        if (cards.isEmpty()) {
+                            add(Dialogs.wrapped("No retained membership claims were found."));
+                        } else {
+                            var selected = new AtomicReference<MembershipBuild.Inspection>();
+                            var save = new javax.swing.JButton("Save membership decision…");
+                            save.setEnabled(false);
+                            view = SearchableView.builder(cards).sample(cards.getFirst()).columns(1)
+                                    .selectionListener(value -> {
+                                        int index = cards.indexOf(value);
+                                        selected.set(index < 0 ? null : rows.get(index));
+                                        save.setEnabled(index >= 0 && rows.get(index).assessment().awaitingDecision());
+                                    }).build();
+                            add(view, BorderLayout.CENTER);
+                            add(save, BorderLayout.SOUTH);
+                            save.addActionListener(event -> {
+                                var row = selected.get();
+                                if (row == null || !row.assessment().awaitingDecision()) return;
+                                try {
+                                    int choice = reviewMembershipConflict(MembershipReview.this, model, row, false, savedFieldView);
+                                    if (choice < 0) return;
+                                    MembershipBuild.saveChoice(curation, row.assessment(), choice);
+                                    curationWritten.run();
+                                    refresh();
+                                } catch (Exception failure) {
+                                    Dialogs.showMessage(MembershipReview.this, failure.getMessage(), "Could not save membership decision",
+                                            javax.swing.JOptionPane.ERROR_MESSAGE);
+                                }
+                            });
+                        }
+                    } catch (InterruptedException interrupted) {
+                        Thread.currentThread().interrupt();
+                        add(Dialogs.wrapped("Membership review interrupted."));
+                    } catch (ExecutionException failure) {
+                        add(Dialogs.wrapped("Membership review unavailable: " + failure.getCause().getMessage()));
+                    }
+                    revalidate();
+                    repaint();
+                }
+            };
+            inspection.execute();
+            revalidate();
+            repaint();
+        }
     }
 
     private static List<DynamicViewable> membershipEvidenceCards(MembershipBuild.Inspection row) {
@@ -571,7 +631,7 @@ public final class BuildProjectWorkflow {
                 viewConfiguration.addActionListener(event -> {
                     try {
                         dock[0] = savedFieldView.open(viewConfiguration, model, configuration.declaration(),
-                                "Saved configuration — " + configuration.fieldPath(), configuration.summary());
+                                "Saved configuration — " + configuration.fieldPath());
                     } catch (IllegalStateException unavailable) {
                         Dialogs.showMessage(viewConfiguration, unavailable.getMessage(),
                                 "Saved configuration unavailable", javax.swing.JOptionPane.INFORMATION_MESSAGE);

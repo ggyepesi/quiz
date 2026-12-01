@@ -34,7 +34,8 @@ public record CorroboratedMembershipInputs(
             • Build reuses your saved choice for the same evidence. If the evidence changes, \
             Build evaluates it again and asks if there is still a conflict.
             • Saved curation takes precedence. An explicitly selected Wikipedia sentence can \
-            supply a group-side list; Build stops if that sentence is missing or changed.
+            supply a group-side list. Build reads its article if no copy is retained, and stops \
+            if the sentence is missing or changed.
             """;
 
     public static CorroboratedMembershipInputs resolve(GeneratedProjectModel model,
@@ -88,6 +89,7 @@ public record CorroboratedMembershipInputs(
         }
         reads.add("any Wikipedia membership sentence selected in curation");
         return SourceEffect.of(String.join(" and ", reads), List.of(SourceEffect.Stage.BUILD),
+                SourceEffect.change(SourceEffect.Kind.RETAIN),
                 SourceEffect.change(SourceEffect.Kind.DECIDE_MEMBERSHIP),
                 SourceEffect.change(SourceEffect.Kind.REVIEW_CONFLICTS));
     }
@@ -116,6 +118,29 @@ public record CorroboratedMembershipInputs(
     }
 
     public static String sourceName(RelationRoute route) { return "Wikidata — " + route.label(); }
+
+    // One spelling of each evidence key, for Build (whose fingerprints include it) and for the
+    // explanation that renders a saved decision.
+    private static final String ROUTE_KEY = "Wikidata route: ";
+    private static final String ROW_KEY = "Wikipedia row: ";
+    public static final String SENTENCE_KEY = "Wikipedia article sentence";
+    public static final String SENTENCE_NAME = "Wikipedia — selected membership sentence";
+
+    public static String routeEvidenceKey(RelationRoute route) { return ROUTE_KEY + route.id(); }
+    public static String rowEvidenceKey(InfoboxParameters.Key row) { return ROW_KEY + row; }
+
+    /** The route a saved evidence item came from, or null when it is not a route. */
+    public static String routeId(String evidenceKey) {
+        return evidenceKey != null && evidenceKey.startsWith(ROUTE_KEY) ? evidenceKey.substring(ROUTE_KEY.length()) : null;
+    }
+
+    /** The reader's name for a saved Wikipedia evidence item. */
+    public static String wikipediaSourceName(String evidenceKey) {
+        if (SENTENCE_KEY.equals(evidenceKey)) return SENTENCE_NAME;
+        var row = evidenceKey != null && evidenceKey.startsWith(ROW_KEY)
+                ? InfoboxParameters.Key.parse(evidenceKey.substring(ROW_KEY.length())) : null;
+        return row == null ? "Wikipedia" : sourceName(row) + " row";
+    }
     public static String sourceName(InfoboxParameters.Key row) { return "Wikipedia — " + row.parameter(); }
 
     private static List<SourceBinding> infoboxRows(GeneratedFieldModel field) {

@@ -1,7 +1,6 @@
 package domain.workbench.execution.ui;
 
 import domain.build.MembershipBuild.Inspection;
-import domain.config.CorroboratedMembershipInputs;
 import domain.config.GeneratedFieldModel;
 import domain.config.GeneratedProjectModel;
 import domain.membership.CorroboratedMembership.ChoiceRole;
@@ -22,7 +21,7 @@ final class MembershipReviewPresentation {
     private MembershipReviewPresentation() { }
 
     record Prompt(String question, List<String> options) { }
-    record Configuration(GeneratedFieldModel declaration, String fieldPath, String summary) { }
+    record Configuration(GeneratedFieldModel declaration, String fieldPath) { }
 
     static Prompt prompt(Inspection row) {
         var assessment = row.assessment();
@@ -75,11 +74,7 @@ final class MembershipReviewPresentation {
         var owner = model.findClass(row.configuredClass());
         String field = row.assessment().site().field();
         var declaration = owner.fields().stream().filter(item -> item.name().equals(field)).findFirst().orElseThrow();
-        String path = owner.className() + " → Fields → " + field;
-        return new Configuration(declaration, path, "Saved project: " + model.name()
-                + "\nConfiguration: " + path
-                + "\nTo edit this policy, open the field in project configuration after Build stops."
-                + "\n\n" + CorroboratedMembershipInputs.describe(model, owner, declaration));
+        return new Configuration(declaration, owner.className() + "." + field);
     }
 
     static LinkedTextSequence citations(Evidence source) {

@@ -13,6 +13,7 @@ import javax.swing.JScrollPane;
 import javax.swing.UIManager;
 import java.awt.BorderLayout;
 import java.awt.Font;
+import java.util.List;
 
 /** Read-only explanation tab for the currently selected class or field. */
 final class EffectiveClassPanel extends JPanel {
@@ -33,18 +34,26 @@ final class EffectiveClassPanel extends JPanel {
 
     void showClass(GeneratedProjectModel project, GeneratedClassModel clazz) {
         if (clazz == null) { clear(); return; }
-        body.setText(classHtml(EffectiveClassExplanations.explain(project, clazz), true));
+        body.setText(classHtml(EffectiveClassExplanations.explain(project, clazz)));
         body.setCaretPosition(0);
     }
 
     void showField(GeneratedProjectModel project, GeneratedClassModel owner,
-                   GeneratedFieldModel field) {
+                   GeneratedFieldModel field, List<String> appliedSettings) {
         if (owner == null || field == null) { clear(); return; }
-        EffectiveFieldExplanation selected =
-                EffectiveClassExplanations.explainField(project, owner, field);
-        body.setText(fieldHtml(selected)
-                + classHtml(EffectiveClassExplanations.explain(project, owner), false));
+        var selected = EffectiveClassExplanations.explainField(project, owner, field);
+        body.setText(fieldHtml(owner.className() + "." + field.name(), selected, appliedSettings));
         body.setCaretPosition(0);
+    }
+
+    /** The explanation as the reader sees it, without markup. */
+    String plainText() {
+        try {
+            var document = body.getDocument();
+            return document.getText(0, document.getLength());
+        } catch (javax.swing.text.BadLocationException impossible) {
+            return "";
+        }
     }
 
     void clear() {
@@ -52,22 +61,25 @@ final class EffectiveClassPanel extends JPanel {
         body.setCaretPosition(0);
     }
 
-    private static String fieldHtml(EffectiveFieldExplanation value) {
-        StringBuilder out = new StringBuilder("<html><body style='margin:8px'>");
-        if (!value.available()) return out.append("<h2>Effective field</h2><b>Unavailable:</b> ")
-                .append(esc(value.unavailableReason())).append("<hr>").toString();
-        out.append("<h2>").append(esc(value.ownerClass())).append(".")
-                .append(esc(value.fieldName())).append("</h2>");
-        row(out, "Value", value.valueShape());
-        row(out, "Source", value.source());
-        row(out, "Target", value.target());
-        row(out, "Role", value.role());
-        return out.append("<hr>").toString();
+    private static String fieldHtml(String fieldName, EffectiveFieldExplanation value, List<String> appliedSettings) {
+        StringBuilder out = new StringBuilder("<html><body style='margin:8px'><h2>Field: ")
+                .append(esc(fieldName)).append("</h2>");
+        if (value.available()) {
+            row(out, "Value", value.valueShape());
+            row(out, "Source", value.source());
+            row(out, "Target", value.target());
+            row(out, "Role", value.role());
+        } else {
+            row(out, "Unavailable", value.unavailableReason());
+        }
+        for (String section : appliedSettings) {
+            out.append("<p>").append(esc(section).replace("\n", "<br>")).append("</p>");
+        }
+        return out.append("</body></html>").toString();
     }
 
-    private static String classHtml(EffectiveClassExplanation value, boolean documentStart) {
-        StringBuilder out = new StringBuilder(documentStart
-                ? "<html><body style='margin:8px'>" : "");
+    private static String classHtml(EffectiveClassExplanation value) {
+        StringBuilder out = new StringBuilder("<html><body style='margin:8px'>");
         if (!value.available()) {
             out.append("<h2>Effective class</h2><b>Unavailable:</b> ")
                     .append(esc(value.unavailableReason()));

@@ -21,6 +21,9 @@ import domain.config.CanonicalSpec;
 import domain.config.StatementClassSource;
 import domain.config.VocabularySelection;
 
+import javax.swing.JButton;
+import javax.swing.JEditorPane;
+import javax.swing.JFrame;
 import javax.swing.JComboBox;
 import javax.swing.JDialog;
 import javax.swing.JPanel;
@@ -59,13 +62,7 @@ class ModelSourceWorkbenchPanelTest {
             var saved = model.copy();
             var savedField = saved.rootClass().addField("savedField", FieldType.ENTITY, FieldCardinality.COLLECTION);
             savedField.entityClassName(saved.getOrCreateClass("Deity").className());
-            FieldSourceBindings.put(savedField, new SourceBinding(
-                    SourceBindingTarget.fieldValue("DeityGroup", "savedField", SourceBindingSlot.PRIMARY_FIELD_VALUE),
-                    new SourceRecipe(WikidataDatasourceProvider.ID, WikidataDatasourceProvider.RELATION_ROUTES,
-                            Map.of(WikidataDatasourceProvider.ROUTES_PARAMETER, """
-                                    [{"id":"list","label":"Listed members","steps":[
-                                      {"relation":"P527","direction":"OUTGOING"}],"membershipClaimKind":"GROUP_LIST"}]
-                                    """))));
+            listedMembersSource(savedField);
             FieldSourceBindings.synchronizeForSave(saved);
             host.set(new ModelSourceWorkbenchPanel(model));
             host.get().edit(workingField);
@@ -76,7 +73,7 @@ class ModelSourceWorkbenchPanelTest {
             review.get().setContentPane(reviewContent);
             review.get().addNotify();
 
-            host.get().openSavedFieldConfiguration(reviewContent, saved, savedField, "Saved settings", "Explanation");
+            host.get().openSavedFieldConfiguration(reviewContent, saved, savedField, "Saved settings");
             var child = (JDialog) SwingUtilities.getWindowAncestor(editor.get());
             assertSame(review.get(), child.getOwner());
             assertNotSame(dock.get(), editor.get().getParent());
@@ -84,6 +81,10 @@ class ModelSourceWorkbenchPanelTest {
             assertEquals(List.of("Configuration", "Explanation"),
                     List.of(tabs.getTitleAt(0), tabs.getTitleAt(1)));
             assertSame(editor.get(), tabs.getComponentAt(0));
+            assertSame(editor.get().explanationView(), tabs.getComponentAt(1));
+            String explanation = component((Container) tabs.getComponentAt(1), JEditorPane.class).getText();
+            assertTrue(explanation.contains("Field: DeityGroup.savedField"), explanation);
+            assertFalse(explanation.contains("Effective class:"), explanation);
             assertEquals("DeityGroup.savedField", editor.get().relationRouteTargetName());
             var relationships = component(component(editor.get(), DatasourceOperationForm.class), WikidataIdText.class);
             assertTrue(relationships.isShowing(), "the Configuration tab lists the saved relationships immediately");
@@ -91,13 +92,16 @@ class ModelSourceWorkbenchPanelTest {
             assertFalse(anyEditableText(editor.get()));
             assertSame(workingField, host.get().selected());
 
-            host.get().openSavedFieldConfiguration(reviewContent, saved, savedField, "Saved settings", "Explanation");
+            host.get().openSavedFieldConfiguration(reviewContent, saved, savedField, "Saved settings");
             assertSame(child, SwingUtilities.getWindowAncestor(editor.get()));
             child.dispatchEvent(new WindowEvent(child, WindowEvent.WINDOW_CLOSING));
             assertSame(dock.get(), editor.get().getParent());
             assertEquals("DeityGroup.workingField", editor.get().relationRouteTargetName());
+            var mainTabs = component(host.get(), JTabbedPane.class);
+            String restored = component((Container) mainTabs.getComponentAt(1), JEditorPane.class).getText();
+            assertTrue(restored.contains("Field: DeityGroup.workingField"), restored);
 
-            host.get().openSavedFieldConfiguration(reviewContent, saved, savedField, "Saved settings", "Explanation");
+            host.get().openSavedFieldConfiguration(reviewContent, saved, savedField, "Saved settings");
             floating.set((JDialog) SwingUtilities.getWindowAncestor(editor.get()));
             review.get().dispose();
         });
@@ -109,6 +113,73 @@ class ModelSourceWorkbenchPanelTest {
             } finally {
                 review.get().dispose();
                 host.get().close();
+            }
+        });
+    }
+
+    @Test void configurationAndExplanationDescribeOnlyTheSelectedConstruct() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            var model = new GeneratedProjectModel();
+            var group = model.rootClass();
+            group.className("DeityGroup");
+            var deity = model.getOrCreateClass("Deity");
+            var members = group.addField("members", FieldType.ENTITY, FieldCardinality.COLLECTION);
+            members.entityClassName(deity.className());
+            group.groupSpec(new domain.config.GroupClassSpec("members"));
+            members.corroboratedMembership(true);
+            listedMembersSource(members);
+            try (var host = new ModelSourceWorkbenchPanel(model)) {
+                host.edit(group);
+                var tabs = component(host, JTabbedPane.class);
+                var explanation = (Container) tabs.getComponentAt(tabs.indexOfTab("Explanation"));
+                String clazz = component(explanation, JEditorPane.class).getText();
+                assertTrue(clazz.contains("Effective class: DeityGroup"), clazz);
+
+                host.edit(members);
+                var configuration = (Container) tabs.getComponentAt(tabs.indexOfTab("Configuration"));
+                assertFalse(javax.swing.SwingUtilities.isDescendingFrom(
+                        component(host, FieldSourcePanel.class).explanationView(), configuration));
+                String field = component(explanation, JEditorPane.class).getText().replaceAll("\\s+", " ");
+                assertTrue(field.contains("Field: DeityGroup.members"), field);
+                assertTrue(field.contains("Agreement and group-side lists decide; review the rest"), field);
+                assertTrue(field.contains("Applied source for DeityGroup.members"), field);
+                assertFalse(field.contains("Effective class:"), field);
+            }
+        });
+    }
+
+    private static void listedMembersSource(domain.config.GeneratedFieldModel field) {
+        FieldSourceBindings.put(field, new SourceBinding(
+                SourceBindingTarget.fieldValue("DeityGroup", field.name(), SourceBindingSlot.PRIMARY_FIELD_VALUE),
+                new SourceRecipe(WikidataDatasourceProvider.ID, WikidataDatasourceProvider.RELATION_ROUTES,
+                        Map.of(WikidataDatasourceProvider.ROUTES_PARAMETER, """
+                                [{"id":"list","label":"Listed members","steps":[
+                                  {"relation":"P527","direction":"OUTGOING"}],"membershipClaimKind":"GROUP_LIST"}]
+                                """))));
+    }
+
+    @Test void toWindowMovesTheLiveConfigurationAndBackReturnsTheSameTabs() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            var model = new GeneratedProjectModel();
+            var group = model.rootClass();
+            group.className("DeityGroup");
+            var owner = new JFrame("Project");
+            try (var host = new ModelSourceWorkbenchPanel(model)) {
+                owner.setContentPane(host);
+                host.edit(group);
+                var tabs = component(host, JTabbedPane.class);
+                tabs.setSelectedIndex(tabs.indexOfTab("Explanation"));
+                var originalParent = tabs.getParent();
+                namedComponent(host, JButton.class, "detachable.toWindow").doClick();
+                var window = (JDialog) SwingUtilities.getWindowAncestor(tabs);
+                assertSame(owner, window.getOwner());
+                assertTrue(window.getTitle().contains("DeityGroup"));
+                assertEquals("Explanation", tabs.getTitleAt(tabs.getSelectedIndex()));
+                namedComponent(window, JButton.class, "detachable.window.back").doClick();
+                assertSame(originalParent, tabs.getParent());
+                assertSame(owner, SwingUtilities.getWindowAncestor(tabs));
+            } finally {
+                owner.dispose();
             }
         });
     }

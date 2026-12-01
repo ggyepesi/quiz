@@ -154,8 +154,8 @@ public final class ProjectConfigurationPanel extends JPanel implements AutoClose
     public Object selectedConstruct() { return details.selected(); }
 
     public Runnable openSavedFieldConfiguration(java.awt.Component review, GeneratedProjectModel saved,
-            GeneratedFieldModel field, String title, String explanation) {
-        return details.openSavedFieldConfiguration(review, saved, field, title, explanation);
+            GeneratedFieldModel field, String title) {
+        return details.openSavedFieldConfiguration(review, saved, field, title);
     }
 
     public void setEditingEnabled(boolean enabled) {

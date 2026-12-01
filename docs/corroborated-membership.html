@@ -43,8 +43,9 @@
     <main>
 <h1 id="corroborated-membership-deciding-between-wikidata-and-wikipedia">Corroborated membership: deciding between Wikidata and Wikipedia</h1>
 <p>Status: agreed 2026-11-29. Structured article acquisition (#595) and saved Build decisions
-(#587) are implemented. The first read-only discovery slice (#594) is implemented; promotions
-and the policy (#589) remain. Two parts, agreed together:
+(#587) are implemented. The policy (#589) is enabled in Egyptian Gods. Discovery (#594)
+has read-only inspection and saving an exact sentence as evidence; other promotions remain.
+Two parts, agreed together:
 <strong>discovery</strong>, which measures where each owner's member list lives and changes nothing, and the
 <strong>policy</strong>, which decides between those sources. Directive 9 in <code>CLAUDE.md</code> now carries the
 agreed wording quoted under <a href="#proposed-directive-change">Proposed directive change</a>.
@@ -146,7 +147,9 @@ counts only its own blocks' links; its subsections are separate locations.
 loaded compatible members and use <strong>Use selected sentence as group-side list</strong>. This
 explicitly saves the source selection in curation, not the class or the member list.
 Build and Membership review resolve that same retained sentence and cite its revision.
-An unrelated revision does not invalidate the selection; if the sentence or its links
+If neither the generated inputs nor the previous snapshot has the article, Build
+fetches just the selected article through the shared acquisition step. The Membership
+review preview never fetches it. An unrelated revision does not invalidate the selection; if the sentence or its links
 change, Build asks the user to select it again rather than clearing the group's members.</p>
 <p><strong>Promotions.</strong> Each is an explicit, verb-labelled command that names its target and is saved
 only by Save model/domain:</p>
@@ -244,16 +247,14 @@ measures where member lists live from retained evidence and changes nothing; onl
 promotions change configuration or populations.</p>
 </blockquote>
 <h2 id="what-it-retires">What it retires</h2>
-<p>When discovery and the policy exist, these per-group constructs are removed and Egyptian Gods is
-regenerated (#592):</p>
-<ul>
-<li>the infobox "replace for owner QID" option (Ennead, Q233458);</li>
-<li>the article-sentence-links recipe (Theban Triad, Q2984900);</li>
-<li>the "Nephthys" population and the <code>EnneadMemberAdmission</code> graph, replaced by an admission
-promoted from discovery if still needed.</li>
-</ul>
-<p>Until then they stay, and no new per-group recipe is added; a further one-off fix is a curation
-decision.</p>
+<p>The Egyptian Gods rollout removed its per-owner infobox replacement for Ennead and its
+Build sentence recipe for Theban Triad (#592). The field now uses the same membership
+policy for every group. Ennead reuses the saved Keep decision for matching evidence;
+Theban Triad uses its sentence selected in curation. The staged live Build and the
+promoted project had identical member identities in all 12 groups.</p>
+<p>Deity admission is separate. This rollout keeps the existing Ennead and Ogdoad admission
+graphs and selections, including Nephthys. Replacing admission rules and retiring
+the other per-owner review recipes remain separate work.</p>
 <h2 id="order-of-work">Order of work</h2>
 <ol>
 <li>Agree this note and the directive wording.</li>
@@ -310,7 +311,7 @@ Its Wikidata relation routes declare a <code>membershipClaimKind</code> of <code
 a retained rendered infobox row declares <code>GROUP_LIST</code> with the legacy per-owner Build mode off.
 ModelBuilder exposes <strong>Agreement and group-side lists decide; review the rest</strong> on the
 class's declared members field. Build may add or remove members before Save or Publish;
-the field editor and Build plan show that field-level effect beside the individual
+the field’s <strong>Explanation</strong> tab and the Build plan show that field-level effect beside the individual
 sources' acquisition effects.
 In <strong>Edit Wikidata relationships…</strong>, set <strong>Membership claim</strong> on the first row of each route: <strong>Group-side
 list</strong>, <strong>Member-side claim</strong>, or <strong>Not set</strong>. This is one authored choice for the whole route;
@@ -319,7 +320,10 @@ its own <strong>Membership claim</strong> declaration. Use <strong>Apply field s
 The Four Sons fixture supplies the already resolved Wikipedia lead list as a retained row. It
 does not assert that the live article has such an infobox row, and this slice does not extract
 lists from unstructured leads or switch on the policy in the shipped Egyptian Gods model.</p>
-<p>Build and the <strong>Membership review</strong> tab use the same evaluator and retained evidence. When Build
+<p>Build and <strong>Membership review</strong> use the same evaluator and retained evidence. In Unified
+Workbench, open <strong>Build → Project → Membership review → Review saved membership…</strong>. This
+reads the saved evidence without running Build, even when the last Build was already up
+to date. In ModelBuilder, <strong>Membership review</strong> is a tab in the planned build. When Build
 has not yet prepared new inputs, it prepares them first and stops if a choice is needed. A
 changed list reopens review without replacing the last successfully saved output. The acceptance
 test checks the reopened choice, offline Remap, and the generic Java HTTP endpoint.
@@ -330,7 +334,8 @@ that could not be read, or a link with several compatible loaded targets.</p>
 <p><strong>Egyptian Gods Membership Pilot</strong> is a disposable, non-serving model prepared in the local
 checkout, not a shipped project. Its companion snapshot is ignored by Git and is required
 for this replay; committing only the model and its metadata would not make the pilot runnable
-on another checkout. The shipped <strong>Egyptian Gods</strong> model and its legacy rules stay unchanged.</p>
+on another checkout. This two-group replay is separate from the shipped <strong>Egyptian Gods</strong>
+project, which now uses the policy over all groups.</p>
 <p>The pilot tests one policy on two groups using evidence already saved from Egyptian Gods.
 It does not fetch new data or add new deities. Ennead's Wikipedia <strong>Members</strong> row lists nine,
 including Nephthys, while a member-side Wikidata claim points from Mut to Ennead. Build asks
@@ -338,7 +343,8 @@ whether to <strong>Keep the listed 9 members</strong> or add Mut. Ogdoad's Wikid
 member-side claims, so Build accepts its eight members without asking.</p>
 <p>The policy and source settings belong to <strong>DeityGroup → Fields → members</strong>. In the Keep
 dialog, <strong>View membership configuration…</strong> moves the field editor into a read-only
-<strong>Configuration</strong> tab beside <strong>Explanation</strong>. The Wikidata relationships are listed in
+<strong>Configuration</strong> tab beside <strong>Explanation</strong>, which describes <strong>DeityGroup.members</strong>, not the whole class.
+The Wikidata relationships are listed in
 <strong>Configuration</strong> with clickable properties, direction, and claim kind. Clicking again brings that window forward;
 closing either window returns the editor to the workbench. <strong>View sources and member
 lists…</strong> shows the evidence for the group being reviewed.</p>

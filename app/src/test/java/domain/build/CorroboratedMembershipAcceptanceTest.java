@@ -119,6 +119,17 @@ class CorroboratedMembershipAcceptanceTest {
         fixture.checkWebMembers();
     }
 
+    @Test void savedMembershipCanStillBeReviewedWhenBuildHasNothingToDo() throws Exception {
+        var fixture = fixture(false, FOUR);
+        assertEquals(ProjectBuild.State.CURRENT, fixture.build().outcome());
+        var next = fixture.build();
+        assertEquals(ProjectBuild.State.CURRENT, next.outcome());
+        assertTrue(next.steps().stream().allMatch(step -> step.action() == ProjectBuild.Action.REUSED));
+        var review = fixture.preview();
+        assertEquals(FOUR, ids(review.decision()));
+        assertEquals(2, review.evidence().size());
+    }
+
     @Test void recordedSharedOriginCountsOnceEvenWhenTheFourMembersDoNotChange() throws Exception {
         var fixture = fixture(true, FOUR);
         var preview = fixture.preview();
@@ -248,6 +259,43 @@ class CorroboratedMembershipAcceptanceTest {
         assertEquals(ProjectBuild.State.INCOMPLETE, stopped.outcome());
         assertTrue(stopped.steps().stream().anyMatch(step -> step.detail().contains("sentence is missing or changed")));
         assertArrayEquals(before, Files.readAllBytes(fixture.snapshot().toPath()));
+    }
+
+    @Test void buildFetchesOnlyTheSelectedArticleWhenNeitherCheckpointNorSnapshotHasIt() throws Exception {
+        var fixture = fixture(false, FOUR);
+        var owner = entity(OWNER, "Four sons of Horus", "DeityGroup");
+        owner.infoboxEvidence(null, true, true);
+        fixture.pool().set(0, owner);
+        var other = entity("Q2", "No article selected for this group", "DeityGroup");
+        other.infoboxEvidence(null, true, true);
+        fixture.pool().add(other);
+        fixture.checkpoint();
+        String response = """
+                {"parse":{"title":"Four sons of Horus","revid":1387857680,"text":
+                "<h2>Members</h2><p>The group consisted of <a href='/wiki/Imsety'>Imsety</a>, <a href='/wiki/Hapy'>Hapy</a>, and <a href='/wiki/Duamutef'>Duamutef</a>.</p>"}}
+                """;
+        var article = new wikipedia.WikipediaArticleClient(uri -> response)
+                .structuredByTitle(owner.enwikiTitle()).execute(new QueryContext()).article().structuredArticle();
+        var sentence = article.sections().stream().flatMap(section -> section.blocks().stream())
+                .flatMap(block -> WikipediaSentenceLinks.sentences(block).stream()).findFirst().orElseThrow();
+        var curation = ManualCuration.forSnapshot(fixture.snapshot());
+        curation.saveMembershipSentenceList(new CorroboratedMembership.WikipediaSentenceList(
+                MembershipBuild.site(fixture.reload(), owner, "members"),
+                article.document().documentId(), sentence.contentKey()));
+        var unread = org.junit.jupiter.api.Assertions.assertThrows(java.io.IOException.class, fixture::preview);
+        assertTrue(unread.getMessage().contains("article has not been retained"), unread::getMessage);
+
+        var requests = new java.util.concurrent.atomic.AtomicInteger();
+        var context = new QueryContext().with(wikipedia.WikipediaArticleClient.Fetcher.class, uri -> {
+            assertTrue(uri.getQuery().contains("page=Four sons of Horus"), uri::toString);
+            requests.incrementAndGet();
+            return response;
+        });
+        var result = ProjectBuild.run(fixture.reload(), fixture.storage(), context, null);
+        assertEquals(ProjectBuild.State.CURRENT, result.outcome(), result.steps()::toString);
+        assertEquals(1, requests.get());
+        assertEquals(FOUR.subList(0, 3), members(fixture.savedOwner()));
+        assertEquals(1387857680, Integer.parseInt(fixture.savedOwner().wikipediaArticle().document().revision()));
     }
 
     private static WikipediaArticle sentenceArticle(int memberCount, String revision) {
