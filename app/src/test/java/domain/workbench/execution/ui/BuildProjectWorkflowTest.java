@@ -131,7 +131,13 @@ class BuildProjectWorkflowTest {
         assertEquals(2, row.items().size(), "retaining and applying the same binding do not duplicate it");
 
         var card = BuildInputsView.card(row, java.util.function.Function.identity(), false);
-        assertTrue(card.getDisplayName().contains("evidence for Members"));
+        // The evidence target is named once by the row, not on every item.
+        assertTrue(card.getDisplayName().startsWith("Evidence for Members — "), card.getDisplayName());
+        assertFalse(card.getDisplayName().contains("evidence for Members ←"), card.getDisplayName());
+        // Saved instances are named wherever the reader sees an identifier, not only in captions.
+        var named = BuildInputsView.card(row, qid -> "Q233458".equals(qid) ? "Ennead" : qid, false);
+        assertTrue(named.get("When").toString().contains("only Ennead"), named.get("When").toString());
+        assertFalse(named.get("When").toString().contains("Q233458"), named.get("When").toString());
         assertEquals("DeityGroup", card.get("Class"));
         assertTrue(card.get("How").toString().contains("Follows the Wikipedia article link"));
         var timing = card.get("When").toString();
@@ -171,7 +177,7 @@ class BuildProjectWorkflowTest {
             assertNotNull(classes.getChild("EgyptianDeity"));
             var byClassEvidence = classes.getChild("DeityGroup").getMembers().stream()
                     .map(DynamicViewable.class::cast)
-                    .filter(item -> item.getDisplayName().startsWith("Evidence — ")).findFirst().orElseThrow();
+                    .filter(item -> item.getDisplayName().startsWith("Evidence for Members — ")).findFirst().orElseThrow();
             assertEquals(timing, byClassEvidence.get("When"));
             assertEquals("Wikipedia", byClassEvidence.get("Datasource"));
         });

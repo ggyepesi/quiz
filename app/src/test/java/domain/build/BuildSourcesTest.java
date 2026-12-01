@@ -121,7 +121,9 @@ class BuildSourcesTest {
                 .findFirst().orElseThrow();
         var item = row.items().getFirst();
         assertEquals("EgyptianDeity.associatedAnimal", item.mapping().target());
-        assertTrue(item.caption(java.util.function.Function.identity()).contains("evidence for Associated Animal"));
+        // The destination is named once, by the row, rather than repeated on each item.
+        assertEquals("Evidence for Associated Animal", row.label());
+        assertFalse(item.caption(java.util.function.Function.identity()).contains("evidence for"));
         assertTrue(row.how().contains("Wikipedia article link supplied by Wikidata"));
         assertEquals(row.how(), item.how());
     }

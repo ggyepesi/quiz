@@ -65,6 +65,13 @@ public final class BuildSources {
                     .map(mapping -> new Item(mapping, contribution.methodDescription()))).toList();
         }
 
+        /** The role, naming the field when all its evidence is for one field ("Evidence for Members"). */
+        public String label() {
+            var targets = items().stream().map(item -> item.mapping().output()).distinct().toList();
+            return targets.size() == 1 && targets.getFirst().startsWith(EVIDENCE_FOR)
+                    ? "Evidence for " + targets.getFirst().substring(EVIDENCE_FOR.length()) : role;
+        }
+
         public String how() {
             return contributions.stream().map(Contribution::methodDescription).distinct()
                     .collect(Collectors.joining("\n"));
@@ -85,7 +92,9 @@ public final class BuildSources {
     public record Item(Mapping mapping, String how) {
         public String caption(Function<String, String> names) {
             String input = readable(mapping.input(), names);
-            return mapping.output().isBlank() ? input : mapping.output() + " ← " + input;
+            // "evidence for Members" is said once by the row label, not repeated on every item.
+            return mapping.output().isBlank() || mapping.output().startsWith(EVIDENCE_FOR)
+                    ? input : mapping.output() + " ← " + input;
         }
 
         public String when() { return mapping.effect().activitiesText(); }
@@ -132,6 +141,8 @@ public final class BuildSources {
     private static final java.util.regex.Pattern QID = java.util.regex.Pattern.compile("\\b(Q\\d+)\\b");
 
     /** Names instead of identifiers: a table by its own heading, an instance by its label. */
+    private static final String EVIDENCE_FOR = "evidence for ";
+
     public static String readable(String text, java.util.function.Function<String, String> names) {
         var table = TABLE.matcher(text);
         if (text.contains("Wikipedia table") && table.find()) {
@@ -467,7 +478,7 @@ public final class BuildSources {
                 className = row.className();
                 out.append(className).append('\n');
             }
-            out.append("  ").append(row.role()).append(": ")
+            out.append("  ").append(row.label()).append(": ")
                     .append(row.items().stream().map(item -> item.caption(Function.identity())).distinct()
                             .collect(Collectors.joining(" · "))).append('\n');
             out.append("    How: ").append(row.how().replace("\n", "\n         ")).append('\n')

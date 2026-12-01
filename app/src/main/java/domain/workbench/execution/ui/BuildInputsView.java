@@ -115,12 +115,12 @@ final class BuildInputsView {
         String shown = String.join(" · ", items.subList(0, Math.min(SHOWN_ITEMS, items.size())))
                 + (items.size() > SHOWN_ITEMS ? " · +" + (items.size() - SHOWN_ITEMS) + " more" : "");
         String id = row.source() + "/" + row.className() + "/" + row.role();
-        var card = new DynamicViewable(id, row.role() + " — " + shown);
+        var card = new DynamicViewable(id, row.label() + " — " + shown);
         card.type(INPUT);
         card.put("Class", row.className());
         if (showSource) card.put("Datasource", row.source());
         card.put("How", row.how());
-        card.put("When", row.when());
+        card.put("When", BuildSources.readable(row.when(), names));
         if (items.size() > SHOWN_ITEMS) card.put("All items", String.join(" · ", items));
         card.put("Settings", IntStream.range(0, entries.size()).mapToObj(index ->
                 mapping(id + "/" + index, entries.get(index), names)).toList());
@@ -131,29 +131,31 @@ final class BuildInputsView {
         var mapping = item.mapping();
         var row = plain(id, item.caption(names), MAPPING);
         row.put("How", item.how());
-        row.put("When", item.when());
+        row.put("When", BuildSources.readable(item.when(), names));
         row.put("Build", mapping.buildPlacement());
-        var configuration = plain(id + ":configuration", mapping.configuredAt(), CONFIGURATION);
+        var configuration = plain(id + ":configuration", BuildSources.readable(mapping.configuredAt(), names), CONFIGURATION);
         var details = new ArrayList<>(mapping.effect().descriptionElements());
         details.addAll(mapping.settings());
-        configuration.put("Settings", settings(id, details));
+        configuration.put("Settings", settings(id, details, names));
         if (mapping.reviewed() != null) {
             configuration.put("Source citation", mapping.reviewed().admission().source().recordLink());
         }
         var references = mapping.referencedInputs();
         if (!references.isEmpty()) {
             configuration.put("Referenced inputs", IntStream.range(0, references.size())
-                    .mapToObj(index -> plain(id + ":input:" + index, references.get(index), SETTING)).toList());
+                    .mapToObj(index -> plain(id + ":input:" + index,
+                            BuildSources.readable(references.get(index), names), SETTING)).toList());
         }
         row.put("Configured at", LinkedTextSequence.of(LinkedTextSequence.reference(
                 configuration.getDisplayName(), configuration)));
         return row;
     }
 
-    private static List<DynamicViewable> settings(String id, List<ConfigurationElement> elements) {
+    private static List<DynamicViewable> settings(String id, List<ConfigurationElement> elements,
+                                                  Function<String, String> names) {
         return elements.stream().map(element -> {
-            var row = plain(id + "/" + element.key(), element.caption(), SETTING);
-            if (!element.children().isEmpty()) row.put("Details", settings(row.getIdentifier(), element.children()));
+            var row = plain(id + "/" + element.key(), BuildSources.readable(element.caption(), names), SETTING);
+            if (!element.children().isEmpty()) row.put("Details", settings(row.getIdentifier(), element.children(), names));
             return row;
         }).toList();
     }

@@ -68,29 +68,29 @@ EgyptianDeity
     When: Generate, Enrich: fills the field
     - Summary ← lead sentence — configured at EgyptianDeity → Fields → summary → Article introduction — Build: 1 · Generate project; 6 · Generate project
     - Symbol ← Infobox: Symbol — configured at EgyptianDeity → Fields → symbol → Infobox value — Build: 1 · Generate project; 6 · Generate project
-  Evidence: evidence for Associated Animal ← English Wikipedia categories 23 exact mapping(s)
+  Evidence for Associated Animal: English Wikipedia categories 23 exact mapping(s)
     How: Follows the Wikipedia article link supplied by Wikidata. Wikipedia categories
     When: Generate: retains source evidence; Enrich: retains source evidence; Find data review: proposes changes for review
-    - evidence for Associated Animal ← English Wikipedia categories 23 exact mapping(s) — configured at EgyptianDeity → Fields → associatedAnimal → Wikipedia categories — Build: 1 · Generate project; 6 · Generate project
+    - English Wikipedia categories 23 exact mapping(s) — configured at EgyptianDeity → Fields → associatedAnimal → Wikipedia categories — Build: 1 · Generate project; 6 · Generate project
 DeityGroup
   Finds instances: Groups of Egyptian deities
     How: Reads direct articles in the configured category and resolves their Wikidata QIDs.
     When: Generate: decides which instances exist
     - Groups of Egyptian deities — configured at DeityGroup → Population — Build: 1 · Generate project; 6 · Generate project
-  Evidence: evidence for Members ← table “List of names, provenances and tasks (Wilkinson et al)” · evidence for Members ← table “Deities of the first eleven caves (Hart)” for Q48803719 · evidence for Members ← table “Deities in the 10th cavern (Wilkinson)” for Q48803719 · evidence for Members ← Infobox row: Members (group-side list) · evidence for Members ← Wikipedia (English): Theban Triad (group-side list)
+  Evidence for Members: table “List of names, provenances and tasks (Wilkinson et al)” · table “Deities of the first eleven caves (Hart)” for Q48803719 · table “Deities in the 10th cavern (Wilkinson)” for Q48803719 · Infobox row: Members (group-side list) · Wikipedia (English): Theban Triad (group-side list)
     How: Follows the Wikipedia article link supplied by Wikidata. Article table-row instances
          Follows the Wikipedia article link supplied by Wikidata. Reads links from the configured infobox row.
          Uses the exact sentence selected in curation. Build reads its Wikipedia article only if no copy is retained.
     When: Generate: retains source evidence; Enrich: retains source evidence; retains source evidence (only Q48803719); Find data review: proposes new instances, created only when accepted; proposes new instances, created only when accepted (only Q48803719); proposes changes for review; Build, before Save or Publish: retains source evidence
-    - evidence for Members ← table “List of names, provenances and tasks (Wilkinson et al)” — configured at DeityGroup → Fields → members → Table rows — section ‘Description > List of names, provenances and tasks (Wilkinson et al)’, display column ‘Name of the deity’ — Build: Enrich retains evidence; changes need review
+    - table “List of names, provenances and tasks (Wilkinson et al)” — configured at DeityGroup → Fields → members → Table rows — section ‘Description > List of names, provenances and tasks (Wilkinson et al)’, display column ‘Name of the deity’ — Build: Enrich retains evidence; changes need review
       When: Enrich: retains source evidence; Find data review: proposes new instances, created only when accepted
-    - evidence for Members ← table “Deities of the first eleven caves (Hart)” for Q48803719 — configured at DeityGroup → Fields → members → Table rows — section ‘Description and partition > Deities of the first eleven caves (Hart)’, display column ‘Deities’ paired with ‘Cavern’, owner Q48803719 — Build: Enrich retains evidence; changes need review
+    - table “Deities of the first eleven caves (Hart)” for Q48803719 — configured at DeityGroup → Fields → members → Table rows — section ‘Description and partition > Deities of the first eleven caves (Hart)’, display column ‘Deities’ paired with ‘Cavern’, owner Q48803719 — Build: Enrich retains evidence; changes need review
       When: Enrich: retains source evidence (only Q48803719); Find data review: proposes new instances, created only when accepted (only Q48803719)
-    - evidence for Members ← table “Deities in the 10th cavern (Wilkinson)” for Q48803719 — configured at DeityGroup → Fields → members → Table rows — section ‘Description and partition > Deities in the 10th cavern (Wilkinson)’, display column ‘Deities’ paired with ‘Beneficent deeds’, owner Q48803719 — Build: Enrich retains evidence; changes need review
+    - table “Deities in the 10th cavern (Wilkinson)” for Q48803719 — configured at DeityGroup → Fields → members → Table rows — section ‘Description and partition > Deities in the 10th cavern (Wilkinson)’, display column ‘Deities’ paired with ‘Beneficent deeds’, owner Q48803719 — Build: Enrich retains evidence; changes need review
       When: Enrich: retains source evidence (only Q48803719); Find data review: proposes new instances, created only when accepted (only Q48803719)
-    - evidence for Members ← Infobox row: Members (group-side list) — configured at DeityGroup → Fields → members → Infobox row links — Rendered.Members — group-side membership list — Build: 1 · Generate project; 6 · Generate project
+    - Infobox row: Members (group-side list) — configured at DeityGroup → Fields → members → Infobox row links — Rendered.Members — group-side membership list — Build: 1 · Generate project; 6 · Generate project
       When: Generate: retains source evidence; Enrich: retains source evidence; Find data review: proposes changes for review
-    - evidence for Members ← Wikipedia (English): Theban Triad (group-side list) — configured at Saved curation → Wikipedia (English): Theban Triad → selected membership sentence — Build: 7 · Save project
+    - Wikipedia (English): Theban Triad (group-side list) — configured at Saved curation → Wikipedia (English): Theban Triad → selected membership sentence — Build: 7 · Save project
       When: Build, before Save or Publish: retains source evidence
 == Saved curation ==
 EgyptianDeity
