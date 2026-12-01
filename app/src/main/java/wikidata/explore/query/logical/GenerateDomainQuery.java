@@ -200,8 +200,8 @@ public class GenerateDomainQuery implements Query<GenerationRun> {
                         }
                         if (!supplemental.isEmpty()) {
                             genLog.message("Load " + supplemental.size()
-                                    + " pending " + cls.className()
-                                    + " QIDs from applied additive graph results.\n");
+                                    + " additional " + cls.className()
+                                    + " entities from accepted population inputs.\n");
                         }
                         genLog.message("=== Class \"" + cls.className()
                                 + "\" (depth " + cls.generationDepth() + ") ===\n");

@@ -3,6 +3,7 @@ package domain.datasource.wikipedia;
 import domain.datasource.EntityRef;
 import domain.datasource.api.BindingScope;
 import domain.datasource.api.ParameterDescriptor;
+import domain.datasource.api.SourceBinding;
 import domain.datasource.api.SourceRecipe;
 import domain.datasource.api.SourceValueKind;
 import domain.datasource.api.SourceValueSchema;
@@ -46,7 +47,16 @@ public final class WikipediaCategoryPopulationOperation
 
     @Override public String id() { return ID; }
 
-    @Override public String displayName() { return "Direct category members"; }
+    @Override public String displayName() { return "Find instances in a category"; }
+
+    @Override public ContributionMethod contributionMethod() {
+        return new ContributionMethod("Wikipedia category",
+                "Reads direct articles in the configured category and resolves their Wikidata QIDs.");
+    }
+
+    @Override public String contributionInput(SourceBinding binding) {
+        return displayCategory(binding.recipe().parameter(CATEGORY));
+    }
 
     @Override public BindingScope scope() { return BindingScope.CLASS_POPULATION; }
 

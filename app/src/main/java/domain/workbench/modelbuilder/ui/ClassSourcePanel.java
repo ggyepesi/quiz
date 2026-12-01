@@ -541,11 +541,10 @@ public class ClassSourcePanel extends JPanel {
         form = configuration.form(ClassConfigurationProjection.REPRESENTATION);
         y = 0;
         discriminatorPidField.setToolTipText("Property used to further restrict the "
-                + "instances inherited from the base class; P31 means instance of.");
+                + "instances inherited from the superclass; P31 means instance of.");
         discriminatorQidField.setToolTipText("<html>Required value of that property "
                 + "(for example Q5 human). This does not allow objects into the "
-                + "population triple; it filters the instances inherited through "
-                + "Extends.</html>");
+                + "population triple; it filters instances inherited from the superclass.</html>");
         discriminatorIncludesDescendants.setToolTipText(
                 "Also accept values whose class is below this QID through P279.");
         inheritedPopulationFilter.add(subclassConditionMode);

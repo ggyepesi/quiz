@@ -115,13 +115,14 @@ class GenerateDomainPipelineTest {
                 domain.config.BuildOperation.Kind.GENERATE_PROJECT, "");
         var build = BuildSources.of(compiled.request().model(), List.of(
                 new ProjectBuild.Step(step, "Generate project", ProjectBuild.State.MISSING, List.of())));
-        assertEquals(2, build.stream().filter(entry -> entry.target().startsWith("Discovery.date")).count());
+        assertEquals(2, BuildSourcesTest.mappings(build)
+                .filter(entry -> entry.target().startsWith("Discovery.date")).count());
 
         for (String name : List.of("firstDiscovery", "rediscovery")) {
             String target = "Discovery.date (when produced by CelestialBody." + name + ")";
             assertTrue(generate.contains(target + " — English Wikipedia infobox value Infobox body."
                     + name + " — fills the field"), generate);
-            assertTrue(build.stream().anyMatch(entry -> entry.target().equals(target)
+            assertTrue(BuildSourcesTest.mappings(build).anyMatch(entry -> entry.target().equals(target)
                     && entry.effect().reads().endsWith("Infobox body." + name)), build.toString());
         }
     }

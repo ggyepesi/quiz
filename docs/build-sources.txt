@@ -1,227 +1,415 @@
-# Egyptian Gods — which clean build step runs which source binding
-== 1 · Generate project ==
-EgyptianDeity — Members by statement
-  reads: Members by statement — Property: P31, Values: Q146083, Include subclasses: true
-  may change: decides which instances exist
-EgyptianDeity — Wikidata id (QID)
-  reads: Wikidata id (QID)
-  may change: sets identity and names
-EgyptianDeity — Label
-  reads: Label — Languages: en,mul
-  may change: sets identity and names
-EgyptianDeity — Also known as
-  reads: Also known as — Languages: en,mul
-  may change: sets identity and names
-EgyptianDeity — Wikipedia article
-  reads: Wikipedia article — Wiki: enwiki
-  may change: retains source evidence
-DeityGroupMember — Wikidata id (QID)
-  reads: Wikidata id (QID)
-  may change: sets identity and names
-DeityGroupMember — Label
-  reads: Label — Languages: en,mul
-  may change: sets identity and names
-DeityGroupMember — Also known as
-  reads: Also known as — Languages: en,mul
-  may change: sets identity and names
-AssessorOfMaat — Wikidata id (QID)
-  reads: Wikidata id (QID)
-  may change: sets identity and names
-AssessorOfMaat — Label
-  reads: Label — Languages: en,mul
-  may change: sets identity and names
-AssessorOfMaat — Also known as
-  reads: Also known as — Languages: en,mul
-  may change: sets identity and names
-DeityGroup — Direct category members
-  reads: Direct category members — Wikipedia category: Category:Groups of Egyptian deities, Maximum articles: 100
-  may change: decides which instances exist
-DeityGroup — Wikidata id (QID)
-  reads: Wikidata id (QID)
-  may change: sets identity and names
-DeityGroup — Label
-  reads: Label — Languages: en,mul
-  may change: sets identity and names
-DeityGroup — Also known as
-  reads: Also known as — Languages: en,mul
-  may change: sets identity and names
-CavernDeityEntry — Wikidata id (QID)
-  reads: Wikidata id (QID)
-  may change: sets identity and names
-CavernDeityEntry — Label
-  reads: Label — Languages: en,mul
-  may change: sets identity and names
-CavernDeityEntry — Also known as
-  reads: Also known as — Languages: en,mul
-  may change: sets identity and names
-EgyptianDeity.image — Statement property
-  reads: Statement property — Property: P18
-  may change: fills the field
-EgyptianDeity.domain — Statement property
-  reads: Statement property — Property: P2925
-  may change: fills the field
-EgyptianDeity.iconographicSymbol — Statement property
-  reads: Statement property — Property: P4185
-  may change: fills the field
-EgyptianDeity.father — Statement property
-  reads: Statement property — Property: P22
-  may change: fills the field
-EgyptianDeity.mother — Statement property
-  reads: Statement property — Property: P25
-  may change: fills the field
-EgyptianDeity.spouse — Statement property
-  reads: Statement property — Property: P26
-  may change: fills the field
-EgyptianDeity.child — Statement property
-  reads: Statement property — Property: P40
-  may change: fills the field
-EgyptianDeity.sibling — Statement property
-  reads: Statement property — Property: P3373
-  may change: fills the field
-EgyptianDeity.partOf — Statement property
-  reads: Statement property — Property: P361
-  may change: fills the field
-EgyptianDeity.equivalent — Statement property
-  reads: Statement property — Property: P460
-  may change: fills the field
-EgyptianDeity.worshippedBy — Statement property
-  reads: Statement property — Property: P1049
-  may change: fills the field
-EgyptianDeity.summary — Article introduction
-  reads: Article introduction — Article text: LEAD_SENTENCE
-  may change: fills the field
-EgyptianDeity.associatedAnimal — Wikipedia categories
-  reads: English Wikipedia categories 23 exact mapping(s)
-  may change: retains source evidence
-EgyptianDeity.symbolizedBy — Statement property
-  reads: Statement property — Property: P4878
-  may change: fills the field
-EgyptianDeity.symbol — Infobox value
-  reads: English Wikipedia infobox value Rendered.Symbol
-  may change: fills the field
-DeityGroup.members — Bounded relation routes
-  reads: 3 bounded relation routes
-  may change: links already-loaded instances
-DeityGroup.members — Rendered infobox row links
-  reads: English Wikipedia infobox row Rendered.Members — group-side membership list
-  may change: retains source evidence
-== 8 · Generate project ==
-EgyptianDeity — Members by statement
-  reads: Members by statement — Property: P31, Values: Q146083, Include subclasses: true
-  may change: decides which instances exist
-EgyptianDeity — Wikidata id (QID)
-  reads: Wikidata id (QID)
-  may change: sets identity and names
-EgyptianDeity — Label
-  reads: Label — Languages: en,mul
-  may change: sets identity and names
-EgyptianDeity — Also known as
-  reads: Also known as — Languages: en,mul
-  may change: sets identity and names
-EgyptianDeity — Wikipedia article
-  reads: Wikipedia article — Wiki: enwiki
-  may change: retains source evidence
-DeityGroupMember — Wikidata id (QID)
-  reads: Wikidata id (QID)
-  may change: sets identity and names
-DeityGroupMember — Label
-  reads: Label — Languages: en,mul
-  may change: sets identity and names
-DeityGroupMember — Also known as
-  reads: Also known as — Languages: en,mul
-  may change: sets identity and names
-AssessorOfMaat — Wikidata id (QID)
-  reads: Wikidata id (QID)
-  may change: sets identity and names
-AssessorOfMaat — Label
-  reads: Label — Languages: en,mul
-  may change: sets identity and names
-AssessorOfMaat — Also known as
-  reads: Also known as — Languages: en,mul
-  may change: sets identity and names
-DeityGroup — Direct category members
-  reads: Direct category members — Wikipedia category: Category:Groups of Egyptian deities, Maximum articles: 100
-  may change: decides which instances exist
-DeityGroup — Wikidata id (QID)
-  reads: Wikidata id (QID)
-  may change: sets identity and names
-DeityGroup — Label
-  reads: Label — Languages: en,mul
-  may change: sets identity and names
-DeityGroup — Also known as
-  reads: Also known as — Languages: en,mul
-  may change: sets identity and names
-CavernDeityEntry — Wikidata id (QID)
-  reads: Wikidata id (QID)
-  may change: sets identity and names
-CavernDeityEntry — Label
-  reads: Label — Languages: en,mul
-  may change: sets identity and names
-CavernDeityEntry — Also known as
-  reads: Also known as — Languages: en,mul
-  may change: sets identity and names
-EgyptianDeity.image — Statement property
-  reads: Statement property — Property: P18
-  may change: fills the field
-EgyptianDeity.domain — Statement property
-  reads: Statement property — Property: P2925
-  may change: fills the field
-EgyptianDeity.iconographicSymbol — Statement property
-  reads: Statement property — Property: P4185
-  may change: fills the field
-EgyptianDeity.father — Statement property
-  reads: Statement property — Property: P22
-  may change: fills the field
-EgyptianDeity.mother — Statement property
-  reads: Statement property — Property: P25
-  may change: fills the field
-EgyptianDeity.spouse — Statement property
-  reads: Statement property — Property: P26
-  may change: fills the field
-EgyptianDeity.child — Statement property
-  reads: Statement property — Property: P40
-  may change: fills the field
-EgyptianDeity.sibling — Statement property
-  reads: Statement property — Property: P3373
-  may change: fills the field
-EgyptianDeity.partOf — Statement property
-  reads: Statement property — Property: P361
-  may change: fills the field
-EgyptianDeity.equivalent — Statement property
-  reads: Statement property — Property: P460
-  may change: fills the field
-EgyptianDeity.worshippedBy — Statement property
-  reads: Statement property — Property: P1049
-  may change: fills the field
-EgyptianDeity.summary — Article introduction
-  reads: Article introduction — Article text: LEAD_SENTENCE
-  may change: fills the field
-EgyptianDeity.associatedAnimal — Wikipedia categories
-  reads: English Wikipedia categories 23 exact mapping(s)
-  may change: retains source evidence
-EgyptianDeity.symbolizedBy — Statement property
-  reads: Statement property — Property: P4878
-  may change: fills the field
-EgyptianDeity.symbol — Infobox value
-  reads: English Wikipedia infobox value Rendered.Symbol
-  may change: fills the field
-DeityGroup.members — Bounded relation routes
-  reads: 3 bounded relation routes
-  may change: links already-loaded instances
-DeityGroup.members — Rendered infobox row links
-  reads: English Wikipedia infobox row Rendered.Members — group-side membership list
-  may change: retains source evidence
-== 9 · Save project ==
-DeityGroup.members — Agreement and group-side lists decide; review the rest
-  reads: retained Wikidata relation routes and retained Wikipedia infobox row “Members” and any Wikipedia membership sentence selected in curation
-  may change: retains source evidence; decides the whole member list (may add or remove members); asks for review when the evidence disagrees
-== Not run by Build (Find data review) ==
-DeityGroup.members — Article table-row instances
-  reads: English Wikipedia table: section ‘Description > List of names, provenances and tasks (Wilkinson et al)’, display column ‘Name of the deity’
-  may change: proposes new instances, created only when accepted
-DeityGroup.members — Article table-row instances
-  reads: English Wikipedia table: section ‘Description and partition > Deities of the first eleven caves (Hart)’, display column ‘Deities’ paired with ‘Cavern’, owner Q48803719
-  may change: proposes new instances, created only when accepted (only Q48803719)
-DeityGroup.members — Article table-row instances
-  reads: English Wikipedia table: section ‘Description and partition > Deities in the 10th cavern (Wilkinson)’, display column ‘Deities’ paired with ‘Beneficent deeds’, owner Q48803719
-  may change: proposes new instances, created only when accepted (only Q48803719)
+# Egyptian Gods — Build inputs and sources, grouped by contribution (clean Build)
+== Wikidata ==
+Finds instances of EgyptianDeity — Statement rule
+  how: Selects Wikidata items that match the configured statement. Selection: instance of → Egyptian deity, including subclasses; requires a Wikipedia article.
+  provides: Candidate instances of EgyptianDeity.
+  - instance of → Egyptian deity, including subclasses; requires a Wikipedia article
+    target: EgyptianDeity
+    configured at: EgyptianDeity → Population
+    Build: 1 · Generate project; 6 · Generate project
+    Reads: Find instances by statement — Property: P31, Values: Q146083, Include subclasses: true
+    Runs during: Generate
+    May change: decides which instances exist
+    - Property: P31
+    - Values: Q146083
+    - Include subclasses: true
+Identifies EgyptianDeity — Wikidata QID
+  how: Uses the Wikidata item’s QID as its identity.
+  provides: Wikidata id (QID)
+  - Wikidata id (QID)
+    target: EgyptianDeity
+    configured at: EgyptianDeity → Identity
+    Build: 1 · Generate project; 6 · Generate project
+    Reads: Wikidata id (QID)
+    Runs during: Generate, Enrich
+    May change: sets identity and names
+Fills values on EgyptianDeity — Names
+  how: Matches the Wikidata item by QID and reads its names.
+  provides: Label; Also known as
+  - Label
+    target: EgyptianDeity
+    configured at: EgyptianDeity → Display name
+    Build: 1 · Generate project; 6 · Generate project
+    Reads: Label — Languages: en,mul
+    Runs during: Generate, Enrich
+    May change: sets identity and names
+    - Languages: en,mul
+  - Also known as
+    target: EgyptianDeity
+    configured at: EgyptianDeity → Display name
+    Build: 1 · Generate project; 6 · Generate project
+    Reads: Also known as — Languages: en,mul
+    Runs during: Generate, Enrich
+    May change: sets identity and names
+    - Languages: en,mul
+Supplies a source link for EgyptianDeity — Wikipedia article link
+  how: Matches the Wikidata item by QID and uses its Wikipedia sitelink.
+  provides: Wikipedia article
+  - Wikipedia article
+    target: EgyptianDeity
+    configured at: EgyptianDeity → Source links
+    Build: 1 · Generate project; 6 · Generate project
+    Reads: Wikipedia article — Wiki: enwiki
+    Runs during: Generate, Enrich
+    May change: retains source evidence
+    - Wiki: enwiki
+Identifies AssessorOfMaat — Wikidata QID
+  how: Uses the Wikidata item’s QID as its identity.
+  provides: Wikidata id (QID)
+  - Wikidata id (QID)
+    target: AssessorOfMaat
+    configured at: AssessorOfMaat → Identity
+    Build: 1 · Generate project; 6 · Generate project
+    Reads: Wikidata id (QID)
+    Runs during: Generate, Enrich
+    May change: sets identity and names
+Fills values on AssessorOfMaat — Names
+  how: Matches the Wikidata item by QID and reads its names.
+  provides: Label; Also known as
+  - Label
+    target: AssessorOfMaat
+    configured at: AssessorOfMaat → Display name
+    Build: 1 · Generate project; 6 · Generate project
+    Reads: Label — Languages: en,mul
+    Runs during: Generate, Enrich
+    May change: sets identity and names
+    - Languages: en,mul
+  - Also known as
+    target: AssessorOfMaat
+    configured at: AssessorOfMaat → Display name
+    Build: 1 · Generate project; 6 · Generate project
+    Reads: Also known as — Languages: en,mul
+    Runs during: Generate, Enrich
+    May change: sets identity and names
+    - Languages: en,mul
+Identifies DeityGroup — Wikidata QID
+  how: Uses the Wikidata item’s QID as its identity.
+  provides: Wikidata id (QID)
+  - Wikidata id (QID)
+    target: DeityGroup
+    configured at: DeityGroup → Identity
+    Build: 1 · Generate project; 6 · Generate project
+    Reads: Wikidata id (QID)
+    Runs during: Generate, Enrich
+    May change: sets identity and names
+Fills values on DeityGroup — Names
+  how: Matches the Wikidata item by QID and reads its names.
+  provides: Label; Also known as
+  - Label
+    target: DeityGroup
+    configured at: DeityGroup → Display name
+    Build: 1 · Generate project; 6 · Generate project
+    Reads: Label — Languages: en,mul
+    Runs during: Generate, Enrich
+    May change: sets identity and names
+    - Languages: en,mul
+  - Also known as
+    target: DeityGroup
+    configured at: DeityGroup → Display name
+    Build: 1 · Generate project; 6 · Generate project
+    Reads: Also known as — Languages: en,mul
+    Runs during: Generate, Enrich
+    May change: sets identity and names
+    - Languages: en,mul
+Identifies CavernDeityEntry — Wikidata QID
+  how: Uses the Wikidata item’s QID as its identity.
+  provides: Wikidata id (QID)
+  - Wikidata id (QID)
+    target: CavernDeityEntry
+    configured at: CavernDeityEntry → Identity
+    Build: 1 · Generate project; 6 · Generate project
+    Reads: Wikidata id (QID)
+    Runs during: Generate, Enrich
+    May change: sets identity and names
+Fills values on CavernDeityEntry — Names
+  how: Matches the Wikidata item by QID and reads its names.
+  provides: Label; Also known as
+  - Label
+    target: CavernDeityEntry
+    configured at: CavernDeityEntry → Display name
+    Build: 1 · Generate project; 6 · Generate project
+    Reads: Label — Languages: en,mul
+    Runs during: Generate, Enrich
+    May change: sets identity and names
+    - Languages: en,mul
+  - Also known as
+    target: CavernDeityEntry
+    configured at: CavernDeityEntry → Display name
+    Build: 1 · Generate project; 6 · Generate project
+    Reads: Also known as — Languages: en,mul
+    Runs during: Generate, Enrich
+    May change: sets identity and names
+    - Languages: en,mul
+Fills values on EgyptianDeity — Statements
+  how: Matches the Wikidata item by QID and reads its configured properties.
+  provides: Image, Domain, Iconographic Symbol, Father, Mother, Spouse, Child, Sibling, Part Of, Equivalent, Worshipped By, Symbolized By
+  - P18 → Image
+    target: EgyptianDeity.image
+    configured at: EgyptianDeity → Fields → image → Statement property
+    Build: 1 · Generate project; 6 · Generate project
+    Reads: Statement property — Property: P18
+    Runs during: Generate, Enrich
+    May change: fills the field
+    - Property: P18
+  - P2925 → Domain
+    target: EgyptianDeity.domain
+    configured at: EgyptianDeity → Fields → domain → Statement property
+    Build: 1 · Generate project; 6 · Generate project
+    Reads: Statement property — Property: P2925
+    Runs during: Generate, Enrich
+    May change: fills the field
+    - Property: P2925
+  - P4185 → Iconographic Symbol
+    target: EgyptianDeity.iconographicSymbol
+    configured at: EgyptianDeity → Fields → iconographicSymbol → Statement property
+    Build: 1 · Generate project; 6 · Generate project
+    Reads: Statement property — Property: P4185
+    Runs during: Generate, Enrich
+    May change: fills the field
+    - Property: P4185
+  - P22 → Father
+    target: EgyptianDeity.father
+    configured at: EgyptianDeity → Fields → father → Statement property
+    Build: 1 · Generate project; 6 · Generate project
+    Reads: Statement property — Property: P22
+    Runs during: Generate, Enrich
+    May change: fills the field
+    - Property: P22
+  - P25 → Mother
+    target: EgyptianDeity.mother
+    configured at: EgyptianDeity → Fields → mother → Statement property
+    Build: 1 · Generate project; 6 · Generate project
+    Reads: Statement property — Property: P25
+    Runs during: Generate, Enrich
+    May change: fills the field
+    - Property: P25
+  - P26 → Spouse
+    target: EgyptianDeity.spouse
+    configured at: EgyptianDeity → Fields → spouse → Statement property
+    Build: 1 · Generate project; 6 · Generate project
+    Reads: Statement property — Property: P26
+    Runs during: Generate, Enrich
+    May change: fills the field
+    - Property: P26
+  - P40 → Child
+    target: EgyptianDeity.child
+    configured at: EgyptianDeity → Fields → child → Statement property
+    Build: 1 · Generate project; 6 · Generate project
+    Reads: Statement property — Property: P40
+    Runs during: Generate, Enrich
+    May change: fills the field
+    - Property: P40
+  - P3373 → Sibling
+    target: EgyptianDeity.sibling
+    configured at: EgyptianDeity → Fields → sibling → Statement property
+    Build: 1 · Generate project; 6 · Generate project
+    Reads: Statement property — Property: P3373
+    Runs during: Generate, Enrich
+    May change: fills the field
+    - Property: P3373
+  - P361 → Part Of
+    target: EgyptianDeity.partOf
+    configured at: EgyptianDeity → Fields → partOf → Statement property
+    Build: 1 · Generate project; 6 · Generate project
+    Reads: Statement property — Property: P361
+    Runs during: Generate, Enrich
+    May change: fills the field
+    - Property: P361
+  - P460 → Equivalent
+    target: EgyptianDeity.equivalent
+    configured at: EgyptianDeity → Fields → equivalent → Statement property
+    Build: 1 · Generate project; 6 · Generate project
+    Reads: Statement property — Property: P460
+    Runs during: Generate, Enrich
+    May change: fills the field
+    - Property: P460
+  - P1049 → Worshipped By
+    target: EgyptianDeity.worshippedBy
+    configured at: EgyptianDeity → Fields → worshippedBy → Statement property
+    Build: 1 · Generate project; 6 · Generate project
+    Reads: Statement property — Property: P1049
+    Runs during: Generate, Enrich
+    May change: fills the field
+    - Property: P1049
+  - P4878 → Symbolized By
+    target: EgyptianDeity.symbolizedBy
+    configured at: EgyptianDeity → Fields → symbolizedBy → Statement property
+    Build: 1 · Generate project; 6 · Generate project
+    Reads: Statement property — Property: P4878
+    Runs during: Generate, Enrich
+    May change: fills the field
+    - Property: P4878
+Links existing instances for DeityGroup.members — Relation routes
+  how: Starts at the item matched by QID and follows the configured statement paths.
+  provides: Listed members (group-side list); Members with part of group (member-side claims); Members of group (member-side claims) → Members
+  - Listed members (group-side list); Members with part of group (member-side claims); Members of group (member-side claims) → Members
+    target: DeityGroup.members
+    configured at: DeityGroup → Fields → members → 3 bounded relation routes
+    Build: 1 · Generate project; 6 · Generate project
+    Reads: 3 bounded relation routes
+    Runs during: Generate, Enrich
+    May change: links already-loaded instances
+    - Route: Listed members
+      - Step 1: outgoing P527
+    - Route: Members with part of group
+      - Step 1: incoming P361
+    - Route: Members of group
+      - Step 1: incoming P463
+== Wikipedia ==
+Finds instances of DeityGroup — Wikipedia category
+  how: Reads direct articles in the configured category and resolves their Wikidata QIDs. Selection: Groups of Egyptian deities.
+  provides: Candidate instances of DeityGroup.
+  - Groups of Egyptian deities
+    target: DeityGroup
+    configured at: DeityGroup → Population
+    Build: 1 · Generate project; 6 · Generate project
+    Reads: Find instances in a category — Wikipedia category: Category:Groups of Egyptian deities, Maximum articles: 100
+    Runs during: Generate
+    May change: decides which instances exist
+    - Wikipedia category: Category:Groups of Egyptian deities
+    - Maximum articles: 100
+Fills values on EgyptianDeity — Article content
+  how: Follows the Wikipedia article link supplied by Wikidata. Reads configured parts of the article.
+  provides: lead sentence → Summary; Infobox: Symbol → Symbol
+  - lead sentence → Summary
+    target: EgyptianDeity.summary
+    configured at: EgyptianDeity → Fields → summary → Article introduction
+    Build: 1 · Generate project; 6 · Generate project
+    Reads: Article introduction — Article text: LEAD_SENTENCE
+    Runs during: Generate, Enrich
+    May change: fills the field
+    referenced input: EgyptianDeity — article correspondence
+    - Article text: LEAD_SENTENCE
+  - Infobox: Symbol → Symbol
+    target: EgyptianDeity.symbol
+    configured at: EgyptianDeity → Fields → symbol → Infobox value
+    Build: 1 · Generate project; 6 · Generate project
+    Reads: English Wikipedia infobox value Rendered.Symbol
+    Runs during: Generate, Enrich
+    May change: fills the field
+    referenced input: EgyptianDeity — article correspondence
+    - Template.parameter or Rendered.label: Rendered.Symbol
+Supplies evidence for EgyptianDeity — Wikipedia categories
+  how: Follows the Wikipedia article link supplied by Wikidata. Wikipedia categories
+  provides: English Wikipedia categories 23 exact mapping(s) → evidence for Associated Animal
+  - English Wikipedia categories 23 exact mapping(s) → evidence for Associated Animal
+    target: EgyptianDeity.associatedAnimal
+    configured at: EgyptianDeity → Fields → associatedAnimal → Wikipedia categories
+    Build: 1 · Generate project; 6 · Generate project
+    Reads: English Wikipedia categories 23 exact mapping(s)
+    Runs during: Generate, Enrich, Find data review
+    May change during Generate: retains source evidence
+    May change during Enrich: retains source evidence
+    May change during Find data review: proposes changes for review
+    referenced input: EgyptianDeity — article correspondence
+    - Sample size: 8
+    - Candidate policy: REVIEW
+Supplies evidence for DeityGroup.members — Article table-row instances
+  how: Follows the Wikipedia article link supplied by Wikidata. Article table-row instances
+  provides: English Wikipedia table: section ‘Description > List of names, provenances and tasks (Wilkinson et al)’, display column ‘Name of the deity’ → evidence for Members; English Wikipedia table: section ‘Description and partition > Deities of the first eleven caves (Hart)’, display column ‘Deities’ paired with ‘Cavern’, owner Q48803719 → evidence for Members; English Wikipedia table: section ‘Description and partition > Deities in the 10th cavern (Wilkinson)’, display column ‘Deities’ paired with ‘Beneficent deeds’, owner Q48803719 → evidence for Members (changes need review)
+  - English Wikipedia table: section ‘Description > List of names, provenances and tasks (Wilkinson et al)’, display column ‘Name of the deity’ → evidence for Members
+    target: DeityGroup.members
+    configured at: DeityGroup → Fields → members → Table rows — section ‘Description > List of names, provenances and tasks (Wilkinson et al)’, display column ‘Name of the deity’
+    Build: Enrich retains evidence; changes need review
+    Reads: English Wikipedia table: section ‘Description > List of names, provenances and tasks (Wilkinson et al)’, display column ‘Name of the deity’
+    Runs during: Enrich, Find data review
+    May change during Enrich: retains source evidence
+    May change during Find data review: proposes new instances, created only when accepted
+    referenced input: concrete row class: AssessorOfMaat
+    referenced input: row details field: AssessorOfMaat.rowDetails
+    referenced input: source instance field: AssessorOfMaat.groups
+    referenced input: resolved references field: AssessorOfMaat.deities
+    referenced input: DeityGroup — article correspondence
+    - Article table
+      - Section: Description > List of names, provenances and tasks (Wilkinson et al)
+      - Display column: Name of the deity
+    - Field mapping
+      - Row class: AssessorOfMaat
+      - Row details: rowDetails
+      - Source instance: groups
+      - Resolved links: deities
+  - English Wikipedia table: section ‘Description and partition > Deities of the first eleven caves (Hart)’, display column ‘Deities’ paired with ‘Cavern’, owner Q48803719 → evidence for Members
+    target: DeityGroup.members
+    configured at: DeityGroup → Fields → members → Table rows — section ‘Description and partition > Deities of the first eleven caves (Hart)’, display column ‘Deities’ paired with ‘Cavern’, owner Q48803719
+    Build: Enrich retains evidence; changes need review
+    Reads: English Wikipedia table: section ‘Description and partition > Deities of the first eleven caves (Hart)’, display column ‘Deities’ paired with ‘Cavern’, owner Q48803719
+    Runs during: Enrich, Find data review
+    May change during Enrich: retains source evidence (only Q48803719)
+    May change during Find data review: proposes new instances, created only when accepted (only Q48803719)
+    referenced input: concrete row class: CavernDeityEntry
+    referenced input: row details field: CavernDeityEntry.rowDetails
+    referenced input: source instance field: CavernDeityEntry.groups
+    referenced input: resolved references field: CavernDeityEntry.deities
+    referenced input: DeityGroup — article correspondence
+    - Article table
+      - Section: Description and partition > Deities of the first eleven caves (Hart)
+      - Display column: Deities
+      - Owner QID: Q48803719
+      - Paired context column: Cavern
+    - Field mapping
+      - Row class: CavernDeityEntry
+      - Row details: rowDetails
+      - Source instance: groups
+      - Resolved links: deities
+  - English Wikipedia table: section ‘Description and partition > Deities in the 10th cavern (Wilkinson)’, display column ‘Deities’ paired with ‘Beneficent deeds’, owner Q48803719 → evidence for Members
+    target: DeityGroup.members
+    configured at: DeityGroup → Fields → members → Table rows — section ‘Description and partition > Deities in the 10th cavern (Wilkinson)’, display column ‘Deities’ paired with ‘Beneficent deeds’, owner Q48803719
+    Build: Enrich retains evidence; changes need review
+    Reads: English Wikipedia table: section ‘Description and partition > Deities in the 10th cavern (Wilkinson)’, display column ‘Deities’ paired with ‘Beneficent deeds’, owner Q48803719
+    Runs during: Enrich, Find data review
+    May change during Enrich: retains source evidence (only Q48803719)
+    May change during Find data review: proposes new instances, created only when accepted (only Q48803719)
+    referenced input: concrete row class: CavernDeityEntry
+    referenced input: row details field: CavernDeityEntry.rowDetails
+    referenced input: source instance field: CavernDeityEntry.groups
+    referenced input: resolved references field: CavernDeityEntry.deities
+    referenced input: DeityGroup — article correspondence
+    - Article table
+      - Section: Description and partition > Deities in the 10th cavern (Wilkinson)
+      - Display column: Deities
+      - Owner QID: Q48803719
+      - Paired context column: Beneficent deeds
+    - Field mapping
+      - Row class: CavernDeityEntry
+      - Row details: rowDetails
+      - Source instance: groups
+      - Resolved links: deities
+Supplies evidence for DeityGroup.members — Infobox row links
+  how: Follows the Wikipedia article link supplied by Wikidata. Reads links from the configured infobox row.
+  provides: Infobox row: Members (group-side list) → evidence for Members
+  - Infobox row: Members (group-side list) → evidence for Members
+    target: DeityGroup.members
+    configured at: DeityGroup → Fields → members → Infobox row links — Rendered.Members — group-side membership list
+    Build: 1 · Generate project; 6 · Generate project
+    Reads: English Wikipedia infobox row Rendered.Members — group-side membership list
+    Runs during: Generate, Enrich, Find data review
+    May change during Generate: retains source evidence
+    May change during Enrich: retains source evidence
+    May change during Find data review: proposes changes for review
+    referenced input: DeityGroup — article correspondence
+    - Rendered infobox row: Rendered.Members
+    - Membership claim: Group-side list
+    - Add exact links during Build: false
+Supplies evidence for DeityGroup.members — Selected membership sentence
+  how: Uses the exact sentence selected in curation. Build reads its Wikipedia article only if no copy is retained.
+  provides: Wikipedia (English): Theban Triad → group-side list
+  - Wikipedia (English): Theban Triad → group-side list
+    target: DeityGroup.members
+    configured at: Saved curation → Wikipedia (English): Theban Triad → selected membership sentence
+    Build: 7 · Save project
+    Reads: The exact Wikipedia sentence selected in curation
+    Runs during: Build, before Save or Publish
+    May change: retains source evidence
+== Saved curation ==
+Adds reviewed instances of EgyptianDeity — Reviewed admissions
+  how: Adds the accepted identities through ordinary generation, without deciding group membership.
+  provides: Q169040
+  - Q169040
+    target: EgyptianDeity — Q169040
+    configured at: Saved curation → Q233458 → members
+    Build: 6 · Generate project
+    Reads: One saved admission
+    Runs during: Generate
+    May change: adds the accepted instance if missing
+    - Instance: Q169040
+    - Proposed for: DeityGroup Q233458 → members

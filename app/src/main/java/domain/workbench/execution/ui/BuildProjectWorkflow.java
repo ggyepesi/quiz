@@ -48,9 +48,6 @@ public final class BuildProjectWorkflow {
     /** One saved Build review choice as a plan card (#587). */
     static final String DECISION = "Build decision";
 
-    /** One configured source binding as a Build plan card (#596). */
-    static final String SOURCE = "Build source";
-
     // The build report's cards show exactly these fields (#363).
     static {
         objectview.field.RecordTypes.declare("Build step",
@@ -66,10 +63,6 @@ public final class BuildProjectWorkflow {
                 objectview.field.RecordTypes.text("Decision"),
                 objectview.field.RecordTypes.text("Row"),
                 objectview.field.RecordTypes.text("Article"));
-        objectview.field.RecordTypes.declare(SOURCE,
-                objectview.field.RecordTypes.text("Step"),
-                objectview.field.RecordTypes.text("Reads"),
-                objectview.field.RecordTypes.text("May change"));
         objectview.field.RecordTypes.declare("Membership source",
                 objectview.field.RecordTypes.text("Members named"),
                 objectview.field.RecordTypes.value("Citations"));
@@ -130,7 +123,7 @@ public final class BuildProjectWorkflow {
         var warnings = GeneratedProjectModelValidator.transformationBuildProblems(saved);
         List<ProcessWorkflowPlan.Tab> tabs = new ArrayList<>();
         tabs.add(new ProcessWorkflowPlan.Tab("Steps", steps));
-        tabs.add(ProcessWorkflowPlan.Tab.component("Sources",
+        tabs.add(ProcessWorkflowPlan.Tab.component(BuildSources.TITLE,
                 () -> sourceView(saved, storage)));
         tabs.add(ProcessWorkflowPlan.Tab.component("Saved decisions",
                 () -> decisionView(saved, storage, guard, curationWritten)));
@@ -189,29 +182,24 @@ public final class BuildProjectWorkflow {
 
     private static JComponent sourceView(GeneratedProjectModel saved, DomainStorage storage) {
         var panel = new JPanel(new BorderLayout());
-        String snapshot = storage.snapshotFile(saved.name()).getPath();
-        panel.add(Dialogs.wrapped("Checking which steps would run using the snapshot "
-                + snapshot + " and build manifest "
-                + storage.buildManifestFile(saved.name()).getPath() + ". No sources are being fetched."),
+        panel.add(Dialogs.wrapped("Reading the saved datasource configuration and checking the Build plan. "
+                + "No datasources are being fetched."),
                 BorderLayout.NORTH);
-        new SwingWorker<List<Viewable>, Void>() {
-            @Override protected List<Viewable> doInBackground() throws Exception {
-                return sources(saved, ProjectBuild.plan(saved, storage));
+        new SwingWorker<List<BuildSources.Source>, Void>() {
+            @Override protected List<BuildSources.Source> doInBackground() throws Exception {
+                return BuildSources.saved(saved, storage);
             }
 
             @Override protected void done() {
                 panel.removeAll();
                 try {
                     var cards = get();
-                    if (cards.stream().noneMatch(card ->
-                            !BuildSources.REVIEW_ONLY.equals(((DynamicViewable) card).get("Step")))) {
-                        panel.add(Dialogs.wrapped("No source reads are scheduled for this build."),
+                    if (cards.stream().noneMatch(BuildSources.Source::scheduled)) {
+                        panel.add(Dialogs.wrapped("No datasource inputs are scheduled for this Build. The saved configuration is shown below."),
                                 BorderLayout.NORTH);
                     }
                     if (!cards.isEmpty()) {
-                        panel.add(SearchableView.builder(cards).sample(cards.getFirst())
-                                .mode(RenderingMode.CARD).collapsible(false).columns(2).build(),
-                                BorderLayout.CENTER);
+                        panel.add(BuildInputsView.grouped(cards), BorderLayout.CENTER);
                     }
                 } catch (InterruptedException interrupted) {
                     Thread.currentThread().interrupt();
@@ -350,20 +338,6 @@ public final class BuildProjectWorkflow {
     private static String instance(GeneratedProjectModel saved, domain.curation.InfoboxLinkDecision.Instance value) {
         var declared = saved.findClassById(value.type());
         return (declared == null ? value.type() : declared.className()) + " " + value.id();
-    }
-
-    /** Which step runs which source binding, what it reads and what it may change. */
-    static List<Viewable> sources(GeneratedProjectModel saved, List<ProjectBuild.Step> plan) {
-        var entries = BuildSources.of(saved, plan);
-        List<Viewable> cards = new ArrayList<>();
-        for (var entry : entries) {
-            var card = card("source:" + cards.size(), entry.target() + " — " + entry.operation(), SOURCE);
-            card.put("Step", entry.step());
-            card.put("Reads", entry.effect().reads());
-            card.put("May change", entry.effect().changesText());
-            cards.add(card);
-        }
-        return List.copyOf(cards);
     }
 
     private static DynamicViewable card(String id, String title, String type) {

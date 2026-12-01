@@ -1,6 +1,7 @@
 package domain.workbench.modelbuilder.ui;
 
 import org.junit.jupiter.api.Test;
+import domain.config.ClassConfigurationProjection;
 import domain.config.FieldCardinality;
 import domain.datasource.schema.FieldType;
 import domain.config.GeneratedClassModel;
@@ -26,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SingleRootClassModelPanelTest {
 
-    @Test void norseMythologyShowsDeclaredSubclassesUnderReadOnlyImportedBases() throws Exception {
+    @Test void norseMythologyKeepsImportedSuperclassesUnderUsesAndExtensionsLocal() throws Exception {
         var project = new GeneratedProjectModelStore().load(
                 new File("../data/wikidata/norsemythology/norsemythology.model.json"));
         SwingUtilities.invokeAndWait(() -> {
@@ -35,11 +36,25 @@ class SingleRootClassModelPanelTest {
             var root = (DefaultMutableTreeNode) tree.getModel().getRoot();
             var base = project.findClass("MythologicalCharacter");
             assertTrue(base.isImported());
-            assertNestedClass(root, base, project.findClass("NorseCharacter"));
+            var uses = nodeFor(root, SingleRootClassModelPanel.ConfigurationSection.USES);
+            assertSame(uses, nodeFor(root, base).getParent().getParent());
+            var character = project.findClass("NorseCharacter");
+            assertSame(root, nodeFor(root, character).getParent());
+            assertTrue(renderedTextOf(panel, character).contains("Superclass: MythologicalCharacter"));
+            var characterSettings = ClassConfigurationProjection.project(project, character, character.classKind());
+            assertTrue(characterSettings.children().stream().filter(node -> node.caption().equals("Uses"))
+                    .flatMap(node -> node.children().stream())
+                    .anyMatch(node -> node.caption().equals("Superclass: MythologicalCharacter")));
+            var baseSettings = ClassConfigurationProjection.project(project, base, base.classKind());
+            assertTrue(baseSettings.children().stream().filter(node -> node.caption().equals("Used by"))
+                    .flatMap(node -> node.children().stream())
+                    .anyMatch(node -> node.caption().equals("Subclass: NorseCharacter")));
             assertNestedClass(root, project.findClass("NorseCharacter"), project.findClass("NorseGiant"));
             var jotunn = project.findClass("Jotunn");
             assertNestedClass(root, project.findClass("NorseGiant"), jotunn);
-            assertNestedClass(root, project.findClass("MythologicalWork"), project.findClass("NorseLiteraryWork"));
+            var work = project.findClass("NorseLiteraryWork");
+            assertSame(root, nodeFor(root, work).getParent());
+            assertTrue(renderedTextOf(panel, work).contains("Superclass: MythologicalWork"));
             panel.selectClass(base);
             assertFalse(button(panel, "Rename class").isEnabled());
             assertFalse(button(panel, "Add field").isEnabled());
@@ -48,6 +63,24 @@ class SingleRootClassModelPanelTest {
             assertTrue(button(panel, "Rename class").isEnabled());
             panel.refresh();
             assertSame(jotunn, panel.selectedUserObject());
+        });
+    }
+
+    @Test void egyptianGodsShowsTheGroupMemberBaseOnlyAsASuperclass() throws Exception {
+        var project = new GeneratedProjectModelStore().load(
+                new File("../data/wikidata/egyptiangods/egyptiangods.model.json"));
+        SwingUtilities.invokeAndWait(() -> {
+            var panel = new SingleRootClassModelPanel(project);
+            var root = (DefaultMutableTreeNode) find(panel, JTree.class).getModel().getRoot();
+            var base = project.findClass("DeityGroupMember");
+            var deity = project.findClass("EgyptianDeity");
+            assertFalse(base.isImported());
+            assertSame(nodeFor(root, SingleRootClassModelPanel.ConfigurationSection.USES),
+                    nodeFor(root, base).getParent());
+            assertSame(root, nodeFor(root, deity).getParent());
+            assertTrue(renderedTextOf(panel, deity).contains("Superclass: DeityGroupMember"));
+            panel.selectConstruct(base);
+            assertSame(base, panel.selectedUserObject(), "the original definition remains reachable");
         });
     }
 
@@ -429,7 +462,7 @@ class SingleRootClassModelPanelTest {
     }
 
     /**
-     * The Uses section is present exactly when something is imported, and it
+     * Importing a class adds it to Uses, and the Uses heading
      * configures nothing — selecting it must not open an editor, because reporting what
      * a project took from elsewhere is inspection.
      */
@@ -458,6 +491,7 @@ class SingleRootClassModelPanelTest {
         assertEquals("People", ((domain.config.ModelUse)
                 ((DefaultMutableTreeNode) uses.getChildAt(0)).getUserObject())
                 .modelName());
+        assertSame(uses.getChildAt(0), nodeFor(uses, imported).getParent());
 
         assertFalse(SingleRootClassModelPanel.isConfigurable(
                 SingleRootClassModelPanel.ConfigurationSection.USES),

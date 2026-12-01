@@ -157,9 +157,10 @@ class PerseusPilotModelTest {
         assertTrue(step.effect().reads().contains(site), step.effect().reads());
         assertTrue(step.effect().reads().contains(location), step.effect().reads());
         var review = BuildSources.of(model, List.of()).stream()
-                .filter(entry -> entry.operation().equals(operation.displayName()))
+                .flatMap(source -> source.contributions().stream()).flatMap(contribution -> contribution.mappings().stream())
+                .filter(mapping -> mapping.source() != null && mapping.source().binding().equals(binding))
                 .findFirst().orElseThrow();
-        assertEquals(BuildSources.REVIEW_ONLY, review.step());
+        assertEquals("Find data review only", review.buildPlacement());
         assertEquals(step.effect(), review.effect(), "Build uses the compiled effect");
         assertTrue(review.effect().reads().contains(site), review.effect().reads());
         assertTrue(review.effect().reads().contains(location), review.effect().reads());

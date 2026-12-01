@@ -8,6 +8,7 @@ import domain.datasource.api.ParameterDescriptor;
 import domain.datasource.api.SourceValueKind;
 import domain.datasource.api.SourceValueSchema;
 import domain.datasource.api.SourceReferenceSchema;
+import domain.datasource.api.SourceBinding;
 import domain.datasource.api.SourceRecipe;
 import domain.datasource.api.PreparedSourceOperation;
 import domain.datasource.api.acquisition.ClassPopulationOperation;
@@ -334,6 +335,28 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
         EntityOffering {
             parameters = List.copyOf(parameters == null ? List.of() : parameters);
         }
+
+        @Override public ContributionMethod contributionMethod() {
+            return switch (id) {
+                case PROPERTY_VALUE -> new ContributionMethod("Statements",
+                        "Matches the Wikidata item by QID and reads its configured properties.");
+                case LABEL, ALIASES -> new ContributionMethod("Names",
+                        "Matches the Wikidata item by QID and reads its names.");
+                case IDENTIFIER -> new ContributionMethod("Wikidata QID",
+                        "Uses the Wikidata item’s QID as its identity.");
+                case SITELINK -> new ContributionMethod("Wikipedia article link",
+                        "Matches the Wikidata item by QID and uses its Wikipedia sitelink.");
+                default -> DatasourceOperation.super.contributionMethod();
+            };
+        }
+
+        @Override public String contributionInput(SourceBinding binding) {
+            return switch (id) {
+                case PROPERTY_VALUE -> binding.recipe().parameter("property");
+                case LABEL, ALIASES, IDENTIFIER, SITELINK -> displayName;
+                default -> DatasourceOperation.super.contributionInput(binding);
+            };
+        }
     }
 
     public record ComputedFieldSpec(Kind kind, String propertyPid) {
@@ -343,11 +366,26 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
     private record RelationRoutesOffering() implements DatasourceOperation {
         @Override public String id() { return RELATION_ROUTES; }
         @Override public String displayName() { return "Bounded relation routes"; }
+        @Override public ContributionMethod contributionMethod() {
+            return new ContributionMethod("Relation routes",
+                    "Starts at the item matched by QID and follows the configured statement paths.");
+        }
+        @Override public String contributionInput(SourceBinding binding) {
+            var routes = routes(binding).routes();
+            if (routes.stream().noneMatch(route -> route.membershipClaimKind() != null)) return "";
+            return routes.stream().map(route -> route.label() + (route.membershipClaimKind() == null
+                            ? "" : " (" + route.membershipClaimKind().label() + ")"))
+                    .collect(java.util.stream.Collectors.joining("; "));
+        }
+
+        private static WikidataRelationRouteSpec routes(SourceBinding binding) {
+            return WikidataRelationRouteSpec.parse(binding.recipe().parameter(ROUTES_PARAMETER));
+        }
+
         @Override public String summary(domain.datasource.api.SourceBinding binding) {
             // A recipe still being configured is described, not thrown.
             if (unconfigured(binding)) return displayName() + " — not configured";
-            int count = WikidataRelationRouteSpec.parse(
-                    binding.recipe().parameter(ROUTES_PARAMETER)).routes().size();
+            int count = routes(binding).routes().size();
             return count + " bounded relation route" + (count == 1 ? "" : "s");
         }
 
@@ -368,8 +406,7 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
                 configurationElements(domain.datasource.api.SourceBinding binding) {
             if (unconfigured(binding)) return List.of(new domain.datasource.api.ConfigurationElement(
                     ROUTES_PARAMETER, "Wikidata relationships: not configured"));
-            WikidataRelationRouteSpec spec = WikidataRelationRouteSpec.parse(
-                    binding.recipe().parameter(ROUTES_PARAMETER));
+            WikidataRelationRouteSpec spec = routes(binding);
             return java.util.stream.IntStream.range(0, spec.routes().size()).mapToObj(index -> {
                 domain.datasource.graph.RelationRoute route = spec.routes().get(index);
                 java.util.List<domain.datasource.api.ConfigurationElement> steps =
@@ -389,8 +426,7 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
         }
         @Override public PreparedSourceOperation prepare(
                 domain.datasource.api.SourceBinding binding) {
-            WikidataRelationRouteSpec spec = WikidataRelationRouteSpec.parse(
-                    binding.recipe().parameter(ROUTES_PARAMETER));
+            WikidataRelationRouteSpec spec = routes(binding);
             String summary = spec.routes().stream()
                     .map(route -> route.label() + " (" + route.steps().size() + " step(s))")
                     .collect(java.util.stream.Collectors.joining(", "));
@@ -450,7 +486,10 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
         }
 
         @Override public String id() { return STATEMENT_MEMBERSHIP; }
-        @Override public String displayName() { return "Members by statement"; }
+        @Override public String displayName() { return "Find instances by statement"; }
+        @Override public ContributionMethod contributionMethod() {
+            return new ContributionMethod("Statement rule", "Selects Wikidata items that match the configured statement.");
+        }
 
         @Override public PopulationRequest selection(SourceRecipe recipe) {
             SourceRecipe safe = java.util.Objects.requireNonNull(recipe, "recipe");

@@ -11,7 +11,14 @@ import java.util.List;
 public final class CorroboratedMembership {
     private CorroboratedMembership() { }
 
-    public enum Kind { GROUP_LIST, MEMBER_CLAIM }
+    public enum Kind {
+        GROUP_LIST("group-side list"),
+        MEMBER_CLAIM("member-side claims");
+
+        private final String label;
+        Kind(String label) { this.label = label; }
+        public String label() { return label; }
+    }
     public enum Rule {
         AGREED_LISTS("Agreeing group-side lists"),
         SINGLE_LIST("Single group-side list"),

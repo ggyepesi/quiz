@@ -10,6 +10,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * The Build plan's account of which step runs which source binding, and what each reads
@@ -25,9 +26,17 @@ class BuildSourcesAreCheckedInTest {
             throws Exception {
         var model = new GeneratedProjectModelStore().load(
                 new File("../data/wikidata/egyptiangods/egyptiangods.model.json"));
-        var plan = ProjectBuild.plan(model, DomainStorage.in(directory.toFile()));
-        String actual = "# Egyptian Gods — which clean build step runs which source binding\n"
-                + BuildSources.describe(BuildSources.of(model, plan));
+        var storage = DomainStorage.in(directory.toFile());
+        // A clean Build has its accepted curation, but no snapshot or previous outputs.
+        var curation = domain.curation.ManualCuration.fileForSnapshot(storage.snapshotFile(model.name())).toPath();
+        Files.createDirectories(curation.getParent());
+        Files.copy(Path.of("../data/wikidata/egyptiangods/egyptiangods.curation.json"), curation);
+        var sources = BuildSources.saved(model, storage);
+        var wikipedia = sources.stream().filter(source -> source.name().equals("Wikipedia")).findFirst().orElseThrow();
+        assertTrue(wikipedia.contributions().stream().anyMatch(contribution ->
+                contribution.provides().contains("Theban Triad → group-side list")));
+        String actual = "# Egyptian Gods — Build inputs and sources, grouped by contribution (clean Build)\n"
+                + BuildSources.describe(sources);
 
         Path actualFile = GOLDEN.resolveSibling("build-sources.actual.txt");
         if (Boolean.getBoolean("build.sources.write")) {

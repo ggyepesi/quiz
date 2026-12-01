@@ -3519,96 +3519,6 @@
     }
   }, {
     "@class" : "domain.config.GeneratedClassModel",
-    "declarationId" : "decl:abf921f9-e8f4-480d-a314-a5f280e9e070",
-    "className" : "EnneadMemberAdmission",
-    "baseClassName" : "",
-    "discriminatorPid" : "",
-    "discriminatorQid" : "",
-    "subclassCondition" : {
-      "kind" : "NONE",
-      "includeDescendants" : false
-    },
-    "alias" : "",
-    "importedFrom" : "",
-    "classKind" : "GRAPH",
-    "graphSource" : {
-      "startNode" : {
-        "qidSourceClass" : "",
-        "populationSelection" : "Ennead only",
-        "use" : "INTERMEDIATE_ONLY",
-        "populationSelectionId" : "decl:54f3ea58-0f36-43eb-b9b6-8fc6c5fe3aa9"
-      },
-      "nextNodes" : [ "java.util.ImmutableCollections$ListN", [ {
-        "property" : {
-          "providerId" : "wikidata",
-          "relationId" : "P361"
-        },
-        "directionFromPrevious" : "INCOMING",
-        "use" : "CLASS_POPULATION",
-        "populationClass" : "EgyptianDeity",
-        "evidenceCondition" : null,
-        "alternativeEdges" : [ "java.util.ImmutableCollections$ListN", [ ] ],
-        "populationOperation" : "ADD",
-        "repeatUntilStable" : false,
-        "admissionPopulationSelection" : "Nephthys",
-        "admissionPopulationSelectionId" : "decl:f0110951-6a12-4fb8-9437-bc4ce179f699"
-      } ] ]
-    },
-    "generationDepth" : 1,
-    "instanceMapping" : {
-      "@class" : "domain.config.FieldSourceMapping",
-      "sourceQid" : "",
-      "sourceLabel" : "",
-      "propertyPid" : "",
-      "propertyLabel" : "",
-      "qualifierPid" : "",
-      "qualifierLabel" : "",
-      "subjectField" : "",
-      "matchValueField" : "",
-      "matchRoleField" : "",
-      "inverseField" : "",
-      "direction" : "ITEM_TO_ROOT",
-      "requireLabel" : true,
-      "labelLanguage" : "en",
-      "valueLanguage" : "",
-      "requireSitelink" : false,
-      "limit" : 200,
-      "rankBy" : "",
-      "rankDescending" : true,
-      "productionKind" : "AUTO",
-      "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
-      "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
-      "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
-      "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
-      "sourceType" : "SPARQL"
-    },
-    "membership" : {
-      "kind" : "UNBOUNDED",
-      "qids" : [ "java.util.ImmutableCollections$ListN", [ ] ],
-      "relationPid" : "",
-      "selectionName" : "",
-      "selectionId" : "",
-      "includeDescendants" : false
-    },
-    "fields" : [ "java.util.ArrayList", [ ] ],
-    "seedQids" : [ "java.util.ArrayList", [ ] ],
-    "populationMode" : "GENERATED",
-    "canonical" : {
-      "@class" : "domain.config.CanonicalSpec",
-      "keyFields" : [ "java.util.ArrayList", [ ] ],
-      "reductions" : {
-        "@class" : "java.util.LinkedHashMap"
-      },
-      "missingKeyPolicy" : "INCOMPLETE_GROUP",
-      "duplicatePolicy" : [ "domain.config.CanonicalSpec$DuplicatePolicy", "KEEP_ONE" ],
-      "displayNameMode" : "LABEL",
-      "displayNameField" : "",
-      "displayNameTemplate" : "",
-      "labelLanguage" : "en",
-      "primaryListField" : ""
-    }
-  }, {
-    "@class" : "domain.config.GeneratedClassModel",
     "declarationId" : "decl:e19323a6-bdce-4f04-89da-4594918a0724",
     "className" : "CavernDeityEntry",
     "baseClassName" : "DeityGroupMember",
@@ -3871,20 +3781,6 @@
     "kind" : "POPULATION",
     "className" : "DeityGroup",
     "instanceQids" : [ "java.util.ArrayList", [ "Q265177" ] ]
-  }, {
-    "@class" : "domain.config.PopulationSelection",
-    "name" : "Ennead only",
-    "declarationId" : "decl:54f3ea58-0f36-43eb-b9b6-8fc6c5fe3aa9",
-    "kind" : "POPULATION",
-    "className" : "DeityGroup",
-    "instanceQids" : [ "java.util.ArrayList", [ "Q233458" ] ]
-  }, {
-    "@class" : "domain.config.PopulationSelection",
-    "name" : "Nephthys",
-    "declarationId" : "decl:f0110951-6a12-4fb8-9437-bc4ce179f699",
-    "kind" : "POPULATION",
-    "className" : "EgyptianDeity",
-    "instanceQids" : [ "java.util.ArrayList", [ "Q169040" ] ]
   } ] ],
   "entityKindRules" : [ "java.util.ArrayList", [ ] ],
   "entityRepresentationRules" : [ "java.util.ArrayList", [ ] ],
@@ -3908,14 +3804,6 @@
     "declarationId" : "decl:e0b7a7ba-d6a0-4f83-8548-3f7011750bdf",
     "kind" : "APPLY_GRAPH_DECISIONS",
     "targetDeclarationId" : "decl:12473d35-6a42-4484-a897-7da464ee66f4"
-  }, {
-    "declarationId" : "decl:28276118-ffb5-4685-9d2e-ff764723f74f",
-    "kind" : "RUN_GRAPH_CONSTRAINT",
-    "targetDeclarationId" : "decl:abf921f9-e8f4-480d-a314-a5f280e9e070"
-  }, {
-    "declarationId" : "decl:e77d98a4-a84e-4059-9b90-3d223771f454",
-    "kind" : "APPLY_GRAPH_DECISIONS",
-    "targetDeclarationId" : "decl:abf921f9-e8f4-480d-a314-a5f280e9e070"
   }, {
     "declarationId" : "decl:54c7c550-809c-40dc-9ab8-f2b9ca85a992",
     "kind" : "GENERATE_PROJECT"

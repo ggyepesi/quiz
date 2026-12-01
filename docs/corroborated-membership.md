@@ -140,7 +140,8 @@ from counting as agreement under this policy, and agreement is not proof of inde
 Ogdoad and Nephthys keep their rule 3 outcomes without needing proof about the sources behind
 the Wikidata claims or the infobox row. Requiring proof of independence would be a stricter,
 separately chosen opt-in. Rule 2 is unchanged.
-See [Datasource evidence types and uses](datasource-evidence-types.md).
+See [Datasource evidence types and uses](datasource-evidence-types.md). Accepting new members and assigning their classes and identities is described in
+[Accepting curated data](curation-acceptance-and-identity.md).
 
 ## What it reuses
 
@@ -167,9 +168,12 @@ See [Datasource evidence types and uses](datasource-evidence-types.md).
 
 ## Boundaries
 
-- **Admission stays separate.** The policy decides which loaded entities are members. It never
-  admits an entity: Nephthys still enters `EgyptianDeity` through an explicit population
-  construct (`EnneadMemberAdmission`). A route links; it never admits (directive 3).
+- **Admission stays separate.** The policy decides which loaded entities are members; a route
+  links but never admits. An explicit, cited review in curation admits Nephthys to
+  `EgyptianDeity` (#603). The final Generate step exposes **Reviewed admissions** as a
+  population input, acquires those exact identities alongside its normal populations, and
+  invalidates its checkpoint if the requested identities change. This does not decide the
+  originating group's list: Ennead's saved membership decision remains separate.
 - **Agreement is not truth.** Infoboxes are sometimes copied from Wikidata and the reverse.
   Rule 5 keeps a person on real disagreements, and the report below says when the policy should
   not run unattended.
@@ -207,9 +211,12 @@ policy for every group. Ennead reuses the saved Keep decision for matching evide
 Theban Triad uses its sentence selected in curation. The staged live Build and the
 promoted project had identical member identities in all 12 groups.
 
-Deity admission is separate. This rollout keeps the existing Ennead and Ogdoad admission
-graphs and selections, including Nephthys. Replacing admission rules and retiring
-the other per-owner review recipes remain separate work.
+The membership-policy rollout initially kept both admission graphs. The #603 Ennead slice
+replaced just its one-off graph and two selections with the reviewed admission. A clean
+Build, reload, and offline Remap retained Nephthys and the saved Ennead decision. The
+[typed membership baseline](../data/wikidata/egyptiangods/egyptiangods.membership.tsv) matches
+all 12 groups after applying curation. Ogdoad's admission graph and the table review recipes
+remain unchanged.
 
 ## Order of work
 

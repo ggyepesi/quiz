@@ -45,30 +45,25 @@ class EgyptianGodsSavedModelTest {
         File folder = new File("../data/wikidata/egyptiangods");
         GeneratedProjectModel model = new GeneratedProjectModelStore().load(
                 new File(folder, "egyptiangods.model.json"));
-        var admission = model.findClass("EnneadMemberAdmission");
-        var graph = admission.graphSource();
-        var start = (PopulationSelection) model.findSelection(
-                graph.startNode().populationSelection());
-        var output = graph.nextNodes().getFirst();
-        var admit = (PopulationSelection) model.findSelection(output.admissionPopulationSelection());
-        assertEquals(List.of("Q233458"), start.instanceQids());
-        assertEquals(List.of("Q169040"), admit.instanceQids());
-        assertEquals("P361", output.property().relationId());
-        assertEquals(GraphTraversalDirection.INCOMING, output.directionFromPrevious());
-        assertEquals("EgyptianDeity", output.populationClass());
-        assertEquals(GraphDiscoveryConfiguration.PopulationOperation.ADD,
-                output.populationOperation());
-        var steps = model.buildOperations();
-        var admissionSteps = steps.stream().filter(step ->
-                admission.declarationId().equals(step.targetDeclarationId())).toList();
-        assertEquals(List.of(BuildOperation.Kind.RUN_GRAPH_CONSTRAINT,
-                BuildOperation.Kind.APPLY_GRAPH_DECISIONS),
-                admissionSteps.stream().map(BuildOperation::kind).toList());
-        int applied = steps.indexOf(admissionSteps.getLast());
-        assertTrue(steps.subList(applied + 1, steps.size()).stream()
-                .anyMatch(step -> step.kind() == BuildOperation.Kind.GENERATE_PROJECT));
-
+        assertNull(model.findClass("EnneadMemberAdmission"));
+        assertNull(model.findSelection("Ennead only"));
+        assertNull(model.findSelection("Nephthys"));
         var curation = new ManualCuration(new File(folder, "egyptiangods.curation.json")).load();
+        var approval = curation.reviewedAdmissions().getFirst();
+        assertEquals(1, curation.reviewedAdmissions().size());
+        assertEquals(new CorroboratedMembership.Site(new CorroboratedMembership.Identity(
+                model.findClass("DeityGroup").declarationId(), "Q233458"), "members"), approval.site());
+        assertEquals(new CorroboratedMembership.Identity(
+                model.findClass("EgyptianDeity").declarationId(), "Q169040"), approval.member());
+        assertTrue(approval.source().recordUrl().startsWith("https://en.wikipedia.org/wiki/Special:PermanentLink/"));
+        var storage = dataset.DomainStorage.in(folder.getParentFile());
+        var plan = domain.build.ProjectBuild.plan(model, storage);
+        var generations = plan.stream().filter(step ->
+                step.operation().kind() == BuildOperation.Kind.GENERATE_PROJECT).toList();
+        assertEquals(2, generations.size());
+        assertTrue(generations.getFirst().reviewedAdmissions().isEmpty());
+        assertEquals(Map.of("EgyptianDeity", List.of("Q169040")), generations.getLast().reviewedAdmissions());
+
         var corrections = curation.corrections();
         assertTrue(corrections.stream().noneMatch(c -> "Q233458".equals(c.qid())
                 && "members".equals(c.field())), "Ennead's list must not be frozen in curation");

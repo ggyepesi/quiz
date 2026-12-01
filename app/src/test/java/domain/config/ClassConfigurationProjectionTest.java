@@ -29,7 +29,7 @@ class ClassConfigurationProjectionTest {
 
         GeneratedProjectModel egypt = load("egyptiangods");
         assertPopulation(egypt, "DeityGroup", ConfigurationNode.Kind.STORED_CONFIGURATION,
-                "Population: Wikipedia — Direct category members");
+                "Population: Wikipedia — Find instances in a category");
     }
 
     @Test void aClassPopulationShowsTheRegisteredSourcesDescription() throws Exception {

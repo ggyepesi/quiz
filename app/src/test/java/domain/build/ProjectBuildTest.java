@@ -15,16 +15,27 @@ import domain.config.EntityBound;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedProjectModel;
 import domain.config.GraphClassSource;
+import domain.curation.ManualCuration;
+import domain.curation.ReviewedAdmission;
+import domain.curation.ValueSource;
+import domain.membership.CorroboratedMembership.Identity;
+import domain.membership.CorroboratedMembership.Site;
 import domain.compile.transform.SelfReferenceLedger;
+import wikidata.WikidataBinding;
+import wikidata.WikidataSparqlClient;
+import wikidata.query.core.Datasource;
+import wikidata.query.core.WikidataAccess;
 import work.QueryContext;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -68,6 +79,118 @@ class ProjectBuildTest {
         assertEquals(ProjectBuild.State.STALE, generate.state());
         assertEquals(List.of("the model changed since this step generated"),
                 generate.because());
+    }
+
+    @Test void reviewedAdmissionsAreVisibleOnlyOnFinalGenerationAndInvalidateItsSavedOutput()
+            throws Exception {
+        var storage = DomainStorage.in(root.toFile());
+        var model = project();
+        var first = new BuildOperation(BuildOperation.Kind.GENERATE_PROJECT, "");
+        var last = first.repeat();
+        model.buildOperations(List.of(first, last,
+                new BuildOperation(BuildOperation.Kind.SAVE_PROJECT_RESULT, "")));
+        var target = model.rootClass();
+        var curation = ManualCuration.forSnapshot(storage.snapshotFile(model.name()));
+        var admission = new ReviewedAdmission(new Site(new Identity(target.declarationId(), "Q1"), "members"),
+                new Identity(target.declarationId(), "Q2"),
+                new ValueSource("Wikidata", "Q1", "P527", "https://www.wikidata.org/wiki/Q1"));
+        curation.saveReviewedAdmission(admission);
+        curation.save(); // A normal curation save must not overwrite independently saved decisions.
+        assertEquals(admission.site(), curation.reviewedAdmissions().getFirst().site());
+        assertEquals(admission.member(), curation.reviewedAdmissions().getFirst().member());
+        assertEquals(admission.source().recordUrl(), curation.reviewedAdmissions().getFirst().source().recordUrl());
+
+        var clean = ProjectBuild.plan(model, storage);
+        assertEquals(ProjectBuild.State.MISSING, clean.getFirst().state());
+        assertTrue(clean.getFirst().reviewedAdmissions().isEmpty());
+        var expected = Map.of(target.className(), List.of("Q2"));
+        assertEquals(expected, clean.get(1).reviewedAdmissions());
+        assertTrue(BuildSourcesTest.mappings(BuildSources.of(model, clean)).anyMatch(mapping ->
+                mapping.buildPlacement().startsWith("2 · ") && mapping.reviewed() != null));
+
+        for (var operation : List.of(first, last)) {
+            GenerationStepOutputStore.of(storage, model.name(), operation.declarationId()).save(
+                    model, List.of(), List.of(), SelfReferenceLedger.EMPTY,
+                    domain.datasource.graph.GraphDiscoveryState.EMPTY, Map.of());
+        }
+        var stale = ProjectBuild.plan(model, storage);
+        assertEquals(ProjectBuild.State.CURRENT, stale.getFirst().state(),
+                "the first Generate must not acquire an identity being reviewed later");
+        assertEquals(ProjectBuild.State.STALE, stale.get(1).state());
+        assertTrue(stale.get(1).explain().contains("Reviewed admissions"));
+        GenerationStepOutputStore.of(storage, model.name(), last.declarationId()).save(
+                model, List.of(), List.of(), SelfReferenceLedger.EMPTY,
+                domain.datasource.graph.GraphDiscoveryState.EMPTY, expected);
+        var reused = ProjectBuild.plan(model, storage);
+        assertEquals(ProjectBuild.State.CURRENT, reused.get(1).state());
+        var curationInput = BuildSources.of(model, reused).stream()
+                .filter(source -> source.name().equals(BuildSources.SAVED_CURATION)).findFirst().orElseThrow();
+        var admissionContribution = curationInput.contributions().getFirst();
+        assertEquals(BuildSources.Role.ADMISSION, admissionContribution.role());
+        assertEquals(target.className(), admissionContribution.className());
+        assertNull(curationInput.provider());
+        var reusedInput = admissionContribution.mappings().getFirst();
+        assertEquals(BuildSources.Use.REUSED, reusedInput.placements().getFirst().use());
+        assertEquals("2 · Generate project (reused)", reusedInput.buildPlacement());
+
+        curation.saveReviewedAdmission(new ReviewedAdmission(admission.site(),
+                new Identity(target.declarationId(), "Q3"), admission.source()));
+        assertEquals(ProjectBuild.State.STALE, ProjectBuild.plan(model, storage).get(1).state());
+    }
+
+    @Test void aCleanBuildAcquiresReviewedMembersThroughOrdinaryGeneration() throws Exception {
+        var storage = DomainStorage.in(root.toFile());
+        var model = new GeneratedProjectModel();
+        model.name("Reviewed deities");
+        var deity = new GeneratedClassModel("Deity");
+        model.rootClass(deity);
+        deity.seedQids().add("Q1");
+        var group = model.getOrCreateClass("Group");
+        var generate = new BuildOperation(BuildOperation.Kind.GENERATE_PROJECT, "");
+        model.buildOperations(List.of(generate, new BuildOperation(BuildOperation.Kind.SAVE_PROJECT_RESULT, "")));
+        var curation = ManualCuration.forSnapshot(storage.snapshotFile(model.name()));
+        curation.saveReviewedAdmission(new ReviewedAdmission(
+                new Site(new Identity(group.declarationId(), "Q3"), "members"),
+                new Identity(deity.declarationId(), "Q2"),
+                new ValueSource("Wikidata", "Q3", "P527", "https://www.wikidata.org/wiki/Q3")));
+        var requested = new java.util.LinkedHashSet<String>();
+        try (var source = new WikidataSparqlClient("test") {
+            @Override public List<WikidataBinding> query(String sparql) {
+                for (String id : List.of("Q1", "Q2")) {
+                    if (sparql.contains("wd:" + id)) {
+                        requested.add(id);
+                        return List.of(new WikidataBinding(Map.of(
+                                "value", "http://www.wikidata.org/entity/" + id,
+                                "valueLabel", "Source label of " + id)));
+                    }
+                }
+                throw new AssertionError("Unexpected source request: " + sparql);
+            }
+        }) {
+            assertFalse(storage.snapshotFile(model.name()).isFile());
+            assertFalse(GenerationStepOutputStore.of(storage, model.name(), generate.declarationId())
+                    .snapshotFile().isFile());
+            var report = ProjectBuild.run(model, storage, WikidataAccess.of(source, null)
+                    .with(Datasource.DBPEDIA, source).bind(), null);
+            assertEquals(ProjectBuild.State.CURRENT, report.outcome(), report.steps().toString());
+        }
+        assertEquals(java.util.Set.of("Q1", "Q2"), requested);
+        var saved = ProjectLoad.project(model, storage, storage.snapshotFile(model.name()));
+        assertEquals(List.of("Q1", "Q2"), saved.objects().stream()
+                .filter(object -> object.directClassNames().contains("Deity"))
+                .map(WikidataDynamicObject::qid).sorted().toList());
+        assertEquals("Source label of Q2", saved.objects().stream()
+                .filter(object -> "Q2".equals(object.qid())).findFirst().orElseThrow().getDisplayName(),
+                "the saved record contains the acquired label, not a curation placeholder");
+    }
+
+    @Test void aReturnedQidInTheWrongClassIsNotAnAcquiredAdmission() {
+        var candidate = new WikidataDynamicObject("Q2", "Candidate");
+        candidate.type("Organisation");
+        var reviewed = Map.of("Person", List.of("Q2"));
+        assertEquals(List.of("Person Q2"), ProjectBuild.missingReviewedAdmissions(reviewed, List.of(candidate)));
+        candidate.assignClass("Person");
+        assertTrue(ProjectBuild.missingReviewedAdmissions(reviewed, List.of(candidate)).isEmpty());
     }
 
     @Test void aChangedGraphConfigurationMakesItsResultStale() throws Exception {
@@ -223,7 +346,7 @@ class ProjectBuildTest {
                         ProjectBuild.State.CURRENT, ProjectBuild.State.STALE,
                         ProjectBuild.State.STALE),
                 plan.stream().map(ProjectBuild.Step::state).toList());
-        assertEquals(List.of("it now acquires 2 accepted graph identities, "
+        assertEquals(List.of("the accepted population input changed: it now requests 2 supplemental identities, "
                         + "its output acquired 0"), plan.get(3).because());
         GraphResults saved = new GraphResults(model, storage);
         saved.restore(List.of(), ignored -> { });
@@ -245,7 +368,7 @@ class ProjectBuildTest {
         ProjectBuild.Step generate = ProjectBuild.plan(model, storage).getFirst();
 
         assertEquals(ProjectBuild.State.STALE, generate.state());
-        assertEquals(List.of("it now acquires 2 accepted graph identities, "
+        assertEquals(List.of("the accepted population input changed: it now requests 2 supplemental identities, "
                         + "its output acquired 0"), generate.because());
     }
 

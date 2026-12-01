@@ -12,6 +12,7 @@ import static domain.config.ConfigurationNode.Kind.STORED_CONFIGURATION;
 
 /** The local configuration outline for class editors with a form-based producer. */
 public final class ClassConfigurationProjection {
+    public static final String SUPERCLASS_LABEL = "Superclass";
     public static final String DEFINITION = "definition";
     public static final String PRODUCTION = "production";
     public static final String IDENTITY = "identity";

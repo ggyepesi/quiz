@@ -2,6 +2,8 @@ package domain.datasource.wikipedia;
 
 import domain.datasource.api.ConfigurationElement;
 import domain.datasource.api.DatasourceOperation;
+import domain.datasource.api.DatasourceOperation.ContributionMethod;
+import domain.datasource.evidence.InfoboxParameters;
 import domain.datasource.api.DatasourceProvider;
 
 import domain.datasource.api.BindingScope;
@@ -102,7 +104,15 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
                     "The template parameters and rendered label/value rows — structured "
                             + "evidence versioned independently of surrounding prose."));
 
+    private static final ContributionMethod ARTICLE_VALUES = new ContributionMethod(
+            "Article content", "Reads configured parts of the article.");
+
     private record InfoboxParameter() implements DatasourceOperation {
+        @Override public ContributionMethod contributionMethod() { return ARTICLE_VALUES; }
+        @Override public String contributionInput(SourceBinding binding) {
+            var key = InfoboxParameters.Key.parse(infoboxParameter(binding));
+            return key == null ? "" : "Infobox: " + key.parameter();
+        }
         @Override public String reads(SourceBinding binding) {
             String parameter = infoboxParameter(binding);
             return "English Wikipedia infobox value "
@@ -146,6 +156,16 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
     }
 
     private record InfoboxRowLinks() implements DatasourceOperation {
+        @Override public ContributionMethod contributionMethod() {
+            return new ContributionMethod("Infobox row links", "Reads links from the configured infobox row.");
+        }
+
+        @Override public String contributionInput(SourceBinding binding) {
+            var key = InfoboxParameters.Key.parse(infoboxRowLinks(binding));
+            var claim = infoboxMembershipClaimKind(binding);
+            return key == null ? "" : "Infobox row: " + key.parameter()
+                    + (claim == null ? "" : " (" + claim.label() + ")");
+        }
         /** The stored claim kind reads in the editors' words, not as its saved value. */
         @Override public List<ConfigurationElement> configurationElements(SourceBinding binding) {
             return DatasourceOperation.super.configurationElements(binding).stream()
@@ -544,6 +564,10 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
     }
 
     private record ArticleIntroduction() implements DatasourceOperation {
+        @Override public ContributionMethod contributionMethod() { return ARTICLE_VALUES; }
+        @Override public String contributionInput(SourceBinding binding) {
+            return articleTextProjection(binding).displayName();
+        }
         @Override public String id() { return ARTICLE_INTRODUCTION; }
         @Override public String displayName() { return "Article introduction"; }
         @Override public BindingScope scope() { return BindingScope.FIELD_VALUE; }
@@ -793,8 +817,7 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
     public static String infoboxRowLinks(SourceBinding binding) {
         if (!infoboxRowLinkOperation(binding)) return null;
         String parameter = binding.recipe().parameter("property");
-        domain.datasource.evidence.InfoboxParameters.Key key =
-                domain.datasource.evidence.InfoboxParameters.Key.parse(parameter);
+        InfoboxParameters.Key key = InfoboxParameters.Key.parse(parameter);
         return key != null && key.rendered() ? parameter : null;
     }
 

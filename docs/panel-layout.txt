@@ -35,7 +35,7 @@
     text: [Person]
     label: Alias:
     text: []
-    label: Extends:
+    label: Superclass:
     combo: 4 item(s)
     label: QuizApp:
     check: Hide as quiz input
@@ -89,7 +89,7 @@
     text: [Person]
     label: Alias:
     text: []
-    label: Extends:
+    label: Superclass:
     combo: 4 item(s)
     label: QuizApp:
     check: Hide as quiz input
@@ -117,7 +117,7 @@
     text: [Person]
     label: Alias:
     text: []
-    label: Extends:
+    label: Superclass:
     combo: 4 item(s)
     label: QuizApp:
     check: Hide as quiz input
@@ -152,7 +152,7 @@
     text: [Person]
     label: Alias:
     text: []
-    label: Extends:
+    label: Superclass:
     combo: 4 item(s)
     label: QuizApp:
     check: Hide as quiz input
@@ -173,7 +173,7 @@
     text: [Person]
     label: Alias:
     text: []
-    label: Extends:
+    label: Superclass:
     combo: 4 item(s)
     label: QuizApp:
     check: Hide as quiz input
@@ -194,7 +194,7 @@
     text: [Person]
     label: Alias:
     text: []
-    label: Extends:
+    label: Superclass:
     combo: 4 item(s)
     label: QuizApp:
     check: Hide as quiz input
@@ -208,7 +208,7 @@
     text: [Person]
     label: Alias:
     text: []
-    label: Extends:
+    label: Superclass:
     combo: 4 item(s)
     label: QuizApp:
     check: Hide as quiz input
@@ -222,7 +222,7 @@
     text: [Award]
     label: Alias:
     text: []
-    label: Extends:
+    label: Superclass:
     combo: 4 item(s)
     label: QuizApp:
     check: Hide as quiz input
@@ -261,7 +261,7 @@ subjects from Person
     text: [Award]
     label: Alias:
     text: []
-    label: Extends:
+    label: Superclass:
     combo: 4 item(s)
     label: QuizApp:
     check: Hide as quiz input
@@ -294,7 +294,7 @@ subjects from Person
     text: [Award]
     label: Alias:
     text: []
-    label: Extends:
+    label: Superclass:
     combo: 4 item(s)
     label: QuizApp:
     check: Hide as quiz input
@@ -316,7 +316,7 @@ subjects from Person
     text: [Award]
     label: Alias:
     text: []
-    label: Extends:
+    label: Superclass:
     combo: 4 item(s)
     label: QuizApp:
     check: Hide as quiz input
@@ -333,7 +333,7 @@ subjects from Person
     text: [Award]
     label: Alias:
     text: []
-    label: Extends:
+    label: Superclass:
     combo: 4 item(s)
     label: QuizApp:
     check: Hide as quiz input
@@ -355,7 +355,7 @@ subjects from Person
     text: [Award]
     label: Alias:
     text: []
-    label: Extends:
+    label: Superclass:
     combo: 4 item(s)
     label: QuizApp:
     check: Hide as quiz input
@@ -369,7 +369,7 @@ subjects from Person
     text: [Award]
     label: Alias:
     text: []
-    label: Extends:
+    label: Superclass:
     combo: 4 item(s)
     label: QuizApp:
     check: Hide as quiz input
@@ -383,7 +383,7 @@ subjects from Person
     text: [Name]
     label: Alias:
     text: []
-    label: Extends:
+    label: Superclass:
     combo: 1 item(s)
     label: QuizApp:
     check: Hide as quiz input
@@ -401,7 +401,7 @@ subjects from Person
     text: [Name]
     label: Alias:
     text: []
-    label: Extends:
+    label: Superclass:
     combo: 1 item(s)
     label: QuizApp:
     check: Hide as quiz input
@@ -428,7 +428,7 @@ subjects from Person
     text: [Name]
     label: Alias:
     text: []
-    label: Extends:
+    label: Superclass:
     combo: 1 item(s)
     label: QuizApp:
     check: Hide as quiz input
@@ -449,7 +449,7 @@ subjects from Person
     text: [Name]
     label: Alias:
     text: []
-    label: Extends:
+    label: Superclass:
     combo: 1 item(s)
     label: QuizApp:
     check: Hide as quiz input
@@ -463,7 +463,7 @@ subjects from Person
     text: [Prize]
     label: Alias:
     text: []
-    label: Extends:
+    label: Superclass:
     combo: 4 item(s)
     label: Group members field:
     combo: 2 item(s)
@@ -494,7 +494,7 @@ subjects from Person
     text: [Prize]
     label: Alias:
     text: []
-    label: Extends:
+    label: Superclass:
     combo: 4 item(s)
     label: Group members field:
     combo: 2 item(s)
@@ -523,7 +523,7 @@ subjects from Person
     text: [Prize]
     label: Alias:
     text: []
-    label: Extends:
+    label: Superclass:
     combo: 4 item(s)
     label: Group members field:
     combo: 2 item(s)
@@ -547,7 +547,7 @@ subjects from Person
     text: [Prize]
     label: Alias:
     text: []
-    label: Extends:
+    label: Superclass:
     combo: 4 item(s)
     label: Group members field:
     combo: 2 item(s)
@@ -563,7 +563,7 @@ subjects from Person
     text: [Prize]
     label: Alias:
     text: []
-    label: Extends:
+    label: Superclass:
     combo: 4 item(s)
     label: Group members field:
     combo: 2 item(s)
@@ -799,7 +799,7 @@ subjects from Person
     label: Holds:
     combo: 8 item(s)
     label: Of class:
-    combo: 11 item(s)
+    combo: 10 item(s)
       text: [DeityGroupMember]
     check: no class (keep label)
     label: Count:
@@ -882,7 +882,7 @@ Members of group (Member-side claim): Related record → P463 → this record
     text: [PositionRelevance]
     label: Alias:
     text: []
-    label: Extends:
+    label: Superclass:
     combo: 2 item(s)
     label: QuizApp:
     check: Hide as quiz input  (disabled)
@@ -906,7 +906,7 @@ Members of group (Member-side claim): Related record → P463 → this record
     text: [PositionRelevance]
     label: Alias:
     text: []
-    label: Extends:
+    label: Superclass:
     combo: 2 item(s)
     label: QuizApp:
     check: Hide as quiz input  (disabled)
@@ -927,7 +927,7 @@ Members of group (Member-side claim): Related record → P463 → this record
     text: [PositionRelevance]
     label: Alias:
     text: []
-    label: Extends:
+    label: Superclass:
     combo: 2 item(s)
     label: QuizApp:
     check: Hide as quiz input  (disabled)
@@ -962,7 +962,7 @@ Members of group (Member-side claim): Related record → P463 → this record
     text: [PositionRelevance]
     label: Alias:
     text: []
-    label: Extends:
+    label: Superclass:
     combo: 2 item(s)
     label: QuizApp:
     check: Hide as quiz input  (disabled)
@@ -988,7 +988,7 @@ Members of group (Member-side claim): Related record → P463 → this record
     text: [PositionRelevance]
     label: Alias:
     text: []
-    label: Extends:
+    label: Superclass:
     combo: 2 item(s)
     label: QuizApp:
     check: Hide as quiz input  (disabled)
@@ -1036,7 +1036,7 @@ Members of group (Member-side claim): Related record → P463 → this record
     text: [PositionRelevance]
     label: Alias:
     text: []
-    label: Extends:
+    label: Superclass:
     combo: 2 item(s)
     label: QuizApp:
     check: Hide as quiz input  (disabled)
@@ -1066,7 +1066,7 @@ Members of group (Member-side claim): Related record → P463 → this record
     text: [PositionRelevance]
     label: Alias:
     text: []
-    label: Extends:
+    label: Superclass:
     combo: 2 item(s)
     label: QuizApp:
     check: Hide as quiz input  (disabled)
@@ -1096,7 +1096,7 @@ Members of group (Member-side claim): Related record → P463 → this record
     text: [SelectedPosition]
     label: Alias:
     text: []
-    label: Extends:
+    label: Superclass:
     combo: 3 item(s)  (disabled)
     label: QuizApp:
     check: Hide as quiz input  (disabled)
@@ -1174,7 +1174,7 @@ Members of group (Member-side claim): Related record → P463 → this record
     text: [SelectedPosition]
     label: Alias:
     text: []
-    label: Extends:
+    label: Superclass:
     combo: 3 item(s)  (disabled)
     label: QuizApp:
     check: Hide as quiz input  (disabled)
@@ -1357,7 +1357,7 @@ Members of group (Member-side claim): Related record → P463 → this record
     text: [SelectedPosition]
     label: Alias:
     text: []
-    label: Extends:
+    label: Superclass:
     combo: 3 item(s)  (disabled)
     label: QuizApp:
     check: Hide as quiz input  (disabled)
@@ -1399,7 +1399,7 @@ Members of group (Member-side claim): Related record → P463 → this record
     text: [SelectedPosition]
     label: Alias:
     text: []
-    label: Extends:
+    label: Superclass:
     combo: 3 item(s)  (disabled)
     label: QuizApp:
     check: Hide as quiz input  (disabled)

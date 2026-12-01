@@ -116,10 +116,12 @@ constructs or <code>ViewableGroup</code>s. The shared shell owns tree selection,
 detail placement and navigation only. It does not inspect the model, execute work or interpret
 results.</p>
 <h2 id="placement">Placement</h2>
-<p>The project tree contains classes, their declared fields and project-level constructs. A class
-with a declared base sits in that base's <strong>Subclasses</strong> branch rather than at the top level; an
-imported base appears, read-only, to hold its subclasses, and a class whose base is missing or
-cyclic stays at the top level. Inheritance comes from declarations only, never from instances. The
+<p>The project tree contains classes, their declared fields and project-level constructs. <strong>Uses</strong>
+contains imported models and their read-only classes, as well as local classes used only as
+superclasses. An extension of one of those classes stays in the project's own class list; its row
+and class settings name the <strong>Superclass</strong>. A class can still appear in the <strong>Subclasses</strong> branch
+of a populated local base. A class whose superclass is missing or cyclic stays reachable in the
+project list. Inheritance comes from declarations only, never from instances. The
 <strong>Class settings</strong> and <strong>Field settings</strong> outlines show the selected declaration's sections.
 The project tree supplies the declaration name, so the settings outline begins at the sections.</p>
 <pre><code class="language-text">Project tree | Class or Field settings | selected settings editor

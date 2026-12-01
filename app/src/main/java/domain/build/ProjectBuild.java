@@ -23,6 +23,10 @@ import domain.build.PipelineRequest;
 import domain.build.ProjectLoad;
 import domain.build.ProjectSave;
 import domain.config.BuildOperation;
+import domain.config.ClassKind;
+import domain.curation.ManualCuration;
+import domain.curation.ReviewedAdmission;
+import domain.runtime.WikidataDynamicObject;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedProjectModel;
 import domain.config.GeneratedProjectModelStore;
@@ -40,6 +44,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Runs a project's saved build without a window (directive 23): the thin coordinator over
@@ -66,18 +72,35 @@ public final class ProjectBuild {
     /** What became of a step in a run. */
     public enum Action { RAN, REUSED, STOPPED, NOT_REACHED }
 
+    /** A saved admission resolved against the class it will populate in this Build. */
+    public record ReviewedInput(String className, String memberName, String ownerName, ReviewedAdmission admission) { }
+
     /** A step of the plan: the operation, its state, and the reasons, outermost first. */
     public record Step(BuildOperation operation, String description, State state,
-                       List<String> because) {
+                       List<String> because, List<ReviewedInput> reviewedInputs) {
+        public Step(BuildOperation operation, String description, State state, List<String> because) {
+            this(operation, description, state, because, List.of());
+        }
+
         public Step {
             because = List.copyOf(because);
+            reviewedInputs = List.copyOf(reviewedInputs);
+        }
+
+        public Map<String, List<String>> reviewedAdmissions() {
+            return acquisitionIdentities(reviewedInputs);
         }
 
         public boolean runs() { return state == State.MISSING || state == State.STALE; }
 
         public String explain() {
+            var reviewedAdmissions = reviewedAdmissions();
             return description + ": " + state + (because.isEmpty()
-                    ? "" : " — because " + String.join(", because ", because));
+                    ? "" : " — because " + String.join(", because ", because))
+                    + (reviewedAdmissions.isEmpty() ? "" : "; Reviewed admissions: "
+                            + reviewedAdmissions.entrySet().stream().sorted(Map.Entry.comparingByKey())
+                                    .map(entry -> entry.getValue().size() + " " + entry.getKey())
+                                    .collect(Collectors.joining(", ")));
         }
     }
 
@@ -144,7 +167,8 @@ public final class ProjectBuild {
 
     /** The saved state a build starts from: the snapshot read onto the current model, and
      *  the graph results restored beside it. */
-    private record Saved(ProjectLoad.Projection projection, GraphResults results) {
+    private record Saved(ProjectLoad.Projection projection, GraphResults results,
+                         String finalGenerateId, List<ReviewedInput> admissions) {
         static Saved read(GeneratedProjectModel model, DomainStorage storage,
                           Consumer<String> say) throws Exception {
             File snapshot = storage.snapshotFile(model.name());
@@ -152,7 +176,20 @@ public final class ProjectBuild {
                     ? ProjectLoad.project(model, storage, snapshot) : null;
             GraphResults results = new GraphResults(model, storage);
             results.restore(projection == null ? List.of() : projection.objects(), say);
-            return new Saved(projection, results);
+            String finalGenerateId = model.buildOperations().reversed().stream()
+                    .filter(operation -> operation.kind() == BuildOperation.Kind.GENERATE_PROJECT)
+                    .map(BuildOperation::declarationId).findFirst().orElse("");
+            var admissions = reviewedPopulation(model,
+                    ManualCuration.forSnapshot(snapshot).reviewedAdmissions(),
+                    projection == null ? List.of() : projection.objects());
+            if (!admissions.isEmpty() && finalGenerateId.isBlank()) {
+                throw new IllegalArgumentException("Reviewed admissions need a Generate project step in Build.");
+            }
+            return new Saved(projection, results, finalGenerateId, admissions);
+        }
+
+        List<ReviewedInput> admissionsFor(BuildOperation operation) {
+            return operation.declarationId().equals(finalGenerateId) ? admissions : List.of();
         }
 
         List<domain.runtime.WikidataDynamicObject> objects() {
@@ -186,7 +223,8 @@ public final class ProjectBuild {
         }
         replayCurrentMutations(model, storage, steps, misordered);
         planning.remove(model.name());
-        return List.copyOf(steps);
+        return steps.stream().map(step -> new Step(step.operation(), step.description(), step.state(),
+                step.because(), saved.admissionsFor(step.operation()))).toList();
     }
 
     /**
@@ -430,7 +468,7 @@ public final class ProjectBuild {
                         storage, model.name(), operation.declarationId());
                 GenerationStepOutputStore.Metadata recorded = output.metadata();
                 Map<String, List<String>> requested =
-                        acquisitionsOf(model, results, operation);
+                        acquisitionsOf(model, results, operation, acquisitionIdentities(saved.admissionsFor(operation)));
                 int asked = requested.values().stream().mapToInt(List::size).sum();
                 if (recorded == null) {
                     state = State.MISSING;
@@ -441,8 +479,8 @@ public final class ProjectBuild {
                     because.add("the model changed since this step generated");
                 } else if (!recorded.acquired(requested)) {
                     state = State.STALE;
-                    because.add("it now acquires " + asked + " accepted graph identities, "
-                            + "its output acquired " + recorded.acquiredCount());
+                    because.add("the accepted population input changed: it now requests " + asked
+                            + " supplemental identities, its output acquired " + recorded.acquiredCount());
                 } else {
                     state = State.CURRENT;
                 }
@@ -798,7 +836,7 @@ public final class ProjectBuild {
                 }
                 case GENERATE_PROJECT -> {
                     Map<String, List<String>> additions =
-                            acquisitionsOf(model, results, operation);
+                            acquisitionsOf(model, results, operation, step.reviewedAdmissions());
                     ProcessOutcome<GenerationRun> generated = new GenerateDomainProcess(
                             CompiledPipelineRun.compile(PipelineRequest.generateDomain(
                                     model.copy(), additions)),
@@ -816,6 +854,16 @@ public final class ProjectBuild {
                                 + (generated.error() == null
                                         ? generated.summary() : generated.error().getMessage())),
                                 outcome, observer, model.name());
+                        continue;
+                    }
+                    List<String> missingAdmissions = missingReviewedAdmissions(
+                            step.reviewedAdmissions(), generated.result().dynamicObjects());
+                    if (!missingAdmissions.isEmpty()) {
+                        generated.result().runtime().close();
+                        outcome = State.INCOMPLETE;
+                        record(done, new Done(step, Action.STOPPED, "Generate did not acquire these "
+                                + "reviewed admissions: " + String.join(", ", missingAdmissions)
+                                + ". The last complete output was not replaced."), outcome, observer, model.name());
                         continue;
                     }
                     run = replace(run, generated.result());
@@ -983,6 +1031,61 @@ public final class ProjectBuild {
             GeneratedProjectModel model, GraphResults results, BuildOperation generate) {
         return GraphResults.pendingPopulationAcquisitions(model,
                 resultsAcquiredBy(model, results, generate), List.of());
+    }
+
+    private static Map<String, List<String>> acquisitionsOf(GeneratedProjectModel model,
+            GraphResults results, BuildOperation generate, Map<String, List<String>> reviewed) {
+        Map<String, List<String>> combined = new LinkedHashMap<>(acquisitionsOf(model, results, generate));
+        reviewed.forEach((type, ids) -> combined.merge(type, ids, (graph, curated) ->
+                Stream.concat(graph.stream(), curated.stream()).distinct().toList()));
+        return GenerationStepOutputStore.normalized(combined);
+    }
+
+    private static List<ReviewedInput> reviewedPopulation(GeneratedProjectModel model,
+            List<ReviewedAdmission> admissions, List<WikidataDynamicObject> objects) {
+        List<ReviewedInput> resolved = new ArrayList<>();
+        for (var admission : admissions) {
+            var member = admission.member();
+            var target = model.findClassById(member.declaration());
+            if (target == null) {
+                throw new IllegalArgumentException("A reviewed admission of " + member.id()
+                        + " refers to a class no longer in the project.");
+            }
+            if (target.isImported() || target.classKind() != ClassKind.SOURCE
+                    || target.materializedByTransformation()) {
+                throw new IllegalArgumentException("Build cannot acquire a reviewed admission for "
+                        + target.className() + ": choose a local source class.");
+            }
+            var owner = admission.site().owner();
+            var ownerClass = model.findClassById(owner.declaration());
+            resolved.add(new ReviewedInput(target.className(),
+                    instanceLabel(objects, target.className(), member.id()),
+                    instanceLabel(objects, ownerClass == null ? "" : ownerClass.className(), owner.id()),
+                    admission));
+        }
+        return List.copyOf(resolved);
+    }
+
+    private static String instanceLabel(List<WikidataDynamicObject> objects, String type, String id) {
+        return objects.stream().filter(value -> id.equals(value.qid()) && value.directClassNames().contains(type))
+                .map(WikidataDynamicObject::getDisplayName).filter(label -> !label.isBlank())
+                .findFirst().orElse(id);
+    }
+
+    private static Map<String, List<String>> acquisitionIdentities(List<ReviewedInput> inputs) {
+        Map<String, List<String>> ids = new LinkedHashMap<>();
+        inputs.forEach(input -> ids.computeIfAbsent(input.className(), ignored -> new ArrayList<>())
+                .add(input.admission().member().id()));
+        return GenerationStepOutputStore.normalized(ids);
+    }
+
+    /** A successful provider response is not enough if it omits an admitted typed entity. */
+    static List<String> missingReviewedAdmissions(Map<String, List<String>> admissions,
+            List<WikidataDynamicObject> generated) {
+        return admissions.entrySet().stream().flatMap(entry -> entry.getValue().stream()
+                .filter(id -> generated.stream().noneMatch(value -> id.equals(value.qid())
+                        && value.directClassNames().contains(entry.getKey())))
+                .map(id -> entry.getKey() + " " + id)).sorted().toList();
     }
 
     /** Whether a later Generate step will acquire this just-applied graph result under the

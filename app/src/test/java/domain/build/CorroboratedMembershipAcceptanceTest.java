@@ -68,11 +68,12 @@ class CorroboratedMembershipAcceptanceTest {
         var fixture = fixture(false, FOUR);
         var preview = fixture.preview();
         var model = fixture.reload();
-        var policy = BuildSources.of(model, ProjectBuild.plan(model, fixture.storage())).stream()
-                .filter(entry -> entry.operation().equals(domain.config.CorroboratedMembershipInputs.POLICY_NAME))
-                .findFirst().orElseThrow();
-        assertEquals(domain.config.CorroboratedMembershipInputs.effect(model.findClass("DeityGroup").fields().getFirst()),
-                policy.effect(), "the plan describes the same field policy as the editor");
+        var sources = BuildSources.of(model, ProjectBuild.plan(model, fixture.storage()));
+        for (String provider : List.of("Wikidata", "Wikipedia")) {
+            var source = sources.stream().filter(value -> value.name().equals(provider)).findFirst().orElseThrow();
+            assertTrue(source.contributions().stream().filter(value -> value.target().equals("DeityGroup.members"))
+                    .anyMatch(value -> value.provides().contains("group-side list")), provider);
+        }
         assertEquals(CorroboratedMembership.Rule.AGREED_LISTS, preview.decision().rule());
         assertEquals(FOUR, ids(preview.decision()));
         assertEquals(2, preview.evidence().size());

@@ -1,6 +1,7 @@
 package domain.workbench.modelbuilder.ui;
 
 import objectview.utils.swing.GridBagUtils;
+import domain.config.ClassConfigurationProjection;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedProjectModel;
 import domain.config.ClassExtensionRules;
@@ -76,7 +77,7 @@ final class ClassHeaderEditor extends JPanel {
                 + "fields and adds its own.</html>");
         baseClass.addActionListener(event ->
                 baseSelectionChanged.accept(hasSelectedBase()));
-        GridBagUtils.labeledRow(this, c, 2, "Extends:", baseClass);
+        GridBagUtils.labeledRow(this, c, 2, ClassConfigurationProjection.SUPERCLASS_LABEL + ":", baseClass);
 
         groupMembersField.setName("class.groupMembersField");
         groupMembersField.setToolTipText("Use each instance of this class as a group, "

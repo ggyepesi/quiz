@@ -1,0 +1,122 @@
+<!doctype html>
+<!-- Generated from curation-acceptance-and-identity.md by DocsHtmlIsGeneratedTest. Edit the Markdown, then regenerate. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Accepting curated data: classes, identities and configuration · quiz docs</title>
+  <style>
+    :root { color-scheme: light; --paper: #f6f7f3; --card: #fff; --ink: #182721;
+      --muted: #485c51; --green: #176043; --line: #d6e1d9; --night: #143629; --code: #eef2ee; }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) { --paper: #121716; --card: #1a2120; --ink: #e3e9e6;
+        --muted: #9aa8a3; --green: #6cc4b2; --line: #2e3836; --night: #0e2219; --code: #222b29;
+        color-scheme: dark; }
+    }
+    :root[data-theme="dark"] { --paper: #121716; --card: #1a2120; --ink: #e3e9e6;
+      --muted: #9aa8a3; --green: #6cc4b2; --line: #2e3836; --night: #0e2219; --code: #222b29;
+      color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.6 system-ui, sans-serif; }
+    header { background: var(--night); color: #dcefe3; padding: .9rem 0; font-size: .9rem; }
+    header a { color: #f4fff8; }
+    .wrap { max-width: 56rem; margin: auto; padding: 0 1rem; }
+    main { margin: 1.5rem auto 3rem; padding: clamp(1rem, 3vw, 2rem); background: var(--card);
+      border: 1px solid var(--line); border-radius: .8rem; }
+    h1, h2, h3 { font-family: Georgia, serif; line-height: 1.2; }
+    h1 { margin-top: 0; font-size: clamp(1.8rem, 1.3rem + 2.2vw, 2.6rem); overflow-wrap: anywhere; }
+    a { color: var(--green); text-underline-offset: .18em; overflow-wrap: anywhere; }
+    code { background: var(--code); padding: .05em .3em; border-radius: .25em; font-size: .9em; }
+    pre { background: var(--code); padding: .8rem 1rem; border-radius: .5rem; overflow-x: auto; }
+    pre code { background: none; padding: 0; }
+    .table-wrap { overflow-x: auto; margin: 1rem 0; }
+    table { border-collapse: collapse; min-width: 100%; font-size: .92rem; }
+    th, td { border: 1px solid var(--line); padding: .4rem .6rem; text-align: left; vertical-align: top; }
+    th { background: var(--code); }
+    blockquote { margin: 1rem 0; padding: .2rem 1rem; border-left: 3px solid var(--green); color: var(--muted); }
+    footer { color: var(--muted); font-size: .85rem; padding-bottom: 2rem; }
+  </style>
+</head>
+<body>
+  <header><div class="wrap"><a href="index.html">Documentation</a> · Accepting curated data: classes, identities and configuration</div></header>
+  <div class="wrap">
+    <main>
+<h1 id="accepting-curated-data-classes-identities-and-configuration">Accepting curated data: classes, identities and configuration</h1>
+<p>Status: agreed on <a href="https://github.com/ggyepesi/quiz/issues/603">#603</a>, 2026-12-01. The
+reviewed-admission path and the membership baseline are implemented; the identity register
+and the same-label rendering rule are agreed but not built yet.</p>
+<p>The question behind this note: a user who notices that Ennead has too few members should be
+able to find evidence and accept it without editing a class. What may an acceptance change,
+who decides, and how does a clean Build reproduce it?</p>
+<h2 id="configuration-is-the-users">Configuration is the user's</h2>
+<p>Classes, subclasses, fields, identities and changes to existing configuration are made only
+with the user's agreement, given in one of two ways:</p>
+<ul>
+<li><strong>per item</strong> — the UI proposes the change and the user confirms it;</li>
+<li><strong>in advance</strong> — the user configures a pattern that pre-approves a defined kind of change
+(for example, a class of a given shape when enough similar candidates are found). The pattern
+is itself configuration: visible, editable and removable. Every change it makes is recorded
+as made by that pattern.</li>
+</ul>
+<p>The UI may help in any useful way, including proposing or creating classes and fields, but only
+under one of those agreements. This is the same rule as for data: an unattended Build needs
+complete decisions or a declared non-interactive policy (directive 23), and the
+<a href="corroborated-membership.html">corroborated-membership policy</a> is that policy for membership.</p>
+<p>A recipe the user configured may name its target class; that is the user's configuration.
+<code>ClassicalPassage</code> (Perseus) and <code>Story</code> (Norse) are such classes: they model a datasource's
+own units (a cited edition section, a numbered chapter). <code>AssessorOfMaat</code> and
+<code>CavernDeityEntry</code> were created by an agent session, not by the user (directive 11); their 38
+accepted records are to be re-reviewed under the procedure below, and the classes retire unless
+the user keeps them.</p>
+<h2 id="accepting-a-candidate">Accepting a candidate</h2>
+<p>A source recipe — an infobox row, a table, a sentence, a passage — <strong>nominates</strong> candidates
+with citations. When accepting one, the user assigns its class (existing, or created then) and
+its identity; the UI pre-fills both from the row's links, a matching loaded instance or a
+search. Rejecting a membership proposal never rejects the entity from the domain.</p>
+<p>Curation stores only the decision: the typed identity, the class, the group and field it came
+from, and the citation (<code>ReviewedAdmission</code>). It never stores fetched field values.</p>
+<p><strong>Build acquires an admitted entity through Generate.</strong> The reviewed identities are given to
+the final Generate step as supplemental identities of their class — the same construct that
+acquires accepted graph identities (directive 20). The entity therefore passes through the
+whole ordinary pipeline, including kind classification and owned parts, and its fields come
+from every datasource bound to its class. A changed set of admissions makes Generate stale with
+that reason; an admission Generate fails to acquire stops Build as <code>INCOMPLETE</code> without
+replacing the last complete output. The membership policy then links the entity like any other
+loaded member; the policy itself never admits.</p>
+<p>Admission currently accepts Wikidata identities into a local source class. Ennead's dedicated
+admission graph and its two selections are retired in favour of one reviewed admission
+(Nephthys, cited to the Ennead article's Members row).</p>
+<h2 id="contextual-details">Contextual details</h2>
+<p>Whether a detail such as a cave number or an Assessor's deed gets a field, and on which class,
+is the user's configuration decision. Such a value usually depends on the group, not only on
+the member, so the UI should point out when it belongs on a membership class (the
+<a href="qualified-relation-event-pattern.html">qualified-relation pattern</a>) rather than on the member.
+Until the user decides, the detail stays in the retained source as cited evidence.</p>
+<h2 id="identity-per-datasource">Identity per datasource</h2>
+<p>Each datasource has its own identity for an entity: a Wikidata QID, a Wikipedia page, a MANTO
+record, a Perseus citation. These are kept as the instance's Sources. The instance has one
+<strong>internal identity</strong> that joins them; references, curation, review choices, membership
+decisions and object identity ⟨class, id⟩ use it, never a source's id.</p>
+<p>The internal identity is kept stable by a <strong>stored identity register</strong>: each internal id is
+created once with the set of source identities it joins, and every Build reuses it. Linking a
+second source to an instance records a merge in the register, so nothing that references the
+instance moves. Merges are explicit and require compatible classes (directive 9). <em>Not built
+yet.</em></p>
+<p>Fields a datasource cannot serve for an instance (Wikidata-bound fields of a Wikipedia-only
+entity) are reported as not applicable, distinct from examined-empty and from failure. Adding
+fields for another datasource is the user's configuration, helped by the UI.</p>
+<h2 id="same-labels">Same labels</h2>
+<p>When instances in one view share a display label, ObjectView adds a short distinguishing
+suffix only on the colliding captions, supplied by the instance through a contract method, so
+ObjectView stays generic. <em>Agreed; may be revised once seen in use.</em></p>
+<h2 id="how-a-change-is-checked">How a change is checked</h2>
+<p><code>data/wikidata/egyptiangods/egyptiangods.membership.tsv</code> lists the exact typed members of every
+Egyptian Gods group after loading the saved domain and its curation, guarded by
+<code>EgyptianGodsMembershipIsCheckedInTest</code>. A population or curation change is accepted only when
+its member-by-member difference is intended; counts alone are not enough.</p>
+
+    </main>
+    <footer>Generated from <code>docs/curation-acceptance-and-identity.md</code>; edit the Markdown, not this page.</footer>
+  </div>
+</body>
+</html>

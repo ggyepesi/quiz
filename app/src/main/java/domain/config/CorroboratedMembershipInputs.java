@@ -18,25 +18,43 @@ import java.util.List;
 public record CorroboratedMembershipInputs(
         GeneratedClassModel memberClass, List<RelationRoute> routes, List<SourceBinding> rows) {
 
+    public static final String SELECTED_SENTENCE_RULE =
+            "Uses the exact sentence selected in curation. Build reads its Wikipedia article only if no copy is retained.";
     public static final String POLICY_NAME = "Agreement and group-side lists decide; review the rest";
-    private static final String POLICY_DETAILS = """
-            A group-side list names the members together on the group's own record or article. \
-            A member-side claim is recorded on a member and points back to the group.
+    private static final List<String> DECISION_RULES = List.of(
+            "Keep a saved correction to the group’s member list.",
+            "Otherwise, use the group-side list (on the group’s own record or article) if it is the only one, or if those lists agree.",
+            "If there is no group-side list, use the member-side claims (on the members’ own records, pointing back to the group).",
+            "If group-side lists disagree, or a member-side claim names someone missing from the list, "
+                    + "reuse a saved choice for the same evidence or ask for review.");
 
-            • Build uses a single group-side list, or the common list when several group-side \
-            lists agree. Member-side claims already on that list do not add duplicates.
-            • Build asks when group-side lists disagree, or when a member-side claim names someone \
-            missing from the list. In the latter case you can keep the list or add the claimed member.
-            • If there is no group-side list, Build uses the member-side claims it can resolve. \
-            With no evidence of either kind, the group can remain empty.
-            • Only compatible instances already loaded in this project can be linked. \
-            An unresolved link is set aside; a source that wasn't read is not treated as an empty list.
-            • Build reuses your saved choice for the same evidence. If the evidence changes, \
-            Build evaluates it again and asks if there is still a conflict.
-            • Saved curation takes precedence. An explicitly selected Wikipedia sentence can \
-            supply a group-side list. Build reads its article if no copy is retained, and stops \
-            if the sentence is missing or changed.
-            """;
+    private static String decisionRules() {
+        return bullets(DECISION_RULES);
+    }
+
+    private static String bullets(List<String> lines) {
+        return "• " + String.join("\n• ", lines);
+    }
+
+    private static String describeSources(GeneratedProjectModel model, GeneratedClassModel owner,
+                                         GeneratedFieldModel field) {
+        try {
+            var inputs = resolve(model, owner, field);
+            var sources = new ArrayList<String>();
+            for (var route : inputs.routes()) {
+                sources.add(sourceName(route) + ": " + route.membershipClaimKind().label()
+                        + (route.membershipClaimKind() == Kind.GROUP_LIST
+                                ? " (on the group’s record)" : " (on the members’ records)"));
+            }
+            for (var row : inputs.rows()) {
+                var key = InfoboxParameters.Key.parse(WikipediaDatasourceProvider.infoboxRowLinks(row));
+                sources.add(sourceName(key) + " (infobox row): " + Kind.GROUP_LIST.label());
+            }
+            return bullets(sources);
+        } catch (IllegalArgumentException invalid) {
+            return "Configuration needs attention: " + invalid.getMessage();
+        }
+    }
 
     public static CorroboratedMembershipInputs resolve(GeneratedProjectModel model,
             GeneratedClassModel owner, GeneratedFieldModel field) {
@@ -99,22 +117,15 @@ public record CorroboratedMembershipInputs(
         var description = new StringBuilder("Applied membership policy: ").append(POLICY_NAME);
         effect(field).descriptionElements().stream().map(ConfigurationElement::caption)
                 .forEach(line -> description.append('\n').append(line));
-        try {
-            var inputs = resolve(model, owner, field);
-            description.append("\n\nSources configured on this field");
-            for (var route : inputs.routes()) {
-                description.append("\n• ").append(sourceName(route)).append(": ")
-                        .append(route.membershipClaimKind() == Kind.GROUP_LIST
-                                ? "group-side list" : "member-side claims");
-            }
-            for (var row : inputs.rows()) {
-                var key = InfoboxParameters.Key.parse(WikipediaDatasourceProvider.infoboxRowLinks(row));
-                description.append("\n• ").append(sourceName(key)).append(" (infobox row): group-side list");
-            }
-        } catch (IllegalArgumentException invalid) {
-            description.append("\n\nConfiguration needs attention: ").append(invalid.getMessage());
-        }
-        return description.append("\n\nHow Build decides\n").append(POLICY_DETAILS.stripTrailing()).toString();
+        return description.append("\n\nSources configured on this field\n")
+                .append(describeSources(model, owner, field))
+                .append("\n\nHow Build decides\n").append(decisionRules())
+                .append("\n\nFor a member-side claim missing from the group-side list, review can keep the list or add the claimed member. "
+                        + "Without evidence, a group can remain empty. Only compatible instances already loaded in "
+                        + "this project can be linked; unresolved links are set aside, and an unread source is not "
+                        + "treated as an empty list. A selected Wikipedia sentence can supply another group-side list. ")
+                .append(SELECTED_SENTENCE_RULE).append(" Build stops if the sentence is missing or changed.")
+                .toString();
     }
 
     public static String sourceName(RelationRoute route) { return "Wikidata — " + route.label(); }

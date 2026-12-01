@@ -49,9 +49,11 @@ public final class ConfigurationReferenceProjection {
             var endpoint = outgoing ? reference.target() : reference.source();
             String unique = reference.relation() + "|" + endpoint + "|" + reference.role();
             if (!seen.add(unique)) continue;
+            String role = reference.relation() == ConfigurationReferenceInventory.Relation.EXTENDS
+                    ? (outgoing ? ClassConfigurationProjection.SUPERCLASS_LABEL : "Subclass") : reference.role();
             children.add(new ConfigurationNode(id(owner, key + ":" + unique),
                     ConfigurationNode.Kind.REFERENCE,
-                    reference.role() + ": " + endpoint.displayName(), DETAIL, endpoint, List.of()));
+                    role + ": " + endpoint.displayName(), DETAIL, endpoint, List.of()));
         }
         return children.isEmpty() ? Optional.empty() : Optional.of(new ConfigurationNode(
                 id(owner, key), ConfigurationNode.Kind.REFERENCE, caption, DETAIL, children));

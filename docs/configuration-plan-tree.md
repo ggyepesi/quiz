@@ -89,10 +89,12 @@ results.
 
 ## Placement
 
-The project tree contains classes, their declared fields and project-level constructs. A class
-with a declared base sits in that base's **Subclasses** branch rather than at the top level; an
-imported base appears, read-only, to hold its subclasses, and a class whose base is missing or
-cyclic stays at the top level. Inheritance comes from declarations only, never from instances. The
+The project tree contains classes, their declared fields and project-level constructs. **Uses**
+contains imported models and their read-only classes, as well as local classes used only as
+superclasses. An extension of one of those classes stays in the project's own class list; its row
+and class settings name the **Superclass**. A class can still appear in the **Subclasses** branch
+of a populated local base. A class whose superclass is missing or cyclic stays reachable in the
+project list. Inheritance comes from declarations only, never from instances. The
 **Class settings** and **Field settings** outlines show the selected declaration's sections.
 The project tree supplies the declaration name, so the settings outline begins at the sections.
 

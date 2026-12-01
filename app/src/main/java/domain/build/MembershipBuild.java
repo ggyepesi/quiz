@@ -6,7 +6,6 @@ import domain.config.GeneratedFieldModel;
 import domain.config.GeneratedProjectModel;
 import domain.curation.ManualCuration;
 import domain.curation.Corrections;
-import domain.datasource.api.SourceEffect;
 import domain.datasource.evidence.InfoboxParameters;
 import domain.datasource.evidence.WikipediaArticle;
 import domain.datasource.wikipedia.WikipediaDatasourceProvider;
@@ -73,14 +72,6 @@ public final class MembershipBuild {
 
     public static boolean configured(GeneratedProjectModel model) {
         return !fields(model).isEmpty();
-    }
-
-    static Map<String, SourceEffect> effects(GeneratedProjectModel model) {
-        var effects = new LinkedHashMap<String, SourceEffect>();
-        for (var field : fields(model)) {
-            effects.put(field.toString(), CorroboratedMembershipInputs.effect(field.field()));
-        }
-        return effects;
     }
 
     private static List<Field> fields(GeneratedProjectModel model) {

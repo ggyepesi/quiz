@@ -4931,5 +4931,27 @@
     },
     "documentId" : "Wikipedia (English):Theban Triad",
     "contentKey" : "sha256:c6523b8c1142a14795704dddd8a88f2c2a403f12b2ed7843d2096490477149fa"
+  } ],
+  "reviewedAdmissions" : [ {
+    "site" : {
+      "owner" : {
+        "declaration" : "decl:6184ac84-21fa-4382-86ee-220f84220e21",
+        "id" : "Q233458"
+      },
+      "field" : "members"
+    },
+    "member" : {
+      "declaration" : "decl:147b94be-885e-455d-a798-4d15ce600b3a",
+      "id" : "Q169040"
+    },
+    "source" : {
+      "kind" : "Wikipedia (English)",
+      "entityId" : "Ennead",
+      "propertyId" : "Rendered.Members",
+      "propertyLabel" : "Members",
+      "direction" : null,
+      "recordUrl" : "https://en.wikipedia.org/wiki/Special:PermanentLink/1386983355",
+      "evidence" : [ ]
+    }
   } ]
 }

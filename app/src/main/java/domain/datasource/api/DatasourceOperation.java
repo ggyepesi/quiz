@@ -10,6 +10,17 @@ public interface DatasourceOperation {
     List<ParameterDescriptor> parameters();
     SourceValueSchema outputSchema();
 
+    /** How this capability contributes, independent of the particular fields it maps.
+     *  Operations with the same method may share a contribution in a configuration view. */
+    record ContributionMethod(String name, String how) { }
+
+    default ContributionMethod contributionMethod() {
+        return new ContributionMethod(displayName(), displayName());
+    }
+
+    /** Short source side of a mapping; blank uses the compiled read description. */
+    default String contributionInput(SourceBinding binding) { return ""; }
+
     /** The short label of one configured recipe of this operation, as a list child or
      *  tree node names it. Operations whose parameters identify the recipe (a table, an
      *  infobox row) override this; every other recipe is named by the operation. */

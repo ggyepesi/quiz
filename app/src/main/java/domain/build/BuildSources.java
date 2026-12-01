@@ -1,89 +1,375 @@
 package domain.build;
 
+import dataset.DomainStorage;
 import domain.config.BuildOperation;
+import domain.config.ConfigurationReferenceInventory;
 import domain.config.CorroboratedMembershipInputs;
 import domain.config.GeneratedProjectModel;
+import domain.config.MembershipPattern;
 import domain.config.ModelSourceExecutionPlan;
+import domain.curation.ManualCuration;
 import domain.datasource.Datasources;
+import domain.datasource.EntityRef;
+import domain.datasource.api.BindingScope;
+import domain.datasource.api.ConfigurationElement;
+import domain.datasource.api.DatasourceOperation.ContributionMethod;
+import domain.datasource.api.DatasourceProvider;
 import domain.datasource.api.SourceEffect;
 import domain.datasource.api.SourceExecutionPlan;
+import domain.datasource.api.SourceInputRequirement;
+import domain.datasource.api.acquisition.PopulationRequest;
+import domain.datasource.wikipedia.WikipediaDatasourceProvider;
+import domain.membership.CorroboratedMembership.Kind;
+import domain.membership.CorroboratedMembership.WikipediaSentenceList;
+import objectview.render.FieldLabels;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
-/**
- * Which saved build step runs which configured source binding, and what each does.
- *
- * <p>Read from the stored bindings and each operation's {@link SourceEffect}, so the Build
- * plan, Generate's phase details and the checked-in artifact show one account. Only
- * runnable steps are listed. Build-time links are placed using the executor's schedule.
- * Review-only bindings are listed separately, because they never apply by
- * themselves.</p>
- */
+/** Another, read-only view of the saved configuration, with Build placements as details. */
 public final class BuildSources {
+    public static final String TITLE = "Build inputs and sources";
+    public static final String SAVED_CURATION = "Saved curation";
+
     private BuildSources() { }
 
-    /** The heading under which review-only bindings are listed. */
-    public static final String REVIEW_ONLY = "Not run by Build (Find data review)";
+    public enum Role {
+        DISCOVERY("Finds instances of "),
+        IDENTITY("Identifies "),
+        VALUES("Fills values on "),
+        LINKS("Links existing instances for "),
+        CORRESPONDENCE("Supplies a source link for "),
+        EVIDENCE("Supplies evidence for "),
+        ADMISSION("Adds reviewed instances of ");
 
-    public record Entry(String step, String target, String operation, SourceEffect effect) { }
+        private final String verb;
+        Role(String verb) { this.verb = verb; }
+    }
 
-    /** Bindings scheduled by this plan, by step, then the review-only ones. */
-    public static List<Entry> of(GeneratedProjectModel model, List<ProjectBuild.Step> buildPlan) {
-        SourceExecutionPlan plan = ModelSourceExecutionPlan.compileStored(model, Datasources.standard());
-        List<Entry> entries = new ArrayList<>();
-        if (ProjectBuild.orderProblems(model).isEmpty()) {
-            var linkSteps = ProjectBuild.wikipediaLinkSteps(model, buildPlan);
-            for (int index = 0; index < buildPlan.size(); index++) {
-                var planned = buildPlan.get(index);
-                if (planned.state() == ProjectBuild.State.CURRENT) continue;
-                if (!planned.runs()) break;
-                String step = (index + 1) + " · " + planned.description();
-                if (planned.operation().kind() == BuildOperation.Kind.GENERATE_PROJECT) {
-                    add(entries, plan, step, SourceEffect.Stage.GENERATE);
-                }
-                if (linkSteps.contains(planned)) {
-                    add(entries, plan, step, SourceEffect.Stage.BUILD);
-                    MembershipBuild.effects(model).forEach((target, effect) ->
-                            entries.add(new Entry(step, target, CorroboratedMembershipInputs.POLICY_NAME, effect)));
-                }
-            }
+    public enum Use { SCHEDULED, REUSED }
+
+    public record Placement(String step, SourceEffect.Stage stage, Use use) {
+        public String description() { return use == Use.REUSED ? step + " (reused)" : step; }
+    }
+
+    /** A mapping retains its authored site, or the compiled binding for derived declarations. */
+    public record Mapping(SourceExecutionPlan.Step source, ConfigurationReferenceInventory.BindingSite site,
+                          String input, String output, String target, String configuredAt,
+                          SourceEffect effect, List<ConfigurationElement> settings,
+                          List<ConfigurationReferenceInventory.Reference> references,
+                          List<Placement> placements, ProjectBuild.ReviewedInput reviewed) {
+        public Mapping {
+            settings = List.copyOf(settings);
+            references = List.copyOf(references);
+            placements = List.copyOf(placements);
         }
+
+        public String summary() {
+            return output.isBlank() ? input : input + " → " + output;
+        }
+
+        public List<String> referencedInputs() {
+            return references.stream().map(ref -> {
+                var target = ref.target();
+                return target.kind() == ConfigurationReferenceInventory.SiteKind.DATASOURCE_INPUT
+                        ? target.className() + " — " + target.displayName()
+                        : ref.role() + ": " + target.displayName();
+            }).distinct().toList();
+        }
+
+        public String buildPlacement() {
+            if (placements.isEmpty()) {
+                if (!reviewOnly()) return "Not scheduled for this Build";
+                return effect.runsDuring().contains(SourceEffect.Stage.ENRICH)
+                        ? "Enrich retains evidence; changes need review" : "Find data review only";
+            }
+            return placements.stream().map(Placement::description).distinct().collect(Collectors.joining("; "));
+        }
+
+        private boolean reviewOnly() {
+            var stages = effect.runsDuring();
+            return stages.contains(SourceEffect.Stage.FIND_DATA)
+                    && !stages.contains(SourceEffect.Stage.GENERATE) && !stages.contains(SourceEffect.Stage.BUILD);
+        }
+    }
+
+    public record Contribution(String className, String target, Role role, ContributionMethod method,
+                               List<SourceInputRequirement> inputs, List<Mapping> mappings) {
+        public Contribution {
+            inputs = List.copyOf(inputs);
+            mappings = List.copyOf(mappings);
+        }
+
+        public String caption() { return role.verb + target + " — " + method.name(); }
+
+        public String how() {
+            var article = inputs.stream().filter(input ->
+                    input.kind() == SourceInputRequirement.Kind.ARTICLE_CORRESPONDENCE).findFirst();
+            if (role == Role.DISCOVERY) {
+                return method.how() + " Selection: " + mappingSummaries() + ".";
+            }
+            if (article.isEmpty()) return method.how();
+            String link = "Follows the Wikipedia article link";
+            if (article.get().sourceId().equals(EntityRef.WIKIDATA)) {
+                link += " supplied by Wikidata";
+            }
+            return link + ". " + method.how();
+        }
+
+        private String mappingSummaries() {
+            return mappings.stream().map(Mapping::summary).distinct().collect(Collectors.joining("; "));
+        }
+
+        public String provides() {
+            if (role == Role.DISCOVERY) return "Candidate instances of " + target + ".";
+            if (role == Role.VALUES && mappings.stream().noneMatch(mapping -> mapping.output().isBlank())
+                    && mappings.stream().map(mapping -> mapping.source().operation().id()).distinct().count() == 1) {
+                return mappings.stream().map(Mapping::output).distinct().collect(Collectors.joining(", "));
+            }
+            String summary = mappingSummaries();
+            if (mappings.stream().allMatch(Mapping::reviewOnly)) return summary + " (changes need review)";
+            if (role == Role.EVIDENCE) {
+                var buildChanges = mappings.stream().filter(mapping -> mapping.source() != null).flatMap(mapping -> mapping.effect().at(SourceEffect.Stage.BUILD).stream())
+                        .map(SourceEffect::changesText).distinct().collect(Collectors.joining("; "));
+                if (!buildChanges.isBlank()) return summary + ". During Build: " + buildChanges + ".";
+            }
+            return summary;
+        }
+    }
+
+    /** A local input does not masquerade as a registered external datasource. */
+    public record Source(DatasourceProvider provider, String name, List<Contribution> contributions) {
+        public Source { contributions = List.copyOf(contributions); }
+
+        public boolean scheduled() {
+            return contributions.stream().flatMap(c -> c.mappings().stream())
+                    .flatMap(m -> m.placements().stream()).anyMatch(p -> p.use() == Use.SCHEDULED);
+        }
+    }
+
+    private record Group(String className, String target, Role role, ContributionMethod method,
+                         List<SourceInputRequirement> inputs) {
+        Contribution contribution(List<Mapping> mappings) {
+            return new Contribution(className, target, role, method, inputs, mappings);
+        }
+    }
+
+    private record SourceKey(DatasourceProvider provider, String title) { }
+
+    /** Saved, instance-specific source choices supplement the class and field declarations. */
+    public static List<Source> saved(GeneratedProjectModel model, DomainStorage storage) throws Exception {
+        var curation = ManualCuration.forSnapshot(storage.snapshotFile(model.name()));
+        return of(model, ProjectBuild.plan(model, storage), curation.membershipSentenceLists());
+    }
+
+    public static List<Source> of(GeneratedProjectModel model, List<ProjectBuild.Step> buildPlan) {
+        return of(model, buildPlan, List.of());
+    }
+
+    private static List<Source> of(GeneratedProjectModel model, List<ProjectBuild.Step> buildPlan,
+                                  List<WikipediaSentenceList> selectedSentences) {
+        var registry = Datasources.standard();
+        var plan = ModelSourceExecutionPlan.compileStored(model, registry);
+        var inventory = ConfigurationReferenceInventory.of(model, registry);
+        var sites = inventory.bindingSites().stream().collect(Collectors.groupingBy(
+                ConfigurationReferenceInventory.BindingSite::binding, Collectors.toCollection(ArrayDeque::new)));
+        var placements = buildPlacements(model, buildPlan);
+        Map<SourceKey, Map<Group, List<Mapping>>> sources = new LinkedHashMap<>();
         for (var step : plan.steps()) {
-            var effect = step.effect();
-            if (!effect.runsDuring().contains(SourceEffect.Stage.GENERATE)
-                    && !effect.runsDuring().contains(SourceEffect.Stage.BUILD)) {
-                effect.at(SourceEffect.Stage.FIND_DATA)
-                        .ifPresent(review -> entries.add(entry(REVIEW_ONLY, step, review)));
+            var provider = registry.provider(step.recipe().providerId()).orElseThrow();
+            var target = step.target();
+            var scope = target.scope();
+            var owner = model.findClass(target.className());
+            // These declarations name the derived instances, not a population of the base itself.
+            if ((scope == BindingScope.CLASS_IDENTITY || scope == BindingScope.CLASS_NAMES)
+                    && MembershipPattern.superclassOnlyInConfiguration(owner, model)) continue;
+            var operation = step.operation();
+            var role = role(step);
+            var inputs = step.prepared().inputRequirements();
+            var authoredSites = sites.get(step.binding());
+            var site = authoredSites == null ? null : authoredSites.pollFirst();
+            var field = target.fieldPath();
+            boolean groupMembers = scope == BindingScope.FIELD_VALUE && owner != null
+                    && owner.groupSpec() != null && owner.groupSpec().membersField().equals(field);
+            String contributionTarget = groupMembers ? target.description() : target.className();
+            if (!groupMembers && target.contextual()) {
+                contributionTarget += " (when produced by " + target.contextClassName() + "."
+                        + target.contextFieldPath() + ")";
+            }
+            var group = new Group(target.className(), contributionTarget, role,
+                    operation.contributionMethod(), inputs);
+            var refs = site == null ? List.<ConfigurationReferenceInventory.Reference>of()
+                    : inventory.from(site.bindingSite()).stream().filter(reference ->
+                            switch (reference.relation()) {
+                                case DATASOURCE_RECIPE_CLASS, DATASOURCE_RECIPE_FIELD,
+                                     DATASOURCE_RECIPE_TEXT_SOURCE, DATASOURCE_INPUT -> true;
+                                default -> false;
+                            }).toList();
+            String location = switch (scope) {
+                case CLASS_POPULATION -> target.className() + " → Population";
+                case FIELD_VALUE -> target.className() + " → Fields → " + field
+                        + " → " + operation.summary(step.binding());
+                case CLASS_IDENTITY -> target.className() + " → Identity";
+                case CLASS_NAMES -> target.className() + " → Display name";
+                case SOURCE_CORRESPONDENCE -> target.className() + " → Source links";
+                case DOCUMENT_EVIDENCE -> target.className() + " → " + scope.label();
+            };
+            if (target.contextual()) location += " (at " + target.contextClassName() + "."
+                    + target.contextFieldPath() + ")";
+            String input = operation.contributionInput(step.binding());
+            if (input.isBlank()) input = step.effect().reads();
+            if (scope == BindingScope.CLASS_POPULATION) input = populationDescription(model, step, input);
+            String output = scope == BindingScope.FIELD_VALUE
+                    ? FieldLabels.humanize(field) : "";
+            if (role == Role.EVIDENCE && !output.isBlank()) output = "evidence for " + output;
+            add(sources, new SourceKey(provider, provider.displayName()), group,
+                    new Mapping(step, site, input, output, target.description(), location, step.effect(),
+                            operation.configurationElements(step.binding()), refs,
+                            placements.stream().filter(p -> step.effect().runsDuring().contains(p.stage())).toList(), null));
+        }
+        var wikipedia = registry.provider(WikipediaDatasourceProvider.ID).orElseThrow();
+        for (var selected : selectedSentences) {
+            var owner = model.findClassById(selected.site().owner().declaration());
+            String field = selected.site().field();
+            if (owner == null || !MembershipBuild.manages(model, owner.className(), field)) continue;
+            String target = owner.className() + "." + field;
+            String document = selected.documentId().replaceFirst(":", ": ");
+            var effect = SourceEffect.of("The exact Wikipedia sentence selected in curation",
+                    List.of(SourceEffect.Stage.BUILD), SourceEffect.change(SourceEffect.Kind.RETAIN));
+            add(sources, new SourceKey(wikipedia, wikipedia.displayName()),
+                    new Group(owner.className(), target, Role.EVIDENCE,
+                            new ContributionMethod("Selected membership sentence",
+                                    CorroboratedMembershipInputs.SELECTED_SENTENCE_RULE), List.of()),
+                    new Mapping(null, null, document, Kind.GROUP_LIST.label(), target,
+                            "Saved curation → " + document + " → selected membership sentence",
+                            effect, List.of(), List.of(),
+                            placements.stream().filter(p -> p.stage() == SourceEffect.Stage.BUILD).toList(), null));
+        }
+        for (int index = 0; index < buildPlan.size(); index++) {
+            var step = buildPlan.get(index);
+            String name = stepName(index, step);
+            var placement = placements.stream().filter(p -> p.step().equals(name)).toList();
+            for (var input : step.reviewedInputs()) {
+                add(sources, new SourceKey(null, SAVED_CURATION), new Group(input.className(),
+                        input.className(), Role.ADMISSION, new ContributionMethod("Reviewed admissions",
+                        "Adds the accepted identities through ordinary generation, without deciding group membership."),
+                        List.of()), reviewed(model, input, placement));
             }
         }
-        return List.copyOf(entries);
+        return sources.entrySet().stream().map(entry -> new Source(entry.getKey().provider(), entry.getKey().title(),
+                entry.getValue().entrySet().stream().map(group ->
+                        group.getKey().contribution(group.getValue())).toList())).toList();
     }
 
-    private static void add(List<Entry> entries, SourceExecutionPlan plan, String step,
-            SourceEffect.Stage stage) {
-        for (var planned : plan.steps()) {
-            planned.effect().at(stage).ifPresent(effect -> entries.add(entry(step, planned, effect)));
+    private static Role role(SourceExecutionPlan.Step step) {
+        return switch (step.target().scope()) {
+            case CLASS_POPULATION -> Role.DISCOVERY;
+            case CLASS_IDENTITY -> Role.IDENTITY;
+            case SOURCE_CORRESPONDENCE -> Role.CORRESPONDENCE;
+            case CLASS_NAMES -> Role.VALUES;
+            case DOCUMENT_EVIDENCE -> Role.EVIDENCE;
+            case FIELD_VALUE -> {
+                var changes = step.effect().activities().stream()
+                        .filter(activity -> activity.stage() == SourceEffect.Stage.GENERATE
+                                || activity.stage() == SourceEffect.Stage.ENRICH)
+                        .flatMap(activity -> activity.changes().stream()).map(SourceEffect.Change::kind)
+                        .collect(Collectors.toSet());
+                if (changes.contains(SourceEffect.Kind.FILL)) yield Role.VALUES;
+                yield changes.contains(SourceEffect.Kind.LINK) ? Role.LINKS : Role.EVIDENCE;
+            }
+        };
+    }
+
+    private static String populationDescription(GeneratedProjectModel model, SourceExecutionPlan.Step step, String input) {
+        var request = step.prepared().configuration(PopulationRequest.class);
+        var owner = model.findClass(step.target().className());
+        if (owner == null || request == null || request.kind() != PopulationRequest.Kind.RELATION
+                || !request.relationId().equals(owner.membership().relationPid())) return input;
+        var mapping = owner.instanceMapping();
+        String property = mapping.propertyLabel().isBlank() ? request.relationId() : mapping.propertyLabel();
+        String value = request.values().size() == 1 && !mapping.sourceLabel().isBlank()
+                ? mapping.sourceLabel() : request.values().stream().map(ref -> ref.id()).collect(Collectors.joining(", "));
+        if (value.isBlank()) return input;
+        return property + " → " + value + (request.includeDescendants() ? ", including subclasses" : "")
+                + (request.relationCondition() == null ? "" : ", with the configured qualifier")
+                + (mapping.requireSitelink() ? "; requires a Wikipedia article" : "");
+    }
+
+    private static void add(Map<SourceKey, Map<Group, List<Mapping>>> sources,
+                            SourceKey source, Group group, Mapping mapping) {
+        sources.computeIfAbsent(source, ignored -> new LinkedHashMap<>())
+                .computeIfAbsent(group, ignored -> new ArrayList<>()).add(mapping);
+    }
+
+    private static List<Placement> buildPlacements(GeneratedProjectModel model, List<ProjectBuild.Step> plan) {
+        if (!ProjectBuild.orderProblems(model).isEmpty()) return List.of();
+        var linkSteps = ProjectBuild.wikipediaLinkSteps(model, plan);
+        List<Placement> result = new ArrayList<>();
+        for (int index = 0; index < plan.size(); index++) {
+            var step = plan.get(index);
+            if (step.state() != ProjectBuild.State.CURRENT && !step.runs()) break;
+            String name = stepName(index, step);
+            if (step.operation().kind() == BuildOperation.Kind.GENERATE_PROJECT) {
+                result.add(new Placement(name, SourceEffect.Stage.GENERATE, step.runs() ? Use.SCHEDULED : Use.REUSED));
+            }
+            if (linkSteps.contains(step)) result.add(new Placement(name, SourceEffect.Stage.BUILD, Use.SCHEDULED));
         }
+        return result;
     }
 
-    private static Entry entry(String step, SourceExecutionPlan.Step planned, SourceEffect effect) {
-        return new Entry(step, planned.target().description(), planned.operation().displayName(), effect);
+    private static String stepName(int index, ProjectBuild.Step step) {
+        return (index + 1) + " · " + step.description();
     }
 
-    /** The plain-text account the checked-in artifact and logs use. */
-    public static String describe(List<Entry> entries) {
+    private static Mapping reviewed(GeneratedProjectModel model, ProjectBuild.ReviewedInput input,
+                                    List<Placement> placements) {
+        var admission = input.admission();
+        var owner = model.findClassById(admission.site().owner().declaration());
+        String group = input.ownerName();
+        String field = admission.site().field();
+        var settings = List.of(new ConfigurationElement("admitted", "Instance: " + input.memberName()
+                        + (input.memberName().equals(admission.member().id()) ? "" : " (" + admission.member().id() + ")")),
+                new ConfigurationElement("origin", "Proposed for: "
+                        + (owner == null ? "" : owner.className() + " ") + group + " → " + field));
+        return new Mapping(null, null, input.memberName(), "", input.className() + " — " + input.memberName(),
+                SAVED_CURATION + " → " + group + " → " + field,
+                SourceEffect.of("One saved admission", List.of(SourceEffect.Stage.GENERATE),
+                        SourceEffect.change(SourceEffect.Kind.ADMIT)), settings, List.of(), placements, input);
+    }
+
+    /** The plain-text artifact renders the same structure as the workbench. */
+    public static String describe(List<Source> sources) {
         var out = new StringBuilder();
-        String step = null;
-        for (Entry entry : entries) {
-            if (!entry.step().equals(step)) {
-                step = entry.step();
-                out.append("== ").append(step).append(" ==\n");
+        for (var source : sources) {
+            out.append("== ").append(source.name()).append(" ==\n");
+            for (var contribution : source.contributions()) {
+                out.append(contribution.caption()).append('\n')
+                        .append("  how: ").append(contribution.how()).append('\n')
+                        .append("  provides: ").append(contribution.provides()).append('\n');
+                for (var mapping : contribution.mappings()) {
+                    out.append("  - ").append(mapping.summary()).append('\n')
+                            .append("    target: ").append(mapping.target()).append('\n')
+                            .append("    configured at: ").append(mapping.configuredAt()).append('\n')
+                            .append("    Build: ").append(mapping.buildPlacement()).append('\n');
+                    mapping.effect().descriptionElements().forEach(row ->
+                            out.append("    ").append(row.caption()).append('\n'));
+                    mapping.referencedInputs().forEach(input ->
+                            out.append("    referenced input: ").append(input).append('\n'));
+                    describeSettings(out, mapping.settings(), "    ");
+                }
             }
-            out.append(entry.target()).append(" — ").append(entry.operation()).append('\n')
-                    .append("  reads: ").append(entry.effect().reads()).append('\n')
-                    .append("  may change: ").append(entry.effect().changesText()).append('\n');
         }
         return out.toString();
+    }
+
+    private static void describeSettings(StringBuilder out, List<ConfigurationElement> settings, String indent) {
+        for (var setting : settings) {
+            out.append(indent).append("- ").append(setting.caption()).append('\n');
+            describeSettings(out, setting.children(), indent + "  ");
+        }
     }
 }

@@ -133,6 +133,25 @@ public enum MembershipPattern {
         if (clazz == null || project == null || of(clazz, project) != UNCONFIGURED) {
             return false;
         }
+        return hasConfiguredDescendant(clazz, project);
+    }
+
+    /** Navigation treats an unpopulated base used only to type already-loaded group members
+     * as a superclass, not as another population of its own. This is not a save or admission rule. */
+    public static boolean superclassOnlyInConfiguration(
+            GeneratedClassModel clazz, GeneratedProjectModel project) {
+        if (schemaOnlyBase(clazz, project)) return true;
+        if (clazz == null || project == null || of(clazz, project) != REFERENCED
+                || !hasConfiguredDescendant(clazz, project)) return false;
+        // A corroborated member field links compatible instances already admitted elsewhere.
+        // An ordinary field naming the same class may still produce its own referents.
+        return project.classes().stream().allMatch(owner -> owner.fields().stream()
+                .filter(field -> project.resolveClass(field.entityDeclarationId(), field.entityClassName()) == clazz)
+                .allMatch(field -> owner.groupSpec() != null
+                        && owner.groupSpec().membersField().equals(field.name()) && field.corroboratedMembership()));
+    }
+
+    private static boolean hasConfiguredDescendant(GeneratedClassModel clazz, GeneratedProjectModel project) {
         String name = clean(clazz.className());
         return !name.isEmpty() && project.classes().stream()
                 .filter(java.util.Objects::nonNull)

@@ -34,6 +34,7 @@ public record SourceEffect(String reads, List<Activity> activities) {
     /** What the binding may change. */
     public enum Kind {
         POPULATE("decides which instances exist"),
+        ADMIT("adds the accepted instance if missing"),
         NAME("sets identity and names"),
         RETAIN("retains source evidence"),
         FILL("fills the field"),

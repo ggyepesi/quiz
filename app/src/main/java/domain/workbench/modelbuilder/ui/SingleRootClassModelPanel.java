@@ -554,10 +554,36 @@ public class SingleRootClassModelPanel extends JPanel {
             classes.put(cls, classNode);
             declaredBases.put(cls, projectModel.resolveClass(cls.baseClassId(), cls.baseClassName()));
         }
+        var usesNode = new DefaultMutableTreeNode(ConfigurationSection.USES);
+        Map<String, DefaultMutableTreeNode> imports = new LinkedHashMap<>();
+        for (ModelUse use : ModelUse.of(projectModel)) {
+            var node = new DefaultMutableTreeNode(use);
+            imports.put(use.modelName(), node);
+            usesNode.add(node);
+        }
+        var superclasses = classes.keySet().stream()
+                .filter(clazz -> clazz != projectModel.rootClass() && MembershipPattern.superclassOnlyInConfiguration(
+                        clazz, projectModel) && !inheritanceCycleContains(clazz, declaredBases))
+                .collect(java.util.stream.Collectors.toSet());
+
         Map<GeneratedClassModel, DefaultMutableTreeNode> branches = new LinkedHashMap<>();
         classes.forEach((clazz, node) -> {
+            if (clazz.isImported()) {
+                var importedModel = imports.computeIfAbsent(clazz.importedFrom(), name -> {
+                    var model = new DefaultMutableTreeNode(new ModelUse(name, List.of()));
+                    usesNode.add(model);
+                    return model;
+                });
+                importedModel.add(node);
+                return;
+            }
+            if (superclasses.contains(clazz)) {
+                usesNode.add(node);
+                return;
+            }
             GeneratedClassModel base = declaredBases.get(clazz);
-            if (!classes.containsKey(base) || inheritanceCycleContains(clazz, declaredBases)) {
+            if (!classes.containsKey(base) || base.isImported() || superclasses.contains(base)
+                    || inheritanceCycleContains(clazz, declaredBases)) {
                 // Invalid declarations remain reachable so the editor can repair them.
                 projectNode.add(node);
                 return;
@@ -586,19 +612,7 @@ public class SingleRootClassModelPanel extends JPanel {
         }
         projectNode.add(textsNode);
 
-        // Derived from the imported classes, so it is present exactly when something is
-        // imported. Nothing is configured here — it reports which models this project
-        // uses and which classes it takes from each. Copies never appear: a copy is this
-        // project's own and is not a use of anything.
-        List<ModelUse> uses = ModelUse.of(projectModel);
-        if (!uses.isEmpty()) {
-            DefaultMutableTreeNode usesNode =
-                    new DefaultMutableTreeNode(ConfigurationSection.USES);
-            for (ModelUse use : uses) {
-                usesNode.add(new DefaultMutableTreeNode(use));
-            }
-            projectNode.add(usesNode);
-        }
+        if (usesNode.getChildCount() != 0) projectNode.add(usesNode);
 
         return projectNode;
     }
@@ -945,18 +959,22 @@ public class SingleRootClassModelPanel extends JPanel {
                     t.append(" (").append(cls.className()).append(')');
                 }
                 if (cls.hasBase()) {
-                    t.append(" : ").append(cls.baseClassName());
+                    t.append("   ").append(ClassConfigurationProjection.SUPERCLASS_LABEL)
+                            .append(": ").append(cls.baseClassName());
                 }
                 if (cls.isImported()) {
                     t.append("   imported from ").append(cls.importedFrom()).append(" (read-only)");
                 }
-                t.append("   [").append(MembershipPattern.describe(cls, project)).append(']');
+                boolean superclassEntry = value instanceof DefaultMutableTreeNode node
+                        && node.getParent() instanceof DefaultMutableTreeNode parent
+                        && parent.getUserObject() == ConfigurationSection.USES && !cls.isImported();
+                t.append("   [").append(superclassEntry ? ClassConfigurationProjection.SUPERCLASS_LABEL : MembershipPattern.describe(cls, project)).append(']');
                 setText(t.toString());
                 setForeground(sel ? getTextSelectionColor()
                         : new Color(60, 90, 120));
             } else if (uo instanceof ModelUse use) {
-                setText(use.modelName() + "   ["
-                        + String.join(", ", use.classNames()) + "]");
+                setText(leaf && !use.classNames().isEmpty()
+                        ? use.modelName() + "   [" + String.join(", ", use.classNames()) + "]" : use.modelName());
                 setForeground(sel ? getTextSelectionColor()
                         : new Color(110, 110, 110));
             } else if (uo instanceof Selection seln) {

@@ -1,17 +1,24 @@
 package domain.workbench.execution.ui;
 
 import dataset.DomainStorage;
+import domain.build.BuildSources;
 import domain.build.ProjectBuild;
 import domain.config.BuildOperation;
 import domain.config.ClassPopulationMode;
+import domain.config.ClassSourceBindings;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedProjectModel;
 import domain.transform.DynamicViewable;
+import objectview.Viewable;
+import objectview.field.FieldSet;
+import objectview.field.LinkedTextSequence;
+import objectview.render.GroupView;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import process.ProcessOutcome;
 import process.swing.workflow.ProcessWorkflowPlan;
 
+import javax.swing.SwingUtilities;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
@@ -19,6 +26,7 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class BuildProjectWorkflowTest {
@@ -92,6 +100,7 @@ class BuildProjectWorkflowTest {
         group.seedQids().add("Q233458");
         var deity = project.getOrCreateClass("EgyptianDeity");
         deity.seedQids().add("Q170569");
+        group.groupSpec(new domain.config.GroupClassSpec("members"));
         var members = group.addField("members", domain.datasource.schema.FieldType.ENTITY,
                 domain.config.FieldCardinality.COLLECTION);
         members.entityClassName(deity.className());
@@ -106,28 +115,54 @@ class BuildProjectWorkflowTest {
                         domain.datasource.wikipedia.WikipediaDatasourceProvider.TABLE_COLUMN, "Name")));
         project.buildOperations(List.of(new BuildOperation(BuildOperation.Kind.GENERATE_PROJECT, ""),
                 new BuildOperation(BuildOperation.Kind.SAVE_PROJECT_RESULT, "")));
+        ClassSourceBindings.synchronize(project);
 
-        var sourceTab = plan(project).tabs().stream().filter(tab -> tab.title().equals("Sources"))
+        var sourceTab = plan(project).tabs().stream().filter(tab -> tab.title().equals(BuildSources.TITLE))
                 .findFirst().orElseThrow();
         assertNotNull(sourceTab.content(), "loading saved build state belongs off the Swing thread");
         var steps = ProjectBuild.plan(project, DomainStorage.in(directory.toFile()));
-        var sources = BuildProjectWorkflow.sources(project, steps).stream()
-                .map(DynamicViewable.class::cast).toList();
-        var retained = sources.stream()
-                .filter(card -> "1 · Generate project".equals(card.get("Step")))
-                .filter(card -> card.getDisplayName().contains("Rendered infobox row links"))
+        var entries = BuildSources.of(project, steps);
+        var grouped = BuildInputsView.cards(entries);
+        var sources = grouped.get("Wikipedia");
+        var infobox = sources.stream()
+                .filter(card -> card.getDisplayName().contains("Infobox row links"))
+                .toList();
+        assertEquals(1, infobox.size(), "retaining and applying the same binding do not duplicate it");
+        var card = infobox.getFirst();
+        assertTrue(card.getDisplayName().startsWith("Supplies evidence for DeityGroup.members"));
+        assertTrue(card.get("How").toString().contains("Follows the Wikipedia article link"));
+        assertTrue(card.get("Provides").toString().contains("replaces the list (only Q233458)"));
+        var mappings = (List<?>) card.get("Mappings");
+        assertEquals(1, mappings.size());
+        var mapping = (DynamicViewable) mappings.getFirst();
+        assertEquals("1 · Generate project; 2 · Save project", mapping.get("Build"));
+        var configuration = reference(mapping, "Configured at");
+        assertTrue(configuration.getDisplayName().contains("Fields → members"));
+        assertTrue(FieldSet.of(configuration).read("Settings") instanceof List<?> settings
+                && settings.stream().map(Viewable.class::cast).anyMatch(setting ->
+                        setting.getDisplayName().contains("Rendered.Members")));
+
+        var reviewOnly = sources.stream().filter(row -> row.getDisplayName().contains("table-column links"))
                 .findFirst().orElseThrow();
-        assertEquals("retains source evidence", retained.get("May change"));
-        var applied = sources.stream().filter(card -> "2 · Save project".equals(card.get("Step")))
-                .findFirst().orElseThrow();
-        assertTrue(applied.getDisplayName().startsWith("DeityGroup.members — Rendered infobox row links"));
-        assertEquals("English Wikipedia infobox row Rendered.Members", applied.get("Reads"));
-        assertTrue(applied.get("May change").toString().contains("adds links to already-loaded instances"));
-        assertTrue(applied.get("May change").toString().contains("replaces the list (only Q233458)"));
-        var reviewOnly = sources.stream().filter(card ->
-                domain.build.BuildSources.REVIEW_ONLY.equals(card.get("Step"))).findFirst().orElseThrow();
-        assertTrue(reviewOnly.getDisplayName().contains("table-column links"));
-        assertEquals("proposes changes for review", reviewOnly.get("May change"));
+        assertTrue(reviewOnly.get("Provides").toString().endsWith("(changes need review)"));
+        var reviewMapping = (DynamicViewable) ((List<?>) reviewOnly.get("Mappings")).getFirst();
+        assertEquals("Enrich retains evidence; changes need review", reviewMapping.get("Build"));
+
+        SwingUtilities.invokeAndWait(() -> {
+            var view = assertInstanceOf(GroupView.class, BuildInputsView.grouped(entries));
+            var root = view.getRootGroup();
+            var children = root.getChildren().stream().map(Viewable::getDisplayName).toList();
+            assertTrue(children.containsAll(List.of("Wikipedia", "Wikidata")), children.toString());
+            assertEquals(sources.size(), root.getChild("Wikipedia").getMembers().size());
+            assertTrue(view.selectedGroup() != root, "open on one datasource, not all the contributions");
+        });
+    }
+
+    private static Viewable reference(DynamicViewable card, String field) {
+        var text = assertInstanceOf(LinkedTextSequence.class, card.get(field));
+        var target = text.parts().getFirst().reference();
+        assertNotNull(target, field + " must link to the read-only ObjectView record");
+        return target;
     }
 
     /** #587: the plan lists the saved Build choices by class name, so a skip can be found

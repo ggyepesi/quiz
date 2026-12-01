@@ -195,7 +195,8 @@ class ClassConfigurationTreeTest {
                 assertTrue(aggregateSettings.nodes().stream().noneMatch(node -> "NobelPrize".equals(node.caption())));
 
                 var root = (DefaultMutableTreeNode) projectTree.getModel().getRoot();
-                var personNode = java.util.Collections.list(root.children()).stream()
+                // An imported class sits under Uses → its model, not at the top of the tree.
+                var personNode = java.util.Collections.list(root.depthFirstEnumeration()).stream()
                         .map(DefaultMutableTreeNode.class::cast).filter(node -> node.getUserObject() == person)
                         .findFirst().orElseThrow();
                 var personPath = new TreePath(personNode.getPath());
