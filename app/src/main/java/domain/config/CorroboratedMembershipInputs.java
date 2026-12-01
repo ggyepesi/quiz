@@ -33,6 +33,8 @@ public record CorroboratedMembershipInputs(
             An unresolved link is set aside; a source that wasn't read is not treated as an empty list.
             • Build reuses your saved choice for the same evidence. If the evidence changes, \
             Build evaluates it again and asks if there is still a conflict.
+            • Saved curation takes precedence. An explicitly selected Wikipedia sentence can \
+            supply a group-side list; Build stops if that sentence is missing or changed.
             """;
 
     public static CorroboratedMembershipInputs resolve(GeneratedProjectModel model,
@@ -84,6 +86,7 @@ public record CorroboratedMembershipInputs(
             var key = InfoboxParameters.Key.parse(WikipediaDatasourceProvider.infoboxRowLinks(row));
             if (key != null) reads.add("retained Wikipedia infobox row “" + key.parameter() + "”");
         }
+        reads.add("any Wikipedia membership sentence selected in curation");
         return SourceEffect.of(String.join(" and ", reads), List.of(SourceEffect.Stage.BUILD),
                 SourceEffect.change(SourceEffect.Kind.DECIDE_MEMBERSHIP),
                 SourceEffect.change(SourceEffect.Kind.REVIEW_CONFLICTS));

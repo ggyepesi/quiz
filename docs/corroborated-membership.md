@@ -87,6 +87,13 @@ reported as an unloaded entity; identity and P31 are shown only where already re
 counts only its own blocks' links; its subsections are separate locations.
 `docs/membership-sources.txt` is the checked-in measurement for Egyptian Gods.
 
+On **Wikipedia article structures**, select a sentence whose links all resolve to
+loaded compatible members and use **Use selected sentence as group-side list**. This
+explicitly saves the source selection in curation, not the class or the member list.
+Build and Membership review resolve that same retained sentence and cite its revision.
+An unrelated revision does not invalidate the selection; if the sentence or its links
+change, Build asks the user to select it again rather than clearing the group's members.
+
 **Promotions.** Each is an explicit, verb-labelled command that names its target and is saved
 only by Save model/domain:
 
@@ -144,6 +151,9 @@ See [Datasource evidence types and uses](datasource-evidence-types.md).
   decision, typed member identities, and supporting source links, whether automatic or reviewed.
   An explicit review choice lives in the curation sidecar and is reusable only for the same
   evidence. Remap and serving consume the saved members; neither re-evaluates the evidence.
+- **Saved authoritative field corrections stay authoritative.** Build reports **Kept saved
+  curation** for that group, leaves the underlying list unchanged, and continues with the other
+  groups. The normal load overlay still supplies the curated member values and their provenance.
 - **Persisted review decisions** (#587) make rule 5 repeatable in unattended builds. Build already
   saves rendered-infobox link choices and skips in the curation sidecar. It reuses them only for
   the same owner, field, row and link, with the same row text, linked entries and typed candidates.

@@ -186,8 +186,10 @@ public final class ManualCuration implements CorrectionSource {
             // Build owns these records. An editor that was open during Build must
             // carry them forward, not replace them with its earlier working copy.
             Doc doc = new Doc();
-            doc.infoboxLinkDecisions = readDoc().infoboxLinkDecisions;
-            doc.membershipReviewChoices = readDoc().membershipReviewChoices;
+            Doc saved = readDoc();
+            doc.infoboxLinkDecisions = saved.infoboxLinkDecisions;
+            doc.membershipReviewChoices = saved.membershipReviewChoices;
+            doc.membershipSentenceLists = saved.membershipSentenceLists;
             doc.classDeclarations = classDeclarations;
             for (Correction c : entries) doc.corrections.add(new Entry(c));
             for (FieldDeclaration field : fieldDeclarations) {
@@ -249,6 +251,20 @@ public final class ManualCuration implements CorrectionSource {
             Doc doc = readDoc();
             doc.membershipReviewChoices.removeIf(previous -> previous.site().equals(decision.site()));
             doc.membershipReviewChoices.add(decision);
+            writeDoc(doc);
+            return null;
+        });
+    }
+
+    public List<CorroboratedMembership.WikipediaSentenceList> membershipSentenceLists() throws IOException {
+        return List.copyOf(readDoc().membershipSentenceLists);
+    }
+
+    public void saveMembershipSentenceList(CorroboratedMembership.WikipediaSentenceList sentence) throws IOException {
+        write(() -> {
+            Doc doc = readDoc();
+            doc.membershipSentenceLists.removeIf(previous -> previous.site().equals(sentence.site()));
+            doc.membershipSentenceLists.add(sentence);
             writeDoc(doc);
             return null;
         });
@@ -492,6 +508,8 @@ public final class ManualCuration implements CorrectionSource {
         public List<InfoboxLinkDecision> infoboxLinkDecisions = new ArrayList<>();
         @JsonInclude(JsonInclude.Include.NON_EMPTY)
         public List<CorroboratedMembership.ReviewChoice> membershipReviewChoices = new ArrayList<>();
+        @JsonInclude(JsonInclude.Include.NON_EMPTY)
+        public List<CorroboratedMembership.WikipediaSentenceList> membershipSentenceLists = new ArrayList<>();
     }
 
     static final class Entry {

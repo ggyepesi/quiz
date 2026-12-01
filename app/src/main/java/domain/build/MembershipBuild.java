@@ -5,10 +5,12 @@ import domain.config.GeneratedClassModel;
 import domain.config.GeneratedFieldModel;
 import domain.config.GeneratedProjectModel;
 import domain.curation.ManualCuration;
+import domain.curation.Corrections;
 import domain.datasource.api.SourceEffect;
-import domain.datasource.evidence.ContentDigest;
 import domain.datasource.evidence.InfoboxParameters;
+import domain.datasource.evidence.WikipediaArticle;
 import domain.datasource.wikipedia.WikipediaDatasourceProvider;
+import domain.datasource.wikipedia.WikipediaSentenceLinks;
 import domain.enrichment.WikipediaLinkedReferenceResolver;
 import domain.membership.CorroboratedMembership;
 import domain.membership.CorroboratedMembership.Assessment;
@@ -17,6 +19,7 @@ import domain.membership.CorroboratedMembership.Evidence;
 import domain.membership.CorroboratedMembership.Identity;
 import domain.membership.CorroboratedMembership.Kind;
 import domain.membership.CorroboratedMembership.ReviewChoice;
+import domain.membership.CorroboratedMembership.Rule;
 import domain.membership.CorroboratedMembership.Site;
 import domain.membership.CorroboratedMembership.SetAside;
 import domain.provenance.SourceIdentities;
@@ -46,7 +49,12 @@ public final class MembershipBuild {
     }
 
     public record Inspection(WikidataDynamicObject owner, Assessment assessment, String configuredClass,
-                             Map<Identity, String> memberNames, Map<String, String> sourceNames) {
+                             Map<Identity, String> memberNames, Map<String, String> sourceNames,
+                             WikipediaArticle usedArticle) {
+        public Inspection(WikidataDynamicObject owner, Assessment assessment, String configuredClass,
+                Map<Identity, String> memberNames, Map<String, String> sourceNames) {
+            this(owner, assessment, configuredClass, memberNames, sourceNames, null);
+        }
         public String memberName(Identity member) { return memberNames.getOrDefault(member, "Unnamed member"); }
         public String sourceName(Evidence source) { return sourceNames.getOrDefault(source.key(), "Retained evidence"); }
     }
@@ -88,8 +96,23 @@ public final class MembershipBuild {
     /** A retained-evidence preview; does not acquire data, change instances or save a decision. */
     public static List<Inspection> inspect(GeneratedProjectModel model, List<WikidataDynamicObject> pool,
                                            ManualCuration curation, QueryContext context) throws IOException {
+        return inspect(model, pool, List.of(), curation, context);
+    }
+
+    static List<Inspection> inspect(GeneratedProjectModel model, List<WikidataDynamicObject> pool,
+            List<WikidataDynamicObject> savedOwners, ManualCuration curation, QueryContext context) throws IOException {
         var known = new LinkedHashMap<Site, ReviewChoice>();
         for (var choice : curation.membershipReviewChoices()) known.put(choice.site(), choice);
+        var sentences = new LinkedHashMap<Site, domain.membership.CorroboratedMembership.WikipediaSentenceList>();
+        for (var sentence : curation.membershipSentenceLists()) sentences.put(sentence.site(), sentence);
+        var savedArticles = new LinkedHashMap<Identity, WikipediaArticle>();
+        if (!sentences.isEmpty()) {
+            for (var saved : savedOwners) {
+                if (saved.hasTypeStamp() && !saved.isPart() && saved.wikipediaArticle() != null) {
+                    savedArticles.putIfAbsent(identity(model, saved), saved.wikipediaArticle());
+                }
+            }
+        }
         var owners = pool.stream().filter(value -> !value.isPart() && value.hasTypeStamp()).toList();
         var resolver = new WikipediaLinkedReferenceResolver(owners);
         var byQid = new LinkedHashMap<String, List<WikidataDynamicObject>>();
@@ -116,14 +139,15 @@ public final class MembershipBuild {
                 throw new IOException(configured + ": " + invalid.getMessage(), invalid);
             }
             var memberClass = inputs.memberClass();
+            var curated = Corrections.authoritativeTargets(owners, curation.corrections(), field.name());
             for (var owner : owners) {
                 context.cancellation().throwIfCancelled();
                 if (!FieldSourceTargeting.applies(model, owner, configured.owner(), null)) continue;
-                if (curation.corrections().stream().anyMatch(correction -> correction.authoritative()
-                        && field.name().equals(correction.field()) && owner.getIdentifier().equals(correction.qid())
-                        && (correction.type() == null || owner.directClassNames().contains(correction.type())))) {
-                    throw new IOException(owner.getDisplayName() + "." + field.name()
-                            + " has a saved field correction; review or remove it before using corroborated membership");
+                var site = site(model, owner, field.name());
+                if (curated.contains(owner)) {
+                    result.add(new Inspection(owner, CorroboratedMembership.keptByCuration(site),
+                            configured.owner().className(), names, Map.of()));
+                    continue;
                 }
                 var evidence = new ArrayList<Evidence>();
                 var sourceNames = new LinkedHashMap<String, String>();
@@ -164,36 +188,56 @@ public final class MembershipBuild {
                                 + " was not read; retain it through Generate or Enrich before reviewing membership");
                     }
                     if (row == null) continue;
-                    var rowLinks = WikipediaLinkedReferenceResolver.fragmentLinks(row.links());
-                    var resolution = resolver.resolveRetained(rowLinks,
-                            (link, member) -> member instanceof WikidataDynamicObject target
-                                    && FieldSourceTargeting.applies(model, target, memberClass, null));
-                    if (!resolution.ambiguities().isEmpty()) {
-                        throw new IOException(owner.getDisplayName() + ": ambiguous retained member link in " + key);
-                    }
-                    var setAside = resolution.unresolvedLinks().stream().map(link -> new SetAside(
-                            link.text().isBlank() ? link.targetTitle() : link.text(),
-                            new WikipediaSource(link.targetTitle()).url())).toList();
-                    String url = WikipediaCorrespondence.revisionUrl(box.document());
-                    if (url.isBlank()) url = box.document().url();
-                    var members = resolution.matches().stream().map(match -> identity(model, match.candidate())).toList();
-                    // The retained fragment may be re-materialized with different link offsets.
-                    // Only the displayed text and actual link destinations identify the list.
-                    String content = ContentDigest.sha256(row.text().strip() + "\n"
-                            + rowLinks.stream().map(link -> link.text().strip() + " → "
-                                    + link.targetTitle().replace('_', ' ').strip()).toList()).encoded();
                     String evidenceKey = "Wikipedia row: " + key;
                     sourceNames.put(evidenceKey, CorroboratedMembershipInputs.sourceName(key));
-                    evidence.add(new Evidence(evidenceKey, Kind.GROUP_LIST, origin(box.document().url()),
-                            content, members, url.isBlank() ? List.of() : List.of(url), setAside));
+                    var fragment = new WikipediaSentenceLinks.Sentence(row.text(), row.links());
+                    evidence.add(wikipediaList(model, memberClass, owner, resolver, evidenceKey,
+                            "the “" + key.parameter() + "” infobox row", box.document(), fragment));
                 }
-                var site = new Site(identity(model, owner), field.name());
+                WikipediaArticle usedArticle = null;
+                var selected = sentences.get(site);
+                if (selected != null) {
+                    usedArticle = owner.wikipediaArticle();
+                    if (usedArticle == null && !owner.wikipediaArticleAnswered()) {
+                        usedArticle = savedArticles.get(site.owner());
+                    }
+                    var sentence = usedArticle == null || !selected.documentId().equals(usedArticle.document().documentId())
+                            ? null : WikipediaSentenceLinks.find(usedArticle, selected.contentKey());
+                    if (sentence == null) {
+                        throw new IOException(owner.getDisplayName()
+                                + ": the selected Wikipedia membership sentence is missing or changed. "
+                                + "Inspect retained membership sources and select the sentence again before building.");
+                    }
+                    String evidenceKey = "Wikipedia article sentence";
+                    sourceNames.put(evidenceKey, "Wikipedia — selected membership sentence");
+                    evidence.add(wikipediaList(model, memberClass, owner, resolver, evidenceKey,
+                            "the selected sentence", usedArticle.document(), sentence));
+                }
                 result.add(new Inspection(owner, CorroboratedMembership.assess(site, evidence, known.get(site)),
                         configured.owner().className(),
-                        names, Map.copyOf(sourceNames)));
+                        names, Map.copyOf(sourceNames), usedArticle));
             }
         }
         return List.copyOf(result);
+    }
+
+    private static Evidence wikipediaList(GeneratedProjectModel model, GeneratedClassModel memberClass,
+            WikidataDynamicObject owner, WikipediaLinkedReferenceResolver resolver, String key, String location,
+            domain.datasource.evidence.SourceDocument document, WikipediaSentenceLinks.Sentence fragment) throws IOException {
+        var resolution = resolver.resolveRetained(WikipediaLinkedReferenceResolver.fragmentLinks(fragment.links()),
+                (link, member) -> member instanceof WikidataDynamicObject target
+                        && FieldSourceTargeting.applies(model, target, memberClass, null));
+        if (!resolution.ambiguities().isEmpty()) {
+            throw new IOException(owner.getDisplayName() + ": ambiguous retained member link in " + location);
+        }
+        var setAside = resolution.unresolvedLinks().stream().map(link -> new SetAside(
+                link.text().isBlank() ? link.targetTitle() : link.text(),
+                new WikipediaSource(link.targetTitle()).url())).toList();
+        String url = WikipediaCorrespondence.revisionUrl(document);
+        if (url.isBlank()) url = document.url();
+        var members = resolution.matches().stream().map(match -> identity(model, match.candidate())).toList();
+        return new Evidence(key, Kind.GROUP_LIST, origin(document.url()), fragment.contentKey(),
+                members, url.isBlank() ? List.of() : List.of(url), setAside);
     }
 
     private static String sharedReference(List<WikidataStatementSource> statements, int expected) {
@@ -220,12 +264,17 @@ public final class MembershipBuild {
         return new Identity(type == null ? instance.identityTypeName() : type.declarationId(), instance.getIdentifier());
     }
 
+    public static Site site(GeneratedProjectModel model, Viewable owner, String field) {
+        return new Site(identity(model, owner), field);
+    }
+
     static Result apply(GeneratedProjectModel model, List<WikidataDynamicObject> pool,
+                        List<WikidataDynamicObject> savedOwners,
                         ManualCuration curation, QueryContext context, Consumer<String> log,
                         Consumer<String> written) throws Exception {
         List<Inspection> inspections;
         try {
-            inspections = inspect(model, pool, curation, context);
+            inspections = inspect(model, pool, savedOwners, curation, context);
         } catch (IOException incomplete) {
             return new Result(ProjectBuild.State.INCOMPLETE, incomplete.getMessage());
         }
@@ -233,10 +282,17 @@ public final class MembershipBuild {
         pool.stream().filter(instance -> !instance.isPart() && instance.hasTypeStamp())
                 .forEach(instance -> byId.putIfAbsent(identity(model, instance), instance));
         var applied = new ArrayList<Map.Entry<WikidataDynamicObject, Decision>>();
+        var retained = new java.util.IdentityHashMap<WikidataDynamicObject, WikipediaArticle>();
+        int curated = 0;
         var reviewer = context.optional(Review.class);
         for (var inspection : inspections) {
             var assessment = inspection.assessment();
             String name = inspection.owner().getDisplayName() + "." + assessment.site().field();
+            if (assessment.decision() != null && assessment.decision().rule() == Rule.CURATED) {
+                log.accept(name + ": kept saved curation");
+                curated++;
+                continue;
+            }
             for (var source : assessment.evidence()) {
                 if (!source.setAside().isEmpty()) log.accept(name + " — " + source.key()
                         + ": set aside " + source.setAside().size() + " link(s) without a compatible loaded member: "
@@ -253,6 +309,9 @@ public final class MembershipBuild {
             var decision = assessment.decision();
             log.accept(name + ": " + decision.rule().label() + " (" + decision.members().size() + " members)");
             applied.add(Map.entry(inspection.owner(), decision));
+            if (inspection.usedArticle() != null && inspection.owner().wikipediaArticle() == null) {
+                retained.put(inspection.owner(), inspection.usedArticle());
+            }
         }
         for (var entry : applied) {
             Decision decision = entry.getValue();
@@ -260,7 +319,9 @@ public final class MembershipBuild {
             entry.getKey().put(decision.site().field(), members);
             entry.getKey().membershipDecision(decision.site().field(), decision);
         }
+        retained.forEach((owner, article) -> owner.wikipediaArticleEvidence(article, true));
         WikidataRelationRouteCoverage.settle(applied.stream().map(Map.Entry::getKey).distinct().toList());
-        return new Result(ProjectBuild.State.CURRENT, "Corroborated membership: " + applied.size() + " owner field(s) decided.");
+        return new Result(ProjectBuild.State.CURRENT, "Corroborated membership: " + applied.size()
+                + " owner field(s) decided; " + curated + " kept as saved curation.");
     }
 }

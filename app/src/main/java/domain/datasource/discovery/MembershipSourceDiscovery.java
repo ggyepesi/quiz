@@ -1,6 +1,7 @@
 package domain.datasource.discovery;
 
 import domain.DomainModel;
+import domain.build.MembershipBuild;
 import domain.config.FieldSourceBindings;
 import domain.config.GeneratedProjectModel;
 import domain.config.GroupClassSpec;
@@ -14,6 +15,7 @@ import domain.datasource.wikipedia.WikipediaSentenceLinks;
 import domain.datasource.wikipedia.WikipediaTableRows;
 import domain.enrichment.WikipediaLinkedReferenceResolver;
 import domain.enrichment.WikipediaLinkedReferenceResolver.Resolution;
+import domain.membership.CorroboratedMembership.WikipediaSentenceList;
 import domain.provenance.SourceIdentities;
 import domain.provenance.WikidataRelationRouteMatch;
 import domain.provenance.WikidataSource;
@@ -62,7 +64,8 @@ public final class MembershipSourceDiscovery {
     }
 
     public record Occurrence(Viewable owner, Location kind, String location, String text,
-                             String sourceUrl, Resolution links, Map<String, LinkedEntity> outsidePopulation) {
+                             String sourceUrl, Resolution links, Map<String, LinkedEntity> outsidePopulation,
+                             WikipediaSentenceList sentenceList) {
         public Occurrence { outsidePopulation = Map.copyOf(outsidePopulation); }
     }
 
@@ -152,7 +155,7 @@ public final class MembershipSourceDiscovery {
                 .filter(statement -> "P31".equals(statement.property()) && wikidata.WikidataIds.isQid(statement.object()))
                 .collect(Collectors.groupingBy(WikidataStatementSource::subject,
                         Collectors.mapping(WikidataStatementSource::object, Collectors.toSet())));
-        var reader = new EvidenceReader(domain, scope.memberClass(), links, knownTypes);
+        var reader = new EvidenceReader(domain, model, scope, links, knownTypes);
         for (Viewable value : domain.instancesOf(scope.ownerClass())) {
             if (Thread.currentThread().isInterrupted()) throw new java.util.concurrent.CancellationException();
             var owner = value instanceof WikidataDynamicObject dynamic ? dynamic : null;
@@ -231,12 +234,18 @@ public final class MembershipSourceDiscovery {
         return retained ? Retention.RETAINED : answered ? Retention.EMPTY : Retention.UNREAD;
     }
 
-    private record EvidenceReader(DomainModel domain, String memberClass, WikipediaLinkedReferenceResolver resolver,
+    private record EvidenceReader(DomainModel domain, GeneratedProjectModel model, Scope scope,
+                                  WikipediaLinkedReferenceResolver resolver,
                                   Map<String, Set<String>> instanceOf) {
         void add(List<Occurrence> into, Viewable owner, Location kind, String location, String text,
                 SourceDocument document, List<WikipediaArticle.ArticleLink> links) {
+            add(into, owner, kind, location, text, document, links, null);
+        }
+
+        void add(List<Occurrence> into, Viewable owner, Location kind, String location, String text,
+                SourceDocument document, List<WikipediaArticle.ArticleLink> links, WikipediaSentenceList sentenceList) {
             var result = resolver.resolveRetained(WikipediaLinkedReferenceResolver.fragmentLinks(links),
-                    (link, candidate) -> domain.isInstanceOf(candidate, memberClass));
+                    (link, candidate) -> domain.isInstanceOf(candidate, scope.memberClass()));
             var outside = new LinkedHashMap<String, LinkedEntity>();
             for (var link : result.unresolvedLinks()) {
                 String qid = resolver.retainedQid(link);
@@ -246,7 +255,7 @@ public final class MembershipSourceDiscovery {
                     && result.ambiguities().isEmpty() && outside.isEmpty()) return;
             String url = WikipediaCorrespondence.revisionUrl(document);
             into.add(new Occurrence(owner, kind, location, text,
-                    url.isEmpty() ? document.url() : url, result, outside));
+                    url.isEmpty() ? document.url() : url, result, outside, sentenceList));
         }
 
         void section(List<Occurrence> into, Viewable owner, SourceDocument document,
@@ -269,7 +278,9 @@ public final class MembershipSourceDiscovery {
                 int number = 0;
                 for (var sentence : WikipediaSentenceLinks.sentences(block)) {
                     add(into, owner, Location.SENTENCE, path + " > " + block.getDisplayName() + " > Sentence " + ++number,
-                            sentence.text(), document, sentence.links());
+                            sentence.text(), document, sentence.links(),
+                            new WikipediaSentenceList(MembershipBuild.site(model, owner, scope.field()),
+                                    document.documentId(), sentence.contentKey()));
                 }
             }
             section.sections().forEach(child -> section(into, owner, document, child, path));

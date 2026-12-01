@@ -1,6 +1,7 @@
 package domain.datasource.wikipedia;
 
 import domain.datasource.evidence.WikipediaArticle;
+import domain.datasource.evidence.ContentDigest;
 
 import java.text.BreakIterator;
 import java.util.ArrayList;
@@ -11,7 +12,35 @@ import java.util.Locale;
 public final class WikipediaSentenceLinks {
     private WikipediaSentenceLinks() { }
 
-    public record Sentence(String text, List<WikipediaArticle.ArticleLink> links) { }
+    public record Sentence(String text, List<WikipediaArticle.ArticleLink> links) {
+        /** The selected sentence survives unrelated revision edits, not changes to this text or its links. */
+        public String contentKey() {
+            return ContentDigest.sha256(text.strip() + "\n" + links.stream()
+                    .map(link -> link.text().strip() + " → " + link.targetTitle().replace('_', ' ').strip())
+                    .toList()).encoded();
+        }
+    }
+
+    public static Sentence find(WikipediaArticle article, String contentKey) {
+        for (var section : article.sections()) {
+            var sentence = find(section, contentKey);
+            if (sentence != null) return sentence;
+        }
+        return null;
+    }
+
+    private static Sentence find(WikipediaArticle.Section section, String contentKey) {
+        for (var block : section.blocks()) {
+            for (var sentence : sentences(block)) {
+                if (sentence.contentKey().equals(contentKey)) return sentence;
+            }
+        }
+        for (var child : section.sections()) {
+            var sentence = find(child, contentKey);
+            if (sentence != null) return sentence;
+        }
+        return null;
+    }
 
     public static List<Sentence> select(WikipediaArticle article,
             WikipediaDatasourceProvider.ArticleSentenceLinkSpec spec) {

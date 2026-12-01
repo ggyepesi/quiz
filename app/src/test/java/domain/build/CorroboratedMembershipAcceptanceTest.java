@@ -10,6 +10,8 @@ import domain.config.FieldSourceBindings;
 import domain.config.GeneratedProjectModel;
 import domain.config.GeneratedProjectModelStore;
 import domain.config.GroupClassSpec;
+import domain.curation.Correction;
+import domain.curation.CorrectionPolicy;
 import domain.curation.ManualCuration;
 import domain.datasource.api.SourceBinding;
 import domain.datasource.api.SourceBindingSlot;
@@ -26,6 +28,7 @@ import domain.datasource.wikidata.WikidataDatasourceProvider;
 import domain.datasource.wikidata.WikidataRelationRouteSpec;
 import domain.datasource.wikidata.WikidataRouteRelation;
 import domain.datasource.wikipedia.WikipediaDatasourceProvider;
+import domain.datasource.wikipedia.WikipediaSentenceLinks;
 import domain.membership.CorroboratedMembership;
 import domain.provenance.WikidataRelationRouteMatch;
 import domain.provenance.WikidataSource;
@@ -174,6 +177,95 @@ class CorroboratedMembershipAcceptanceTest {
         assertEquals(ProjectBuild.State.AWAITING_DECISION, fixture.build().outcome());
         assertArrayEquals(published, Files.readAllBytes(fixture.snapshot().toPath()));
         assertEquals(FOUR, members(fixture.savedOwner()));
+    }
+
+    @Test void authoritativeCuratedMembershipSurvivesBuildWithoutBlockingOtherGroups() throws Exception {
+        var fixture = fixture(false, FOUR);
+        var curated = fixture.pool().getFirst();
+        var second = entity("Q2", "Second group", "DeityGroup");
+        second.infoboxEvidence(curated.infoboxParameters(), true, true);
+        fixture.pool().add(second);
+        var curation = ManualCuration.forSnapshot(fixture.snapshot());
+        curation.restore(new Correction("DeityGroup", OWNER, "members", FOUR.get(2),
+                "Reviewed article", Correction.REFERENCE, CorrectionPolicy.ADD_TO_COLLECTION,
+                null, "EgyptianDeity"));
+        curation.save();
+        fixture.checkpoint();
+
+        assertEquals(CorroboratedMembership.Rule.CURATED, fixture.preview().decision().rule());
+        byte[] before = Files.readAllBytes(curation.file().toPath());
+        assertEquals(ProjectBuild.State.CURRENT, fixture.build().outcome());
+        assertArrayEquals(before, Files.readAllBytes(curation.file().toPath()));
+        assertEquals(List.of(FOUR.getFirst()), members(fixture.savedOwner()),
+                "the policy did not replace the authored group's underlying field");
+        var opened = domain.transform.app.DomainCatalog.openProject(fixture.snapshot(), fixture.modelFile(), fixture.storage());
+        assertEquals(List.of(FOUR.getFirst(), FOUR.get(2)), members(opened.instancesOf("DeityGroup").stream()
+                .filter(value -> OWNER.equals(value.getIdentifier())).findFirst().orElseThrow()));
+        assertEquals(FOUR, members(opened.instancesOf("DeityGroup").stream()
+                .filter(value -> "Q2".equals(value.getIdentifier())).findFirst().orElseThrow()));
+    }
+
+    @Test void anExplicitRetainedSentenceSuppliesAGroupListAndChangingItLeavesTheSavedOutputAlone() throws Exception {
+        var fixture = fixture(false, FOUR);
+        var owner = entity(OWNER, "Four sons of Horus", "DeityGroup");
+        owner.infoboxEvidence(null, true, true);
+        fixture.pool().set(0, owner);
+        var article = sentenceArticle(3, "1387857680");
+        owner.wikipediaArticleEvidence(article, true);
+        fixture.checkpoint();
+        assertEquals(CorroboratedMembership.Rule.NO_CLAIMS, fixture.preview().decision().rule(),
+                "an unselected sentence is never treated as membership");
+
+        var curation = ManualCuration.forSnapshot(fixture.snapshot());
+        var sentence = WikipediaSentenceLinks.sentences(article.sections().getFirst().blocks().getFirst()).getFirst();
+        var choice = new CorroboratedMembership.WikipediaSentenceList(
+                MembershipBuild.site(fixture.reload(), owner, "members"),
+                article.document().documentId(), sentence.contentKey());
+        curation.saveMembershipSentenceList(choice);
+        curation.save();
+        assertEquals(List.of(choice), ManualCuration.forSnapshot(fixture.snapshot()).membershipSentenceLists());
+
+        var reviewed = fixture.preview().decision();
+        assertEquals(CorroboratedMembership.Rule.SINGLE_LIST, reviewed.rule());
+        assertEquals(FOUR.subList(0, 3), ids(reviewed));
+        assertEquals(List.of("https://en.wikipedia.org/wiki/Special:PermanentLink/1387857680"),
+                reviewed.evidence().getFirst().sources());
+        assertEquals(ProjectBuild.State.CURRENT, fixture.build().outcome());
+        assertEquals(reviewed, fixture.savedOwner().membershipDecisions().get("members"));
+
+        var next = entity(OWNER, "Four sons of Horus", "DeityGroup");
+        next.infoboxEvidence(null, true, true);
+        fixture.pool().set(0, next);
+        fixture.checkpoint();
+        assertEquals(ids(reviewed), ids(fixture.preview().decision()), "an unread checkpoint reuses the saved article");
+        assertEquals(ProjectBuild.State.CURRENT, fixture.build().outcome());
+        assertNotNull(fixture.savedOwner().wikipediaArticle());
+
+        next.wikipediaArticleEvidence(sentenceArticle(2, "1387857681"), true);
+        fixture.checkpoint();
+        byte[] before = Files.readAllBytes(fixture.snapshot().toPath());
+        var stopped = fixture.build();
+        assertEquals(ProjectBuild.State.INCOMPLETE, stopped.outcome());
+        assertTrue(stopped.steps().stream().anyMatch(step -> step.detail().contains("sentence is missing or changed")));
+        assertArrayEquals(before, Files.readAllBytes(fixture.snapshot().toPath()));
+    }
+
+    private static WikipediaArticle sentenceArticle(int memberCount, String revision) {
+        var text = new StringBuilder("The group consisted of ");
+        var links = new ArrayList<WikipediaArticle.ArticleLink>();
+        for (String name : NAMES.subList(0, memberCount)) {
+            if (!links.isEmpty()) text.append(", ");
+            int start = text.length();
+            text.append(name);
+            links.add(new WikipediaArticle.ArticleLink(name, name, start, text.length()));
+        }
+        text.append('.');
+        var block = new WikipediaArticle.Block("Paragraph", WikipediaArticle.Block.Kind.PARAGRAPH,
+                text.toString(), links, 0, text.length());
+        var document = new domain.datasource.evidence.SourceDocument("Wikipedia (English)", "Four_sons_of_Horus",
+                "Four sons of Horus", ARTICLE, revision, null, "2026-11-29T00:00:00Z");
+        return new WikipediaArticle(document, text.toString(), List.of(),
+                List.of(new WikipediaArticle.Section("Members", 2, List.of(block), List.of(), 0, text.length())));
     }
 
     private Fixture fixture(boolean sharedOrigin, List<String> wiki) throws Exception {

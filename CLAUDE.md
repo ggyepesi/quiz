@@ -221,13 +221,17 @@ construct per thing produced:
    Its routes and evidence recipes then declare whether they state a group-side list or make a
    member-side claim. The policy may keep or add an already-loaded compatible member without a
    review card only when agreeing group-side lists, a single group-side list, or a group-side
-   list corroborating a member-side claim supports it, and records each outcome as a curation
-   decision with its sources and rule. Disagreeing group-side lists and uncorroborated
-   member-side claims go to review, whose decisions are persisted. The policy never admits an
-   entity. Discovery measures where member lists live from retained evidence and changes
-   nothing; only its explicit promotions change configuration or populations. Until the policy
-   exists, the per-group Build recipes (rendered infobox links and one configured sentence) are
-   the only exceptions, and no new one is added (#592).
+   list corroborating a member-side claim supports it, and records each automatic outcome with
+   the saved snapshot, with its sources and rule; explicit review and source choices are
+   curation. Disagreeing group-side lists and uncorroborated
+   member-side claims go to review, whose decisions are persisted. An authoritative field
+   correction keeps that field under curation rather than blocking Build or being overwritten.
+   An explicitly selected retained sentence is instance evidence in curation, not an
+   owner-specific Build recipe. The policy never admits an entity. Discovery measures where
+   member lists live from retained evidence and changes nothing; only explicit promotions
+   change curation, configuration or populations. The per-group Build recipes (rendered infobox
+   links and one configured sentence, #592) remain only until each group is moved to the policy;
+   no new one is added.
 10. **Inspection is not an action.** Selecting, highlighting, hovering or navigating may change
    inspection state only; it must not silently configure another tool, mutate the model, or
    start expensive work. A mutation is an explicit, verb-labelled command that names its target

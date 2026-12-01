@@ -486,6 +486,8 @@ public final class BuildProjectWorkflow {
                                 ? "Awaiting decision" : assessment.decision().rule().label());
                         if (assessment.awaitingDecision()) {
                             card.put("Question", MembershipReviewPresentation.prompt(row).question());
+                        } else if (assessment.decision().rule() == domain.membership.CorroboratedMembership.Rule.CURATED) {
+                            card.put("Members", "Kept as set in saved curation.");
                         } else {
                             card.put("Members", MembershipReviewPresentation.names(row, assessment.decision().members()));
                         }

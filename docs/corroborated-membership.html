@@ -142,6 +142,12 @@ of known links. Overlap does not treat either source as authoritative. An unknow
 reported as an unloaded entity; identity and P31 are shown only where already retained. A section
 counts only its own blocks' links; its subsections are separate locations.
 <code>docs/membership-sources.txt</code> is the checked-in measurement for Egyptian Gods.</p>
+<p>On <strong>Wikipedia article structures</strong>, select a sentence whose links all resolve to
+loaded compatible members and use <strong>Use selected sentence as group-side list</strong>. This
+explicitly saves the source selection in curation, not the class or the member list.
+Build and Membership review resolve that same retained sentence and cite its revision.
+An unrelated revision does not invalidate the selection; if the sentence or its links
+change, Build asks the user to select it again rather than clearing the group's members.</p>
 <p><strong>Promotions.</strong> Each is an explicit, verb-labelled command that names its target and is saved
 only by Save model/domain:</p>
 <ul>
@@ -195,6 +201,9 @@ generalises their conflict step rather than adding a second one.</li>
 decision, typed member identities, and supporting source links, whether automatic or reviewed.
 An explicit review choice lives in the curation sidecar and is reusable only for the same
 evidence. Remap and serving consume the saved members; neither re-evaluates the evidence.</li>
+<li><strong>Saved authoritative field corrections stay authoritative.</strong> Build reports <strong>Kept saved
+curation</strong> for that group, leaves the underlying list unchanged, and continues with the other
+groups. The normal load overlay still supplies the curated member values and their provenance.</li>
 <li><strong>Persisted review decisions</strong> (#587) make rule 5 repeatable in unattended builds. Build already
 saves rendered-infobox link choices and skips in the curation sidecar. It reuses them only for
 the same owner, field, row and link, with the same row text, linked entries and typed candidates.

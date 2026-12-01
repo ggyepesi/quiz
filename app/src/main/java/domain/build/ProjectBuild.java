@@ -139,7 +139,7 @@ public final class ProjectBuild {
             }
         }
         curation.projectClasses(domain.config.ConstructInventory.of(model), storage.savedInventory(model.name()));
-        return MembershipBuild.inspect(model, objects, curation, context);
+        return MembershipBuild.inspect(model, objects, saved.objects(), curation, context);
     }
 
     /** The saved state a build starts from: the snapshot read onto the current model, and
@@ -765,7 +765,7 @@ public final class ProjectBuild {
                     }
                 }
                 if (membership) {
-                    var decided = MembershipBuild.apply(model, run.dynamicObjects(), curation, context, say,
+                    var decided = MembershipBuild.apply(model, run.dynamicObjects(), saved.objects(), curation, context, say,
                             file -> { if (!files.contains(file)) files.add(file); });
                     say.accept(decided.message());
                     if (decided.state() != State.CURRENT) {

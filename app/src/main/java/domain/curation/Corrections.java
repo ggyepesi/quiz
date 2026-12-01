@@ -51,6 +51,19 @@ public final class Corrections {
         return corrections;
     }
 
+    /** The instances an authoritative correction reaches, under the same typed lookup as replay. */
+    public static Set<Viewable> authoritativeTargets(Collection<? extends Viewable> pool,
+            List<Correction> corrections, String field) {
+        var index = TypedInstanceIndex.<Viewable>of(pool);
+        Set<Viewable> result = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        for (var correction : corrections) {
+            if (correction.authoritative() && field.equals(correction.field())) {
+                result.addAll(targets(correction, index));
+            }
+        }
+        return result;
+    }
+
     /** Overlay {@code sources} onto {@code pool}; returns how many values actually changed. */
     public static int apply(Collection<? extends Viewable> pool, List<CorrectionSource> sources) {
         if (pool == null || sources == null) {

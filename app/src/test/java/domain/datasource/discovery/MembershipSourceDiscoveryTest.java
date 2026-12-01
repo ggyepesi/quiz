@@ -123,6 +123,14 @@ class MembershipSourceDiscoveryTest {
                         MembershipSourceDiscovery.Location.LIST, MembershipSourceDiscovery.Location.TABLE_COLUMN),
                 report.structures().stream().map(MembershipSourceDiscovery.Occurrence::kind)
                         .collect(java.util.stream.Collectors.toSet()));
+        var sentence = report.structures().stream().filter(value -> value.sentenceList() != null)
+                .findFirst().orElseThrow();
+        assertEquals(MembershipSourceDiscovery.Location.SENTENCE, sentence.kind());
+        assertEquals(group.declarationId(), sentence.sentenceList().site().owner().declaration());
+        assertEquals(ennead.getIdentifier(), sentence.sentenceList().site().owner().id());
+        assertEquals("members", sentence.sentenceList().site().field());
+        assertEquals(article.document().documentId(), sentence.sentenceList().documentId());
+        assertEquals(1, report.structures().stream().filter(value -> value.sentenceList() != null).count());
         var overlap = report.comparisons().getFirst();
         assertEquals(List.of(nepth), overlap.inBoth());
         assertEquals(List.of("Q29409"), overlap.routeOnly().stream().map(WikidataSource::qid).toList());

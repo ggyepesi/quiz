@@ -18,7 +18,8 @@ public final class CorroboratedMembership {
         CORROBORATED("Group-side list corroborates member claims"),
         MEMBER_CLAIMS("Member-side claims without a group-side list"),
         NO_CLAIMS("No retained membership claims"),
-        REVIEWED("Reviewed membership");
+        REVIEWED("Reviewed membership"),
+        CURATED("Kept saved curation");
         private final String label;
         Rule(String label) { this.label = label; }
         public String label() { return label; }
@@ -60,6 +61,9 @@ public final class CorroboratedMembership {
     public record ReviewChoice(Site site, String evidenceKey, List<Identity> members) {
         public ReviewChoice { members = ordered(members); }
     }
+
+    /** An explicit source selection, not a member list or a class-wide acquisition rule. */
+    public record WikipediaSentenceList(Site site, String documentId, String contentKey) { }
 
     public enum Conflict {
         LISTS_DISAGREE("Group-side lists disagree."),
@@ -108,6 +112,11 @@ public final class CorroboratedMembership {
                 && lists.stream().anyMatch(list -> claim.origin().isBlank() || !claim.origin().equals(list.origin())));
         Rule rule = origins > 1 ? Rule.AGREED_LISTS : corroborated ? Rule.CORROBORATED : Rule.SINGLE_LIST;
         return decide(site, key, evidence, rule, members);
+    }
+
+    /** Report that the field is owned by curation; the generated list must not be changed. */
+    public static Assessment keptByCuration(Site site) {
+        return decide(site, "", List.of(), Rule.CURATED, List.of());
     }
 
     private static Assessment ask(Site site, String key, List<Evidence> evidence, ReviewChoice saved,
