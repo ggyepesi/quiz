@@ -3,6 +3,7 @@ package domain.workbench.execution.ui;
 import dataset.DomainStorage;
 import domain.build.BuildProcess;
 import domain.build.BuildSources;
+import domain.build.ConfigurationPaths;
 import domain.build.ProjectBuild;
 import domain.build.WikipediaBuildLinks;
 import domain.build.MembershipBuild;
@@ -185,24 +186,27 @@ public final class BuildProjectWorkflow {
         panel.add(Dialogs.wrapped("Reading the saved datasource configuration and checking the Build plan. "
                 + "No datasources are being fetched."),
                 BorderLayout.NORTH);
-        record Inputs(List<BuildSources.Source> sources, java.util.Map<String, String> labels) { }
+        record Inputs(ConfigurationPaths paths, java.util.Map<String, String> labels,
+                      java.util.Map<String, String> propertyNames, boolean scheduled) { }
         new SwingWorker<Inputs, Void>() {
             @Override protected Inputs doInBackground() throws Exception {
-                return new Inputs(BuildSources.saved(saved, storage), BuildSources.savedLabels(saved, storage));
+                var sources = BuildSources.saved(saved, storage);
+                boolean scheduled = sources.stream().filter(source -> source.provider() != null)
+                        .anyMatch(BuildSources.Source::scheduled);
+                return new Inputs(ConfigurationPaths.of(saved, sources), BuildSources.savedLabels(saved, storage),
+                        ConfigurationPaths.propertyNames(new wikidata.explore.WikidataPropertyStore().file()), scheduled);
             }
 
             @Override protected void done() {
                 panel.removeAll();
                 try {
                     var inputs = get();
-                    var cards = inputs.sources();
-                    if (cards.stream().filter(source -> source.provider() != null)
-                            .noneMatch(BuildSources.Source::scheduled)) {
+                    if (!inputs.scheduled()) {
                         panel.add(Dialogs.wrapped("No datasource inputs are scheduled for this Build. The saved configuration is shown below."),
                                 BorderLayout.NORTH);
                     }
-                    if (!cards.isEmpty()) {
-                        panel.add(BuildInputsView.grouped(cards, inputs.labels()), BorderLayout.CENTER);
+                    if (!inputs.paths().paths().isEmpty()) {
+                        panel.add(new BuildInputsView(inputs.paths(), inputs.labels(), inputs.propertyNames()), BorderLayout.CENTER);
                     }
                 } catch (InterruptedException interrupted) {
                     Thread.currentThread().interrupt();

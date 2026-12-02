@@ -1,168 +1,112 @@
 package domain.workbench.execution.ui;
 
-import domain.build.BuildSources;
-import domain.datasource.api.ConfigurationElement;
-import domain.transform.DynamicViewable;
-import objectview.Viewable;
-import objectview.field.LinkedTextSequence;
-import objectview.field.RecordTypes;
-import objectview.group.DefaultViewableGroup;
-import objectview.render.GroupView;
-import objectview.render.RenderContext;
+import domain.build.ConfigurationPaths;
 
-import javax.swing.ButtonGroup;
-import javax.swing.JComponent;
+import javax.swing.AbstractAction;
+import javax.swing.JButton;
 import javax.swing.JPanel;
-import javax.swing.JToggleButton;
+import javax.swing.JScrollPane;
+import javax.swing.JTree;
+import javax.swing.KeyStroke;
+import javax.swing.tree.DefaultMutableTreeNode;
+import javax.swing.tree.DefaultTreeModel;
+import javax.swing.tree.TreeSelectionModel;
 import java.awt.BorderLayout;
+import java.awt.CardLayout;
 import java.awt.FlowLayout;
-import java.util.ArrayList;
-import java.util.List;
+import java.awt.event.ActionEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.function.Function;
-import java.util.stream.IntStream;
 
 /**
- * The Build inputs as compact rows through ordinary ObjectView groups and cards: what one
- * datasource does for one class, in one role. The same rows can be grouped by class.
+ * An index of datasource inputs: datasource, class, the destination it supplies, then one link per
+ * configured contribution. Activating a link opens the corresponding configuration rule.
  */
-final class BuildInputsView {
-    static final String INPUT = "Build input";
-    private static final String MAPPING = "Datasource mapping";
-    private static final String CONFIGURATION = "Saved Build configuration";
-    private static final String SETTING = "Build input detail";
-    private static final int SHOWN_ITEMS = 6;
+final class BuildInputsView extends JPanel {
+    private static final String INDEX = "index";
+    private static final String GRAPH = "graph";
 
-    static {
-        RecordTypes.declare(INPUT, RecordTypes.text("Class"), RecordTypes.text("Datasource"),
-                RecordTypes.text("How"), RecordTypes.text("When"), RecordTypes.text("All items"),
-                RecordTypes.records("Settings", MAPPING));
-        RecordTypes.declare(MAPPING, RecordTypes.text("How"), RecordTypes.text("When"),
-                RecordTypes.text("Build"), RecordTypes.value("Configured at"));
-        RecordTypes.declare(CONFIGURATION, RecordTypes.records("Settings", SETTING),
-                RecordTypes.records("Referenced inputs", SETTING), RecordTypes.value("Source citation"));
-        RecordTypes.declare(SETTING, RecordTypes.records("Details", SETTING));
+    BuildInputsView(ConfigurationPaths paths, Map<String, String> labels, Map<String, String> propertyNames) {
+        var layout = new CardLayout();
+        setLayout(layout);
+        Function<String, String> names = id -> labels.getOrDefault(id, id);
+        var graph = new ConfigurationPathsView(paths, names, pid -> propertyNames.getOrDefault(pid, ""),
+                () -> layout.show(this, INDEX));
+        var index = new JPanel(new BorderLayout());
+        var tree = new JTree(new DefaultTreeModel(indexNodes(paths, names)));
+        tree.setName("build.inputs.links");
+        tree.setRootVisible(false);
+        tree.setShowsRootHandles(true);
+        tree.getSelectionModel().setSelectionMode(TreeSelectionModel.SINGLE_TREE_SELECTION);
+        // Open on the datasources' classes; their destinations and links stay folded.
+        for (int row = tree.getRowCount() - 1; row >= 0; row--) tree.expandRow(row);
+        index.add(new JScrollPane(tree), BorderLayout.CENTER);
+
+        var open = new JButton("Open configuration path");
+        open.setName("build.inputs.open-path");
+        open.setEnabled(false);
+        tree.addTreeSelectionListener(event -> open.setEnabled(selectedRule(tree) != null));
+        open.addActionListener(event -> {
+            var rule = selectedRule(tree);
+            if (rule == null) return;
+            layout.show(this, GRAPH);
+            graph.select(rule);
+        });
+        tree.getInputMap().put(KeyStroke.getKeyStroke("ENTER"), "openConfigurationPath");
+        tree.getActionMap().put("openConfigurationPath", new AbstractAction() {
+            @Override public void actionPerformed(ActionEvent event) { open.doClick(); }
+        });
+        tree.addMouseListener(new MouseAdapter() {
+            @Override public void mouseClicked(MouseEvent event) {
+                if (event.getClickCount() == 2 && tree.getPathForLocation(event.getX(), event.getY()) != null) {
+                    open.doClick();
+                }
+            }
+        });
+        var browse = new JButton("Browse configuration graph");
+        browse.addActionListener(event -> layout.show(this, GRAPH));
+        var controls = new JPanel(new FlowLayout(FlowLayout.LEADING));
+        controls.add(open);
+        controls.add(browse);
+        index.add(controls, BorderLayout.SOUTH);
+        add(index, INDEX);
+        add(graph, GRAPH);
     }
 
-    private BuildInputsView() { }
-
-    /** Grouped by datasource, with a switch to the same rows grouped by class. Switching only regroups. */
-    static JComponent grouped(List<BuildSources.Source> sources, Map<String, String> labels) {
-        Function<String, String> names = qid -> labels.getOrDefault(qid, qid);
-        var rows = BuildSources.rows(sources);
-        var bySource = bySource(rows, names);
-        var byClass = byClass(rows, names);
-        var panel = new JPanel(new BorderLayout());
-        var switcher = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 2));
-        var sourceButton = new JToggleButton("By datasource", true);
-        var classButton = new JToggleButton("By class");
-        sourceButton.setName("build.inputs.by-datasource");
-        classButton.setName("build.inputs.by-class");
-        var buttons = new ButtonGroup();
-        buttons.add(sourceButton);
-        buttons.add(classButton);
-        switcher.add(sourceButton);
-        switcher.add(classButton);
-        panel.add(switcher, BorderLayout.NORTH);
-        panel.add(bySource, BorderLayout.CENTER);
-        sourceButton.addActionListener(event -> show(panel, bySource, byClass));
-        classButton.addActionListener(event -> show(panel, byClass, bySource));
-        return panel;
+    private record Link(String caption, ConfigurationPaths.Rule rule) {
+        @Override public String toString() { return caption; }
     }
 
-    private static void show(JPanel panel, JComponent shown, JComponent hidden) {
-        panel.remove(hidden);
-        panel.add(shown, BorderLayout.CENTER);
-        panel.revalidate();
-        panel.repaint();
-    }
-
-    static GroupView bySource(List<BuildSources.Row> rows, Function<String, String> names) {
-        var root = new InputGroup("All Build inputs");
-        for (var row : rows) {
-            root.getOrCreateChild(row.source()).getOrCreateChild(row.className())
-                    .addMember(card(row, names, false), true);
+    private static ConfigurationPaths.Rule selectedRule(JTree tree) {
+        if (tree.getLastSelectedPathComponent() instanceof DefaultMutableTreeNode node
+                && node.getUserObject() instanceof Link link) {
+            return link.rule();
         }
-        return view(root);
+        return null;
     }
 
-    static GroupView byClass(List<BuildSources.Row> rows, Function<String, String> names) {
-        var root = new InputGroup("All Build inputs");
-        for (var row : rows) {
-            root.getOrCreateChild(row.className())
-                    .addMember(card(row, names, true), true);
+    private static DefaultMutableTreeNode indexNodes(ConfigurationPaths paths, Function<String, String> labels) {
+        var root = new DefaultMutableTreeNode();
+        var datasources = new LinkedHashMap<String, DefaultMutableTreeNode>();
+        var classes = new LinkedHashMap<DefaultMutableTreeNode, Map<String, DefaultMutableTreeNode>>();
+        var destinations = new LinkedHashMap<DefaultMutableTreeNode, Map<String, DefaultMutableTreeNode>>();
+        for (var rule : paths.rules()) {
+            var datasource = datasources.computeIfAbsent(rule.datasource(), name -> add(root, name));
+            var byClass = classes.computeIfAbsent(datasource, ignored -> new LinkedHashMap<>());
+            var owner = byClass.computeIfAbsent(rule.destination().className(), name -> add(datasource, name));
+            var destination = destinations.computeIfAbsent(owner, ignored -> new LinkedHashMap<>())
+                    .computeIfAbsent(rule.destination().section(), section -> add(owner, section));
+            add(destination, new Link(rule.caption(labels), rule));
         }
-        return view(root);
+        return root;
     }
 
-    private static GroupView view(InputGroup root) {
-        var context = new RenderContext();
-        context.showEmptyFields(false);
-        var grouped = new GroupView(root, context, INPUT);
-        if (grouped.getTree().getRowCount() > 1) grouped.getTree().setSelectionRow(1);
-        return grouped;
-    }
-
-    private static final class InputGroup extends DefaultViewableGroup<Viewable, InputGroup> {
-        InputGroup(String label) { super(label); }
-        @Override protected InputGroup newChild(String name) { return new InputGroup(name); }
-    }
-
-    /** One compact row, with the exact effects and placements on its individual mappings. */
-    static DynamicViewable card(BuildSources.Row row, Function<String, String> names, boolean showSource) {
-        var entries = row.items();
-        var items = entries.stream().map(item -> item.caption(names)).distinct().toList();
-        String shown = String.join(" · ", items.subList(0, Math.min(SHOWN_ITEMS, items.size())))
-                + (items.size() > SHOWN_ITEMS ? " · +" + (items.size() - SHOWN_ITEMS) + " more" : "");
-        String id = row.source() + "/" + row.className() + "/" + row.role();
-        var card = new DynamicViewable(id, row.label() + " — " + shown);
-        card.type(INPUT);
-        card.put("Class", row.className());
-        if (showSource) card.put("Datasource", row.source());
-        card.put("How", row.how());
-        card.put("When", BuildSources.readable(row.when(), names));
-        if (items.size() > SHOWN_ITEMS) card.put("All items", String.join(" · ", items));
-        card.put("Settings", IntStream.range(0, entries.size()).mapToObj(index ->
-                mapping(id + "/" + index, entries.get(index), names)).toList());
-        return card;
-    }
-
-    private static DynamicViewable mapping(String id, BuildSources.Item item, Function<String, String> names) {
-        var mapping = item.mapping();
-        var row = plain(id, item.caption(names), MAPPING);
-        row.put("How", item.how());
-        row.put("When", BuildSources.readable(item.when(), names));
-        row.put("Build", mapping.buildPlacement());
-        var configuration = plain(id + ":configuration", BuildSources.readable(mapping.configuredAt(), names), CONFIGURATION);
-        var details = new ArrayList<>(mapping.effect().descriptionElements());
-        details.addAll(mapping.settings());
-        configuration.put("Settings", settings(id, details, names));
-        if (mapping.reviewed() != null) {
-            configuration.put("Source citation", mapping.reviewed().admission().source().recordLink());
-        }
-        var references = mapping.referencedInputs();
-        if (!references.isEmpty()) {
-            configuration.put("Referenced inputs", IntStream.range(0, references.size())
-                    .mapToObj(index -> plain(id + ":input:" + index,
-                            BuildSources.readable(references.get(index), names), SETTING)).toList());
-        }
-        row.put("Configured at", LinkedTextSequence.of(LinkedTextSequence.reference(
-                configuration.getDisplayName(), configuration)));
-        return row;
-    }
-
-    private static List<DynamicViewable> settings(String id, List<ConfigurationElement> elements,
-                                                  Function<String, String> names) {
-        return elements.stream().map(element -> {
-            var row = plain(id + "/" + element.key(), BuildSources.readable(element.caption(), names), SETTING);
-            if (!element.children().isEmpty()) row.put("Details", settings(row.getIdentifier(), element.children(), names));
-            return row;
-        }).toList();
-    }
-
-    private static DynamicViewable plain(String id, String label, String type) {
-        var row = new DynamicViewable(id, label);
-        row.type(type);
-        return row;
+    private static DefaultMutableTreeNode add(DefaultMutableTreeNode parent, Object value) {
+        var child = new DefaultMutableTreeNode(value);
+        parent.add(child);
+        return child;
     }
 }

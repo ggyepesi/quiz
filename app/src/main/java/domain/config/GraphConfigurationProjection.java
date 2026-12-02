@@ -237,6 +237,11 @@ public final class GraphConfigurationProjection {
                 EVIDENCE, children);
     }
 
+    /** One labelling for a Wikidata identifier wherever graph configuration is shown: its name, with the id kept beside it. */
+    public static String labelled(String id, String label) {
+        return label == null || label.isBlank() || label.equalsIgnoreCase(id) ? id : label + " (" + id + ")";
+    }
+
     public static String evidenceTestCaption(GraphNodeCondition condition,
             Function<String, String> propertyLabel, Function<String, String> entityLabel) {
         String edge = propertyLabel.apply(condition.relation().relationId())

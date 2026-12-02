@@ -26,6 +26,9 @@ public final class ConfigurationReferenceInventory {
     public enum SiteKind { CLASS, FIELD, SELECTION, TEXT_SOURCE, CONFIGURATION, DATASOURCE_INPUT }
 
     /** A model address. Field and configuration paths locate a site within its declaration. */
+    /** The name of a datasource-input site that stands for a class's article correspondence. */
+    public static final String ARTICLE_CORRESPONDENCE_INPUT = "article correspondence";
+
     public record Site(
             SiteKind kind,
             String declarationId,
@@ -709,7 +712,7 @@ public final class ConfigurationReferenceInventory {
                         GeneratedClassModel carrierClass = project.findClass(carrier);
                         Site input = new Site(SiteKind.DATASOURCE_INPUT,
                                 carrierClass == null ? "" : carrierClass.declarationId(),
-                                carrier, "", "article correspondence");
+                                carrier, "", ARTICLE_CORRESPONDENCE_INPUT);
                         add(entries, bindingSite, input, Relation.DATASOURCE_INPUT,
                                 requirement.sourceId() + " article correspondence", true, null);
                     }

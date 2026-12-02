@@ -1,8 +1,10 @@
 # The configuration graph
 
-**Status.** Design proposal for Unified Workbench. The examples describe existing configurations
-and saved results. The graph views, producer links, and class-origin links described below are
-proposed.
+**Status.** The first read-only preview opens from **Plan → Build inputs and sources**.
+It shows paths from the saved model, including the two Egyptian Gods group population
+producers, the article lookup for Symbol, and the member-list policy. Links to the editors
+and individual saved evidence, live updates, class-origin links, and opening the graph from
+the Unified Workbench class overview are follow-up work.
 
 ## What the overview should explain
 
@@ -353,11 +355,11 @@ replaces seeing everything at once. The drawings in this note are explanations, 
   correspondence when several rules consume it.
 - Put operation settings in the existing **Configuration** editor and put explanations in
   **Explanation**. Give the graph an **Open configuration** link to the original setting.
-- Use the existing **Build inputs and sources** view as the datasource index into these
-  paths. **By datasource** and **By class** regroup the same rows, which already hold
-  datasource, class, role, items, how, and when. A datasource heading lets the reader
-  browse its classes. A class selection shows its own rows. Each row or item can open its
-  exact graph path, including any membership policy that consumes it.
+- Keep **Build inputs and sources** in Plan as a navigation tree. Each datasource has
+  class branches, and each class names the destination a contribution supplies — its
+  population, correspondence or field — with a link for each configured contribution. Open a link to select the
+  exact rule in the graph. The graph holds the explanations, dependencies, and Build
+  placement. **Back to Build inputs and sources** returns to the selected link.
 - Show named saved decisions on the relevant output. Show the particular instance, citation,
   or source revision when inspecting why a saved value or admission was chosen.
 
@@ -378,11 +380,11 @@ Use the current Assessors and Cavern records as the baseline for #603 re-review.
 approved class addition needs to preserve its origin, decide what evidence reference is
 needed. Older declarations can still show their configured producers.
 
-The projection gets a checked-in text rendering before the view is built, as
-`docs/build-sources.txt` does for Build inputs (directive 16): the Egyptian Gods overview and
-the three starting paths, regenerated with a write flag and compared by a test. A change to the
-configuration or to the projection then shows up as a reviewable difference in that file,
-rather than only in the window.
+The checked-in `docs/configuration-paths.txt` shows the initial Egyptian Gods paths using
+the same projection, descriptions and order as the view; `ConfigurationPaths.report` writes
+it. Properties are named from the local property cache as in the graph editor, with their ids
+kept beside the names. Review changes there and regenerate it with
+`-Dconfiguration.paths.write=true`.
 
 ### What would demonstrate that it works
 
@@ -390,6 +392,8 @@ rather than only in the window.
   difference after a configuration change is the intended one.
 - From the project overview, trace both group population paths and see the difference
   between finding groups and finding group members.
+- Open a contribution link from the tree in Plan. The graph selects the exact rule.
+  Return to Plan's link tree and confirm it kept the selection.
 - Open **Symbol** and see the English Wikipedia sitelink before the infobox projection.
   An examined-empty result and a provider failure are visibly different. Once #603's
   applicability outcome is implemented, verify it separately.

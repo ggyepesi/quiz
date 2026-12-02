@@ -42,9 +42,11 @@
   <div class="wrap">
     <main>
 <h1 id="the-configuration-graph">The configuration graph</h1>
-<p><strong>Status.</strong> Design proposal for Unified Workbench. The examples describe existing configurations
-and saved results. The graph views, producer links, and class-origin links described below are
-proposed.</p>
+<p><strong>Status.</strong> The first read-only preview opens from <strong>Plan → Build inputs and sources</strong>.
+It shows paths from the saved model, including the two Egyptian Gods group population
+producers, the article lookup for Symbol, and the member-list policy. Links to the editors
+and individual saved evidence, live updates, class-origin links, and opening the graph from
+the Unified Workbench class overview are follow-up work.</p>
 <h2 id="what-the-overview-should-explain">What the overview should explain</h2>
 <p>Start with what the project produces. For Egyptian Gods, that means deities, deity groups, the
 members of each group, and useful fields on those records. The reader should be able to follow a
@@ -427,11 +429,11 @@ or field in any view that combines contributions.</li>
 correspondence when several rules consume it.</li>
 <li>Put operation settings in the existing <strong>Configuration</strong> editor and put explanations in
 <strong>Explanation</strong>. Give the graph an <strong>Open configuration</strong> link to the original setting.</li>
-<li>Use the existing <strong>Build inputs and sources</strong> view as the datasource index into these
-paths. <strong>By datasource</strong> and <strong>By class</strong> regroup the same rows, which already hold
-datasource, class, role, items, how, and when. A datasource heading lets the reader
-browse its classes. A class selection shows its own rows. Each row or item can open its
-exact graph path, including any membership policy that consumes it.</li>
+<li>Keep <strong>Build inputs and sources</strong> in Plan as a navigation tree. Each datasource has
+class branches, and each class names the destination a contribution supplies — its
+population, correspondence or field — with a link for each configured contribution. Open a link to select the
+exact rule in the graph. The graph holds the explanations, dependencies, and Build
+placement. <strong>Back to Build inputs and sources</strong> returns to the selected link.</li>
 <li>Show named saved decisions on the relevant output. Show the particular instance, citation,
 or source revision when inspecting why a saved value or admission was chosen.</li>
 </ul>
@@ -449,17 +451,19 @@ outcomes.</p>
 Use the current Assessors and Cavern records as the baseline for #603 re-review. Once an
 approved class addition needs to preserve its origin, decide what evidence reference is
 needed. Older declarations can still show their configured producers.</p>
-<p>The projection gets a checked-in text rendering before the view is built, as
-<code>docs/build-sources.txt</code> does for Build inputs (directive 16): the Egyptian Gods overview and
-the three starting paths, regenerated with a write flag and compared by a test. A change to the
-configuration or to the projection then shows up as a reviewable difference in that file,
-rather than only in the window.</p>
+<p>The checked-in <code>docs/configuration-paths.txt</code> shows the initial Egyptian Gods paths using
+the same projection, descriptions and order as the view; <code>ConfigurationPaths.report</code> writes
+it. Properties are named from the local property cache as in the graph editor, with their ids
+kept beside the names. Review changes there and regenerate it with
+<code>-Dconfiguration.paths.write=true</code>.</p>
 <h3 id="what-would-demonstrate-that-it-works">What would demonstrate that it works</h3>
 <ul>
 <li>The checked-in rendering matches the projection of the saved Egyptian Gods model, and its
 difference after a configuration change is the intended one.</li>
 <li>From the project overview, trace both group population paths and see the difference
 between finding groups and finding group members.</li>
+<li>Open a contribution link from the tree in Plan. The graph selects the exact rule.
+Return to Plan's link tree and confirm it kept the selection.</li>
 <li>Open <strong>Symbol</strong> and see the English Wikipedia sitelink before the infobox projection.
 An examined-empty result and a provider failure are visibly different. Once #603's
 applicability outcome is implemented, verify it separately.</li>

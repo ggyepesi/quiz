@@ -1,0 +1,183 @@
+# Egyptian Gods — configuration paths (clean Build)
+
+DeityGroup → Population
+DeityGroupDiscovery
+Wikipedia — Groups of Egyptian deities
+
+DeityGroupDiscovery
+Starts from loaded EgyptianDeity instances
+Follow has part(s) (P527) (incoming) or part of (P361) (outgoing) or member of (P463) (outgoing)
+Check Group of mythical characters
+  Read instance of (P31) (outgoing, up to 1)
+  Node is Q20830276 or anything under it via subclass of (P279)
+Add to DeityGroup
+Build: Run graph DeityGroupDiscovery; Apply graph decisions DeityGroupDiscovery
+
+Groups of Egyptian deities
+Datasource: Wikipedia
+Reads direct articles in the configured category and resolves their Wikidata QIDs.
+Reads: Find instances in a category — Wikipedia category: Category:Groups of Egyptian deities, Maximum articles: 100
+Configured at: DeityGroup → Population
+Generate: decides which instances exist
+Build: 1 · Generate project; 6 · Generate project
+Settings
+  Wikipedia category: Category:Groups of Egyptian deities
+  Maximum articles: 100
+
+EgyptianDeity → Symbol
+Wikipedia — Symbol ← Infobox: Symbol
+
+Symbol ← Infobox: Symbol
+Datasource: Wikipedia
+Follows the Wikipedia article link supplied by Wikidata. Reads configured parts of the article.
+Reads: English Wikipedia infobox value Rendered.Symbol
+Configured at: EgyptianDeity → Fields → symbol → Infobox value
+Generate, Enrich: fills the field
+Build: 1 · Generate project; 6 · Generate project
+EgyptianDeity — article correspondence
+Settings
+  Template.parameter or Rendered.label: Rendered.Symbol
+Uses EgyptianDeity → Article correspondence
+
+EgyptianDeity → Article correspondence
+Wikidata — Wikipedia article
+
+Wikipedia article
+Datasource: Wikidata
+Matches the Wikidata item by QID and uses its Wikipedia sitelink.
+Reads: Wikipedia article — Wiki: enwiki
+Configured at: EgyptianDeity → Source links
+Generate, Enrich: retains source evidence
+Build: 1 · Generate project; 6 · Generate project
+Settings
+  Wiki: enwiki
+
+DeityGroup → Members
+Wikidata — Members ← Listed members (group-side list); Members with part of group (member-side claims); Members of group (member-side claims)
+Wikipedia — table “List of names, provenances and tasks (Wilkinson et al)”
+Wikipedia — table “Deities of the first eleven caves (Hart)” for Q48803719
+Wikipedia — table “Deities in the 10th cavern (Wilkinson)” for Q48803719
+Wikipedia — Infobox row: Members (group-side list)
+Membership policy
+
+Members ← Listed members (group-side list); Members with part of group (member-side claims); Members of group (member-side claims)
+Datasource: Wikidata
+Starts at the item matched by QID and follows the configured statement paths.
+Reads: 3 bounded relation routes
+Configured at: DeityGroup → Fields → members → 3 bounded relation routes
+Generate, Enrich: links already-loaded instances
+Build: 1 · Generate project; 6 · Generate project
+Settings
+  Route: Listed members
+    Step 1: outgoing P527
+  Route: Members with part of group
+    Step 1: incoming P361
+  Route: Members of group
+    Step 1: incoming P463
+
+table “List of names, provenances and tasks (Wilkinson et al)”
+Datasource: Wikipedia
+Follows the Wikipedia article link supplied by Wikidata. Article table-row instances
+Reads: English Wikipedia table: section ‘Description > List of names, provenances and tasks (Wilkinson et al)’, display column ‘Name of the deity’
+Configured at: DeityGroup → Fields → members → Table rows — section ‘Description > List of names, provenances and tasks (Wilkinson et al)’, display column ‘Name of the deity’
+Enrich: retains source evidence; Find data review: proposes new instances, created only when accepted
+Build: Enrich retains evidence; changes need review
+concrete row class: AssessorOfMaat
+row details field: AssessorOfMaat.rowDetails
+source instance field: AssessorOfMaat.groups
+resolved references field: AssessorOfMaat.deities
+DeityGroup — article correspondence
+Settings
+  Article table
+    Section: Description > List of names, provenances and tasks (Wilkinson et al)
+    Display column: Name of the deity
+  Field mapping
+    Row class: AssessorOfMaat
+    Row details: rowDetails
+    Source instance: groups
+    Resolved links: deities
+Uses DeityGroup → Article correspondence
+
+table “Deities of the first eleven caves (Hart)” for Q48803719
+Datasource: Wikipedia
+Follows the Wikipedia article link supplied by Wikidata. Article table-row instances
+Reads: English Wikipedia table: section ‘Description and partition > Deities of the first eleven caves (Hart)’, display column ‘Deities’ paired with ‘Cavern’, owner Q48803719
+Configured at: DeityGroup → Fields → members → Table rows — section ‘Description and partition > Deities of the first eleven caves (Hart)’, display column ‘Deities’ paired with ‘Cavern’, owner Q48803719
+Enrich: retains source evidence (only Q48803719); Find data review: proposes new instances, created only when accepted (only Q48803719)
+Build: Enrich retains evidence; changes need review
+concrete row class: CavernDeityEntry
+row details field: CavernDeityEntry.rowDetails
+source instance field: CavernDeityEntry.groups
+resolved references field: CavernDeityEntry.deities
+DeityGroup — article correspondence
+Settings
+  Article table
+    Section: Description and partition > Deities of the first eleven caves (Hart)
+    Display column: Deities
+    Owner QID: Q48803719
+    Paired context column: Cavern
+  Field mapping
+    Row class: CavernDeityEntry
+    Row details: rowDetails
+    Source instance: groups
+    Resolved links: deities
+Uses DeityGroup → Article correspondence
+
+table “Deities in the 10th cavern (Wilkinson)” for Q48803719
+Datasource: Wikipedia
+Follows the Wikipedia article link supplied by Wikidata. Article table-row instances
+Reads: English Wikipedia table: section ‘Description and partition > Deities in the 10th cavern (Wilkinson)’, display column ‘Deities’ paired with ‘Beneficent deeds’, owner Q48803719
+Configured at: DeityGroup → Fields → members → Table rows — section ‘Description and partition > Deities in the 10th cavern (Wilkinson)’, display column ‘Deities’ paired with ‘Beneficent deeds’, owner Q48803719
+Enrich: retains source evidence (only Q48803719); Find data review: proposes new instances, created only when accepted (only Q48803719)
+Build: Enrich retains evidence; changes need review
+concrete row class: CavernDeityEntry
+row details field: CavernDeityEntry.rowDetails
+source instance field: CavernDeityEntry.groups
+resolved references field: CavernDeityEntry.deities
+DeityGroup — article correspondence
+Settings
+  Article table
+    Section: Description and partition > Deities in the 10th cavern (Wilkinson)
+    Display column: Deities
+    Owner QID: Q48803719
+    Paired context column: Beneficent deeds
+  Field mapping
+    Row class: CavernDeityEntry
+    Row details: rowDetails
+    Source instance: groups
+    Resolved links: deities
+Uses DeityGroup → Article correspondence
+
+Infobox row: Members (group-side list)
+Datasource: Wikipedia
+Follows the Wikipedia article link supplied by Wikidata. Reads links from the configured infobox row.
+Reads: English Wikipedia infobox row Rendered.Members — group-side membership list
+Configured at: DeityGroup → Fields → members → Infobox row links — Rendered.Members — group-side membership list
+Generate: retains source evidence; Enrich: retains source evidence; Find data review: proposes changes for review
+Build: 1 · Generate project; 6 · Generate project
+DeityGroup — article correspondence
+Settings
+  Rendered infobox row: Rendered.Members
+  Membership claim: Group-side list
+  Add exact links during Build: false
+Uses DeityGroup → Article correspondence
+
+Membership policy
+Applied membership policy: Agreement and group-side lists decide; review the rest
+Reads: retained Wikidata relation routes and retained Wikipedia infobox row “Members” and any Wikipedia membership sentence selected in curation
+Runs during: Build, before Save or Publish
+May change: retains source evidence; decides the whole member list (may add or remove members); asks for review when the evidence disagrees
+
+Sources configured on this field
+• Wikidata — Listed members: group-side list (on the group’s record)
+• Wikidata — Members with part of group: member-side claims (on the members’ records)
+• Wikidata — Members of group: member-side claims (on the members’ records)
+• Wikipedia — Members (infobox row): group-side list
+
+How Build decides
+• Keep a saved correction to the group’s member list.
+• Otherwise, use the group-side list (on the group’s own record or article) if it is the only one, or if those lists agree.
+• If there is no group-side list, use the member-side claims (on the members’ own records, pointing back to the group).
+• If group-side lists disagree, or a member-side claim names someone missing from the list, reuse a saved choice for the same evidence or ask for review.
+
+For a member-side claim missing from the group-side list, review can keep the list or add the claimed member. Without evidence, a group can remain empty. Only compatible instances already loaded in this project can be linked; unresolved links are set aside, and an unread source is not treated as an empty list. A selected Wikipedia sentence can supply another group-side list. Uses the exact sentence selected in curation. Build reads its Wikipedia article only if no copy is retained. Build stops if the sentence is missing or changed.

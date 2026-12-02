@@ -2,6 +2,7 @@ package domain.workbench.execution.ui;
 
 import dataset.DomainStorage;
 import domain.build.BuildSources;
+import domain.build.ConfigurationPaths;
 import domain.build.ProjectBuild;
 import domain.config.BuildOperation;
 import domain.config.ClassPopulationMode;
@@ -9,16 +10,16 @@ import domain.config.ClassSourceBindings;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedProjectModel;
 import domain.transform.DynamicViewable;
-import objectview.Viewable;
-import objectview.field.FieldSet;
-import objectview.field.LinkedTextSequence;
-import objectview.render.GroupView;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import process.ProcessOutcome;
 import process.swing.workflow.ProcessWorkflowPlan;
 
+import javax.swing.JButton;
+import javax.swing.JTree;
 import javax.swing.SwingUtilities;
+import javax.swing.tree.DefaultMutableTreeNode;
+import javax.swing.tree.TreePath;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
@@ -26,7 +27,6 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class BuildProjectWorkflowTest {
@@ -130,68 +130,58 @@ class BuildProjectWorkflowTest {
         var row = evidence.getFirst();
         assertEquals(2, row.items().size(), "retaining and applying the same binding do not duplicate it");
 
-        var card = BuildInputsView.card(row, java.util.function.Function.identity(), false);
-        // The evidence target is named once by the row, not on every item.
-        assertTrue(card.getDisplayName().startsWith("Evidence for Members — "), card.getDisplayName());
-        assertFalse(card.getDisplayName().contains("evidence for Members ←"), card.getDisplayName());
-        // Saved instances are named wherever the reader sees an identifier, not only in captions.
-        var named = BuildInputsView.card(row, qid -> "Q233458".equals(qid) ? "Ennead" : qid, false);
-        assertTrue(named.get("When").toString().contains("only Ennead"), named.get("When").toString());
-        assertFalse(named.get("When").toString().contains("Q233458"), named.get("When").toString());
-        assertEquals("DeityGroup", card.get("Class"));
-        assertTrue(card.get("How").toString().contains("Follows the Wikipedia article link"));
-        var timing = card.get("When").toString();
-        assertTrue(timing.contains("Generate: retains source evidence"), timing);
-        assertTrue(timing.contains("Build, before Save or Publish:"), timing);
-        var mappings = (List<?>) card.get("Settings");
-        assertEquals(2, mappings.size());
-        var infobox = mappings.stream().map(DynamicViewable.class::cast)
-                .filter(mapping -> "1 · Generate project; 2 · Save project".equals(mapping.get("Build")))
-                .findFirst().orElseThrow();
-        assertTrue(infobox.get("When").toString().contains("replaces the list (only Q233458)"));
-        assertTrue(infobox.get("How").toString().contains("Reads links from the configured infobox row"));
-        var configuration = reference(infobox, "Configured at");
-        assertTrue(configuration.getDisplayName().contains("Fields → members"));
-        assertTrue(FieldSet.of(configuration).read("Settings") instanceof List<?> settings
-                && settings.stream().map(Viewable.class::cast).anyMatch(setting ->
-                        setting.getDisplayName().contains("Rendered.Members")));
-        var reviewOnly = mappings.stream().map(DynamicViewable.class::cast)
-                .filter(mapping -> "Enrich retains evidence; changes need review".equals(mapping.get("Build")))
-                .findFirst().orElseThrow();
-        assertFalse(reviewOnly.get("When").toString().contains("Build, before Save or Publish"));
-        assertTrue(reviewOnly.get("When").toString().contains("Find data review: proposes changes for review"));
+        var paths = ConfigurationPaths.of(project, entries);
+        var infobox = paths.rules().stream().filter(rule -> rule.item().mapping().buildPlacement()
+                .equals("1 · Generate project; 2 · Save project")).findFirst().orElseThrow();
+        var named = infobox.description(qid -> "Q233458".equals(qid) ? "Ennead" : qid);
+        assertTrue(named.contains("replaces the list (only Ennead)"), named);
+        assertFalse(named.contains("Q233458"), named);
+        assertTrue(named.contains("Reads links from the configured infobox row"), named);
+        assertTrue(named.contains("Fields → members"), named);
+        assertTrue(named.contains("Rendered.Members"), named);
+        var reviewOnly = paths.rules().stream().filter(rule -> rule.item().mapping().buildPlacement()
+                .equals("Enrich retains evidence; changes need review")).findFirst().orElseThrow();
+        var reviewDescription = reviewOnly.description(java.util.function.Function.identity());
+        assertTrue(reviewDescription.contains("Datasource: Wikipedia"), reviewDescription);
+        assertFalse(reviewDescription.contains("Build, before Save or Publish"), reviewDescription);
+        assertTrue(reviewDescription.contains("Find data review: proposes changes for review"), reviewDescription);
 
         SwingUtilities.invokeAndWait(() -> {
-            var panel = BuildInputsView.grouped(entries, Map.of());
-            var view = find(panel, GroupView.class);
-            var root = view.getRootGroup();
-            var children = root.getChildren().stream().map(Viewable::getDisplayName).toList();
-            assertTrue(children.containsAll(List.of("Wikipedia", "Wikidata")), children.toString());
-            assertEquals(1, root.getChild("Wikipedia")
-                    .getChild("DeityGroup").getMembers().size());
-            assertTrue(view.selectedGroup() != root, "open on one datasource, not all the inputs");
+            var panel = new BuildInputsView(paths, Map.of(), Map.of());
+            var tree = (JTree) findNamed(panel, "build.inputs.links");
+            var graph = (JTree) findNamed(panel, "configuration.paths.tree");
+            var open = (JButton) findNamed(panel, "build.inputs.open-path");
+            var back = (JButton) findNamed(panel, "configuration.paths.back");
+            var wikipedia = child((DefaultMutableTreeNode) tree.getModel().getRoot(), "Wikipedia");
+            var groups = child(wikipedia, "DeityGroup");
+            tree.setSelectionPath(new TreePath(groups.getPath()));
+            assertFalse(open.isEnabled(), "the class branch only organizes links");
+            var caption = infobox.caption(java.util.function.Function.identity());
+            var membersLinks = child(groups, "Members");
+            tree.setSelectionPath(new TreePath(membersLinks.getPath()));
+            assertFalse(open.isEnabled(), "the destination branch only organizes links");
+            tree.setSelectionPath(new TreePath(child(membersLinks, caption).getPath()));
+            assertTrue(open.isEnabled());
+            var graphSelection = graph.getSelectionPath();
+            assertNotNull(graphSelection);
+            assertFalse(graphSelection.toString().contains(caption), "selection alone stays in the index");
 
-            var byClass = (javax.swing.JToggleButton) findNamed(panel, "build.inputs.by-class");
-            byClass.doClick();
-            var classes = find(panel, GroupView.class).getRootGroup();
-            assertNotNull(classes.getChild("EgyptianDeity"));
-            var byClassEvidence = classes.getChild("DeityGroup").getMembers().stream()
-                    .map(DynamicViewable.class::cast)
-                    .filter(item -> item.getDisplayName().startsWith("Evidence for Members — ")).findFirst().orElseThrow();
-            assertEquals(timing, byClassEvidence.get("When"));
-            assertEquals("Wikipedia", byClassEvidence.get("Datasource"));
+            open.doClick();
+            assertTrue(panel.getComponent(1).isVisible(), "the graph replaces the link index");
+            assertTrue(graph.getSelectionPath().toString().contains("DeityGroup, Members, Wikipedia — " + caption),
+                    graph.getSelectionPath().toString());
+            back.doClick();
+            assertTrue(panel.getComponent(0).isVisible());
+            assertEquals(caption, tree.getLastSelectedPathComponent().toString());
         });
     }
 
-    private static <T extends java.awt.Component> T find(java.awt.Container root, Class<T> type) {
-        for (var child : root.getComponents()) {
-            if (type.isInstance(child)) return type.cast(child);
-            if (child instanceof java.awt.Container container) {
-                var found = find(container, type);
-                if (found != null) return found;
-            }
+    private static DefaultMutableTreeNode child(DefaultMutableTreeNode node, String label) {
+        for (int index = 0; index < node.getChildCount(); index++) {
+            var child = (DefaultMutableTreeNode) node.getChildAt(index);
+            if (label.equals(child.toString())) return child;
         }
-        return null;
+        throw new AssertionError("Missing " + label + " under " + node);
     }
 
     private static java.awt.Component findNamed(java.awt.Container root, String name) {
@@ -203,13 +193,6 @@ class BuildProjectWorkflowTest {
             }
         }
         return null;
-    }
-
-    private static Viewable reference(DynamicViewable card, String field) {
-        var text = assertInstanceOf(LinkedTextSequence.class, card.get(field));
-        var target = text.parts().getFirst().reference();
-        assertNotNull(target, field + " must link to the read-only ObjectView record");
-        return target;
     }
 
     /** #587: the plan lists the saved Build choices by class name, so a skip can be found

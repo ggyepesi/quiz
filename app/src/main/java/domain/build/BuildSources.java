@@ -149,6 +149,10 @@ public final class BuildSources {
             String[] path = table.group(1).split(" > ");
             text = "table “" + path[path.length - 1] + "”" + (table.group(2) == null ? "" : " for " + table.group(2));
         }
+        return withSavedLabels(text, names);
+    }
+
+    static String withSavedLabels(String text, java.util.function.Function<String, String> names) {
         return QID.matcher(text).replaceAll(match -> java.util.regex.Matcher.quoteReplacement(
                 names.apply(match.group(1))));
     }
@@ -177,7 +181,7 @@ public final class BuildSources {
 
     /** A mapping retains its authored site, or the compiled binding for derived declarations. */
     public record Mapping(SourceExecutionPlan.Step source, ConfigurationReferenceInventory.BindingSite site,
-                          String input, String output, String target, String configuredAt,
+                          String input, String output, String target, String fieldPath, String configuredAt,
                           SourceEffect effect, List<ConfigurationElement> settings,
                           List<ConfigurationReferenceInventory.Reference> references,
                           List<Placement> placements, ProjectBuild.ReviewedInput reviewed) {
@@ -348,7 +352,7 @@ public final class BuildSources {
                     ? FieldLabels.humanize(field) : "";
             if (role == Role.EVIDENCE && !output.isBlank()) output = "evidence for " + output;
             add(sources, new SourceKey(provider, provider.displayName()), group,
-                    new Mapping(step, site, input, output, target.description(), location, step.effect(),
+                    new Mapping(step, site, input, output, target.description(), field, location, step.effect(),
                             operation.configurationElements(step.binding()), refs,
                             placements.stream().filter(p -> step.effect().runsDuring().contains(p.stage())).toList(), null));
         }
@@ -366,7 +370,7 @@ public final class BuildSources {
                             new ContributionMethod("Selected membership sentence",
                                     CorroboratedMembershipInputs.SELECTED_SENTENCE_RULE), List.of()),
                     new Mapping(null, null, document + " (" + Kind.GROUP_LIST.label() + ")",
-                            "evidence for " + FieldLabels.humanize(field), target,
+                            "evidence for " + FieldLabels.humanize(field), target, field,
                             "Saved curation → " + document + " → selected membership sentence",
                             effect, List.of(), List.of(),
                             placements.stream().filter(p -> p.stage() == SourceEffect.Stage.BUILD).toList(), null));
@@ -457,7 +461,7 @@ public final class BuildSources {
                         + (input.memberName().equals(admission.member().id()) ? "" : " (" + admission.member().id() + ")")),
                 new ConfigurationElement("origin", "Proposed for: "
                         + (owner == null ? "" : owner.className() + " ") + group + " → " + field));
-        return new Mapping(null, null, input.memberName(), "", input.className() + " — " + input.memberName(),
+        return new Mapping(null, null, input.memberName(), "", input.className() + " — " + input.memberName(), "",
                 SAVED_CURATION + " → " + group + " → " + field,
                 SourceEffect.of("One saved admission", List.of(SourceEffect.Stage.GENERATE),
                         SourceEffect.change(SourceEffect.Kind.ADMIT)), settings, List.of(), placements, input);

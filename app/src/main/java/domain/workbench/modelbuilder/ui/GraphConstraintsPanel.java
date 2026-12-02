@@ -1178,18 +1178,15 @@ final class GraphConstraintsPanel extends JPanel {
 
     private String labelledPid(String pid) {
         wikidata.explore.WikidataProperty property = propertyCache.get().get(pid);
-        String label = property == null ? "" : property.label();
-        return label == null || label.isBlank() ? pid : label + " (" + pid + ")";
+        return GraphConfigurationProjection.labelled(pid, property == null ? "" : property.label());
     }
 
     private String labelledQid(String qid) {
         for (Viewable value : loadedInstances.get()) {
             String found = domain.provenance.SourceIdentities.wikidataQid(value);
             if (qid.equalsIgnoreCase(found)) {
-                String label = value.getDisplayName();
-                if (label != null && !label.isBlank() && !qid.equalsIgnoreCase(label)) {
-                    return label + " (" + qid + ")";
-                }
+                String labelled = GraphConfigurationProjection.labelled(qid, value.getDisplayName());
+                if (!labelled.equals(qid)) return labelled;
             }
         }
         return qid;
