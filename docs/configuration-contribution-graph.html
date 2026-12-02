@@ -60,8 +60,12 @@ the diagram does not execute a build or fetch from a datasource.</p>
 <td>Click it. Click <strong>Open configuration path</strong> in the explanation when available to inspect the exact rule or field.</td>
 </tr>
 <tr>
-<td>Show or fold a class's fields</td>
-<td>Click <strong>+</strong> or <strong>−</strong> on the class box. Classes start with their fields folded. The class keeps the fields' external arrows when folded. Click a summary arrow to see the individual connections.</td>
+<td>Focus on a class's fields</td>
+<td>Click <strong>+</strong> on the class box. The diagram shows that class, its fields and their direct connections. Use <strong>+</strong> on a connected class to follow its fields. Click <strong>−</strong> on the focused class to return to the previous diagram and its zoom and position.</td>
+</tr>
+<tr>
+<td>Read connections when fields are folded</td>
+<td>Click a summary arrow in the overview to see the individual connections.</td>
 </tr>
 <tr>
 <td>Move around the diagram</td>
@@ -80,7 +84,9 @@ the diagram does not execute a build or fetch from a datasource.</p>
 <p><strong>Graph controls…</strong> shows the gestures in the workbench. Use the left mouse button for graph controls.
 Right-click leaves the view in place. Boxes marked <strong>Field</strong> belong to classes. The arrow key
 uses blue for datasource contributions, green for field relationships, dashed orange for
-inheritance and dotted gray for other relationships. The arrow captions say what actually happens.</p>
+inheritance and dotted gray for other relationships. The arrow captions say what actually happens.
+Boxes marked <strong>Selection</strong> supply starting instances to a graph. In Egyptian Gods, <strong>Ogdoad only</strong>
+feeds <strong>OgdoadMemberAdmission</strong>. Click its arrow to inspect the admission rule.</p>
 <h2 id="what-the-overview-should-explain">What the overview should explain</h2>
 <p>Start with what the project produces. For Egyptian Gods, that means deities, deity groups, the
 members of each group, and useful fields on those records. The reader should be able to follow a
@@ -486,8 +492,10 @@ the same projection, descriptions and order as the view; <code>ConfigurationPath
 it. Properties are named from the local property cache as in the graph editor, with their ids
 kept beside the names. Review changes there and regenerate it with
 <code>-Dconfiguration.paths.write=true</code>. The checked-in <code>docs/configuration-graph.txt</code> lists the
-diagram's boxes and arrows for the whole Egyptian Gods model, with fields folded and shown;
-regenerate it with <code>-Dconfiguration.graph.write=true</code>.</p>
+diagram's boxes and arrows for the whole Egyptian Gods model as it opens, then the focused
+views for <strong>DeityGroup</strong> and <strong>AssessorOfMaat</strong>. Arrow endpoints include qualified names so
+fields that share a caption remain distinct. Review changes there and regenerate it with
+<code>-Dconfiguration.graph.write=true</code>.</p>
 <h3 id="what-would-demonstrate-that-it-works">What would demonstrate that it works</h3>
 <ul>
 <li>The checked-in rendering matches the projection of the saved Egyptian Gods model, and its

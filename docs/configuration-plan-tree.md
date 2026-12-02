@@ -435,8 +435,8 @@ can be added again after upstream steps change their inputs. Each occurrence has
 ID. The other operations are offered once per target, and **Save project** is offered once.
 **Save model/domain** writes the order to `.model.json`.
 
-Under **Build → Project → Build project**, **Plan build** shows the saved steps and the files the build
-may read or write. Open its **Configuration graph** tab to inspect classes, their fields and
+Under **Build → Project → Build project**, **Plan build** shows the saved **Steps**, including when
+Build stops. **Files it may read or write** lists the report path. Open **Configuration graph** to inspect classes, their fields and
 datasource connections. [Graph controls and examples](configuration-contribution-graph.md).
 Save configuration changes before building. **Execute** uses the same
 build, progress view and report as ModelBuilder. A completed build reloads its saved model and

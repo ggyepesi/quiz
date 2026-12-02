@@ -16,8 +16,8 @@ import javax.swing.SwingUtilities;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.awt.event.HierarchyEvent;
-import java.util.HashSet;
-import java.util.Set;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.function.Consumer;
 
 /** The graph, its controls and the explanation of the selected connection. */
@@ -27,7 +27,9 @@ final class ConfigurationGraphView extends JPanel {
     private final InteractiveGraphView graph = InteractiveGraphView.diagram();
     private final ConfigurationGraphOverview overview;
     private final Consumer<Object> openPath;
-    private final Set<String> folded;
+    private final ConfigurationGraphOverview.View overviewView;
+    private final Deque<String> focusedClasses = new ArrayDeque<>();
+    private final JLabel disclosureHint = new JLabel("Click + on a class to show its fields.");
     private ConfigurationGraphOverview.View view;
     private JDialog explanation;
 
@@ -36,11 +38,12 @@ final class ConfigurationGraphView extends JPanel {
         super(new BorderLayout());
         this.overview = overview;
         this.openPath = openPath;
-        folded = new HashSet<>(overview.foldableClasses());
+        overviewView = overview.overview();
+        view = overviewView;
         graph.setName("configuration.graph.diagram");
         graph.onActivated(this::inspect);
         graph.onDisclosure(this::toggleFields);
-        updateDiagram();
+        graph.model(view.model());
 
         var controls = new JPanel(new WrapLayout(FlowLayout.LEADING, 5, 5));
         var index = new JButton(BuildSources.TITLE);
@@ -52,7 +55,9 @@ final class ConfigurationGraphView extends JPanel {
         help.addActionListener(event -> Dialogs.showMessage(this, """
                 Click a box or arrow to open its explanation. When an explanation has an Open configuration path button, use it to inspect the corresponding saved rule.
 
-                Click + on a class to show its fields. Click − to fold them. Folded fields keep their external connections on the class; click a summary arrow to read each connection.
+                Click + on a class to focus on its fields and their direct connections. You can use + again on a connected class. Click − on the focused class to return to the previous view.
+
+                In the overview, click a summary arrow to read the connections of folded fields.
 
                 Drag the background to pan, scroll to zoom, or choose Fit graph to see the whole diagram. In Unified Workbench, use To window in the Configuration graph tab for more space.
 
@@ -61,7 +66,7 @@ final class ConfigurationGraphView extends JPanel {
         controls.add(index);
         controls.add(fit);
         controls.add(help);
-        if (!folded.isEmpty()) controls.add(new JLabel("Click + on a class to show its fields."));
+        if (!overview.foldableClasses().isEmpty()) controls.add(disclosureHint);
         add(controls, BorderLayout.NORTH);
         add(graph, BorderLayout.CENTER);
         addHierarchyListener(event -> {
@@ -81,15 +86,29 @@ final class ConfigurationGraphView extends JPanel {
         });
     }
 
-    private void updateDiagram() {
-        view = overview.view(folded);
-        graph.model(view.model());
-    }
-
     private void toggleFields(String node) {
-        if (!overview.foldableClasses().contains(node)) return;
-        if (!folded.remove(node)) folded.add(node);
-        updateDiagram();
+        if (!view.details().containsKey(node) || !overview.foldableClasses().contains(node)) return;
+        if (explanation != null) explanation.setVisible(false);
+        if (node.equals(focusedClasses.peek())) {
+            focusedClasses.pop();
+            view = focusedClasses.isEmpty() ? overviewView : overview.focus(focusedClasses.peek());
+            graph.popModel(view.model(), 1);
+        } else if (focusedClasses.contains(node)) {
+            // Following + back to a class already on the trail returns to that earlier focus.
+            int levels = 0;
+            while (!node.equals(focusedClasses.peek())) {
+                focusedClasses.pop();
+                levels++;
+            }
+            view = overview.focus(node);
+            graph.popModel(view.model(), levels);
+        } else {
+            focusedClasses.push(node);
+            view = overview.focus(node);
+            graph.pushModel(view.model());
+        }
+        disclosureHint.setText(focusedClasses.isEmpty() ? "Click + on a class to show its fields."
+                : "Click − on " + focusedClasses.peek() + " to go back.");
     }
 
     private void inspect(String element) {

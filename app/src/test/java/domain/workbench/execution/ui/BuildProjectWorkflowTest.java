@@ -90,6 +90,19 @@ class BuildProjectWorkflowTest {
         assertFalse(plan(project).tabs().stream().anyMatch(tab -> tab.title().startsWith("Warnings")));
     }
 
+    @Test void theGraphSharesACompactPlanHeadingWhileStepsExplainWhenBuildStops() {
+        var project = new GeneratedProjectModel();
+        project.name("Nobel");
+        var storage = DomainStorage.in(directory.toFile());
+        var plan = plan(project);
+        assertEquals("Run the saved build of " + storage.modelFile(project.name()).getPath() + ".", plan.description());
+        var steps = plan.tabs().stream().filter(tab -> tab.title().equals("Steps")).findFirst().orElseThrow();
+        assertTrue(steps.summary().contains("unresolved review conflict, incomplete generation, or a save warning"));
+        var files = plan.tabs().stream().filter(tab -> tab.title().equals("Files it may read or write")).findFirst().orElseThrow();
+        assertTrue(files.cards().stream().map(DynamicViewable.class::cast)
+                .anyMatch(card -> storage.buildManifestFile(project.name()).getPath().equals(card.get("Path"))));
+    }
+
     /** #596: the plan names every source binding with the step that runs it, what it reads
      *  and what it may change; Build-time links are not hidden inside Save. */
     @Test void theBuildPlanShowsWhichStepRunsEachSourceAndWhatItMayChange() throws Exception {

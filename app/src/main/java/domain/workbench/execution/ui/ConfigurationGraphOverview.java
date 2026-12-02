@@ -57,7 +57,8 @@ final class ConfigurationGraphOverview {
             var to = reference.target();
             switch (reference.relation()) {
                 case EXTENDS -> connect(from.className(), to.className(), EdgeKind.INHERITANCE, "extends",
-                        from.className() + " inherits the declared fields of " + to.className() + ".", from.className());
+                        from.className() + " inherits the declared fields of " + to.className() + ".",
+                        classPath(from.className()));
                 case ENTITY_FIELD_TARGET, OWNED_COMPONENT_TARGET -> connect(from.displayName(), to.className(),
                         EdgeKind.FIELD, "accepts", "The declared field type is " + to.className() + ".",
                         fieldPath(from.className(), from.fieldPath()));
@@ -73,7 +74,7 @@ final class ConfigurationGraphOverview {
                 case AGGREGATE_SOURCE, TRANSFORMATION_INPUT -> connect(to.className(), from.className(),
                         EdgeKind.DEFAULT, reference.relation() == ConfigurationReferenceInventory.Relation.TRANSFORMATION_INPUT
                                 ? "supplies transformation input" : "supplies rows",
-                        reference.role() + " — " + to.displayName(), from.className());
+                        reference.role() + " — " + to.displayName(), classPath(from.className()));
                 default -> { }
             }
         }
@@ -90,6 +91,14 @@ final class ConfigurationGraphOverview {
                 if (producer.start() != null) {
                     connect(producer.start().className(), graphClass, EdgeKind.DEFAULT,
                             "seeds graph discovery", explanation, producer);
+                } else if (!producer.graph().startNode().populationSelection().isBlank()) {
+                    String name = producer.graph().startNode().populationSelection();
+                    String id = "selection:" + name;
+                    if (!nodes.containsKey(id)) {
+                        addNode(id, "Selection · " + name, 0, GraphViewModel.State.DEFAULT,
+                                "The saved population “" + name + "” supplies starting instances for graph discovery.", null);
+                    }
+                    connect(id, graphClass, EdgeKind.DEFAULT, "seeds graph discovery", explanation, producer);
                 }
                 connect(graphClass, path.destination().className(), EdgeKind.DEFAULT,
                         "sets population", explanation, producer);
@@ -141,6 +150,11 @@ final class ConfigurationGraphOverview {
         return paths.path(destination) == null ? null : destination;
     }
 
+    private Object classPath(String name) {
+        var detail = details.get(name);
+        return detail == null ? null : detail.path();
+    }
+
     private static String fieldId(ConfigurationPaths.Destination field) {
         return field.className() + "." + field.field();
     }
@@ -186,14 +200,44 @@ final class ConfigurationGraphOverview {
         return Set.copyOf(fieldOwners.values());
     }
 
-    /** Folded fields keep their external connections, grouped by the visible endpoints and edge kind. */
-    View view(Set<String> foldedClasses) {
+    /**
+     * Every class with its fields folded. Folded fields keep their external connections, grouped by
+     * the visible endpoints and edge kind.
+     */
+    View overview() {
+        var foldedClasses = foldableClasses();
         var visibleNodes = nodes.values().stream().filter(node -> visibleId(node.id(), foldedClasses).equals(node.id()))
                 .map(node -> withDisclosure(node, foldedClasses)).toList();
+        return projectView(visibleNodes, connections, foldedClasses);
+    }
+
+    /** One class's fields and the connections that directly touch those fields. */
+    View focus(String owner) {
+        var fields = fieldOwners.entrySet().stream().filter(entry -> entry.getValue().equals(owner))
+                .map(Map.Entry::getKey).collect(Collectors.toSet());
+        var visible = new HashSet<>(fields);
+        visible.add(owner);
+        var fieldConnections = connections.stream().filter(connection -> {
+            var ends = connection.endpoints();
+            return fields.contains(ends.source()) || fields.contains(ends.target());
+        }).toList();
+        for (var connection : fieldConnections) {
+            visible.add(connection.endpoints().source());
+            visible.add(connection.endpoints().target());
+        }
+        var foldedClasses = new HashSet<>(foldableClasses());
+        foldedClasses.remove(owner);
+        var visibleNodes = nodes.values().stream().filter(node -> visible.contains(node.id()))
+                .map(node -> withDisclosure(node, foldedClasses)).toList();
+        return projectView(visibleNodes, fieldConnections, Set.of());
+    }
+
+    private View projectView(List<GraphViewModel.Node> visibleNodes, List<Connection> visibleConnections,
+            Set<String> foldedClasses) {
         var shownDetails = new LinkedHashMap<String, Detail>();
         visibleNodes.forEach(node -> shownDetails.put(node.id(), details.get(node.id())));
         var grouped = new LinkedHashMap<Endpoints, List<Connection>>();
-        for (var connection : connections) {
+        for (var connection : visibleConnections) {
             String from = visibleId(connection.endpoints().source(), foldedClasses);
             String to = visibleId(connection.endpoints().target(), foldedClasses);
             if (!from.equals(to) || connection.endpoints().source().equals(connection.endpoints().target())) {
@@ -219,16 +263,16 @@ final class ConfigurationGraphOverview {
     }
 
     /**
-     * The checked-in text form of one diagram state: every box with its kind of level and disclosure,
-     * then every arrow as drawn, with its caption and kind.
+     * The checked-in text form of one diagram state: every box and its disclosure, then every arrow
+     * with its endpoints, caption and kind.
      */
     static String describe(View view) {
         var out = new StringBuilder();
         var labels = new LinkedHashMap<String, String>();
         for (var node : view.model().nodes()) {
-            labels.put(node.id(), node.label());
-            out.append("box ").append(node.label());
-            if (!node.label().equals(node.id())) out.append(" (").append(node.id()).append(")");
+            String label = node.label().equals(node.id()) ? node.label() : node.label() + " (" + node.id() + ")";
+            labels.put(node.id(), label);
+            out.append("box ").append(label);
             if (node.disclosure() != GraphViewModel.Disclosure.NONE) {
                 out.append(" [fields ").append(node.disclosure() == GraphViewModel.Disclosure.COLLAPSED ? "folded" : "shown")
                         .append("]");

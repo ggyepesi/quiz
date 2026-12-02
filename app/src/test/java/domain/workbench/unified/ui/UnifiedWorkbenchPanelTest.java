@@ -293,9 +293,13 @@ class UnifiedWorkbenchPanelTest {
                 assertTrue(plan.isEnabled());
                 plan.doClick(0);
                 assertTrue(hasButton(workbench, "Execute"), "the first Build can be planned");
-                assertTrue(descendants(workbench).filter(JTabbedPane.class::isInstance).map(JTabbedPane.class::cast)
-                        .anyMatch(tabs -> tabs.indexOfTab("Configuration graph") >= 0),
-                        "the saved model's graph is part of the Unified Workbench Build plan");
+                var tabs = find(workbench, JTabbedPane.class, pane -> pane.indexOfTab("Configuration graph") >= 0);
+                var steps = java.util.stream.IntStream.range(0, tabs.getTabCount())
+                        .filter(index -> tabs.getTitleAt(index).startsWith("Steps"))
+                        .mapToObj(tabs::getComponentAt).findFirst().orElseThrow();
+                assertTrue(descendants(steps).filter(JTextArea.class::isInstance).map(JTextArea.class::cast)
+                        .anyMatch(text -> text.getText().contains("It stops for an unresolved review conflict")),
+                        "the Steps tab contains the build stop conditions");
             }
         });
         assertFalse(snapshot.exists(), "opening and planning must not build or save anything");

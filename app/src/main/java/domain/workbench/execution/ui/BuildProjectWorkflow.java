@@ -125,7 +125,9 @@ public final class BuildProjectWorkflow {
                 }).toList();
         var warnings = GeneratedProjectModelValidator.transformationBuildProblems(saved);
         List<ProcessWorkflowPlan.Tab> tabs = new ArrayList<>();
-        tabs.add(new ProcessWorkflowPlan.Tab("Steps", steps));
+        tabs.add(new ProcessWorkflowPlan.Tab("Steps", steps).withSummary(
+                "Build reuses current outputs and runs the remaining steps in order. "
+                        + "It stops for an unresolved review conflict, incomplete generation, or a save warning."));
         tabs.add(ProcessWorkflowPlan.Tab.component(ConfigurationGraphView.TITLE,
                 () -> sourceView(saved, storage)));
         tabs.add(ProcessWorkflowPlan.Tab.component("Saved decisions",
@@ -157,12 +159,7 @@ public final class BuildProjectWorkflow {
             @Override public Process<ProjectBuild.Report> process() { return build; }
             @Override public ProcessWorkflowPlan plan() {
                 return new ProcessWorkflowPlan("Build " + saved.name(),
-                        "Run the saved build of " + modelFile.getPath() + ". The build reuses current "
-                                + "outputs and runs the remaining steps in order. A conflict awaiting review, "
-                                + "incomplete generation or a save warning stops the build. Report: "
-                                + storage.buildManifestFile(saved.name()).getPath()
-                                + (warnings.isEmpty() ? "" : ". Review the build warnings below."),
-                        tabs);
+                        "Run the saved build of " + modelFile.getPath() + ".", tabs);
             }
             @Override public void afterCompletion(ProcessOutcome<ProjectBuild.Report> outcome) {
                 var reloaded = loaded.getAndSet(null);

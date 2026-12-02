@@ -133,8 +133,26 @@ public final class InteractiveGraphView extends JPanel implements AutoCloseable 
     }
 
     public void model(GraphViewModel value) {
+        setModel(value, "reset");
+    }
+
+    /** Show a focused graph and remember the outgoing viewport for the return. */
+    public void pushModel(GraphViewModel value) {
+        setModel(value, "push");
+    }
+
+    /** Return the given number of pushes and restore the viewport remembered by the earliest. */
+    public void popModel(GraphViewModel value, int levels) {
+        setModel(value, "pop", Math.max(1, levels));
+    }
+
+    private void setModel(GraphViewModel value, String transition) {
+        setModel(value, transition, 1);
+    }
+
+    private void setModel(GraphViewModel value, String transition, int levels) {
         model = value == null ? new GraphViewModel(List.of(), List.of()) : value;
-        runScript("setGraph(" + modelJson(model) + ")");
+        runScript("setGraph(" + modelJson(model) + ", '" + transition + "', " + levels + ")");
     }
 
     /** Recalculate the canvas after a hidden parent (notably a tab) becomes visible. */
@@ -313,7 +331,15 @@ public final class InteractiveGraphView extends JPanel implements AutoCloseable 
             selector:`edge[kind = "${id}"]`,style:{'line-color':color,'target-arrow-color':color,'color':color,'line-style':style}
           })),
           {selector:'.undirected',style:{'target-arrow-shape':'none'}}]});
-        cy.renderer().path2dEnabled(false);
+        const renderer=cy.renderer();
+        renderer.path2dEnabled(false);
+        if(diagram){
+          // JavaFX WebKit can lose offscreen canvas textures when the viewport changes.
+          // Draw diagram edges and their text directly with Cytoscape's own painter. These are
+          // renderer internals of the pinned Cytoscape 3.33.1 (CYTOSCAPE above): recheck on upgrade.
+          renderer.drawLayeredElements=renderer.drawElements;
+          renderer.drawCachedElements=renderer.drawElements;
+        }
         const esc=s=>String(s??'').replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[c]));
         const details=d=>Object.entries(d.details||{}).map(([k,v])=>`<span><b>${esc(k)}:</b> ${esc(v)}</span>`).join(' · ');
         function captionDetails(d){
@@ -325,7 +351,10 @@ public final class InteractiveGraphView extends JPanel implements AutoCloseable 
           const expanded=d.disclosure==='expanded',label=(expanded?'Collapse ':'Expand ')+esc(d.label);
           return `<button type="button" class="node-disclosure" data-node="${esc(d.id)}" title="${label}" aria-label="${label}" aria-expanded="${expanded}" onclick="event.stopPropagation();graphBridge.toggle(this.dataset.node)">${expanded?'−':'+'}</button>`;
         }
-        cy.nodeHtmlLabel([{query:'node',tpl:d=>`<div class="node-card ${esc(d.state)}" data-node="${esc(d.id)}" onclick="selectNode(event,this.dataset.node)"><div class="node-label">${disclosure(d)}${esc(d.label)}</div>${diagram?'':captionDetails(d)}</div>`}],{enablePointerEvents:true});
+        // A diagram card owns the press. If Cytoscape activates the node on mousedown,
+        // the label plugin replaces the card before mouseup and WebKit drops the click.
+        const cardPress=diagram?' onmousedown="event.stopPropagation()"':'';
+        cy.nodeHtmlLabel([{query:'node',tpl:d=>`<div class="node-card ${esc(d.state)}" data-node="${esc(d.id)}"${cardPress} onclick="selectNode(event,this.dataset.node)"><div class="node-label">${disclosure(d)}${esc(d.label)}</div>${diagram?'':captionDetails(d)}</div>`}],{enablePointerEvents:true});
         function layoutGraph(kind){let options={animate:false,fit:false,padding:35};switch(kind){
           case'radial':Object.assign(options,{name:'breadthfirst',directed:true,circle:true,spacingFactor:1.25});break;
           case'circle':Object.assign(options,{name:'circle',spacingFactor:1.15});break;
@@ -336,6 +365,8 @@ public final class InteractiveGraphView extends JPanel implements AutoCloseable 
           default:Object.assign(options,{name:'breadthfirst',directed:true,spacingFactor:1.35});kind='hierarchy';
         }cy.layout(options).run();resizeGraph();graphBridge.message(`Applied ${kind} layout to ${cy.nodes(':visible').length} node(s).`)}
         function fitGraph(){cy.fit(cy.elements(':visible'),Math.min(35,cy.width()/8,cy.height()/8))}
+        const viewportHistory=[];
+        let viewportToRestore;
         let resizePending=false;
         function resizeGraph(){
           if(resizePending)return;
@@ -343,7 +374,10 @@ public final class InteractiveGraphView extends JPanel implements AutoCloseable 
           requestAnimationFrame(()=>{
             resizePending=false;
             cy.resize();
-            fitGraph();
+            if(viewportToRestore){
+              cy.viewport(viewportToRestore);
+              viewportToRestore=undefined;
+            }else fitGraph();
             if(diagram)cy.forceRender();
           });
         }
@@ -366,7 +400,18 @@ public final class InteractiveGraphView extends JPanel implements AutoCloseable 
           key.innerHTML=key.hidden?'':Object.entries(edgeKinds).filter(([id])=>kinds.has(id)).map(([,entry])=>
             `<span class="edge-key-item"><span class="edge-key-swatch" style="color:${entry.color};border-top-style:${entry.style}" aria-hidden="true"></span>${entry.label}</span>`).join('');
         }
-        function setGraph(model){cy.elements().remove();cy.add(model.nodes);cy.add(model.edges.map(e=>{if(!e.data.directed)e.classes='undirected';return e}));updateEdgeKey(model.edges);if(diagram)layoutDiagram();else layoutGraph('hierarchy');graphBridge.message(`${model.nodes.length} node(s), ${model.edges.length} relation(s)`)}
+        function setGraph(model,transition='reset',levels=1){
+          if(transition==='reset')viewportHistory.length=0;
+          if(transition==='push')viewportHistory.push({zoom:cy.zoom(),pan:{...cy.pan()}});
+          if(transition==='pop')viewportHistory.splice(Math.max(0,viewportHistory.length-levels+1));
+          viewportToRestore=transition==='pop'?viewportHistory.pop():undefined;
+          cy.elements().remove();
+          cy.add(model.nodes);
+          cy.add(model.edges.map(e=>{if(!e.data.directed)e.classes='undirected';return e}));
+          updateEdgeKey(model.edges);
+          if(diagram)layoutDiagram();else layoutGraph('hierarchy');
+          graphBridge.message(`${model.nodes.length} node(s), ${model.edges.length} relation(s)`);
+        }
         function selectNode(event,id){event.stopPropagation();let node=cy.getElementById(id),extend=event.metaKey||event.ctrlKey||event.shiftKey;if(!extend)cy.nodes().unselect();if(extend&&node.selected())node.unselect();else node.select();if(diagram)graphBridge.inspect(id)}
         function selectedIds(){return cy.nodes(':selected').map(n=>n.id())}function descendants(root){let level=Number(root.data('level')),found=cy.collection(),pending=root.neighborhood('node'),seen=new Set([root.id()]);while(pending.length){let next=cy.collection();pending.forEach(n=>{if(seen.has(n.id()))return;seen.add(n.id());if(Number(n.data('level'))>level){found=found.union(n);next=next.union(n.neighborhood('node'))}});pending=next}return found}
         function collapseSelected(){let roots=cy.nodes(':selected');if(!roots.length){graphBridge.message('Select one or more nodes to collapse.');return}let hidden=cy.collection();roots.forEach(n=>hidden=hidden.union(descendants(n)));hidden.hide();graphBridge.message(`Collapsed ${hidden.length} deeper node(s).`);fitGraph()}

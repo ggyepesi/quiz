@@ -10,7 +10,8 @@ the diagram does not execute a build or fetch from a datasource.
 | To do this | Use this control |
 |---|---|
 | Read what a box or arrow means | Click it. Click **Open configuration path** in the explanation when available to inspect the exact rule or field. |
-| Show or fold a class's fields | Click **+** or **−** on the class box. Classes start with their fields folded. The class keeps the fields' external arrows when folded. Click a summary arrow to see the individual connections. |
+| Focus on a class's fields | Click **+** on the class box. The diagram shows that class, its fields and their direct connections. Use **+** on a connected class to follow its fields. Click **−** on the focused class to return to the previous diagram and its zoom and position. |
+| Read connections when fields are folded | Click a summary arrow in the overview to see the individual connections. |
 | Move around the diagram | Drag the background to pan, scroll to zoom, or choose **Fit graph** to restore the full view. |
 | Give the diagram more room | Choose **To window** inside the **Configuration graph** tab. **Back to panel** docks the same view. |
 | Find a specific datasource recipe | Choose **Datasource contributions**, open a datasource and class, then select a rule and choose **Open configuration path**. **Back** returns to the selected link. |
@@ -19,6 +20,8 @@ the diagram does not execute a build or fetch from a datasource.
 Right-click leaves the view in place. Boxes marked **Field** belong to classes. The arrow key
 uses blue for datasource contributions, green for field relationships, dashed orange for
 inheritance and dotted gray for other relationships. The arrow captions say what actually happens.
+Boxes marked **Selection** supply starting instances to a graph. In Egyptian Gods, **Ogdoad only**
+feeds **OgdoadMemberAdmission**. Click its arrow to inspect the admission rule.
 
 ## What the overview should explain
 
@@ -395,8 +398,10 @@ the same projection, descriptions and order as the view; `ConfigurationPaths.rep
 it. Properties are named from the local property cache as in the graph editor, with their ids
 kept beside the names. Review changes there and regenerate it with
 `-Dconfiguration.paths.write=true`. The checked-in `docs/configuration-graph.txt` lists the
-diagram's boxes and arrows for the whole Egyptian Gods model, with fields folded and shown;
-regenerate it with `-Dconfiguration.graph.write=true`.
+diagram's boxes and arrows for the whole Egyptian Gods model as it opens, then the focused
+views for **DeityGroup** and **AssessorOfMaat**. Arrow endpoints include qualified names so
+fields that share a caption remain distinct. Review changes there and regenerate it with
+`-Dconfiguration.graph.write=true`.
 
 ### What would demonstrate that it works
 

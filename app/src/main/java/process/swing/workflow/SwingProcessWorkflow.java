@@ -632,8 +632,8 @@ public final class SwingProcessWorkflow {
             for (ProcessWorkflowPlan.Tab tab : definitions) {
                 if (tab.content() != null) {
                     JComponent content = tab.content().get();
-                    tabs.addTab(tab.title(), content == null
-                            ? new JLabel("  (none)") : content);
+                    tabs.addTab(tab.title(), withSummary(tab, content == null
+                            ? new JLabel("  (none)") : content));
                     continue;
                 }
                 List<Viewable> cards = new ArrayList<>(tab.cards());
@@ -646,9 +646,17 @@ public final class SwingProcessWorkflow {
                 }
                 JComponent content = builder == null ? new JLabel("  (none)")
                         : builder.build();
-                tabs.addTab(tab.title() + " (" + cards.size() + ")", content);
+                tabs.addTab(tab.title() + " (" + cards.size() + ")", withSummary(tab, content));
             }
             return tabs;
+        }
+
+        private static JComponent withSummary(ProcessWorkflowPlan.Tab tab, JComponent content) {
+            if (tab.summary().isBlank()) return content;
+            var panel = new JPanel(new BorderLayout());
+            panel.add(Dialogs.wrapped(tab.summary()), BorderLayout.NORTH);
+            panel.add(content, BorderLayout.CENTER);
+            return panel;
         }
 
         private JPanel page(String stage, String description) {

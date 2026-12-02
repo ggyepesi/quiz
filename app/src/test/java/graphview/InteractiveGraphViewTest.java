@@ -31,6 +31,21 @@ class InteractiveGraphViewTest {
                 () -> assertFalse(page.contains("__CYTOSCAPE__")));
     }
 
+    @Test void diagramEdgesAndLabelsUseDirectDrawingAcrossViewportChanges() {
+        String page = InteractiveGraphView.page();
+        assertTrue(page.contains("renderer.drawLayeredElements=renderer.drawElements"),
+                "the embedded renderer cannot rely on the cached edge layer after a resize");
+        assertTrue(page.contains("renderer.drawCachedElements=renderer.drawElements"),
+                "the alternate redraw path must also paint labels without cached textures");
+    }
+
+    @Test void diagramCardsKeepTheirMousePressUntilTheClick() {
+        String page = InteractiveGraphView.page();
+        assertTrue(page.contains("cardPress=diagram?' onmousedown=\"event.stopPropagation()\"'"),
+                "the canvas must not rebuild the pointed-at diagram card between press and release");
+        assertTrue(page.contains("${cardPress} onclick=\"selectNode(event,this.dataset.node)\""));
+    }
+
     @Test void modelJsonPreservesProviderNeutralNodeAndEdgeMeaning() throws Exception {
         GraphViewModel model = new GraphViewModel(
                 List.of(new GraphViewModel.Node("Q1", "One", java.net.URI.create("https://example.test/Q1"),

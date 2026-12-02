@@ -37,11 +37,20 @@ public record ProcessWorkflowPlan(
     public record Tab(String title, List<? extends Viewable> cards,
                       Function<Viewable, JComponent> decoration,
                       Supplier<? extends JComponent> content,
-                      boolean initiallySelected) {
+                      boolean initiallySelected, String summary) {
         public Tab {
             title = title == null ? "Items" : title;
             cards = cards == null ? List.of() : List.copyOf(cards);
             decoration = decoration == null ? ignored -> null : decoration;
+            summary = summary == null ? "" : summary;
+        }
+        public Tab(String title, List<? extends Viewable> cards,
+                   Function<Viewable, JComponent> decoration, Supplier<? extends JComponent> content,
+                   boolean initiallySelected) {
+            this(title, cards, decoration, content, initiallySelected, "");
+        }
+        public Tab withSummary(String summary) {
+            return new Tab(title, cards, decoration, content, initiallySelected, summary);
         }
         public Tab(String title, List<? extends Viewable> cards) {
             this(title, cards, null, null, false);
