@@ -1,0 +1,485 @@
+<!doctype html>
+<!-- Generated from configuration-contribution-graph.md by DocsHtmlIsGeneratedTest. Edit the Markdown, then regenerate. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The configuration graph · quiz docs</title>
+  <style>
+    :root { color-scheme: light; --paper: #f6f7f3; --card: #fff; --ink: #182721;
+      --muted: #485c51; --green: #176043; --line: #d6e1d9; --night: #143629; --code: #eef2ee; }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) { --paper: #121716; --card: #1a2120; --ink: #e3e9e6;
+        --muted: #9aa8a3; --green: #6cc4b2; --line: #2e3836; --night: #0e2219; --code: #222b29;
+        color-scheme: dark; }
+    }
+    :root[data-theme="dark"] { --paper: #121716; --card: #1a2120; --ink: #e3e9e6;
+      --muted: #9aa8a3; --green: #6cc4b2; --line: #2e3836; --night: #0e2219; --code: #222b29;
+      color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.6 system-ui, sans-serif; }
+    header { background: var(--night); color: #dcefe3; padding: .9rem 0; font-size: .9rem; }
+    header a { color: #f4fff8; }
+    .wrap { max-width: 56rem; margin: auto; padding: 0 1rem; }
+    main { margin: 1.5rem auto 3rem; padding: clamp(1rem, 3vw, 2rem); background: var(--card);
+      border: 1px solid var(--line); border-radius: .8rem; }
+    h1, h2, h3 { font-family: Georgia, serif; line-height: 1.2; }
+    h1 { margin-top: 0; font-size: clamp(1.8rem, 1.3rem + 2.2vw, 2.6rem); overflow-wrap: anywhere; }
+    a { color: var(--green); text-underline-offset: .18em; overflow-wrap: anywhere; }
+    code { background: var(--code); padding: .05em .3em; border-radius: .25em; font-size: .9em; }
+    pre { background: var(--code); padding: .8rem 1rem; border-radius: .5rem; overflow-x: auto; }
+    pre code { background: none; padding: 0; }
+    .table-wrap { overflow-x: auto; margin: 1rem 0; }
+    table { border-collapse: collapse; min-width: 100%; font-size: .92rem; }
+    th, td { border: 1px solid var(--line); padding: .4rem .6rem; text-align: left; vertical-align: top; }
+    th { background: var(--code); }
+    blockquote { margin: 1rem 0; padding: .2rem 1rem; border-left: 3px solid var(--green); color: var(--muted); }
+    footer { color: var(--muted); font-size: .85rem; padding-bottom: 2rem; }
+  </style>
+</head>
+<body>
+  <header><div class="wrap"><a href="index.html">Documentation</a> · The configuration graph</div></header>
+  <div class="wrap">
+    <main>
+<h1 id="the-configuration-graph">The configuration graph</h1>
+<p><strong>Status.</strong> Design proposal for Unified Workbench. The examples describe existing configurations
+and saved results. The graph views, producer links, and class-origin links described below are
+proposed.</p>
+<h2 id="what-the-overview-should-explain">What the overview should explain</h2>
+<p>Start with what the project produces. For Egyptian Gods, that means deities, deity groups, the
+members of each group, and useful fields on those records. The reader should be able to follow a
+path from any output to the rule that produces it and from that rule to its inputs. To find out
+when the rule runs, follow it into the Build plan. To find out why a rule was added, follow its
+saved evidence where available.</p>
+<p>A datasource name alone is too coarse. Wikidata supplies items, and specific properties determine
+which items are deities or group candidates. Wikipedia supplies both an editorial category
+used to find groups and individual articles used to fill fields. The item-to-article connection
+is worth showing in its own right.</p>
+<p><strong>Drawing 1 — Egyptian Gods at project scale</strong></p>
+<pre><code class="language-text">Wikidata items
+  │ instance of Egyptian deity, including subclasses
+  │ with an English Wikipedia article
+  ▼
+EgyptianDeity ── seeds Wikidata relation paths ───┐
+                 and a group type check           │
+                                                  ▼
+Wikipedia category articles ── resolve QIDs ──► DeityGroup
+                                                  │
+                                                  ▼
+                                        Corresponding group articles
+                                                  │ membership evidence
+                                                  ▼
+EgyptianDeity ─── supplies compatible targets ──► Group members
+                                                  ▲
+Saved table-row decisions ── supply assessor links┘
+</code></pre>
+<p>In the category branch, the articles supply identities via their recorded QIDs. In the Wikidata
+branch, <strong>DeityGroupDiscovery</strong> starts from deities, follows <strong>has part</strong> in reverse or <strong>part of</strong>
+or <strong>member of</strong> forward, then checks <strong>instance of</strong> and the <strong>subclass of</strong> hierarchy for
+<strong>group of mythical characters</strong>. Both branches can produce instances of the declared
+<code>DeityGroup</code>. Their exact predicates, category name, scope, and limits remain available one
+step down. <a href="../data/wikidata/egyptiangods/egyptiangods.model.json">Egyptian Gods model</a></p>
+<p>Drawing 1 is hand-drawn to explain the idea. The overview in the workbench is produced from the
+configuration by one fixed rule: it shows the project's classes and, for each class, the rules
+that produce its population. Fields, their sources, membership evidence and policies are not in
+the overview. They appear when the reader focuses a class or field, which shows its immediate
+inputs and outputs, and the reader follows a connection if more detail is needed. A rule can
+consume several inputs and several rules can use one output. The configuration tree remains
+the way into the declarations and editors.</p>
+<h2 id="one-rule-with-visible-inputs-and-outputs">One rule with visible inputs and outputs</h2>
+<p>Each configured rule answers the same questions. Show these answers in the selected step's
+details. The graph only needs the names that let the reader follow the path.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Question</th>
+<th>What the graph shows</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Where do we start?</td>
+<td>A source selection, class population, particular instance, saved selection, or retained document. Show the applicable scope and any configured bound.</td>
+</tr>
+<tr>
+<td>How do we find or read the result?</td>
+<td>The actual configured method, such as a property and its direction, a named category, an infobox row, a table column, or a local filter.</td>
+</tr>
+<tr>
+<td>How do we identify it?</td>
+<td>The source's own identifier and the correspondence used to resolve it. Under the agreed #603 design, each instance has one stable internal identity that joins its source identities in a stored register. <a href="curation-acceptance-and-identity.html#identity-per-datasource">Identity per datasource</a></td>
+</tr>
+<tr>
+<td>Where does it go?</td>
+<td>The class, field, or evidence that receives it. Show each output if an operation does more than one thing.</td>
+</tr>
+<tr>
+<td>What may it change and when?</td>
+<td>The matching execution phase and policy, such as filling a value during Generate, linking a compatible instance, or proposing a record for review.</td>
+</tr>
+<tr>
+<td>Where can I inspect or edit it?</td>
+<td>The original setting, with links to evidence or saved decisions where they exist.</td>
+</tr>
+</tbody>
+</table></div>
+<p>For <strong>Population</strong>, list every configured producer of the class. For <strong>Source</strong> on a field, list
+the rules that can supply its values or evidence. If one rule produces a record and proposes a link
+to it, both destinations point to that same rule. A label, predicate, or matching name on its own
+does not grant permission to add a member.</p>
+<p><strong>Drawing 2 — Show the correspondence before the article rule</strong></p>
+<pre><code class="language-text">EgyptianDeity instance
+        │ has Wikidata identity
+        ▼
+Wikidata item (QID)
+        │ follow the item's sitelink for English Wikipedia
+        ▼
+Corresponding Wikipedia article
+        ├─ read the lead sentence ───► summary on the same deity
+        └─ read the Symbol row ──────► symbol on the same deity
+</code></pre>
+<p>The QID and sitelink determine which article corresponds to the instance. The label is for
+display. Build reuses a retained correspondence without asking Wikidata again and shares that
+answer across all in-memory copies of the item. In the category workflow, resolution starts
+with the Wikipedia page and reads its recorded Wikidata QID. Both directions should name
+the lookup they use. The class-level correspondence is shared by all the article rules that need it.</p>
+<p>For other providers, the graph can show a different explicit lookup. For example, the MANTO
+pilot can use the published QID on a record to suggest a matching loaded character. A recorded
+correspondence identifies the source record for the instance. The citation or revision identifies
+the evidence used for a particular claim. Once the agreed identity register is implemented,
+instance details can show the Wikidata QID, Wikipedia page, or other source identifiers beside
+the internal identity that joins them. This is a later addition to the graph.
+<a href="manto-argonauts-pilot.html">MANTO pilot</a> · <a href="curation-acceptance-and-identity.html#identity-per-datasource">Identity per datasource</a></p>
+<p>Show the outcome of each source step:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Outcome</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Unresolved</td>
+<td>A category article has no recorded QID.</td>
+</tr>
+<tr>
+<td>Examined empty</td>
+<td>We read the article successfully and found no <strong>Symbol</strong> row.</td>
+</tr>
+<tr>
+<td>Provider failure</td>
+<td>The request failed before we could read the article.</td>
+</tr>
+<tr>
+<td>Not applicable</td>
+<td>A Wikidata field source cannot serve a Wikipedia-only instance. This outcome is agreed under #603 and still to be implemented.</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="https://github.com/ggyepesi/quiz/issues/603">Curation and source identity agreement</a></p>
+<h2 id="what-a-contribution-can-do">What a contribution can do</h2>
+<p>Use the effect on the project to name the contribution. The same source can support several
+effects. For schema changes, <strong>propose</strong> describes the discovery result and <strong>create</strong> or
+<strong>change</strong> describes the authorized configuration change. The user can authorize a change
+individually or configure a visible, editable pattern in advance. The resulting declaration
+should identify the authorizing pattern when one was used.
+<a href="curation-acceptance-and-identity.html#configuration-is-the-users">Configuration approval rules</a></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Contribution</th>
+<th>Destination</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Identify or name an instance</td>
+<td>The identity, display name, or aliases of a declared class</td>
+<td>Use the Wikidata QID as identity and its English label as the display name.</td>
+</tr>
+<tr>
+<td>Find a corresponding source record</td>
+<td>A class-level correspondence, visible on individual instances as provenance</td>
+<td>Follow the English Wikipedia sitelink so several fields can read the same article.</td>
+</tr>
+<tr>
+<td>Discover and admit instances of a declared class</td>
+<td>The class's population</td>
+<td>Admit Wikipedia category articles with resolved QIDs as <code>DeityGroup</code> instances. The configured population rule authorizes admission.</td>
+</tr>
+<tr>
+<td>Classify existing instances</td>
+<td>The chosen class or subclass population</td>
+<td>Use an authored subclass condition to assign compatible base instances to the subclass.</td>
+</tr>
+<tr>
+<td>Propose a new class</td>
+<td>A draft declaration with a proposed population or producer</td>
+<td>A numbered source edition can motivate a class such as <code>ClassicalPassage</code>, one instance per cited section.</td>
+</tr>
+<tr>
+<td>Propose a new field or mapping</td>
+<td>A draft field definition or an existing field's source setting</td>
+<td>The <strong>Symbol</strong> infobox row motivates a text field. The class declares its meaning, type, cardinality, and source.</td>
+</tr>
+<tr>
+<td>Fill a field value</td>
+<td>An existing instance's declared field</td>
+<td>Read <strong>Symbol</strong> into a text field, or read Wikidata <strong>child</strong> statements into a declared collection of compatible references.</td>
+</tr>
+<tr>
+<td>Link loaded instances</td>
+<td>A reference or collection on an existing instance</td>
+<td>Resolve a group article's member links to loaded deities and use the configured policy for <code>members</code>.</td>
+</tr>
+<tr>
+<td>Produce a record and propose a link to it</td>
+<td>A declared class's population and a receiving reference field</td>
+<td>The Perseus recipe proposes a cited <code>ClassicalPassage</code> and a link from the owning work's <code>passages</code> collection.</td>
+</tr>
+<tr>
+<td>Supply evidence or a review decision</td>
+<td>A named decision about an admission, field, or relationship</td>
+<td>Keep a group's <strong>Members</strong> row at its exact revision, or reuse a saved choice about a competing membership claim.</td>
+</tr>
+<tr>
+<td>Derive a class population from existing instances</td>
+<td>The declared output class and its materialized population</td>
+<td>A transformation filters historical positions to produce <code>PositionWithHolders</code>. Its input and filter belong in the same graph as datasource reads.</td>
+</tr>
+</tbody>
+</table></div>
+<p>An article can suggest a class other than a group. A useful reason to propose a class is that
+the source describes distinct records we need to identify, reference, or give their own
+fields. The proposal should say what <strong>one instance</strong> represents, suggest a name, link to the
+evidence, and show any suggested superclass, identity rule, producer, and fields. Inheritance
+follows what the records represent. A class of individual members can extend
+<code>DeityGroupMember</code>. A class of a particular kind of group can extend <code>DeityGroup</code>. Group
+presentation applies when the class designates its members collection.</p>
+<h2 id="follow-a-contribution-through-real-configurations">Follow a contribution through real configurations</h2>
+<h3 id="1-find-group-instances-from-a-category">1. Find group instances from a category</h3>
+<p><strong>Drawing 3 — <code>DeityGroup → Population</code></strong></p>
+<pre><code class="language-text">Category: Groups of Egyptian deities
+        │ read direct articles, up to 100
+        ▼
+Wikipedia articles
+        │ read each page's recorded Wikidata QID
+        ├─ resolved ───► DeityGroup instances
+        └─ unresolved ► Report the article
+</code></pre>
+<p>The user supplied the category after investigating Wikidata group results. Build reads the
+saved category. A group can remain in the population with zero known members. Its admission
+and the filling of its members collection are separate decisions.
+<a href="configuration-plan-tree.html">Category and group modeling</a></p>
+<h3 id="2-read-fields-on-an-already-identified-deity">2. Read fields on an already identified deity</h3>
+<p>Starting from a deity such as Anubis, follow the explicit English Wikipedia correspondence,
+then select a part of that article. The <strong>Symbol</strong> rule projects the configured infobox value to
+<code>EgyptianDeity.symbol</code>. The <strong>Summary</strong> rule projects the lead sentence to
+<code>EgyptianDeity.summary</code>. Opening either field's path shows the article lookup and which part of
+the article supplies that field. Opening the correspondence shows both fields as consumers.
+<a href="datasource-evidence-types.html">Datasource evidence by operation</a></p>
+<h3 id="3-decide-group-membership-from-more-than-one-source">3. Decide group membership from more than one source</h3>
+<p><strong>Drawing 4 — <code>DeityGroup.members</code> has several inputs</strong></p>
+<pre><code class="language-text">Wikidata has part (P527) ───────────► Group-side list ────┐
+Wikidata part of or member of ───────► Member-side claims ┤
+Article's Members infobox row ───────► Group-side list ────┤
+Already loaded compatible instances ────────────────────┤
+Applicable saved decisions ─────────────────────────────┤
+                                                         ▼
+                                    Policy on DeityGroup.members
+                                      ├─► members
+                                      └─► Review conflicts
+</code></pre>
+<p><strong>Ennead</strong> illustrates a Wikipedia group-side list and competing Wikidata member-side claims.
+The saved outcome contains nine members, including Nephthys and excluding Mut. Nephthys's
+admission to <code>EgyptianDeity</code> and her membership in Ennead are separate steps. <strong>Ogdoad</strong>
+illustrates agreement between Wikidata's listed members and member-side evidence and has eight
+saved members. Opening <strong>Membership evidence</strong> on the group shows the sources for actual
+members. Following the policy in configuration shows how the decision is made for all groups
+in scope.
+<a href="corroborated-membership.html">Membership policy and Egyptian Gods examples</a> ·
+<a href="../data/wikidata/egyptiangods/egyptiangods.membership.tsv">Saved membership baseline</a></p>
+<p>The graph should show the membership policy as its own node, linked to the setting on
+<code>DeityGroup.members</code>. Build inputs and sources can link to that node from its member
+contributions. Use the same policy explanation in both places. The datasource rows describe
+which evidence each source supplies. The policy node describes how those inputs decide the list
+and when Build asks for review.</p>
+<h3 id="4-a-discovered-table-and-a-class-pending-re-review">4. A discovered table and a class pending re-review</h3>
+<p>The first group result linked only the assessors that could be matched to loaded deities.
+The article's Wilkinson table lists 42 names and details. An agent session created
+<code>AssessorOfMaat</code> and <code>CavernDeityEntry</code> outside the user-confirmed configuration path.
+The saved baseline preserves four existing deity links and 38 assessor records. It shows
+the Cavern deities of the underworld with zero members. Under #603, the table material is
+pending re-review. The user decides the class and identity for accepted candidates. Account
+for the saved records and references before retiring either class, and keep a class if the
+user explicitly chooses to keep it. Contextual details such as a cave or deed can stay as
+cited evidence until the user decides how to model them.
+<a href="https://github.com/ggyepesi/quiz/issues/603">#603 re-review and authorization</a> ·
+<a href="../data/wikidata/egyptiangods/egyptiangods.membership.tsv">Saved membership baseline</a></p>
+<p><strong>Drawing 5 — How the table should be reviewed</strong></p>
+<pre><code class="language-text">Initial result → Inspect Assessors of Maat → Find the Wilkinson table
+                                              │ cited candidates
+                                              ▼
+                                 Review proposed memberships
+                                   ├─ link a compatible existing deity
+                                   ├─ confirm admission with class and identity
+                                   └─ reject the proposed membership
+
+If a new class or field is useful → Propose configuration → User confirmation
+</code></pre>
+<p>The current table recipe selects <strong>Name of the deity</strong> for the caption, keeps the row cells in
+<code>rowDetails</code>, and maps the group reference to <code>groups</code>. A compatible loaded deity may be
+reused. The recipe can propose a separate row record where appropriate and optionally retain
+resolved deity links. A row record has its own identity within the source table and keeps
+its evidence. The graph can reveal those details from the actual rule.</p>
+<p><strong>Drawing 6 — Two destinations and one rule, illustrated by the existing table recipe</strong></p>
+<pre><code class="language-text">Wikipedia table-row recipe
+  ├─ propose typed record ──► Population of the selected row class
+  └─ propose member reference ──► DeityGroup.members
+</code></pre>
+<p>Today the recipe is authored under <code>DeityGroup.members</code>. For a user-approved recipe, the
+proposed class view exposes that same setting under <strong>Population → Produced by</strong>. Editing it
+from either end should open the existing editor. The class can link to the discovery evidence
+that motivated its declaration wherever that evidence has been saved.
+<a href="wikipedia-structure-discovery.html#configured-table-row-instances">Table-row workflow</a> ·
+<a href="../data/wikidata/egyptiangods/egyptiangods.curation.json">Saved assessor records</a></p>
+<h3 id="5-use-a-configured-document-and-an-exact-citation">5. Use a configured document and an exact citation</h3>
+<p>In Mythology, the user-approved <code>ClassicalPassage</code> class models one numbered section of a
+configured Perseus edition. <strong>ClassicalWork → passages</strong> declares that class as its field
+type. The field's review recipe starts with Apollodorus's edition and chapter citation, then proposes
+passage records with exact citations and links them to the owning work on acceptance. The
+recipe also suggests references to compatible loaded characters for review.</p>
+<p><strong>Drawing 7 — A user-approved producer visible from the class and receiving field</strong></p>
+<pre><code class="language-text">Perseus edition → Chapter citation → Numbered sections
+                                           │
+                                           ▼
+                                  Text passages as instances
+                  ┌────────────────────────┴────────────────────┐
+                  ▼                                             ▼
+     Proposes ClassicalPassage records       Proposes links in ClassicalWork.passages
+</code></pre>
+<p>Both destinations can open the same review recipe. This example demonstrates the two links
+using an agreed class.
+<a href="perseus-passage-pilot.html">Perseus passage pilot</a></p>
+<h3 id="6-produce-new-instances-through-a-local-transformation">6. Produce new instances through a local transformation</h3>
+<p><code>PositionWithHolders</code> in Historical Positions is a separate example of a class producer.
+The path starts from an already generated class population and runs a saved transformation.
+The output class's declaration owns that producer and its materialization. A consuming
+project follows a referenced population to get the selected materialized instances.
+The same graph vocabulary shows the input, rule, output, and where the output is used.
+<a href="transformation-models-as-datasources.html">Transformation models and materialized populations</a></p>
+<h2 id="where-a-rule-sits-in-the-pipeline">Where a rule sits in the pipeline</h2>
+<p>The <strong>configuration path</strong> shows dependencies. The <strong>Build plan</strong> shows the order in which
+those dependencies are satisfied in this run. The same rule may be used in both the first and
+final <strong>Generate project</strong> steps. A review-only recipe can contribute accepted data to the
+project through saved curation even when its proposal action has no scheduled Build step.</p>
+<p><strong>Drawing 8 — Pipeline placement in Egyptian Gods, abbreviated</strong></p>
+<pre><code class="language-text">Generate project
+  ├─ Wikidata rules acquire deity instances
+  └─ Category rule acquires group instances
+        │
+        ▼
+Run and apply configured population graphs
+        │
+        ▼
+Generate project
+  ├─ Acquire pending identities and applicable reviewed admissions
+  └─ Acquire configured values and evidence
+        │
+        ▼
+Apply membership policy and available saved decisions
+  ├─ decisions complete ─────► Save project
+  └─ decision needed ────────► Awaiting membership decision
+
+Find data review → Save accepted curation
+                     ├─► Apply saved values and references
+                     └─► Reviewed admissions feed final Generate
+</code></pre>
+<p>The exact Build placement comes from the current plan. For any rule, show each step that uses
+it and whether this run will execute or reuse its result. Applied curation belongs with the
+outputs it changes and the evidence it relies on. Selecting the path or Build step is
+inspection. An explicit action starts execution or changes state.
+<a href="transformation-models-as-datasources.html">Build and artifact dependencies</a> ·
+<a href="curation-acceptance-and-identity.html">Curation and identity</a></p>
+<h2 id="how-to-explore-it-in-unified-workbench">How to explore it in Unified Workbench</h2>
+<p><strong>Drawing 9 — One project graph at three useful levels</strong></p>
+<pre><code class="language-text">Project overview            Selected path                 Step details
+─────────────────────        ────────────────────────      ─────────────────────
+Egyptian Gods                Article correspondence       Reads
+  EgyptianDeity      ─────►       ↓                       Identifies
+    symbol                   Wikipedia Symbol row         Fills
+  DeityGroup                      ↓                       Runs during
+    members                  EgyptianDeity.symbol        Open configuration
+                                                         Show in Build plan
+</code></pre>
+<p>The graph is a navigator over paths, not a canvas that draws every node and edge. A drawn graph
+of a real project — a dozen groups, many fields, more than a dozen class rules — is unreadable,
+and laying it out would become its own problem. The three levels in Drawing 9 are lists and
+paths in the shared source → action → result navigator; moving along <strong>Uses</strong> and <strong>Used by</strong>
+replaces seeing everything at once. The drawings in this note are explanations, not screens.</p>
+<ul>
+<li>Start with classes and meaningful outputs. Expand only the path being inspected. Use
+<strong>Uses</strong> and <strong>Used by</strong> to follow shared inputs, and show the name of the destination class
+or field in any view that combines contributions.</li>
+<li>Expose the explicit cross-source lookup even in a short path. Show one link to the shared
+correspondence when several rules consume it.</li>
+<li>Put operation settings in the existing <strong>Configuration</strong> editor and put explanations in
+<strong>Explanation</strong>. Give the graph an <strong>Open configuration</strong> link to the original setting.</li>
+<li>Use the existing <strong>Build inputs and sources</strong> view as the datasource index into these
+paths. <strong>By datasource</strong> and <strong>By class</strong> regroup the same rows, which already hold
+datasource, class, role, items, how, and when. A datasource heading lets the reader
+browse its classes. A class selection shows its own rows. Each row or item can open its
+exact graph path, including any membership policy that consumes it.</li>
+<li>Show named saved decisions on the relevant output. Show the particular instance, citation,
+or source revision when inspecting why a saved value or admission was chosen.</li>
+</ul>
+<h2 id="implementation-starting-point">Implementation starting point</h2>
+<p>Make the first slice a read-only projection of the applied Egyptian Gods configuration. Reuse
+the existing configuration reference inventory for stable sites and references, the compiled
+source plan for what an operation reads and may change, and the Build plan for scheduling and
+reuse. Use <code>BuildSources</code> rows for the <strong>Build inputs and sources</strong> index and reuse their
+items and descriptions to identify each rule. Link to the existing membership setting for the
+policy explanation. Follow existing evidence and curation references for actual instance
+outcomes.</p>
+<p>Start with <strong>DeityGroup → Population</strong>, <strong>EgyptianDeity → symbol</strong>, and
+<strong>DeityGroup → members</strong>. Use <strong>ClassicalPassage → Population</strong> and
+<strong>ClassicalWork → passages</strong> to demonstrate the two links to a shared producer in a follow-up.
+Use the current Assessors and Cavern records as the baseline for #603 re-review. Once an
+approved class addition needs to preserve its origin, decide what evidence reference is
+needed. Older declarations can still show their configured producers.</p>
+<p>The projection gets a checked-in text rendering before the view is built, as
+<code>docs/build-sources.txt</code> does for Build inputs (directive 16): the Egyptian Gods overview and
+the three starting paths, regenerated with a write flag and compared by a test. A change to the
+configuration or to the projection then shows up as a reviewable difference in that file,
+rather than only in the window.</p>
+<h3 id="what-would-demonstrate-that-it-works">What would demonstrate that it works</h3>
+<ul>
+<li>The checked-in rendering matches the projection of the saved Egyptian Gods model, and its
+difference after a configuration change is the intended one.</li>
+<li>From the project overview, trace both group population paths and see the difference
+between finding groups and finding group members.</li>
+<li>Open <strong>Symbol</strong> and see the English Wikipedia sitelink before the infobox projection.
+An examined-empty result and a provider failure are visibly different. Once #603's
+applicability outcome is implemented, verify it separately.</li>
+<li>Open <strong>ClassicalPassage → Population</strong> and <strong>ClassicalWork → passages</strong> and reach the same
+recipe through both. Its path shows what the recipe proposes and where acceptance adds
+the record and link.</li>
+<li>Follow <strong>Ennead</strong> and <strong>Ogdoad</strong> to the inputs that support their saved memberships.
+Follow a membership contribution in <strong>Build inputs and sources</strong> to the same policy
+node as <strong>DeityGroup → members</strong>, and from there to the setting where it is authored.</li>
+<li>Edit and Apply a source setting in the existing editor. The path and its Build
+placement reflect the applied change without a reload. Navigating the graph makes no
+requests and changes no declarations or curation.</li>
+</ul>
+<p>Related reading.
+<a href="configuration-plan-tree.html">Configuration tree and detail editors</a> ·
+<a href="datasource-evidence-types.html">Datasource evidence types and uses</a> ·
+<a href="corroborated-membership.html">Corroborated membership</a></p>
+
+    </main>
+    <footer>Generated from <code>docs/configuration-contribution-graph.md</code>; edit the Markdown, not this page.</footer>
+  </div>
+</body>
+</html>
