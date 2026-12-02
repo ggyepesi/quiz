@@ -293,6 +293,9 @@ class UnifiedWorkbenchPanelTest {
                 assertTrue(plan.isEnabled());
                 plan.doClick(0);
                 assertTrue(hasButton(workbench, "Execute"), "the first Build can be planned");
+                assertTrue(descendants(workbench).filter(JTabbedPane.class::isInstance).map(JTabbedPane.class::cast)
+                        .anyMatch(tabs -> tabs.indexOfTab("Configuration graph") >= 0),
+                        "the saved model's graph is part of the Unified Workbench Build plan");
             }
         });
         assertFalse(snapshot.exists(), "opening and planning must not build or save anything");

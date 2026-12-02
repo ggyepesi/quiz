@@ -36,7 +36,7 @@ import java.util.stream.Collectors;
 
 /** Another, read-only view of the saved configuration, with Build placements as details. */
 public final class BuildSources {
-    public static final String TITLE = "Build inputs and sources";
+    public static final String TITLE = "Datasource contributions";
     public static final String SAVED_CURATION = "Saved curation";
 
     private BuildSources() { }

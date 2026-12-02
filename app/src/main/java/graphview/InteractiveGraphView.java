@@ -49,12 +49,14 @@ public final class InteractiveGraphView extends JPanel implements AutoCloseable 
     }
     private final JPanel host = new JPanel(new BorderLayout());
     private final JLabel status = new JLabel("Run discovery to draw the graph.");
+    private final boolean diagram;
     // Written on the EDT, read on the FX thread — by the load handler that sends the
     // first graph, and by the bridge resolving a clicked node's link. A stale read here
     // would look like a node on screen having no link, intermittently.
     private volatile GraphViewModel model = new GraphViewModel(List.of(), List.of());
     private Consumer<Set<String>> selectionListener = ignored -> { };
     private Consumer<String> activationListener = ignored -> { };
+    private Consumer<String> disclosureListener = ignored -> { };
     private volatile WebEngine engine;
     // WebEngine stores Java members weakly. Retain the bridge for as long as the
     // page can call it; otherwise buttons keep running JavaScript but their Java
@@ -64,7 +66,17 @@ public final class InteractiveGraphView extends JPanel implements AutoCloseable 
     private volatile boolean closed;
 
     public InteractiveGraphView() {
+        this(false);
+    }
+
+    /** A diagram with labels only. Activating a node or edge asks the host to show its details. */
+    public static InteractiveGraphView diagram() {
+        return new InteractiveGraphView(true);
+    }
+
+    private InteractiveGraphView(boolean diagram) {
         super(new BorderLayout());
+        this.diagram = diagram;
         JToolBar tools = new JToolBar();
         tools.setFloatable(false);
         tools.add(button("Fit", "fitGraph()"));
@@ -91,18 +103,12 @@ public final class InteractiveGraphView extends JPanel implements AutoCloseable 
         tools.add(help);
         tools.addSeparator();
         tools.add(status);
-        add(tools, BorderLayout.NORTH);
+        if (!diagram) add(tools, BorderLayout.NORTH);
         add(host, BorderLayout.CENTER);
-        // A graph is often constructed on a non-selected tab. JavaFX loads the page,
-        // Cytoscape sees a zero-sized container, and the later tab selection used to
-        // leave its canvas at that size. Resize and fit whenever Swing reveals or
-        // resizes the shared component; callers should not need a graph-specific tab
-        // listener to make an ordinary hidden-tab lifecycle work.
+        // A tab can become visible without changing the WebView's dimensions.
+        // The page handles size changes after WebKit has laid out its viewport.
         addComponentListener(new java.awt.event.ComponentAdapter() {
             @Override public void componentShown(java.awt.event.ComponentEvent event) {
-                refresh();
-            }
-            @Override public void componentResized(java.awt.event.ComponentEvent event) {
                 refresh();
             }
         });
@@ -144,6 +150,10 @@ public final class InteractiveGraphView extends JPanel implements AutoCloseable 
         activationListener = listener == null ? ignored -> { } : listener;
     }
 
+    public void onDisclosure(Consumer<String> listener) {
+        disclosureListener = listener == null ? ignored -> { } : listener;
+    }
+
     @Override public void close() {
         closed = true;
         engine = null;
@@ -155,6 +165,7 @@ public final class InteractiveGraphView extends JPanel implements AutoCloseable 
 
     private void initializeFx(JFXPanel fxHost) {
         WebView web = new WebView();
+        web.setContextMenuEnabled(!diagram);
         WebEngine pageEngine = web.getEngine();
         engine = pageEngine;
         pageEngine.getLoadWorker().stateProperty().addListener((ignored, oldState, state) -> {
@@ -170,7 +181,7 @@ public final class InteractiveGraphView extends JPanel implements AutoCloseable 
                 pageEngine.executeScript("setGraph(" + modelJson(model) + ")");
             }
         });
-        pageEngine.loadContent(page());
+        pageEngine.loadContent(page(diagram));
         fxHost.setScene(new Scene(web));
     }
 
@@ -215,6 +226,16 @@ public final class InteractiveGraphView extends JPanel implements AutoCloseable 
             });
         }
         public void message(String value) { InteractiveGraphView.this.message(value); }
+        public void inspect(String id) {
+            SwingUtilities.invokeLater(() -> {
+                if (!closed) activationListener.accept(id);
+            });
+        }
+        public void toggle(String id) {
+            SwingUtilities.invokeLater(() -> {
+                if (!closed) disclosureListener.accept(id);
+            });
+        }
     }
 
     static String modelJson(GraphViewModel model) {
@@ -224,17 +245,24 @@ public final class InteractiveGraphView extends JPanel implements AutoCloseable 
             data.put("link", node.link() == null ? "" : node.link().toString());
             data.put("level", node.level()); data.put("state", node.state().name().toLowerCase());
             data.put("details", node.details());
+            data.put("disclosure", node.disclosure().name().toLowerCase(Locale.ROOT));
             return Map.<String, Object>of("data", data, "classes", data.get("state"));
         }).toList();
         List<Map<String, Object>> edges = model.edges().stream().map(edge -> Map.<String, Object>of("data",
                 Map.of("id", edge.id(), "source", edge.sourceId(), "target", edge.targetId(),
-                        "label", edge.label(), "directed", edge.directed()))).toList();
+                        "label", edge.label(), "directed", edge.directed(),
+                        "kind", edge.kind().name().toLowerCase(Locale.ROOT)))).toList();
         try { return JSON.writeValueAsString(Map.of("nodes", nodes, "edges", edges)); }
         catch (JsonProcessingException impossible) { throw new IllegalArgumentException(impossible); }
     }
 
     static String page() {
-        return PAGE.replace("__CYTOSCAPE__", resource(CYTOSCAPE)).replace("__HTML_LABEL__", resource(HTML_LABEL));
+        return page(false);
+    }
+
+    private static String page(boolean diagram) {
+        return PAGE.replace("__DIAGRAM__", Boolean.toString(diagram))
+                .replace("__CYTOSCAPE__", resource(CYTOSCAPE)).replace("__HTML_LABEL__", resource(HTML_LABEL));
     }
 
     private static String resource(String path) {
@@ -247,10 +275,16 @@ public final class InteractiveGraphView extends JPanel implements AutoCloseable 
     private static final String PAGE = """
         <!doctype html><html><head><meta charset="UTF-8"><style>
         html,body,#cy{width:100%;height:100%;margin:0;overflow:hidden;font:13px sans-serif;background:#f7f8fa}
+        body{display:flex;flex-direction:column}#cy{flex:1;min-height:0}
+        #edge-key:not([hidden]){display:flex;flex-wrap:wrap;gap:6px 18px;padding:7px 12px;border-top:1px solid #dfe4ec}
+        .edge-key-item{display:inline-flex;align-items:center;gap:6px;color:#243750}.edge-key-swatch{width:17px;border-top:3px solid currentColor}
         .node-card{box-sizing:border-box;min-width:145px;max-width:220px;padding:8px 10px;border:2px solid #8795aa;border-radius:10px;background:#e8eef8;text-align:center;box-shadow:0 1px 3px #0002;pointer-events:auto}
         .node-card.frontier{background:#fff2cc;border-color:#c59a28}.node-card.expanded{background:#dcefe2;border-color:#4e9567}.node-card.unavailable{background:#f7dddd;border-color:#b65e5e}
         .node-label{font-weight:600;overflow-wrap:anywhere}.node-link{display:inline-block;margin-top:3px;color:#1d5fa7;text-decoration:underline}.node-details{margin-top:3px;color:#596579;font-size:11px}
-        </style><script>__CYTOSCAPE__</script><script>__HTML_LABEL__</script></head><body><div id="cy"></div><script>
+        .node-disclosure{width:23px;height:23px;margin-right:5px;padding:0;border:1px solid #415d82;border-radius:4px;background:#fff;color:#193e70;font:700 16px sans-serif;line-height:1;cursor:pointer}
+        .node-disclosure:hover,.node-disclosure:focus-visible{background:#d6e5fc;outline:2px solid #194bb9;outline-offset:1px}
+        </style><script>__CYTOSCAPE__</script><script>__HTML_LABEL__</script></head><body><div id="cy"></div>
+        <div id="edge-key" role="group" aria-label="Arrow colors" hidden></div><script>
         // JavaFX WebKit differs from the Canvas contract here: lineTo() on an empty
         // path does not establish the first point, and closePath() then throws from
         // WCPathImpl. Cytoscape polygon arrows deliberately start with lineTo().
@@ -263,16 +297,36 @@ public final class InteractiveGraphView extends JPanel implements AutoCloseable 
           p.rect=function(){this.__graphPathStarted=true;return rect.apply(this,arguments)};
           p.closePath=function(){if(this.__graphPathStarted)return close.call(this)};
         })();
+        const diagram=__DIAGRAM__;
+        const edgeKinds={
+          contribution:{label:'Datasource contribution',color:'#194bb9',style:'solid'},
+          field:{label:'Field relationship',color:'#00734d',style:'solid'},
+          inheritance:{label:'Inheritance',color:'#a24300',style:'dashed'},
+          default:{label:'Other relationship',color:'#657285',style:'dotted'}
+        };
         let cy=cytoscape({container:document.getElementById('cy'),elements:[],selectionType:'single',boxSelectionEnabled:true,wheelSensitivity:0.25,style:[
-          {selector:'node',style:{'width':165,'height':62,'background-opacity':0,'border-width':0,'label':''}},
+          {selector:'node',style:{'width':165,'height':diagram?40:62,'background-opacity':0,'border-width':0,'label':''}},
           {selector:'node:selected',style:{'overlay-color':'#3478c8','overlay-opacity':0.18,'overlay-padding':8}},
-          {selector:'edge',style:{'curve-style':'bezier','width':2,'line-color':'#718097','target-arrow-color':'#718097','target-arrow-shape':'triangle','label':'data(label)','font-size':11,'text-background-color':'#f7f8fa','text-background-opacity':1,'text-background-padding':2}},
+          {selector:'edge',style:{'curve-style':'bezier','width':2,'line-color':edgeKinds.default.color,'target-arrow-color':edgeKinds.default.color,'target-arrow-shape':'triangle','label':'data(label)','font-size':diagram?14:11,'text-wrap':diagram?'wrap':'none','text-max-width':112,'text-background-color':'#f7f8fa','text-background-opacity':1,'text-background-padding':2}},
+          ...(diagram?[{selector:'edge',style:{'color':'#243750','font-family':'sans-serif','font-weight':'bold','line-style':edgeKinds.default.style}}]:[]),
+          ...Object.entries(edgeKinds).filter(([id])=>id!=='default').map(([id,{color,style}])=>({
+            selector:`edge[kind = "${id}"]`,style:{'line-color':color,'target-arrow-color':color,'color':color,'line-style':style}
+          })),
           {selector:'.undirected',style:{'target-arrow-shape':'none'}}]});
         cy.renderer().path2dEnabled(false);
         const esc=s=>String(s??'').replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[c]));
         const details=d=>Object.entries(d.details||{}).map(([k,v])=>`<span><b>${esc(k)}:</b> ${esc(v)}</span>`).join(' · ');
-        cy.nodeHtmlLabel([{query:'node',tpl:d=>`<div class="node-card ${esc(d.state)}" data-node="${esc(d.id)}" onclick="selectNode(event,this.dataset.node)"><div class="node-label">${esc(d.label)}</div>${d.link?`<a class="node-link" data-node="${esc(d.id)}" href="#" onclick="selectNode(event,this.dataset.node);graphBridge.open(this.dataset.node);return false">${esc(d.id)}</a>`:`<div>${esc(d.id)}</div>`}<div class="node-details">${details(d)}</div></div>`}],{enablePointerEvents:true});
-        function layoutGraph(kind){let options={animate:false,padding:35};switch(kind){
+        function captionDetails(d){
+          const record=d.link?`<a class="node-link" data-node="${esc(d.id)}" href="#" onclick="selectNode(event,this.dataset.node);graphBridge.open(this.dataset.node);return false">${esc(d.id)}</a>`:`<div>${esc(d.id)}</div>`;
+          return record+`<div class="node-details">${details(d)}</div>`;
+        }
+        function disclosure(d){
+          if(!diagram||d.disclosure==='none')return '';
+          const expanded=d.disclosure==='expanded',label=(expanded?'Collapse ':'Expand ')+esc(d.label);
+          return `<button type="button" class="node-disclosure" data-node="${esc(d.id)}" title="${label}" aria-label="${label}" aria-expanded="${expanded}" onclick="event.stopPropagation();graphBridge.toggle(this.dataset.node)">${expanded?'−':'+'}</button>`;
+        }
+        cy.nodeHtmlLabel([{query:'node',tpl:d=>`<div class="node-card ${esc(d.state)}" data-node="${esc(d.id)}" onclick="selectNode(event,this.dataset.node)"><div class="node-label">${disclosure(d)}${esc(d.label)}</div>${diagram?'':captionDetails(d)}</div>`}],{enablePointerEvents:true});
+        function layoutGraph(kind){let options={animate:false,fit:false,padding:35};switch(kind){
           case'radial':Object.assign(options,{name:'breadthfirst',directed:true,circle:true,spacingFactor:1.25});break;
           case'circle':Object.assign(options,{name:'circle',spacingFactor:1.15});break;
           case'concentric':Object.assign(options,{name:'concentric',concentric:n=>-Number(n.data('level')||0),levelWidth:()=>1,minNodeSpacing:35});break;
@@ -280,15 +334,50 @@ public final class InteractiveGraphView extends JPanel implements AutoCloseable 
           case'cose':Object.assign(options,{name:'cose',randomize:true,nodeRepulsion:()=>900000,idealEdgeLength:()=>120,componentSpacing:80,numIter:1200});break;
           case'random':Object.assign(options,{name:'random'});break;
           default:Object.assign(options,{name:'breadthfirst',directed:true,spacingFactor:1.35});kind='hierarchy';
-        }cy.layout(options).run();fitGraph();graphBridge.message(`Applied ${kind} layout to ${cy.nodes(':visible').length} node(s).`)}
-        function fitGraph(){cy.fit(cy.elements(':visible'),35)}function resizeGraph(){cy.resize();fitGraph()}function zoomGraph(f){cy.zoom({level:cy.zoom()*f,renderedPosition:{x:cy.width()/2,y:cy.height()/2}})}
-        function setGraph(model){cy.elements().remove();cy.add(model.nodes);cy.add(model.edges.map(e=>{if(!e.data.directed)e.classes='undirected';return e}));layoutGraph('hierarchy');graphBridge.message(`${model.nodes.length} node(s), ${model.edges.length} relation(s)`)}
-        function selectNode(event,id){event.stopPropagation();let node=cy.getElementById(id),extend=event.metaKey||event.ctrlKey||event.shiftKey;if(!extend)cy.nodes().unselect();if(extend&&node.selected())node.unselect();else node.select()}
+        }cy.layout(options).run();resizeGraph();graphBridge.message(`Applied ${kind} layout to ${cy.nodes(':visible').length} node(s).`)}
+        function fitGraph(){cy.fit(cy.elements(':visible'),Math.min(35,cy.width()/8,cy.height()/8))}
+        let resizePending=false;
+        function resizeGraph(){
+          if(resizePending)return;
+          resizePending=true;
+          requestAnimationFrame(()=>{
+            resizePending=false;
+            cy.resize();
+            fitGraph();
+            if(diagram)cy.forceRender();
+          });
+        }
+        window.addEventListener('resize',resizeGraph);
+        function zoomGraph(f){cy.zoom({level:cy.zoom()*f,renderedPosition:{x:cy.width()/2,y:cy.height()/2}})}
+        function layoutDiagram(){
+          const columns=new Map(),positions=Object.create(null);
+          cy.nodes().forEach(n=>{const level=Number(n.data('level')||0);if(!columns.has(level))columns.set(level,[]);columns.get(level).push(n.id())});
+          columns.forEach((ids,level)=>{
+            const spacing=level===0?160:Math.max(64,360/Math.max(1,ids.length-1));
+            ids.forEach((id,row)=>positions[id]={x:level*264,y:(row-(ids.length-1)/2)*spacing});
+          });
+          cy.layout({name:'preset',positions,fit:false}).run();
+          resizeGraph();
+        }
+        function updateEdgeKey(edges){
+          const kinds=new Set(edges.map(edge=>edge.data.kind));
+          const key=document.getElementById('edge-key');
+          key.hidden=!Array.from(kinds).some(kind=>kind!=='default');
+          key.innerHTML=key.hidden?'':Object.entries(edgeKinds).filter(([id])=>kinds.has(id)).map(([,entry])=>
+            `<span class="edge-key-item"><span class="edge-key-swatch" style="color:${entry.color};border-top-style:${entry.style}" aria-hidden="true"></span>${entry.label}</span>`).join('');
+        }
+        function setGraph(model){cy.elements().remove();cy.add(model.nodes);cy.add(model.edges.map(e=>{if(!e.data.directed)e.classes='undirected';return e}));updateEdgeKey(model.edges);if(diagram)layoutDiagram();else layoutGraph('hierarchy');graphBridge.message(`${model.nodes.length} node(s), ${model.edges.length} relation(s)`)}
+        function selectNode(event,id){event.stopPropagation();let node=cy.getElementById(id),extend=event.metaKey||event.ctrlKey||event.shiftKey;if(!extend)cy.nodes().unselect();if(extend&&node.selected())node.unselect();else node.select();if(diagram)graphBridge.inspect(id)}
         function selectedIds(){return cy.nodes(':selected').map(n=>n.id())}function descendants(root){let level=Number(root.data('level')),found=cy.collection(),pending=root.neighborhood('node'),seen=new Set([root.id()]);while(pending.length){let next=cy.collection();pending.forEach(n=>{if(seen.has(n.id()))return;seen.add(n.id());if(Number(n.data('level'))>level){found=found.union(n);next=next.union(n.neighborhood('node'))}});pending=next}return found}
         function collapseSelected(){let roots=cy.nodes(':selected');if(!roots.length){graphBridge.message('Select one or more nodes to collapse.');return}let hidden=cy.collection();roots.forEach(n=>hidden=hidden.union(descendants(n)));hidden.hide();graphBridge.message(`Collapsed ${hidden.length} deeper node(s).`);fitGraph()}
         function expandSelected(){let roots=cy.nodes(':selected');if(!roots.length){graphBridge.message('Select one or more nodes to expand.');return}let shown=cy.collection();roots.forEach(n=>shown=shown.union(descendants(n)));shown.show();graphBridge.message(`Expanded ${shown.length} deeper node(s).`);fitGraph()}
         function openSelected(){let ids=selectedIds();if(ids.length!==1){graphBridge.message('Select exactly one node to open its link.');return}graphBridge.open(ids[0])}
-        cy.on('select unselect','node',()=>graphBridge.selection(JSON.stringify(selectedIds())));cy.on('cxttap','node',e=>{let n=e.target,hidden=descendants(n).filter(':hidden');n.select();if(hidden.length)expandSelected();else collapseSelected()});
+        cy.on('select unselect','node',()=>graphBridge.selection(JSON.stringify(selectedIds())));
+        if(diagram){
+          cy.on('tap','edge',e=>graphBridge.inspect(e.target.id()));
+        }else{
+          cy.on('cxttap','node',e=>{let n=e.target,hidden=descendants(n).filter(':hidden');n.select();if(hidden.length)expandSelected();else collapseSelected()});
+        }
         window.setGraph=setGraph;window.selectNode=selectNode;window.layoutGraph=layoutGraph;window.fitGraph=fitGraph;window.resizeGraph=resizeGraph;window.zoomGraph=zoomGraph;window.collapseSelected=collapseSelected;window.expandSelected=expandSelected;window.openSelected=openSelected;
         </script></body></html>
         """;

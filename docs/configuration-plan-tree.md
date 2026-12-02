@@ -436,7 +436,9 @@ ID. The other operations are offered once per target, and **Save project** is of
 **Save model/domain** writes the order to `.model.json`.
 
 Under **Build → Project → Build project**, **Plan build** shows the saved steps and the files the build
-may read or write. Save configuration changes before building. **Execute** uses the same
+may read or write. Open its **Configuration graph** tab to inspect classes, their fields and
+datasource connections. [Graph controls and examples](configuration-contribution-graph.md).
+Save configuration changes before building. **Execute** uses the same
 build, progress view and report as ModelBuilder. A completed build reloads its saved model and
 snapshot into the open workbench before publishing **Instances**, **Steps** and **Files written**
 in the action tree. The results are for inspection.

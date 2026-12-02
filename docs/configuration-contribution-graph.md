@@ -1,10 +1,24 @@
 # The configuration graph
 
-**Status.** The first read-only preview opens from **Plan → Build inputs and sources**.
-It shows paths from the saved model, including the two Egyptian Gods group population
-producers, the article lookup for Symbol, and the member-list policy. Links to the editors
-and individual saved evidence, live updates, class-origin links, and opening the graph from
-the Unified Workbench class overview are follow-up work.
+In Unified Workbench, open a saved project and choose **Build → Project → Build project →
+Plan build → Configuration graph**. This read-only diagram shows how the saved classes,
+fields and datasource rules connect. It uses the same inputs as the Build plan. Inspecting
+the diagram does not execute a build or fetch from a datasource.
+
+## Use the graph
+
+| To do this | Use this control |
+|---|---|
+| Read what a box or arrow means | Click it. Click **Open configuration path** in the explanation when available to inspect the exact rule or field. |
+| Show or fold a class's fields | Click **+** or **−** on the class box. Classes start with their fields folded. The class keeps the fields' external arrows when folded. Click a summary arrow to see the individual connections. |
+| Move around the diagram | Drag the background to pan, scroll to zoom, or choose **Fit graph** to restore the full view. |
+| Give the diagram more room | Choose **To window** inside the **Configuration graph** tab. **Back to panel** docks the same view. |
+| Find a specific datasource recipe | Choose **Datasource contributions**, open a datasource and class, then select a rule and choose **Open configuration path**. **Back** returns to the selected link. |
+
+**Graph controls…** shows the gestures in the workbench. Use the left mouse button for graph controls.
+Right-click leaves the view in place. Boxes marked **Field** belong to classes. The arrow key
+uses blue for datasource contributions, green for field relationships, dashed orange for
+inheritance and dotted gray for other relationships. The arrow captions say what actually happens.
 
 ## What the overview should explain
 
@@ -47,13 +61,10 @@ or **member of** forward, then checks **instance of** and the **subclass of** hi
 `DeityGroup`. Their exact predicates, category name, scope, and limits remain available one
 step down. [Egyptian Gods model](../data/wikidata/egyptiangods/egyptiangods.model.json)
 
-Drawing 1 is hand-drawn to explain the idea. The overview in the workbench is produced from the
-configuration by one fixed rule: it shows the project's classes and, for each class, the rules
-that produce its population. Fields, their sources, membership evidence and policies are not in
-the overview. They appear when the reader focuses a class or field, which shows its immediate
-inputs and outputs, and the reader follows a connection if more detail is needed. A rule can
-consume several inputs and several rules can use one output. The configuration tree remains
-the way into the declarations and editors.
+Drawing 1 illustrates the intended reading order by hand. The workbench diagram projects the
+saved model into class, field and datasource boxes with short labels on their connections.
+Click a connection to see its configured method and Build placement. The configuration tree
+remains the way into the declarations and editors.
 
 ## One rule with visible inputs and outputs
 
@@ -200,11 +211,12 @@ in scope.
 [Membership policy and Egyptian Gods examples](corroborated-membership.md) ·
 [Saved membership baseline](../data/wikidata/egyptiangods/egyptiangods.membership.tsv)
 
-The graph should show the membership policy as its own node, linked to the setting on
-`DeityGroup.members`. Build inputs and sources can link to that node from its member
-contributions. Use the same policy explanation in both places. The datasource rows describe
-which evidence each source supplies. The policy node describes how those inputs decide the list
-and when Build asks for review.
+The diagram explains the membership policy on the group's **uses as members** arrow to
+`DeityGroup.members`, and **Open configuration path** from there selects the policy under that
+field in the configuration paths. Datasource contributions to the field reach the same policy.
+Use the same policy explanation in both places. The datasource rows describe which evidence
+each source supplies. The policy explanation describes how those inputs decide the list and
+when Build asks for review.
 
 ### 4. A discovered table and a class pending re-review
 
@@ -332,34 +344,32 @@ inspection. An explicit action starts execution or changes state.
 **Drawing 9 — One project graph at three useful levels**
 
 ```text
-Project overview            Selected path                 Step details
-─────────────────────        ────────────────────────      ─────────────────────
-Egyptian Gods                Article correspondence       Reads
-  EgyptianDeity      ─────►       ↓                       Identifies
-    symbol                   Wikipedia Symbol row         Fills
-  DeityGroup                      ↓                       Runs during
-    members                  EgyptianDeity.symbol        Open configuration
-                                                         Show in Build plan
+Project overview             Selected path                 Step details
+─────────────────────        ───────────────────────       ─────────────────────
+Egyptian Gods                Article correspondence        Reads
+  EgyptianDeity    ─────►        ↓                         Identifies
+    Fields → symbol          Wikipedia Symbol row          Fills
+  DeityGroup                     ↓                         Runs during
+    Fields → members         EgyptianDeity.symbol          Open configuration
+                                                           Show in Build plan
 ```
 
-The graph is a navigator over paths, not a canvas that draws every node and edge. A drawn graph
-of a real project — a dozen groups, many fields, more than a dozen class rules — is unreadable,
-and laying it out would become its own problem. The three levels in Drawing 9 are lists and
-paths in the shared source → action → result navigator; moving along **Uses** and **Used by**
-replaces seeing everything at once. The drawings in this note are explanations, not screens.
+The diagram is the structural overview. When fields are folded, the class carries their
+external connections so the overview stays readable. Selecting a box or arrow opens its
+explanation. The configuration paths show the detailed rules and their **Uses** and **Used by**
+links. The drawings in this note illustrate how to read those paths.
 
-- Start with classes and meaningful outputs. Expand only the path being inspected. Use
+- Put field paths under **Fields** and keep class settings such as **Population** at the
+  class level. Expand only the path being inspected. Use
   **Uses** and **Used by** to follow shared inputs, and show the name of the destination class
   or field in any view that combines contributions.
 - Expose the explicit cross-source lookup even in a short path. Show one link to the shared
   correspondence when several rules consume it.
 - Put operation settings in the existing **Configuration** editor and put explanations in
   **Explanation**. Give the graph an **Open configuration** link to the original setting.
-- Keep **Build inputs and sources** in Plan as a navigation tree. Each datasource has
-  class branches, and each class names the destination a contribution supplies — its
-  population, correspondence or field — with a link for each configured contribution. Open a link to select the
-  exact rule in the graph. The graph holds the explanations, dependencies, and Build
-  placement. **Back to Build inputs and sources** returns to the selected link.
+- Keep **Datasource contributions** inside **Configuration graph** as a navigation tree.
+  Each datasource has class branches, then destinations and links to the exact rules.
+  The links use the same configuration paths as the diagram.
 - Show named saved decisions on the relevant output. Show the particular instance, citation,
   or source revision when inspecting why a saved value or admission was chosen.
 
@@ -368,7 +378,7 @@ replaces seeing everything at once. The drawings in this note are explanations, 
 Make the first slice a read-only projection of the applied Egyptian Gods configuration. Reuse
 the existing configuration reference inventory for stable sites and references, the compiled
 source plan for what an operation reads and may change, and the Build plan for scheduling and
-reuse. Use `BuildSources` rows for the **Build inputs and sources** index and reuse their
+reuse. Use `BuildSources` rows for the **Datasource contributions** index and reuse their
 items and descriptions to identify each rule. Link to the existing membership setting for the
 policy explanation. Follow existing evidence and curation references for actual instance
 outcomes.
@@ -384,7 +394,9 @@ The checked-in `docs/configuration-paths.txt` shows the initial Egyptian Gods pa
 the same projection, descriptions and order as the view; `ConfigurationPaths.report` writes
 it. Properties are named from the local property cache as in the graph editor, with their ids
 kept beside the names. Review changes there and regenerate it with
-`-Dconfiguration.paths.write=true`.
+`-Dconfiguration.paths.write=true`. The checked-in `docs/configuration-graph.txt` lists the
+diagram's boxes and arrows for the whole Egyptian Gods model, with fields folded and shown;
+regenerate it with `-Dconfiguration.graph.write=true`.
 
 ### What would demonstrate that it works
 
@@ -392,8 +404,8 @@ kept beside the names. Review changes there and regenerate it with
   difference after a configuration change is the intended one.
 - From the project overview, trace both group population paths and see the difference
   between finding groups and finding group members.
-- Open a contribution link from the tree in Plan. The graph selects the exact rule.
-  Return to Plan's link tree and confirm it kept the selection.
+- Open a contribution link from **Datasource contributions**. The path view selects the exact
+  rule. Choose **Back** and confirm the tree kept the selection.
 - Open **Symbol** and see the English Wikipedia sitelink before the infobox projection.
   An examined-empty result and a provider failure are visibly different. Once #603's
   applicability outcome is implemented, verify it separately.
@@ -401,11 +413,11 @@ kept beside the names. Review changes there and regenerate it with
   recipe through both. Its path shows what the recipe proposes and where acceptance adds
   the record and link.
 - Follow **Ennead** and **Ogdoad** to the inputs that support their saved memberships.
-  Follow a membership contribution in **Build inputs and sources** to the same policy
+  Follow a membership contribution in **Datasource contributions** to the same policy
   node as **DeityGroup → members**, and from there to the setting where it is authored.
-- Edit and Apply a source setting in the existing editor. The path and its Build
-  placement reflect the applied change without a reload. Navigating the graph makes no
-  requests and changes no declarations or curation.
+- Edit and save a source setting in the existing editor, then plan the build again. The
+  graph and the rule’s Build placement reflect the saved change. Navigating the graph makes
+  no requests and changes no declarations or curation.
 
 Related reading.
 [Configuration tree and detail editors](configuration-plan-tree.md) ·

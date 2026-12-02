@@ -23,8 +23,10 @@ class InteractiveGraphViewTest {
                 () -> assertTrue(page.contains("case'radial'")),
                 () -> assertTrue(page.contains("case'concentric'")),
                 () -> assertTrue(page.contains("case'cose'")),
-                () -> assertTrue(page.contains("function resizeGraph(){cy.resize();fitGraph()}"),
-                        "a graph loaded on a hidden tab must resize when revealed"),
+                () -> assertTrue(page.contains("window.addEventListener('resize',resizeGraph)"),
+                        "fit follows the WebView viewport resize"),
+                () -> assertTrue(page.contains("window.resizeGraph=resizeGraph"),
+                        "a graph loaded on a hidden tab can also resize when revealed"),
                 () -> assertTrue(page.contains("function collapseSelected()")),
                 () -> assertFalse(page.contains("__CYTOSCAPE__")));
     }
@@ -32,12 +34,18 @@ class InteractiveGraphViewTest {
     @Test void modelJsonPreservesProviderNeutralNodeAndEdgeMeaning() throws Exception {
         GraphViewModel model = new GraphViewModel(
                 List.of(new GraphViewModel.Node("Q1", "One", java.net.URI.create("https://example.test/Q1"),
-                        2, GraphViewModel.State.FRONTIER, Map.of("Jurisdiction", "Hungary"), new Object())),
-                List.of(new GraphViewModel.Edge("P39", "Q1", "Q2", "position held", true)));
+                                2, GraphViewModel.State.FRONTIER, Map.of("Jurisdiction", "Hungary"), new Object()),
+                        new GraphViewModel.Node("Q2", "Two", null, 3, GraphViewModel.State.DEFAULT,
+                                Map.of(), null, GraphViewModel.Disclosure.COLLAPSED)),
+                List.of(new GraphViewModel.Edge("P39", "Q1", "Q2", "position held", true,
+                        GraphViewModel.EdgeKind.FIELD)));
         JsonNode json = new ObjectMapper().readTree(InteractiveGraphView.modelJson(model));
         assertAll(() -> assertEquals("One", json.at("/nodes/0/data/label").asText()),
                 () -> assertEquals("Hungary", json.at("/nodes/0/data/details/Jurisdiction").asText()),
+                () -> assertEquals("none", json.at("/nodes/0/data/disclosure").asText()),
+                () -> assertEquals("collapsed", json.at("/nodes/1/data/disclosure").asText()),
                 () -> assertEquals("position held", json.at("/edges/0/data/label").asText()),
+                () -> assertEquals("field", json.at("/edges/0/data/kind").asText()),
                 () -> assertTrue(json.at("/edges/0/data/directed").asBoolean()));
     }
 

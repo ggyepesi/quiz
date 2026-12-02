@@ -117,8 +117,9 @@ class BuildProjectWorkflowTest {
                 new BuildOperation(BuildOperation.Kind.SAVE_PROJECT_RESULT, "")));
         ClassSourceBindings.synchronize(project);
 
-        var sourceTab = plan(project).tabs().stream().filter(tab -> tab.title().equals(BuildSources.TITLE))
+        var sourceTab = plan(project).tabs().stream().filter(tab -> tab.title().equals(ConfigurationGraphView.TITLE))
                 .findFirst().orElseThrow();
+        assertEquals("Configuration graph", sourceTab.title());
         assertNotNull(sourceTab.content(), "loading saved build state belongs off the Swing thread");
         var steps = ProjectBuild.plan(project, DomainStorage.in(directory.toFile()));
         var entries = BuildSources.of(project, steps);
@@ -147,7 +148,11 @@ class BuildProjectWorkflowTest {
         assertTrue(reviewDescription.contains("Find data review: proposes changes for review"), reviewDescription);
 
         SwingUtilities.invokeAndWait(() -> {
-            var panel = new BuildInputsView(paths, Map.of(), Map.of());
+            var overview = new ConfigurationGraphOverview(project, paths, id -> id, id -> id);
+            var panel = new BuildInputsView(overview, paths, Map.of(), Map.of());
+            var index = (JButton) findNamed(panel, "configuration.graph.datasource-index");
+            assertTrue(panel.getComponent(0).isVisible(), "the Build plan opens on the diagram");
+            index.doClick();
             var tree = (JTree) findNamed(panel, "build.inputs.links");
             var graph = (JTree) findNamed(panel, "configuration.paths.tree");
             var open = (JButton) findNamed(panel, "build.inputs.open-path");
@@ -167,11 +172,11 @@ class BuildProjectWorkflowTest {
             assertFalse(graphSelection.toString().contains(caption), "selection alone stays in the index");
 
             open.doClick();
-            assertTrue(panel.getComponent(1).isVisible(), "the graph replaces the link index");
-            assertTrue(graph.getSelectionPath().toString().contains("DeityGroup, Members, Wikipedia — " + caption),
+            assertTrue(panel.getComponent(2).isVisible(), "the exact rule replaces the link index");
+            assertTrue(graph.getSelectionPath().toString().contains("DeityGroup, Fields, Members, Wikipedia — " + caption),
                     graph.getSelectionPath().toString());
             back.doClick();
-            assertTrue(panel.getComponent(0).isVisible());
+            assertTrue(panel.getComponent(1).isVisible());
             assertEquals(caption, tree.getLastSelectedPathComponent().toString());
         });
     }

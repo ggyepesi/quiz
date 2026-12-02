@@ -26,15 +26,21 @@ import java.util.function.Function;
  * configured contribution. Activating a link opens the corresponding configuration rule.
  */
 final class BuildInputsView extends JPanel {
+    private static final String DIAGRAM = "diagram";
     private static final String INDEX = "index";
-    private static final String GRAPH = "graph";
+    private static final String PATHS = "paths";
+    private final CardLayout layout = new CardLayout();
+    private final ConfigurationPathsView details;
+    private String returnTo = DIAGRAM;
 
-    BuildInputsView(ConfigurationPaths paths, Map<String, String> labels, Map<String, String> propertyNames) {
-        var layout = new CardLayout();
+    BuildInputsView(ConfigurationGraphOverview overview, ConfigurationPaths paths,
+            Map<String, String> labels, Map<String, String> propertyNames) {
         setLayout(layout);
         Function<String, String> names = id -> labels.getOrDefault(id, id);
-        var graph = new ConfigurationPathsView(paths, names, pid -> propertyNames.getOrDefault(pid, ""),
-                () -> layout.show(this, INDEX));
+        details = new ConfigurationPathsView(paths, names, pid -> propertyNames.getOrDefault(pid, ""),
+                () -> layout.show(this, returnTo));
+        add(new ConfigurationGraphView(overview, () -> layout.show(this, INDEX),
+                node -> openPath(node, DIAGRAM)), DIAGRAM);
         var index = new JPanel(new BorderLayout());
         var tree = new JTree(new DefaultTreeModel(indexNodes(paths, names)));
         tree.setName("build.inputs.links");
@@ -52,8 +58,7 @@ final class BuildInputsView extends JPanel {
         open.addActionListener(event -> {
             var rule = selectedRule(tree);
             if (rule == null) return;
-            layout.show(this, GRAPH);
-            graph.select(rule);
+            openPath(rule, INDEX);
         });
         tree.getInputMap().put(KeyStroke.getKeyStroke("ENTER"), "openConfigurationPath");
         tree.getActionMap().put("openConfigurationPath", new AbstractAction() {
@@ -66,14 +71,20 @@ final class BuildInputsView extends JPanel {
                 }
             }
         });
-        var browse = new JButton("Browse configuration graph");
-        browse.addActionListener(event -> layout.show(this, GRAPH));
+        var browse = new JButton("Back to configuration graph");
+        browse.addActionListener(event -> layout.show(this, DIAGRAM));
         var controls = new JPanel(new FlowLayout(FlowLayout.LEADING));
         controls.add(open);
         controls.add(browse);
         index.add(controls, BorderLayout.SOUTH);
         add(index, INDEX);
-        add(graph, GRAPH);
+        add(details, PATHS);
+    }
+
+    private void openPath(Object node, String origin) {
+        returnTo = origin;
+        layout.show(this, PATHS);
+        details.select(node);
     }
 
     private record Link(String caption, ConfigurationPaths.Rule rule) {
@@ -92,13 +103,14 @@ final class BuildInputsView extends JPanel {
         var root = new DefaultMutableTreeNode();
         var datasources = new LinkedHashMap<String, DefaultMutableTreeNode>();
         var classes = new LinkedHashMap<DefaultMutableTreeNode, Map<String, DefaultMutableTreeNode>>();
-        var destinations = new LinkedHashMap<DefaultMutableTreeNode, Map<String, DefaultMutableTreeNode>>();
+        var destinations = new LinkedHashMap<DefaultMutableTreeNode,
+                Map<ConfigurationPaths.Destination, DefaultMutableTreeNode>>();
         for (var rule : paths.rules()) {
             var datasource = datasources.computeIfAbsent(rule.datasource(), name -> add(root, name));
             var byClass = classes.computeIfAbsent(datasource, ignored -> new LinkedHashMap<>());
             var owner = byClass.computeIfAbsent(rule.destination().className(), name -> add(datasource, name));
             var destination = destinations.computeIfAbsent(owner, ignored -> new LinkedHashMap<>())
-                    .computeIfAbsent(rule.destination().section(), section -> add(owner, section));
+                    .computeIfAbsent(rule.destination(), target -> add(owner, target.section()));
             add(destination, new Link(rule.caption(labels), rule));
         }
         return root;

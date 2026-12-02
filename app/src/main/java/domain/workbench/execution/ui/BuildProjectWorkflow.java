@@ -18,12 +18,14 @@ import objectview.view.SearchableView;
 import process.Process;
 import process.ProcessOutcome;
 import process.ProcessWorkflowPipeline;
+import process.swing.DetachablePanel;
 import process.swing.Dialogs;
 import process.swing.workflow.ProcessWorkflowAction;
 import process.swing.workflow.ProcessWorkflowPlan;
 import process.swing.workflow.ProcessWorkflowResults;
 
 import javax.swing.JComponent;
+import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.SwingWorker;
 import java.awt.BorderLayout;
@@ -124,7 +126,7 @@ public final class BuildProjectWorkflow {
         var warnings = GeneratedProjectModelValidator.transformationBuildProblems(saved);
         List<ProcessWorkflowPlan.Tab> tabs = new ArrayList<>();
         tabs.add(new ProcessWorkflowPlan.Tab("Steps", steps));
-        tabs.add(ProcessWorkflowPlan.Tab.component(BuildSources.TITLE,
+        tabs.add(ProcessWorkflowPlan.Tab.component(ConfigurationGraphView.TITLE,
                 () -> sourceView(saved, storage)));
         tabs.add(ProcessWorkflowPlan.Tab.component("Saved decisions",
                 () -> decisionView(saved, storage, guard, curationWritten)));
@@ -183,18 +185,22 @@ public final class BuildProjectWorkflow {
 
     private static JComponent sourceView(GeneratedProjectModel saved, DomainStorage storage) {
         var panel = new JPanel(new BorderLayout());
-        panel.add(Dialogs.wrapped("Reading the saved datasource configuration and checking the Build plan. "
-                + "No datasources are being fetched."),
-                BorderLayout.NORTH);
-        record Inputs(ConfigurationPaths paths, java.util.Map<String, String> labels,
-                      java.util.Map<String, String> propertyNames, boolean scheduled) { }
+        panel.add(Dialogs.wrapped("Reading the saved configuration and the Build plan to draw the configuration graph. "
+                + "No datasources are being fetched."), BorderLayout.NORTH);
+        record Inputs(ConfigurationGraphOverview overview, ConfigurationPaths paths,
+                      java.util.Map<String, String> labels, java.util.Map<String, String> propertyNames,
+                      boolean scheduled) { }
         new SwingWorker<Inputs, Void>() {
             @Override protected Inputs doInBackground() throws Exception {
                 var sources = BuildSources.saved(saved, storage);
                 boolean scheduled = sources.stream().filter(source -> source.provider() != null)
                         .anyMatch(BuildSources.Source::scheduled);
-                return new Inputs(ConfigurationPaths.of(saved, sources), BuildSources.savedLabels(saved, storage),
-                        ConfigurationPaths.propertyNames(new wikidata.explore.WikidataPropertyStore().file()), scheduled);
+                var paths = ConfigurationPaths.of(saved, sources);
+                var labels = BuildSources.savedLabels(saved, storage);
+                var propertyNames = ConfigurationPaths.propertyNames(new wikidata.explore.WikidataPropertyStore().file());
+                var overview = new ConfigurationGraphOverview(saved, paths, id -> labels.getOrDefault(id, id),
+                        id -> propertyNames.getOrDefault(id, ""));
+                return new Inputs(overview, paths, labels, propertyNames, scheduled);
             }
 
             @Override protected void done() {
@@ -202,12 +208,11 @@ public final class BuildProjectWorkflow {
                 try {
                     var inputs = get();
                     if (!inputs.scheduled()) {
-                        panel.add(Dialogs.wrapped("No datasource inputs are scheduled for this Build. The saved configuration is shown below."),
-                                BorderLayout.NORTH);
+                        panel.add(new JLabel("No datasource work scheduled for this build."), BorderLayout.NORTH);
                     }
-                    if (!inputs.paths().paths().isEmpty()) {
-                        panel.add(new BuildInputsView(inputs.paths(), inputs.labels(), inputs.propertyNames()), BorderLayout.CENTER);
-                    }
+                    var graph = new BuildInputsView(inputs.overview(), inputs.paths(), inputs.labels(), inputs.propertyNames());
+                    panel.add(new DetachablePanel(graph, () -> ConfigurationGraphView.TITLE + " — " + saved.name()),
+                            BorderLayout.CENTER);
                 } catch (InterruptedException interrupted) {
                     Thread.currentThread().interrupt();
                     panel.add(Dialogs.wrapped("Checking the build source plan was interrupted."),

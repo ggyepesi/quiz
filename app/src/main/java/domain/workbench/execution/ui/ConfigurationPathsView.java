@@ -26,13 +26,14 @@ import java.util.function.Function;
 /** A class-and-field outline opens short paths with links to their dependencies. */
 final class ConfigurationPathsView extends JPanel {
     private final TreeAndDetailPanel<Object> graph =
-            new TreeAndDetailPanel<>("configuration.paths", "Configuration graph");
+            new TreeAndDetailPanel<>("configuration.paths", "Configuration paths");
     private final JPanel detail = new JPanel(new BorderLayout());
     private final ConfigurationPaths paths;
     private final Function<String, String> labels;
     private final Function<String, String> propertyNames;
 
-    private record MembershipPolicy(ConfigurationPaths.Destination destination) { }
+    record MembershipPolicy(ConfigurationPaths.Destination destination) { }
+    private record Fields(String className) { }
 
     ConfigurationPathsView(ConfigurationPaths paths, Function<String, String> labels,
                            Function<String, String> propertyNames, Runnable back) {
@@ -41,21 +42,34 @@ final class ConfigurationPathsView extends JPanel {
         this.labels = labels;
         this.propertyNames = propertyNames;
         var toolbar = new JPanel(new FlowLayout(FlowLayout.LEADING));
-        var returnToIndex = new JButton("Back to Build inputs and sources");
+        var returnToIndex = new JButton("Back");
         returnToIndex.setName("configuration.paths.back");
         returnToIndex.addActionListener(event -> back.run());
         toolbar.add(returnToIndex);
         add(toolbar, BorderLayout.NORTH);
         add(graph, BorderLayout.CENTER);
 
-        var classes = new LinkedHashMap<String, List<TreeAndDetailPanel.Branch<Object>>>();
+        var classes = new LinkedHashMap<String, List<ConfigurationPaths.Path>>();
         for (var path : paths.paths()) {
-            classes.computeIfAbsent(path.destination().className(), ignored -> new ArrayList<>()).add(branch(path));
+            classes.computeIfAbsent(path.destination().className(), ignored -> new ArrayList<>()).add(path);
         }
-        graph.replaceRoots(classes.entrySet().stream().map(entry -> new TreeAndDetailPanel.Branch<Object>(
-                entry.getKey(), entry.getKey(), detail, entry.getValue())).toList());
+        graph.replaceRoots(classes.entrySet().stream().map(entry ->
+                classBranch(entry.getKey(), entry.getValue())).toList());
         graph.setSelectionListener(selection -> show(selection.id(), selection.caption()));
         if (!classes.isEmpty()) graph.select(classes.keySet().iterator().next());
+    }
+
+    private TreeAndDetailPanel.Branch<Object> classBranch(String name, List<ConfigurationPaths.Path> classPaths) {
+        var classSettings = new ArrayList<TreeAndDetailPanel.Branch<Object>>();
+        var fields = new ArrayList<TreeAndDetailPanel.Branch<Object>>();
+        for (var path : classPaths) {
+            if (path.destination().scope() == BindingScope.FIELD_VALUE) fields.add(branch(path));
+            else classSettings.add(branch(path));
+        }
+        if (!fields.isEmpty()) {
+            classSettings.add(new TreeAndDetailPanel.Branch<>(new Fields(name), "Fields", detail, fields));
+        }
+        return new TreeAndDetailPanel.Branch<>(name, name, detail, classSettings);
     }
 
     private TreeAndDetailPanel.Branch<Object> branch(ConfigurationPaths.Path path) {
@@ -71,8 +85,8 @@ final class ConfigurationPathsView extends JPanel {
         return new TreeAndDetailPanel.Branch<>(path.destination(), path.destination().section(), detail, children);
     }
 
-    void select(ConfigurationPaths.Rule rule) {
-        selectNode(rule);
+    void select(Object node) {
+        selectNode(node);
         graph.tree().requestFocusInWindow();
     }
 
@@ -98,6 +112,8 @@ final class ConfigurationPathsView extends JPanel {
             link(content, "Uses ", producer.start());
         } else if (id instanceof MembershipPolicy policy) {
             text(content, policy.destination().caption() + "\n\n" + paths.path(policy.destination()).membershipPolicy());
+        } else if (id instanceof Fields fields) {
+            text(content, fields.className() + " → Fields\n\nChoose a field to inspect its rules.");
         } else {
             text(content, caption + "\n\nChoose a population or field to inspect its rules.\n\n"
                     + "This preview uses the saved configuration. Links to the editors and individual saved evidence "

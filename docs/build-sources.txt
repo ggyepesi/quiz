@@ -1,4 +1,4 @@
-# Egyptian Gods — Build inputs and sources, grouped by contribution (clean Build)
+# Egyptian Gods — Datasource contributions (clean Build)
 == Wikidata ==
 EgyptianDeity
   Finds instances: instance of → Egyptian deity, including subclasses; requires a Wikipedia article

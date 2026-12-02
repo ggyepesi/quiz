@@ -40,7 +40,7 @@ class BuildSourcesAreCheckedInTest {
                 .findFirst().orElseThrow();
         assertTrue(savedCuration.contributions().stream().allMatch(c -> c.role() == BuildSources.Role.ADMISSION),
                 "saved review choices are not scheduled datasource inputs");
-        String actual = "# Egyptian Gods — Build inputs and sources, grouped by contribution (clean Build)\n"
+        String actual = "# Egyptian Gods — " + BuildSources.TITLE + " (clean Build)\n"
                 + BuildSources.describe(sources);
         assertFalse(actual.contains("Decides members"));
         assertFalse(actual.contains("saved choice of"));
