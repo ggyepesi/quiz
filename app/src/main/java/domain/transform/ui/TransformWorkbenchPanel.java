@@ -85,8 +85,7 @@ public final class TransformWorkbenchPanel extends JPanel implements AutoCloseab
             "Choose a field or modeled group to see its configured Wikidata actions.");
     private final JButton analyzeRelationsButton =
             new JButton("Analyze relations…");
-    private final JButton showClosurePathButton =
-            new JButton("Show path to selected instance…");
+    private final RelationClosurePathAction closurePath;
     private List<Viewable> selectedInstances = List.of();
     private String datasourceScopeType = "";
     private List<domain.runtime.WikidataDynamicObject> datasourceAvailable = List.of();
@@ -162,6 +161,7 @@ public final class TransformWorkbenchPanel extends JPanel implements AutoCloseab
     private TransformWorkbenchPanel(DomainModel domain, DomainWriter writer, String domainName,
             WorkbenchPurpose purpose, Consumer<ConfigurationContext> configurationAction) {
         this.controller = new TransformController(domain, writer);
+        closurePath = new RelationClosurePathAction(this, controller);
         this.domainName = domainName;
         this.purpose = purpose == null ? WorkbenchPurpose.TRANSFORM : purpose;
         this.configurationAction = configurationAction;
@@ -334,11 +334,6 @@ public final class TransformWorkbenchPanel extends JPanel implements AutoCloseab
         analyzeRelationsButton.setName("transform.analyzeRelations");
         analyzeRelationsButton.setEnabled(false);
         analyzeRelationsButton.addActionListener(e -> analyzeRelations());
-        showClosurePathButton.setToolTipText(
-                "Show the shortest stored-instance path from this group's seed");
-        showClosurePathButton.setVisible(false);
-        showClosurePathButton.setEnabled(false);
-        showClosurePathButton.addActionListener(e -> showSelectedClosurePath());
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
         actions.add(curateFieldButton);
         if (purpose.showsDatasourceActions()) {
@@ -357,7 +352,7 @@ public final class TransformWorkbenchPanel extends JPanel implements AutoCloseab
         if (!purpose.showsDatasourceActions()) {
             instanceActions.add(analyzeRelationsButton);
         }
-        instanceActions.add(showClosurePathButton);
+        instanceActions.add(closurePath.button());
         scope.add(instanceActions, BorderLayout.SOUTH);
         instanceScopeHeader = scope;
         right.add(renderHolder, BorderLayout.CENTER);
@@ -710,14 +705,7 @@ public final class TransformWorkbenchPanel extends JPanel implements AutoCloseab
 
     /** Open the merge panel: fold a duplicate instance into a primary. Re-render after. */
     private void openMerge(domain.curation.ManualCuration curation) {
-        JDialog dialog = new JDialog(SwingUtilities.getWindowAncestor(this),
-                "Merge — fold a duplicate instance into a primary", Dialog.ModalityType.MODELESS);
-        dialog.setLayout(new BorderLayout());
-        dialog.add(new domain.curation.ui.MergePanel(controller.domain(), curation, this::render),
-                BorderLayout.CENTER);
-        dialog.setSize(1000, 720);
-        dialog.setLocationRelativeTo(this);
-        dialog.setVisible(true);
+        domain.curation.ui.MergePanel.open(this, controller.domain(), curation, this::render);
     }
 
     /** Inspect every current overlay directive without changing the sidecar. */
@@ -1696,14 +1684,7 @@ public final class TransformWorkbenchPanel extends JPanel implements AutoCloseab
     }
 
     private void updateClosurePathAction() {
-        boolean closure = activeGroup instanceof domain.transform.RelationClosureGroup;
-        showClosurePathButton.setVisible(closure);
-        String unavailable = closure ? closurePathUnavailable(
-                (domain.transform.RelationClosureGroup) activeGroup, selectedInstances) : null;
-        showClosurePathButton.setEnabled(closure && unavailable == null);
-        showClosurePathButton.setToolTipText(unavailable == null
-                ? "Show the shortest stored-instance path from this group's seed"
-                : unavailable);
+        closurePath.update(activeGroup, selectedInstances);
         if (instanceScopeHeader != null) {
             instanceScopeHeader.revalidate();
             instanceScopeHeader.repaint();
@@ -1714,194 +1695,6 @@ public final class TransformWorkbenchPanel extends JPanel implements AutoCloseab
         selectedInstances = values == null ? List.of() : List.copyOf(values);
         updateClosurePathAction();
         syncDatasourceSelection();
-    }
-
-    /** Why the path cannot be shown for this selection, or null when it can. A disabled
-     *  command says what would enable it. */
-    static String closurePathUnavailable(domain.transform.RelationClosureGroup closure,
-                                         List<Viewable> selected) {
-        if (selected == null || selected.isEmpty()) {
-            return "Select one instance of this group to show its path";
-        }
-        if (selected.size() > 1) return "Select a single instance to show its path";
-        if (closure.relationPathTo(selected.getFirst()).isEmpty()) {
-            return selected.getFirst().getDisplayName() + " is not reached by this group";
-        }
-        return null;
-    }
-
-    private void showSelectedClosurePath() {
-        if (!(activeGroup instanceof domain.transform.RelationClosureGroup closure)
-                || selectedInstances.size() != 1) return;
-        Viewable target = selectedInstances.getFirst();
-        domain.transform.RelationClosureGroup.RelationPath path =
-                closure.relationPathTo(target);
-        if (path.isEmpty()) {
-            JOptionPane.showMessageDialog(this,
-                    target.getDisplayName() + " has no path in “"
-                            + closure.getDisplayName() + "”.",
-                    "Relation-closure path", JOptionPane.INFORMATION_MESSAGE);
-            return;
-        }
-
-        graphview.InteractiveGraphView graph = new graphview.InteractiveGraphView();
-        JComponent view = relationClosurePathView(controller, closure, path, graph);
-
-        JPanel content = new JPanel(new BorderLayout(4, 4));
-        // The path's own start: with several seeds, the shortest path to this member
-        // may begin at any of them, so the group's first seed would name the wrong one.
-        content.add(new JLabel(closurePathHeader(closure, path, target)), BorderLayout.NORTH);
-        content.add(view, BorderLayout.CENTER);
-        JDialog dialog = new JDialog(SwingUtilities.getWindowAncestor(this),
-                "Path to " + target.getDisplayName(), Dialog.ModalityType.MODELESS);
-        dialog.add(content, BorderLayout.CENTER);
-        dialog.setSize(1120, 780);
-        dialog.setLocationRelativeTo(this);
-        dialog.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
-        dialog.addWindowListener(new java.awt.event.WindowAdapter() {
-            @Override public void windowClosed(java.awt.event.WindowEvent event) {
-                graph.close();
-            }
-        });
-        dialog.setVisible(true);
-    }
-
-    /** Path, timeline and instances are views of one retained path. Domain instances
-     * keep the same ObjectView cards, schemas, links, search and field configuration. */
-    static JComponent relationClosurePathView(
-            TransformController controller,
-            domain.transform.RelationClosureGroup closure,
-            domain.transform.RelationClosureGroup.RelationPath path,
-            graphview.InteractiveGraphView graph) {
-        graph.model(RelationClosurePathProjection.graph(path));
-        graph.setMinimumSize(new Dimension(320, 220));
-
-        List<Viewable> instances = path.instances();
-        java.util.IdentityHashMap<Viewable, Integer> steps = new java.util.IdentityHashMap<>();
-        java.util.IdentityHashMap<Viewable, String> roles = new java.util.IdentityHashMap<>();
-        for (int index = 0; index < instances.size(); index++) {
-            steps.put(instances.get(index), index + 1);
-            roles.put(instances.get(index), RelationClosurePathProjection.roleLabel(
-                    path.nodes().get(index), index));
-        }
-        objectview.render.RenderContext context = new objectview.render.RenderContext();
-        context.setInPlaceNavigation(true);
-        context.setValueLinker(wikidata.ui.WikidataLinks.valueLinker());
-        instances.forEach(context::addTopLevel);
-        JComponent instanceView = objectview.view.SearchableView.builder(instances)
-                .sample(instances.getFirst())
-                .renderContext(context)
-                .fieldSchemas(value -> controller.renderedFieldSchema(
-                        value, value.typeName()))
-                .typeSchemas(controller::fieldSchema)
-                .cardDecorator(value -> new JLabel("Path node " + steps.get(value)
-                        + " of " + instances.size() + " · " + roles.get(value)))
-                .collapsible(true)
-                .build();
-        String entityType = path.nodes().stream()
-                .filter(node -> node.role()
-                        == domain.transform.RelationClosureGroup.PathRole.ENTITY)
-                .map(node -> node.instance().typeName()).filter(java.util.Objects::nonNull)
-                .filter(type -> !type.isBlank()).findFirst().orElse("Entity");
-        String memberType = path.nodes().stream()
-                .filter(node -> node.role()
-                        == domain.transform.RelationClosureGroup.PathRole.MEMBER)
-                .map(node -> node.instance().typeName()).filter(java.util.Objects::nonNull)
-                .filter(type -> !type.isBlank()).findFirst().orElse("Member");
-        graph.setBorder(BorderFactory.createTitledBorder(entityType + " / " + memberType
-                + " path — arrows are the connecting relation instances"));
-        instanceView.setBorder(BorderFactory.createTitledBorder(
-                "The same path instances in ObjectView"));
-        JTabbedPane tabs = new JTabbedPane();
-        tabs.addTab("Path", graph);
-        tabs.addTab("Timeline", relationClosureTimelineView(
-                controller, closure.bridgeType(), path));
-        tabs.addTab("Instances", instanceView);
-        return tabs;
-    }
-
-    static String closurePathHeader(domain.transform.RelationClosureGroup closure,
-                                    domain.transform.RelationClosureGroup.RelationPath path,
-                                    Viewable target) {
-        return path.nodes().getFirst().instance().getDisplayName() + " → "
-                + target.getDisplayName() + " · shortest path · " + path.nodes().size()
-                + " instances · " + path.edges().size() + " " + closure.bridgeType()
-                + " links. A " + closure.entityField() + " between two "
-                + closure.memberType() + " instances is the shared "
-                + closure.entityField() + ".";
-    }
-
-    /** Timeline and selected holding detail are two views of the same retained edges. */
-    static JComponent relationClosureTimelineView(
-            TransformController controller, String bridgeType,
-            domain.transform.RelationClosureGroup.RelationPath path) {
-        RelationClosureTimeline.DateFields fields =
-                RelationClosureTimeline.configuredFields(controller, bridgeType);
-        RelationClosureTimeline.Model model = RelationClosureTimeline.of(path, fields);
-        JPanel detail = new JPanel(new BorderLayout());
-        detail.setMinimumSize(new Dimension(320, 190));
-        java.util.function.Consumer<RelationClosureTimeline.Holding> inspect = holding -> {
-            detail.removeAll();
-            detail.setBorder(BorderFactory.createTitledBorder("Selected "
-                    + holding.relation().typeName() + " — "
-                    + holding.position().getDisplayName() + " / "
-                    + holding.member().getDisplayName()));
-            detail.add(relationClosureHoldingView(controller, holding.relation()),
-                    BorderLayout.CENTER);
-            detail.revalidate();
-            detail.repaint();
-        };
-        RelationClosureTimelinePanel timeline =
-                new RelationClosureTimelinePanel(model, inspect);
-        JScrollPane scroll = new JScrollPane(timeline,
-                ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
-                ScrollPaneConstants.HORIZONTAL_SCROLLBAR_AS_NEEDED);
-        JButton fit = new JButton("Fit");
-        fit.addActionListener(event -> timeline.fit());
-        JButton zoomIn = new JButton("Zoom in");
-        zoomIn.addActionListener(event -> timeline.zoom(1.5));
-        JButton zoomOut = new JButton("Zoom out");
-        zoomOut.addActionListener(event -> timeline.zoom(1 / 1.5));
-        JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
-        controls.add(fit);
-        controls.add(zoomIn);
-        controls.add(zoomOut);
-        controls.add(new JLabel("  Date fields: "
-                + (fields.configured() ? fields.description() : "not configured")
-                + " · " + model.holdings().size() + " " + bridgeType
-                + " instances · " + model.unplaced().size()
-                + " undated or invalid"));
-        JPanel timelineArea = new JPanel(new BorderLayout(4, 4));
-        timelineArea.add(controls, BorderLayout.NORTH);
-        timelineArea.add(scroll, BorderLayout.CENTER);
-        if (model.holdings().isEmpty()) {
-            detail.add(new JLabel("  This path has no relation instance to inspect."),
-                    BorderLayout.CENTER);
-        } else {
-            inspect.accept(model.holdings().getFirst());
-        }
-        JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, timelineArea, detail);
-        split.setResizeWeight(0.62);
-        split.setDividerLocation(390);
-        split.setContinuousLayout(true);
-        split.setOneTouchExpandable(true);
-        return split;
-    }
-
-    private static JComponent relationClosureHoldingView(
-            TransformController controller, Viewable holding) {
-        objectview.render.RenderContext context = new objectview.render.RenderContext();
-        context.setInPlaceNavigation(true);
-        context.setValueLinker(wikidata.ui.WikidataLinks.valueLinker());
-        context.addTopLevel(holding);
-        return objectview.view.SearchableView.builder(List.of(holding))
-                .sample(holding)
-                .renderContext(context)
-                .fieldSchemas(value -> controller.renderedFieldSchema(
-                        value, value.typeName()))
-                .typeSchemas(controller::fieldSchema)
-                .collapsible(true)
-                .build();
     }
 
     private static boolean belongsTo(objectview.group.ViewableGroup<?> root,

@@ -97,7 +97,7 @@ class TransformWorkbenchFilterGroupTest {
                 "States", List.of(france));
 
         JTabbedPane view = assertInstanceOf(JTabbedPane.class,
-                TransformWorkbenchPanel.relationClosurePathView(
+                RelationClosurePathAction.relationClosurePathView(
                         controller, closure, path, graph));
 
         assertSame(graph, view.getComponentAt(0));
@@ -128,7 +128,7 @@ class TransformWorkbenchFilterGroupTest {
                 "Holders", "Person", "OfficeHolding", "source", "position",
                 "Positions", List.of(configuredFirst, actualStart));
 
-        assertTrue(TransformWorkbenchPanel.closurePathHeader(closure, path, target)
+        assertTrue(RelationClosurePathAction.closurePathHeader(closure, path, target)
                 .startsWith("Actual start → Reached holder"));
     }
 
@@ -206,10 +206,10 @@ class TransformWorkbenchFilterGroupTest {
     @org.junit.jupiter.api.Test void theClosurePathCommandSaysWhyItIsUnavailable() {
         org.junit.jupiter.api.Assertions.assertEquals(
                 "Select one instance of this group to show its path",
-                TransformWorkbenchPanel.closurePathUnavailable(null, java.util.List.of()));
+                RelationClosurePathAction.closurePathUnavailable(null, java.util.List.of()));
         org.junit.jupiter.api.Assertions.assertEquals(
                 "Select a single instance to show its path",
-                TransformWorkbenchPanel.closurePathUnavailable(null, java.util.List.of(
+                RelationClosurePathAction.closurePathUnavailable(null, java.util.List.of(
                         new domain.transform.DynamicViewable("Q1", "One"),
                         new domain.transform.DynamicViewable("Q2", "Two"))));
     }

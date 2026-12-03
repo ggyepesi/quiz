@@ -329,6 +329,10 @@ source until a concrete field operation is configured through the registry.</p>
 <p>Unified Workbench uses ModelBuilder's <strong>Domain</strong> and <strong>Model</strong> pickers and <strong>New project</strong>
 form. A new project begins in memory with one root class. An existing project can be opened as
 soon as its configuration is saved, including before its first Build.</p>
+<p>Choose <strong>Manage projects…</strong> in the project picker to rename or delete a saved model or domain.
+If the project is open, its usual close checks run first. Rename moves the project folder and renames every file named
+after the project. Delete lists the files it will remove and asks for confirmation. A project
+used by another project's imports or Build steps stays available until those references are updated.</p>
 <p>The <strong>Project</strong> tree uses ModelBuilder's declaration commands. Add, rename, remove, copy and
 import declarations there, and change a local class's kind in <strong>Configuration</strong>. These
 commands resolve any open draft first. A field rename is available for scalar fields with
@@ -365,6 +369,15 @@ numbers or booleans on loaded instances. Select a class and open <strong>Transfo
 identities</strong> to look up an instance directly or search and review matches for selected cards.
 <strong>Save model/domain</strong> writes the corrections and approved links to the project's curation file.
 Reopening or building the project reapplies that curation to the loaded instances.</p>
+<p><strong>Transform → Merge duplicate instances</strong> opens the shared merge editor. Select two
+instances of the same class, choose the primary, then review and confirm the field values.
+The merge takes effect immediately on the loaded instances and, like the other curation edits,
+<strong>Save model/domain</strong> writes it to the project's curation file.</p>
+<p>To inspect a relation-closure group, select one member in <strong>Transform → Groups</strong> and choose
+<strong>Show path to selected instance…</strong>. The inspector shows the shortest retained path from
+a seed, the connecting instances, and their timeline when dates are available.
+<strong>Open saved query log…</strong> opens the shared Run Inspector in the project's directory. It
+opens both structured run artifacts and plain-text logs.</p>
 <p>The transformed class's population branch names the input class and shows the ordered filter
 steps. TransformApp and the unified workbench can add, edit, remove and reorder the steps, then <strong>Apply transformation</strong>
 to update the open model. <strong>Save model/domain</strong> persists the applied recipe and <strong>Build project</strong>

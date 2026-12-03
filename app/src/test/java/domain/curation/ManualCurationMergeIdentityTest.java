@@ -50,6 +50,20 @@ class ManualCurationMergeIdentityTest {
         assertNull(qidFor(c, "tanzania-dup"), "the loser's link is dropped");
     }
 
+    @Test void aFailedSaveRestoresTheMergeAndItsIdentityLinks(@TempDir Path dir) throws Exception {
+        Path blocked = dir.resolve("not-a-directory");
+        java.nio.file.Files.writeString(blocked, "occupied");
+        ManualCuration c = new ManualCuration(blocked.resolve("x.curation.json").toFile());
+        c.putIdentityLink(wikidata("Country", "duplicate", "Q924"));
+
+        org.junit.jupiter.api.Assertions.assertThrows(java.io.IOException.class,
+                () -> c.saveMerge(new Merge("Country", "primary", "duplicate", Map.of(), Merge.MANUAL)));
+
+        assertTrue(c.merges().isEmpty());
+        assertNull(qidFor(c, "primary"));
+        assertEquals("Q924", qidFor(c, "duplicate"));
+    }
+
     @Test void neitherHadIdentityLeavesNoDanglingLink(@TempDir Path dir) {
         ManualCuration c = curation(dir);
 

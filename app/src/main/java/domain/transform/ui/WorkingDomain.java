@@ -21,6 +21,7 @@ import domain.DelegatingDomainModel;
 import domain.Derived;
 import domain.DomainModel;
 import domain.DomainSchemas;
+import domain.curation.Mergeable;
 
 /**
  * A {@link DomainModel} that layers PROJECT-derived classes over a base domain.
@@ -29,7 +30,7 @@ import domain.DomainSchemas;
  * transform graph. Derived instances are added to {@link #instances()} for the view.
  */
 public final class WorkingDomain extends DelegatingDomainModel
-        implements domain.curation.Mergeable {
+        implements Mergeable {
 
     private final Map<String, DerivedClass> derived = new LinkedHashMap<>();
     private final Map<String, String> subclassBases = new LinkedHashMap<>();
@@ -169,8 +170,10 @@ public final class WorkingDomain extends DelegatingDomainModel
     /** Apply a merge to the REAL base pool — not the throwaway combined copy that
      *  {@link #instances()} returns — so the duplicate's removal takes effect live. */
     @Override public int applyMerge(domain.curation.Merge merge) {
-        return domain.curation.Merges.apply(
-                base.instances(), List.of(merge), this::baseType);
+        Mergeable mergeable = base.capability(Mergeable.class);
+        return mergeable == null
+                ? domain.curation.Merges.apply(base.instances(), List.of(merge), this::baseType)
+                : mergeable.applyMerge(merge);
     }
 
     @Override public Collection<? extends Viewable> mergeableInstances() {

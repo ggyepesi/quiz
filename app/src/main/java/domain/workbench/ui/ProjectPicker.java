@@ -29,9 +29,6 @@ import java.util.function.Consumer;
  */
 public final class ProjectPicker extends JPanel {
 
-    private static final String DOMAIN_PROMPT = "Open a domain…";
-    private static final String MODEL_PROMPT = "Open a model…";
-
     private final JComboBox<String> domains = new JComboBox<>();
     private final JComboBox<String> models = new JComboBox<>();
     private Consumer<String> onOpen = ignored -> { };
@@ -39,11 +36,13 @@ public final class ProjectPicker extends JPanel {
     private boolean refreshing;
 
     public ProjectPicker() {
+        this("Open");
+    }
+
+    ProjectPicker(String action) {
         super(new GridLayout(0, 1, 0, 0));
-        configure(domains, DOMAIN_PROMPT,
-                "Saved domains. Selecting one opens it.");
-        configure(models, MODEL_PROMPT,
-                "Saved models. Selecting one opens it.");
+        configure(domains, action + " a domain…", action + " a saved domain.");
+        configure(models, action + " a model…", action + " a saved model.");
         add(row("Domain:", domains));
         add(row("Model:", models));
 

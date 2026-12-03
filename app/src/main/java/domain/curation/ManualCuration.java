@@ -413,6 +413,30 @@ public final class ManualCuration implements CorrectionSource {
         inheritIdentityOnMerge(type, primary, duplicate);
     }
 
+    /** Put back the merges and identity links a failed save of staged merges changed. */
+    void restoreMerges(List<Merge> previousMerges, List<IdentityLink> previousLinks) {
+        merges.clear();
+        merges.addAll(previousMerges);
+        identityLinks.clear();
+        identityLinks.addAll(previousLinks);
+    }
+
+    /** Record the approved merge and its identity transfer together. */
+    public void saveMerge(Merge merge) throws IOException {
+        var previousMerges = List.copyOf(merges);
+        var previousLinks = List.copyOf(identityLinks);
+        putMerge(merge.type(), merge.primary(), merge.duplicate(), merge.fieldSource());
+        try {
+            save();
+        } catch (IOException | RuntimeException failure) {
+            merges.clear();
+            merges.addAll(previousMerges);
+            identityLinks.clear();
+            identityLinks.addAll(previousLinks);
+            throw failure;
+        }
+    }
+
     /** A merge carries identity, because identity lives here (in the curation), not on
      *  the instance: the survivor keeps the primary's Wikidata identity, or inherits the
      *  secondary's when the primary had none; the secondary's link is always dropped, its

@@ -1467,6 +1467,151 @@ class UnifiedWorkbenchPanelTest {
         }
     }
 
+    @Test void mergingDuplicatesUpdatesTheOpenProjectAndSurvivesReopenAndBuild() throws Exception {
+        var storage = DomainStorage.in(root.toFile());
+        var model = new GeneratedProjectModel();
+        model.name("Places");
+        var place = new GeneratedClassModel("Place");
+        place.seedQids().add("Q1");
+        model.rootClass(place);
+        place.addField("description", FieldType.TEXT, FieldCardinality.SINGLE);
+        var generate = new BuildOperation(BuildOperation.Kind.GENERATE_PROJECT, "");
+        model.buildOperations(List.of(generate, new BuildOperation(BuildOperation.Kind.SAVE_PROJECT_RESULT, "")));
+        var primary = new WikidataDynamicObject("local:avenue", "Test avenue");
+        primary.type("Place");
+        var duplicate = new WikidataDynamicObject("local:duplicate", "Avenue duplicate");
+        duplicate.type("Place");
+        duplicate.put("description", "Taken from duplicate");
+        var raw = List.of(primary, duplicate);
+        var run = new ProjectSave.Run(raw, List.of(), null, model);
+        ProjectSave.plan(new ProjectSave.Input(model, run, null, List.of()), storage).write();
+        GenerationStepOutputStore.of(storage, model.name(), generate.declarationId())
+                .save(model, raw, List.of(), SelfReferenceLedger.EMPTY, GraphDiscoveryState.EMPTY, Map.of());
+        var curation = ManualCuration.forSnapshot(storage.snapshotFile(model.name()));
+        curation.putIdentityLink(new domain.curation.IdentityLink("Place", "local:duplicate",
+                "Wikidata", "Q424242", "https://www.wikidata.org/wiki/Q424242", "Test avenue", "test"));
+        curation.save();
+
+        var opener = DomainCatalog.runBacked(storage).getFirst().opener();
+        var loaded = opener.open();
+        var window = new AtomicReference<UnifiedWorkbenchPanel>();
+        var built = new AtomicReference<UnifiedWorkbenchPanel.InstancesShown>();
+        try {
+            SwingUtilities.invokeAndWait(() -> {
+                var workbench = new UnifiedWorkbenchPanel(loaded);
+                window.set(workbench);
+                selectAction(workbench, "Merge duplicate instances");
+                var panel = find(workbench.transformView(), domain.curation.ui.MergePanel.class, unused -> true);
+                var view = find(panel, SearchableView.class, unused -> true);
+                var preview = find(panel, JButton.class, button -> "Preview & merge ▶".equals(button.getText()));
+                var keep = find(panel, JButton.class, button -> "Set primary".equals(button.getText()));
+                var fold = find(panel, JButton.class, button -> "Set duplicate".equals(button.getText()));
+                var members = loaded.instancesOf("Place");
+                view.renderContext().select(members.stream()
+                        .filter(value -> primary.getIdentifier().equals(value.getIdentifier())).findFirst().orElseThrow());
+                keep.doClick(0);
+                assertFalse(preview.isEnabled());
+                view.renderContext().select(members.stream()
+                        .filter(value -> duplicate.getIdentifier().equals(value.getIdentifier())).findFirst().orElseThrow());
+                fold.doClick(0);
+                assertTrue(preview.isEnabled());
+                SwingUtilities.invokeLater(() -> {
+                    var dialog = visibleDialog("Merge preview");
+                    find(dialog, javax.swing.JOptionPane.class, unused -> true).setValue(javax.swing.JOptionPane.OK_OPTION);
+                });
+                preview.doClick(0);
+                // Applied to the loaded instances now, written by Save like every curation edit.
+                assertEquals(List.of("local:avenue"), loaded.memberRoots().stream()
+                        .map(objectview.Viewable::getIdentifier).toList());
+                assertEquals(1, CurationStaging.pendingCount(curationOf(loaded)));
+                assertTrue(curationOf(loaded).merges().isEmpty(), "merging writes nothing before Save");
+                workbench.showSaveSuccess(false);
+                workbench.saveFailure(message -> { throw new AssertionError(message); });
+                workbench.persistenceConfirmation(message -> message.contains(
+                        curationOf(loaded).file().getPath()));
+                find(workbench, JButton.class, button -> button.getText() != null
+                        && button.getText().startsWith("Save ") && button.getText().endsWith("…")).doClick(0);
+            });
+            awaitSaved(window.get());
+            SwingUtilities.invokeAndWait(() -> {
+                var workbench = window.get();
+                assertEquals(0, CurationStaging.pendingCount(curationOf(loaded)));
+                assertMergedPlace(loaded);
+                workbench.onInstancesShown(ignored -> {});
+                selectAction(workbench, "Load instances");
+                find(workbench, JButton.class, button -> "load.instances.show".equals(button.getName())).doClick(0);
+            });
+            var workbench = window.get();
+            await(() -> workbench.instancesView().displayedObjectsByType().containsKey("Place"),
+                    "the merged instance did not render");
+            SwingUtilities.invokeAndWait(() -> {
+                assertEquals(1, workbench.instancesView().displayedObjectsByType().get("Place").size());
+                workbench.onInstancesShown(built::set);
+                selectAction(workbench, "Build project");
+                find(workbench, JButton.class, button -> "Plan build".equals(button.getText())).doClick(0);
+                find(workbench, JButton.class, button -> "Execute".equals(button.getText())).doClick(0);
+            });
+            await(() -> built.get() != null, "Build did not reload the merged project");
+            assertMergedPlace(opener.open());
+            assertEquals(2, new domain.runtime.WikidataDynamicObjectJsonStore().load(
+                    storage.snapshotFile(model.name())).size(), "the merge is a durable curation decision");
+        } finally {
+            if (window.get() != null) SwingUtilities.invokeAndWait(window.get()::close);
+        }
+    }
+
+    private static ManualCuration curationOf(domain.DomainModel domain) {
+        return domain.capability(Curatable.class).curation();
+    }
+
+    private static void assertMergedPlace(domain.DomainModel domain) {
+        assertEquals(1, domain.memberRoots().size());
+        var member = domain.memberRoots().iterator().next();
+        assertEquals("local:avenue", member.getIdentifier());
+        assertEquals("Taken from duplicate", objectview.field.FieldSet.of(member).read("description"));
+        assertEquals("Q424242", IdentityLinks.wikidataQid(domain.capability(Curatable.class).curation(), member));
+    }
+
+    @Test void opensASavedRunFromTheProjectDirectoryAndClosesItWithTheWorkbench() throws Exception {
+        var opened = open();
+        var directory = opened.modelPath().getParent();
+        var log = directory.resolve("saved.run.json");
+        var artifact = process.SavedRunArtifact.fromLegacyText("Provider answered for Q1");
+        artifact.write(log);
+        var inspector = new AtomicReference<domain.workbench.execution.ui.RunInspectorFrame>();
+        var chooserDirectory = new AtomicReference<Path>();
+        SwingUtilities.invokeAndWait(() -> {
+            try (var workbench = new UnifiedWorkbenchPanel(opened.domain())) {
+                SwingUtilities.invokeLater(() -> {
+                    var dialog = visibleDialog("Open saved query log");
+                    var chooser = find(dialog, javax.swing.JFileChooser.class, unused -> true);
+                    chooserDirectory.set(chooser.getCurrentDirectory().toPath());
+                    chooser.setSelectedFile(log.toFile());
+                    chooser.approveSelection();
+                });
+                find(workbench, JButton.class, button -> "Open saved query log…".equals(button.getText())).doClick(0);
+                var frame = Arrays.stream(java.awt.Window.getWindows())
+                        .filter(domain.workbench.execution.ui.RunInspectorFrame.class::isInstance)
+                        .map(domain.workbench.execution.ui.RunInspectorFrame.class::cast)
+                        .filter(JFrame::isShowing).findFirst().orElseThrow();
+                inspector.set(frame);
+                assertEquals(directory.toRealPath(), chooserDirectory.get().toRealPath());
+                assertTrue(frame.getTitle().contains(log.getFileName().toString()));
+                find(frame, JTextArea.class, area -> area.getText().equals(artifact.logText()));
+                find(frame, JComboBox.class, combo -> artifact.pipelines().getFirst().title().equals(combo.getSelectedItem()));
+            } catch (java.io.IOException failure) {
+                throw new AssertionError(failure);
+            }
+            assertFalse(inspector.get().isDisplayable());
+        });
+    }
+
+    private static JDialog visibleDialog(String titlePrefix) {
+        return Arrays.stream(java.awt.Window.getWindows()).filter(JDialog.class::isInstance)
+                .map(JDialog.class::cast).filter(JDialog::isShowing)
+                .filter(dialog -> dialog.getTitle().startsWith(titlePrefix)).findFirst().orElseThrow();
+    }
+
     private static void assertCurationSurvives(domain.DomainModel domain) {
         var members = domain.instancesOf("Place");
         var corrected = members.stream().filter(value -> "Q1".equals(value.getIdentifier()))

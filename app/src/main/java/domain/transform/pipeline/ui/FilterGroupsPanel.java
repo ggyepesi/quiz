@@ -3,10 +3,12 @@ package domain.transform.pipeline.ui;
 import domain.config.GeneratedClassModel;
 import domain.config.TransformationClassSource;
 import domain.transform.EditableGroup;
+import domain.transform.RelationClosureGroup;
 import domain.transform.FilterCondition;
 import domain.transform.OperationGroup;
 import domain.transform.ui.GroupEditingActions;
 import domain.transform.ui.ProjectBacking;
+import domain.transform.ui.RelationClosurePathAction;
 import domain.transform.ui.TransformController;
 import objectview.Viewable;
 import objectview.group.ViewableGroup;
@@ -102,10 +104,24 @@ public final class FilterGroupsPanel extends JPanel implements AutoCloseable {
         close();
         String type = controller.selectedType();
         RenderContext context = new RenderContext();
+        var path = new RelationClosurePathAction(this, controller);
+        context.setSelectionEnabled(true);
+        context.setMultipleSelectionEnabled(true);
+        context.addSelectionSetListener(values -> path.update(selection,
+                values.stream().filter(Viewable.class::isInstance)
+                        .map(Viewable.class::cast).toList()));
         groups = new GroupMembersView(root, group -> {
             disposeMemberView();
+            context.clearSelection();
+            path.update(group, List.of());
             activeMembers = instanceCards(controller, type, group.getMembers(), context);
-            return activeMembers;
+            if (!(group instanceof RelationClosureGroup)) return activeMembers;
+            var tools = new JPanel(new WrapLayout(FlowLayout.LEFT, 5, 3));
+            tools.add(path.button());
+            var detail = new JPanel(new BorderLayout());
+            detail.add(tools, BorderLayout.NORTH);
+            detail.add(activeMembers, BorderLayout.CENTER);
+            return detail;
         }, JSplitPane.HORIZONTAL_SPLIT, false, 0.35, true, context);
         groups.setSelectionHandler(group -> {
             selection = group;

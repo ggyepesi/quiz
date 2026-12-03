@@ -5,6 +5,9 @@ import objectview.Viewable;
 import domain.curation.Curatable;
 import domain.curation.CuratedInstances;
 import domain.curation.ManualCuration;
+import domain.curation.Merge;
+import domain.curation.Mergeable;
+import domain.curation.Merges;
 import domain.enrichment.TextPassageLinks;
 import domain.runtime.WikidataDynamicObject;
 import domain.DelegatingDomainModel;
@@ -16,7 +19,10 @@ import objectview.field.FieldRef;
 import objectview.viewconfig.FieldTypeSource;
 
 import javax.swing.JComponent;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -36,10 +42,11 @@ import dataset.DomainStorage;
  */
 final class CuratableDomain extends DelegatingDomainModel implements Curatable,
         domain.curation.FieldRulePromoter, domain.transform.ui.PopulationSelectionStore,
-        domain.transform.ui.ProjectBacking, domain.curation.CuratedInstanceSink {
+        domain.transform.ui.ProjectBacking, domain.curation.CuratedInstanceSink,
+        Mergeable {
 
     private final ManualCuration curation;
-    private final Collection<? extends Viewable> memberRoots;
+    private final List<Viewable> memberRoots;
     private final java.util.List<Viewable> curatedMemberRoots = new java.util.ArrayList<>();
     private final List<objectview.viewconfig.DomainGroupRoot> groupRootBindings;
     private final java.io.File modelFile;
@@ -85,7 +92,7 @@ final class CuratableDomain extends DelegatingDomainModel implements Curatable,
             java.io.File modelFile, Backing backing) {
         super(base);
         this.curation = curation;
-        this.memberRoots = memberRoots == null ? List.of() : List.copyOf(memberRoots);
+        this.memberRoots = memberRoots == null ? new ArrayList<>() : new ArrayList<>(memberRoots);
         this.groupRootBindings = groupRootBindings == null
                 ? List.of() : List.copyOf(groupRootBindings);
         this.modelFile = modelFile;
@@ -160,10 +167,21 @@ final class CuratableDomain extends DelegatingDomainModel implements Curatable,
     }
     @Override public Viewable representativeSample(String type) { return base.representativeSample(type); }
     @Override public Collection<? extends Viewable> instances() { return base.instances(); }
+    @Override public Collection<? extends Viewable> mergeableInstances() { return instances(); }
+
+    @Override public int applyMerge(Merge merge) {
+        int applied = Merges.apply(instances(), List.of(merge), this::baseType);
+        if (applied > 0) {
+            var remaining = Collections.newSetFromMap(new IdentityHashMap<Viewable, Boolean>());
+            remaining.addAll(instances());
+            memberRoots.removeIf(root -> !remaining.contains(root));
+            curatedMemberRoots.removeIf(root -> !remaining.contains(root));
+        }
+        return applied;
+    }
+
     @Override public Collection<? extends Viewable> memberRoots() {
-        java.util.List<Viewable> roots = new java.util.ArrayList<>();
-        memberRoots.stream().filter(Viewable.class::isInstance)
-                .map(Viewable.class::cast).forEach(roots::add);
+        List<Viewable> roots = new ArrayList<>(memberRoots);
         for (Viewable value : curatedMemberRoots) {
             if (!roots.contains(value)) roots.add(value);
         }

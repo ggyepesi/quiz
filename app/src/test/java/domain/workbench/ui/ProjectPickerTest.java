@@ -1,9 +1,14 @@
 package domain.workbench.ui;
 
 import dataset.DomainStorage;
+import domain.build.ProjectSave;
+import domain.config.FieldCardinality;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedProjectModel;
 import domain.config.GeneratedProjectModelStore;
+import domain.curation.ManualCuration;
+import domain.datasource.schema.FieldType;
+import domain.runtime.WikidataDynamicObject;
 import domain.transform.app.DomainCatalog;
 import domain.transform.ui.DomainNavigator;
 import domain.transform.ui.DomainNavigator.ProjectWindow;
@@ -12,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import javax.swing.BoxLayout;
+import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JDialog;
 import javax.swing.JFrame;
@@ -23,13 +29,16 @@ import java.awt.Container;
 import java.awt.Window;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -193,6 +202,114 @@ class ProjectPickerTest {
                 frame.dispose();
             });
         }
+    }
+
+    @Test
+    void managesSavedProjectsFromThePickerAndRequiresExplicitDeletion(@TempDir Path root) throws Exception {
+        var storage = DomainStorage.in(root.toFile());
+        var project = new GeneratedProjectModel();
+        project.name("Original");
+        project.projectKind(GeneratedProjectModel.ProjectKind.MODEL);
+        var type = new GeneratedClassModel("Position");
+        type.seedQids().add("Q1");
+        type.addField("description", FieldType.TEXT, FieldCardinality.SINGLE);
+        project.rootClass(type);
+        var position = new WikidataDynamicObject("Q1", "Position");
+        position.type("Position");
+        position.put("description", "Acquired");
+        var savedRun = new ProjectSave.Run(List.of(position), List.of(), null, project);
+        ProjectSave.plan(new ProjectSave.Input(project, savedRun, null, List.of()), storage).write();
+        var curation = ManualCuration.forSnapshot(storage.snapshotFile(project.name()));
+        curation.put("Q1", "description", "Reviewed position");
+        curation.save();
+        var sidecar = curation.file().toPath();
+        var originalCuration = Files.readString(sidecar);
+
+        String title = "Manage projects picker test";
+        DomainNavigator.showProjects(storage, () -> DomainCatalog.runBacked(storage), title,
+                (domain, name) -> { throw new AssertionError("Manage should not open a project window"); },
+                model -> DomainCatalog.newWorkingProject(model, storage), () -> { });
+        var launcher = awaitWindow(JFrame.class, window -> title.equals(window.getTitle()));
+        try {
+            SwingUtilities.invokeLater(() -> button(launcher, "Manage projects…").doClick(0));
+            var management = awaitWindow(JDialog.class, window -> "Manage projects".equals(window.getTitle()));
+            SwingUtilities.invokeAndWait(() -> component(management, ProjectPicker.class)
+                    .modelSelector().setSelectedItem("Original"));
+            drainSwingEvents();
+            SwingUtilities.invokeLater(() -> button(management, "Rename…").doClick(0));
+            var rename = awaitWindow(JDialog.class, window -> "Rename model".equals(window.getTitle()));
+            SwingUtilities.invokeAndWait(() -> {
+                var pane = component(rename, JOptionPane.class);
+                pane.setInputValue("Renamed");
+                pane.setValue(JOptionPane.OK_OPTION);
+            });
+            await(() -> button(management, "Delete…").isEnabled()
+                    && "Renamed".equals(component(management, ProjectPicker.class)
+                            .modelSelector().getSelectedItem()), "rename did not update the picker");
+            assertFalse(Files.exists(sidecar));
+            assertEquals(originalCuration,
+                    Files.readString(storage.directory("Renamed").toPath().resolve("renamed.curation.json")));
+            var reopened = DomainCatalog.runBacked(storage).getFirst().opener().open();
+            assertEquals("Renamed", reopened.capability(ProjectBacking.class).projectName());
+            assertEquals("Reviewed position", objectview.field.FieldSet.of(
+                    reopened.instancesOf("Position").getFirst()).read("description"));
+
+            for (String choice : List.of("Cancel", "Delete model")) {
+                SwingUtilities.invokeLater(() -> button(management, "Delete…").doClick(0));
+                var confirmation = awaitWindow(JDialog.class, window -> "Delete model".equals(window.getTitle()));
+                SwingUtilities.invokeAndWait(() -> {
+                    var pane = component(confirmation, JOptionPane.class);
+                    assertEquals("Cancel", pane.getInitialValue());
+                    var details = component(confirmation, javax.swing.JTextArea.class).getText();
+                    assertTrue(details.contains(storage.directory("Renamed").getPath()));
+                    assertTrue(details.contains("renamed.model.json"));
+                    assertTrue(details.contains("renamed.snapshot.json"));
+                    assertTrue(details.contains("renamed.curation.json"));
+                    pane.setValue(choice);
+                });
+                if ("Cancel".equals(choice)) {
+                    await(() -> button(management, "Delete…").isEnabled(), "delete cancellation did not return");
+                    assertTrue(storage.modelFile("Renamed").isFile());
+                }
+            }
+            await(() -> component(launcher, ProjectPicker.class).modelSelector().getItemCount() == 0,
+                    "the deleted project still appears in the launcher");
+            assertFalse(storage.directory("Renamed").exists());
+        } finally {
+            SwingUtilities.invokeAndWait(launcher::dispose);
+        }
+    }
+
+    private static JButton button(Container root, String text) {
+        for (Component child : root.getComponents()) {
+            if (child instanceof JButton candidate && text.equals(candidate.getText())) return candidate;
+            if (child instanceof Container container) {
+                var found = button(container, text);
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
+    private static <T extends Window> T awaitWindow(Class<T> type, Predicate<T> match) throws Exception {
+        var found = new AtomicReference<T>();
+        await(() -> {
+            found.set(Arrays.stream(Window.getWindows()).filter(type::isInstance)
+                    .map(type::cast).filter(Window::isShowing).filter(match).findFirst().orElse(null));
+            return found.get() != null;
+        }, "window did not open");
+        return found.get();
+    }
+
+    private static void await(java.util.function.BooleanSupplier condition, String message) throws Exception {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        var ready = new java.util.concurrent.atomic.AtomicBoolean();
+        do {
+            SwingUtilities.invokeAndWait(() -> ready.set(condition.getAsBoolean()));
+            if (ready.get()) return;
+            Thread.sleep(25);
+        } while (System.nanoTime() < deadline);
+        throw new AssertionError(message);
     }
 
     private static <T extends Component> T component(Container parent, Class<T> type) {

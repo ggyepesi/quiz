@@ -51,6 +51,7 @@ import java.util.prefs.Preferences;
 import domain.workbench.ui.ExploreByExamplePanel;
 import domain.workbench.ui.ProjectPicker;
 import domain.workbench.ui.ProjectCreation;
+import domain.workbench.ui.ProjectManagement;
 
 public class ModelBuilderFrame extends JFrame {
 
@@ -732,14 +733,8 @@ public class ModelBuilderFrame extends JFrame {
         showGuideButton.addActionListener(e -> showGuide());
 
         showQueryLogsButton.addActionListener(e -> querySession.showLogs(this));
-        openSavedRunButton.addActionListener(e -> {
-            domain.workbench.execution.ui.RunInspectorFrame inspector =
-                    new domain.workbench.execution.ui.RunInspectorFrame(
-                            projectDataDir().toPath());
-            inspector.setLocationRelativeTo(this);
-            inspector.setVisible(true);
-            inspector.chooseAndOpen(this);
-        });
+        openSavedRunButton.addActionListener(e ->
+                domain.workbench.execution.ui.RunInspectorFrame.chooseAndShow(this, projectDataDir().toPath()));
 
         sourceWorkbench.edit(projectModel.rootClass());
         refreshProjectKindUi();
@@ -1706,16 +1701,8 @@ public class ModelBuilderFrame extends JFrame {
     private void renameDomain() {
         String oldName = projectModel.name();
         String kind = projectModel.isModel() ? "model" : "domain";
-        String name = (String) JOptionPane.showInputDialog(
-                this, "Rename " + kind + ":", "Rename " + kind,
-                JOptionPane.QUESTION_MESSAGE, null, null, oldName);
-        if (name == null) {
-            return;
-        }
-        name = name.trim();
-        if (name.isBlank() || name.equals(oldName)) {
-            return;
-        }
+        String name = ProjectManagement.askNewName(this, kind, oldName);
+        if (name == null) return;
 
         dataset.DomainStorage.Rename rename;
         try {
@@ -1738,7 +1725,7 @@ public class ModelBuilderFrame extends JFrame {
         }
         switch (rename) {
             case dataset.DomainStorage.Rename.FolderTaken taken -> JOptionPane.showMessageDialog(
-                    this, "A project folder already exists at\n" + taken.existing().getPath()
+                    this, "A file or folder already exists at\n" + taken.existing().getPath()
                             + "\nChoose a different name.",
                     "Rename " + kind, JOptionPane.WARNING_MESSAGE);
             case dataset.DomainStorage.Rename.Failed failed ->
@@ -1758,22 +1745,13 @@ public class ModelBuilderFrame extends JFrame {
     private void deleteDomain() {
         String name = projectModel.name();
         String kind = projectModel.isModel() ? "model" : "domain";
-        File dir = projectDataDir();
-        int c = JOptionPane.showConfirmDialog(this,
-                                              "Delete " + kind + " \"" + name + "\"?\n\n"
-                                                      + "Removes it from the registry and deletes:\n"
-                                                      + dir.getPath() + "\n\nThis cannot be undone.",
-                                              "Delete " + kind,
-                                              JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE);
-        if (c != JOptionPane.OK_OPTION) {
-            refreshProjectPicker();
-            return;
-        }
         try {
-            activeSaveGuard().write(() -> {
-                storage.delete(name);
-                return null;
-            });
+            var paths = storage.projectPaths(name);
+            if (!ProjectManagement.confirmDelete(this, storage, name, kind, paths)) {
+                refreshProjectPicker();
+                return;
+            }
+            ProjectManagement.delete(activeSaveGuard(), name, paths);
             logWindow.info("Deleted " + kind + " \"" + name + "\".");
         } catch (Exception ex) {
             reportGenerationError(ex);

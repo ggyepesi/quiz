@@ -4,6 +4,7 @@ import dataset.DomainStorage;
 import domain.DomainModel;
 import domain.config.GeneratedProjectModel;
 import domain.workbench.ui.ProjectCreation;
+import domain.workbench.ui.ProjectManagement;
 import domain.workbench.ui.ProjectPicker;
 import process.swing.Dialogs;
 
@@ -21,6 +22,7 @@ import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
 import java.awt.BorderLayout;
 import java.awt.Component;
+import java.awt.FlowLayout;
 import java.awt.Frame;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
@@ -90,10 +92,7 @@ public final class DomainNavigator {
                             "New project", JOptionPane.WARNING_MESSAGE);
                     return;
                 }
-                var existing = opening.openFrames.entrySet().stream()
-                        .filter(entry -> DomainStorage.key(entry.getKey()).equals(key))
-                        .map(Map.Entry::getValue).filter(JFrame::isDisplayable)
-                        .findFirst().orElse(null);
+                var existing = opening.openProject(draft.name());
                 if (existing != null) {
                     existing.toFront();
                     return;
@@ -104,7 +103,20 @@ public final class DomainNavigator {
                     Dialogs.showMessage(frame, failure.getMessage(), "New project", JOptionPane.ERROR_MESSAGE);
                 }
             });
-            bottom.add(create, BorderLayout.EAST);
+            var manage = new JButton("Manage projects…");
+            manage.addActionListener(event -> {
+                if (opening.loading || opening.closing) return;
+                ProjectManagement.show(frame, storage, (project, finished) -> {
+                    var existing = opening.openProject(project);
+                    if (existing == null) finished.accept(true);
+                    else existing.requestClose(closed ->
+                            SwingUtilities.invokeLater(() -> finished.accept(closed)));
+                }, refresh);
+            });
+            var projectActions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
+            projectActions.add(manage);
+            projectActions.add(create);
+            bottom.add(projectActions, BorderLayout.EAST);
             frame.add(bottom, BorderLayout.SOUTH);
             frame.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
             frame.addWindowListener(new WindowAdapter() {
@@ -117,6 +129,7 @@ public final class DomainNavigator {
                     opening.closing = true;
                     picker.setEditingEnabled(false);
                     create.setEnabled(false);
+                    manage.setEnabled(false);
                     closeProjects(List.copyOf(opening.openFrames.values()).iterator(), closed -> {
                         if (closed) {
                             frame.dispose();
@@ -126,6 +139,7 @@ public final class DomainNavigator {
                             opening.closing = false;
                             picker.setEditingEnabled(true);
                             create.setEnabled(true);
+                            manage.setEnabled(true);
                         }
                     });
                 }
@@ -274,8 +288,8 @@ public final class DomainNavigator {
         private void open(DomainEntry entry, Component owner, String verb,
                 Consumer<Boolean> enable, Runnable clearSelection) {
             if (entry == null || loading || closing) return;
-            var existing = openFrames.get(entry.name());
-            if (existing != null && existing.isDisplayable()) {
+            var existing = openProject(entry.name());
+            if (existing != null) {
                 clearSelection.run();
                 existing.setExtendedState(Frame.NORMAL);
                 existing.toFront();
@@ -311,6 +325,14 @@ public final class DomainNavigator {
                     }
                 }
             }.execute();
+        }
+
+        private F openProject(String name) {
+            String key = DomainStorage.key(name);
+            return openFrames.entrySet().stream()
+                    .filter(entry -> DomainStorage.key(entry.getKey()).equals(key))
+                    .map(Map.Entry::getValue).filter(JFrame::isDisplayable)
+                    .findFirst().orElse(null);
         }
     }
 }

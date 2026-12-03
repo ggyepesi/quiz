@@ -66,6 +66,62 @@ class RelationClosureGroupTest {
                 "an instance outside the closure has no invented path");
     }
 
+    @Test void groupWorkbenchOffersThePathOnlyForOneReachedMember() throws Exception {
+        DynamicViewable position = value("P1", "Position");
+        DynamicViewable louis = value("H1", "Person");
+        DynamicViewable charles = value("H2", "Person");
+        DomainModel domain = domain(List.of(louis, charles, position),
+                List.of(holding("O1", louis, position), holding("O2", charles, position)),
+                Map.of("Positions", List.of(position)));
+        var controller = new domain.transform.ui.TransformController(domain, null);
+        var root = (EditableGroup) controller.groupRoot("Person");
+        var group = new RelationClosureGroup("Kings", "Person", "OfficeHolding",
+                "source", "position", "Positions", List.of(position));
+        root.addGroup(group);
+        group.reproduce(root.getMembers(), controller.domain());
+
+        javax.swing.SwingUtilities.invokeAndWait(() -> {
+            try (var panel = new domain.transform.pipeline.ui.FilterGroupsPanel(
+                    controller, () -> true, () -> true, ignored -> {}, ignored -> {})) {
+                var outline = child(panel, objectview.render.GroupMembersView.class);
+                if (!"Person".equals(controller.selectedType())) {
+                    var types = child(panel, javax.swing.JComboBox.class);
+                    types.setSelectedItem("Person");
+                    outline = child(panel, objectview.render.GroupMembersView.class);
+                }
+                assertTrue(outline.selectGroup(group, true));
+                var actions = child(outline, objectview.view.SearchableView.class);
+                var button = java.util.Arrays.stream(actions.getParent().getComponents())
+                        .filter(javax.swing.JPanel.class::isInstance)
+                        .map(javax.swing.JPanel.class::cast)
+                        .filter(candidate -> candidate != actions).findFirst().orElseThrow();
+                var path = child(button, javax.swing.JButton.class);
+                assertEquals("Show path to selected instance…", path.getText());
+                org.junit.jupiter.api.Assertions.assertFalse(path.isEnabled());
+                actions.renderContext().select(louis);
+                assertTrue(path.isEnabled());
+                actions.renderContext().select(charles, true);
+                org.junit.jupiter.api.Assertions.assertFalse(path.isEnabled());
+
+                assertTrue(outline.selectGroup(root, true));
+                assertTrue(outline.selectGroup(group, true));
+                org.junit.jupiter.api.Assertions.assertFalse(path.isEnabled(),
+                        "changing groups clears the member selection");
+            }
+        });
+    }
+
+    private static <T extends java.awt.Component> T child(java.awt.Container parent, Class<T> type) {
+        for (var component : parent.getComponents()) {
+            if (type.isInstance(component)) return type.cast(component);
+            if (component instanceof java.awt.Container nested) {
+                T found = child(nested, type);
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
     /** A closure without its boundary would stop at the seeds' own members and look
      *  like a real, smaller answer. It produces nothing and says why instead. */
     @Test void anUnloadedBoundaryProducesNothingAndSaysWhy() {

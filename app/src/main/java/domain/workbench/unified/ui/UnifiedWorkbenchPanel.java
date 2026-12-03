@@ -35,6 +35,7 @@ import domain.curation.CurationStaging;
 import domain.curation.IdentitySubjects;
 import domain.curation.ManualCuration;
 import domain.curation.TableMembershipReview;
+import domain.curation.ui.MergePanel;
 import domain.curation.ui.TableMembershipReviewPanel;
 import domain.datasource.Datasources;
 import domain.datasource.EntityRef;
@@ -58,6 +59,7 @@ import domain.workbench.configuration.ui.ProjectConfigurationPanel;
 import domain.workbench.modelbuilder.ui.SubclassDiscoveryPanel;
 import domain.workbench.execution.ui.BuildProjectWorkflow;
 import domain.workbench.execution.ui.QueryObjectResultPanel;
+import domain.workbench.execution.ui.RunInspectorFrame;
 import domain.workbench.execution.ui.SwingQuerySession;
 import domain.workbench.modelbuilder.ui.GraphRunWorkflow;
 import domain.workbench.ui.WorkbenchActionResultNavigator;
@@ -112,6 +114,10 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
     private final WorkbenchActionResultNavigator.Action filterGroupsAction;
     private final JPanel filterGroupsDetail = new JPanel(new BorderLayout());
     private FilterGroupsPanel filterGroups;
+    private final JPanel mergeDetail = new JPanel(new BorderLayout());
+    private MergePanel mergePanel;
+    private boolean mergeSelected;
+    private RunInspectorFrame savedLogInspector;
     private final JPanel fieldCurationDetail = new JPanel(new BorderLayout());
     private final JPanel identityCurationDetail = new JPanel(new BorderLayout());
     private ValidationPanel curationPanel;
@@ -245,6 +251,8 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         refreshEvidence();
         var logs = new JButton("Query logs…");
         logs.addActionListener(event -> queries.showLogs(this));
+        var savedLogs = new JButton("Open saved query log…");
+        savedLogs.addActionListener(event -> openSavedLog());
         acquisitionDetail.add(acquisitionValues, BorderLayout.CENTER);
         var transformSource = transformActions.addSource("transform", "Transform", null);
         filterGroupsAction = transformActions.addAction(transformSource, "filter-groups", "Groups",
@@ -253,6 +261,8 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
                 fieldCurationDetail, null);
         var resolveIdentities = transformActions.addAction(transformSource, "resolve-identities",
                 "Wikidata identities", identityCurationDetail, null);
+        var mergeDuplicates = transformActions.addAction(transformSource, "merge-duplicates",
+                "Merge duplicate instances", mergeDetail, null);
         var previewDetail = new JPanel(new BorderLayout());
         var previewTools = new JPanel(new FlowLayout(FlowLayout.LEFT));
         SwingCancellationConfirmation.wire(cancelPreview, this,
@@ -396,6 +406,8 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         transformActions.setSelectionListener(selection -> {
             filterGroupsSelected = filterGroupsAction.id().equals(selection.id());
             previewActionSelected = isActionOrResult(previewAction, selection);
+            mergeSelected = mergeDuplicates.id().equals(selection.id());
+            if (mergeSelected) showMerge();
             boolean wasCurating = fieldCurationSelected || identityCurationSelected;
             fieldCurationSelected = curateField.id().equals(selection.id());
             identityCurationSelected = resolveIdentities.id().equals(selection.id());
@@ -439,6 +451,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         var footer = new JPanel(new WrapLayout(FlowLayout.RIGHT, 5, 5));
         footer.add(saveStatus);
         footer.add(logs);
+        footer.add(savedLogs);
         footer.add(save);
         add(footer, BorderLayout.SOUTH);
         updateSave();
@@ -543,10 +556,12 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
                 String failure = null;
                 try {
                     var inspected = get();
+                    closeMergePanel();
                     domain = inspected;
                     project = inspected.capability(ProjectBacking.class);
                     graphReview.useProject(project);
                     transform.replaceLoadedDomain(inspected, editedGroups);
+                    if (mergeSelected) showMerge();
                     discardFilterGroups();
                     if (filterGroupsSelected) showFilterGroups();
                     discovery.refreshInstances();
@@ -1006,6 +1021,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         var activeClass = selectedField == null ? selectedClass : project.projectModel().declaringClass(selectedField);
         String activeField = selectedField == null ? null : selectedField.name();
         configuration.close();
+        closeMergePanel();
         domain = loaded;
         project = loadedProject;
         graphReview.reset(project, result.graphs());
@@ -1015,6 +1031,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         runState.refreshNameCollisions();
         instancesWindow.useProject(project.projectModel(), result.graphs());
         transform.replaceLoadedDomain(loaded);
+        if (mergeSelected) showMerge();
         discardFilterGroups();
         if (filterGroupsSelected) showFilterGroups();
         discovery.refreshInstances();
@@ -1271,6 +1288,54 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         curationPanel = panel;
         panel.manualEditingEnabled(!busy());
         detail.add(panel, BorderLayout.CENTER);
+    }
+
+    private void showMerge() {
+        if (mergePanel != null) return;
+        mergeDetail.removeAll();
+        var curation = curationStore();
+        if (curation == null || domain.instances().isEmpty()) {
+            mergeDetail.add(new JLabel("Load or generate instances before merging duplicates."),
+                    BorderLayout.NORTH);
+        } else {
+            var viewed = domain;
+            mergePanel = new MergePanel(transform.domain(), curation,
+                    () -> canMerge(viewed), merge -> CurationStaging.forCuration(curation).stage(merge),
+                    this::mergeChanged);
+            mergePanel.editingEnabled(!busy());
+            mergeDetail.add(mergePanel, BorderLayout.CENTER);
+        }
+        mergeDetail.revalidate();
+        mergeDetail.repaint();
+    }
+
+    private boolean canMerge(DomainModel viewed) {
+        return !busy() && domain == viewed
+                && configuration.resolveUnappliedEdits("merging duplicate instances");
+    }
+
+    private void mergeChanged() {
+        discardFilterGroups();
+        if (buildPlanOpen) resetBuild("");
+        discovery.refreshInstances();
+        refreshCuration();
+        curationChanged();
+    }
+
+    private void closeMergePanel() {
+        if (mergePanel != null) mergePanel.close();
+        mergePanel = null;
+        mergeDetail.removeAll();
+    }
+
+    private void openSavedLog() {
+        if (savedLogInspector != null && savedLogInspector.isDisplayable()) {
+            savedLogInspector.toFront();
+            savedLogInspector.chooseAndOpen(savedLogInspector);
+            return;
+        }
+        savedLogInspector = RunInspectorFrame.chooseAndShow(this,
+                project.modelFile().getAbsoluteFile().getParentFile().toPath());
     }
 
     private void curationChanged() {
@@ -1694,6 +1759,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         discovery.selection().hostBusy(projectBusy());
         boolean dirty = !project.unsavedModelChanges().isEmpty();
         if (curationPanel != null) curationPanel.manualEditingEnabled(!busy());
+        if (mergePanel != null) mergePanel.editingEnabled(!busy());
         // Enabled whenever not saving: unapplied edits can be the only change, and the
         // form cannot announce every keystroke. Save itself says when there is nothing.
         save.setEnabled(!busy());
@@ -1852,6 +1918,8 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         identityRunner.cancel();
         if (hasPendingCuration()) CurationStaging.forCuration(curationStore()).discard();
         instancesWindow.close();
+        closeMergePanel();
+        if (savedLogInspector != null) savedLogInspector.dispose();
         runState.replaceProject(null);
         discardFilterGroups();
         discovery.close();

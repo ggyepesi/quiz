@@ -3,12 +3,15 @@ package domain.workbench.execution.ui;
 import process.ProcessWorkflowPipeline;
 import process.swing.workflow.ProcessWorkflowPipelinePanel;
 import process.SavedRunArtifact;
+import process.swing.Dialogs;
 
 import javax.swing.*;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.text.DefaultHighlighter;
 import java.awt.*;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import java.nio.file.Path;
 
 /** Standalone, read-only viewer for saved query logs and pipeline snapshots. */
@@ -88,12 +91,39 @@ public final class RunInspectorFrame extends JFrame {
         }
     }
 
-    public void chooseAndOpen(Component parent) {
-        JFileChooser chooser = new JFileChooser(preferredDirectory.toFile());
-        chooser.setDialogTitle("Open saved query log");
-        if (chooser.showOpenDialog(parent) == JFileChooser.APPROVE_OPTION) {
-            open(chooser.getSelectedFile().toPath());
+    /** Open the same saved-run inspector from either project workbench. */
+    public static RunInspectorFrame chooseAndShow(Component parent, Path preferredDirectory) {
+        Path path = choose(parent, preferredDirectory);
+        if (path == null) return null;
+        RunInspectorFrame inspector = new RunInspectorFrame(preferredDirectory);
+        inspector.setLocationRelativeTo(parent);
+        Window owner = Dialogs.owner(parent);
+        if (owner != null) {
+            var closeInspector = new WindowAdapter() {
+                @Override public void windowClosed(WindowEvent event) { inspector.dispose(); }
+            };
+            owner.addWindowListener(closeInspector);
+            inspector.addWindowListener(new WindowAdapter() {
+                @Override public void windowClosed(WindowEvent event) {
+                    owner.removeWindowListener(closeInspector);
+                }
+            });
         }
+        inspector.setVisible(true);
+        inspector.open(path);
+        return inspector;
+    }
+
+    public void chooseAndOpen(Component parent) {
+        Path path = choose(parent, preferredDirectory);
+        if (path != null) open(path);
+    }
+
+    private static Path choose(Component parent, Path preferredDirectory) {
+        JFileChooser chooser = new JFileChooser(usableDirectory(preferredDirectory).toFile());
+        chooser.setDialogTitle("Open saved query log");
+        return chooser.showOpenDialog(parent) == JFileChooser.APPROVE_OPTION
+                ? chooser.getSelectedFile().toPath() : null;
     }
 
     static Path usableDirectory(Path preferred) {

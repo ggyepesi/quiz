@@ -19,6 +19,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import java.util.function.BooleanSupplier;
+import objectview.view.SearchableView;
+import process.swing.Dialogs;
 
 /**
  * Merge curation: pick a member type, find two instances that are the same real entity
@@ -29,11 +32,14 @@ import java.util.stream.Collectors;
  * primary and it leaves the pool. Persisted as a {@link Merge} in the sidecar and
  * re-applied after regeneration (see {@code domain.curation}).
  */
-public final class MergePanel extends JPanel {
+public final class MergePanel extends JPanel implements AutoCloseable {
 
     private final DomainModel domain;
     private final ManualCuration curation;
     private final Runnable onCurated;
+    private final BooleanSupplier mayMerge;
+    private final java.util.function.Consumer<Merge> stage;
+    private SearchableView cards;
 
     private final JComboBox<String> typeCombo = new JComboBox<>();
     private final JLabel primaryLabel = new JLabel("none");
@@ -48,7 +54,18 @@ public final class MergePanel extends JPanel {
     private Viewable duplicate;
 
     public MergePanel(DomainModel domain, ManualCuration curation, Runnable onCurated) {
+        this(domain, curation, () -> true, null, onCurated);
+    }
+
+    /**
+     * {@code stage} keeps an approved merge for the host's Save; without it the merge is saved
+     * to curation immediately, as TransformApp has always done.
+     */
+    public MergePanel(DomainModel domain, ManualCuration curation, BooleanSupplier mayMerge,
+                      java.util.function.Consumer<Merge> stage, Runnable onCurated) {
         this.domain = domain;
+        this.mayMerge = mayMerge;
+        this.stage = stage;
         this.curation = curation;
         this.onCurated = onCurated == null ? () -> { } : onCurated;
 
@@ -75,6 +92,34 @@ public final class MergePanel extends JPanel {
             typeCombo.setSelectedIndex(0);
         }
         refresh();
+    }
+
+    public static void open(Component owner, DomainModel domain, ManualCuration curation,
+                            Runnable onCurated) {
+        var dialog = Dialogs.reviewDialog(owner, "Merge duplicate instances");
+        var panel = new MergePanel(domain, curation, onCurated);
+        dialog.setContentPane(panel);
+        dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
+        dialog.addWindowListener(new java.awt.event.WindowAdapter() {
+            @Override public void windowClosed(java.awt.event.WindowEvent event) {
+                panel.close();
+            }
+        });
+        dialog.setSize(1000, 720);
+        dialog.setLocationRelativeTo(owner);
+        dialog.setVisible(true);
+    }
+
+    @Override public void close() {
+        if (cards != null) {
+            cards.dispose();
+            cards = null;
+        }
+    }
+
+    public void editingEnabled(boolean enabled) {
+        setEnabled(enabled);
+        refreshSlots();
     }
 
     private JComponent top() {
@@ -116,7 +161,7 @@ public final class MergePanel extends JPanel {
     private void refreshSlots() {
         primaryLabel.setText(primary == null ? "none" : primary.getDisplayName());
         duplicateLabel.setText(duplicate == null ? "none" : duplicate.getDisplayName());
-        mergeButton.setEnabled(mergeable());
+        mergeButton.setEnabled(isEnabled() && mergeable());
     }
 
     /** Two distinct instances of the same type — the only state in which a merge is
@@ -136,20 +181,9 @@ public final class MergePanel extends JPanel {
     // ------------------------------------------------------------------
 
     private void previewAndApply() {
-        if (primary == null || duplicate == null) {
-            status.setText("   Set both a primary and a duplicate (click a card, then the button)");
-            return;
-        }
+        if (!isEnabled() || !mergeable() || !mayMerge.getAsBoolean()) return;
         String pid = primary.getIdentifier();
         String did = duplicate.getIdentifier();
-        if (pid == null || did == null || pid.equals(did)) {
-            status.setText("   Primary and duplicate must be different instances");
-            return;
-        }
-        if (!primary.typeName().equals(duplicate.typeName())) {
-            status.setText("   Primary and duplicate must have the same type");
-            return;
-        }
 
         List<FieldChoice> rows = planRows(primary, duplicate);
 
@@ -189,40 +223,54 @@ public final class MergePanel extends JPanel {
         String dName = duplicate.getDisplayName();
 
         Merge merge = new Merge(type, pid, did, fieldSource, Merge.MANUAL);
-        int n;
-        try {
-            Mergeable mg = domain.capability(Mergeable.class);
-            n = mg != null
-                    ? mg.applyMerge(merge)
-                    : Merges.apply(
-                            domain.instances(), List.of(merge), domain::baseType);
-        } catch (RuntimeException ex) {
-            JOptionPane.showMessageDialog(this, "Merge failed: " + ex.getMessage());
+        if (stage != null) {
+            // Staged like the other curation edits: applied to the loaded instances now,
+            // written by the host's Save.
+            Mergeable capability = domain.capability(Mergeable.class);
+            int applied = capability != null
+                    ? capability.applyMerge(merge)
+                    : Merges.apply(domain.instances(), List.of(merge), domain::baseType);
+            if (applied == 0) {
+                JOptionPane.showMessageDialog(this, "The selected instances are no longer loaded.");
+                return;
+            }
+            stage.accept(merge);
+            primary = null;
+            duplicate = null;
+            refreshSlots();
+            onCurated.run();
+            refresh();
+            status.setText("   Merged \"" + dName + "\" into \"" + pName + "\". Save writes it to "
+                    + curation.file().getPath() + ".");
             return;
         }
-        if (n == 0) {
-            status.setText("   Merge had no effect (instances not found in the pool)");
+        try {
+            curation.saveMerge(merge);
+        } catch (Exception failure) {
+            JOptionPane.showMessageDialog(this, "Could not save the merge: " + failure.getMessage());
             return;
         }
 
-        // putMerge also reconciles identity (survivor inherits primary→secondary; the
-        // loser's link is dropped), since identity lives in the curation, not the instance.
-        curation.putMerge(type, pid, did, fieldSource);
         try {
-            curation.save();
-        } catch (Exception ex) {
-            curation.removeMerge(type, did);
-            JOptionPane.showMessageDialog(this,
-                    "The merge is active in this session but could not be saved.\n"
-                            + "Reloading restores the original data.\n\n" + ex.getMessage());
+            Mergeable capability = domain.capability(Mergeable.class);
+            int applied = capability != null
+                    ? capability.applyMerge(merge)
+                    : Merges.apply(domain.instances(), List.of(merge), domain::baseType);
+            if (applied == 0) {
+                throw new IllegalStateException("The selected instances are no longer in the pool.");
+            }
+        } catch (RuntimeException failure) {
+            JOptionPane.showMessageDialog(this, "Merge saved. Reopen the project to apply it.\n"
+                    + failure.getMessage());
+            return;
         }
 
-        status.setText("   Merged \"" + dName + "\" into \"" + pName + "\"");
         primary = null;
         duplicate = null;
         refreshSlots();
-        onCurated.run();   // re-render the main view with the merged instance
-        refresh();         // the duplicate is gone from the pool
+        onCurated.run();
+        refresh();
+        status.setText("   Merged \"" + dName + "\" into \"" + pName + "\"");
     }
 
     /** The per-field resolution the preview offers: primary/duplicate values, the
@@ -371,13 +419,15 @@ public final class MergePanel extends JPanel {
         status.setText("   " + items.size() + (type == null ? "" : " " + type));
         selected = null;
 
+        close();
         instancesHolder.removeAll();
-        instancesHolder.add(instancesView(items, type), BorderLayout.CENTER);
+        cards = instancesView(items, type);
+        instancesHolder.add(cards, BorderLayout.CENTER);
         instancesHolder.revalidate();
         instancesHolder.repaint();
     }
 
-    private JComponent instancesView(List<Viewable> items, String type) {
+    private SearchableView instancesView(List<Viewable> items, String type) {
         Viewable sample = items.isEmpty() ? null : items.get(0);
         return objectview.view.SearchableView.builder(items)
                 .sample(sample)

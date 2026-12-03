@@ -32,7 +32,7 @@ class DialogOwnershipGuardTest {
             // showModeless, both against the rule. Converting it changes its callers'
             // control flow, so it is a known violation, not an accepted exception.
             "domain/enrichment/ui/CategorizedReviewPanel.java", 1,
-            "domain/transform/ui/TransformWorkbenchPanel.java", 6,
+            "domain/transform/ui/TransformWorkbenchPanel.java", 4,
             "domain/workbench/modelbuilder/ui/ClassSourcePanel.java", 2,
             "domain/workbench/modelbuilder/ui/FieldSourcePanel.java", 1,
             "domain/workbench/modelbuilder/ui/PropertyDiscoveryPanel.java", 4,

@@ -85,11 +85,12 @@ For day-to-day domain work, start with `domain.workbench.unified.app.UnifiedWork
 Open a **Domain** or **Model**, or choose **New project…**. Configure it in the **Project**
 tree, then use **Build → Project → Build project**. Discovery, datasource review,
 transformations and the instance viewer use the same open project.
+Use **Manage projects…** in the project picker to rename or delete a saved project.
 See the [Unified Workbench guide](docs/configuration-plan-tree.html#unified-workbench-ownership).
 
 | | |
 |---|---|
-| `domain.workbench.modelbuilder.app.ModelBuilderApp` | project rename and deletion, generated Java inspection, and standalone model editing |
+| `domain.workbench.modelbuilder.app.ModelBuilderApp` | generated Java inspection and standalone model editing |
 | `domain.datasource.app.DataSourceApp` | load identities and field values from configured external sources, then review and apply them |
 | `domain.transform.app.TransformApp` | relation analysis, manual field curation, and conversion of older built-in domains |
 | `domain.datasource.discovery.app.DiscoveryApp` | bounded source discovery over one instance selection, with explicit promotion of reusable findings into ModelBuilder configuration |

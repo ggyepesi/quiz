@@ -1,12 +1,16 @@
 package dataset;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import domain.persistence.DatasetRegistry;
 
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
@@ -302,24 +306,115 @@ public final class DomainStorage {
         String newKey = key(to);
         File oldDirectory = new File(root, oldKey);
         File newDirectory = new File(root, newKey);
-        if (!newKey.equals(oldKey) && newDirectory.exists()) {
+        boolean move = !newKey.equals(oldKey);
+        Path oldFolder = oldDirectory.toPath();
+        Path newFolder = newDirectory.toPath();
+        if (move && Files.exists(newFolder, LinkOption.NOFOLLOW_LINKS)) {
             return new Rename.FolderTaken(newDirectory);
         }
+        List<String> movedFiles = new ArrayList<>();
+        boolean folderMoved = false;
+        byte[] originalModel = null;
+        Path renamedModel = newFolder.resolve(newKey + ".model.json");
+        boolean modelWritten = false;
         try {
-            if (!newKey.equals(oldKey) && oldDirectory.isDirectory()) {
-                Files.move(oldDirectory.toPath(), newDirectory.toPath());
-                for (String extension : List.of(".model.json", ".ruletree.json",
-                        ".snapshot.json", ".constructs.json")) {
-                    File was = new File(newDirectory, oldKey + extension);
-                    if (was.isFile()) {
-                        Files.move(was.toPath(), new File(newDirectory, newKey + extension).toPath());
+            if (!from.equalsIgnoreCase(to)) requireNoProjectDependants(from);
+            requireOrdinaryProjectFolder(from);
+            Path originalFile = modelFile(from).toPath();
+            ObjectNode model = null;
+            if (Files.isRegularFile(originalFile)) {
+                originalModel = Files.readAllBytes(originalFile);
+                if (!(JSON.readTree(originalModel) instanceof ObjectNode saved)) {
+                    throw new IOException("Could not read the project definition in " + originalFile);
+                }
+                model = saved.put("name", to);
+            }
+            if (move && oldDirectory.isDirectory()) {
+                // Every file named after the project key belongs to it, including ones added
+                // later; files named by a class or declaration id move with the folder as they are.
+                List<String> suffixes = projectFileSuffixes(oldFolder, oldKey);
+                for (String suffix : suffixes) {
+                    Path existing = oldFolder.resolve(newKey + suffix);
+                    if (Files.exists(existing, LinkOption.NOFOLLOW_LINKS)) {
+                        return new Rename.FolderTaken(existing.toFile());
                     }
                 }
+                Files.move(oldFolder, newFolder);
+                folderMoved = true;
+                for (String suffix : suffixes) {
+                    Path was = newFolder.resolve(oldKey + suffix);
+                    if (Files.exists(was, LinkOption.NOFOLLOW_LINKS)) {
+                        Files.move(was, newFolder.resolve(newKey + suffix));
+                        movedFiles.add(suffix);
+                    }
+                }
+            }
+            if (model != null) {
+                writeRenamedModel(renamedModel,
+                        (JSON.writerWithDefaultPrettyPrinter().writeValueAsString(model) + "\n")
+                                .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                modelWritten = true;
             }
             reKey(oldKey, to);
             return new Rename.Done(to);
         } catch (Exception failure) {
+            try {
+                if (modelWritten) writeRenamedModel(renamedModel, originalModel);
+                for (String suffix : movedFiles.reversed()) {
+                    Files.move(newFolder.resolve(newKey + suffix), newFolder.resolve(oldKey + suffix));
+                }
+                if (folderMoved) Files.move(newFolder, oldFolder);
+            } catch (IOException rollback) {
+                failure.addSuppressed(rollback);
+            }
             return new Rename.Failed(failure);
+        }
+    }
+
+    /** The suffixes after {@code key} of the files in {@code folder} named after that key. */
+    private static List<String> projectFileSuffixes(Path folder, String key) throws IOException {
+        try (var files = Files.list(folder)) {
+            return files.map(file -> file.getFileName().toString())
+                    .filter(name -> name.startsWith(key + "."))
+                    .map(name -> name.substring(key.length())).sorted().toList();
+        }
+    }
+
+    private static void writeRenamedModel(Path file, byte[] contents) throws IOException {
+        Path temporary = Files.createTempFile(file.getParent(), ".project-name-", ".tmp");
+        try {
+            Files.write(temporary, contents);
+            replaceAtomically(temporary.toFile(), file.toFile());
+        } finally {
+            Files.deleteIfExists(temporary);
+        }
+    }
+
+    private void requireOrdinaryProjectFolder(String name) throws IOException {
+        var conventional = modelFile(name);
+        var saved = modelFileOf(name);
+        if (Files.isSymbolicLink(directory(name).toPath())
+                || !conventional.getCanonicalFile().equals(saved.getCanonicalFile())) {
+            throw new IOException("The project files are outside " + directory(name).getPath() + ".");
+        }
+    }
+
+    private void requireNoProjectDependants(String name) throws IOException {
+        String target = key(name);
+        List<String> dependants = new ArrayList<>();
+        for (File file : modelFilesOnDisk()) {
+            if (file.getParentFile().getName().equals(target)) continue;
+            var project = JSON.readTree(file);
+            if (java.util.stream.Stream.concat(
+                    project.path("imports").findValuesAsText("modelName").stream(),
+                    project.path("buildOperations").findValuesAsText("targetProjectName").stream())
+                    .anyMatch(reference -> !reference.isBlank() && key(reference).equals(target))) {
+                dependants.add(project.path("name").asText(file.getName()));
+            }
+        }
+        if (!dependants.isEmpty()) {
+            throw new IOException("“" + name + "” is used by " + String.join(", ", dependants)
+                    + ". Update those projects' imports or build dependencies first.");
         }
     }
 
@@ -333,7 +428,7 @@ public final class DomainStorage {
                 dataset.modelPath(modelFile(newName).getPath());
                 dataset.ruletreePath(ruleTreeFile(newName).getPath());
                 dataset.snapshotPath(snapshotFile(newName).getPath());
-                registry.save(registryFile());
+                saveRegistry(registry);
                 return true;
             }
         }
@@ -659,11 +754,42 @@ public final class DomainStorage {
 
     /** Removes the registry entry and the domain's folder. */
     public void delete(String name) throws IOException {
+        delete(name, null);
+    }
+
+    /** Delete the exact files that were shown in the confirmation. */
+    public void delete(String name, List<Path> confirmedPaths) throws IOException {
+        requireOrdinaryProjectFolder(name);
+        requireNoProjectDependants(name);
+        var paths = projectPaths(name);
+        if (confirmedPaths != null && !confirmedPaths.equals(paths)) {
+            throw new IOException("The files for “" + name + "” changed. Review them before deleting.");
+        }
         String key = key(name);
         DatasetRegistry registry = registry();
         registry.datasets().removeIf(dataset -> key.equals(dataset.key()));
-        registry.save(registryFile());
-        deleteRecursively(directory(name));
+        for (Path path : paths.reversed()) Files.delete(path);
+        saveRegistry(registry);
+    }
+
+    /** The directory and every entry that deleting this project removes. */
+    public List<Path> projectPaths(String name) throws IOException {
+        Path directory = directory(name).toPath().toAbsolutePath().normalize();
+        if (!Files.exists(directory, LinkOption.NOFOLLOW_LINKS)) return List.of();
+        try (var paths = Files.walk(directory)) {
+            return paths.sorted(Comparator.naturalOrder()).toList();
+        }
+    }
+
+    private void saveRegistry(DatasetRegistry registry) throws IOException {
+        Files.createDirectories(root.toPath());
+        Path temporary = Files.createTempFile(root.toPath(), ".datasets-", ".tmp");
+        try {
+            registry.save(temporary.toFile());
+            replaceAtomically(temporary.toFile(), registryFile());
+        } finally {
+            Files.deleteIfExists(temporary);
+        }
     }
 
     private DatasetRegistry registry() {
@@ -676,12 +802,4 @@ public final class DomainStorage {
         }
     }
 
-    private static void deleteRecursively(File file) throws IOException {
-        if (file == null || !file.exists()) return;
-        File[] children = file.listFiles();
-        if (children != null) {
-            for (File child : children) deleteRecursively(child);
-        }
-        Files.deleteIfExists(file.toPath());
-    }
 }

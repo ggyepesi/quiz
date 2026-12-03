@@ -317,6 +317,11 @@ Unified Workbench uses ModelBuilder's **Domain** and **Model** pickers and **New
 form. A new project begins in memory with one root class. An existing project can be opened as
 soon as its configuration is saved, including before its first Build.
 
+Choose **Manage projects…** in the project picker to rename or delete a saved model or domain.
+If the project is open, its usual close checks run first. Rename moves the project folder and renames every file named
+after the project. Delete lists the files it will remove and asks for confirmation. A project
+used by another project's imports or Build steps stays available until those references are updated.
+
 The **Project** tree uses ModelBuilder's declaration commands. Add, rename, remove, copy and
 import declarations there, and change a local class's kind in **Configuration**. These
 commands resolve any open draft first. A field rename is available for scalar fields with
@@ -357,6 +362,17 @@ numbers or booleans on loaded instances. Select a class and open **Transform →
 identities** to look up an instance directly or search and review matches for selected cards.
 **Save model/domain** writes the corrections and approved links to the project's curation file.
 Reopening or building the project reapplies that curation to the loaded instances.
+
+**Transform → Merge duplicate instances** opens the shared merge editor. Select two
+instances of the same class, choose the primary, then review and confirm the field values.
+The merge takes effect immediately on the loaded instances and, like the other curation edits,
+**Save model/domain** writes it to the project's curation file.
+
+To inspect a relation-closure group, select one member in **Transform → Groups** and choose
+**Show path to selected instance…**. The inspector shows the shortest retained path from
+a seed, the connecting instances, and their timeline when dates are available.
+**Open saved query log…** opens the shared Run Inspector in the project's directory. It
+opens both structured run artifacts and plain-text logs.
 
 The transformed class's population branch names the input class and shows the ordered filter
 steps. TransformApp and the unified workbench can add, edit, remove and reorder the steps, then **Apply transformation**

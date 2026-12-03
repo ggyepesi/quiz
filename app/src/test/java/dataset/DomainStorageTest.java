@@ -14,6 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -63,15 +64,70 @@ class DomainStorageTest {
 
     @Test void renamingMovesTheFolderAndReKeysTheFilesInsideIt(@TempDir Path root) throws Exception {
         DomainStorage storage = DomainStorage.in(root.toFile());
-        write(storage.modelFile("Greek Myth"), "{}");
+        writeProject(storage, "Greek Myth", "MODEL");
         write(storage.snapshotFile("Greek Myth"), "{}");
+        write(storage.countsFile("Greek Myth"), "counts");
+        write(storage.buildManifestFile("Greek Myth"), "build history");
+        write(storage.generationRecoveryFile("Greek Myth"), "recovery data");
+        write(storage.generationRecoveryMetadataFile("Greek Myth"), "recovery metadata");
+        write(storage.materializedPopulationFile("Greek Myth", "decl:1"), "population");
+        write(storage.publishedPopulationFile("Greek Myth", "decl:2"), "publication");
+        write(new File(storage.directory("Greek Myth"), "greekmyth.curation.json"), "curation");
+        write(new File(storage.directory("Greek Myth"), "greekmyth.autofix.json"), "corrections");
+        write(new File(storage.directory("Greek Myth"), "query-log-greekmyth-1.run.json"), "query log");
+        // A report named after the project but on no fixed list, as Egyptian Gods' membership.tsv is.
+        write(new File(storage.directory("Greek Myth"), "greekmyth.membership.tsv"), "membership");
 
         DomainStorage.Rename outcome = storage.rename("Greek Myth", "Hellenic Myth");
 
         assertInstanceOf(DomainStorage.Rename.Done.class, outcome);
         assertFalse(storage.directory("Greek Myth").exists(), "the old folder is gone");
         assertTrue(storage.modelFile("Hellenic Myth").isFile());
+        assertEquals(List.of("Hellenic Myth"), storage.modelKindNames(),
+                "the saved name must follow the move for an unregistered model");
         assertTrue(storage.snapshotFile("Hellenic Myth").isFile());
+        assertEquals("counts", Files.readString(storage.countsFile("Hellenic Myth").toPath()));
+        assertEquals("build history", Files.readString(storage.buildManifestFile("Hellenic Myth").toPath()));
+        assertEquals("recovery data", Files.readString(storage.generationRecoveryFile("Hellenic Myth").toPath()));
+        assertEquals("recovery metadata",
+                Files.readString(storage.generationRecoveryMetadataFile("Hellenic Myth").toPath()));
+        assertEquals("population",
+                Files.readString(storage.materializedPopulationFile("Hellenic Myth", "decl:1").toPath()));
+        assertEquals("publication",
+                Files.readString(storage.publishedPopulationFile("Hellenic Myth", "decl:2").toPath()));
+        assertEquals("curation", Files.readString(storage.directory("Hellenic Myth").toPath()
+                .resolve("hellenicmyth.curation.json")));
+        assertEquals("corrections", Files.readString(storage.directory("Hellenic Myth").toPath()
+                .resolve("hellenicmyth.autofix.json")));
+        assertEquals("query log", Files.readString(storage.directory("Hellenic Myth").toPath()
+                .resolve("query-log-greekmyth-1.run.json")));
+        assertEquals("membership", Files.readString(storage.directory("Hellenic Myth").toPath()
+                .resolve("hellenicmyth.membership.tsv")));
+    }
+
+    @Test void aRenameWithinTheSameFolderUpdatesTheSavedName(@TempDir Path root) throws Exception {
+        var storage = DomainStorage.in(root.toFile());
+        writeProject(storage, "Greek Myth", "MODEL");
+
+        assertInstanceOf(DomainStorage.Rename.Done.class, storage.rename("Greek Myth", "Greek myth"));
+        assertEquals(List.of("Greek myth"), storage.modelKindNames());
+    }
+
+    @Test void renameAndDeleteKeepProjectsReferencedByImportsOrBuildSteps(@TempDir Path root) throws Exception {
+        var storage = DomainStorage.in(root.toFile());
+        writeProject(storage, "Source", "MODEL");
+        write(storage.modelFile("Importer"), """
+                {"name":"Importer","imports":["java.util.ArrayList",[{"modelName":"Source"}]]}
+                """);
+        write(storage.modelFile("Builder"), """
+                {"name":"Builder","buildOperations":[{"kind":"BUILD_DEPENDENCY","targetProjectName":"Source"}]}
+                """);
+        var refused = assertInstanceOf(DomainStorage.Rename.Failed.class, storage.rename("Source", "Renamed"));
+        assertTrue(refused.cause().getMessage().contains("Builder, Importer"));
+        var deletion = assertThrows(IOException.class, () -> storage.delete("Source"));
+        assertTrue(deletion.getMessage().contains("Builder, Importer"));
+        assertTrue(storage.modelFile("Source").isFile());
+        assertFalse(storage.directory("Renamed").exists());
     }
 
     /** Two names that differ only in punctuation share a folder, so the destination can be
@@ -123,6 +179,30 @@ class DomainStorageTest {
 
         assertNull(storage.find("Greek Myth"));
         assertFalse(storage.directory("Greek Myth").exists());
+    }
+
+    @Test void deletingAProjectDoesNotFollowLinksToOtherFolders(@TempDir Path root) throws Exception {
+        var storage = DomainStorage.in(root.toFile());
+        writeProject(storage, "Discarded", "MODEL");
+        var kept = Files.createDirectory(root.resolve("kept"));
+        var data = Files.writeString(kept.resolve("file.txt"), "keep");
+        Files.createSymbolicLink(storage.directory("Discarded").toPath().resolve("link"), kept);
+
+        storage.delete("Discarded");
+
+        assertFalse(storage.directory("Discarded").exists());
+        assertEquals("keep", Files.readString(data));
+    }
+
+    @Test void deletionIsRefusedIfTheFolderGainsAFileAfterConfirmation(@TempDir Path root) throws Exception {
+        var storage = DomainStorage.in(root.toFile());
+        writeProject(storage, "Saved model", "MODEL");
+        var confirmed = storage.projectPaths("Saved model");
+        var added = Files.writeString(storage.directory("Saved model").toPath().resolve("query-log.txt"), "keep");
+
+        assertThrows(IOException.class, () -> storage.delete("Saved model", confirmed));
+        assertEquals("keep", Files.readString(added));
+        assertTrue(storage.modelFile("Saved model").isFile());
     }
 
     @Test void afterADeleteThereIsSomethingElseToOpenOrHonestlyNothing(@TempDir Path root)
