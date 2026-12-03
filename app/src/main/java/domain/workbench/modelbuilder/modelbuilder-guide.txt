@@ -17,7 +17,7 @@ client serves.
   WikidataDynamicObject[]      downloaded instances (dynamic; one Java class)
      |  "Save everything"
      v
-  <project>.snapshot.json      served by the web client (GeneratedSource)
+  <project>.snapshot.json      used by QuizApp and the web service
 
 The on-disk representation is dynamic (WikidataDynamicObject): every entity is
 the same Java class carrying a property map, so a new domain needs NO new Java

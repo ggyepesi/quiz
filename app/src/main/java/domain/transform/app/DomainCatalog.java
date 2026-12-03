@@ -174,11 +174,10 @@ public final class DomainCatalog {
                     consumed.add(transformed);
                 }
             }
-            File snap = new File(snapshotOwner.snapshotPath() == null
-                    ? "" : snapshotOwner.snapshotPath());
-            if (snap.isFile()) {
-                File model = new File(modelOwner == null ? "" : modelOwner.modelPath());
-                if (modelBackedOnly && !model.isFile()) continue;
+            File snap = storage.registeredFile(snapshotOwner.snapshotPath());
+            if (snap != null && snap.isFile()) {
+                File model = modelOwner == null ? null : storage.registeredFile(modelOwner.modelPath());
+                if (modelBackedOnly && (model == null || !model.isFile())) continue;
                 File selectedSnapshot = snap;
                 File selectedModel = model;
                 out.add(new DomainEntry(d.name(), "generated",
@@ -442,6 +441,6 @@ public final class DomainCatalog {
 
     private static String savedProjectDescription(String name, File snapshot, File model) {
         return "Open \"" + name + "\" with its saved instances at " + snapshot.getPath()
-                + (model.isFile() ? " and configuration at " + model.getPath() : "") + ".";
+                + (model != null && model.isFile() ? " and configuration at " + model.getPath() : "") + ".";
     }
 }

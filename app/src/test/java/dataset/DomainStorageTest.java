@@ -412,4 +412,20 @@ class DomainStorageTest {
                 "the folder key decides identity, so punctuation and case cannot "
                         + "smuggle a project into its own source list");
     }
+
+    @Test void aRegistryPathResolvesInsideTheStoreOrFromTheWorkspace(@TempDir Path workspace)
+            throws Exception {
+        DomainStorage storage = DomainStorage.in(workspace.resolve("data/wikidata").toFile());
+        Path outside = workspace.resolve("data/other/kept.snapshot.json");
+        Files.createDirectories(outside.getParent());
+        Files.writeString(outside, "{}");
+
+        assertEquals(workspace.resolve("data/wikidata/a/a.model.json").toFile(),
+                storage.registeredFile("data/wikidata/a/a.model.json"));
+        assertEquals(workspace.resolve("data/wikidata/a/a.model.json").toFile(),
+                storage.registeredFile("a/a.model.json"));
+        assertEquals(outside.toFile(), storage.registeredFile("data/other/kept.snapshot.json"),
+                "a workspace-relative file outside the store is still found");
+        assertNull(storage.registeredFile(" "));
+    }
 }

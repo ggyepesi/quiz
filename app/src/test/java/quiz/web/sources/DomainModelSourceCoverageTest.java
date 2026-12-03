@@ -1,6 +1,7 @@
 package quiz.web.sources;
 
 import org.junit.jupiter.api.Test;
+import domain.compile.transform.ProductCompiler;
 import domain.config.FieldCardinality;
 import domain.datasource.schema.FieldType;
 import domain.config.GeneratedClassModel;
@@ -14,7 +15,7 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /** Model-derived structural fields + nested vocabulary paths used by validation. */
-class GeneratedSourceModelTest {
+class DomainModelSourceCoverageTest {
 
     private static GeneratedProjectModel oscarsLikeModel() {
         GeneratedProjectModel m = new GeneratedProjectModel();
@@ -51,16 +52,15 @@ class GeneratedSourceModelTest {
     }
 
     @Test void onlyExplicitReificationSourceIsStructural() {
-        GeneratedProjectModel m = oscarsLikeModel();
-        assertEquals(Set.of("source"),
-                GeneratedSource.structuralFor("Nomination", m));
-        assertEquals(Set.of(), GeneratedSource.structuralFor("Nominee", m));
-        assertEquals(Set.of(), GeneratedSource.structuralFor("ForWork", m));
+        var domain = ProductCompiler.compile(oscarsLikeModel(), List.of());
+        assertEquals(Set.of("source"), domain.structuralFields("Nomination"));
+        assertEquals(Set.of(), domain.structuralFields("Nominee"));
+        assertEquals(Set.of(), domain.structuralFields("ForWork"));
     }
 
     @Test void nestedVocabularyCoveragePathsFromReferencedClassFields() {
         GeneratedProjectModel m = oscarsLikeModel();
-        List<String[]> paths = GeneratedSource.nestedVocabularyPaths("Nomination", m);
+        List<String[]> paths = DomainModelSource.nestedVocabularyPaths("Nomination", m);
         List<List<String>> asList = paths.stream()
                 .map(p -> List.of(p[0], p[1])).toList();
         // nominee.type and forWork.genre (in Nomination's field order); category is a

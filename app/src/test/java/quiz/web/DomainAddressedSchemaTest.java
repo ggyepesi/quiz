@@ -8,7 +8,9 @@ import domain.runtime.WikidataDynamicObject;
 import domain.runtime.WikidataDynamicObjectJsonStore;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import quiz.web.sources.GeneratedSource;
+import dataset.DomainStorage;
+import domain.transform.app.DomainCatalog;
+import quiz.web.sources.DomainModelSource;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -58,7 +60,7 @@ class DomainAddressedSchemaTest {
         // No instance of CharacterDetail is present; it must come from the declared snapshot schema.
         var file = dir.resolve(domain + ".json").toFile();
         new WikidataDynamicObjectJsonStore().saveWithFieldGraph(List.of(person), file, model, List.of());
-        store.register(new GeneratedSource("Character", file), domain);
+        DomainModelSource.register(store, domain, DomainCatalog.open(file, null, DomainStorage.in(dir.toFile())));
     }
 
     private static JsonNode get(HttpClient http, ViewableHttpServer server, String path) throws Exception {

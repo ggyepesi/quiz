@@ -1,6 +1,8 @@
 package quiz.web.sources;
 
+import dataset.DomainStorage;
 import domain.datasource.schema.FieldType;
+import domain.transform.app.DomainCatalog;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import domain.runtime.WikidataDynamicObject;
@@ -64,7 +66,7 @@ class AGraphConstraintIsNotQuizContentTest {
                 snapshot, project);
 
         quiz.web.ViewableStore store = new quiz.web.ViewableStore();
-        GeneratedSource.registerAll(store, "Office", snapshot, model);
+        DomainModelSource.register(store, DomainCatalog.open(snapshot, model, DomainStorage.in(dir.toFile())));
 
         assertTrue(store.types().contains("Office"),
                 "the class the run was about is quiz content");
@@ -91,7 +93,7 @@ class AGraphConstraintIsNotQuizContentTest {
                 List.of(object("Q1", "Office", "label", "Pharaoh")), snapshot, project);
 
         quiz.web.ViewableStore store = new quiz.web.ViewableStore();
-        GeneratedSource.registerAll(store, "Office", snapshot, model);
+        DomainModelSource.register(store, DomainCatalog.open(snapshot, model, DomainStorage.in(dir.toFile())));
 
         assertTrue(store.types().contains("Office"));
     }

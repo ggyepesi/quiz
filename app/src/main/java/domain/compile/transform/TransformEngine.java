@@ -15,7 +15,7 @@ import java.util.Map;
  * Applies Transform constructs to a loaded snapshot pool (the
  * {@link WikidataDynamicObject} qid-pool), materializing new view structures
  * <i>in place</i>. The augmented pool is then saved + served exactly like a
- * generated class — {@code GeneratedSource.registerAll} serves every stamped
+ * generated class — the saved domain supplies every served
  * type, so a construct's output is searchable/sortable/view-configurable with no
  * extra plumbing.
  */

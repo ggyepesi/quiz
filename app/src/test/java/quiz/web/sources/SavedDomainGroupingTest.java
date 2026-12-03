@@ -1,6 +1,8 @@
 package quiz.web.sources;
 
 import flag.State;
+import dataset.DomainStorage;
+import domain.transform.app.DomainCatalog;
 import objectview.ViewableAdapter;
 import objectview.annotations.Reference;
 import org.junit.jupiter.api.Test;
@@ -29,7 +31,15 @@ import domain.DomainModel;
 import domain.DomainField;
 import domain.DomainSchemas;
 
-class GeneratedSourceGroupingTest {
+class SavedDomainGroupingTest {
+
+    private static DomainModelSource source(String type, File snapshot, File model) {
+        return new DomainModelSource(type, () -> open(snapshot, model));
+    }
+
+    private static DomainModel open(File snapshot, File model) throws Exception {
+        return DomainCatalog.open(snapshot, model, DomainStorage.in(snapshot.getParentFile()));
+    }
 
     private static final class GroupedThing extends ViewableAdapter {
         private final String name;
@@ -61,7 +71,7 @@ class GeneratedSourceGroupingTest {
         new WikidataDynamicObjectJsonStore().saveWithFieldGraph(
                 converted, snapshot, domain);
 
-        GeneratedSource source = new GeneratedSource("GroupedThing", snapshot);
+        DomainModelSource source = source("GroupedThing", snapshot, null);
         assertNull(source.rootGroup());
     }
 
@@ -97,7 +107,7 @@ class GeneratedSourceGroupingTest {
         assertEquals(List.of("GroupedThing"), loaded.groupRootBindings().stream()
                 .map(WikidataDynamicObjectJsonStore.LoadedGroupRoot::memberType).toList());
 
-        GeneratedSource source = new GeneratedSource("GroupedThing", snapshot);
+        DomainModelSource source = source("GroupedThing", snapshot, null);
         objectview.group.ViewableGroup<?> loadedRoot = source.rootGroup();
         assertEquals("Root", loadedRoot.getDisplayName());
         assertEquals(objectview.group.ViewableGroup.Role.BUCKET,
@@ -137,7 +147,7 @@ class GeneratedSourceGroupingTest {
                 List.of(ra, ennead), snapshot, model);
         new domain.config.GeneratedProjectModelStore().save(model, modelFile);
 
-        GeneratedSource source = new GeneratedSource("Deity", snapshot, modelFile);
+        DomainModelSource source = source("Deity", snapshot, modelFile);
         objectview.group.ViewableGroup<?> root = source.rootGroup();
 
         assertNotNull(root);
@@ -164,7 +174,7 @@ class GeneratedSourceGroupingTest {
                 ViewableToWdo.pool(List.of(austria), domain), snapshot, domain);
 
         quiz.web.ViewableStore store = new quiz.web.ViewableStore();
-        GeneratedSource.registerAll(store, "State", snapshot);
+        DomainModelSource.register(store, open(snapshot, null));
 
         assertTrue(store.types().contains("State"),
                 "the domain type is served");
@@ -182,10 +192,10 @@ class GeneratedSourceGroupingTest {
                 ViewableToWdo.pool(domain.memberRoots(), domain), snapshot, domain);
         quiz.web.ViewableStore store = new quiz.web.ViewableStore();
 
-        GeneratedSource.registerAll(store, "State", snapshot);
+        DomainModelSource.register(store, open(snapshot, null));
 
         IllegalStateException conflict = assertThrows(IllegalStateException.class,
-                () -> GeneratedSource.registerAll(store, "State", snapshot));
+                () -> DomainModelSource.register(store, open(snapshot, null)));
         assertTrue(conflict.getMessage().contains("State"), conflict.getMessage());
     }
 
@@ -213,7 +223,7 @@ class GeneratedSourceGroupingTest {
                                 binding.memberType(), binding.root())).toList(),
                 snapshot, domain);
 
-        GeneratedSource source = new GeneratedSource("State", snapshot);
+        DomainModelSource source = source("State", snapshot, null);
         objectview.group.ViewableGroup<?> loadedRoot = source.rootGroup();
         assertNotNull(loadedRoot);
         assertNotNull(loadedRoot.getChild("Capitals")
@@ -313,7 +323,7 @@ class GeneratedSourceGroupingTest {
         File snapshot = dir.resolve("states.snapshot.json").toFile();
         new WikidataDynamicObjectJsonStore().save(List.of(first, second), snapshot);
 
-        GeneratedSource source = new GeneratedSource("State", snapshot);
+        DomainModelSource source = source("State", snapshot, null);
 
         assertTrue(source.dimensions().isEmpty(),
                 "version/currency fields require an explicit Transform GROUP_BY");

@@ -9,6 +9,10 @@ Three processes, in this order:
 3. **A tunnel**, optional — `cloudflared tunnel --url http://localhost:5173`
    (or `ngrok http 5173`, which has the interstitial problem below).
 
+QuizApp and the web service open the same saved domains, including accepted curation.
+Start the Java API from the checkout root and restart it after saving a new build or
+curation so it reloads the domains. Check `/api/domains` to see the loaded classes.
+
 The frontend calls **relative** `/api/...` paths (see `web/src/lib/api.js`), so the API
 and images travel through whatever serves the page: localhost, a LAN IP, or the tunnel.
 Point the tunnel at **5173, not 7070** — 7070 serves no HTML, and going straight to it

@@ -51,6 +51,9 @@ and proxies <code>/api</code> → <code>http://localhost:7070</code>.</li>
 <li><strong>A tunnel</strong>, optional — <code>cloudflared tunnel --url http://localhost:5173</code>
 (or <code>ngrok http 5173</code>, which has the interstitial problem below).</li>
 </ol>
+<p>QuizApp and the web service open the same saved domains, including accepted curation.
+Start the Java API from the checkout root and restart it after saving a new build or
+curation so it reloads the domains. Check <code>/api/domains</code> to see the loaded classes.</p>
 <p>The frontend calls <strong>relative</strong> <code>/api/...</code> paths (see <code>web/src/lib/api.js</code>), so the API
 and images travel through whatever serves the page: localhost, a LAN IP, or the tunnel.
 Point the tunnel at <strong>5173, not 7070</strong> — 7070 serves no HTML, and going straight to it

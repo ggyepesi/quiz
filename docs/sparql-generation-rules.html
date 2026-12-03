@@ -174,7 +174,7 @@ find 200 named bright stars is ~40–60s cold.</li>
 <li><strong>Trigger:</strong> <code>SELECT * WHERE { { &lt;subquery LIMIT n&gt; } } ORDER BY ?x</code>.</li>
 <li><strong>Rule:</strong> don't sort the extraction query over a large class. Drop the outer
 <code>ORDER BY</code> (let the inner <code>LIMIT</code> stream); sort downstream (the web
-<code>GeneratedSource</code> already sorts alphabetically). Or use a <strong>named subquery</strong>
+<code>DomainModelSource</code> already sorts alphabetically). Or use a <strong>named subquery</strong>
 (<code>WITH … AS %r</code>) to keep the order without flattening.</li>
 <li><strong>Why:</strong> same flatten as R2/R3 but triggered by <code>ORDER BY</code>: a notable-star root
 went <strong>2s → 66s</strong> purely from adding <code>ORDER BY ?valueLabel</code>.</li>

@@ -26,9 +26,10 @@ If Maven is available only through your IDE, set `MAVEN` to the full path of its
 2. In the **Project** tree, select **Element** to inspect its explicit population.
    Expand the class to see the **symbol** and **atomicNumber** field definitions.
 3. In **Build**, select **Project → Build project**. Click **Plan build**, then **Execute**.
-   The first plan generates the instances and saves the domain. Wait for the result to
+   The first execution generates the instances and saves the domain. Wait for the result to
    report eight saved instances. A later Build can reuse the saved result.
-4. In the Build result, select the **Instances (8)** tab and click **Show instances**. Check
+4. In **Actions and results**, select **Instances (8)** under **Build project**, then click
+   **Show instances**. Check
    that hydrogen has symbol **H** and atomic number **1**, and oxygen has **O** and **8**.
    Expand an instance's **Sources** to open its Wikidata entry.
 

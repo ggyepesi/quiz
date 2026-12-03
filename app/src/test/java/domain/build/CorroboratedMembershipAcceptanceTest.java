@@ -41,7 +41,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import quiz.web.ViewableHttpServer;
 import quiz.web.ViewableStore;
-import quiz.web.sources.GeneratedSource;
+import domain.transform.app.DomainCatalog;
+import quiz.web.sources.DomainModelSource;
 import work.QueryContext;
 
 import java.net.URI;
@@ -485,9 +486,7 @@ class CorroboratedMembershipAcceptanceTest {
 
         private JsonNode web(Request request) throws Exception {
             var store = new ViewableStore();
-            for (String type : List.of("DeityGroup", "EgyptianDeity")) {
-                store.register(new GeneratedSource(type, snapshot(), modelFile()));
-            }
+            DomainModelSource.register(store, DomainCatalog.open(snapshot(), modelFile(), storage()));
             var server = new ViewableHttpServer(store);
             server.start(0);
             try {

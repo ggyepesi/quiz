@@ -123,7 +123,7 @@ Format per rule: **Trigger** (when it applies) · **Rule** (what to do) ·
 - **Trigger:** `SELECT * WHERE { { <subquery LIMIT n> } } ORDER BY ?x`.
 - **Rule:** don't sort the extraction query over a large class. Drop the outer
   `ORDER BY` (let the inner `LIMIT` stream); sort downstream (the web
-  `GeneratedSource` already sorts alphabetically). Or use a **named subquery**
+  `DomainModelSource` already sorts alphabetically). Or use a **named subquery**
   (`WITH … AS %r`) to keep the order without flattening.
 - **Why:** same flatten as R2/R3 but triggered by `ORDER BY`: a notable-star root
   went **2s → 66s** purely from adding `ORDER BY ?valueLabel`.

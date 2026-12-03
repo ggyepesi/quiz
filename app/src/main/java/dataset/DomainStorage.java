@@ -164,21 +164,27 @@ public final class DomainStorage {
         return conventional;
     }
 
-    /**
-     * A registry path is authored relative to the workspace, not to whichever module or
-     * launcher happens to be the process working directory. Locate that workspace anchor
-     * from this storage root so opening an import and running the same validation test ask
-     * for the same file.
-     */
-    private File registeredFile(String path) {
-        File recorded = new File(path);
-        if (recorded.isAbsolute() || recorded.isFile()) return recorded;
-        for (File anchor = root.getAbsoluteFile(); anchor != null;
-                anchor = anchor.getParentFile()) {
-            File candidate = new File(anchor, path);
+    /** Resolve absolute, workspace-relative and store-relative registry paths. */
+    public File registeredFile(String path) {
+        if (path == null || path.isBlank()) return null;
+        Path recorded = Path.of(path).normalize();
+        if (recorded.isAbsolute()) return recorded.toFile();
+        Path directory = root.toPath().toAbsolutePath().normalize();
+        // Existing saves prefix their file names with the relative store directory
+        // (normally data/wikidata). Strip that prefix from the stored path and use
+        // this store as the anchor even if the process has another store of its own.
+        for (int start = 0; start < directory.getNameCount(); start++) {
+            Path prefix = directory.subpath(start, directory.getNameCount());
+            if (recorded.startsWith(prefix)) {
+                return directory.resolve(prefix.relativize(recorded)).toFile();
+            }
+        }
+        // A workspace-relative path outside this store: the workspace is an ancestor.
+        for (Path anchor = directory.getParent(); anchor != null; anchor = anchor.getParent()) {
+            File candidate = anchor.resolve(recorded).toFile();
             if (candidate.isFile()) return candidate;
         }
-        return recorded;
+        return directory.resolve(recorded).toFile();
     }
 
     /**
