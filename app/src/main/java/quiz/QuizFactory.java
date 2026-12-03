@@ -114,7 +114,7 @@ public class QuizFactory {
 
         if (configured.isEmpty()) {
             JLabel empty = new JLabel("<html>No configured domain is available.<br>"
-                    + "Open a source in TransformApp, configure it, and Save domain."
+                    + "Build a domain in Unified Workbench, then reopen QuizApp."
                     + "<br>QuizFactory reads "
                     + escapeHtml(DatasetRegistry.defaultFile().getPath()) + ".</html>");
             empty.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));

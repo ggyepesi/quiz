@@ -1,0 +1,101 @@
+<!doctype html>
+<!-- Generated from first-eight-elements-demo.md by DocsHtmlIsGeneratedTest. Edit the Markdown, then regenerate. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>First Eight Elements demo · quiz docs</title>
+  <style>
+    :root { color-scheme: light; --paper: #f6f7f3; --card: #fff; --ink: #182721;
+      --muted: #485c51; --green: #176043; --line: #d6e1d9; --night: #143629; --code: #eef2ee; }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) { --paper: #121716; --card: #1a2120; --ink: #e3e9e6;
+        --muted: #9aa8a3; --green: #6cc4b2; --line: #2e3836; --night: #0e2219; --code: #222b29;
+        color-scheme: dark; }
+    }
+    :root[data-theme="dark"] { --paper: #121716; --card: #1a2120; --ink: #e3e9e6;
+      --muted: #9aa8a3; --green: #6cc4b2; --line: #2e3836; --night: #0e2219; --code: #222b29;
+      color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.6 system-ui, sans-serif; }
+    header { background: var(--night); color: #dcefe3; padding: .9rem 0; font-size: .9rem; }
+    header a { color: #f4fff8; }
+    .wrap { max-width: 56rem; margin: auto; padding: 0 1rem; }
+    main { margin: 1.5rem auto 3rem; padding: clamp(1rem, 3vw, 2rem); background: var(--card);
+      border: 1px solid var(--line); border-radius: .8rem; }
+    h1, h2, h3 { font-family: Georgia, serif; line-height: 1.2; }
+    h1 { margin-top: 0; font-size: clamp(1.8rem, 1.3rem + 2.2vw, 2.6rem); overflow-wrap: anywhere; }
+    a { color: var(--green); text-underline-offset: .18em; overflow-wrap: anywhere; }
+    code { background: var(--code); padding: .05em .3em; border-radius: .25em; font-size: .9em; }
+    pre { background: var(--code); padding: .8rem 1rem; border-radius: .5rem; overflow-x: auto; }
+    pre code { background: none; padding: 0; }
+    .table-wrap { overflow-x: auto; margin: 1rem 0; }
+    table { border-collapse: collapse; min-width: 100%; font-size: .92rem; }
+    th, td { border: 1px solid var(--line); padding: .4rem .6rem; text-align: left; vertical-align: top; }
+    th { background: var(--code); }
+    blockquote { margin: 1rem 0; padding: .2rem 1rem; border-left: 3px solid var(--green); color: var(--muted); }
+    footer { color: var(--muted); font-size: .85rem; padding-bottom: 2rem; }
+  </style>
+</head>
+<body>
+  <header><div class="wrap"><a href="index.html">Documentation</a> · First Eight Elements demo</div></header>
+  <div class="wrap">
+    <main>
+<h1 id="first-eight-elements-demo">First Eight Elements demo</h1>
+<p>Build a small chemistry domain in Unified Workbench, then play an eight-question quiz
+from the saved result in QuizApp. The <a href="../demo/firsteightelements.model.json">demo model</a>
+names the eight Wikidata items from hydrogen to oxygen. It reads their English labels,
+element symbols (P246), and atomic numbers (P1086).</p>
+<h2 id="open-and-build-the-domain">Open and build the domain</h2>
+<p>Use Java 21, Maven, and a graphical desktop with a Bash shell. Clone with
+<code>git clone --recurse-submodules https://github.com/ggyepesi/quiz.git</code>, or run
+<code>git submodule update --init --recursive</code> in an existing checkout. Maven downloads
+dependencies on first use. Building the demo fetches live data from Wikidata.</p>
+<p>From the checkout root, run:</p>
+<pre><code class="language-bash">./scripts/demo.sh workbench
+</code></pre>
+<p>If Maven is available only through your IDE, set <code>MAVEN</code> to the full path of its
+<code>mvn</code> executable before running the launcher.</p>
+<ol>
+<li>In the <strong>Domain</strong> list, select <strong>First Eight Elements</strong> and confirm that you want
+to open it.</li>
+<li>In the <strong>Project</strong> tree, select <strong>Element</strong> to inspect its explicit population.
+Expand the class to see the <strong>symbol</strong> and <strong>atomicNumber</strong> field definitions.</li>
+<li>In <strong>Build</strong>, select <strong>Project → Build project</strong>. Click <strong>Plan build</strong>, then <strong>Execute</strong>.
+The first plan generates the instances and saves the domain. Wait for the result to
+report eight saved instances. A later Build can reuse the saved result.</li>
+<li>In the Build result, select the <strong>Instances (8)</strong> tab and click <strong>Show instances</strong>. Check
+that hydrogen has symbol <strong>H</strong> and atomic number <strong>1</strong>, and oxygen has <strong>O</strong> and <strong>8</strong>.
+Expand an instance's <strong>Sources</strong> to open its Wikidata entry.</li>
+</ol>
+<p>The launcher copies the model into <code>.quiz-demo/data/wikidata/firsteightelements/</code> the first
+time, and the property name cache into <code>.quiz-demo/data/wikidata/</code>. The generated snapshot, build artifacts and counts stay in that workspace. To start
+again with a fresh copy, set <code>QUIZ_DEMO_DIR</code> to an empty directory and use that same value
+for both launch commands.</p>
+<h2 id="play-the-quiz">Play the quiz</h2>
+<p>In another terminal at the checkout root, run:</p>
+<pre><code class="language-bash">./scripts/demo.sh quiz
+</code></pre>
+<ol>
+<li>Select <strong>First Eight Elements</strong>, click <strong>Load selected domain</strong>, and confirm. The
+class list shows <strong>Element (8 instances)</strong>. Keep <strong>All Element</strong> selected.</li>
+<li>Select <strong>ABCD</strong>. In <strong>Query fields</strong>, tick only <strong>symbol</strong>. In <strong>Answer fields</strong>, tick
+only <strong>Display name</strong>. Ticking a field moves it off the other side if it was selected
+there.</li>
+<li>Click <strong>Create quiz</strong>. Each round asks for the name that matches a symbol. For <strong>He</strong>,
+choose <strong>helium</strong>. A correct answer enables <strong>Next</strong>. After eight rounds, click <strong>Finish</strong>.</li>
+</ol>
+<p>Once the domain is built, playing the quiz reads the saved snapshot locally.</p>
+<h2 id="verify-the-workflow">Verify the workflow</h2>
+<p>Run <code>./scripts/demo.sh verify</code> to exercise the checked-in model in a temporary directory.
+The test uses fixed Wikidata responses, clicks the workbench's Build controls, loads the
+saved domain through the quiz catalogue, and plays all eight rounds. It needs a graphical
+desktop and can run with <code>verify -o</code> once the Maven dependencies are installed.</p>
+<p>For a live build without opening the workbench, run <code>./scripts/demo.sh build</code>.
+The command uses the same workspace and build steps as the desktop walkthrough.</p>
+
+    </main>
+    <footer>Generated from <code>docs/first-eight-elements-demo.md</code>; edit the Markdown, not this page.</footer>
+  </div>
+</body>
+</html>

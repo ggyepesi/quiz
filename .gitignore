@@ -77,3 +77,6 @@ data/wikidata/.graph-cache/
 
 ### Claude Code
 .claude/settings.local.json
+
+# Local workspace created by the runnable demo.
+/.quiz-demo/

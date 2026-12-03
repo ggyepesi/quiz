@@ -52,7 +52,12 @@ public final class DomainCatalog {
      * Live hand-written domains deliberately do not enter this list: TransformApp
      * exposes those as conversion sources, while a quiz consumes the saved result. */
     public static List<DomainEntry> configured() {
-        return registered(DatasetRegistry.load(), true);
+        return configured(DomainStorage.inDefaultLocation());
+    }
+
+    public static List<DomainEntry> configured(DomainStorage storage) {
+        return registered(DatasetRegistry.load(storage.registryFile()), true, false,
+                storage, DomainCatalog::open);
     }
 
     public static List<DomainEntry> all() {

@@ -1,13 +1,21 @@
 # quiz
 
-A workbench for building typed knowledge domains from Wikidata, and the quiz web client
-that consumes them.
+A workbench for building typed knowledge domains from Wikidata and playing quizzes
+with them on the desktop or web.
 
 You build a domain model against Wikidata in a Swing workbench, generate a snapshot of
 real instances from it, curate that snapshot, and serve it. Each of the domains below is
 configuration — a saved model plus the snapshot it produced — rather than an extractor
 written for it. (Older hand-built domains still live in the tree, and are being migrated
 onto the same snapshot format.)
+
+## Try the demo
+
+On a graphical desktop with Java 21 and Maven, run `./scripts/demo.sh workbench`.
+Build **First Eight Elements**, then run `./scripts/demo.sh quiz` to play a quiz with
+the saved elements. The demo has its own workspace. Follow the
+[First Eight Elements walkthrough](docs/first-eight-elements-demo.html) for the controls
+and the automated check.
 
 ## What it produces
 
@@ -69,7 +77,7 @@ Java 21 and Maven. Always build through the reactor:
 ```bash
 git clone --recurse-submodules https://github.com/ggyepesi/quiz.git
 cd quiz
-mvn -o -pl app -am test         # app + objectview suites
+mvn -pl app -am test            # app + objectview suites
 ```
 
 `mvn -pl app` on its own resolves objectview from your installed `~/.m2` jar, which can be
@@ -78,8 +86,7 @@ a stale dependency.
 
 ## Running
 
-There is no packaged launcher yet; run the entry points from your IDE against the
-`app` module.
+For development, run these entry points from your IDE against the `app` module.
 
 For day-to-day domain work, start with `domain.workbench.unified.app.UnifiedWorkbenchApp`.
 Open a **Domain** or **Model**, or choose **New project…**. Configure it in the **Project**
