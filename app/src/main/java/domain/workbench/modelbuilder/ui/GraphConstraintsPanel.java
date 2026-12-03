@@ -125,6 +125,10 @@ final class GraphConstraintsPanel extends JPanel {
     private final JComboBox<GraphDiscoveryConfiguration.PopulationOperation> populationOperationBox =
             new JComboBox<>(GraphDiscoveryConfiguration.PopulationOperation.values());
     private final JCheckBox repeatUntilStable = new JCheckBox("Repeat until no new instances are found");
+    private final JTextField repeatStopPid = new JTextField(8);
+    private final JComboBox<DirectionChoice> repeatStopDirection = new JComboBox<>(DirectionChoice.values());
+    private final JTextField repeatStopQid = new JTextField(9);
+    private final JPanel repeatStopRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 3, 0));
     private final JTextField evidencePidField = new JTextField(8);
     private final JComboBox<DirectionChoice> evidenceDirectionBox =
             new JComboBox<>(DirectionChoice.values());
@@ -360,6 +364,7 @@ final class GraphConstraintsPanel extends JPanel {
                 GraphDiscoveryConfiguration.PopulationOperation.NARROW);
         admissionPopulationBox.setSelectedItem("");
         repeatUntilStable.setSelected(false);
+        loadRepeatStop(null);
         evidenceModel.clear();
         testsModel.clear();
         evidencePidField.setText("");
@@ -488,7 +493,9 @@ final class GraphConstraintsPanel extends JPanel {
                 directionBox.getSelectedItem(), elements(alternativeModel),
                 targetUseBox.getSelectedItem(), targetClassBox.getSelectedItem(),
                 populationOperationBox.getSelectedItem(), selectedAdmissionPopulation(),
-                repeatUntilStable.isSelected(), elements(evidenceModel), elements(testsModel),
+                repeatUntilStable.isSelected(), cleanPid(repeatStopPid.getText()),
+                repeatStopDirection.getSelectedItem(), cleanQid(repeatStopQid.getText()),
+                elements(evidenceModel), elements(testsModel),
                 reviewBox.getSelectedItem());
     }
 
@@ -525,6 +532,10 @@ final class GraphConstraintsPanel extends JPanel {
         targetUseBox.setName("graph.targetUse");
         targetClassBox.setName("graph.targetClass");
         admissionPopulationBox.setName("graph.admissionPopulation");
+        repeatUntilStable.setName("graph.repeat");
+        repeatStopPid.setName("graph.repeatStopProperty");
+        repeatStopDirection.setName("graph.repeatStopDirection");
+        repeatStopQid.setName("graph.repeatStopEntity");
         evidencePidField.setName("graph.evidenceProperty");
         evidenceDirectionBox.setName("graph.evidenceDirection");
         testPidField.setName("graph.testProperty");
@@ -582,6 +593,7 @@ final class GraphConstraintsPanel extends JPanel {
         edgePidField.getDocument().addDocumentListener(SimpleDocumentListener.of(this::refreshArrow));
         directionBox.addActionListener(e -> refreshArrow());
         targetUseBox.addActionListener(e -> refreshTargetState());
+        repeatUntilStable.addItemListener(e -> repeatStopRow.setVisible(repeatUntilStable.isSelected()));
         testKindBox.addActionListener(e -> refreshTestQidState());
         apply.addActionListener(e -> applyEdits());
         clear.addActionListener(e -> {
@@ -669,6 +681,12 @@ final class GraphConstraintsPanel extends JPanel {
         addLine(nodePanel, "Admit and expand:", admissionPopulationBox);
         addLine(nodePanel, "Apply result:", populationOperationBox);
         nodePanel.add(repeatUntilStable);
+        repeatStopRow.add(new JLabel("Stop a branch when it reaches an entity with"));
+        repeatStopRow.add(WikidataIdLines.pid(repeatStopPid));
+        repeatStopRow.add(repeatStopDirection);
+        repeatStopRow.add(WikidataIdLines.qid(repeatStopQid));
+        repeatStopRow.setVisible(repeatUntilStable.isSelected());
+        nodePanel.add(repeatStopRow);
         return nodePanel;
     }
 
@@ -1045,6 +1063,7 @@ final class GraphConstraintsPanel extends JPanel {
         replace(alternativeModel, node.alternativeEdges());
         populationOperationBox.setSelectedItem(node.populationOperation());
         repeatUntilStable.setSelected(node.repeatUntilStable());
+        loadRepeatStop(node.repeatStop());
         admissionPopulationBox.setSelectedItem(node.admissionPopulationSelection());
         targetUseBox.setSelectedItem(node.use());
         if (!selectClass(targetClassBox, node.populationClass())
@@ -1097,7 +1116,26 @@ final class GraphConstraintsPanel extends JPanel {
                 (GraphDiscoveryConfiguration.PopulationOperation)
                         populationOperationBox.getSelectedItem(),
                 repeatUntilStable.isSelected(), selectedAdmissionPopulation(),
-                selectionId(selectedAdmissionPopulation()));
+                selectionId(selectedAdmissionPopulation()), editedRepeatStop());
+    }
+
+    private void loadRepeatStop(GraphRelationReaches stop) {
+        repeatStopPid.setText(stop == null ? "" : stop.relation().relationId());
+        repeatStopDirection.setSelectedItem(stop != null && stop.direction() == GraphTraversalDirection.INCOMING
+                ? DirectionChoice.IN : DirectionChoice.OUT);
+        repeatStopQid.setText(stop == null ? "" : stop.entity().id());
+    }
+
+    private GraphRelationReaches editedRepeatStop() {
+        if (!repeatUntilStable.isSelected()) return null;
+        String pid = cleanPid(repeatStopPid.getText());
+        String qid = cleanQid(repeatStopQid.getText());
+        if (pid.isBlank() && qid.isBlank()) return null;
+        if (!WikidataIds.isPid(pid) || !WikidataIds.isQid(qid)) {
+            throw new IllegalArgumentException("Enter a property and a Wikidata item for the stop condition");
+        }
+        return new GraphRelationReaches(new GraphRelation(PROVIDER, pid),
+                selectedDirection(repeatStopDirection).direction, EntityRef.wikidata(qid));
     }
 
     private void addEditedNode() {

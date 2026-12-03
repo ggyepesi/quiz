@@ -185,7 +185,7 @@ public final class ClassConfigurationProjection {
                 ? Integer.parseInt(node.id().key().substring(prefix.length())) - 1 : -1;
     }
 
-    private static String operationName(domain.datasource.api.SourceRecipe recipe) {
+    public static String operationName(domain.datasource.api.SourceRecipe recipe) {
         try {
             var registry = domain.datasource.Datasources.standard();
             var provider = registry.provider(recipe.providerId()).orElseThrow();

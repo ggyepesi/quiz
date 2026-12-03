@@ -258,7 +258,9 @@ public final class GraphResults {
                 graphClass == null ? null : graphClass.graphSource();
         if (source == null) return "";
         StringBuilder text = new StringBuilder()
-                .append(source.startNode()).append('\n').append(source.nextNodes());
+                .append(source.startNode()).append('\n').append(source.nextNodes().stream()
+                        .map(GraphResults::signatureText)
+                        .collect(java.util.stream.Collectors.joining(", ", "[", "]")));
         java.util.Set<String> populations = new java.util.TreeSet<>();
         if (source.startNode() != null) populations.add(source.startNode().populationSelection());
         source.nextNodes().forEach(node -> populations.add(node.admissionPopulationSelection()));
@@ -277,6 +279,23 @@ public final class GraphResults {
         } catch (java.security.NoSuchAlgorithmException impossible) {
             throw new IllegalStateException(impossible);
         }
+    }
+
+    /**
+     * One next node as signature text. The original components keep their recorded form, and
+     * a stop condition is added only when set, so graphs without one keep their checkpoints.
+     */
+    private static String signatureText(domain.datasource.graph.GraphDiscoveryConfiguration.NextNode node) {
+        return "NextNode[property=" + node.property()
+                + ", directionFromPrevious=" + node.directionFromPrevious()
+                + ", use=" + node.use() + ", populationClass=" + node.populationClass()
+                + ", evidenceCondition=" + node.evidenceCondition()
+                + ", alternativeEdges=" + node.alternativeEdges()
+                + ", populationOperation=" + node.populationOperation()
+                + ", repeatUntilStable=" + node.repeatUntilStable()
+                + ", admissionPopulationSelection=" + node.admissionPopulationSelection()
+                + ", admissionPopulationSelectionId=" + node.admissionPopulationSelectionId()
+                + (node.repeatStop() == null ? "" : ", repeatStop=" + node.repeatStop()) + "]";
     }
 
     private static void preserveManualDecisions(

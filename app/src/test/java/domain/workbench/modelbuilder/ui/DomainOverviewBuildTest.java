@@ -4,9 +4,11 @@ import org.junit.jupiter.api.Test;
 import domain.config.BuildOperation;
 import domain.config.ClassKind;
 import domain.config.GeneratedProjectModel;
+import domain.config.GeneratedProjectModelStore;
 
 import javax.swing.*;
 import java.awt.*;
+import java.io.File;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -21,6 +23,56 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class DomainOverviewBuildTest {
 
+    @Test void discoveryShowsItsInstanceSourcesWithoutAStandaloneBuild() throws Exception {
+        var model = load("discovery");
+        SwingUtilities.invokeAndWait(() -> {
+            try (var panel = new ModelSourceWorkbenchPanel(model)) {
+                panel.edit(model);
+                assertEquals("not configured", named(panel, JLabel.class, "project.standaloneBuild").getText());
+
+                panel.edit(model.findClass("Discovery"));
+                assertEquals("Created where a consuming project configures an owning field",
+                        named(panel, JTextArea.class, "class.instancesFrom").getText());
+                assertFalse(named(panel, JTextArea.class, "class.buildPublications").isVisible());
+
+                panel.edit(model.findClass("Discoverer"));
+                assertEquals("Derived from Discovery.discoverers (P61)",
+                        named(panel, JTextArea.class, "class.instancesFrom").getText());
+
+                panel.edit(model.findClass("Owner"));
+                assertEquals("Existing owner referenced by Discovery.owner",
+                        named(panel, JTextArea.class, "class.instancesFrom").getText());
+            }
+        });
+    }
+
+    @Test void historicalPositionsShowsItsBuildAndDistinguishesProductionFromPublication() throws Exception {
+        var model = load("historicalpositions");
+        SwingUtilities.invokeAndWait(() -> {
+            try (var panel = new ModelSourceWorkbenchPanel(model)) {
+                panel.edit(model);
+                assertEquals("configured", named(panel, JLabel.class, "project.standaloneBuild").getText());
+
+                panel.edit(model.findClass("PositionWithHolders"));
+                assertEquals("Transformation from Position · Added by PositionReplacementExpansion during Build",
+                        named(panel, JTextArea.class, "class.instancesFrom").getText());
+                var publications = named(panel, JTextArea.class, "class.buildPublications");
+                assertTrue(publications.isVisible());
+                assertEquals("PositionWithHoldersPopulation", publications.getText());
+
+                panel.edit(model.findClass("OfficeHolding"));
+                String instancesFrom = named(panel, JTextArea.class, "class.instancesFrom").getText();
+                assertTrue(instancesFrom.startsWith("Reified statements") && instancesFrom.contains("P39"),
+                        instancesFrom);
+                assertFalse(publications.isVisible());
+            }
+        });
+    }
+
+    private static GeneratedProjectModel load(String key) throws Exception {
+        return new GeneratedProjectModelStore().load(new File("../data/wikidata/" + key + "/" + key + ".model.json"));
+    }
+
     @Test void addingAndMovingStepsWritesTheBuildInOrder() {
         GeneratedProjectModel model = new GeneratedProjectModel();
         model.getOrCreateClass("PositionGraph").classKind(ClassKind.GRAPH);
@@ -29,9 +81,12 @@ class DomainOverviewBuildTest {
         panel.afterChange(ignored -> changes[0]++);
         JPanel build = named(panel, JPanel.class, "project.build");
         JComboBox<?> available = find(build, JComboBox.class);
+        JLabel status = named(panel, JLabel.class, "project.standaloneBuild");
+        assertEquals("not configured", status.getText());
 
         add(build, available, BuildOperation.Kind.SAVE_PROJECT_RESULT);
         add(build, available, BuildOperation.Kind.GENERATE_PROJECT);
+        assertEquals("configured", status.getText());
         String generateId = model.buildOperations().get(1).declarationId();
         find(build, JList.class).setSelectedIndex(1);
         button(build, "Up").doClick();

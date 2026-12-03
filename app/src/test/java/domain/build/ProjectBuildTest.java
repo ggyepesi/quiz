@@ -81,6 +81,12 @@ class ProjectBuildTest {
                 generate.because());
     }
 
+    @Test void graphsWithoutAStopKeepTheirExistingCheckpointSignature() {
+        var model = project();
+        assertEquals("graph-v1:2f01c635fbd5bf1f62e7243367b955cd3990a97df63923cd7bdd3c48783928f3",
+                GraphResults.configurationSignature(model, model.findClass("PositionGraph")));
+    }
+
     @Test void reviewedAdmissionsAreVisibleOnlyOnFinalGenerationAndInvalidateItsSavedOutput()
             throws Exception {
         var storage = DomainStorage.in(root.toFile());

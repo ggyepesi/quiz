@@ -196,6 +196,12 @@ public final class GraphConfigurationProjection {
             children.add(node(owner, prefix + "/repeat",
                     ConfigurationNode.Kind.STORED_CONFIGURATION,
                     "Repeat until stable", NODE, List.of()));
+            if (value.repeatStop() != null) {
+                children.add(node(owner, prefix + "/repeat/stop",
+                        ConfigurationNode.Kind.STORED_CONFIGURATION,
+                        "Stop a branch when " + evidenceTestCaption(value.repeatStop(),
+                                Function.identity(), Function.identity()), NODE, List.of()));
+            }
         }
         children.add(evidence(owner, prefix, value.evidenceCondition()));
 

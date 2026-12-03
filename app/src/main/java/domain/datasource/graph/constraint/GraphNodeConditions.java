@@ -52,7 +52,7 @@ final class GraphNodeConditions {
         if (condition instanceof GraphRelationReachesUnder under) {
             return generalisation(store, adjacent, observation, direction, under);
         }
-        List<GraphEdge> matches = matchingEdges(adjacent.edges(), direction, condition);
+        List<GraphEdge> matches = matchingEdges(adjacent.edges(), condition);
         if (!matches.isEmpty()) {
             return new Evaluation(
                     Decision.MATCHED, adjacent.edges(), matches, observation);
@@ -179,12 +179,10 @@ final class GraphNodeConditions {
 
     private static List<GraphEdge> matchingEdges(
             List<GraphEdge> edges,
-            GraphTraversalDirection direction,
             GraphNodeCondition condition) {
         if (condition instanceof GraphRelationExists) return edges;
         if (condition instanceof GraphRelationReaches reaches) {
-            return edges.stream().filter(edge -> reaches.entity()
-                    .equals(edge.entityEndpoint(direction))).toList();
+            return edges.stream().filter(reaches::matches).toList();
         }
         return List.of();
     }

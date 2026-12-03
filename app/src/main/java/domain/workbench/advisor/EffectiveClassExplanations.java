@@ -1,15 +1,25 @@
 package domain.workbench.advisor;
 
+import domain.build.GraphResults;
 import domain.compile.CompiledClass;
 import domain.compile.CompiledProjectModel;
 import domain.compile.ProjectModelCompiler;
+import domain.config.BuildOperation;
+import domain.config.ClassConfigurationProjection;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedFieldModel;
 import domain.config.GeneratedProjectModel;
+import domain.config.ImportedPopulationInputs;
 import domain.config.MembershipPattern;
+import domain.config.OwnedClassSemantics;
+import domain.config.PopulationSelection;
+import domain.config.Selection;
+import domain.datasource.graph.GraphDiscoveryConfiguration.PopulationOperation;
+import domain.datasource.wikidata.WikidataDatasourceProvider;
 
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 /** The one derivation of the effective class explanation shown by ModelBuilder. */
@@ -112,17 +122,81 @@ public final class EffectiveClassExplanations {
         return "No value source declared";
     }
 
-    private static String instanceDescription(
-            GeneratedClassModel declaration, GeneratedProjectModel project) {
-        String description = MembershipPattern.describe(declaration, project);
-        var kindRule = MembershipPattern.kindRule(declaration, project);
-        if (MembershipPattern.of(declaration, project) == MembershipPattern.REFERENCED
-                && kindRule != null) {
-            description += "; represented as " + declaration.className() + " when "
-                    + kindRule.propertyPid() + " = "
-                    + String.join(", ", kindRule.evidenceQids());
+    /** The configured producer shown in both class settings and the explanation. */
+    public static String instanceDescription(GeneratedClassModel declaration, GeneratedProjectModel project) {
+        var pattern = MembershipPattern.of(declaration, project);
+        var graphs = additiveGraphs(project, declaration);
+        String primary = primaryInstanceSource(declaration, project, pattern);
+        if (graphs.isEmpty()) return primary.isBlank() ? "No population producer configured" : primary;
+        String fromGraphs = "Added by " + String.join(", ", graphs) + " during Build";
+        return primary.isBlank() ? fromGraphs : primary + " · " + fromGraphs;
+    }
+
+    private static String primaryInstanceSource(GeneratedClassModel declaration,
+            GeneratedProjectModel project, MembershipPattern pattern) {
+        if (pattern == MembershipPattern.OWNED_COMPONENT) {
+            var sites = MembershipPattern.ownedBy(declaration, project);
+            return sites.isEmpty() ? "Created where a consuming project configures an owning field"
+                    : MembershipPattern.describe(declaration, project);
         }
-        return description;
+        if (declaration.isImported()) {
+            var populations = ImportedPopulationInputs.of(project).selectionNamesFor(declaration.className());
+            if (!populations.isEmpty()) return "Imported population " + String.join(", ", populations);
+            if (pattern != MembershipPattern.REFERENCED && !pattern.classifiedLocally()) {
+                return "Configuration imported from " + declaration.importedFrom();
+            }
+        }
+        if (pattern == MembershipPattern.MATERIALIZED_TRANSFORM) {
+            var source = declaration.transformationSource();
+            return source == null || !source.configured() ? "Transformation incomplete"
+                    : "Transformation from " + source.inputClassName();
+        }
+        var recipe = declaration.populationSource();
+        if (recipe != null && !WikidataDatasourceProvider.ID.equals(recipe.providerId())) {
+            return ClassConfigurationProjection.operationName(recipe);
+        }
+        if (pattern == MembershipPattern.REFERENCED) {
+            var source = MembershipPattern.derivedFrom(declaration, project);
+            var owner = project.findClass(source.ownerClass());
+            if (owner != null && owner.fields().stream().anyMatch(field ->
+                    source.fieldName().equals(field.name()) && OwnedClassSemantics.isOwnerReferenceField(owner, field))) {
+                return "Existing owner referenced by " + source.ownerClass() + "." + source.fieldName();
+            }
+            var kind = MembershipPattern.kindRule(declaration, project);
+            String evidence = kind == null ? "" : kind.propertyPid() + " = " + String.join(", ", kind.evidenceQids());
+            // A self-reference presupposes membership, so only the kind rule can explain it here.
+            if (source.ownerClass().equals(declaration.className())) {
+                return evidence.isBlank() ? "" : "Classified from acquired entities when " + evidence;
+            }
+            if (kind != null) {
+                return MembershipPattern.describe(declaration, project) + " · represented as "
+                        + declaration.className() + " when " + evidence;
+            }
+        }
+        if (MembershipPattern.schemaOnlyBase(declaration, project)) return "Provides schema for subclasses";
+        if (pattern == MembershipPattern.UNCONFIGURED || pattern == MembershipPattern.POPULATION) return "";
+        return MembershipPattern.describe(declaration, project);
+    }
+
+    private static List<String> additiveGraphs(GeneratedProjectModel project, GeneratedClassModel declaration) {
+        if (project == null) return List.of();
+        return project.buildOperations().stream()
+                .filter(op -> op.kind() == BuildOperation.Kind.APPLY_GRAPH_DECISIONS)
+                .map(op -> op.target(project)).filter(Objects::nonNull)
+                .filter(graph -> graph.graphSource() != null
+                        && declaration.className().equals(graph.graphSource().outputClassName())
+                        && GraphResults.populationOperation(graph.graphSource()) == PopulationOperation.ADD)
+                .map(GeneratedClassModel::className).distinct().toList();
+    }
+
+    /** The population selections this class is configured to publish, whether or not built yet. */
+    public static List<String> buildPublications(GeneratedProjectModel project, GeneratedClassModel declaration) {
+        return project.buildOperations().stream()
+                .filter(op -> op.kind() == BuildOperation.Kind.PUBLISH_POPULATION)
+                .map(op -> op.selectionTarget(project))
+                .filter(PopulationSelection.class::isInstance).map(PopulationSelection.class::cast)
+                .filter(selection -> declaration.className().equals(selection.className()))
+                .map(Selection::name).distinct().toList();
     }
 
     private static String declarationDescription(

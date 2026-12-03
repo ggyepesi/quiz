@@ -618,6 +618,15 @@ this as an explicit **Run graph** action whose searchable, linked results do not
 Review disposition; `GraphEvidenceConditions` returns the decision with evidence edges, test
 edges, positive witnesses and exact coverage. There is no second evidence-acquisition path.
 
+A repeating node can **stop a branch** when its current entity has a configured relation to
+an exact item. The matching entity remains reached and can be added to the output population.
+Its outgoing traversal edge is never followed in that repeat. A branch also ends when its
+relation has no further value. An entity whose boundary cannot be read is not expanded and is
+reported as incomplete, like any other adjacency the run could not read. The Trees project follows outgoing `parent taxon`
+from `Tree` and keeps ancestors through the first taxon with `taxon rank` equal to `order`.
+Build applies those identities to `Taxon`, generates their fields and saves them alongside
+`Tree`. Other domains can choose their own start class, traversed relation and stop condition.
+
 Incoming Wikidata adjacency uses R18 keyset paging over the statement IRI, through the shared
 `WikidataKeysetPages`. Each bounded target partition keeps reading ordered pages even when a page
 is shorter than the requested limit; an empty page is confirmed with a separate one-row probe

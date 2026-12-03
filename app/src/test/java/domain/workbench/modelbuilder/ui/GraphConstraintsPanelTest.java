@@ -27,6 +27,7 @@ import domain.transform.DynamicViewable;
 import domain.config.ConfigurationNode;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedProjectModel;
+import domain.config.GeneratedProjectModelStore;
 import domain.config.GraphClassSource;
 import domain.config.GraphConfigurationProjection;
 import domain.config.PopulationSelection;
@@ -783,6 +784,31 @@ class GraphConstraintsPanelTest {
         assertEquals("PositionsForHistory",
                 named(panel, "graph.admissionPopulation", JComboBox.class)
                         .getSelectedItem());
+    }
+
+    @Test void aRepeatStopConditionCanBeAuthoredSavedAndReopened(
+            @org.junit.jupiter.api.io.TempDir Path root) throws Exception {
+        GeneratedProjectModel model = model();
+        var panel = graphPanel(model);
+        text(panel, "graph.edgeProperty").setText("P171");
+        named(panel, "graph.repeat", JCheckBox.class).doClick();
+        text(panel, "graph.repeatStopProperty").setText("P105");
+        text(panel, "graph.repeatStopEntity").setText("Q36602");
+        button(panel, "Apply graph").doClick();
+
+        var boundary = graph(model).nextNodes().getFirst().repeatStop();
+        assertNotNull(boundary);
+        assertEquals("P105", boundary.relation().relationId());
+        assertEquals(EntityRef.wikidata("Q36602"), boundary.entity());
+        var store = new GeneratedProjectModelStore();
+        var file = root.resolve("test.model.json").toFile();
+        store.save(model, file);
+        GeneratedProjectModel reopened = store.load(file);
+        assertEquals(boundary, graph(reopened).nextNodes().getFirst().repeatStop());
+        var reopenedPanel = graphPanel(reopened);
+        assertTrue(named(reopenedPanel, "graph.repeat", JCheckBox.class).isSelected());
+        assertEquals("P105", text(reopenedPanel, "graph.repeatStopProperty").getText());
+        assertEquals("Q36602", text(reopenedPanel, "graph.repeatStopEntity").getText());
     }
 
     @Test void theEditorAuthorsPositionHolderPositionHolderAsTwoGraphSteps() {

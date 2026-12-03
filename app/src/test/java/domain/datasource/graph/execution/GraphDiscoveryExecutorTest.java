@@ -8,6 +8,7 @@ import domain.datasource.graph.GraphTraversalDirection;
 import domain.datasource.graph.constraint.GraphEvidenceCondition;
 import domain.datasource.graph.constraint.GraphPath;
 import domain.datasource.graph.constraint.GraphRelationExists;
+import domain.datasource.graph.constraint.GraphRelationReaches;
 import domain.datasource.graph.constraint.GraphRelationReachesUnder;
 import domain.datasource.graph.store.GraphAdjacencyCoverage;
 import domain.datasource.graph.store.GraphAdjacencyDemand;
@@ -53,6 +54,53 @@ class GraphDiscoveryExecutorTest {
                 });
 
         assertEquals(List.of(previous, oldest), result.nodes().getFirst().accepted());
+    }
+
+    @Test void aRepeatingGraphKeepsEachBoundaryButNeverReadsItsParent() throws Exception {
+        EntityRef tree = entity("Q1"), genus = entity("Q2"), order = entity("Q3");
+        EntityRef anotherOrder = entity("Q4"), aboveOrder = entity("Q5");
+        GraphRelation parent = relation("P171"), rank = relation("P105");
+        EntityRef orderRank = entity("Q36602");
+        var node = new GraphDiscoveryConfiguration.NextNode(parent,
+                GraphTraversalDirection.OUTGOING, GraphDiscoveryConfiguration.NodeUse.CLASS_POPULATION,
+                "Taxon", null, List.of(), GraphDiscoveryConfiguration.PopulationOperation.ADD,
+                true, "", "", new GraphRelationReaches(rank, GraphTraversalDirection.OUTGOING, orderRank));
+        List<GraphEdge> parentFacts = List.of(new GraphEdge(tree, parent, genus, ""),
+                new GraphEdge(tree, parent, order, ""), new GraphEdge(genus, parent, anotherOrder, ""),
+                new GraphEdge(order, parent, aboveOrder, ""),
+                new GraphEdge(anotherOrder, parent, aboveOrder, ""));
+        List<GraphEdge> rankFacts = List.of(new GraphEdge(order, rank, orderRank, ""),
+                new GraphEdge(anotherOrder, rank, orderRank, ""));
+        var parentRequests = new ArrayList<EntityRef>();
+        var result = GraphDiscoveryExecutor.execute(new InMemoryGraphStore(), graph(List.of(node)),
+                List.of(tree), (store, demand) -> {
+                    boolean parents = demand.relation().equals(parent);
+                    if (parents) parentRequests.addAll(demand.nodes());
+                    var found = (parents ? parentFacts : rankFacts).stream()
+                            .filter(edge -> demand.nodes().contains(edge.source())).toList();
+                    store.commitAdjacency(demand, found, GraphAdjacencyCoverage.COMPLETE);
+                });
+
+        assertEquals(List.of(genus, order, anotherOrder), result.nodes().getFirst().accepted());
+        assertEquals(List.of(tree, genus), parentRequests);
+    }
+
+    @Test void anUnreadStopConditionIsReportedAndNeverPermissionToContinue() throws Exception {
+        GraphRelation parent = relation("P171"), rank = relation("P105");
+        EntityRef seed = entity("Q10");
+        var node = new GraphDiscoveryConfiguration.NextNode(parent,
+                GraphTraversalDirection.OUTGOING, GraphDiscoveryConfiguration.NodeUse.CLASS_POPULATION,
+                "Taxon", null, List.of(), GraphDiscoveryConfiguration.PopulationOperation.ADD,
+                true, "", "", new GraphRelationReaches(rank, GraphTraversalDirection.OUTGOING,
+                        entity("Q36602")));
+        var result = GraphDiscoveryExecutor.execute(
+                new InMemoryGraphStore(), graph(List.of(node)), List.of(seed), (store, demand) -> {
+                    assertEquals(rank, demand.relation(), "an unread boundary is never expanded");
+                    store.markCoverage(demand, GraphAdjacencyCoverage.UNAVAILABLE);
+                });
+        var only = result.nodes().getFirst();
+        assertEquals(List.of(), only.reached());
+        assertEquals(List.of(seed), only.unavailable());
     }
 
     /**

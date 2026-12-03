@@ -31,6 +31,7 @@ final class DomainOverviewPanel extends JPanel {
     private final JLabel modelFile = new JLabel();
     private final JLabel snapshot = new JLabel();
     private final JLabel generated = new JLabel();
+    private final JLabel standaloneBuild = new JLabel();
     /** The project's build, in order: what a build run executes, step by step. */
     private final OrderedChoiceList<BuildOperation> build = new OrderedChoiceList<>(true,
             BuildOperation::repeat, DomainOverviewPanel::uniqueBuildChoice);
@@ -65,7 +66,9 @@ final class DomainOverviewPanel extends JPanel {
         GridBagUtils.wideRow(this, row++, title);
         GridBagUtils.labeledRow(this, c, row++, "Name:", projectName);
         GridBagUtils.labeledRow(this, c, row++, "Kind:", projectKind);
-        GridBagUtils.labeledRow(this, c, row++, "Generation root:", rootClass);
+        standaloneBuild.setName("project.standaloneBuild");
+        GridBagUtils.labeledRow(this, c, row++, "Standalone build:", standaloneBuild);
+        GridBagUtils.labeledRow(this, c, row++, "Root class:", rootClass);
         GridBagUtils.labeledRow(this, c, row++, "Classes:", classes);
         GridBagUtils.labeledRow(this, c, row++, "Vocabularies / populations:", selections);
         GridBagUtils.labeledRow(this, c, row++, "Entity-kind rules:", kinds);
@@ -117,6 +120,7 @@ final class DomainOverviewPanel extends JPanel {
     private void changeBuild() {
         if (refreshing) return;
         project.buildOperations(build.chosen());
+        refreshBuildStatus();
         afterChange.accept(null);
     }
 
@@ -152,6 +156,10 @@ final class DomainOverviewPanel extends JPanel {
         return steps;
     }
 
+    private void refreshBuildStatus() {
+        standaloneBuild.setText(project.buildOperations().isEmpty() ? "not configured" : "configured");
+    }
+
     void refresh() {
         refreshing = true;
         try {
@@ -159,6 +167,7 @@ final class DomainOverviewPanel extends JPanel {
             if (current == null) current = Status.EMPTY;
             projectName.setText(project.name());
             projectKind.setSelectedItem(project.projectKind());
+            refreshBuildStatus();
             rootClass.setText(project.rootClass() == null
                     ? "—" : project.rootClass().className());
             classes.setText(Integer.toString(project.classes().size()));
@@ -167,7 +176,7 @@ final class DomainOverviewPanel extends JPanel {
                     .filter(rule -> rule != null && rule.isConfigured()).count();
             kinds.setText(configuredKinds + " configured / " + project.entityKindRules().size());
             modelFile.setText(current.modelSaved() ? "saved" : "not saved yet");
-            snapshot.setText(current.snapshotSaved() ? "saved" : "not generated yet");
+            snapshot.setText(current.snapshotSaved() ? "saved" : "not saved yet");
             generated.setText(Integer.toString(current.generatedObjects()));
             build.show(project.buildOperations(), possibleSteps());
         } finally {

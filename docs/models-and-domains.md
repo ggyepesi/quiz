@@ -64,8 +64,13 @@ a legacy generation/UI detail, not the definition of a domain.
 ## Current UI
 
 **New…** asks for one name and whether the project is a Domain or Model. Both kinds use the
-ordinary configuration tree and editors. A runnable model shows generation, instance loading
-and explicit save controls. Saving its local snapshot does not register it as a served domain.
+ordinary configuration tree and editors. **Project overview** shows whether standalone Build
+steps are configured and whether a local snapshot exists. A class's **Instances from** summary
+names its configured producer, such as a field reference, an owning field, a population rule or
+a transformation. **Build publishes** names the populations scheduled for publication by Build.
+A model can include both reusable configuration and classes with a standalone population.
+A runnable model shows generation, instance loading and explicit save controls. Saving its local
+snapshot does not register it as a served domain.
 
 The former Shared modules panel and shortcut are not part of this design. The committed
 version/pin implementation is not exposed by the first-step UI and will be removed as model use

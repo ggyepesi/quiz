@@ -1,6 +1,7 @@
 package domain.config;
 
 import com.fasterxml.jackson.annotation.JsonAutoDetect;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import com.fasterxml.jackson.annotation.PropertyAccessor;
@@ -9,6 +10,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
+import domain.datasource.graph.GraphDiscoveryConfiguration;
 import domain.datasource.graph.constraint.GraphNodeCondition;
 import domain.datasource.graph.constraint.GraphRelationAbsent;
 import domain.datasource.graph.constraint.GraphRelationExists;
@@ -57,6 +59,12 @@ public final class GeneratedProjectModelStore {
         // must not leak into domain.datasource.graph, whose boundary test deliberately permits
         // only neutral foundations.
         mapper.addMixIn(GraphNodeCondition.class, GraphNodeConditionJson.class);
+        mapper.addMixIn(GraphDiscoveryConfiguration.NextNode.class, GraphNextNodeJson.class);
+    }
+
+    private abstract static class GraphNextNodeJson {
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        GraphRelationReaches repeatStop;
     }
 
     @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "kind")

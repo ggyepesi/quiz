@@ -4,7 +4,9 @@
   label: Generated Wikidata Project
   label: Kind:
   combo: 2 item(s)
-  label: Generation root:
+  label: Standalone build:
+  label: not configured
+  label: Root class:
   label: Person
   label: Classes:
   label: 4
@@ -15,7 +17,7 @@
   label: Model:
   label: not saved yet
   label: Snapshot:
-  label: not generated yet
+  label: not saved yet
   label: Current generated objects:
   label: 0
   piece: OrderedChoiceList  [Build]
@@ -1089,6 +1091,8 @@ Members of group (Member-side claim): Related record → P463 → this record
   button: ⇱ To window
   label: Class kind:
   combo: 5 item(s)  (disabled)
+  label: Instances from:
+  textarea
   label: Edit class, field and datasource declarations in ModelBuilder.
   box: Class settings
   piece: ClassHeaderEditor
@@ -1167,6 +1171,8 @@ Members of group (Member-side claim): Related record → P463 → this record
   button: ⇱ To window
   label: Class kind:
   combo: 5 item(s)  (disabled)
+  label: Instances from:
+  textarea
   label: Edit class, field and datasource declarations in ModelBuilder.
   box: Class settings
   piece: ClassHeaderEditor
@@ -1373,6 +1379,8 @@ Members of group (Member-side claim): Related record → P463 → this record
   button: ⇱ To window
   label: Class kind:
   combo: 5 item(s)  (disabled)
+  label: Instances from:
+  textarea
   label: Use Actions and results to check the applied configuration.
   box: Class settings
   piece: ClassHeaderEditor
@@ -1423,6 +1431,8 @@ Members of group (Member-side claim): Related record → P463 → this record
   button: ⇱ To window
   label: Class kind:
   combo: 5 item(s)  (disabled)
+  label: Instances from:
+  textarea
   label: Use Actions and results to check the applied configuration.
   box: Class settings
   piece: ClassHeaderEditor
@@ -1470,7 +1480,9 @@ Members of group (Member-side claim): Related record → P463 → this record
   label: Positions
   label: Kind:
   combo: 2 item(s)  (disabled)
-  label: Generation root:
+  label: Standalone build:
+  label: not configured
+  label: Root class:
   label: Position
   label: Classes:
   label: 3
@@ -1481,7 +1493,7 @@ Members of group (Member-side claim): Related record → P463 → this record
   label: Model:
   label: not saved yet
   label: Snapshot:
-  label: not generated yet
+  label: not saved yet
   label: Current generated objects:
   label: 0
   piece: OrderedChoiceList  [Build]
@@ -1519,7 +1531,9 @@ Members of group (Member-side claim): Related record → P463 → this record
   label: Positions
   label: Kind:
   combo: 2 item(s)  (disabled)
-  label: Generation root:
+  label: Standalone build:
+  label: not configured
+  label: Root class:
   label: Position
   label: Classes:
   label: 3
@@ -1530,7 +1544,7 @@ Members of group (Member-side claim): Related record → P463 → this record
   label: Model:
   label: not saved yet
   label: Snapshot:
-  label: not generated yet
+  label: not saved yet
   label: Current generated objects:
   label: 0
   piece: OrderedChoiceList  [Build]
@@ -1574,7 +1588,9 @@ Members of group (Member-side claim): Related record → P463 → this record
   label: Positions
   label: Kind:
   combo: 2 item(s)  (disabled)
-  label: Generation root:
+  label: Standalone build:
+  label: not configured
+  label: Root class:
   label: Position
   label: Classes:
   label: 3
@@ -1585,7 +1601,7 @@ Members of group (Member-side claim): Related record → P463 → this record
   label: Model:
   label: not saved yet
   label: Snapshot:
-  label: not generated yet
+  label: not saved yet
   label: Current generated objects:
   label: 0
   piece: OrderedChoiceList  [Build]
@@ -1621,7 +1637,9 @@ Members of group (Member-side claim): Related record → P463 → this record
   label: Positions
   label: Kind:
   combo: 2 item(s)  (disabled)
-  label: Generation root:
+  label: Standalone build:
+  label: not configured
+  label: Root class:
   label: Position
   label: Classes:
   label: 3
@@ -1632,7 +1650,7 @@ Members of group (Member-side claim): Related record → P463 → this record
   label: Model:
   label: not saved yet
   label: Snapshot:
-  label: not generated yet
+  label: not saved yet
   label: Current generated objects:
   label: 0
   piece: OrderedChoiceList  [Build]
@@ -1669,7 +1687,9 @@ Members of group (Member-side claim): Related record → P463 → this record
   label: Positions
   label: Kind:
   combo: 2 item(s)  (disabled)
-  label: Generation root:
+  label: Standalone build:
+  label: not configured
+  label: Root class:
   label: Position
   label: Classes:
   label: 3
@@ -1680,7 +1700,7 @@ Members of group (Member-side claim): Related record → P463 → this record
   label: Model:
   label: not saved yet
   label: Snapshot:
-  label: not generated yet
+  label: not saved yet
   label: Current generated objects:
   label: 0
   piece: OrderedChoiceList  [Build]

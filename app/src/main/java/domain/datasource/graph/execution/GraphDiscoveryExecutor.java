@@ -9,6 +9,8 @@ import domain.datasource.graph.constraint.GraphEvidenceCondition;
 import domain.datasource.graph.constraint.GraphEvidenceConditionResult;
 import domain.datasource.graph.constraint.GraphEvidenceConditions;
 import domain.datasource.graph.constraint.GraphPath;
+import domain.datasource.graph.constraint.GraphRelationReaches;
+import domain.datasource.graph.store.GraphAdjacencyCoverage;
 import domain.datasource.graph.store.GraphAdjacencyDemand;
 import domain.datasource.graph.store.GraphEdge;
 import domain.datasource.graph.store.LocalGraphStore;
@@ -100,7 +102,12 @@ public final class GraphDiscoveryExecutor {
             LinkedHashSet<EntityRef> unavailableAll = new LinkedHashSet<>();
             LinkedHashSet<EntityRef> seen = new LinkedHashSet<>(frontier);
             List<EntityRef> waveFrontier = frontier;
-            do {
+            while (!waveFrontier.isEmpty()) {
+                if (node.repeatStop() != null) {
+                    waveFrontier = beforeStop(store, acquirer, waveFrontier, node.repeatStop(),
+                            incompleteAll, unavailableAll);
+                    if (waveFrontier.isEmpty()) break;
+                }
                 LinkedHashSet<EntityRef> reachedWave = new LinkedHashSet<>();
                 for (GraphDiscoveryConfiguration.Edge edge : node.edges()) {
                     GraphDiscoveryConfiguration.NextNode branch =
@@ -117,9 +124,10 @@ public final class GraphDiscoveryExecutor {
                 }
                 reachedWave.removeAll(seen);
                 reachedAll.addAll(reachedWave); seen.addAll(reachedWave);
+                if (!node.repeatUntilStable()) break;
                 waveFrontier = admitted == null ? List.copyOf(reachedWave)
                         : reachedWave.stream().filter(admitted::contains).toList();
-            } while (node.repeatUntilStable() && !waveFrontier.isEmpty());
+            }
 
             List<EntityRef> accepted = new ArrayList<>();
             List<EntityRef> rejected = new ArrayList<>();
@@ -171,6 +179,36 @@ public final class GraphDiscoveryExecutor {
         return new Result(initial, results);
     }
 
+    /**
+     * The frontier entities a repeating node may still expand. A boundary keeps the entity
+     * it was reached as but is not expanded; an entity whose boundary cannot be read is not
+     * expanded either and is reported like any other unread adjacency.
+     */
+    private static List<EntityRef> beforeStop(LocalGraphStore store, GraphAdjacencyAcquirer acquirer,
+            List<EntityRef> frontier, GraphRelationReaches stop,
+            Set<EntityRef> incomplete, Set<EntityRef> unavailable) throws Exception {
+        GraphAdjacencyDemand demand = new GraphAdjacencyDemand(frontier, stop.relation(), stop.direction());
+        acquireMissing(store, acquirer, demand);
+        var opposite = stop.direction() == GraphTraversalDirection.OUTGOING
+                ? GraphTraversalDirection.INCOMING : GraphTraversalDirection.OUTGOING;
+        Set<EntityRef> boundaries = new LinkedHashSet<>();
+        store.adjacent(demand).edges().stream().filter(stop::matches)
+                .map(edge -> edge.entityEndpoint(opposite)).forEach(boundaries::add);
+        List<EntityRef> expandable = new ArrayList<>();
+        for (EntityRef entity : frontier) {
+            if (boundaries.contains(entity)) continue;
+            GraphAdjacencyCoverage known = store.adjacencyKnowledge(entity, demand);
+            if (known == GraphAdjacencyCoverage.COMPLETE) {
+                expandable.add(entity);
+            } else if (known == GraphAdjacencyCoverage.UNAVAILABLE) {
+                unavailable.add(entity);
+            } else {
+                incomplete.add(entity);
+            }
+        }
+        return expandable;
+    }
+
     private static GraphEvidenceConditionResult populationClassification(
             EntityRef node, String population,
             GraphEvidenceConditionResult.Decision decision) {
@@ -191,6 +229,7 @@ public final class GraphDiscoveryExecutor {
         for (GraphDiscoveryConfiguration.NextNode node : configuration.nextNodes()) {
             relations.add(node.property());
             node.alternativeEdges().forEach(edge -> relations.add(edge.property()));
+            if (node.repeatStop() != null) relations.add(node.repeatStop().relation());
             GraphEvidenceCondition condition = node.evidenceCondition();
             if (condition == null) continue;
             condition.evidencePaths().forEach(path -> relations.add(path.relation()));

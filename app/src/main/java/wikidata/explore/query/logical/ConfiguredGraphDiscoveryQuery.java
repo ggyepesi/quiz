@@ -132,6 +132,11 @@ public final class ConfiguredGraphDiscoveryQuery
         parameters.put("nodes", String.valueOf(configuration.nextNodes().size()));
         for (int index = 0; index < configuration.nextNodes().size(); index++) {
             var node = configuration.nextNodes().get(index);
+            if (node.repeatStop() != null) {
+                var stop = node.repeatStop();
+                parameters.put("node" + (index + 1) + "StopWhen", stop.relation().relationId()
+                        + " " + stop.direction() + " reaches " + stop.entity().id());
+            }
             if (!node.admissionPopulationSelection().isBlank()) {
                 Set<EntityRef> admitted = admissionPopulations.get(index + 1);
                 parameters.put("node" + (index + 1) + "AdmitAndExpand",

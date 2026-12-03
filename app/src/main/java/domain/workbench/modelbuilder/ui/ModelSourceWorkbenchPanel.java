@@ -18,7 +18,9 @@ import domain.config.ProductionChain;
 import domain.config.RuleDirection;
 import domain.config.StatementClassSource;
 import domain.config.TextSource;
+import domain.workbench.advisor.EffectiveClassExplanations;
 import domain.workbench.execution.ui.SwingQueryRunner;
+import objectview.utils.swing.GridBagUtils;
 import process.swing.Dialogs;
 import process.swing.DetachablePanel;
 import wikidata.explore.query.logical.SampleEffectiveClassQuery;
@@ -104,12 +106,10 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
      *  only for an imported class, whose controls are all disabled — without it the
      *  editor would look merely broken. */
     private final JLabel importedNotice = new JLabel();
-    private final JPanel kindHeader =
-            new JPanel(
-                    new FlowLayout(
-                            FlowLayout.LEFT,
-                            6,
-                            2));
+    private final JPanel kindHeader = new JPanel(new GridBagLayout());
+    private final JTextArea classInstances = classSummary("class.instancesFrom");
+    private final JLabel classPublicationLabel = new JLabel("Build publishes:");
+    private final JTextArea classPublications = classSummary("class.buildPublications");
     private final JPanel reusableSelectionsPanel =
             new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
 
@@ -283,6 +283,7 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
         this.afterChange = ignored -> {
             graphConfigurationDiagram.refresh();
             if (selected instanceof GeneratedClassModel clazz) {
+                refreshClassSummary(clazz);
                 effectiveClassPanel.showClass(projectModel, clazz);
             }
             downstream.accept(null);
@@ -772,6 +773,7 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
                 (CardLayout) cardPanel.getLayout();
 
         if (selected instanceof GeneratedClassModel clazz) {
+            refreshClassSummary(clazz);
             effectiveClassPanel.showClass(projectModel, clazz);
             updatingKind = true;
             // The stored kind, not what the configuration has reached. Asking
@@ -1421,6 +1423,25 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
         return result.toString();
     }
 
+    private static JTextArea classSummary(String name) {
+        var summary = new JTextArea(0, 28);
+        summary.setName(name);
+        summary.setFont(UIManager.getFont("Label.font"));
+        summary.setOpaque(false);
+        summary.setLineWrap(true);
+        summary.setWrapStyleWord(true);
+        EditableComponents.keepReadOnly(summary);
+        return summary;
+    }
+
+    private void refreshClassSummary(GeneratedClassModel clazz) {
+        classInstances.setText(EffectiveClassExplanations.instanceDescription(clazz, projectModel));
+        var publications = EffectiveClassExplanations.buildPublications(projectModel, clazz);
+        classPublications.setText(String.join(", ", publications));
+        classPublications.setVisible(!publications.isEmpty());
+        classPublicationLabel.setVisible(!publications.isEmpty());
+    }
+
     private void buildUi() {
         cardPanel.add(domainOverview, "domain");
         cardPanel.add(
@@ -1447,9 +1468,11 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
                         "Select the class or a field."),
                 "empty");
 
-        kindHeader.add(
-                new JLabel("Class kind:"));
-        kindHeader.add(kindBox);
+        var kindChoice = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        kindChoice.add(kindBox);
+        GridBagUtils.labeledRow(kindHeader, 0, "Class kind:", kindChoice);
+        GridBagUtils.labeledRow(kindHeader, 1, "Instances from:", classInstances);
+        GridBagUtils.labeledRow(kindHeader, 2, classPublicationLabel, classPublications);
         kindHeader.setVisible(false);
 
         kindBox.setName("class.kind");

@@ -1,6 +1,7 @@
 package domain.datasource.graph;
 
 import domain.datasource.graph.constraint.GraphEvidenceCondition;
+import domain.datasource.graph.constraint.GraphRelationReaches;
 
 import java.util.List;
 
@@ -64,7 +65,8 @@ public record GraphDiscoveryConfiguration(String name, StartNode startNode, List
             PopulationOperation populationOperation,
             boolean repeatUntilStable,
             String admissionPopulationSelection,
-            String admissionPopulationSelectionId) {
+            String admissionPopulationSelectionId,
+            GraphRelationReaches repeatStop) {
         public NextNode(GraphRelation property, GraphTraversalDirection directionFromPrevious,
                 NodeUse use, String populationClass, GraphEvidenceCondition evidenceCondition) {
             this(property, directionFromPrevious, use, populationClass, evidenceCondition,
@@ -85,21 +87,33 @@ public record GraphDiscoveryConfiguration(String name, StartNode startNode, List
                     alternativeEdges, populationOperation, repeatUntilStable,
                     admissionPopulationSelection, "");
         }
+        public NextNode(GraphRelation property, GraphTraversalDirection directionFromPrevious,
+                NodeUse use, String populationClass, GraphEvidenceCondition evidenceCondition,
+                List<Edge> alternativeEdges, PopulationOperation populationOperation,
+                boolean repeatUntilStable, String admissionPopulationSelection,
+                String admissionPopulationSelectionId) {
+            this(property, directionFromPrevious, use, populationClass, evidenceCondition,
+                    alternativeEdges, populationOperation, repeatUntilStable,
+                    admissionPopulationSelection, admissionPopulationSelectionId, null);
+        }
         /** The same node, admitting the population by its current id and name. */
         public NextNode withAdmission(String id, String name) {
             return new NextNode(property, directionFromPrevious, use, populationClass,
                     evidenceCondition, alternativeEdges, populationOperation,
-                    repeatUntilStable, name, id);
+                    repeatUntilStable, name, id, repeatStop);
         }
         /** The same node, producing its output into {@code className}. */
         public NextNode withPopulationClass(String className) {
             return new NextNode(property, directionFromPrevious, use, className,
                     evidenceCondition, alternativeEdges, populationOperation,
                     repeatUntilStable, admissionPopulationSelection,
-                    admissionPopulationSelectionId);
+                    admissionPopulationSelectionId, repeatStop);
         }
         public NextNode {
             if (property == null) throw new IllegalArgumentException("Edge property is required");
+            if (repeatStop != null && !repeatUntilStable) {
+                throw new IllegalArgumentException("A stop condition requires a repeating edge");
+            }
             if (directionFromPrevious == null) {
                 throw new IllegalArgumentException("Edge property direction is required");
             }
