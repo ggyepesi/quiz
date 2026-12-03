@@ -191,6 +191,7 @@ public final class ManualCuration implements CorrectionSource {
             doc.membershipReviewChoices = saved.membershipReviewChoices;
             doc.membershipSentenceLists = saved.membershipSentenceLists;
             doc.reviewedAdmissions = saved.reviewedAdmissions;
+            doc.membershipIdentityReviews = saved.membershipIdentityReviews;
             doc.classDeclarations = classDeclarations;
             for (Correction c : entries) doc.corrections.add(new Entry(c));
             for (FieldDeclaration field : fieldDeclarations) {
@@ -281,6 +282,22 @@ public final class ManualCuration implements CorrectionSource {
             doc.reviewedAdmissions.removeIf(previous -> previous.site().equals(admission.site())
                     && previous.member().equals(admission.member()));
             doc.reviewedAdmissions.add(admission);
+            writeDoc(doc);
+            return null;
+        });
+    }
+
+    public List<TableMembershipReview.Decision> membershipIdentityReviews() throws IOException {
+        return List.copyOf(readDoc().membershipIdentityReviews);
+    }
+
+    /** Confirm a retained membership contribution without reapplying or replacing its value. */
+    public void confirmMembershipIdentity(TableMembershipReview.Decision decision) throws IOException {
+        write(() -> {
+            Doc doc = readDoc();
+            doc.membershipIdentityReviews.removeIf(previous -> previous.site().equals(decision.site())
+                    && previous.member().equals(decision.member()));
+            doc.membershipIdentityReviews.add(decision);
             writeDoc(doc);
             return null;
         });
@@ -528,6 +545,8 @@ public final class ManualCuration implements CorrectionSource {
         public List<CorroboratedMembership.WikipediaSentenceList> membershipSentenceLists = new ArrayList<>();
         @JsonInclude(JsonInclude.Include.NON_EMPTY)
         public List<ReviewedAdmission> reviewedAdmissions = new ArrayList<>();
+        @JsonInclude(JsonInclude.Include.NON_EMPTY)
+        public List<TableMembershipReview.Decision> membershipIdentityReviews = new ArrayList<>();
     }
 
     static final class Entry {

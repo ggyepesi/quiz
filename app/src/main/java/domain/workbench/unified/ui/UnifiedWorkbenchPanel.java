@@ -30,6 +30,8 @@ import domain.config.ModelSourceExecutionPlan;
 import domain.config.OwnedFieldSources;
 import domain.curation.CorrectionsSidecar;
 import domain.curation.ManualCuration;
+import domain.curation.TableMembershipReview;
+import domain.curation.ui.TableMembershipReviewPanel;
 import domain.datasource.Datasources;
 import domain.datasource.EntityRef;
 import domain.datasource.discovery.ui.DiscoveryWorkbench;
@@ -143,6 +145,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
     private final JButton planBuild = new JButton("Plan build");
     private final JButton editBuild = new JButton("Edit build steps");
     private final JButton inspectMembership = new JButton("Review saved membership…");
+    private final JButton inspectTableMembership = new JButton("Review retained table rows…");
     private final JLabel membershipReviewStatus = new JLabel();
     private final JSplitPane workspace;
     private final WorkbenchResultViews previewResults = new WorkbenchResultViews();
@@ -256,13 +259,15 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         var projectActions = buildActions.addSource("project", "Project", null);
         buildAction = buildActions.addAction(projectActions, "build-project", "Build project", buildDetail, null);
         var membershipDetail = new JPanel(new BorderLayout());
-        var membershipTools = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        var membershipTools = new JPanel(new WrapLayout(FlowLayout.LEFT, 5, 5));
         membershipTools.add(inspectMembership);
+        membershipTools.add(inspectTableMembership);
         membershipDetail.add(membershipTools, BorderLayout.NORTH);
         membershipDetail.add(membershipReviewStatus, BorderLayout.CENTER);
         membershipReviewStatus.setVerticalAlignment(SwingConstants.TOP);
         buildActions.addAction(projectActions, "membership-review", "Membership review", membershipDetail, null);
         inspectMembership.addActionListener(event -> reviewSavedMembership());
+        inspectTableMembership.addActionListener(event -> reviewTableMembership());
         var loadInstancesTools = new JPanel(new FlowLayout(FlowLayout.LEFT));
         loadInstancesTools.add(loadInstances);
         loadInstancesTools.add(cancelLoadInstances);
@@ -766,6 +771,17 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
             Dialogs.showMessage(this, failure.getMessage(), "Could not open membership review",
                     JOptionPane.ERROR_MESSAGE);
         }
+    }
+
+    private void reviewTableMembership() {
+        var session = project.saveGuard();
+        if (busy() || session == null) return;
+        var guard = session.copy();
+        TableMembershipReviewPanel.show(this, project.modelFile(), project.snapshotFile(), guard,
+                () -> {
+                    session.acceptWritesFrom(guard);
+                    if (buildPlanOpen) resetBuild("");
+                });
     }
 
     /** What Load instances will read, or why it cannot read it now. */
@@ -1509,9 +1525,15 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         boolean membershipSaved = project.saveGuard() != null
                 && project.modelFile().isFile() && project.snapshotFile().isFile();
         inspectMembership.setEnabled(!busy() && membershipConfigured && membershipSaved);
-        membershipReviewStatus.setText(!membershipConfigured ? "No membership review is configured for this project."
-                : membershipSaved ? "Review saved evidence without running Build."
-                : "Build and save instances before reviewing membership.");
+        boolean tableRowsConfigured = TableMembershipReview.configured(project.projectModel());
+        inspectTableMembership.setEnabled(!busy() && tableRowsConfigured && membershipSaved
+                && ManualCuration.fileForSnapshot(project.snapshotFile()).isFile());
+        membershipReviewStatus.setText(!membershipConfigured && !tableRowsConfigured
+                ? "No membership review or table-row recipe is configured for this project."
+                : !membershipSaved ? "Build and save instances before reviewing membership."
+                : !membershipConfigured ? "No membership review is configured. Retained table rows can still be reviewed."
+                : !tableRowsConfigured ? "Review saved evidence without running Build. No table-row recipe is configured."
+                : "Review saved evidence without running Build.");
         planGraph.setEnabled(!busy() && canRunGraph());
         graphReview.setReviewEnabled(!busy());
         membershipDiscovery.setDiscoveryEnabled(!busy());

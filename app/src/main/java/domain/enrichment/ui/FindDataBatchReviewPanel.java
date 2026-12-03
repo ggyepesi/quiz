@@ -554,24 +554,6 @@ public final class FindDataBatchReviewPanel {
         return null;
     }
 
-    /** The supporting text with each authored link made clickable where it occurs. */
-    static Object linkedExcerpt(domain.datasource.evidence.EvidenceFragment fragment) {
-        String text = fragment.excerpt();
-        if (fragment.links().isEmpty()) return text;
-        List<LinkedTextSequence.Part> parts = new ArrayList<>();
-        int at = 0;
-        for (domain.datasource.evidence.EvidenceFragment.Link authored : fragment.links()) {
-            int found = text.indexOf(authored.text(), at);
-            if (found < 0) continue;
-            if (found > at) parts.add(LinkedTextSequence.text(text.substring(at, found)));
-            parts.add(LinkedTextSequence.link(authored.text(), authored.url()));
-            at = found + authored.text().length();
-        }
-        if (parts.isEmpty()) return text;
-        if (at < text.length()) parts.add(LinkedTextSequence.text(text.substring(at)));
-        return LinkedTextSequence.of(parts.toArray(LinkedTextSequence.Part[]::new));
-    }
-
     /** One result may contain many member contributions from one configured document.
      * Show each distinct proposal document once on the owning result card. */
     static LinkedTextSequence proposalSource(EnrichmentProposal proposal) {
@@ -648,7 +630,7 @@ public final class FindDataBatchReviewPanel {
                         parentId + "-evidence-" + ordinal++, fragment.section().isBlank()
                         ? fragment.document().title() : fragment.section());
                 evidence.type("Evidence");
-                evidence.put("Supporting text", linkedExcerpt(fragment));
+                evidence.put("Supporting text", EvidencePresentation.linkedExcerpt(fragment));
                 evidence.put("Document", fragment.document().title().isBlank()
                         ? fragment.document().documentId() : fragment.document().title());
                 if (!fragment.document().url().isBlank()) {

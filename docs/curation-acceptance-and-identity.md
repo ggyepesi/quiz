@@ -54,6 +54,21 @@ Admission currently accepts Wikidata identities into a local source class. Ennea
 admission graph and its two selections are retired in favour of one reviewed admission
 (Nephthys, cited to the Ennead article's Members row).
 
+### Reviewing accepted table records
+
+In Unified Workbench, open **Build → Membership review → Review retained table rows** and
+select a group. The review shows the exact saved table excerpts, the cited article revision,
+and the class and identity currently used for each member. For Assessors of Maat it reads
+“42 current members • 38 accepted table records • 4 linked instances with table evidence”.
+A saved table contribution whose instance has left the group is counted on that line rather
+than shown as a row. The button is available when a field has a Wikipedia table-row recipe and
+the project has saved instances and curation.
+
+**Confirm class and identity** records the selected row's current typed identity and evidence
+in curation. Opening or closing the review leaves membership intact. Rows with revised evidence
+can be reviewed again. Choosing a replacement identity, reclassifying an instance and retiring a
+class are later steps.
+
 ## Contextual details
 
 Whether a detail such as a cave number or an Assessor's deed gets a field, and on which class,

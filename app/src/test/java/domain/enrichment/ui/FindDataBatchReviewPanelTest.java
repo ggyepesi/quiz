@@ -429,7 +429,7 @@ class FindDataBatchReviewPanelTest {
         assertEquals(List.of("https://en.wikipedia.org/wiki/Usekh-nemmet"), caption.urls());
         assertEquals("members → Usekh-nemmet", caption.text(),
                 "the member's name itself is the link, as on the page");
-        Object supporting = FindDataBatchReviewPanel.linkedExcerpt(row);
+        Object supporting = EvidencePresentation.linkedExcerpt(row);
         assertEquals(List.of("https://en.wikipedia.org/wiki/Usekh-nemmet"),
                 ((objectview.field.LinkedTextSequence) supporting).urls(),
                 "the evidence text links what the page links");

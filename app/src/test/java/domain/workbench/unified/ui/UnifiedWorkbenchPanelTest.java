@@ -1103,6 +1103,10 @@ class UnifiedWorkbenchPanelTest {
                 var review = find(workbench, JButton.class, b -> "Review saved membership…".equals(b.getText()));
                 assertTrue(visibleWithin(review, build), "membership review is available without planning a build");
                 assertFalse(review.isEnabled(), "this fixture has no membership policy");
+                var tableReview = find(workbench, JButton.class,
+                        b -> "Review retained table rows…".equals(b.getText()));
+                assertTrue(visibleWithin(tableReview, build));
+                assertFalse(tableReview.isEnabled(), "this fixture has no saved curation to review");
                 assertNull(actionNode(build, "Preview population"));
 
                 selectAction(workbench, "Find membership types");

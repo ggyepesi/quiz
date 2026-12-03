@@ -37,6 +37,11 @@ public final class WikipediaTableRowInstanceEvidenceProvider
         implements EnrichmentProvider {
     static final String RECIPE_VERSION = "article-table-row-instances-v1";
 
+    /** Recognize a row citation after it has passed through the ordinary curation store. */
+    public static boolean isTableRowClaim(ExtractedClaim claim) {
+        return RECIPE_VERSION.equals(claim.recipeVersion());
+    }
+
     private final WikipediaDatasourceProvider.ArticleTableRowInstanceSpec spec;
     private final WikipediaLinkedReferenceResolver linkedCandidates;
     private final String linkedReferenceType;
