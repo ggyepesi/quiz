@@ -301,6 +301,20 @@ final class EntityEndEditor extends JPanel {
         return EntityBound.unbounded();
     }
 
+    EntityBound draftBound() {
+        String chosen = selected(mode);
+        if (THESE_ENTITIES.equals(chosen) || PROPERTY_INTO.equals(chosen)) {
+            if (typedQids().stream().anyMatch(qid -> !wikidata.WikidataIds.isQid(qid))) {
+                throw new IllegalArgumentException("Use Wikidata QIDs for the entity condition.");
+            }
+        }
+        EntityBound bound = bound();
+        if (PROPERTY_INTO.equals(chosen) && !bound.bounded()) {
+            throw new IllegalArgumentException("Enter a property and at least one QID for the entity condition.");
+        }
+        return bound;
+    }
+
     private List<String> typedQids() {
         List<String> out = new ArrayList<>();
         for (String part : qids.getText().split("[,\\s]+")) {

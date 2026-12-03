@@ -68,6 +68,7 @@ final class ClassHeaderEditor extends JPanel {
                 "The name everything references. Use Rename class in the class tree to change it.");
         EditableComponents.keepReadOnly(className);
         GridBagUtils.labeledRow(this, c, 0, "Class name:", className);
+        alias.setName("class.alias");
         alias.setToolTipText("<html>Display alias: what the UI shows for this class "
                 + "instead of its name. Pure presentation — the class name stays the "
                 + "identity everything references, so aliasing never breaks the "
@@ -132,7 +133,12 @@ final class ClassHeaderEditor extends JPanel {
         groupMembersField.setVisible(canShowGroup);
         boolean graph = value != null && value.classKind().identityFromClassifiedCandidate();
         excludeFromQuiz.setSelected(graph || value != null && value.excludeFromQuiz());
-        excludeFromQuiz.setEnabled(value != null && !value.isImported() && !graph);
+        refreshQuizAvailability();
+    }
+
+    void refreshQuizAvailability() {
+        excludeFromQuiz.setEnabled(clazz != null && !clazz.isImported()
+                && !clazz.classKind().identityFromClassifiedCandidate());
     }
 
     /**
@@ -140,12 +146,20 @@ final class ClassHeaderEditor extends JPanel {
      * authored only by the tree's explicit Rename class action.
      */
     void applyEdits() {
+        writeEdits(clazz);
+    }
+
+    void writeEdits(GeneratedClassModel clazz) {
         if (clazz == null || clazz.isImported()) return;
-        className.setText(clazz.className());
         clazz.alias(alias.getText());
         Object base = baseClass.getSelectedItem();
-        clazz.baseClassName(
-                base == null || NO_BASE.equals(base) ? "" : base.toString());
+        String selectedBase = base == null || NO_BASE.equals(base) ? "" : base.toString();
+        if (!selectedBase.equals(clazz.baseClassName())) {
+            clazz.baseClassName(selectedBase);
+            var projectModel = project.get();
+            var declaration = projectModel == null ? null : projectModel.findClass(selectedBase);
+            if (declaration != null) clazz.baseClassId(declaration.declarationId());
+        }
         String members = (String) groupMembersField.getSelectedItem();
         clazz.groupSpec(members == null || NOT_A_GROUP.equals(members)
                 ? null : new GroupClassSpec(members));

@@ -84,8 +84,9 @@ public final class CuratedInstances {
                 value.type(declaration.type());
                 pool.add(value);
                 instancesByType.add(value);
-            } else if (!declaration.displayName().isBlank()) {
-                value.name(declaration.displayName());
+            } else {
+                if (!value.hasTypeStamp()) value.type(declaration.type());
+                if (!declaration.displayName().isBlank()) value.name(declaration.displayName());
             }
             ValueSource source = declaration.source();
             value.acceptedRecord(source);

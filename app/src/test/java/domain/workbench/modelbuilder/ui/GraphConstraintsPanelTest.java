@@ -531,7 +531,12 @@ class GraphConstraintsPanelTest {
         tree.select(addSections.getFirst().id());
         assertEquals("P39", edge.getText(), "the new node's own draft survives navigation");
         button(panel, "Apply graph").doClick();
+        assertEquals(1, named(panel, "graph.nodes", JList.class).getSelectedIndex(),
+                "Apply stays on the node it appended");
+        assertEquals("P39", edge.getText());
         button(panel, "Apply graph").doClick();
+        assertEquals(1, named(panel, "graph.nodes", JList.class).getSelectedIndex(),
+                "Apply stays on the edited node rather than returning to the first");
         var saved = graph.graphSource().nextNodes();
         assertEquals(2, saved.size());
         assertEquals(first, saved.getFirst());

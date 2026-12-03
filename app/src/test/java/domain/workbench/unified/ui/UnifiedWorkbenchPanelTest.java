@@ -597,9 +597,14 @@ class UnifiedWorkbenchPanelTest {
             SwingUtilities.invokeAndWait(() -> {
                 var workbench = new UnifiedWorkbenchPanel(domain);
                 panel.set(workbench);
-                selectAction(workbench, "Filter groups");
+                selectAction(workbench, "Groups");
                 var filters = find(workbench.transformView(), FilterGroupsPanel.class, unused -> true);
                 var oldOutline = find(filters, GroupMembersView.class, unused -> true);
+                for (String action : List.of("Add facet group", "Add relation closure group…",
+                        "Add type-spec group", "Add manual group", "Remove")) {
+                    assertTrue(find(filters, JButton.class, button -> action.equals(button.getText())).isEnabled(),
+                            action);
+                }
                 find(filters, ViewConfigEditor.class, unused -> true)
                         .setSelectedPath(FieldPath.of("holderCount"));
                 find(filters, JComboBox.class, combo -> "filter.operator".equals(combo.getName()))
@@ -656,7 +661,11 @@ class UnifiedWorkbenchPanelTest {
                 find(workbench, JButton.class, button -> "Save domain…".equals(button.getText())).doClick();
             });
             awaitSaved(workbench);
-            assertEquals(originalSnapshot, Files.readString(snapshot));
+            var reopened = DomainCatalog.openProject(snapshot.toFile(), modelFile.toFile(), storage);
+            var savedGroup = reopened.groupRoot("Position").getChildren().stream()
+                    .filter(group -> "Has holders".equals(group.getDisplayName())).findFirst().orElseThrow();
+            assertEquals(List.of("Q1"), savedGroup.getMembers().stream()
+                    .map(objectview.Viewable::getIdentifier).toList());
             // The test supplies the upstream acquisition output for this saved model;
             // the actual build still runs transformation, publication and project save.
             var savedBeforeBuild = new GeneratedProjectModelStore().load(modelFile.toFile());
@@ -1168,7 +1177,7 @@ class UnifiedWorkbenchPanelTest {
                 try {
                     tabs.setSelectedComponent(detachable);
                     assertTrue(SwingUtilities.isDescendingFrom(navigator, detachable));
-                    var groups = actionNode(navigator, "Filter groups");
+                    var groups = actionNode(navigator, "Groups");
                     var groupsPath = new TreePath(groups.getPath());
                     navigator.tree().setSelectionPath(groupsPath);
                     var editor = find(navigator, FilterGroupsPanel.class, unused -> true);
@@ -1772,6 +1781,157 @@ class UnifiedWorkbenchPanelTest {
             }
         });
         assertEquals(opened.savedModel(), Files.readString(opened.modelPath()));
+    }
+
+    @Test void classDraftStaysDiscardsAndSavesThroughTheSharedWorkflow() throws Exception {
+        var opened = open();
+        var clazz = opened.working().rootClass();
+        var field = named(opened.working(), "symbol");
+        var panel = new AtomicReference<UnifiedWorkbenchPanel>();
+        try {
+            SwingUtilities.invokeAndWait(() -> {
+                var workbench = new UnifiedWorkbenchPanel(opened.domain());
+                panel.set(workbench);
+                workbench.showSaveSuccess(false);
+                var navigator = find(workbench, SingleRootClassModelPanel.class, unused -> true);
+                navigator.selectClass(clazz);
+                var settings = find(workbench, ConfigurationTreePanel.class,
+                        tree -> "modelbuilder.source.configuration.tree".equals(tree.tree().getName()));
+                var alias = find(settings, JTextField.class, input -> "class.alias".equals(input.getName()));
+                String original = alias.getText();
+                assertTrue(alias.isEditable());
+                alias.setText("Deity cards");
+                assertTrue(workbench.hasUnappliedEdits());
+                alias.setText(original);
+                assertFalse(workbench.hasUnappliedEdits());
+
+                alias.setText("Deity cards");
+                workbench.unappliedDecision((construct, action) -> {
+                    assertEquals("Class EgyptianDeity", construct);
+                    return process.swing.Dialogs.UnappliedEdits.STAY;
+                });
+                navigator.selectField(field);
+                assertSame(clazz, navigator.selectedUserObject());
+                assertEquals("Deity cards", alias.getText());
+                assertEquals(original, clazz.alias());
+
+                workbench.unappliedDecision((construct, action) -> process.swing.Dialogs.UnappliedEdits.DISCARD);
+                navigator.selectField(field);
+                assertSame(field, navigator.selectedUserObject());
+                navigator.selectClass(clazz);
+                assertEquals(original, alias.getText());
+
+                alias.setText("Deity cards");
+                workbench.unappliedDecision((construct, action) -> process.swing.Dialogs.UnappliedEdits.APPLY);
+                navigator.selectField(field);
+                assertSame(field, navigator.selectedUserObject());
+                assertEquals("Deity cards", clazz.alias());
+                assertFalse(workbench.hasUnappliedEdits());
+
+                navigator.selectClass(clazz);
+                alias.setText("Egyptian deities");
+                workbench.choice((title, message, options, defaultOption) -> {
+                    assertEquals("Apply and save", options[0]);
+                    return 0;
+                });
+                workbench.persistenceConfirmation(message -> true);
+                find(workbench, JButton.class, button -> "Save domain…".equals(button.getText())).doClick();
+            });
+            awaitSaved(panel.get());
+            assertEquals("Egyptian deities",
+                    new GeneratedProjectModelStore().load(opened.modelPath().toFile()).rootClass().alias());
+        } finally {
+            if (panel.get() != null) SwingUtilities.invokeAndWait(panel.get()::close);
+        }
+    }
+
+    @Test void graphDraftPreservesPathEditsAndRefusesAnInvalidApplyAtomically() throws Exception {
+        var storage = DomainStorage.in(root.toFile());
+        var model = positionGraphProject();
+        var graph = model.findClass("PositionGraph");
+        var start = graph.graphSource().startNode();
+        var output = graph.graphSource().nextNodes().getFirst();
+        var intermediate = new GraphDiscoveryConfiguration.NextNode(new GraphRelation("wikidata", "P279"),
+                GraphTraversalDirection.OUTGOING, GraphDiscoveryConfiguration.NodeUse.INTERMEDIATE_ONLY,
+                "", null);
+        graph.graphSource(new GraphClassSource(start, List.of(intermediate, output)));
+        var member = new WikidataDynamicObject("Q1", "Position");
+        member.type("Position");
+        ProjectSave.plan(new ProjectSave.Input(model,
+                new ProjectSave.Run(List.of(member), List.of(), null, model), null, List.of()),
+                storage).write();
+        var domain = DomainCatalog.modelBacked(storage).getFirst().opener().open();
+        var working = domain.capability(ProjectBacking.class).projectModel();
+        var activeGraph = working.findClass("PositionGraph");
+        var modelFile = storage.modelFile(model.name());
+        String saved = Files.readString(modelFile.toPath());
+        SwingUtilities.invokeAndWait(() -> {
+            try (var workbench = new UnifiedWorkbenchPanel(domain)) {
+                var navigator = find(workbench, SingleRootClassModelPanel.class, unused -> true);
+                navigator.selectClass(activeGraph);
+                var settings = find(workbench, ConfigurationTreePanel.class,
+                        tree -> "modelbuilder.graph.configuration.tree".equals(tree.tree().getName()));
+                assertFalse(workbench.hasUnappliedEdits());
+                selectGraphSection(settings, "path/node:0/edge");
+                var change = find(settings, JButton.class, button -> "Change".equals(button.getText())
+                        && button.isEnabled() && button.getParent().isVisible());
+                var edge = change.getParent().getParent();
+                var pid = find(edge, wikidata.ui.WikidataIdText.class, unused -> true);
+                setGraphProperty(edge, "P361");
+                selectGraphSection(settings, "path/node:1/edge");
+                assertEquals("P31", pid.plainText());
+                selectGraphSection(settings, "path/node:0/edge");
+                assertEquals("P361", pid.plainText());
+                assertEquals("P279", activeGraph.graphSource().nextNodes().getFirst().property().relationId());
+
+                selectGraphSection(settings, "path/node:1/edge");
+                find(edge, JButton.class, button -> "Remove".equals(button.getText())).doClick();
+                selectGraphSection(settings, "path/add/edge");
+                assertEquals("path/node:1/edge", settings.selectedNode().id().key());
+                assertEquals("", pid.plainText());
+                var alias = find(settings, JTextField.class, input -> "class.alias".equals(input.getName()));
+                String originalAlias = alias.getText();
+                alias.setText("Related positions");
+                workbench.unappliedDecision((construct, action) -> {
+                    assertEquals("Graph PositionGraph", construct);
+                    return process.swing.Dialogs.UnappliedEdits.APPLY;
+                });
+                navigator.selectClass(working.rootClass());
+                assertSame(activeGraph, navigator.selectedUserObject());
+                assertEquals("", pid.plainText());
+                assertEquals(originalAlias, activeGraph.alias());
+                assertEquals("P279", activeGraph.graphSource().nextNodes().getFirst().property().relationId());
+
+                workbench.choice((title, message, options, defaultOption) -> 0);
+                workbench.persistenceConfirmation(message -> true);
+                find(workbench, JButton.class, button -> "Save domain…".equals(button.getText())).doClick();
+                assertFalse(workbench.saving());
+                workbench.requestClose(() -> { throw new AssertionError("an invalid draft closed the window"); });
+                assertTrue(workbench.hasUnappliedEdits());
+
+                setGraphProperty(edge, "P527");
+                find(workbench, JButton.class, button -> "Apply class settings".equals(button.getText())).doClick();
+                assertEquals("Related positions", activeGraph.alias());
+                assertEquals(List.of("P361", "P527"), activeGraph.graphSource().nextNodes().stream()
+                        .map(node -> node.property().relationId()).toList());
+                assertFalse(workbench.hasUnappliedEdits());
+            }
+        });
+        assertEquals(saved, Files.readString(modelFile.toPath()), "Apply changes the working model only");
+    }
+
+    private static void setGraphProperty(Component editor, String property) {
+        var change = find(editor, JButton.class, button -> "Change".equals(button.getText()));
+        if (change.getParent().isVisible()) change.doClick();
+        var input = find(editor, JTextField.class, unused -> true);
+        assertTrue(input.isEditable());
+        input.setText(property);
+        find(editor, JButton.class, button -> "Set".equals(button.getText())).doClick();
+    }
+
+    private static void selectGraphSection(ConfigurationTreePanel settings, String key) {
+        settings.select(settings.nodes().stream().filter(node -> key.equals(node.id().key()))
+                .findFirst().orElseThrow().id());
     }
 
     private static void awaitSaved(UnifiedWorkbenchPanel workbench) throws Exception {

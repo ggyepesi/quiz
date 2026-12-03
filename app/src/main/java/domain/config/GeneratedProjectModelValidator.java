@@ -23,6 +23,15 @@ public final class GeneratedProjectModelValidator {
     private GeneratedProjectModelValidator() {
     }
 
+    /** Errors introduced by an edit, so existing problems can be corrected one at a time. */
+    public static List<Problem> introducedErrors(GeneratedProjectModel applied,
+            GeneratedProjectModel candidate) {
+        var problems = validate(candidate).errors();
+        if (problems.isEmpty()) return problems;
+        var existing = validate(applied).errors();
+        return problems.stream().filter(problem -> !existing.contains(problem)).toList();
+    }
+
     public static ValidationResult validate(
             GeneratedProjectModel project) {
 

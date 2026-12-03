@@ -152,12 +152,21 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
     private final GraphConfigurationDiagram graphConfigurationDiagram;
 
     private Object selected;
+    private ClassConfigurationDraft classDraft;
+    private final domain.config.GeneratedProjectModelStore modelStore =
+            new domain.config.GeneratedProjectModelStore();
+    private java.util.List<String> shownRepresentations = java.util.List.of();
+    private final JButton applyClass = new JButton("Apply class settings");
+    private final JLabel classApplyStatus = new JLabel();
+    private final JPanel classDraftActions = new JPanel(new BorderLayout(6, 0));
     /** Applying the editor being left invokes afterChange, whose model-tree refresh can
      * fire the selection listener again before the outer transition has completed. */
     private boolean changingSelection;
 
     private Consumer<Void> afterChange =
             ignored -> {};
+    private java.util.function.BiConsumer<GeneratedClassModel, Boolean> afterApplyClass =
+            (clazz, graphChanged) -> { };
     private Consumer<GeneratedFieldModel> afterApplyField =
             field -> {};
     private Consumer<GeneratedFieldModel> onFieldAddedFromTool =
@@ -305,9 +314,16 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
         return switch (selected) {
             case GeneratedFieldModel field -> canEditSelectedConstruct()
                     && fieldSourcePanel.hasUnappliedEdits();
-            case GeneratedClassModel clazz -> configurationAccess == ConfigurationAccess.UNIFIED_WORKBENCH
-                    && clazz.materializedByTransformation()
-                    && classSourcePanel.hasCurrentTransformationDraft();
+            case GeneratedClassModel clazz -> {
+                if (classDraft != null) {
+                    var changes = classDraft.changes();
+                    yield changes.refusal() != null || !changes.writers().isEmpty()
+                            || representationsChanged(clazz);
+                }
+                yield configurationAccess == ConfigurationAccess.UNIFIED_WORKBENCH
+                        && clazz.materializedByTransformation()
+                        && classSourcePanel.hasCurrentTransformationDraft();
+            }
             case domain.config.TextSource text -> canEditSelectedConstruct()
                     && textSourceEditor.differs();
             case null, default -> false;
@@ -321,12 +337,16 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
             applyTextSourceEdits();
             return true;
         }
-        return selected instanceof GeneratedClassModel ? classSourcePanel.applyTransformationDraft()
-                : fieldSourcePanel.applyUnappliedEdits();
+        if (selected instanceof GeneratedClassModel clazz) {
+            return classDraft == null ? classSourcePanel.applyTransformationDraft()
+                    : applyClassDraft(clazz);
+        }
+        return fieldSourcePanel.applyUnappliedEdits();
     }
 
     public void discardUnappliedEdits() {
-        if (selected instanceof GeneratedClassModel && hasUnappliedEdits()) {
+        if (selected instanceof GeneratedClassModel clazz && clazz.materializedByTransformation()
+                && hasUnappliedEdits()) {
             classSourcePanel.discardTransformationDraft();
         } else {
             edit(selected);
@@ -335,8 +355,50 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
 
     public String editedConstructName() {
         if (selected instanceof domain.config.TextSource text) return "Text source " + text.name();
-        return selected instanceof GeneratedClassModel clazz ? "Transformation for " + clazz.className()
-                : fieldSourcePanel.editedConstructName();
+        if (selected instanceof GeneratedClassModel clazz) {
+            return (clazz.materializedByTransformation() ? "Transformation for "
+                    : clazz.classKind() == domain.config.ClassKind.GRAPH ? "Graph " : "Class ")
+                    + clazz.className();
+        }
+        return fieldSourcePanel.editedConstructName();
+    }
+
+    private boolean representationsChanged(GeneratedClassModel clazz) {
+        return clazz.classKind() == domain.config.ClassKind.SOURCE
+                && !shownRepresentations.equals(classSourcePanel.representations());
+    }
+
+    private boolean applyClassDraft(GeneratedClassModel clazz) {
+        if (!canEditSelectedConstruct()) return false;
+        var changes = classDraft.changes();
+        if (changes.refusal() != null) return refuseClassApply(changes.refusal());
+        boolean changeRepresentations = representationsChanged(clazz);
+        if (changes.writers().isEmpty() && !changeRepresentations) return true;
+
+        var candidate = projectModel.copy();
+        var copy = candidate.findClass(clazz.className());
+        changes.writeTo(copy);
+        if (changeRepresentations) candidate.representationClasses(copy, classSourcePanel.representations());
+        var errors = domain.config.GeneratedProjectModelValidator.introducedErrors(projectModel, candidate);
+        if (!errors.isEmpty()) return refuseClassApply(errors.getFirst().toString());
+        var previousGraph = clazz.graphSource();
+        changes.writeTo(clazz);
+        if (changeRepresentations) projectModel.representationClasses(clazz, classSourcePanel.representations());
+        boolean graphChanged = !java.util.Objects.equals(previousGraph, clazz.graphSource());
+        edit(clazz);
+        classApplyStatus.setText("Applied.");
+        afterApplyClass.accept(clazz, graphChanged);
+        return true;
+    }
+
+    private boolean refuseClassApply(String reason) {
+        classApplyStatus.setText("Could not apply. " + reason);
+        classApplyStatus.setToolTipText(reason);
+        return false;
+    }
+
+    public void afterApplyClass(java.util.function.BiConsumer<GeneratedClassModel, Boolean> callback) {
+        afterApplyClass = callback;
     }
 
     public void unappliedDecision(java.util.function.BiFunction<String, String,
@@ -470,10 +532,15 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
         configureLocalEditor("Edit class, field and datasource declarations in ModelBuilder.");
     }
 
-    /** The unified workbench edits fields, transformations and build steps on the working model. */
+    /** The unified workbench edits the working model through the shared configuration editors. */
     public void editWorkingConfiguration(TransformationConfigurationEditor.Fields fields,
             Consumer<GeneratedClassModel> transformationApplied) {
         configurationAccess = ConfigurationAccess.UNIFIED_WORKBENCH;
+        classSourcePanel.deferClassEdits();
+        statementSourcePanel.deferClassEdits();
+        ownedClassPanel.deferClassEdits();
+        aggregateClassPanel.deferClassEdits();
+        graphConstraintsPanel.deferClassEdits();
         classSourcePanel.transformationEditor(fields, transformationApplied);
         fieldSourcePanel.showLocalFieldEditor();
         configureLocalEditor("Use Actions and results to check the applied configuration.");
@@ -488,7 +555,7 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
         for (var tree : configurationTrees()) {
             tree.selectionScope(load -> wikidata.ui.WikidataLabels.withCachedLabels(() -> {
                 load.run();
-                if (tree != fieldSourcePanel.configurationTree() || !canEditSelectedConstruct()) {
+                if (!canEditSelectedConstruct()) {
                     tree.editorDetails().forEach(detail -> EditableComponents.setEditable(detail, false));
                 }
                 classSourcePanel.refreshTransformationAccess();
@@ -612,8 +679,17 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
         return editingEnabled && declarationOwnedHere && switch (configurationAccess) {
             case MODEL_BUILDER -> true;
             case INSPECT -> false;
-            case UNIFIED_WORKBENCH -> selected instanceof GeneratedFieldModel;
+            case UNIFIED_WORKBENCH -> switch (selected) {
+                case GeneratedClassModel clazz -> editsClassDraft(clazz);
+                case GeneratedFieldModel field -> true;
+                case null, default -> false;
+            };
         };
+    }
+
+    private boolean editsClassDraft(GeneratedClassModel clazz) {
+        return configurationAccess == ConfigurationAccess.UNIFIED_WORKBENCH
+                && !clazz.isImported() && !clazz.materializedByTransformation();
     }
 
     private boolean localConfiguration() {
@@ -631,7 +707,20 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
         boolean editingProject = editingEnabled && selected instanceof GeneratedProjectModel;
         domainOverview.setEditingEnabled(editingProject && configurationAccess == ConfigurationAccess.MODEL_BUILDER,
                 editingProject && configurationAccess != ConfigurationAccess.INSPECT);
-        EditableComponents.setEditable(kindHeader, editable);
+        EditableComponents.setEditable(kindHeader, editable && !localConfiguration());
+        if (localConfiguration()) {
+            graphConstraintsPanel.setDraftEditingAllowed(editable
+                    && selected instanceof GeneratedClassModel clazz
+                    && clazz.classKind() == domain.config.ClassKind.GRAPH);
+        }
+        if (editable && classDraft != null) {
+            switch (((GeneratedClassModel) selected).classKind()) {
+                case OWNED -> ownedClassPanel.refreshDraftControlAvailability();
+                case STATEMENT -> statementSourcePanel.refreshDraftControlAvailability();
+                default -> { }
+            }
+        }
+        applyClass.setEnabled(editable);
         classSourcePanel.refreshTransformationAccess();
     }
 
@@ -645,6 +734,9 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
 
     private void showConstruct(Object selected) {
         this.selected = selected;
+        classDraft = null;
+        classApplyStatus.setText("");
+        classApplyStatus.setToolTipText(null);
         // A disabled Sample button must reflect what is selected NOW: the reasons are
         // computed from the current selection, and asking them once at wiring time made
         // them permanently stale. The shown result is about the selection too, so the
@@ -669,6 +761,18 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
             kindHeader.setVisible(true);
 
             showEditor(clazz);
+            if (editsClassDraft(clazz)) {
+                classDraft = new ClassConfigurationDraft(clazz, switch (clazz.classKind()) {
+                    case SOURCE -> classSourcePanel.draftSections();
+                    case STATEMENT -> statementSourcePanel.draftSections();
+                    case OWNED -> ownedClassPanel.draftSections();
+                    case AGGREGATE -> aggregateClassPanel.draftSections();
+                    case GRAPH -> graphConstraintsPanel.draftSections();
+                }, modelStore);
+                if (clazz.classKind() == domain.config.ClassKind.SOURCE) {
+                    shownRepresentations = List.copyOf(classSourcePanel.representations());
+                }
+            }
             // An imported class is not edited here at all — name, membership, identity
             // and everything else belong to the model that owns it. Locking the card
             // rather than each control means a new control cannot be added to these
@@ -733,6 +837,7 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
             layout.show(cardPanel, "empty");
         }
 
+        classDraftActions.setVisible(classDraft != null);
         showSelectedExplanation();
         configurationDock.titleChanged();
         discoveryPanel.refreshNodeTitle();
@@ -1305,6 +1410,10 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
                 "field");
         cardPanel.add(graphConstraintsPanel, "graph-constraints");
         cardPanel.add(textSourceEditor, "text-source");
+        classDraftActions.add(classApplyStatus, BorderLayout.CENTER);
+        classDraftActions.add(applyClass, BorderLayout.EAST);
+        classDraftActions.setVisible(false);
+        applyClass.addActionListener(event -> applyUnappliedEdits());
         cardPanel.add(
                 new JLabel(
                         "Select the class or a field."),
@@ -1449,7 +1558,10 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
                 cardPanel,
                 BorderLayout.CENTER);
 
-        config.add(graphConfigurationDiagram, BorderLayout.SOUTH);
+        var footer = new JPanel(new BorderLayout());
+        footer.add(graphConfigurationDiagram, BorderLayout.CENTER);
+        footer.add(classDraftActions, BorderLayout.SOUTH);
+        config.add(footer, BorderLayout.SOUTH);
 
         editorTabs.addTab("Configuration", config);
         editorTabs.addTab("Explanation", explanationSlot);

@@ -54,12 +54,13 @@ public final class ProjectConfigurationPanel extends JPanel implements AutoClose
         }, ignored -> { });
     }
 
-    /** Mounts field, transformation and build editing over the unified workbench's open project. */
+    /** Mounts the shared editors over the unified workbench's open project. */
     public static ProjectConfigurationPanel editWorkingConfiguration(ProjectBacking project,
             TransformController controller, Consumer<Object> selected,
             Consumer<GeneratedFieldModel> fieldApplied,
+            BiConsumer<GeneratedClassModel, Boolean> classApplied,
             Runnable recipeApplied, Runnable buildChanged) {
-        return new ProjectConfigurationPanel(project, controller.domain().instances().size(),
+        var panel = new ProjectConfigurationPanel(project, controller.domain().instances().size(),
                 project.projectModel().rootClass(),
                 (details, selections) -> {
             selections.inspect(ignored -> false, ignored -> List.of());
@@ -76,6 +77,17 @@ public final class ProjectConfigurationPanel extends JPanel implements AutoClose
                 }
             });
         }, selected);
+        panel.details.afterApplyClass((clazz, graphChanged) -> {
+            project.recordModelChange("Class configuration for " + clazz.className());
+            panel.restoringSelection = true;
+            try {
+                panel.constructs.refresh();
+            } finally {
+                panel.restoringSelection = false;
+            }
+            classApplied.accept(clazz, graphChanged);
+        });
+        return panel;
     }
 
     private static TransformationConfigurationEditor.Fields transformationFields(TransformController controller) {

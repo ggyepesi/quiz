@@ -20,9 +20,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 
 class TransformWorkbenchFilterGroupTest {
     @Test void relationClosureSeedChooserLeavesRoomForSearchHitsAndCards() {
-        assertTrue(TransformWorkbenchPanel.relationClosureSeedDialogSize().width >= 900);
-        assertTrue(TransformWorkbenchPanel.relationClosureSeedDialogSize().height >= 700);
-        assertTrue(TransformWorkbenchPanel.relationClosureSeedDialogMinimumSize().height
+        assertTrue(GroupEditingActions.relationClosureSeedDialogSize().width >= 900);
+        assertTrue(GroupEditingActions.relationClosureSeedDialogSize().height >= 700);
+        assertTrue(GroupEditingActions.relationClosureSeedDialogMinimumSize().height
                 >= 560);
     }
 

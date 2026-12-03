@@ -148,6 +148,11 @@ public final class GeneratedProjectModelStore {
         return mapper.valueToTree(first).equals(mapper.valueToTree(second));
     }
 
+    /** Compares authored class settings without requiring a valid or complete declaration. */
+    public boolean sameConfiguration(GeneratedClassModel first, GeneratedClassModel second) {
+        return mapper.valueToTree(first).equals(mapper.valueToTree(second));
+    }
+
     public GeneratedProjectModel load(
             File file) throws IOException {
 

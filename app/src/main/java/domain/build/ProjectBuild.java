@@ -1199,9 +1199,8 @@ public final class ProjectBuild {
 
     private static String wikipediaLinkInputs(GeneratedProjectModel model, DomainStorage storage)
             throws java.io.IOException {
-        var file = domain.curation.ManualCuration.fileForSnapshot(storage.snapshotFile(model.name()));
-        var snapshot = storage.snapshotFile(model.name()).toPath();
-        var attributes = java.nio.file.Files.readAttributes(snapshot,
+        var snapshot = storage.snapshotFile(model.name());
+        var attributes = java.nio.file.Files.readAttributes(snapshot.toPath(),
                 java.nio.file.attribute.BasicFileAttributes.class);
         var retained = new StringBuilder();
         if (MembershipBuild.configured(model)) {
@@ -1217,8 +1216,6 @@ public final class ProjectBuild {
             }
         }
         return DomainSave.signature(model) + ":" + attributes.size() + ":"
-                + attributes.lastModifiedTime() + ":" + (file.isFile()
-                ? domain.datasource.evidence.ContentDigest.sha256(
-                        java.nio.file.Files.readString(file.toPath())).encoded() : "") + retained;
+                + attributes.lastModifiedTime() + ":" + ManualCuration.buildInputsDigest(snapshot) + retained;
     }
 }

@@ -51,11 +51,11 @@ public class WikidataDynamicObjectJsonStore {
         return (type == null ? "" : type) + SEP + qid;
     }
 
-    /** The identity type part: the real type key for a stamped entity, else blank — an
-     *  untyped reference copy carries no type of its own and is absorbed into the single
-     *  stamped entity for its qid. */
+    /** A stamped entity or a typed reference keeps its type identity. A bare reference
+     *  can be absorbed into the one typed entity for its identifier. */
     private static String typePart(WikidataDynamicObject o) {
-        return o != null && o.hasTypeStamp() ? storedTypeKey(o) : "";
+        return o != null && (o.hasTypeStamp() || o.hasTypedReferenceIdentity())
+                ? storedTypeKey(o) : "";
     }
 
     /** The pool key's type part, never an internal load type: an entity keyed by plumbing
@@ -421,7 +421,7 @@ public class WikidataDynamicObjectJsonStore {
         LinkedHashMap<String, List<WikidataDynamicObject>> byType = new LinkedHashMap<>();
         List<WikidataDynamicObject> untyped = new ArrayList<>();
         for (WikidataDynamicObject o : instances) {
-            String key = o.hasTypeStamp() ? storedTypeKey(o) : "";
+            String key = typePart(o);
             if (!key.isBlank()) {
                 byType.computeIfAbsent(key, k -> new ArrayList<>()).add(o);
             } else {
@@ -922,7 +922,10 @@ public class WikidataDynamicObjectJsonStore {
 
     /** Creates the live identity object while the streamed DTO is still in hand. */
     private static WikidataDynamicObject shell(Entity e) {
-        WikidataDynamicObject object = new WikidataDynamicObject(e.id, e.name);
+        boolean reference = (e.type == null || e.type.isBlank()) && e.classes.isEmpty()
+                && e.typeKey != null && !e.typeKey.isBlank();
+        var object = reference ? WikidataDynamicObject.typedReference(e.id, e.name, e.typeKey)
+                : new WikidataDynamicObject(e.id, e.name);
         if (e.type != null && !e.type.isBlank()) object.type(e.type);
         object.directClasses(e.classes);
         if (e.typeKey != null && !e.typeKey.isBlank()) object.typeKey(e.typeKey);

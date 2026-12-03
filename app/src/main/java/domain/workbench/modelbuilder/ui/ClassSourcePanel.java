@@ -982,95 +982,51 @@ public class ClassSourcePanel extends JPanel {
         WikidataLinks.installOnColumn(searchTable, 0); // QID column → clickable link
     }
 
+    void deferClassEdits() {
+        displayNameEditor.deferEdits();
+        identityEditor.deferEdits();
+    }
+
+    java.util.List<Consumer<GeneratedClassModel>> draftSections() {
+        return java.util.List.of(header::writeEdits, identityEditor::writeEdits,
+                this::writeCanonical, target -> writePopulation(target, draftLimit(), true));
+    }
+
+    java.util.List<String> representations() { return representations.chosen(); }
+
+    private int draftLimit() {
+        var input = ((JSpinner.DefaultEditor) limitSpinner.getEditor()).getTextField();
+        try {
+            return ((Number) input.getFormatter().stringToValue(input.getText())).intValue();
+        } catch (java.text.ParseException ex) {
+            throw new IllegalArgumentException("Enter a valid population limit.");
+        }
+    }
+
     private void apply() {
-        if (clazz == null) {
-            return;
-        }
-
+        if (clazz == null) return;
         boolean wasStatementClass = clazz.reifiesStatements();
-
         header.applyEdits();
-        if (!header.hasSelectedBase()) {
-            clazz.subclassCondition(domain.config.SubclassCondition.none());
-        } else if (CONDITION_PROPERTY.equals(subclassConditionMode.getSelectedItem())) {
-            clazz.subclassCondition(domain.config.SubclassCondition.propertyValue(
-                    RuleNode.cleanPid(discriminatorPidField.getText()),
-                    RuleNode.cleanQid(discriminatorQidField.getText()),
-                    discriminatorIncludesDescendants.isSelected()));
-        } else {
-            String selectionName = subclassPopulation.getSelectedItem() == null ? ""
-                    : subclassPopulation.getSelectedItem().toString();
-            domain.config.Selection selection = projectModel == null ? null
-                    : projectModel.findSelection(selectionName);
-            String selectionId = selection == null ? "" : selection.declarationId();
-            clazz.subclassCondition(CONDITION_IN_POPULATION.equals(
-                    subclassConditionMode.getSelectedItem())
-                    ? domain.config.SubclassCondition.inPopulation(
-                            selectionName, selectionId)
-                    : domain.config.SubclassCondition.outsidePopulation(
-                            selectionName, selectionId));
-        }
-        FieldSourceMapping m = clazz.instanceMapping();
-        m.excludedTypeQids().clear();
-        for (String tok : excludeTypesField.getText().trim().split("[,;\\s]+")) {
-            String qid = RuleNode.cleanQid(tok);
-            if (WikidataIds.isQid(qid)) m.excludedTypeQids().add(qid);
-        }
-        // The triple writes the elements it owns — for this kind, the property and the
-        // objects. This editor keeps only the knobs beside it.
-        triple.applyEdits(clazz);
-        // No "Reifies statements of" here. It was a free-text field that turned a class
-        // into a statement class by keystroke, on the editor for the kind it turned it
-        // away from, and it was a second editor for the same value the triple's subject
-        // population holds. A class's kind is not changed from its configuration.
-        m.direction(RuleDirection.ITEM_TO_ROOT);
-        // Commit a value typed into the spinner editor but not yet entered, so
-        // Apply reads what's on screen (an out-of-range value otherwise reverts).
         try {
             limitSpinner.commitEdit();
         } catch (java.text.ParseException ignore) {
         }
-        m.limit(((Number) limitSpinner.getValue()).intValue());
-        m.requireLabel(requireLabelBox.isSelected());
-        m.requireSitelink(notableOnlyBox.isSelected());
-        m.labelLanguage(langField.getText());
-
-        Object rank = rankByBox.getSelectedItem();
-        if (rank == null || NO_RANK.equals(rank)) {
-            m.rankBy("");
-        } else if (RANK_NOTABILITY.equals(rank)) {
-            m.rankBy(FieldSourceMapping.RANK_BY_SITELINKS);
-        } else {
-            m.rankBy(rank.toString());
-        }
-        m.rankDescending(rankDescBox.isSelected());
-
-        clazz.seedQids().clear();
-        clazz.seedQids().addAll(seedQidsDraft());
-
-        domain.datasource.api.SourceRecipe alternative =
-                populationSource.getSelectedItem() == WIKIDATA_POPULATION
-                        || !populationSource.isEnabled()
-                        ? null : alternativePopulationSource.recipe();
-        ClassSourceBindings.alternativePopulationSource(clazz, alternative);
-        if (alternative != null) {
-            // The chosen producer is the population. Keep the controls honest after
-            // Apply: a blank Wikidata triple and seed list, not stale values which no
-            // longer participate in generation.
+        writePopulation(clazz, ((Number) limitSpinner.getValue()).intValue(), false);
+        if (ClassSourceBindings.alternativePopulationSource(clazz) != null) {
             triple.show(clazz, projectModel);
             seedQidsArea.setText("");
         }
-
         if (projectModel != null) {
             projectModel.representationClasses(clazz, representations.chosen());
         }
-
         triple.objectQids(clazz.membership().qids());
-
-        applyCanonical();
-
+        writeCanonical(clazz);
+        shownAliases = aliasesBox.isSelected();
+        shownWikipediaArticle = wikipediaArticleBox.isSelected();
+        String warning = displayNameEditor.warning();
+        if (!warning.isBlank()) log.accept("Identity & label: " + warning + "\n");
         // This older class-source entry point can also create a statement class.
-        // applyCanonical() above rebuilds CanonicalSpec from this panel's controls,
+        // writeCanonical() above rebuilds CanonicalSpec from this panel's controls,
         // so defaults MUST be materialized afterwards; doing it before that call
         // merely wrote values which were immediately discarded. Preserve anything
         // explicitly entered in the same apply: fill only a missing key and the
@@ -1089,6 +1045,81 @@ public class ClassSourcePanel extends JPanel {
         triple.refreshConfigurationStatus(clazz, projectModel);
         refreshConfiguration();
         afterChange.accept(null);
+    }
+
+    private void writePopulation(GeneratedClassModel clazz, int limit, boolean draft) {
+        if (!header.hasSelectedBase()) {
+            clazz.subclassCondition(domain.config.SubclassCondition.none());
+        } else if (CONDITION_PROPERTY.equals(subclassConditionMode.getSelectedItem())) {
+            String pid = RuleNode.cleanPid(discriminatorPidField.getText());
+            String qid = RuleNode.cleanQid(discriminatorQidField.getText());
+            if (draft && !qid.isBlank() && (!WikidataIds.isPid(pid) || !WikidataIds.isQid(qid))) {
+                throw new IllegalArgumentException("Enter a Wikidata property and QID for the subclass condition.");
+            }
+            clazz.subclassCondition(domain.config.SubclassCondition.propertyValue(
+                    pid, qid, discriminatorIncludesDescendants.isSelected()));
+        } else {
+            String selectionName = subclassPopulation.getSelectedItem() == null ? ""
+                    : subclassPopulation.getSelectedItem().toString();
+            domain.config.Selection selection = projectModel == null ? null
+                    : projectModel.findSelection(selectionName);
+            String selectionId = selection == null ? "" : selection.declarationId();
+            clazz.subclassCondition(CONDITION_IN_POPULATION.equals(
+                    subclassConditionMode.getSelectedItem())
+                    ? domain.config.SubclassCondition.inPopulation(
+                            selectionName, selectionId)
+                    : domain.config.SubclassCondition.outsidePopulation(
+                            selectionName, selectionId));
+        }
+        FieldSourceMapping m = clazz.instanceMapping();
+        m.excludedTypeQids().clear();
+        for (String tok : excludeTypesField.getText().trim().split("[,;\\s]+")) {
+            String qid = RuleNode.cleanQid(tok);
+            if (WikidataIds.isQid(qid)) m.excludedTypeQids().add(qid);
+            else if (draft && !qid.isBlank()) {
+                throw new IllegalArgumentException("Use Wikidata QIDs for excluded types.");
+            }
+        }
+        // The triple writes the elements it owns — for this kind, the property and the
+        // objects. This editor keeps only the knobs beside it.
+        boolean wikidata = populationSource.getSelectedItem() == WIKIDATA_POPULATION;
+        if (!draft) triple.applyEdits(clazz);
+        else if (wikidata) triple.writeDraft(clazz);
+        // No "Reifies statements of" here. It was a free-text field that turned a class
+        // into a statement class by keystroke, on the editor for the kind it turned it
+        // away from, and it was a second editor for the same value the triple's subject
+        // population holds. A class's kind is not changed from its configuration.
+        m.direction(RuleDirection.ITEM_TO_ROOT);
+        m.limit(limit);
+        m.requireLabel(requireLabelBox.isSelected());
+        m.requireSitelink(notableOnlyBox.isSelected());
+        m.labelLanguage(langField.getText());
+
+        Object rank = rankByBox.getSelectedItem();
+        if (rank == null || NO_RANK.equals(rank)) {
+            m.rankBy("");
+        } else if (RANK_NOTABILITY.equals(rank)) {
+            m.rankBy(FieldSourceMapping.RANK_BY_SITELINKS);
+        } else {
+            m.rankBy(rank.toString());
+        }
+        m.rankDescending(rankDescBox.isSelected());
+
+        if (draft && wikidata) {
+            for (String token : seedQidsArea.getText().trim().split("[,;\\s]+")) {
+                if (!token.isBlank() && !WikidataIds.isQid(RuleNode.cleanQid(token))) {
+                    throw new IllegalArgumentException("Use Wikidata QIDs for the explicit population.");
+                }
+            }
+        }
+        clazz.seedQids().clear();
+        clazz.seedQids().addAll(seedQidsDraft());
+
+        domain.datasource.api.SourceRecipe alternative =
+                populationSource.getSelectedItem() == WIKIDATA_POPULATION
+                        || clazz.classKind() != ClassKind.SOURCE
+                        ? null : alternativePopulationSource.recipe();
+        ClassSourceBindings.alternativePopulationSource(clazz, alternative);
     }
 
     // --- Identity & label (canonicalization) ---
@@ -1144,13 +1175,10 @@ public class ClassSourcePanel extends JPanel {
         return labels.isEmpty() ? "—" : String.join(" · ", labels);
     }
 
-    private void applyCanonical() {
-        if (clazz == null) {
-            return;
-        }
+    private void writeCanonical(GeneratedClassModel clazz) {
         // How a class is BUILT decides its identity regime, so the editor no longer
         // offers it as a separate choice that could disagree with the class's kind.
-        displayNameEditor.applyEdits();
+        displayNameEditor.writeEdits(clazz);
         // Which language the label is acquired in is this panel's control, beside the
         // other source options, and it applies to the mode that acquires a label.
         if (displayNameEditor.mode() == CanonicalSpec.DisplayNameMode.LABEL) {
@@ -1163,17 +1191,10 @@ public class ClassSourcePanel extends JPanel {
         if (aliasesBox.isSelected() != shownAliases) {
             ClassSourceBindings.declareRequiredNameSources(clazz);
             ClassSourceBindings.aliases(clazz, aliasesBox.isSelected());
-            shownAliases = aliasesBox.isSelected();
         }
         if (wikipediaArticleBox.isSelected() != shownWikipediaArticle) {
             ClassSourceBindings.wikipediaArticle(
                     clazz, wikipediaArticleBox.isSelected());
-            shownWikipediaArticle = wikipediaArticleBox.isSelected();
-        }
-
-        String warning = displayNameEditor.warning();
-        if (!warning.isBlank()) {
-            log.accept("Identity & label: " + warning + "\n");
         }
     }
 

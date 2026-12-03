@@ -53,18 +53,35 @@ final class OwnedClassPanel extends JPanel {
         configuration.showClass(project, clazz);
     }
 
+    void refreshDraftControlAvailability() {
+        EditableComponents.setEditable(triple, false);
+    }
+
     void applyEdits() {
         if (clazz == null) return;
         header.applyEdits();
-        clazz.discriminatorPid("");
-        clazz.discriminatorQid("");
-        clazz.ownedClass(true);
+        writeProduction(clazz);
         displayName.applyEdits();
         refreshSites();
         configuration.showClass(project, clazz);
         afterChange.accept(null);
     }
 
+
+    void deferClassEdits() {
+        displayName.deferEdits();
+        identity.deferEdits();
+    }
+
+    java.util.List<Consumer<GeneratedClassModel>> draftSections() {
+        return java.util.List.of(header::writeEdits, identity::writeEdits, displayName::writeEdits);
+    }
+
+    private void writeProduction(GeneratedClassModel clazz) {
+        clazz.discriminatorPid("");
+        clazz.discriminatorQid("");
+        clazz.ownedClass(true);
+    }
 
     private void refreshSites() {
         triple.show(clazz, project);

@@ -204,32 +204,36 @@ public class StatementSourcePanel extends JPanel {
 
         header.applyEdits();
 
-        boolean wasStatementClass = clazz.reifiesStatements();
-
-        // The triple writes its own three elements, and the rule that a blank property
-        // AND no source class means "not a statement class" travels with them.
-        triple.applyEdits(clazz);
+        writeProduction(clazz, false);
         triple.refreshConfigurationStatus(clazz, projectModel);
-
-        // Graph discovery is not part of saying what the statement IS, so it stays
-        // here — and it can only be recorded on a source that still exists.
-        if (clazz.statementSource() != null) {
-            clazz.statementSource().graphExpansionPolicy(
-                    (GraphExpansionPolicy) graphExpansionBox.getSelectedItem());
-        }
-
-
-        // The class's own sourceQid is no longer the object's type filter: that moved
-        // into objectBound, where a bound belongs. It meant "this class's membership
-        // type" everywhere else, and a statement class quietly reusing it for its object
-        // was one field with two meanings.
-
-        applyCanonicalControls();
+        writeCanonical(clazz);
         refreshDerived();
         refreshConfiguration();
         afterChange.accept(null);
     }
 
+    void refreshDraftControlAvailability() {
+        duplicatePolicyBox.setEnabled(false);
+    }
+
+    void deferClassEdits() {
+        displayNameEditor.deferEdits();
+        identityEditor.deferEdits();
+    }
+
+    java.util.List<Consumer<GeneratedClassModel>> draftSections() {
+        return java.util.List.of(header::writeEdits, identityEditor::writeEdits,
+                this::writeCanonical, target -> writeProduction(target, true));
+    }
+
+    private void writeProduction(GeneratedClassModel clazz, boolean draft) {
+        if (draft) triple.writeDraft(clazz);
+        else triple.applyEdits(clazz);
+        if (clazz.statementSource() != null) {
+            clazz.statementSource().graphExpansionPolicy(
+                    (GraphExpansionPolicy) graphExpansionBox.getSelectedItem());
+        }
+    }
 
     private void refreshValueDomainChoices(String selected) {
         valueDomainBox.removeAllItems();
@@ -336,7 +340,7 @@ public class StatementSourcePanel extends JPanel {
         keyFieldsPanel.repaint();
     }
 
-    private void applyCanonicalControls() {
+    private void writeCanonical(GeneratedClassModel clazz) {
         CanonicalSpec canonical = clazz.canonical();
 
         canonical.duplicatePolicy(
@@ -357,7 +361,7 @@ public class StatementSourcePanel extends JPanel {
         // All three modes are editable here now, so there is nothing to preserve
         // around. The rule "keep whatever this editor could not show" existed because
         // it could not show a template; it wrote the spec last, so it goes last.
-        displayNameEditor.applyEdits();
+        displayNameEditor.writeEdits(clazz);
     }
 
     /**

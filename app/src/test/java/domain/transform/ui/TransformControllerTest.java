@@ -21,10 +21,10 @@ class TransformControllerTest {
 
     @Test void facetDialogCallsValuePartitionsGroupsRatherThanBuckets() {
         assertArrayEquals(new Object[] {"One group per value", "Present / missing"},
-                TransformWorkbenchPanel.facetGroupingChoices());
+                GroupEditingActions.facetGroupingChoices());
         assertArrayEquals(new Object[] {"One group per value", "Present / missing",
                         "Nearest selected ancestor"},
-                TransformWorkbenchPanel.facetGroupingChoices(true));
+                GroupEditingActions.facetGroupingChoices(true));
     }
 
     @Test void nearestAncestorCandidatesAndGroupUseTheSelectedReferenceGraph() {

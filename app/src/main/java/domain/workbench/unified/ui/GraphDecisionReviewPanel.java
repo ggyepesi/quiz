@@ -68,6 +68,11 @@ final class GraphDecisionReviewPanel extends JPanel {
 
     GraphResults results() { return results; }
 
+    void configurationChanged(GeneratedClassModel graph) {
+        if (results != null) results.invalidate(graph);
+        edited.remove(graph);
+    }
+
     List<GraphDiscoveryResultStore.Artifact> annotations() {
         return results == null ? List.of() : results.all();
     }

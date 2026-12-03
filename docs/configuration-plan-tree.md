@@ -205,6 +205,10 @@ scrolling preserves the draft, and restoring an edited value leaves the field cl
   reloads the whole field from the working model.
 - **Leaving a transformation with a draft** asks the same question. Moving between its filter steps
   keeps the draft. Previewing the population resolves the draft before reading the applied recipe.
+- **Leaving a class or graph with a draft** asks the same question. The shared class editors keep
+  their settings in the draft until Apply. Moving between graph path nodes keeps valid edits in
+  the graph draft. If a node edit cannot be read, the editor keeps that node selected so the
+  user can correct it. Applying a changed graph requires a new run before its results can be used.
 - **Save** is enabled while the workbench is idle. With a draft it offers **Apply and save**, **Discard
   draft and save applied changes**, or **Stay**; the shared file confirmation comes first, so
   cancelling it keeps the draft. A failed write keeps the applied changes in memory.
@@ -212,10 +216,8 @@ scrolling preserves the draft, and restoring an edited value leaves the field cl
   Stay**; with only applied changes **Save and close / Discard changes and close / Stay**. Stay is
   the default; a refused Apply or a failed save keeps the workbench open.
 
-ModelBuilderApp keeps its current behavior until it is retired. Graph and class editors adopt the
-same rule when the unified workbench lets them edit; until then leaving a graph node or opening
-**+ Add next node** in ModelBuilder replaces that node's unapplied controls. The unified
-workbench's other components read the last applied project configuration.
+ModelBuilderApp keeps its existing editor workflow. The unified workbench's other components
+read the last applied project configuration.
 
 ## One model-layer configuration inventory
 
@@ -311,6 +313,9 @@ source until a concrete field operation is configured through the registry.
 
 ## Unified-workbench ownership
 
+Unified Workbench uses ModelBuilder's **Domain** and **Model** pickers. A project can be
+opened as soon as its configuration is saved, including before its first Build.
+
 The unified workbench owns one live project object (#560). Components edit only the declarations
 they own on that object:
 
@@ -331,6 +336,11 @@ graph settings, and the project build list. DataSourceApp runs configured acquis
 action/result navigator. TransformApp edits local groups in the group view and can add or remove
 members of a local hand-picked population in Configuration. Imported selections and populations
 produced by a transformation are read-only there.
+
+In Unified Workbench, **Transform → Groups** uses the same facet, relation-closure, type-spec,
+manual group and removal commands as TransformApp. Edits are visible immediately and Save
+writes them in the project snapshot. A Build keeps the saved local groups and rebinds their
+members to the new instances. Model-configured groups are still derived from their declarations.
 
 The transformed class's population branch names the input class and shows the ordered filter
 steps. TransformApp and the unified workbench can add, edit, remove and reorder the steps, then **Apply transformation**

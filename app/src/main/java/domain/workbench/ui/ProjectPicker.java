@@ -1,4 +1,6 @@
-package domain.workbench.modelbuilder.ui;
+package domain.workbench.ui;
+
+import dataset.DomainStorage;
 
 import javax.swing.DefaultListCellRenderer;
 import javax.swing.JComboBox;
@@ -12,6 +14,7 @@ import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.Insets;
 import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.Objects;
 import java.util.function.Consumer;
 
@@ -24,7 +27,7 @@ import java.util.function.Consumer;
  * box down to an ellipsis.  This component owns both facts: the open project is selected
  * only in the picker for its kind, while the other picker remains an explicit open action.
  */
-final class ProjectPicker extends JPanel {
+public final class ProjectPicker extends JPanel {
 
     private static final String DOMAIN_PROMPT = "Open a domain…";
     private static final String MODEL_PROMPT = "Open a model…";
@@ -35,7 +38,7 @@ final class ProjectPicker extends JPanel {
     private String openProject = "";
     private boolean refreshing;
 
-    ProjectPicker() {
+    public ProjectPicker() {
         super(new GridLayout(0, 1, 0, 0));
         configure(domains, DOMAIN_PROMPT,
                 "Saved domains. Selecting one opens it.");
@@ -48,8 +51,18 @@ final class ProjectPicker extends JPanel {
         models.addActionListener(event -> openSelected(models));
     }
 
-    void onOpen(Consumer<String> action) {
+    public void onOpen(Consumer<String> action) {
         onOpen = action == null ? ignored -> { } : action;
+    }
+
+    /** Shows the saved projects and, when supplied, the current project even before its first save. */
+    public void showSavedProjects(DomainStorage storage, String currentProject, boolean currentIsModel) {
+        var savedDomains = new LinkedHashSet<>(storage.domainKindNames());
+        var savedModels = new LinkedHashSet<>(storage.modelKindNames());
+        if (currentProject != null && !currentProject.isBlank()) {
+            (currentIsModel ? savedModels : savedDomains).add(currentProject);
+        }
+        showProjects(savedDomains, savedModels, currentProject, currentIsModel);
     }
 
     void showProjects(
@@ -62,8 +75,8 @@ final class ProjectPicker extends JPanel {
             openProject = Objects.requireNonNullElse(currentProject, "");
             replace(domains, domainNames);
             replace(models, modelNames);
-            domains.setSelectedItem(currentIsModel ? null : openProject);
-            models.setSelectedItem(currentIsModel ? openProject : null);
+            domains.setSelectedItem(currentIsModel || openProject.isBlank() ? null : openProject);
+            models.setSelectedItem(currentIsModel && !openProject.isBlank() ? openProject : null);
         } finally {
             refreshing = false;
         }
@@ -71,7 +84,7 @@ final class ProjectPicker extends JPanel {
         repaint();
     }
 
-    void setEditingEnabled(boolean enabled) {
+    public void setEditingEnabled(boolean enabled) {
         domains.setEnabled(enabled);
         models.setEnabled(enabled);
     }

@@ -148,6 +148,12 @@ final class GraphConstraintsPanel extends JPanel {
     private final JButton run = new JButton("Run graph");
     private SwingProcessRunner runner;
     private boolean runWired;
+    private boolean deferred;
+    private boolean draftEditingAllowed = true;
+    private final JButton apply = new JButton("Apply graph");
+    private int loadedNode = -1;
+    private List<?> loadedNodeSettings;
+    private ConfigurationNode.Id lastPathSelection;
     private Consumer<Void> afterChange = ignored -> {};
     private BiConsumer<String, String> errorDialog;
     private boolean loading;
@@ -342,6 +348,7 @@ final class GraphConstraintsPanel extends JPanel {
     }
 
     private void clearNodeControls() {
+        loadedNode = -1;
         loadedEvidenceName = "";
         nodesList.clearSelection();
         edgePidField.setText("");
@@ -366,6 +373,7 @@ final class GraphConstraintsPanel extends JPanel {
         reviewBox.setSelectedItem(
                 GraphEvidenceCondition.ReviewDisposition.AWAIT_DECISION);
         if (targetClassBox.getItemCount() > 0) targetClassBox.setSelectedIndex(0);
+        loadedNodeSettings = nodeSettings();
     }
 
     /**
@@ -404,48 +412,34 @@ final class GraphConstraintsPanel extends JPanel {
         populated = false;
     }
 
-    void applyEdits() {
-        if (clazz == null) return;
-        // The name is the class's, written by the shared header like every other kind's.
-        // It was a free-text field here, and a field an editor rewrites cannot also be
-        // the identity of the annotation set written under it.
-        header.applyEdits();
-        displayNameEditor.applyEdits();
-        StartInput start = selectedStart();
-        if (start == null) return;
-        try {
-            String pid = cleanPid(edgePidField.getText());
-            // Apply only ever SAVES; removing is its own button. The start node is a
-            // decision in its own right and is kept as one: a graph is authored in the
-            // order it is read, and refusing to record the start until an edge exists
-            // discarded a choice the modeller had just made — which is how choosing a
-            // start class, pressing Apply and saving still came back as the first class
-            // in the list. An edgeless graph traverses nothing, so Run stays disabled
-            // and the status says what the graph still needs.
-            if (pid.isEmpty() && nodesModel.isEmpty()
-                    && evidenceModel.isEmpty() && testsModel.isEmpty()) {
-                GraphClassSource replacement = new GraphClassSource(
-                        new GraphDiscoveryConfiguration.StartNode(
-                                start.population() ? "" : start.className(),
-                                start.populationName(), use(startUseBox),
-                                selectionId(start.populationName())),
-                        List.of());
-                boolean changed = !java.util.Objects.equals(clazz.graphSource(), replacement);
-                clazz.graphSource(replacement);
-                if (changed) clearCompletedPopulation();
-                status("Start node saved: " + start
-                        + ". Add the property connecting the two nodes to complete"
-                        + " the graph.", false);
-                updateRunEnabled();
-                refreshConfigurationTree();
-                afterChange.accept(null);
-                return;
-            }
-            if (!pid.isEmpty()) upsertEditedNode(buildEditedNode());
-            if (nodesModel.isEmpty()) {
-                throw new IllegalArgumentException("Add at least one next node to the path");
-            }
-            List<GraphDiscoveryConfiguration.NextNode> nodes = elements(nodesModel);
+    void deferClassEdits() {
+        deferred = true;
+        apply.setVisible(false);
+        displayNameEditor.deferEdits();
+        identityEditor.deferEdits();
+        run.setVisible(false);
+    }
+
+    List<Consumer<GeneratedClassModel>> draftSections() {
+        return List.of(header::writeEdits, identityEditor::writeEdits,
+                displayNameEditor::writeEdits, target -> target.graphSource(readGraph()));
+    }
+
+    private GraphClassSource readGraph() {
+        var start = draftStart();
+        if (start == null) {
+            throw new IllegalArgumentException("Choose where the graph starts.");
+        }
+        var nodes = new java.util.ArrayList<>(elements(nodesModel));
+        int index = nodesList.getSelectedIndex();
+        if (deferred ? nodeChanged()
+                : !cleanPid(edgePidField.getText()).isBlank()
+                    || !evidenceModel.isEmpty() || !testsModel.isEmpty()) {
+            var node = buildEditedNode();
+            if (index >= 0) nodes.set(index, node);
+            else nodes.add(node);
+        }
+        if (!nodes.isEmpty()) {
             long outputs = nodes.stream().filter(node -> node.use()
                     == GraphDiscoveryConfiguration.NodeUse.CLASS_POPULATION).count();
             if (outputs != 1 || nodes.getLast().use()
@@ -453,20 +447,61 @@ final class GraphConstraintsPanel extends JPanel {
                 throw new IllegalArgumentException(
                         "The last node must be the graph's single output class; earlier nodes are Intermediate only");
             }
-            GraphClassSource replacement = new GraphClassSource(
-                    new GraphDiscoveryConfiguration.StartNode(
-                            start.population() ? "" : start.className(),
-                            start.populationName(), use(startUseBox),
-                                selectionId(start.populationName())),
-                    nodes);
+        }
+        return new GraphClassSource(start, nodes);
+    }
+
+    void applyEdits() {
+        if (clazz == null || clazz.isImported()) return;
+        try {
+            int selected = nodesList.getSelectedIndex();
+            var replacement = readGraph();
+            // Stay on the node just applied, including one this Apply appended, so the next
+            // Apply or Save flush rewrites it in place instead of appending a copy.
+            int edited = selected >= 0 ? selected
+                    : replacement.nextNodes().size() > nodesModel.size() ? replacement.nextNodes().size() - 1 : -1;
             boolean changed = !java.util.Objects.equals(clazz.graphSource(), replacement);
+            header.applyEdits();
+            displayNameEditor.applyEdits();
             clazz.graphSource(replacement);
             if (changed) clearCompletedPopulation();
-            status("Applied discovery graph." + RUN_ONLY, false);
-            updateRunEnabled();
-            refreshConfigurationTree();
+            refresh();
+            if (edited > 0 && edited < nodesModel.size()) {
+                nodesList.setSelectedIndex(edited);
+                selectConfigurationPath("path/node:" + edited);
+            }
             afterChange.accept(null);
-        } catch (IllegalArgumentException ex) { status(ex.getMessage(), true); }
+        } catch (IllegalArgumentException ex) {
+            status(ex.getMessage(), true);
+        }
+    }
+
+    private List<?> nodeSettings() {
+        return java.util.Arrays.asList(cleanPid(edgePidField.getText()),
+                directionBox.getSelectedItem(), elements(alternativeModel),
+                targetUseBox.getSelectedItem(), targetClassBox.getSelectedItem(),
+                populationOperationBox.getSelectedItem(), selectedAdmissionPopulation(),
+                repeatUntilStable.isSelected(), elements(evidenceModel), elements(testsModel),
+                reviewBox.getSelectedItem());
+    }
+
+    private boolean nodeChanged() {
+        return !nodeSettings().equals(loadedNodeSettings);
+    }
+
+    /** Keep an edited path node in the graph draft before opening another node. */
+    private boolean keepEditedNode() {
+        if (!deferred || loading || !nodeChanged()) return true;
+        try {
+            var node = buildEditedNode();
+            if (loadedNode >= 0) nodesModel.set(loadedNode, node);
+            else nodesModel.addElement(node);
+            loadedNodeSettings = nodeSettings();
+            return true;
+        } catch (IllegalArgumentException failure) {
+            status(failure.getMessage(), true);
+            return false;
+        }
     }
 
     private void buildUi() {
@@ -519,7 +554,6 @@ final class GraphConstraintsPanel extends JPanel {
         JPanel bottom = new JPanel(new BorderLayout());
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT));
         JButton clear = new JButton("Clear draft");
-        JButton apply = new JButton("Apply graph");
         // No Remove button: a graph constraint is a class, and a class is removed where
         // every other class is removed. A second, kind-specific delete would be a
         // construct's own exception to the one that already exists.
@@ -590,16 +624,28 @@ final class GraphConstraintsPanel extends JPanel {
         nodesList.setVisibleRowCount(3);
         nodesList.setCellRenderer(nodeRenderer());
         nodesList.addListSelectionListener(event -> {
-            if (!event.getValueIsAdjusting() && nodesList.getSelectedValue() != null) {
-                load(nodesList.getSelectedValue());
+            int index = nodesList.getSelectedIndex();
+            if (event.getValueIsAdjusting() || index < 0 || index == loadedNode) return;
+            if (!keepEditedNode()) {
+                nodesList.setSelectedIndex(loadedNode);
+                return;
             }
+            loadedNode = index;
+            load(nodesModel.get(index));
+            loadedNodeSettings = nodeSettings();
         });
         panel.add(new JScrollPane(nodesList));
         JPanel nodeActions = new JPanel(new FlowLayout(FlowLayout.LEFT, 3, 0));
         JButton addNode = new JButton("Add node to path");
         addNode.addActionListener(event -> addEditedNode());
         JButton newNode = new JButton("New node");
-        newNode.addActionListener(event -> clearNodeControls());
+        newNode.addActionListener(event -> {
+            if (keepEditedNode()) {
+                clearNodeControls();
+                refreshConfigurationTree();
+                selectConfigurationPath("path/add");
+            }
+        });
         JButton removeNode = new JButton("Remove selected node");
         removeNode.addActionListener(event -> removeSelectedNode());
         nodeActions.add(addNode); nodeActions.add(newNode); nodeActions.add(removeNode);
@@ -700,18 +746,24 @@ final class GraphConstraintsPanel extends JPanel {
     private void configurationSelected(ConfigurationNode node) {
         int selected = nodesList.getSelectedIndex();
         if (GraphConfigurationProjection.isAddNodeSlot(node.id())) {
-            if (selected >= 0) clearNodeControls();
-            return;
+            if (selected >= 0) {
+                if (!keepEditedNode()) {
+                    if (lastPathSelection != null) configuration.select(lastPathSelection);
+                    return;
+                }
+                clearNodeControls();
+            }
+        } else {
+            int index = GraphConfigurationProjection.pathNodeIndex(node.id());
+            if (index >= 0 && index < nodesModel.size() && selected != index) {
+                nodesList.setSelectedIndex(index);
+                if (nodesList.getSelectedIndex() != index) {
+                    if (lastPathSelection != null) configuration.select(lastPathSelection);
+                    return;
+                }
+            }
         }
-        int index = GraphConfigurationProjection.pathNodeIndex(node.id());
-        if (index >= 0 && index < nodesModel.size() && selected != index) {
-            nodesList.setSelectedIndex(index);
-        }
-    }
-
-    private void selectConfigurationNode(int index) {
-        if (index < 0) return;
-        selectConfigurationPath("path/node:" + index);
+        lastPathSelection = node.id();
     }
 
     void selectConfigurationPath(String path) {
@@ -808,8 +860,8 @@ final class GraphConstraintsPanel extends JPanel {
     private void refreshTargetState() {
         boolean output = targetUseBox.getSelectedItem()
                 == GraphDiscoveryConfiguration.NodeUse.CLASS_POPULATION;
-        targetClassBox.setEnabled(output);
-        populationOperationBox.setEnabled(output);
+        targetClassBox.setEnabled(draftEditingAllowed && output);
+        populationOperationBox.setEnabled(draftEditingAllowed && output);
         refreshReviewChoices(output);
     }
 
@@ -852,12 +904,12 @@ final class GraphConstraintsPanel extends JPanel {
         // The target-QID tests name the entity they look for; only the generalising ones
         // also needs the relation that generalises it.
         Object kind = testKindBox.getSelectedItem();
-        testQidField.setEnabled(
-                kind == TestKind.REACHES_ENTITY || kind == TestKind.REACHES_UNDER
-                        || kind == TestKind.NODE_IS_UNDER);
-        testViaField.setEnabled(
-                kind == TestKind.REACHES_UNDER || kind == TestKind.NODE_IS_UNDER);
-        boolean followsProperty = kind != TestKind.NODE_IS_UNDER;
+        testQidField.setEnabled(draftEditingAllowed
+                && (kind == TestKind.REACHES_ENTITY || kind == TestKind.REACHES_UNDER
+                        || kind == TestKind.NODE_IS_UNDER));
+        testViaField.setEnabled(draftEditingAllowed
+                && (kind == TestKind.REACHES_UNDER || kind == TestKind.NODE_IS_UNDER));
+        boolean followsProperty = draftEditingAllowed && kind != TestKind.NODE_IS_UNDER;
         testPidField.setEnabled(followsProperty);
         testDirectionBox.setEnabled(followsProperty);
     }
@@ -1050,19 +1102,6 @@ final class GraphConstraintsPanel extends JPanel {
         } catch (IllegalArgumentException error) {
             status(error.getMessage(), true);
         }
-    }
-
-    private void upsertEditedNode(GraphDiscoveryConfiguration.NextNode node) {
-        int selected = nodesList.getSelectedIndex();
-        if (selected >= 0) {
-            nodesModel.set(selected, node);
-            return;
-        }
-        // The draft now IS this node: select it, so the next Apply — or the flush every
-        // Save performs — rewrites it instead of appending a copy.
-        nodesModel.addElement(node);
-        refreshConfigurationTree();
-        selectConfigurationNode(nodesModel.size() - 1);
     }
 
     private void removeSelectedNode() {
@@ -1292,6 +1331,14 @@ final class GraphConstraintsPanel extends JPanel {
     /** A changed configuration is the one thing that makes a held result stale. */
     private void clearCompletedPopulation() {
         results.invalidate(clazz);
+    }
+
+    void setDraftEditingAllowed(boolean allowed) {
+        draftEditingAllowed = allowed;
+        if (!allowed) return;
+        header.refreshQuizAvailability();
+        refreshTargetState();
+        refreshTestQidState();
     }
 
     /** The graph class a run of that name belongs to; the edited one when none is. */

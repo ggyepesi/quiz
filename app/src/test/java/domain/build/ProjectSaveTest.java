@@ -8,6 +8,11 @@ import domain.runtime.SnapshotDomain;
 import domain.runtime.WikidataDynamicObject;
 import domain.runtime.WikidataDynamicObjectJsonStore;
 import domain.config.GeneratedProjectModel;
+import domain.curation.CuratedInstance;
+import domain.curation.ManualCuration;
+import domain.transform.EditableGroup;
+import domain.transform.app.DomainCatalog;
+import domain.transform.ui.TransformController;
 
 import java.io.File;
 import java.nio.file.Path;
@@ -51,6 +56,58 @@ class ProjectSaveTest {
         assertEquals(savedSnapshot, Files.readString(snapshot));
         assertEquals(savedConfig, Files.readString(config));
         assertEquals(savedRegistry, Files.readString(registry));
+    }
+
+    @Test void editedTreesReplaceTheirSavedScopeAndKeepCuratedReferences() throws Exception {
+        var storage = DomainStorage.in(root.toFile());
+        var model = domain();
+        var other = model.getOrCreateClass("Planet");
+        var star = member("Q1");
+        var planet = new WikidataDynamicObject("Q2", "Planet");
+        planet.type(other.className());
+        var run = run(model, star, planet);
+        var otherRoot = new EditableGroup("All Planet");
+        otherRoot.addGroup(new EditableGroup("Keep this group"));
+        ProjectSave.plan(new ProjectSave.Input(model, run, null, List.of(), List.of(),
+                List.of(new WikidataDynamicObjectJsonStore.LoadedGroupRoot(other.className(),
+                        domain.transform.app.ViewableToWdo.pool(List.of(otherRoot)).getFirst()))),
+                storage).write();
+
+        var snapshot = storage.snapshotFile(model.name());
+        var curation = ManualCuration.forSnapshot(snapshot);
+        curation.putInstance(new CuratedInstance("Star", "table-1", "Curated star", List.of(), null));
+        curation.save();
+
+        var modelFile = storage.modelFile(model.name());
+        var controller = new TransformController(DomainCatalog.openProject(snapshot, modelFile, storage), null);
+        var rootGroup = (EditableGroup) controller.groupRoot("Star");
+        var group = controller.addManualGroup(rootGroup, "Selected stars");
+        group.replaceMembers(controller.domain().instancesOf("Star"));
+        ProjectSave.plan(new ProjectSave.Input(model, null, null, List.of(), List.of(),
+                controller.editedGroupRoots(List.of("Star"))), storage).write();
+
+        var saved = ProjectLoad.read(snapshot);
+        assertEquals(List.of("Q1", "Q2"), saved.memberRoots().stream()
+                .map(WikidataDynamicObject::getIdentifier).sorted().toList());
+        assertTrue(saved.objects().stream().filter(value -> "table-1".equals(value.getIdentifier()))
+                .noneMatch(WikidataDynamicObject::hasTypeStamp));
+        var reloaded = DomainCatalog.openProject(snapshot, modelFile, storage);
+        var selected = reloaded.groupRoot("Star").getChildren().stream()
+                .filter(value -> "Selected stars".equals(value.getDisplayName())).findFirst().orElseThrow();
+        assertEquals(List.of("Q1", "table-1"), selected.getMembers().stream()
+                .map(objectview.Viewable::getIdentifier).sorted().toList());
+        assertTrue(selected.getMembers().stream().allMatch(value -> reloaded.isInstanceOf(value, "Star")));
+        assertTrue(reloaded.groupRoot("Planet").getChildren().stream()
+                .anyMatch(value -> "Keep this group".equals(value.getDisplayName())));
+
+        var reloadedController = new TransformController(reloaded, null);
+        var reloadedRoot = (EditableGroup) reloadedController.groupRoot("Star");
+        assertTrue(reloadedController.removeGroup("Star", (EditableGroup) reloadedRoot.getChild("Selected stars")));
+        ProjectSave.plan(new ProjectSave.Input(model, null, null, List.of(), List.of(),
+                reloadedController.editedGroupRoots(List.of("Star"))), storage).write();
+        var afterRemoval = DomainCatalog.openProject(snapshot, modelFile, storage);
+        assertTrue(afterRemoval.groupRoot("Star").getChildren().isEmpty());
+        assertEquals(2, afterRemoval.instancesOf("Star").size());
     }
 
     /** Generation used to delete its recovery graph right after mapping, before the

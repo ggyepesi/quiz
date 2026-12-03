@@ -13,6 +13,7 @@ import domain.config.GroupClassSpec;
 import domain.curation.Correction;
 import domain.curation.CorrectionPolicy;
 import domain.curation.ManualCuration;
+import domain.curation.TableMembershipReview;
 import domain.datasource.api.SourceBinding;
 import domain.datasource.api.SourceBindingSlot;
 import domain.datasource.api.SourceBindingTarget;
@@ -129,6 +130,35 @@ class CorroboratedMembershipAcceptanceTest {
         var review = fixture.preview();
         assertEquals(FOUR, ids(review.decision()));
         assertEquals(2, review.evidence().size());
+    }
+
+    @Test void confirmingAnExistingIdentityKeepsBuildCurrent() throws Exception {
+        var fixture = fixture(false, FOUR);
+        var curation = ManualCuration.forSnapshot(fixture.snapshot());
+        curation.save();
+        assertEquals(ProjectBuild.State.CURRENT, fixture.build().outcome());
+        var model = fixture.reload();
+        var decision = new TableMembershipReview.Decision(
+                new CorroboratedMembership.Site(new CorroboratedMembership.Identity(
+                        model.findClass("DeityGroup").declarationId(), OWNER), "members"),
+                new CorroboratedMembership.Identity(
+                        model.findClass("EgyptianDeity").declarationId(), FOUR.getFirst()),
+                List.of("retained-table-claim"));
+        curation.confirmMembershipIdentity(decision);
+
+        var plan = ProjectBuild.plan(model, fixture.storage());
+        assertTrue(plan.stream().allMatch(step -> step.state() == ProjectBuild.State.CURRENT), plan::toString);
+        var repeated = fixture.build();
+        assertEquals(ProjectBuild.State.CURRENT, repeated.outcome());
+        assertTrue(repeated.steps().stream().allMatch(step -> step.action() == ProjectBuild.Action.REUSED));
+        assertEquals(FOUR, members(fixture.savedOwner()));
+
+        curation.put("DeityGroup", OWNER, "members", "Q49012", Correction.MANUAL,
+                Correction.REFERENCE_COLLECTION, CorrectionPolicy.ADD_TO_COLLECTION, null, "EgyptianDeity");
+        curation.save();
+        var edited = ProjectBuild.plan(model, fixture.storage());
+        assertTrue(edited.stream().anyMatch(step -> step.operation().kind() == BuildOperation.Kind.SAVE_PROJECT_RESULT
+                && step.state() == ProjectBuild.State.STALE), edited::toString);
     }
 
     @Test void recordedSharedOriginCountsOnceEvenWhenTheFourMembersDoNotChange() throws Exception {

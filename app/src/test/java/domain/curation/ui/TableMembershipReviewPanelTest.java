@@ -1,6 +1,9 @@
 package domain.curation.ui;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import dataset.DomainStorage;
+import domain.config.GeneratedProjectModelStore;
 import domain.curation.Curatable;
 import domain.curation.ManualCuration;
 import domain.curation.TableMembershipReview;
@@ -8,15 +11,18 @@ import domain.curation.TableMembershipReview.Group;
 import domain.datasource.evidence.EvidenceFragment;
 import domain.datasource.evidence.ExtractedClaim;
 import domain.datasource.evidence.SourceDocument;
+import domain.datasource.wikipedia.WikipediaDatasourceProvider;
 import domain.runtime.WikidataDynamicObject;
 import domain.runtime.WikidataDynamicObjectJsonStore;
 import domain.transform.app.DomainCatalog;
 import domain.transform.ui.ProjectBacking;
 import objectview.field.LinkedTextSequence;
 import objectview.view.SearchableView;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import wikidata.WikidataIds;
 
 import javax.swing.JButton;
 import javax.swing.SwingUtilities;
@@ -56,6 +62,21 @@ class TableMembershipReviewPanelTest {
             var constructs = LOCAL.directory(PROJECT).toPath().resolve("egyptiangods.constructs.json");
             Files.copy(constructs, storage.directory(PROJECT).toPath().resolve(constructs.getFileName()));
         } else {
+            // Review the saved evidence after the last recipe is gone. Also let the
+            // membership correction name a base class carried directly by the linked deity.
+            var store = new GeneratedProjectModelStore();
+            var configuration = store.load(model);
+            configuration.classes().forEach(type -> type.fields().forEach(field ->
+                    field.sourceBindings().removeIf(WikipediaDatasourceProvider::articleTableRowInstanceOperation)));
+            store.save(configuration, model);
+            var mapper = new ObjectMapper();
+            var sidecar = mapper.readTree(curationFile.toFile());
+            for (var entry : sidecar.path("corrections")) {
+                if (entry.path("referenceType").asText().equals("EgyptianDeity")) {
+                    ((ObjectNode) entry).put("referenceType", "DeityGroupMember");
+                }
+            }
+            mapper.writeValue(curationFile.toFile(), sidecar);
             saveAssessorFixture(snapshot, new ManualCuration(curationFile.toFile()).load());
         }
         var originalModel = Files.readAllBytes(model.toPath());
@@ -66,8 +87,8 @@ class TableMembershipReviewPanelTest {
         var copy = session.copy();
         var review = TableMembershipReviewPanel.load(model, snapshot, copy);
         var project = DomainCatalog.openProject(snapshot, model, storage).capability(ProjectBacking.class).projectModel();
-        assertTrue(TableMembershipReview.configured(project), "Egyptian Gods has a table-row recipe");
         var curation = review.curation();
+        assertTrue(TableMembershipReview.hasRetainedEvidence(curation));
         Group assessors = assessors(review.groups());
         assertEquals(0, assessors.notCurrent());
         assertEquals(42, assessors.memberCount());
@@ -86,6 +107,7 @@ class TableMembershipReviewPanelTest {
         var deity = assessors.rows().stream().filter(row -> !row.tableRecord()).findFirst().orElseThrow();
         var deityCard = TableMembershipReviewPanel.card(deity, false);
         assertEquals("EgyptianDeity", deityCard.get("Class"));
+        assertEquals(project.findClass("EgyptianDeity").declarationId(), deity.decision().member().declaration());
         assertEquals(List.of("https://www.wikidata.org/wiki/" + deity.member().getIdentifier()),
                 ((LinkedTextSequence) deityCard.get("Identity")).urls());
 
@@ -152,10 +174,9 @@ class TableMembershipReviewPanelTest {
         assertEquals(42, changedGroup.memberCount());
     }
 
-    @org.junit.jupiter.api.Test void aProjectWithoutATableRowRecipeHasNothingToReview() throws Exception {
-        var model = new domain.config.GeneratedProjectModelStore().load(
-                Path.of("../data/wikidata/astronomy/astronomy.model.json").toFile());
-        assertFalse(TableMembershipReview.configured(model));
+    @Test void aProjectWithoutSavedTableEvidenceHasNothingToReview(@TempDir Path temp) {
+        var curation = new ManualCuration(temp.resolve("curation.json").toFile()).load();
+        assertFalse(TableMembershipReview.hasRetainedEvidence(curation));
     }
 
     private static Group assessors(List<Group> groups) {
@@ -168,10 +189,11 @@ class TableMembershipReviewPanelTest {
         var entities = new ArrayList<WikidataDynamicObject>();
         entities.add(owner);
         curation.corrections().stream().filter(entry -> entry.qid().equals(owner.getIdentifier())
-                && entry.referenceType().equals("EgyptianDeity")).forEach(entry -> {
+                && entry.value() instanceof String id && WikidataIds.isQid(id)).forEach(entry -> {
             String id = (String) entry.value();
             var deity = new WikidataDynamicObject(id, "Deity " + id);
             deity.type("EgyptianDeity");
+            deity.assignClass("DeityGroupMember");
             entities.add(deity);
         });
         new WikidataDynamicObjectJsonStore().save(entities, snapshot);

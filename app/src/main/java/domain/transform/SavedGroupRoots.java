@@ -1,5 +1,6 @@
 package domain.transform;
 
+import domain.curation.CuratedInstance;
 import domain.runtime.WikidataDynamicObject;
 import domain.runtime.WikidataDynamicObjectJsonStore.LoadedGroupRoot;
 import domain.runtime.WikidataObjectGraph;
@@ -53,11 +54,21 @@ public final class SavedGroupRoots {
 
     /** Save the authored trees with the new pool, not copies of last run's members. */
     public static void rebindMembers(List<LoadedGroupRoot> roots, List<WikidataDynamicObject> members) {
+        rebindMembers(roots, members, List.of());
+    }
+
+    /** Keep typed references to curated instances without saving their fields or class claims. */
+    public static void rebindMembers(List<LoadedGroupRoot> roots, List<WikidataDynamicObject> members,
+            Collection<CuratedInstance> curated) {
         if (roots.isEmpty()) return;
         Set<WikidataDynamicObject> groups = groups(roots.stream().map(LoadedGroupRoot::root).toList());
         Map<Identity, WikidataDynamicObject> current = new LinkedHashMap<>();
         for (WikidataDynamicObject value : WikidataObjectGraph.reachable(members)) {
             if (value.getIdentifier() != null) current.putIfAbsent(Identity.of(value), value);
+        }
+        for (var instance : curated) {
+            current.computeIfAbsent(new Identity(instance.type(), instance.id()), key ->
+                    WikidataDynamicObject.typedReference(key.id(), instance.displayName(), key.type()));
         }
         for (WikidataDynamicObject group : groups) {
             group.dynamicFields().replaceAll((field, value) -> rebind(value, groups, current));

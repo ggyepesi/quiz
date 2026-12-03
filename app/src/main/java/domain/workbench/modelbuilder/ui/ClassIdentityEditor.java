@@ -127,13 +127,35 @@ final class ClassIdentityEditor extends JPanel {
     }
 
 
+    private boolean deferred;
+
+    void deferEdits() { deferred = true; }
+
+    void writeEdits(GeneratedClassModel target) {
+        var staged = clazz.canonical();
+        var canonical = target.canonical();
+        if (!canonical.keyFields().equals(staged.keyFields())) {
+            canonical.keyFields().clear();
+            canonical.keyFields().addAll(staged.keyFields());
+        }
+        canonical.missingKeyPolicy(staged.missingKeyPolicy());
+        if (!canonical.reductions().equals(staged.reductions())) {
+            canonical.reductions().clear();
+            canonical.reductions().putAll(staged.reductions());
+        }
+    }
+
     void show(GeneratedClassModel value) {
-        show(value, null);
+        show(editorValue(value), null);
     }
 
     /** Shows an identity whose key is authored by the construct that produces it. */
     void showFixedKey(GeneratedClassModel value) {
-        show(value, OrderedChoiceList.Mode.FIXED);
+        show(editorValue(value), OrderedChoiceList.Mode.FIXED);
+    }
+
+    private GeneratedClassModel editorValue(GeneratedClassModel value) {
+        return deferred && value != null ? value.copy() : value;
     }
 
     private void show(GeneratedClassModel value, OrderedChoiceList.Mode forcedKeyMode) {
@@ -245,7 +267,7 @@ final class ClassIdentityEditor extends JPanel {
         List<String> proposed = domain.config.StatementIdentity.proposedKey(clazz);
         if (proposed.isEmpty()) return;
         clazz.canonical().keyFields().addAll(proposed);
-        show(clazz);
+        show(clazz, null);
         afterChange.accept(null);
     }
 
@@ -257,7 +279,7 @@ final class ClassIdentityEditor extends JPanel {
         if (clazz == null) return;
         clazz.canonical().keyFields().clear();
         clazz.canonical().keyFields().addAll(key.chosen());
-        show(clazz);
+        show(clazz, null);
         afterChange.accept(null);
     }
 }

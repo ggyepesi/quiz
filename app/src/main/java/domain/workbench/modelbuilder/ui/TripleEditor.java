@@ -234,11 +234,22 @@ final class TripleEditor extends JPanel {
 
     /** Writes back whatever this class's kind authors here, and nothing else. */
     void applyEdits(GeneratedClassModel clazz) {
+        writeEdits(clazz, false);
+    }
+
+    void writeDraft(GeneratedClassModel clazz) {
+        writeEdits(clazz, true);
+    }
+
+    private void writeEdits(GeneratedClassModel clazz, boolean draft) {
         if (clazz == null || clazz.ownedClass()) return;
+        if (draft && !property.getText().isBlank() && !WikidataIds.isPid(propertyPid())) {
+            throw new IllegalArgumentException("Enter a Wikidata property ID.");
+        }
         if (clazz.classKind() == ClassKind.STATEMENT) {
-            applyStatement(clazz);
+            applyStatement(clazz, draft);
         } else {
-            applyMembership(clazz);
+            applyMembership(clazz, draft);
         }
     }
 
@@ -277,7 +288,7 @@ final class TripleEditor extends JPanel {
         given.setText(" ");
     }
 
-    private void applyStatement(GeneratedClassModel clazz) {
+    private void applyStatement(GeneratedClassModel clazz, boolean draft) {
         String sourceClass = subjectPopulation();
         String pid = RuleNode.cleanPid(property.getText());
         // A blank property AND no source class is not a statement class. A property
@@ -294,9 +305,9 @@ final class TripleEditor extends JPanel {
                 ? new StatementClassSource(sourceClass, pid) : prior.copy();
         next.sourceClassName(sourceClass);
         next.propertyPid(pid);
-        next.subjectBound(subject.bound());
-        next.objectBound(object.bound());
-        next.discoveryObjectBound(discoveryObject.bound());
+        next.subjectBound(draft ? subject.draftBound() : subject.bound());
+        next.objectBound(draft ? object.draftBound() : object.bound());
+        next.discoveryObjectBound(draft ? discoveryObject.draftBound() : discoveryObject.bound());
         clazz.statementSource(next);
     }
 
@@ -344,28 +355,27 @@ final class TripleEditor extends JPanel {
         given.setText("<html><i>Matching subjects become instances of this class.</i></html>");
     }
 
-    private void applyMembership(GeneratedClassModel clazz) {
+    private void applyMembership(GeneratedClassModel clazz, boolean draft) {
         String pid = RuleNode.cleanPid(property.getText());
         if (!WikidataIds.isPid(pid)) pid = MembershipPattern.DEFAULT_PROPERTY;
-        List<String> targets = objectQids();
+        List<String> targets = draft ? object.draftBound().qids() : objectQids();
         List<String> qualifierValues = parseQids(membershipQualifierValues.getText());
         wikidata.QualifierCondition condition = wikidata.QualifierCondition.of(
                 RuleNode.cleanPid(membershipQualifierProperty.getText()), qualifierValues);
         boolean invalidCondition = condition != null && !condition.complete();
         if (invalidCondition) condition = null;
         boolean incompatibleClosure = condition != null && object.includesDescendants();
-        if (incompatibleClosure) {
-            unappliedDetail = "membership was not saved — a statement qualifier cannot "
-                    + "be combined with subclass expansion";
-            return;
-        }
-        unappliedDetail = invalidCondition
-                ? "qualifier condition was not saved — enter one property and at least one QID"
-                : targets.isEmpty() && condition == null
-                        && !MembershipPattern.DEFAULT_PROPERTY.equals(pid)
-                        ? "property " + pid
-                                + " was not saved — add an object or qualifier condition"
+        String problem = incompatibleClosure
+                ? "membership was not saved — a statement qualifier cannot be combined with subclass expansion"
+                : invalidCondition
+                    ? "qualifier condition was not saved — enter one property and at least one QID"
+                    : targets.isEmpty() && condition == null
+                            && !MembershipPattern.DEFAULT_PROPERTY.equals(pid)
+                        ? "property " + pid + " was not saved — add an object or qualifier condition"
                         : "";
+        if (draft && !problem.isBlank()) throw new IllegalArgumentException(problem);
+        if (!draft) unappliedDetail = problem;
+        if (incompatibleClosure) return;
         clazz.membership(targets.isEmpty() && condition == null
                 ? EntityBound.unbounded()
                 : EntityBound.qualifiedRelation(pid, targets,

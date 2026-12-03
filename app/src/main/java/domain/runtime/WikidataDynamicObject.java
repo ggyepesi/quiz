@@ -780,6 +780,19 @@ public class WikidataDynamicObject extends objectview.ViewableAdapter
 
     @Override public String identityTypeName() { return typeKey(); }
 
+    /** A link to a typed instance whose fields and admission belong to another store. */
+    public static WikidataDynamicObject typedReference(String identifier, String label, String type) {
+        var reference = new WikidataDynamicObject(identifier, label);
+        reference.typeKey(type);
+        reference.typedReference = true;
+        return reference;
+    }
+
+    @Hidden
+    private boolean typedReference;
+
+    boolean hasTypedReferenceIdentity() { return typedReference; }
+
     public void typeKey(String typeKey) { this.typeKey = typeKey; }
 
     public boolean isValueObject() { return valueObject; }
@@ -839,6 +852,7 @@ public class WikidataDynamicObject extends objectview.ViewableAdapter
         copy.referenceLabel = referenceLabel;
         copy.acceptedSource = acceptedSource;
         copy.acceptedRecord = acceptedRecord;
+        copy.typedReference = typedReference;
         copy.aliases = new ArrayList<>(aliases);
         copy.categoryMemberships = new ArrayList<>(categoryMemberships);
         copy.categoryMembershipsAnswered = categoryMembershipsAnswered;

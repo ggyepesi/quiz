@@ -67,6 +67,7 @@ final class AggregateClassPanel extends JPanel {
     private final ClassIdentityEditor identityEditor = new ClassIdentityEditor();
     private GeneratedClassModel clazz;
     private boolean refreshing;
+    private boolean deferred;
     private Consumer<Void> afterChange = ignored -> {};
 
     AggregateClassPanel(GeneratedProjectModel project) {
@@ -88,7 +89,7 @@ final class AggregateClassPanel extends JPanel {
                         + "grouped class has that the key does not take is reached "
                         + "through them.");
         aggregated.onChange(() -> {
-            if (clazz == null) return;
+            if (clazz == null || deferred) return;
             applyEdits();
             edit(clazz);
         });
@@ -103,7 +104,7 @@ final class AggregateClassPanel extends JPanel {
                         + "it here, copying the source field's type; everything not "
                         + "taken is reached through the grouped records.");
         keyFields.onChange(() -> {
-            if (clazz == null) return;
+            if (clazz == null || deferred) return;
             applyEdits();
             edit(clazz);
         });
@@ -127,7 +128,9 @@ final class AggregateClassPanel extends JPanel {
         sourceClass.removeAllItems();
         sourceClass.addItem("");
         for (GeneratedClassModel candidate : project.classes()) {
-            if (candidate != value) sourceClass.addItem(candidate.className());
+            if (value == null || !candidate.className().equals(value.className())) {
+                sourceClass.addItem(candidate.className());
+            }
         }
         AggregateClassSource spec = value == null ? null : value.aggregateSource();
         sourceClass.setSelectedItem(spec == null ? "" : spec.sourceClassName());
@@ -149,7 +152,7 @@ final class AggregateClassPanel extends JPanel {
      * remains is untouched, because that order is part of the identity and the identity
      * editor owns it.
      */
-    private void syncKeyWithPairs(AggregateClassSource spec) {
+    private void syncKeyWithPairs(GeneratedClassModel clazz, AggregateClassSource spec) {
         java.util.List<String> paired = spec.keys().stream()
                 .filter(java.util.Objects::nonNull)
                 .map(AggregateClassSource.Key::targetField)
@@ -164,33 +167,46 @@ final class AggregateClassPanel extends JPanel {
         }
         clazz.canonical().keyFields().clear();
         clazz.canonical().keyFields().addAll(key);
-        identityEditor.showFixedKey(clazz);
     }
 
     void applyEdits() {
         if (clazz == null) return;
         header.applyEdits();
+        writeProduction(clazz);
+        identityEditor.showFixedKey(clazz);
+        displayNameEditor.applyEdits();
+        configuration.showClass(project, clazz);
+        afterChange.accept(null);
+    }
+
+    void deferClassEdits() {
+        deferred = true;
+        displayNameEditor.deferEdits();
+        identityEditor.deferEdits();
+    }
+
+    java.util.List<Consumer<GeneratedClassModel>> draftSections() {
+        return java.util.List.of(header::writeEdits, identityEditor::writeEdits,
+                displayNameEditor::writeEdits, this::writeProduction);
+    }
+
+    private void writeProduction(GeneratedClassModel clazz) {
         GeneratedClassModel groupedClass = project.findClass(selection(sourceClass));
         String members = aggregated.chosen().isEmpty()
                 ? "" : aggregated.chosen().get(0);
-        if (!members.isBlank()) receiveRecords(groupedClass, members);
+        if (!members.isBlank()) receiveRecords(clazz, groupedClass, members);
         AggregateClassSource spec = new AggregateClassSource(
                 selection(sourceClass), members);
         // The list's CONTENTS, not its selection. Reading the selection made clicking
         // a row to look at it an edit that dropped every other pair.
         GeneratedClassModel grouped = groupedClass;
         for (String field : keyFields.chosen()) {
-            inherit(grouped, field);
+            inherit(clazz, grouped, field);
             spec.keys().add(new AggregateClassSource.Key(field, field));
         }
         clazz.classKind(ClassKind.AGGREGATE);
         clazz.aggregateSource(spec);
-        syncKeyWithPairs(spec);
-        // After the kind is assigned: the editor asks the policy what LABEL means for
-        // this kind, and the answer differs by kind.
-        displayNameEditor.applyEdits();
-        configuration.showClass(project, clazz);
-        afterChange.accept(null);
+        syncKeyWithPairs(clazz, spec);
     }
 
 
@@ -204,7 +220,7 @@ final class AggregateClassPanel extends JPanel {
      * aggregate: there is nothing to add by hand, because every field it can have comes
      * from the class it groups.
      */
-    private void inherit(GeneratedClassModel grouped, String name) {
+    private void inherit(GeneratedClassModel clazz, GeneratedClassModel grouped, String name) {
         if (grouped == null) return;
         GeneratedFieldModel source = grouped.effectiveFields(project).stream()
                 .filter(field -> field != null && name.equals(field.name()))
@@ -228,7 +244,7 @@ final class AggregateClassPanel extends JPanel {
      * to be created here: an aggregate invents no fields, so Add field is refused on
      * one, and this is the only way the records get somewhere to go.
      */
-    private void receiveRecords(GeneratedClassModel grouped, String name) {
+    private void receiveRecords(GeneratedClassModel clazz, GeneratedClassModel grouped, String name) {
         if (grouped == null) return;
         GeneratedFieldModel field = clazz.fields().stream()
                 .filter(candidate -> candidate != null && name.equals(candidate.name()))

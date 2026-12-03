@@ -49,6 +49,7 @@ import java.io.File;
 import java.util.List;
 import java.util.prefs.Preferences;
 import domain.workbench.ui.ExploreByExamplePanel;
+import domain.workbench.ui.ProjectPicker;
 
 public class ModelBuilderFrame extends JFrame {
 
@@ -1688,13 +1689,7 @@ public class ModelBuilderFrame extends JFrame {
     // (possibly unsaved) project. ProjectPicker owns the rebuild guard and makes the
     // current project the only selected entry across the two lists.
     private void refreshProjectPicker() {
-        java.util.LinkedHashSet<String> domains =
-                new java.util.LinkedHashSet<>(storage.domainKindNames());
-        java.util.LinkedHashSet<String> models =
-                new java.util.LinkedHashSet<>(storage.modelKindNames());
-        (projectModel.isModel() ? models : domains).add(projectModel.name());
-        projectPicker.showProjects(
-                domains, models, projectModel.name(), projectModel.isModel());
+        projectPicker.showSavedProjects(storage, projectModel.name(), projectModel.isModel());
         logWindow.saveContext(projectModel.name(), projectDataDir().toPath());
     }
 

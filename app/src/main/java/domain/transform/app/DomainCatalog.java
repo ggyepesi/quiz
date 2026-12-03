@@ -177,9 +177,7 @@ public final class DomainCatalog {
                 File selectedSnapshot = snap;
                 File selectedModel = model;
                 out.add(new DomainEntry(d.name(), "generated",
-                        "Load domain \"" + d.name() + "\", its instances and saved model from "
-                                + snap.getPath() + (model.isFile()
-                                ? " and " + model.getPath() : "") + ".",
+                        savedProjectDescription(d.name(), snap, model),
                         () -> opener.open(selectedSnapshot, selectedModel, storage)));
             }
             consumed.add(d);
@@ -415,10 +413,14 @@ public final class DomainCatalog {
                 continue;
             }
             out.add(new DomainEntry(name, "generated",
-                    "Load domain \"" + name + "\", its instances and saved model from "
-                            + snapshot.getPath() + " and " + model.getPath() + ".",
+                    savedProjectDescription(name, snapshot, model),
                     () -> opener.open(snapshot, model, storage)));
         }
         return out;
+    }
+
+    private static String savedProjectDescription(String name, File snapshot, File model) {
+        return "Open \"" + name + "\" with its saved instances at " + snapshot.getPath()
+                + (model.isFile() ? " and configuration at " + model.getPath() : "") + ".";
     }
 }

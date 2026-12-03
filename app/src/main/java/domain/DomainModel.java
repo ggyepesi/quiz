@@ -107,17 +107,25 @@ public interface DomainModel {
      * schema/rendering type while membership itself remains multi-valued. */
     @Derived
     default String mostSpecificClass(Viewable instance) {
+        return mostSpecificClass(instance, null);
+    }
+
+    /** The deepest direct class claim compatible with the expected class, if any. */
+    @Derived
+    default String mostSpecificClass(Viewable instance, String expected) {
         String best = null;
         int bestDepth = -1;
         for (String direct : directClasses(instance)) {
             int depth = 0;
+            boolean compatible = expected == null;
             java.util.Set<String> seen = new java.util.HashSet<>();
             for (String current = direct; current != null && seen.add(current);
                  current = baseType(current)) {
                 depth++;
+                compatible |= current.equals(expected);
             }
-            if (depth > bestDepth || (depth == bestDepth
-                    && (best == null || direct.compareTo(best) < 0))) {
+            if (compatible && (depth > bestDepth || (depth == bestDepth
+                    && (best == null || direct.compareTo(best) < 0)))) {
                 best = direct;
                 bestDepth = depth;
             }

@@ -7,6 +7,7 @@ import domain.persistence.ProjectSaveGuard;
 import domain.curation.ManualCuration;
 import domain.runtime.LoadedDeclaration;
 import domain.runtime.WikidataDynamicObject;
+import domain.runtime.WikidataObjectGraph;
 import domain.runtime.WikidataDynamicObjectJsonStore;
 import domain.runtime.WikidataDynamicObjectJsonStore.GroupRootBinding;
 import domain.runtime.WikidataDynamicObjectJsonStore.LoadedGroupRoot;
@@ -96,11 +97,17 @@ public final class ProjectSave {
      *  graph annotation set the project holds, and publications staged by this build. */
     public record Input(GeneratedProjectModel model, Run run, GraphDiscoveryState graphDiscovery,
                         List<GraphDiscoveryResultStore.Artifact> annotationSets,
-                        List<Publication> publications) {
+                        List<Publication> publications, List<LoadedGroupRoot> editedGroups) {
         public Input(GeneratedProjectModel model, Run run,
                      GraphDiscoveryState graphDiscovery,
                      List<GraphDiscoveryResultStore.Artifact> annotationSets) {
             this(model, run, graphDiscovery, annotationSets, List.of());
+        }
+
+        public Input(GeneratedProjectModel model, Run run, GraphDiscoveryState graphDiscovery,
+                     List<GraphDiscoveryResultStore.Artifact> annotationSets,
+                     List<Publication> publications) {
+            this(model, run, graphDiscovery, annotationSets, publications, List.of());
         }
 
         public Input {
@@ -108,6 +115,7 @@ public final class ProjectSave {
             graphDiscovery = graphDiscovery == null ? GraphDiscoveryState.EMPTY : graphDiscovery;
             annotationSets = annotationSets == null ? List.of() : List.copyOf(annotationSets);
             publications = publications == null ? List.of() : List.copyOf(publications);
+            editedGroups = editedGroups == null ? List.of() : List.copyOf(editedGroups);
         }
     }
 
@@ -142,18 +150,33 @@ public final class ProjectSave {
         this.storage = storage;
         this.inventory = ConstructInventory.of(input.model());
         this.roots = List.copyOf(roots);
-        var survivingGroups = savedGroups.stream()
+        if (!input.editedGroups().isEmpty() && roots.isEmpty()) {
+            throw new IllegalStateException("Load instances before saving groups.");
+        }
+        var previous = storage.savedInventory(name());
+        var renames = inventory.renamesSince(previous);
+        var editedGroups = SavedGroupRoots.projectClasses(input.editedGroups(), renames);
+        if (!editedGroups.isEmpty() && !renames.isEmpty()) {
+            GenerationRuns.renameClasses(WikidataObjectGraph.reachable(
+                    editedGroups.stream().map(LoadedGroupRoot::root).toList()), renames);
+        }
+        var editedTypes = editedGroups.stream().map(LoadedGroupRoot::memberType)
+                .collect(java.util.stream.Collectors.toSet());
+        var survivingGroups = java.util.stream.Stream.concat(
+                savedGroups.stream().filter(group -> !editedTypes.contains(group.memberType())),
+                editedGroups.stream())
                 .filter(group -> inventory.classNames().contains(group.memberType())).toList();
-        SavedGroupRoots.rebindMembers(survivingGroups, this.roots);
+        var snapshot = storage.snapshotFile(name());
+        boolean renaming = !renames.isEmpty();
+        var curation = (renaming || !survivingGroups.isEmpty())
+                && ManualCuration.fileForSnapshot(snapshot).isFile()
+                ? ManualCuration.forSnapshot(snapshot) : null;
+        this.renamedCuration = curation != null && renaming && curation.projectClasses(inventory, previous)
+                ? curation : null;
+        SavedGroupRoots.rebindMembers(survivingGroups, this.roots,
+                curation == null ? List.of() : curation.instances());
         this.groups = survivingGroups.stream()
                 .map(group -> new GroupRootBinding(group.memberType(), group.root())).toList();
-        var previous = storage.savedInventory(name());
-        var snapshot = storage.snapshotFile(name());
-        var curation = inventory.renamesSince(previous).isEmpty()
-                || !ManualCuration.fileForSnapshot(snapshot).isFile()
-                ? null : ManualCuration.forSnapshot(snapshot);
-        this.renamedCuration = curation != null && curation.projectClasses(inventory, previous)
-                ? curation : null;
         this.loadedDeclarations = loadedDeclarations;
         this.graphDiscovery = graphDiscovery;
         this.selfReferences = selfReferences;
@@ -395,7 +418,7 @@ public final class ProjectSave {
             dataset.modelPath(storage.modelFile(name()).getPath());
             dataset.ruletreePath(storage.ruleTreeFile(name()).getPath());
             dataset.snapshotPath(storage.snapshotFile(name()).getPath());
-            dataset.modelSignature(input.run() == null ? "" : input.run().modelSignature());
+            dataset.modelSignature(snapshotSignature());
             dataset.savedAt(java.time.LocalDateTime.now().toString());
             List<String> types = new ArrayList<>();
             for (GeneratedClassModel c : model.classes()) {

@@ -2560,14 +2560,8 @@ public class FieldSourcePanel extends JPanel {
             EditedField draft = editedField();
             if (draft == null) return false;
             if (draft.write().refusal() != null) return refuseApply(draft.write().refusal());
-            List<GeneratedProjectModelValidator.Problem> errors =
-                    GeneratedProjectModelValidator.validate(draft.model()).errors();
-            if (!errors.isEmpty()) {
-                var existing = GeneratedProjectModelValidator.validate(projectModel).errors();
-                for (var error : errors) {
-                    if (!existing.contains(error)) return refuseApply(error.toString());
-                }
-            }
+            var errors = GeneratedProjectModelValidator.introducedErrors(projectModel, draft.model());
+            if (!errors.isEmpty()) return refuseApply(errors.getFirst().toString());
         }
         WriteResult written = writeEdits();
         if (written.refusal() != null) {

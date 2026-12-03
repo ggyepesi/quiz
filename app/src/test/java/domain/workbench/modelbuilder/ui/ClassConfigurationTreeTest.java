@@ -166,6 +166,52 @@ class ClassConfigurationTreeTest {
         });
     }
 
+    @Test void unifiedAggregateAndStatementEditorsStageTheirOwnControls() throws Exception {
+        var model = new GeneratedProjectModelStore().load(new File(
+                "../data/wikidata/nobelprizes/nobelprizes.model.json"));
+        var aggregate = model.findClass("NobelPrize");
+        var statement = model.findClass("LaureatesWithMotivation");
+
+        SwingUtilities.invokeAndWait(() -> {
+            var backing = new FixtureProject(model, new ArrayList<>());
+            var controller = new TransformController(new SnapshotDomain(List.of()), null);
+            try (var panel = ProjectConfigurationPanel.editWorkingConfiguration(backing, controller,
+                    ignored -> { }, ignored -> { }, (clazz, graphChanged) -> { }, () -> { }, () -> { })) {
+                panel.selectConstruct(aggregate);
+                assertFalse(panel.hasUnappliedEdits());
+                var aggregateEditor = find(panel, AggregateClassPanel.class);
+                var choices = all(aggregateEditor, OrderedChoiceList.class);
+                var key = choices.stream().filter(list -> list.chosen().equals(List.of("category", "year")))
+                        .findFirst().orElseThrow();
+                find(key, JList.class).setSelectedIndex(1);
+                button(key, "Up").doClick();
+                assertTrue(panel.hasUnappliedEdits());
+                assertEquals(List.of("category", "year"), aggregate.canonical().keyFields());
+                panel.discardUnappliedEdits();
+                assertFalse(panel.hasUnappliedEdits());
+                assertEquals(List.of("category", "year"), key.chosen());
+
+                panel.selectConstruct(statement);
+                var statementEditor = find(panel, StatementSourcePanel.class);
+                assertTrue(statementEditor.configurationEditor().tree()
+                        .selectDetail(ClassConfigurationProjection.DISPLAY_NAME));
+                var display = find(statementEditor, DisplayNameEditor.class);
+                var fields = find(display, OrderedChoiceList.class);
+                var previous = statement.canonical().displayNameField();
+                var available = find(fields, JComboBox.class);
+                assertTrue(available.getItemCount() > 1);
+                available.setSelectedIndex(1);
+                button(fields, "Add").doClick();
+                assertTrue(panel.hasUnappliedEdits());
+                assertEquals(previous, statement.canonical().displayNameField());
+                assertTrue(panel.applyUnappliedEdits());
+                assertFalse(panel.hasUnappliedEdits());
+                assertEquals(domain.config.CanonicalSpec.DisplayNameMode.TEMPLATE,
+                        statement.canonical().displayNameMode());
+            }
+        });
+    }
+
     @Test void nobelOpensTheSelectedClassProductionAndTheSelectedFieldSource() throws Exception {
         var model = new GeneratedProjectModelStore().load(new File(
                 "../data/wikidata/nobelprizes/nobelprizes.model.json"));
@@ -178,7 +224,7 @@ class ClassConfigurationTreeTest {
             var backing = new FixtureProject(model, new ArrayList<>());
             var controller = new TransformController(new SnapshotDomain(List.of()), null);
             try (var panel = ProjectConfigurationPanel.editWorkingConfiguration(backing, controller,
-                    ignored -> { }, ignored -> { }, () -> { }, () -> { })) {
+                    ignored -> { }, ignored -> { }, (clazz, graphChanged) -> { }, () -> { }, () -> { })) {
                 var navigator = find(panel, SingleRootClassModelPanel.class);
                 var projectTree = find(navigator, JTree.class);
                 var aggregate = find(panel, AggregateClassPanel.class);

@@ -1,21 +1,37 @@
 package domain.transform.ui;
 
-import javax.swing.*;
-import java.awt.*;
+import dataset.DomainStorage;
+import domain.DomainModel;
+import domain.workbench.ui.ProjectPicker;
+import process.swing.Dialogs;
+
+import javax.swing.BorderFactory;
+import javax.swing.DefaultListModel;
+import javax.swing.JButton;
+import javax.swing.JFrame;
+import javax.swing.JLabel;
+import javax.swing.JList;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.ListSelectionModel;
+import javax.swing.SwingUtilities;
+import javax.swing.SwingWorker;
+import java.awt.BorderLayout;
+import java.awt.Component;
+import java.awt.Frame;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BiFunction;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
-import domain.DomainModel;
 
-/**
- * First-navigation screen for the transform workbench: lists the given
- * {@link DomainEntry} catalog and opens the chosen domain in a
- * {@link TransformWorkbenchPanel} (loading off the EDT so the picker stays
- * responsive). Backing-agnostic — the caller supplies the entries and the
- * {@link DomainWriter}.
- */
+/** Opens catalog entries off the Swing thread and brings already-open workbenches forward. */
 public final class DomainNavigator {
 
     private DomainNavigator() {}
@@ -25,126 +41,166 @@ public final class DomainNavigator {
                 (domain, name) -> TransformWorkbenchPanel.openFrame(domain, name, writer));
     }
 
-    /**
-     * The saved-domain chooser is shared application navigation, not part of Transform's
-     * editing semantics. A read-only workbench can therefore load the exact same catalog
-     * without copying its asynchronous loading, persistence explanation, refresh, or
-     * already-open-window behaviour.
-     */
-    public static void show(
-            Supplier<List<DomainEntry>> entries,
-            String title,
-            String openLabel,
+    public static void show(Supplier<List<DomainEntry>> entries, String title, String openLabel,
             BiFunction<DomainModel, String, JFrame> opener) {
-        SwingUtilities.invokeLater(() -> build(entries, title, openLabel, opener));
+        SwingUtilities.invokeLater(() -> showDomains(entries, title, openLabel, opener));
     }
 
-    private static void build(
-            Supplier<List<DomainEntry>> entriesSupplier,
-            String title,
-            String openLabel,
-            BiFunction<DomainModel, String, JFrame> opener) {
-        DefaultListModel<DomainEntry> model = new DefaultListModel<>();
-        JList<DomainEntry> list = new JList<>(model);
-        list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+    /** The same saved domain and model pickers as ModelBuilder. */
+    public static void showProjects(DomainStorage storage, Supplier<List<DomainEntry>> entries,
+            String title, BiFunction<DomainModel, String, JFrame> opener) {
+        SwingUtilities.invokeLater(() -> {
+            var picker = new ProjectPicker();
+            var opening = new ProjectOpening(opener);
+            Runnable refresh = () -> picker.showSavedProjects(storage, null, false);
+            picker.onOpen(name -> {
+                var entry = savedProject(entries.get(), name);
+                if (entry == null) {
+                    opening.status.setText("Could not find the saved project “" + name + "”.");
+                    refresh.run();
+                    return;
+                }
+                opening.open(entry, picker, storage.isModelKind(name) ? "Open model" : "Open domain",
+                        picker::setEditingEnabled, refresh);
+            });
 
-        JLabel status = new JLabel();
-        // Re-read the catalog on demand so a domain saved from a workbench shows up
-        // without a restart; keep the current selection by name across the refresh.
-        Runnable reload = () -> {
-            DomainEntry selected = list.getSelectedValue();
-            String selectedName = selected == null ? null : selected.name();
+            var frame = frame(title, opening, refresh);
+            var content = new JPanel(new BorderLayout());
+            content.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
+            content.add(picker, BorderLayout.NORTH);
+            frame.add(content, BorderLayout.CENTER);
+            frame.add(statusBar(opening.status), BorderLayout.SOUTH);
+            refresh.run();
+            reveal(frame, 560, 145);
+        });
+    }
+
+    /** The catalog entry a picker name opens, or null when that project is no longer saved. */
+    public static DomainEntry savedProject(List<DomainEntry> entries, String name) {
+        return entries.stream().filter(candidate -> candidate.name().equals(name)).findFirst().orElse(null);
+    }
+
+    private static void showDomains(Supplier<List<DomainEntry>> entries, String title,
+            String openLabel, BiFunction<DomainModel, String, JFrame> opener) {
+        var model = new DefaultListModel<DomainEntry>();
+        var list = new JList<>(model);
+        list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        var opening = new ProjectOpening(opener);
+        var open = new JButton(openLabel == null || openLabel.isBlank() ? "Open" : openLabel);
+        Runnable showCount = () -> opening.status.setText(model.size() + " domain(s)");
+        Runnable refresh = () -> {
+            var selected = list.getSelectedValue();
             model.clear();
-            entriesSupplier.get().forEach(model::addElement);
-            status.setText(model.size() + " domain(s)");
-            int restore = -1;
+            entries.get().forEach(model::addElement);
+            showCount.run();
+            if (model.isEmpty()) return;
+            int restored = 0;
             for (int i = 0; i < model.size(); i++) {
-                if (model.get(i).name().equals(selectedName)) {
-                    restore = i;
+                if (selected != null && selected.name().equals(model.get(i).name())) {
+                    restored = i;
                     break;
                 }
             }
-            if (model.size() > 0) {
-                list.setSelectedIndex(restore >= 0 ? restore : 0);
-            }
+            list.setSelectedIndex(restored);
         };
-        reload.run();
-        JButton open = new JButton(openLabel == null || openLabel.isBlank()
-                ? "Open" : openLabel);
-
-        // Reuse an already-open workbench instead of reloading the domain (which can be
-        // slow — Nobel re-parses + re-reads ~1000 portraits). Keyed by domain name.
-        Map<String, JFrame> openFrames = new HashMap<>();
-
-        Runnable openSelected = () -> {
-            DomainEntry e = list.getSelectedValue();
-            if (e == null) {
-                return;
+        Runnable openSelected = () -> opening.open(list.getSelectedValue(), list, "Load domain",
+                open::setEnabled, () -> { });
+        open.addActionListener(event -> openSelected.run());
+        list.addMouseListener(new MouseAdapter() {
+            @Override public void mouseClicked(MouseEvent event) {
+                if (event.getClickCount() == 2) openSelected.run();
             }
-            JFrame existing = openFrames.get(e.name());
+        });
+        var bottom = statusBar(opening.status);
+        bottom.add(open, BorderLayout.EAST);
+        var frame = frame(title, opening, refresh);
+        frame.add(new JScrollPane(list), BorderLayout.CENTER);
+        frame.add(bottom, BorderLayout.SOUTH);
+        opening.opened = showCount;
+        refresh.run();
+        reveal(frame, 560, 480);
+    }
+
+    private static JPanel statusBar(JLabel status) {
+        var bottom = new JPanel(new BorderLayout(8, 4));
+        bottom.setBorder(BorderFactory.createEmptyBorder(6, 8, 6, 8));
+        bottom.add(status, BorderLayout.CENTER);
+        return bottom;
+    }
+
+    private static JFrame frame(String title, ProjectOpening opening, Runnable refresh) {
+        var frame = new JFrame(title == null || title.isBlank() ? "Domains" : title);
+        frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        frame.setLayout(new BorderLayout());
+        frame.addWindowListener(new WindowAdapter() {
+            @Override public void windowActivated(WindowEvent event) {
+                if (!opening.loading) refresh.run();
+            }
+        });
+        return frame;
+    }
+
+    private static void reveal(JFrame frame, int width, int height) {
+        frame.setSize(width, height);
+        frame.setLocationRelativeTo(null);
+        frame.setVisible(true);
+    }
+
+    private static final class ProjectOpening {
+        private final BiFunction<DomainModel, String, JFrame> opener;
+        private final Map<String, JFrame> openFrames = new HashMap<>();
+        private final JLabel status = new JLabel(" ");
+        private boolean loading;
+        private Runnable opened = () -> status.setText(" ");
+
+        private ProjectOpening(BiFunction<DomainModel, String, JFrame> opener) {
+            this.opener = opener;
+        }
+
+        private void open(DomainEntry entry, Component owner, String verb,
+                Consumer<Boolean> enable, Runnable clearSelection) {
+            if (entry == null || loading) return;
+            var existing = openFrames.get(entry.name());
             if (existing != null && existing.isDisplayable()) {
-                existing.setExtendedState(Frame.NORMAL);   // un-minimize
+                clearSelection.run();
+                existing.setExtendedState(Frame.NORMAL);
                 existing.toFront();
                 existing.requestFocus();
                 return;
             }
-            if (!process.swing.Dialogs.confirmPersistence(
-                    list, "Load domain", e.loadDescription())) return;
-            open.setEnabled(false);
-            status.setText("Loading \"" + e.name() + "\"…");
+            if (!Dialogs.confirmPersistence(owner, verb, entry.loadDescription())) {
+                clearSelection.run();
+                return;
+            }
+            loading = true;
+            enable.accept(false);
+            status.setText("Loading “" + entry.name() + "”…");
             new SwingWorker<DomainModel, Void>() {
                 @Override protected DomainModel doInBackground() throws Exception {
-                    return e.opener().open();
+                    return entry.opener().open();
                 }
+
                 @Override protected void done() {
                     try {
-                        JFrame f = opener.apply(get(), e.name());
-                        openFrames.put(e.name(), f);
-                        f.addWindowListener(new java.awt.event.WindowAdapter() {
-                            @Override public void windowClosed(java.awt.event.WindowEvent we) {
-                                openFrames.remove(e.name());
+                        var frame = opener.apply(get(), entry.name());
+                        openFrames.put(entry.name(), frame);
+                        frame.addWindowListener(new WindowAdapter() {
+                            @Override public void windowClosed(WindowEvent event) {
+                                openFrames.remove(entry.name(), frame);
                             }
                         });
-                        status.setText(model.size() + " domain(s)");
-                    } catch (Exception ex) {
-                        Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
-                        status.setText("Failed: " + cause.getMessage());
-                        JOptionPane.showMessageDialog(null,
-                                "Could not open \"" + e.name() + "\":\n" + cause,
-                                "Load failed", JOptionPane.ERROR_MESSAGE);
+                        opened.run();
+                    } catch (Exception failure) {
+                        var cause = failure.getCause() == null ? failure : failure.getCause();
+                        status.setText("Could not open “" + entry.name() + "”.");
+                        Dialogs.showMessage(owner, cause.getMessage(), "Load failed", JOptionPane.ERROR_MESSAGE);
                     } finally {
-                        open.setEnabled(true);
+                        loading = false;
+                        clearSelection.run();
+                        enable.accept(true);
                     }
                 }
             }.execute();
-        };
-
-        open.addActionListener(ev -> openSelected.run());
-        list.addMouseListener(new java.awt.event.MouseAdapter() {
-            @Override public void mouseClicked(java.awt.event.MouseEvent me) {
-                if (me.getClickCount() == 2) {
-                    openSelected.run();
-                }
-            }
-        });
-
-        JPanel south = new JPanel(new BorderLayout(8, 4));
-        south.add(status, BorderLayout.WEST);
-        south.add(open, BorderLayout.EAST);
-        south.setBorder(BorderFactory.createEmptyBorder(6, 8, 6, 8));
-
-        JFrame frame = new JFrame(title == null || title.isBlank() ? "Domains" : title);
-        frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        frame.setLayout(new BorderLayout());
-        frame.add(new JScrollPane(list), BorderLayout.CENTER);
-        frame.add(south, BorderLayout.SOUTH);
-        frame.addWindowListener(new java.awt.event.WindowAdapter() {
-            @Override public void windowActivated(java.awt.event.WindowEvent e) {
-                reload.run();   // pick up a domain saved while a workbench had focus
-            }
-        });
-        frame.setSize(560, 480);
-        frame.setLocationRelativeTo(null);
-        frame.setVisible(true);
+        }
     }
 }

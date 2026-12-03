@@ -51,6 +51,7 @@ final class DisplayNameEditor extends JPanel {
     private String unexpressibleTemplate = "";
 
     private GeneratedClassModel clazz;
+    private boolean deferred;
     private Runnable onChange = () -> { };
 
     DisplayNameEditor() {
@@ -60,7 +61,7 @@ final class DisplayNameEditor extends JPanel {
         fields.setToolTipText("The fields whose values make the display name, joined in "
                 + "the order shown. Empty: the instance keeps the name it has.");
         fields.onChange(() -> {
-            applyEdits();
+            if (!deferred) applyEdits();
             refreshHint();
             onChange.run();
         });
@@ -69,7 +70,7 @@ final class DisplayNameEditor extends JPanel {
             // A template with literal text cannot be represented by the list, so the
             // modeller explicitly chooses when the list replaces that stored value.
             unexpressibleTemplate = "";
-            applyEdits();
+            if (!deferred) applyEdits();
             refreshHint();
             onChange.run();
         });
@@ -83,6 +84,8 @@ final class DisplayNameEditor extends JPanel {
     void onChange(Runnable listener) {
         onChange = listener == null ? () -> { } : listener;
     }
+
+    void deferEdits() { deferred = true; }
 
     void show(GeneratedClassModel value) {
         clazz = value;
@@ -120,6 +123,10 @@ final class DisplayNameEditor extends JPanel {
      * spec keeps all three because that is what the runtime reads.
      */
     void applyEdits() {
+        writeEdits(clazz);
+    }
+
+    void writeEdits(GeneratedClassModel clazz) {
         if (clazz == null || !unexpressibleTemplate.isBlank()) return;
         List<String> chosen = fields.chosen();
         CanonicalSpec.DisplayNameMode mode = chosen.isEmpty()

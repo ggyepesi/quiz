@@ -27,6 +27,8 @@ import java.util.Map;
 import java.util.Set;
 import domain.DomainField;
 import domain.DomainModel;
+import domain.runtime.WikidataDynamicObjectJsonStore.LoadedGroupRoot;
+import domain.transform.app.ViewableToWdo;
 
 /**
  * The transform workbench's logic, with NO Swing: it owns the {@link WorkingDomain}
@@ -59,11 +61,29 @@ public final class TransformController {
 
     /** Replace the loaded project while keeping the controller used by mounted tools. */
     public void replaceLoadedDomain(DomainModel base) {
+        replaceLoadedDomain(base, List.of());
+    }
+
+    public void replaceLoadedDomain(DomainModel base, List<LoadedGroupRoot> editedGroups) {
         domain = new WorkingDomain(base);
+        domain.restoreGroupEdits(editedGroups);
         activeTypeSpec = null;
         activeView = null;
         selectedType = null;
         fieldValueCache.clear();
+    }
+
+    /** Convert the edited trees through the same snapshot codec used by TransformApp. */
+    public List<LoadedGroupRoot> editedGroupRoots(
+            Collection<String> types) {
+        if (types.isEmpty()) return List.of();
+        var bindings = types.stream()
+                .map(type -> new objectview.viewconfig.DomainGroupRoot(type, domain.editableGroupRoot(type)))
+                .toList();
+        return ViewableToWdo.convertDomain(List.of(), bindings, domain)
+                .groupRootBindings().stream().map(binding ->
+                        new LoadedGroupRoot(
+                                binding.memberType(), binding.root())).toList();
     }
 
     // --- domain queries -------------------------------------------------------
@@ -184,9 +204,9 @@ public final class TransformController {
     }
 
     public String mostSpecificClass(Viewable instance, String withinType) {
-        String concrete = domain.mostSpecificClass(instance);
-        return concrete != null && domain.isSubclassOf(concrete, withinType)
-                ? concrete : withinType;
+        if (withinType == null) return null;
+        String concrete = domain.mostSpecificClass(instance, withinType);
+        return concrete == null ? withinType : concrete;
     }
 
     public Set<String> additionalFields(String subtype) {

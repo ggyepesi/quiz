@@ -5,6 +5,11 @@ import objectview.Viewable;
 import objectview.field.FieldRef;
 import objectview.field.FieldSchema;
 import domain.runtime.WikidataDynamicObject;
+import domain.runtime.WikidataDynamicObjectJsonStore.LoadedGroupRoot;
+import domain.transform.ConfiguredGroup;
+import domain.transform.app.DynamicViewableGroup;
+import domain.transform.EditableGroup;
+import domain.transform.SavedGroupRoots;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -380,6 +385,29 @@ public final class WorkingDomain extends DelegatingDomainModel
             groupRootSignatures.put(type, signature);
         }
         return root;
+    }
+
+    /** Restore unsaved group rules over a newly accepted instance pool. */
+    void restoreGroupEdits(List<LoadedGroupRoot> edited) {
+        if (edited.isEmpty()) return;
+        var entities = instances().stream().filter(WikidataDynamicObject.class::isInstance)
+                .map(WikidataDynamicObject.class::cast).toList();
+        SavedGroupRoots.rebindMembers(edited, entities);
+        for (var binding : edited) {
+            var group = DynamicViewableGroup.adapt(binding.root());
+            if (group == null) continue;
+            var root = EditableGroup.copyOf(group, this);
+            var current = createGroupRoot(binding.memberType());
+            for (var child : List.copyOf(current.getChildren())) {
+                if (child instanceof EditableGroup authored && !(child instanceof ConfiguredGroup)) {
+                    current.removeGroup(authored);
+                }
+            }
+            for (var child : root.getChildren()) {
+                if (child instanceof EditableGroup authored) current.addGroup(authored);
+            }
+            groupRoots.put(binding.memberType(), current);
+        }
     }
 
     private domain.transform.EditableGroup createGroupRoot(String type) {

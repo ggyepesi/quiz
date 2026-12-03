@@ -1,15 +1,25 @@
-package domain.workbench.modelbuilder.ui;
+package domain.workbench.ui;
 
+import dataset.DomainStorage;
+import domain.config.GeneratedClassModel;
+import domain.config.GeneratedProjectModel;
+import domain.config.GeneratedProjectModelStore;
+import domain.transform.app.DomainCatalog;
+import domain.transform.ui.DomainNavigator;
+import domain.transform.ui.ProjectBacking;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import javax.swing.BoxLayout;
 import javax.swing.JComboBox;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -74,6 +84,49 @@ class ProjectPickerTest {
         drainSwingEvents();
 
         assertEquals(List.of("Historical Positions"), opened);
+    }
+
+    @Test
+    void theSavedPickersOpenBothKindsBeforeTheirFirstBuild(@TempDir Path root) throws Exception {
+        var storage = DomainStorage.in(root.toFile());
+        var store = new GeneratedProjectModelStore();
+        for (var kind : GeneratedProjectModel.ProjectKind.values()) {
+            var project = new GeneratedProjectModel();
+            project.name(kind == GeneratedProjectModel.ProjectKind.MODEL ? "Astronomy" : "Constellations");
+            project.projectKind(kind);
+            var clazz = new GeneratedClassModel("Star");
+            clazz.seedQids().add("Q525");
+            project.rootClass(clazz);
+            store.save(project, storage.modelFile(project.name()));
+            assertFalse(storage.snapshotFile(project.name()).exists());
+        }
+
+        List<String> picked = new ArrayList<>();
+        SwingUtilities.invokeAndWait(() -> {
+            var picker = new ProjectPicker();
+            picker.onOpen(picked::add);
+            picker.showSavedProjects(storage, null, false);
+            assertNull(picker.modelSelector().getSelectedItem());
+            assertNull(picker.domainSelector().getSelectedItem());
+            assertEquals(1, picker.modelSelector().getItemCount());
+            assertEquals("Astronomy", picker.modelSelector().getItemAt(0));
+            assertEquals(1, picker.domainSelector().getItemCount());
+            assertEquals("Constellations", picker.domainSelector().getItemAt(0));
+            picker.modelSelector().setSelectedIndex(0);
+            picker.domainSelector().setSelectedIndex(0);
+        });
+        drainSwingEvents();
+        assertEquals(List.of("Astronomy", "Constellations"), picked);
+
+        var catalog = DomainCatalog.runBacked(storage);
+        for (String name : picked) {
+            // The lookup UnifiedWorkbenchApp's picker uses to open the chosen name.
+            var entry = DomainNavigator.savedProject(catalog, name);
+            assertTrue(entry != null, name);
+            var backing = entry.opener().open().capability(ProjectBacking.class);
+            assertEquals(name, backing.projectName());
+            assertEquals("Astronomy".equals(name), backing.projectModel().isModel());
+        }
     }
 
     @Test

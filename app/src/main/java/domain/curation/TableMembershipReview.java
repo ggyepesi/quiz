@@ -1,12 +1,8 @@
 package domain.curation;
 
 import domain.DomainModel;
-import domain.config.FieldSourceBindings;
-import domain.config.GeneratedClassModel;
 import domain.config.GeneratedProjectModel;
-import domain.datasource.api.SourceBindingSlot;
 import domain.datasource.evidence.ExtractedClaim;
-import domain.datasource.wikipedia.WikipediaDatasourceProvider;
 import domain.enrichment.WikipediaTableRowInstanceEvidenceProvider;
 import domain.membership.CorroboratedMembership.Identity;
 import domain.membership.CorroboratedMembership.Site;
@@ -18,8 +14,6 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.function.Function;
 
 /** Review the typed member each saved table contribution currently identifies. */
 public final class TableMembershipReview {
@@ -41,22 +35,27 @@ public final class TableMembershipReview {
     /** A loaded instance named by its class name; distinct from a declaration-keyed {@link Identity}. */
     private record ClassInstance(String className, String id) { }
 
-    /** Whether any field of the model is filled by a Wikipedia table-row instance recipe. */
-    public static boolean configured(GeneratedProjectModel model) {
-        return model.classes().stream().flatMap(type -> type.fields().stream())
-                .flatMap(field -> FieldSourceBindings.bindings(field, SourceBindingSlot.CANDIDATE_EVIDENCE).stream())
-                .anyMatch(WikipediaDatasourceProvider::articleTableRowInstanceOperation);
+    /** Retained table decisions remain reviewable when their source recipe is removed. */
+    public static boolean hasRetainedEvidence(ManualCuration curation) {
+        return curation.corrections().stream().anyMatch(entry -> !tableClaims(entry).isEmpty());
+    }
+
+    private static List<ExtractedClaim> tableClaims(Correction entry) {
+        if (entry.effectivePolicy() != CorrectionPolicy.ADD_TO_COLLECTION
+                || !Correction.REFERENCE_COLLECTION.equals(entry.valueKind())
+                || !(entry.value() instanceof String) || entry.source() == null) return List.of();
+        return entry.source().evidence().stream()
+                .filter(WikipediaTableRowInstanceEvidenceProvider::isTableRowClaim).toList();
     }
 
     /** The saved domain supplies both membership and its normal curation overlay. */
     public static List<Group> read(GeneratedProjectModel model, DomainModel domain, ManualCuration curation) {
-        Map<Corrections.Target, List<Correction>> entries = new LinkedHashMap<>();
+        Map<Corrections.Target, List<Contribution>> entries = new LinkedHashMap<>();
         for (var entry : curation.corrections()) {
-            if (entry.effectivePolicy() != CorrectionPolicy.ADD_TO_COLLECTION
-                    || !Correction.REFERENCE_COLLECTION.equals(entry.valueKind())
-                    || !(entry.value() instanceof String) || entry.source() == null) continue;
+            var claims = tableClaims(entry);
+            if (claims.isEmpty()) continue;
             entries.computeIfAbsent(new Corrections.Target(entry.type(), entry.qid(), entry.field()),
-                    key -> new ArrayList<>()).add(entry);
+                    key -> new ArrayList<>()).add(new Contribution(entry, claims));
         }
         var records = new HashSet<ClassInstance>();
         for (var instance : curation.instances()) {
@@ -78,14 +77,12 @@ public final class TableMembershipReview {
                 var site = new Site(new Identity(type.declarationId(), group.getIdentifier()), field);
                 var rows = new ArrayList<Row>();
                 int notCurrent = 0;
-                for (var entry : contributions) {
-                    var claims = entry.source().evidence().stream()
-                            .filter(WikipediaTableRowInstanceEvidenceProvider::isTableRowClaim).toList();
-                    if (claims.isEmpty()) continue;
+                for (var contribution : contributions) {
+                    var entry = contribution.entry();
+                    var claims = contribution.claims();
                     String id = (String) entry.value();
                     var member = members.getAssignable(entry.referenceType(), id, domain::baseType);
-                    var memberClass = member == null ? null
-                            : currentClass(model, member, entry.referenceType(), domain::baseType);
+                    var memberClass = model.findClass(domain.mostSpecificClass(member, entry.referenceType()));
                     if (memberClass == null) {
                         notCurrent++;
                         continue;
@@ -104,23 +101,5 @@ public final class TableMembershipReview {
         return List.copyOf(groups);
     }
 
-    /**
-     * The configured class the member itself carries: its one direct class that is the field's
-     * accepted type or a subclass of it. Several such classes leave the field's accepted type.
-     */
-    private static GeneratedClassModel currentClass(GeneratedProjectModel model, Viewable member, String accepted,
-                                                    Function<String, String> baseType) {
-        Set<String> own = new java.util.LinkedHashSet<>();
-        for (String name : member.directClassNames()) {
-            if (model.findClass(name) == null) continue;
-            var seen = new HashSet<String>();
-            for (String at = name; at != null && seen.add(at); at = baseType.apply(at)) {
-                if (at.equals(accepted)) {
-                    own.add(name);
-                    break;
-                }
-            }
-        }
-        return model.findClass(own.size() == 1 ? own.iterator().next() : accepted);
-    }
+    private record Contribution(Correction entry, List<ExtractedClaim> claims) { }
 }

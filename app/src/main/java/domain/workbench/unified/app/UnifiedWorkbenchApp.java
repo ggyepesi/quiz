@@ -1,5 +1,6 @@
 package domain.workbench.unified.app;
 
+import dataset.DomainStorage;
 import domain.DomainModel;
 import domain.transform.app.DomainCatalog;
 import domain.transform.ui.DomainNavigator;
@@ -15,8 +16,9 @@ public final class UnifiedWorkbenchApp {
     private UnifiedWorkbenchApp() { }
 
     public static void main(String[] args) {
-        DomainNavigator.show(DomainCatalog::runBacked, "Unified Workbench — saved projects",
-                "Open in Unified Workbench", UnifiedWorkbenchApp::openFrame);
+        var storage = DomainStorage.inDefaultLocation();
+        DomainNavigator.showProjects(storage, () -> DomainCatalog.runBacked(storage),
+                "Unified Workbench — saved projects", UnifiedWorkbenchApp::openFrame);
     }
 
     public static JFrame openFrame(DomainModel domain, String name) {

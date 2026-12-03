@@ -5,6 +5,7 @@ import domain.config.TransformationClassSource;
 import domain.transform.EditableGroup;
 import domain.transform.FilterCondition;
 import domain.transform.OperationGroup;
+import domain.transform.ui.GroupEditingActions;
 import domain.transform.ui.ProjectBacking;
 import domain.transform.ui.TransformController;
 import objectview.Viewable;
@@ -29,11 +30,14 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
-/** Compose and inspect temporary filters, then declare their reproducible output. */
+/** Edit local groups and declare a reproducible class from a filter group. */
 public final class FilterGroupsPanel extends JPanel implements AutoCloseable {
     private final TransformController controller;
     private final BooleanSupplier mayCreate;
+    private final BooleanSupplier mayEditGroups;
     private final Consumer<GeneratedClassModel> created;
+    private final Consumer<String> groupsChanged;
+    private GroupEditingActions groupActions;
     private final TransformFieldPicker fields;
     private final FilterGroupEditor filter;
     private final JPanel groupsHolder = new JPanel(new BorderLayout());
@@ -46,11 +50,14 @@ public final class FilterGroupsPanel extends JPanel implements AutoCloseable {
     private SearchableView activeMembers;
 
     public FilterGroupsPanel(TransformController controller, BooleanSupplier mayCreate,
-            Consumer<GeneratedClassModel> created) {
+            BooleanSupplier mayEditGroups, Consumer<GeneratedClassModel> created,
+            Consumer<String> groupsChanged) {
         super(new BorderLayout(4, 4));
         this.controller = controller;
         this.mayCreate = mayCreate;
+        this.mayEditGroups = mayEditGroups;
         this.created = created;
+        this.groupsChanged = groupsChanged;
         fields = new TransformFieldPicker(controller,
                 () -> selection == null ? List.of() : selection.getMembers());
         filter = new FilterGroupEditor(controller, this::addFilter);
@@ -87,8 +94,8 @@ public final class FilterGroupsPanel extends JPanel implements AutoCloseable {
         if (type == null) return;
         root = (EditableGroup) controller.groupRoot(type);
         showGroups(root);
-        status.setText("Filter the loaded " + type + " instances. A filter group is temporary; "
-                + "creating a transformed class keeps its rule in the open configuration.");
+        status.setText("Edit groups over the loaded " + type + " instances. "
+                + "Use Save to keep the groups with the project.");
     }
 
     private void showGroups(ViewableGroup<?> selected) {
@@ -102,9 +109,15 @@ public final class FilterGroupsPanel extends JPanel implements AutoCloseable {
         }, JSplitPane.HORIZONTAL_SPLIT, false, 0.35, true, context);
         groups.setSelectionHandler(group -> {
             selection = group;
+            if (controller.selectGroup(group)) fields.refreshFields();
             fields.refreshWorkingSet();
             updateActions();
         });
+        groupActions = new GroupEditingActions(this, controller, () -> selection,
+                fields::currentField, this::canEditGroups, this::changeGroup);
+        groupActions.addCreationControls(groups.groups(), type, root);
+        groupActions.addRemoveControl(groups.groups(), type, root);
+        groupActions.enabled(canEditGroups());
         groupsHolder.add(groups, BorderLayout.CENTER);
         // Keep the filter's scope and the visible cards in step.
         selection = selected;
@@ -117,7 +130,7 @@ public final class FilterGroupsPanel extends JPanel implements AutoCloseable {
     }
 
     private void addFilter(String name, FilterCondition condition) {
-        if (!isEnabled() || root == null) return;
+        if (!canEditGroups() || root == null) return;
         if (selection != root && !(selection instanceof OperationGroup)) {
             status.setText("Select the class root or a filter group under it first.");
             return;
@@ -128,9 +141,15 @@ public final class FilterGroupsPanel extends JPanel implements AutoCloseable {
             return;
         }
         var group = controller.addFilterGroup(controller.selectedType(), parent, name, condition);
-        showGroups(group);
+        changeGroup(group);
         status.setText("“" + name + "” matches " + group.getMembers().size() + " of "
                 + parent.getMembers().size() + " instances. No files were written.");
+    }
+
+    private void changeGroup(ViewableGroup<?> group) {
+        if (group == null) return;
+        showGroups(group);
+        groupsChanged.accept(controller.selectedType());
     }
 
     private void promote() {
@@ -151,6 +170,8 @@ public final class FilterGroupsPanel extends JPanel implements AutoCloseable {
         }
     }
 
+    private boolean canEditGroups() { return isEnabled() && mayEditGroups.getAsBoolean(); }
+
     private void updateActions() {
         promote.setEnabled(isEnabled() && selection instanceof OperationGroup
                 && !selection.getMembers().isEmpty());
@@ -159,8 +180,9 @@ public final class FilterGroupsPanel extends JPanel implements AutoCloseable {
     public void editingEnabled(boolean enabled) {
         setEnabled(enabled);
         fields.classSelectionEnabled(enabled);
-        filter.creationEnabled(enabled);
+        filter.creationEnabled(canEditGroups());
         className.setEditable(enabled);
+        if (groupActions != null) groupActions.enabled(canEditGroups());
         updateActions();
     }
 

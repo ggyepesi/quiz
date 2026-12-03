@@ -18,6 +18,7 @@ import domain.workbench.execution.ui.InstancesWindow;
 import domain.workbench.execution.ui.RunSection;
 import domain.build.GraphResults;
 import domain.runtime.WikidataDynamicObject;
+import domain.runtime.WikidataDynamicObjectJsonStore.LoadedGroupRoot;
 import domain.compile.transform.TransformationExecution;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedFieldModel;
@@ -29,6 +30,7 @@ import domain.config.BuildOperation;
 import domain.config.ModelSourceExecutionPlan;
 import domain.config.OwnedFieldSources;
 import domain.curation.CorrectionsSidecar;
+import domain.curation.Curatable;
 import domain.curation.ManualCuration;
 import domain.curation.TableMembershipReview;
 import domain.curation.ui.TableMembershipReviewPanel;
@@ -107,6 +109,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
     private final WorkbenchActionResultNavigator.Action filterGroupsAction;
     private final JPanel filterGroupsDetail = new JPanel(new BorderLayout());
     private FilterGroupsPanel filterGroups;
+    private final java.util.Set<String> editedGroupTypes = new java.util.LinkedHashSet<>();
     private boolean filterGroupsSelected;
     private final WorkbenchActionResultNavigator.Action buildAction;
     private final WorkbenchActionResultNavigator.Action loadInstancesAction;
@@ -233,7 +236,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         logs.addActionListener(event -> queries.showLogs(this));
         acquisitionDetail.add(acquisitionValues, BorderLayout.CENTER);
         var transformSource = transformActions.addSource("transform", "Transform", null);
-        filterGroupsAction = transformActions.addAction(transformSource, "filter-groups", "Filter groups",
+        filterGroupsAction = transformActions.addAction(transformSource, "filter-groups", "Groups",
                 filterGroupsDetail, this::showFilterGroups);
         var previewDetail = new JPanel(new BorderLayout());
         var previewTools = new JPanel(new FlowLayout(FlowLayout.LEFT));
@@ -496,6 +499,8 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         configuration.setEditingEnabled(false);
         updateSave();
         var working = project;
+        // The live group trees belong to the Swing thread; capture them before the worker reads the run.
+        List<LoadedGroupRoot> editedGroups = transform.editedGroupRoots(editedGroupTypes);
         new SwingWorker<DomainModel, Void>() {
             @Override protected DomainModel doInBackground() {
                 return DomainCatalog.inspectWorkingRun(working, run);
@@ -508,7 +513,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
                     domain = inspected;
                     project = inspected.capability(ProjectBacking.class);
                     graphReview.useProject(project);
-                    transform.replaceLoadedDomain(inspected);
+                    transform.replaceLoadedDomain(inspected, editedGroups);
                     discardFilterGroups();
                     if (filterGroupsSelected) showFilterGroups();
                     discovery.refreshInstances();
@@ -553,10 +558,20 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
     }
 
     private void applyGraphResult(GraphDiscoveryResultStore.Artifact artifact) {
-        if (busy() || !configuration.resolveUnappliedEdits("applying graph annotations")
-                || !confirmPersistence.test("Apply accepted instances of " + artifact.type()
-                        + " to " + artifact.outputClass() + "? Save writes "
-                        + project.snapshotFile().getPath() + ".")) return;
+        if (busy()) return;
+        var model = project.projectModel();
+        var graph = model.findClass(artifact.type());
+        String signature = GraphResults.configurationSignature(model, graph);
+        if (!configuration.resolveUnappliedEdits("applying graph annotations")) return;
+        if (!signature.equals(GraphResults.configurationSignature(model, graph))
+                || !artifact.configurationSignature().isBlank()
+                        && !signature.equals(artifact.configurationSignature())) {
+            saveStatus.setText("The configuration changed. Run " + artifact.type() + " again before applying it.");
+            return;
+        }
+        if (!confirmPersistence.test("Apply accepted instances of " + artifact.type()
+                + " to " + artifact.outputClass() + "? Save writes "
+                + project.snapshotFile().getPath() + ".")) return;
         try {
             var outcome = GraphApplication.apply(artifact, project.projectModel(), runState.current());
             if (outcome instanceof GraphApplication.AwaitingDecision waiting) {
@@ -593,7 +608,8 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
 
     private ProjectConfigurationPanel projectConfiguration() {
         var panel = ProjectConfigurationPanel.editWorkingConfiguration(project, transform,
-                this::constructSelected, this::fieldApplied, this::refreshPreview, this::updateSave);
+                this::constructSelected, this::fieldApplied, this::classApplied,
+                this::refreshPreview, this::updateSave);
         // The editors' own minimum (over 600 px) would otherwise win the split on any
         // window shorter than about 870 px and squeeze the actions out of sight.
         panel.setMinimumSize(new Dimension(0, CONFIGURATION_MINIMUM_HEIGHT));
@@ -640,8 +656,8 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
             graphPlanOpen = true;
             SwingProcessWorkflow.embed(graphRunner, action, new SwingProcessWorkflow.Embedded(
                     graphRunDetail, () -> {
-                        if (!graphPlanOpen || busy() || selectedClass != graph
-                                || !configuration.resolveUnappliedEdits("running the graph")) return false;
+                        if (busy() || !configuration.resolveUnappliedEdits("running the graph")
+                                || !graphPlanOpen || selectedClass != graph) return false;
                         graphPlanOpen = false;
                         queries.logs().registerPipeline("Run graph — " + graph.className(),
                                 action.pipeline(), project.projectName(), file.getAbsoluteFile().getParentFile().toPath());
@@ -1058,7 +1074,9 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         if (filterGroups == null) {
             filterGroups = new FilterGroupsPanel(transform,
                     () -> !busy() && configuration.resolveUnappliedEdits("creating a transformed class"),
-                    this::transformedClassCreated);
+                    () -> !busy() && project.projectModel().findClass(transform.selectedType()) != null
+                            && (project.snapshotFile().isFile() || runState.current() != null),
+                    this::transformedClassCreated, this::groupEdited);
             filterGroupsDetail.add(filterGroups, BorderLayout.CENTER);
         }
         filterGroups.editingEnabled(!busy());
@@ -1069,6 +1087,12 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         filterGroups.close();
         filterGroupsDetail.removeAll();
         filterGroups = null;
+    }
+
+    private void groupEdited(String type) {
+        if (editedGroupTypes.add(type)) project.recordModelChange("Edit " + type + " groups");
+        if (buildPlanOpen) resetBuild("");
+        updateSave();
     }
 
     private void transformedClassCreated(GeneratedClassModel output) {
@@ -1309,6 +1333,17 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         for (var child : element.children()) appendConfiguration(text, child, indent + "  ");
     }
 
+    private void classApplied(GeneratedClassModel clazz, boolean graphChanged) {
+        membershipDiscovery.showClass(project.projectModel(), clazz);
+        if (graphChanged) graphReview.configurationChanged(clazz);
+        graphReview.select(clazz);
+        resetGraphRun("");
+        if (buildPlanOpen) resetBuild("");
+        compilePlan();
+        refreshPreview();
+        syncGenerationDepth();
+    }
+
     private void fieldApplied(GeneratedFieldModel field) {
         var owner = project.projectModel().declaringClass(field);
         String description = "Field configuration " + owner.className() + "."
@@ -1337,6 +1372,9 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
     private String savePaths() {
         var paths = new StringBuilder(project.modelFile().getPath());
         graphReview.editedFiles().forEach(file -> paths.append('\n').append(file.getPath()));
+        if (!editedGroupTypes.isEmpty() || runState.hasUnsavedInstances()) {
+            paths.append('\n').append(project.snapshotFile().getPath());
+        }
         return paths.toString();
     }
 
@@ -1374,7 +1412,6 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         boolean generated = runState.hasUnsavedInstances();
         if ((!generated || draft) && !confirmPersistence.test(generated
                 ? "Save the accepted instances and project changes to\n" + savePaths()
-                        + "\n" + project.snapshotFile().getPath()
                 : "Save the applied project changes to\n" + savePaths())) return;
         if (applyDraft) {
             // A refused Apply stops here with the draft open and its reason shown.
@@ -1461,6 +1498,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
                     get();
                     saved = true;
                     graphReview.saved();
+                    editedGroupTypes.clear();
                     if (acceptedSave != null) {
                         project.modelSaved();
                         if (acceptedSave.instances() > 0) runState.markSaved();
@@ -1491,11 +1529,19 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         var raw = new ProjectSave.Run(PoolCopy.deepCopy(run.dynamicObjects()), run.loadedDeclarations(),
                 run.selfReferenceAudit().ledger(), run.modelSnapshot(), run.generatedFromSignature());
         return ProjectSave.plan(new ProjectSave.Input(project.projectModel().copy(), raw,
-                runState.graphLedger(), graphReview.annotations()), guard.storage(), guard);
+                runState.graphLedger(), graphReview.annotations(), List.of(),
+                transform.editedGroupRoots(editedGroupTypes)), guard.storage(), guard);
     }
 
     void saveProject() throws Exception {
-        if (graphReview.editedFiles().isEmpty()) {
+        if (!editedGroupTypes.isEmpty()) {
+            var guard = project.saveGuard();
+            var plan = ProjectSave.plan(new ProjectSave.Input(project.projectModel().copy(), null, null,
+                    graphReview.annotations(), List.of(), transform.editedGroupRoots(editedGroupTypes)),
+                    guard.storage(), guard);
+            plan.write().report().forEach(queries::info);
+            project.modelSaved();
+        } else if (graphReview.editedFiles().isEmpty()) {
             project.writeProjectModel();
         } else {
             project.saveProject(() -> { }, () -> {
@@ -1525,15 +1571,13 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         boolean membershipSaved = project.saveGuard() != null
                 && project.modelFile().isFile() && project.snapshotFile().isFile();
         inspectMembership.setEnabled(!busy() && membershipConfigured && membershipSaved);
-        boolean tableRowsConfigured = TableMembershipReview.configured(project.projectModel());
-        inspectTableMembership.setEnabled(!busy() && tableRowsConfigured && membershipSaved
-                && ManualCuration.fileForSnapshot(project.snapshotFile()).isFile());
-        membershipReviewStatus.setText(!membershipConfigured && !tableRowsConfigured
-                ? "No membership review or table-row recipe is configured for this project."
-                : !membershipSaved ? "Build and save instances before reviewing membership."
-                : !membershipConfigured ? "No membership review is configured. Retained table rows can still be reviewed."
-                : !tableRowsConfigured ? "Review saved evidence without running Build. No table-row recipe is configured."
-                : "Review saved evidence without running Build.");
+        var curatable = domain.capability(Curatable.class);
+        boolean tableRowsSaved = membershipSaved && curatable != null && curatable.curation() != null
+                && TableMembershipReview.hasRetainedEvidence(curatable.curation());
+        inspectTableMembership.setEnabled(!busy() && tableRowsSaved);
+        membershipReviewStatus.setText(!membershipSaved ? "Build and save instances before reviewing membership."
+                : membershipConfigured || tableRowsSaved ? "Review saved evidence without running Build."
+                : "No saved membership evidence is available for review.");
         planGraph.setEnabled(!busy() && canRunGraph());
         graphReview.setReviewEnabled(!busy());
         membershipDiscovery.setDiscoveryEnabled(!busy());
