@@ -543,6 +543,45 @@ class GraphConstraintsPanelTest {
         assertEquals("P39", saved.getLast().property().relationId());
     }
 
+    @Test void applyingTheFirstEdgeOpensThatNodeForASecondEdit() {
+        var model = model();
+        var panel = graphPanel(model);
+        panel.selectConfigurationPath("path/add/edge");
+        var edge = text(panel, "graph.edgeProperty");
+        edge.setText("P31");
+        button(panel, "Apply graph").doClick();
+
+        assertEquals(0, named(panel, "graph.nodes", JList.class).getSelectedIndex());
+        assertEquals("path/node:0", panel.configurationTree().selectedNode().id().key());
+        edge.setText("P279");
+        button(panel, "Apply graph").doClick();
+        var nodes = graph(model).nextNodes();
+        assertEquals(1, nodes.size());
+        assertEquals("P279", nodes.getFirst().property().relationId());
+    }
+
+    @Test void applyingTheFirstEdgeInUnifiedWorkbenchKeepsItSelected() throws Exception {
+        var model = model();
+        var graph = graphClass(model, "PositionGraph");
+        SwingUtilities.invokeAndWait(() -> {
+            try (var workbench = new ModelSourceWorkbenchPanel(model)) {
+                workbench.editWorkingConfiguration(null, ignored -> { });
+                workbench.edit(graph);
+                var panel = find(workbench, GraphConstraintsPanel.class);
+                var start = named(panel, "graph.startInput", JComboBox.class);
+                assertEquals(-1, start.getSelectedIndex());
+                start.setSelectedIndex(0);
+                panel.selectConfigurationPath("path/add/edge");
+                text(panel, "graph.edgeProperty").setText("P31");
+
+                assertTrue(workbench.applyUnappliedEdits());
+                assertEquals("path/node:0", panel.configurationTree().selectedNode().id().key());
+                assertEquals(0, named(panel, "graph.nodes", JList.class).getSelectedIndex());
+                assertEquals("P31", graph.graphSource().nextNodes().getFirst().property().relationId());
+            }
+        });
+    }
+
     @Test void graphReferencesNavigateOnlyOnTheSharedExplicitOpenCommand() {
         GeneratedProjectModel model = model();
         PopulationSelection population = new PopulationSelection("PositionPopulation");

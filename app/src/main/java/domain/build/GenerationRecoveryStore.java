@@ -39,11 +39,14 @@ public final class GenerationRecoveryStore {
     }
 
     public boolean canResume(GeneratedProjectModel model) {
-        if (!snapshot.isFile() || !metadata.isFile()) return false;
+        return matches(DomainSave.signature(model));
+    }
+
+    boolean matches(String signature) {
+        if (signature.isBlank() || !snapshot.isFile() || !metadata.isFile()) return false;
         try {
             Metadata saved = JSON.readValue(metadata, Metadata.class);
-            return saved != null && saved.modelSignature != null
-                    && saved.modelSignature.equals(DomainSave.signature(model));
+            return saved != null && signature.equals(saved.modelSignature);
         } catch (IOException unreadable) {
             return false;
         }

@@ -2,6 +2,8 @@ package domain.transform.ui;
 
 import dataset.DomainStorage;
 import domain.DomainModel;
+import domain.config.GeneratedProjectModel;
+import domain.workbench.ui.ProjectCreation;
 import domain.workbench.ui.ProjectPicker;
 import process.swing.Dialogs;
 
@@ -29,6 +31,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 /** Opens catalog entries off the Swing thread and brings already-open workbenches forward. */
@@ -48,7 +51,8 @@ public final class DomainNavigator {
 
     /** The same saved domain and model pickers as ModelBuilder. */
     public static void showProjects(DomainStorage storage, Supplier<List<DomainEntry>> entries,
-            String title, BiFunction<DomainModel, String, JFrame> opener) {
+            String title, BiFunction<DomainModel, String, JFrame> opener,
+            Function<GeneratedProjectModel, DomainModel> startProject) {
         SwingUtilities.invokeLater(() -> {
             var picker = new ProjectPicker();
             var opening = new ProjectOpening(opener);
@@ -69,7 +73,35 @@ public final class DomainNavigator {
             content.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
             content.add(picker, BorderLayout.NORTH);
             frame.add(content, BorderLayout.CENTER);
-            frame.add(statusBar(opening.status), BorderLayout.SOUTH);
+            var bottom = statusBar(opening.status);
+            var create = new JButton("New project…");
+            create.addActionListener(event -> {
+                if (opening.loading) return;
+                var draft = ProjectCreation.choose(frame);
+                if (draft == null) return;
+                String key = DomainStorage.key(draft.name());
+                if (storage.modelBackedNames().stream().anyMatch(name -> DomainStorage.key(name).equals(key))
+                        || storage.modelFile(draft.name()).isFile()) {
+                    Dialogs.showMessage(frame, "A saved project already uses this name.",
+                            "New project", JOptionPane.WARNING_MESSAGE);
+                    return;
+                }
+                var existing = opening.openFrames.entrySet().stream()
+                        .filter(entry -> DomainStorage.key(entry.getKey()).equals(key))
+                        .map(Map.Entry::getValue).filter(JFrame::isDisplayable)
+                        .findFirst().orElse(null);
+                if (existing != null) {
+                    existing.toFront();
+                    return;
+                }
+                try {
+                    opening.remember(draft.name(), opener.apply(startProject.apply(draft), draft.name()));
+                } catch (RuntimeException failure) {
+                    Dialogs.showMessage(frame, failure.getMessage(), "New project", JOptionPane.ERROR_MESSAGE);
+                }
+            });
+            bottom.add(create, BorderLayout.EAST);
+            frame.add(bottom, BorderLayout.SOUTH);
             refresh.run();
             reveal(frame, 560, 145);
         });
@@ -157,6 +189,15 @@ public final class DomainNavigator {
             this.opener = opener;
         }
 
+        private void remember(String name, JFrame frame) {
+            openFrames.put(name, frame);
+            frame.addWindowListener(new WindowAdapter() {
+                @Override public void windowClosed(WindowEvent event) {
+                    openFrames.remove(name, frame);
+                }
+            });
+        }
+
         private void open(DomainEntry entry, Component owner, String verb,
                 Consumer<Boolean> enable, Runnable clearSelection) {
             if (entry == null || loading) return;
@@ -183,12 +224,7 @@ public final class DomainNavigator {
                 @Override protected void done() {
                     try {
                         var frame = opener.apply(get(), entry.name());
-                        openFrames.put(entry.name(), frame);
-                        frame.addWindowListener(new WindowAdapter() {
-                            @Override public void windowClosed(WindowEvent event) {
-                                openFrames.remove(entry.name(), frame);
-                            }
-                        });
+                        remember(entry.name(), frame);
                         opened.run();
                     } catch (Exception failure) {
                         var cause = failure.getCause() == null ? failure : failure.getCause();

@@ -220,6 +220,17 @@ public final class DomainCatalog {
         return new SavedModel(new GeneratedProjectModelStore().load(model), guard);
     }
 
+    /** Opens the initial configuration in memory. The first Save creates its project files. */
+    public static DomainModel newWorkingProject(GeneratedProjectModel model, DomainStorage storage) {
+        var guard = ProjectSaveGuard.newProject(storage, model.name());
+        var modelFile = storage.modelFile(model.name());
+        var curation = ManualCuration.forSnapshot(storage.snapshotFile(model.name()), guard);
+        var base = ProductCompiler.compile(model, List.of());
+        var domain = new CuratableDomain(base, curation, List.of(), List.of(), modelFile, model, guard);
+        domain.recordModelChange("New project");
+        return domain;
+    }
+
     /** Open configuration without fabricating an empty saved run or replaying curation onto it. */
     private static DomainModel openModelOnly(File snapshot, File model, DomainStorage storage)
             throws Exception {

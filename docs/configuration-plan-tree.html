@@ -326,8 +326,17 @@ registered provider operation;</li>
 Wikipedia category evidence remains its existing separate binding site; Commons remains a discovery
 source until a concrete field operation is configured through the registry.</p>
 <h2 id="unified-workbench-ownership">Unified-workbench ownership</h2>
-<p>Unified Workbench uses ModelBuilder's <strong>Domain</strong> and <strong>Model</strong> pickers. A project can be
-opened as soon as its configuration is saved, including before its first Build.</p>
+<p>Unified Workbench uses ModelBuilder's <strong>Domain</strong> and <strong>Model</strong> pickers and <strong>New project</strong>
+form. A new project begins in memory with one root class. An existing project can be opened as
+soon as its configuration is saved, including before its first Build.</p>
+<p>The <strong>Project</strong> tree uses ModelBuilder's declaration commands. Add, rename, remove, copy and
+import declarations there, and change a local class's kind in <strong>Configuration</strong>. These
+commands resolve any open draft first. A field rename is available for scalar fields with
+no configuration references and no saved curation entries, when no subclass already uses the
+new name. Update dependants before removing a referenced field, and
+rebuild to acquire values under a new field name. Text sources use <strong>Apply text source</strong>.
+Vocabularies and hand-picked populations accept explicitly entered QIDs. Imported
+declarations and populations published by a transformation are edited at their source.</p>
 <p>The unified workbench owns one live project object (#560). Components edit only the declarations
 they own on that object:</p>
 <ul>
@@ -379,8 +388,7 @@ evidence field. <strong>Done.</strong></li>
 <strong>Done.</strong></li>
 </ol>
 <p>The first unified-workbench slice is available in <code>domain.workbench.unified.app.UnifiedWorkbenchApp</code>.
-Open a saved model or domain with an instance snapshot, select a field, and use the same field
-editor as ModelBuilder. <strong>Apply field source</strong> updates the working model and the <strong>Field acquisition
+Open a model or domain, select a field, and use the same field editor as ModelBuilder. <strong>Apply field source</strong> updates the working model and the <strong>Field acquisition
 plan</strong> in the same window. The preview reads the plan compiler used by Generate and Enrich.
 Selecting a field or reading its plan sends no datasource requests.
 Leaving, saving or closing over unapplied edits asks first, as described under

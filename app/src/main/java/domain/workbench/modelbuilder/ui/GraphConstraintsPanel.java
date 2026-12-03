@@ -315,7 +315,7 @@ final class GraphConstraintsPanel extends JPanel {
             clearDraftControls();
             refreshStartInputs();
             if (saved == null && startInputBox.getItemCount() > 0) {
-                startInputBox.setSelectedIndex(0);
+                startInputBox.setSelectedIndex(deferred ? -1 : 0);
             }
             if (saved != null) {
                 selectStart(saved.startNode());
@@ -454,26 +454,33 @@ final class GraphConstraintsPanel extends JPanel {
     void applyEdits() {
         if (clazz == null || clazz.isImported()) return;
         try {
-            int selected = nodesList.getSelectedIndex();
             var replacement = readGraph();
-            // Stay on the node just applied, including one this Apply appended, so the next
-            // Apply or Save flush rewrites it in place instead of appending a copy.
-            int edited = selected >= 0 ? selected
-                    : replacement.nextNodes().size() > nodesModel.size() ? replacement.nextNodes().size() - 1 : -1;
+            int edited = appliedNodeIndex(replacement);
             boolean changed = !java.util.Objects.equals(clazz.graphSource(), replacement);
             header.applyEdits();
             displayNameEditor.applyEdits();
             clazz.graphSource(replacement);
             if (changed) clearCompletedPopulation();
             refresh();
-            if (edited > 0 && edited < nodesModel.size()) {
-                nodesList.setSelectedIndex(edited);
-                selectConfigurationPath("path/node:" + edited);
-            }
+            selectAppliedNode(edited);
             afterChange.accept(null);
         } catch (IllegalArgumentException ex) {
             status(ex.getMessage(), true);
         }
+    }
+
+    /** Stay on the node that Apply wrote, including the first edge of a new graph. */
+    int appliedNodeIndex(GraphClassSource replacement) {
+        int selected = nodesList.getSelectedIndex();
+        if (selected >= 0) return selected;
+        return replacement != null && replacement.nextNodes().size() > nodesModel.size()
+                ? replacement.nextNodes().size() - 1 : -1;
+    }
+
+    void selectAppliedNode(int index) {
+        if (index < 0 || index >= nodesModel.size()) return;
+        nodesList.setSelectedIndex(index);
+        selectConfigurationPath("path/node:" + index);
     }
 
     private List<?> nodeSettings() {

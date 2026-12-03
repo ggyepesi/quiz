@@ -88,6 +88,10 @@ final class GraphDecisionReviewPanel extends JPanel {
         load.setEnabled(enabled && !loading && results != null && selected != null);
     }
 
+    void declarationsChanged() {
+        edited.removeIf(graph -> !project.projectModel().graphClasses().contains(graph));
+    }
+
     boolean isLoading() { return loading; }
 
     private void refresh() {

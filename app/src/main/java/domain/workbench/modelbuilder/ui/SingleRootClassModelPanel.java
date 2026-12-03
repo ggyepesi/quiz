@@ -41,6 +41,7 @@ public class SingleRootClassModelPanel extends JPanel {
     private boolean refreshing;
     private boolean editingEnabled = true;
     private Runnable modelChanged = () -> { };
+    private java.util.function.BiConsumer<String, Runnable> command = (label, action) -> action.run();
 
     private final JButton renameClassButton = new JButton("Rename class");
     private final JButton addClassButton = new JButton("Add class");
@@ -50,6 +51,7 @@ public class SingleRootClassModelPanel extends JPanel {
     private final JButton copyClassButton = new JButton("Copy class");
     private final JButton pasteClassButton = new JButton("Paste class…");
     private final JButton importClassButton = new JButton("Import class…");
+    private final JButton addPopulationButton = new JButton("Add population…");
     private final JButton addFieldButton = new JButton("Add field");
     private final JButton removeButton = new JButton("Remove");
 
@@ -101,6 +103,22 @@ public class SingleRootClassModelPanel extends JPanel {
         modelChanged = action == null ? () -> { } : action;
     }
 
+    private java.util.function.ToIntBiFunction<java.util.Set<String>, String> curatedEntries = (types, field) -> 0;
+
+    /** How many saved curation entries the host keeps under a field of the given classes. */
+    public void curatedEntries(java.util.function.ToIntBiFunction<java.util.Set<String>, String> count) {
+        curatedEntries = count;
+    }
+
+    /** Lets the host settle its current editor before a structural command runs. */
+    public void onCommand(java.util.function.BiConsumer<String, Runnable> command) {
+        this.command = command;
+    }
+
+    private void runCommand(JButton button, Runnable action) {
+        if (editingEnabled) command.accept(button.getText(), action);
+    }
+
     /** Keeps the model tree navigable while preventing structural edits. */
     public void setEditingEnabled(boolean enabled) {
         editingEnabled = enabled;
@@ -116,7 +134,7 @@ public class SingleRootClassModelPanel extends JPanel {
                 : copyClassButton.getActionListeners()) {
             copyClassButton.removeActionListener(listener);
         }
-        if (action != null) copyClassButton.addActionListener(e -> action.run());
+        if (action != null) copyClassButton.addActionListener(e -> runCommand(copyClassButton, action));
     }
 
     public void onPasteClass(Runnable action) {
@@ -124,12 +142,11 @@ public class SingleRootClassModelPanel extends JPanel {
                 : pasteClassButton.getActionListeners()) {
             pasteClassButton.removeActionListener(listener);
         }
-        if (action != null) pasteClassButton.addActionListener(e -> action.run());
+        if (action != null) pasteClassButton.addActionListener(e -> runCommand(pasteClassButton, action));
     }
 
-    /** Whether anything can be pasted here — the frame owns the copied class. */
     public void pasteAvailable(java.util.function.BooleanSupplier available) {
-        this.pasteAvailable = available;
+        pasteAvailable = available;
         updateActionState();
     }
 
@@ -138,7 +155,13 @@ public class SingleRootClassModelPanel extends JPanel {
                 : importClassButton.getActionListeners()) {
             importClassButton.removeActionListener(listener);
         }
-        if (action != null) importClassButton.addActionListener(e -> action.run());
+        if (action != null) importClassButton.addActionListener(e -> runCommand(importClassButton, action));
+    }
+
+    void configurationTransferred(GeneratedClassModel selected) {
+        refresh();
+        selectClass(selected);
+        modelChanged.run();
     }
 
     public Object selectedUserObject() {
@@ -338,6 +361,8 @@ public class SingleRootClassModelPanel extends JPanel {
         if (node != null) selectNode(node);
     }
 
+    public void refreshAvailableCommands() { updateActionState(); }
+
     private void updateActionState() {
         Object selected = selectedUserObject();
         boolean classContext = selected instanceof GeneratedClassModel
@@ -352,7 +377,9 @@ public class SingleRootClassModelPanel extends JPanel {
                 || selected == ConfigurationSection.TEXT_SOURCES;
 
         renameClassButton.setText(vocabulary ? "Rename vocabulary"
-                : textSource ? "Rename text source" : "Rename class");
+                : population ? "Rename population"
+                : textSource ? "Rename text source"
+                : selected instanceof GeneratedFieldModel ? "Rename field" : "Rename class");
         addClassButton.setText(vocabularyContext ? "Add vocabulary"
                 : textSourceContext ? "Add text source" : "Add class");
         removeButton.setText(population ? "Remove population"
@@ -376,13 +403,16 @@ public class SingleRootClassModelPanel extends JPanel {
         }
 
         renameClassButton.setEnabled(
-                editingEnabled && (classContext || vocabulary || textSource) && !imported);
+                editingEnabled && (classContext || selectionContext || textSource)
+                        && !imported && !derivedOwner);
         addClassButton.setEnabled(editingEnabled);
+        addPopulationButton.setVisible(vocabularyContext || population);
+        addPopulationButton.setEnabled(editingEnabled && !projectModel.classes().isEmpty());
         // Copying needs a class to copy. Pasting needs something copied and somewhere to
         // put it, and neither is about what happens to be selected.
         copyClassButton.setEnabled(editingEnabled && classContext);
         pasteClassButton.setEnabled(editingEnabled && pasteAvailable.getAsBoolean());
-        importClassButton.setEnabled(editingEnabled && classContext);
+        importClassButton.setEnabled(editingEnabled);
         addFieldButton.setEnabled(editingEnabled && classContext && !imported);
         removeButton.setEnabled(editingEnabled
                 && (classContext || selectionContext || textSource)
@@ -407,29 +437,30 @@ public class SingleRootClassModelPanel extends JPanel {
         add(outline, BorderLayout.CENTER);
         if (!structuralEdits) return;
 
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
+        JPanel buttons = new JPanel(new objectview.utils.swing.WrapLayout(FlowLayout.LEFT, 4, 2));
         buttons.add(renameClassButton);
         buttons.add(addClassButton);
+        buttons.add(addPopulationButton);
         buttons.add(copyClassButton);
         buttons.add(pasteClassButton);
         buttons.add(importClassButton);
         buttons.add(addFieldButton);
         buttons.add(removeButton);
 
-        // This panel lives in the narrow left split, so the button row would
-        // otherwise wrap and clip "Add field"/"Remove". Keep them reachable
-        // via a horizontal scrollbar.
-        add(objectview.utils.swing.ScrollPaneUtils.horizontalOnly(buttons), BorderLayout.SOUTH);
+        add(buttons, BorderLayout.SOUTH);
 
-        renameClassButton.addActionListener(e -> renameSelected());
-        addClassButton.addActionListener(e -> addSelectedKind());
-        addFieldButton.addActionListener(e -> addField());
-        removeButton.addActionListener(e -> removeSelected());
+        renameClassButton.addActionListener(e -> runCommand(renameClassButton, this::renameSelected));
+        addClassButton.addActionListener(e -> runCommand(addClassButton, this::addSelectedKind));
+        addPopulationButton.addActionListener(e -> runCommand(addPopulationButton, this::addPopulation));
+        addFieldButton.addActionListener(e -> runCommand(addFieldButton, this::addField));
+        removeButton.addActionListener(e -> runCommand(removeButton, this::removeSelected));
     }
 
     private void renameSelected() {
-        if (selectedUserObject() instanceof VocabularySelection vocabulary) {
-            renameVocabulary(vocabulary);
+        if (selectedUserObject() instanceof Selection selection) {
+            renameSelection(selection);
+        } else if (selectedUserObject() instanceof GeneratedFieldModel field) {
+            renameField(field);
         } else if (selectedUserObject() instanceof domain.config.TextSource text) {
             renameTextSource(text);
         } else {
@@ -450,27 +481,27 @@ public class SingleRootClassModelPanel extends JPanel {
         }
     }
 
-    private void renameVocabulary(VocabularySelection vocabulary) {
-        String name = JOptionPane.showInputDialog(
-                this, "Vocabulary name:", vocabulary.name());
+    private void renameSelection(Selection selection) {
+        String label = selection instanceof PopulationSelection ? "population" : "vocabulary";
+        String name = JOptionPane.showInputDialog(this, "New " + label + " name:", selection.name());
         if (name == null) return;
         try {
-            if (!projectModel.renameSelection(vocabulary.name(), name)) {
+            if (!projectModel.renameSelection(selection.name(), name)) {
                 JOptionPane.showMessageDialog(this,
                         "A class or vocabulary/population named '" + name.trim()
                                 + "' already exists, or the name is blank.",
-                        "Cannot rename vocabulary", JOptionPane.WARNING_MESSAGE);
+                        "Cannot rename " + label, JOptionPane.WARNING_MESSAGE);
                 return;
             }
         } catch (IllegalStateException imported) {
             // Say the actual reason: reporting an ownership refusal as a name clash
             // sends the reader looking for a conflict that does not exist.
             JOptionPane.showMessageDialog(this, imported.getMessage(),
-                    "Cannot rename vocabulary", JOptionPane.WARNING_MESSAGE);
+                    "Cannot rename " + label, JOptionPane.WARNING_MESSAGE);
             return;
         }
         refresh();
-        selectSelection(vocabulary);
+        selectSelection(selection);
         modelChanged.run();
     }
 
@@ -527,6 +558,34 @@ public class SingleRootClassModelPanel extends JPanel {
         projectModel.addSelection(created);
         refresh();
         selectSelection(created);
+        modelChanged.run();
+    }
+
+    private void addPopulation() {
+        String[] classes = projectModel.classes().stream()
+                .map(GeneratedClassModel::className).toArray(String[]::new);
+        if (classes.length == 0) return;
+        var selected = selectedUserObject();
+        Object chosen = JOptionPane.showInputDialog(this, "Class of the population:",
+                "Add population", JOptionPane.PLAIN_MESSAGE, null, classes,
+                selected instanceof PopulationSelection population ? population.className() : classes[0]);
+        if (chosen == null) return;
+        String requested = JOptionPane.showInputDialog(this, "Population name:", chosen + "Population");
+        if (requested == null || requested.isBlank()) return;
+        String name = requested.trim();
+        if (projectModel.findClass(name) != null || projectModel.findSelection(name) != null) {
+            JOptionPane.showMessageDialog(this, "A declaration already uses " + name + ".",
+                    "Cannot add population", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        List<String> qids = SelectionViewerPanel.chooseQids(this, "Add QIDs to " + name);
+        if (qids.isEmpty()) return;
+        var population = new PopulationSelection(name);
+        population.className(chosen.toString());
+        population.instanceQids(qids);
+        projectModel.addSelection(population);
+        refresh();
+        selectSelection(population);
         modelChanged.run();
     }
 
@@ -670,6 +729,69 @@ public class SingleRootClassModelPanel extends JPanel {
         return true;
     }
 
+    private void renameField(GeneratedFieldModel field) {
+        String name = JOptionPane.showInputDialog(this, "New field name:", field.name());
+        if (name == null || name.trim().equals(field.name())) return;
+        try {
+            renameFieldTo(field, name);
+        } catch (IllegalArgumentException refusal) {
+            JOptionPane.showMessageDialog(this, refusal.getMessage(),
+                    "Cannot rename field", JOptionPane.WARNING_MESSAGE);
+        }
+    }
+
+    void renameFieldTo(GeneratedFieldModel field, String requested) {
+        var owner = owningClassOf(field);
+        String name = requested.trim();
+        if (owner == null || owner.isImported()
+                || domain.config.OwnedClassSemantics.isOwnerReferenceField(owner, field)) {
+            throw new IllegalArgumentException("Only a locally declared field can be renamed.");
+        }
+        // The field reaches every subclass too, so the new name must be free in each of them.
+        var reached = projectModel.classes().stream().filter(type -> inherits(type, owner)).toList();
+        if (!name.matches("[A-Za-z_$][A-Za-z0-9_$]*")
+                || GeneratedClassModel.isReservedFieldName(name)
+                || reached.stream().anyMatch(type -> type.effectiveFields(projectModel).stream()
+                        .anyMatch(existing -> existing != field && existing.name().equals(name)))) {
+            throw new IllegalArgumentException("Enter a field name that is a Java identifier and is not already "
+                    + "used by " + owner.className() + " or a class that extends it.");
+        }
+        var types = reached.stream().map(GeneratedClassModel::className)
+                .collect(java.util.stream.Collectors.toSet());
+        int curated = curatedEntries.applyAsInt(types, field.name());
+        if (curated > 0) {
+            throw new IllegalArgumentException("Saved curation keeps " + curated + " "
+                    + (curated == 1 ? "entry" : "entries") + " under " + owner.className() + "." + field.name()
+                    + ". Renaming the field would leave them unused, so it is not renamed.\n"
+                    + "Create the field under its new name, move the curated values, then remove this field. "
+                    + "Saved View, Search and Sort settings name the field too.");
+        }
+        var references = domain.config.ConfigurationReferenceInventory.of(projectModel)
+                .referencesToField(field);
+        if (!references.isEmpty()) {
+            throw new IllegalArgumentException("Change these settings first. They still use "
+                    + owner.className() + "." + field.name() + ".\n"
+                    + String.join("\n", references.stream()
+                            .map(reference -> reference.source().displayName()).distinct().toList()));
+        }
+        if (field.type() == FieldType.ENTITY || !field.fields().isEmpty()) {
+            throw new IllegalArgumentException("Create the field under its new name and update any field paths "
+                    + "that go through it before removing this field.");
+        }
+        var candidate = projectModel.copy();
+        var copy = candidate.findClass(owner.className()).fields().stream()
+                .filter(value -> value.name().equals(field.name())).findFirst().orElseThrow();
+        copy.name(name);
+        domain.config.FieldSourceBindings.synchronizeForSave(candidate);
+        var errors = domain.config.GeneratedProjectModelValidator.introducedErrors(projectModel, candidate);
+        if (!errors.isEmpty()) throw new IllegalArgumentException(errors.getFirst().toString());
+        field.name(name);
+        domain.config.FieldSourceBindings.synchronizeForSave(projectModel);
+        refresh();
+        selectField(field);
+        modelChanged.run();
+    }
+
     private void addClass() {
         String s =
                 JOptionPane.showInputDialog(
@@ -681,10 +803,17 @@ public class SingleRootClassModelPanel extends JPanel {
             return;
         }
 
-        GeneratedClassModel cls =
-                projectModel.getOrCreateClass(
-                        GeneratedViewableSourceGenerator
-                                .sanitizeClassName(s));
+        String name = GeneratedViewableSourceGenerator.sanitizeClassName(s);
+        if (projectModel.findClass(name) != null || projectModel.findSelection(name) != null) {
+            JOptionPane.showMessageDialog(this, "A declaration already uses " + name + ".",
+                    "Cannot add class", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        addClassNamed(name);
+    }
+
+    void addClassNamed(String name) {
+        GeneratedClassModel cls = projectModel.getOrCreateClass(name);
 
         refresh();
         selectClass(cls);
@@ -707,14 +836,19 @@ public class SingleRootClassModelPanel extends JPanel {
                     "Reserved field name", JOptionPane.INFORMATION_MESSAGE);
         }
 
-        GeneratedFieldModel f =
-                cls.addField(
-                        name,
-                        FieldType.AUTO,
-                        FieldCardinality.SINGLE);
+        String fieldName = name.trim();
+        if (cls.effectiveFields(projectModel).stream().anyMatch(field -> field.name().equals(fieldName))) {
+            JOptionPane.showMessageDialog(this, cls.className() + " already has a field named " + fieldName + ".",
+                    "Cannot add field", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        addFieldNamed(cls, fieldName);
+    }
 
+    void addFieldNamed(GeneratedClassModel cls, String name) {
+        GeneratedFieldModel field = cls.addField(name, FieldType.AUTO, FieldCardinality.SINGLE);
         refresh();
-        selectField(f);
+        selectField(field);
         modelChanged.run();
     }
 
@@ -780,15 +914,15 @@ public class SingleRootClassModelPanel extends JPanel {
                     .isOwnerReferenceField(owner, f)) {
                 return;
             }
-            // The `name` field is vestigial now (identity/display comes from the
-            // CanonicalSpec + the generated @Hidden name), so it's freely
-            // removable — and won't be re-added (ensureNameField is gone).
-            if (owner != null) {
-                owner.fields().remove(f);
+            var references = domain.config.ConfigurationReferenceInventory.of(projectModel)
+                    .referencesToField(f);
+            if (!references.isEmpty()) {
+                JOptionPane.showMessageDialog(this, "Open Used by and update the settings that still use "
+                                + f.name() + " before removing it.",
+                        "Cannot remove field", JOptionPane.WARNING_MESSAGE);
+                return;
             }
-
-            refresh();
-            modelChanged.run();
+            removeField(f);
             return;
         }
 
@@ -808,6 +942,24 @@ public class SingleRootClassModelPanel extends JPanel {
             modelChanged.run();
             return;
         }
+    }
+
+    /** Whether {@code type} is {@code base} or extends it through declared base classes. */
+    private boolean inherits(GeneratedClassModel type, GeneratedClassModel base) {
+        var seen = new java.util.HashSet<GeneratedClassModel>();
+        for (var at = type; at != null && seen.add(at); at = at.baseClassName() == null ? null
+                : projectModel.findClass(at.baseClassName())) {
+            if (at == base) return true;
+        }
+        return false;
+    }
+
+    void removeField(GeneratedFieldModel field) {
+        var owner = owningClassOf(field);
+        if (owner == null || !owner.fields().remove(field)) return;
+        refresh();
+        selectClass(owner);
+        modelChanged.run();
     }
 
     /** The mutation behind the confirmed Remove command for a text source. */

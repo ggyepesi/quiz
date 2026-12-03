@@ -5,6 +5,7 @@ import domain.config.ClassConfigurationProjection;
 import domain.config.ClassKind;
 import domain.config.EntityBound;
 import domain.config.GeneratedClassModel;
+import domain.config.GeneratedFieldModel;
 import domain.config.GeneratedProjectModel;
 import domain.config.GeneratedProjectModelStore;
 import domain.config.GraphClassSource;
@@ -166,6 +167,163 @@ class ClassConfigurationTreeTest {
         });
     }
 
+    @Test void aNewWorkingProjectCanAuthorDeclarationsAndSaveThem(
+            @org.junit.jupiter.api.io.TempDir java.nio.file.Path directory) throws Exception {
+        var storage = dataset.DomainStorage.in(directory.toFile());
+        var model = new GeneratedProjectModel();
+        model.name("Astronomy");
+        model.projectKind(GeneratedProjectModel.ProjectKind.MODEL);
+        var root = new GeneratedClassModel("CelestialBody");
+        model.rootClass(root);
+        var loaded = domain.transform.app.DomainCatalog.newWorkingProject(model, storage);
+        var backing = loaded.capability(ProjectBacking.class);
+        assertSame(model, backing.projectModel());
+        assertFalse(backing.modelFile().exists());
+
+        SwingUtilities.invokeAndWait(() -> {
+            var controller = new TransformController(loaded, null);
+            try (var panel = ProjectConfigurationPanel.editWorkingConfiguration(backing, controller,
+                    ignored -> { }, ignored -> { }, (clazz, graphChanged) -> { },
+                    () -> { }, () -> { }, () -> { })) {
+                var outline = find(panel, SingleRootClassModelPanel.class);
+                outline.addClassNamed("Moon");
+                var moon = model.findClass("Moon");
+                assertSame(moon, panel.selectedConstruct());
+                assertTrue(outline.renameSelectedClassTo("NaturalSatellite"));
+                assertSame(moon, panel.selectedConstruct());
+
+                outline.addFieldNamed(moon, "label");
+                var label = moon.fields().getFirst();
+                assertSame(label, panel.selectedConstruct());
+                outline.renameFieldTo(label, "alternateLabel");
+                assertSame(label, panel.selectedConstruct());
+                outline.addFieldNamed(moon, "temporary");
+                outline.removeField(moon.fields().getLast());
+                assertEquals(List.of("alternateLabel"), moon.fields().stream()
+                        .map(GeneratedFieldModel::name).toList());
+                assertTrue(backing.unsavedModelChanges().contains("Project declarations"));
+
+                // A subclass already using the new name refuses the rename.
+                outline.addClassNamed("Ganymede");
+                var ganymede = model.findClass("Ganymede");
+                ganymede.baseClassName("NaturalSatellite");
+                outline.addFieldNamed(ganymede, "nickname");
+                var clash = org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                        () -> outline.renameFieldTo(label, "nickname"));
+                assertTrue(clash.getMessage().contains("a class that extends it"), clash.getMessage());
+                // A curated value on a subclass instance keeps the field's name in place.
+                loaded.capability(domain.curation.Curatable.class).curation()
+                        .put("Ganymede", "Q3169", "alternateLabel", "Jupiter III", "manual", null);
+                var curated = org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                        () -> outline.renameFieldTo(label, "otherLabel"));
+                assertTrue(curated.getMessage().startsWith("Saved curation keeps 1 entry"), curated.getMessage());
+                assertEquals("alternateLabel", label.name());
+                outline.removeField(ganymede.fields().getFirst());
+                model.removeClass(ganymede);
+            }
+        });
+        backing.writeProjectModel();
+        var reopened = new GeneratedProjectModelStore().load(backing.modelFile());
+        assertEquals("alternateLabel", reopened.findClass("NaturalSatellite").fields().getFirst().name());
+        assertFalse(backing.snapshotFile().exists());
+    }
+
+    @Test void declarationCommandsAndClassKindChangesSettleTheCurrentDraft() throws Exception {
+        var model = new GeneratedProjectModel();
+        model.name("Astronomy");
+        var root = new GeneratedClassModel("Star");
+        model.rootClass(root);
+        var backing = new FixtureProject(model, new ArrayList<>());
+        var controller = new TransformController(new SnapshotDomain(List.of()), null);
+        var opened = new java.util.concurrent.atomic.AtomicReference<ProjectConfigurationPanel>();
+        var asked = new ArrayList<String>();
+        try {
+            SwingUtilities.invokeAndWait(() -> {
+                var panel = ProjectConfigurationPanel.editWorkingConfiguration(backing, controller,
+                        ignored -> { }, ignored -> { }, (clazz, graphChanged) -> { },
+                        () -> { }, () -> { }, () -> { });
+                opened.set(panel);
+                var editor = find(panel, ClassSourcePanel.class);
+                all(editor, JTextField.class).stream().filter(field -> "class.alias".equals(field.getName()))
+                        .findFirst().orElseThrow().setText("Stars");
+                assertTrue(panel.hasUnappliedEdits());
+                panel.unappliedDecision((construct, action) -> {
+                    asked.add(action);
+                    return process.swing.Dialogs.UnappliedEdits.STAY;
+                });
+                button(find(panel, SingleRootClassModelPanel.class), "Add field").doClick();
+                classKind(panel).setSelectedItem(ClassKind.STATEMENT);
+            });
+            SwingUtilities.invokeAndWait(() -> {
+                var panel = opened.get();
+                assertEquals(List.of("Add field", "changing the class kind"), asked);
+                assertTrue(panel.hasUnappliedEdits());
+                assertEquals(ClassKind.SOURCE, classKind(panel).getSelectedItem());
+                assertEquals(ClassKind.SOURCE, root.classKind());
+                assertTrue(root.fields().isEmpty());
+
+                panel.unappliedDecision((construct, action) -> process.swing.Dialogs.UnappliedEdits.APPLY);
+                classKind(panel).setSelectedItem(ClassKind.STATEMENT);
+            });
+            SwingUtilities.invokeAndWait(() -> {
+                assertEquals("Stars", root.alias());
+                assertEquals(ClassKind.STATEMENT, root.classKind());
+                assertFalse(opened.get().hasUnappliedEdits());
+            });
+        } finally {
+            if (opened.get() != null) SwingUtilities.invokeAndWait(opened.get()::close);
+        }
+    }
+
+    private static JComboBox<?> classKind(Container panel) {
+        return all(panel, JComboBox.class).stream().filter(combo -> "class.kind".equals(combo.getName()))
+                .findFirst().orElseThrow();
+    }
+
+    @Test void authoredTextSourcesAndPopulationsUseTheUnifiedConfiguration() throws Exception {
+        var model = new GeneratedProjectModel();
+        var root = new GeneratedClassModel("Work");
+        root.seedQids().add("Q1");
+        model.rootClass(root);
+        var text = new domain.config.TextSource("Edition");
+        text.workQid("Q1");
+        text.pages(List.of("Original"));
+        model.addTextSource(text);
+        var population = new PopulationSelection("Works");
+        population.className("Work");
+        population.instanceQids(List.of("Q1"));
+        model.addSelection(population);
+
+        SwingUtilities.invokeAndWait(() -> {
+            var backing = new FixtureProject(model, new ArrayList<>());
+            var controller = new TransformController(new SnapshotDomain(List.of()), null);
+            try (var panel = ProjectConfigurationPanel.editWorkingConfiguration(backing, controller,
+                    ignored -> { }, ignored -> { }, (clazz, graphChanged) -> { },
+                    () -> { }, () -> { }, () -> { })) {
+                panel.selectConstruct(text);
+                var editor = find(panel, TextSourceEditorPanel.class);
+                var pages = all(editor, javax.swing.JTextArea.class).stream()
+                        .filter(area -> "textSource.pages".equals(area.getName())).findFirst().orElseThrow();
+                pages.setText("Revised edition");
+                assertTrue(panel.hasUnappliedEdits());
+                assertEquals(List.of("Original"), text.pages());
+                button(panel, "Apply text source").doClick();
+                assertEquals(List.of("Revised edition"), text.pages());
+                assertFalse(panel.hasUnappliedEdits());
+                assertTrue(backing.unsavedModelChanges().contains("Text source Edition"));
+
+                panel.selectConstruct(population);
+                var selections = find(panel, SelectionViewerPanel.class);
+                selections.addQids(population, List.of("Q2"));
+                assertEquals(List.of("Q1", "Q2"), population.instanceQids());
+                assertTrue(backing.unsavedModelChanges().contains("Works"));
+                panel.setEditingEnabled(false);
+                selections.addQids(population, List.of("Q3"));
+                assertEquals(List.of("Q1", "Q2"), population.instanceQids());
+            }
+        });
+    }
+
     @Test void unifiedAggregateAndStatementEditorsStageTheirOwnControls() throws Exception {
         var model = new GeneratedProjectModelStore().load(new File(
                 "../data/wikidata/nobelprizes/nobelprizes.model.json"));
@@ -176,7 +334,7 @@ class ClassConfigurationTreeTest {
             var backing = new FixtureProject(model, new ArrayList<>());
             var controller = new TransformController(new SnapshotDomain(List.of()), null);
             try (var panel = ProjectConfigurationPanel.editWorkingConfiguration(backing, controller,
-                    ignored -> { }, ignored -> { }, (clazz, graphChanged) -> { }, () -> { }, () -> { })) {
+                    ignored -> { }, ignored -> { }, (clazz, graphChanged) -> { }, () -> { }, () -> { }, () -> { })) {
                 panel.selectConstruct(aggregate);
                 assertFalse(panel.hasUnappliedEdits());
                 var aggregateEditor = find(panel, AggregateClassPanel.class);
@@ -224,7 +382,7 @@ class ClassConfigurationTreeTest {
             var backing = new FixtureProject(model, new ArrayList<>());
             var controller = new TransformController(new SnapshotDomain(List.of()), null);
             try (var panel = ProjectConfigurationPanel.editWorkingConfiguration(backing, controller,
-                    ignored -> { }, ignored -> { }, (clazz, graphChanged) -> { }, () -> { }, () -> { })) {
+                    ignored -> { }, ignored -> { }, (clazz, graphChanged) -> { }, () -> { }, () -> { }, () -> { })) {
                 var navigator = find(panel, SingleRootClassModelPanel.class);
                 var projectTree = find(navigator, JTree.class);
                 var aggregate = find(panel, AggregateClassPanel.class);

@@ -50,6 +50,7 @@ import java.util.List;
 import java.util.prefs.Preferences;
 import domain.workbench.ui.ExploreByExamplePanel;
 import domain.workbench.ui.ProjectPicker;
+import domain.workbench.ui.ProjectCreation;
 
 public class ModelBuilderFrame extends JFrame {
 
@@ -65,7 +66,6 @@ public class ModelBuilderFrame extends JFrame {
 
     private final dataset.DomainStorage storage = dataset.DomainStorage.inDefaultLocation();
     /** Survives switching domains: copying here and pasting there is the point. */
-    private final ClassClipboard classClipboard = new ClassClipboard();
     private final GeneratedProjectModel projectModel =
             GeneratedProjectModel.constellationDemo();
 
@@ -636,10 +636,11 @@ public class ModelBuilderFrame extends JFrame {
             modelChanged();
             refreshProjectKindUi();
         });
-        classModelPanel.onCopyClass(this::copyClassConfiguration);
-        classModelPanel.onPasteClass(this::pasteClassConfiguration);
-        classModelPanel.onImportClass(this::importClassConfiguration);
-        classModelPanel.pasteAvailable(() -> classClipboard.canPasteInto(projectModel));
+        new ClassTransferActions(classModelPanel, storage, sourceWorkbench::applyEdits);
+        classModelPanel.curatedEntries((types, field) -> {
+            var file = domain.curation.ManualCuration.fileForSnapshot(storage.snapshotFile(projectModel.name()));
+            return file.isFile() ? new domain.curation.ManualCuration(file).load().entriesForField(types, field) : 0;
+        });
 
         sourceWorkbench.afterApplyField(f -> {
             modelChanged();
@@ -1306,202 +1307,6 @@ public class ModelBuilderFrame extends JFrame {
         logWindow.info("Will re-fetch " + declarationKey + " on the next Enrich.");
     }
 
-    /**
-     * Copy takes the class in front of the reader. There is nothing to choose: the source
-     * is where they are, which is what makes paste — not copy — the operation that asks.
-     */
-    private void copyClassConfiguration() {
-        sourceWorkbench.applyEdits();
-        GeneratedClassModel selected = classModelPanel.selectedClassOrRoot();
-        if (selected == null) return;
-        if (selected.isImported()) {
-            JOptionPane.showMessageDialog(this,
-                    selected.className() + " is imported from " + selected.importedFrom()
-                            + ".\n\nCopy it from that model, so the copy is of the class "
-                            + "as its owner defines it.",
-                    "Copy class", JOptionPane.INFORMATION_MESSAGE);
-            return;
-        }
-        classClipboard.copy(projectModel, selected.className());
-        classModelPanel.refresh();
-        JOptionPane.showMessageDialog(this,
-                selected.className() + " copied from " + projectModel.name()
-                        + ".\n\nOpen the domain or model to put it in, then Paste class.",
-                "Copy class", JOptionPane.INFORMATION_MESSAGE);
-    }
-
-    /** Paste puts the copied class where the reader now is. */
-    private void pasteClassConfiguration() {
-        if (!classClipboard.canPasteInto(projectModel)) {
-            JOptionPane.showMessageDialog(this,
-                    classClipboard.refusalFor(projectModel),
-                    "Paste class", JOptionPane.INFORMATION_MESSAGE);
-            return;
-        }
-        bringIn(classClipboard.snapshot(), classClipboard.className(),
-                classClipboard.sourceName(), ClassImportPlan.Ownership.COPY);
-    }
-
-    private void importClassConfiguration() {
-        boolean importing = true;
-        try {
-            sourceWorkbench.applyEdits();
-            java.util.List<String> sources =
-                    storage.importSourcesFor(projectModel.name());
-            if (sources.isEmpty()) {
-                JOptionPane.showMessageDialog(this,
-                        "No saved model is available to import from.\n\n"
-                                + "An imported class stays owned by the model it comes "
-                                + "from. Create a model and put the classes there first "
-                                + "— copy and paste them in from a domain.",
-                        "Import class", JOptionPane.INFORMATION_MESSAGE);
-                return;
-            }
-            java.util.LinkedHashMap<String, String> labelled =
-                    new java.util.LinkedHashMap<>();
-            for (String name : sources) labelled.put(name + "  (model)", name);
-            Object[] sourceChoices = labelled.keySet().toArray();
-            String chosen = (String) JOptionPane.showInputDialog(
-                    this, "Import a class from:", "Import class",
-                    JOptionPane.PLAIN_MESSAGE, null, sourceChoices, sourceChoices[0]);
-            if (chosen == null) return;
-            String domain = labelled.get(chosen);
-            if (domain == null) return;
-
-            File sourceFile = storage.modelFileOf(domain);
-            GeneratedProjectModel source = new GeneratedProjectModelStore().load(sourceFile);
-            java.util.List<String> classNames = source.classes().stream()
-                    .map(GeneratedClassModel::className).toList();
-            String className = (String) JOptionPane.showInputDialog(
-                    this, "Class:", "Import from " + domain,
-                    JOptionPane.PLAIN_MESSAGE, null, classNames.toArray(),
-                    classNames.getFirst());
-            if (className == null) return;
-            bringIn(source, className, domain, ClassImportPlan.Ownership.IMPORT);
-        } catch (Exception failure) {
-            JOptionPane.showMessageDialog(this,
-                    failure.getMessage() == null ? failure.toString() : failure.getMessage(),
-                    "Could not import class", JOptionPane.ERROR_MESSAGE);
-        }
-    }
-
-    /**
-     * Brings one class from {@code source} into this project — the half paste and import
-     * share. What differs is where the source came from and whether the result is this
-     * project's own, and both are settled before this is called.
-     */
-    private void bringIn(GeneratedProjectModel source, String className,
-            String domain, ClassImportPlan.Ownership ownership) {
-        boolean importing = ownership == ClassImportPlan.Ownership.IMPORT;
-        try {
-            sourceWorkbench.applyEdits();
-            ClassImportPlan plan = ClassImportPlan.of(source, projectModel, className);
-            DefaultListModel<String> dependencyModel = new DefaultListModel<>();
-            plan.dependencyClassNames().forEach(dependencyModel::addElement);
-            JList<String> dependencies = new JList<>(dependencyModel);
-            dependencies.setVisibleRowCount(Math.min(8,
-                    Math.max(2, dependencyModel.getSize())));
-            dependencies.setSelectionMode(
-                    ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
-            if (!dependencyModel.isEmpty()) {
-                dependencies.setSelectionInterval(0, dependencyModel.size() - 1);
-                dependencies.setEnabled(!importing);
-            }
-
-            JTextArea preview = new JTextArea(8, 52);
-            preview.setEditable(false);
-            preview.setLineWrap(true);
-            preview.setWrapStyleWord(true);
-            preview.setText((importing ? "Import " : "Paste ") + className + " from "
-                    + domain + " into " + projectModel.name() + ".\n\n"
-                    + (importing
-                            ? "The class stays owned by " + domain
-                                    + ". It is shown and used here, and edited there.\n\n"
-                            : "The copy belongs to " + projectModel.name()
-                                    + " and is edited here like any other class.\n\n")
-                    + "Class configuration: identity, display name, inheritance, "
-                    + "fields and source bindings.\n"
-                    + "Supporting declarations: " + plan.selections().size()
-                    + " selection(s), " + plan.kindRules().size()
-                    + " entity-kind rule(s).\n"
-                    + "\nGenerated instances, observed vocabulary values, counts "
-                    + "and curation are not copied.");
-
-            JPanel choices = new JPanel();
-            choices.setLayout(new BoxLayout(choices, BoxLayout.Y_AXIS));
-            // First, and outside the preview. Inside it the warning sat below a screenful
-            // of description in a scrolling area, so the one question that loses work was
-            // the one thing a reader had to go looking for.
-            JLabel warning = new JLabel();
-            warning.setForeground(new java.awt.Color(150, 40, 40));
-            warning.setBorder(BorderFactory.createEmptyBorder(2, 2, 8, 2));
-            warning.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
-            choices.add(warning);
-            Runnable updateConflicts = () -> {
-                java.util.Set<String> conflicts = plan.conflicts(ownership,
-                        new java.util.LinkedHashSet<>(dependencies.getSelectedValuesList()));
-                warning.setVisible(!conflicts.isEmpty());
-                warning.setText("<html><b>"
-                        + (importing
-                                ? "Already here, so this import is refused: "
-                                : "Already here and REPLACED, losing what is here now: ")
-                        + String.join(", ", conflicts)
-                        + "</b><br>"
-                        + (importing
-                                ? "Rename or remove them first."
-                                : "Cancel and rename it first if you want to keep both.")
-                        + "</html>");
-            };
-            updateConflicts.run();
-            dependencies.addListSelectionListener(event -> {
-                if (!event.getValueIsAdjusting()) updateConflicts.run();
-            });
-            JScrollPane previewScroll = new JScrollPane(preview);
-            previewScroll.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
-            choices.add(previewScroll);
-            if (!dependencyModel.isEmpty()) {
-                choices.add(Box.createVerticalStrut(8));
-                choices.add(new JLabel(importing
-                        ? "Required dependent classes:"
-                        : "Dependent classes (selected = copy):"));
-                choices.add(new JScrollPane(dependencies));
-            }
-            // Replace or cancel, asked once. A second control offering to keep the
-            // existing declaration asked the same question a different way, and the
-            // answer it added is better reached by renaming what is here first.
-            int accepted = JOptionPane.showConfirmDialog(this, choices,
-                    importing ? "Import class" : "Paste class",
-                    JOptionPane.OK_CANCEL_OPTION,
-                    !warning.isVisible()
-                            ? JOptionPane.PLAIN_MESSAGE : JOptionPane.WARNING_MESSAGE);
-            if (accepted != JOptionPane.OK_OPTION) return;
-
-            java.util.LinkedHashSet<String> selected =
-                    new java.util.LinkedHashSet<>(dependencies.getSelectedValuesList());
-            selected.add(className);
-            java.util.List<GeneratedClassModel> imported =
-                    plan.apply(selected, ownership);
-            modelChanged();
-            GeneratedClassModel copied = projectModel.findClass(className);
-            if (copied != null) classModelPanel.selectClass(copied);
-            sourceWorkbench.edit(copied);
-            JOptionPane.showMessageDialog(this,
-                    imported.isEmpty()
-                            ? "The selected target declarations were reused."
-                            : (importing ? "Imported " : "Pasted ") + imported.size()
-                                    + " class configuration(s): "
-                                    + imported.stream().map(GeneratedClassModel::className)
-                                            .collect(java.util.stream.Collectors.joining(", ")),
-                    importing ? "Import class" : "Paste class",
-                    JOptionPane.INFORMATION_MESSAGE);
-        } catch (Exception failure) {
-            JOptionPane.showMessageDialog(this,
-                    failure.getMessage() == null ? failure.toString() : failure.getMessage(),
-                    importing ? "Could not import class" : "Could not paste class",
-                    JOptionPane.ERROR_MESSAGE);
-        }
-    }
-
     private void modelChanged() {
         restampRenamedInstances();
         classModelPanel.refresh();
@@ -1862,21 +1667,9 @@ public class ModelBuilderFrame extends JFrame {
     }
 
     private void newProject() {
-        JTextField nameField = new JTextField(22);
-        JComboBox<GeneratedProjectModel.ProjectKind> kind = new JComboBox<>(
-                GeneratedProjectModel.ProjectKind.values());
-        JPanel form = new JPanel(new GridLayout(0, 2, 6, 6));
-        form.add(new JLabel("Name:"));
-        form.add(nameField);
-        form.add(new JLabel("Kind:"));
-        form.add(kind);
-        if (JOptionPane.showConfirmDialog(this, form, "New domain or model",
-                JOptionPane.OK_CANCEL_OPTION, JOptionPane.QUESTION_MESSAGE)
-                != JOptionPane.OK_OPTION) return;
-        String name = nameField.getText().trim();
-        if (name.isBlank()) {
-            return;
-        }
+        GeneratedProjectModel fresh = ProjectCreation.choose(this);
+        if (fresh == null) return;
+        String name = fresh.name();
         String requestedKey = dataset.DomainStorage.key(name);
         String existingName = storage.modelBackedNames().stream()
                 .filter(candidate -> dataset.DomainStorage.key(candidate).equals(requestedKey))
@@ -1898,12 +1691,6 @@ public class ModelBuilderFrame extends JFrame {
             return;
         }
 
-        GeneratedProjectModel fresh = new GeneratedProjectModel();
-        fresh.name(name);
-        fresh.projectKind((GeneratedProjectModel.ProjectKind) kind.getSelectedItem());
-        // Start with one neutrally-named root class the user then configures.
-        fresh.rootClass().className(
-                GeneratedViewableSourceGenerator.sanitizeClassName(name));
         replaceOpenProject(fresh, domain.datasource.graph.GraphDiscoveryState.EMPTY);
         modelChanged();
         classModelPanel.selectClass(projectModel.rootClass());

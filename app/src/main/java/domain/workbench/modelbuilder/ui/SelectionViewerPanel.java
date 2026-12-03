@@ -29,12 +29,15 @@ public class SelectionViewerPanel extends JPanel {
     private final WikidataApiClient api;
     private final WikidataSparqlClient sparql;
     private final JComboBox<Selection> selectionBox = new JComboBox<>();
+    private final JPanel chooser = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
     private final JPanel entities = new JPanel(new BorderLayout());
     private SearchableView entitiesView;
     private List<? extends Viewable> shownEntities = List.of();
     private List<String> selectedQids = List.of();
     private final JPanel reusableHolder = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
     private final JButton removeButton = new JButton("Remove selected");
+    private final JButton addQids = new JButton("Add QIDs…");
+    private boolean editingEnabled = true;
     private final JButton addPopulationMembers = new JButton("Add selected instances");
     // Labels this panel has been told, by QID. A vocabulary stores QIDs only, so
     // without this the six prizes just picked BY LABEL redraw as six bare QIDs.
@@ -52,9 +55,8 @@ public class SelectionViewerPanel extends JPanel {
         this.api = api;
         this.sparql = sparql;
 
-        JPanel top = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
-        top.add(new JLabel("Vocabulary / population:"));
-        top.add(selectionBox);
+        chooser.add(new JLabel("Vocabulary / population:"));
+        chooser.add(selectionBox);
         selectionBox.setRenderer((list, value, index, selected, focus) -> {
             JLabel label = new JLabel(
                     value == null ? "" : value.name() + "  [" + value.kind() + "]");
@@ -67,18 +69,21 @@ public class SelectionViewerPanel extends JPanel {
 
         JPanel entityActions = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 3));
         entityActions.add(reusableHolder);
+        addQids.setVisible(false);
+        entityActions.add(addQids);
         entityActions.add(addPopulationMembers);
         entityActions.add(removeButton);
         JPanel south = new JPanel(new BorderLayout());
         south.add(entityActions, BorderLayout.NORTH);
         south.add(status, BorderLayout.SOUTH);
 
-        add(top, BorderLayout.NORTH);
+        add(chooser, BorderLayout.NORTH);
         add(entities, BorderLayout.CENTER);
         add(south, BorderLayout.SOUTH);
 
         selectionBox.addActionListener(e -> showChosen());
         removeButton.addActionListener(e -> removeSelectedEntities());
+        addQids.addActionListener(e -> addQids());
         addPopulationMembers.addActionListener(e -> addPopulationMembers());
         refreshSelections();
     }
@@ -110,6 +115,47 @@ public class SelectionViewerPanel extends JPanel {
         updateActions();
     }
 
+    public void editExplicitQids() {
+        addQids.setVisible(true);
+        updateActions();
+    }
+
+    public void setEditingEnabled(boolean enabled) {
+        editingEnabled = enabled;
+        updateActions();
+    }
+
+    private boolean writable(Selection selection) {
+        return editingEnabled && selection != null && editable.test(selection);
+    }
+
+    private void addQids() {
+        Selection selection = chosenSelection();
+        if (!writable(selection)) return;
+        List<String> qids = chooseQids(this, "Add QIDs to " + selection.name());
+        if (!qids.isEmpty()) addQids(selection, qids);
+    }
+
+    void addQids(Selection selection, List<String> qids) {
+        if (!writable(selection)) return;
+        if (selection instanceof VocabularySelection) {
+            grow(qids, 0);
+        } else if (selection instanceof PopulationSelection population) {
+            growPopulation(population, qids);
+        }
+    }
+
+    static List<String> chooseQids(Component owner, String title) {
+        JTextArea qids = new JTextArea();
+        var editor = WikidataIdLines.qidList(qids);
+        int result = JOptionPane.showConfirmDialog(owner, editor, title,
+                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+        return result == JOptionPane.OK_OPTION
+                ? java.util.Arrays.stream(qids.getText().split("[,;\\s]+"))
+                    .filter(wikidata.WikidataIds::isQid).distinct().toList()
+                : List.of();
+    }
+
     private Selection chosenSelection() {
         return (Selection) selectionBox.getSelectedItem();
     }
@@ -130,6 +176,7 @@ public class SelectionViewerPanel extends JPanel {
     /** Shows the Selection chosen in the model tree, rather than making the reader
      * find the same object again in this panel's combo box. */
     public void edit(Selection selection) {
+        chooser.setVisible(!addQids.isVisible() || selection == null);
         refreshSelections();
         choose(selection);
         showChosen();
@@ -237,7 +284,7 @@ public class SelectionViewerPanel extends JPanel {
     /** The one way a vocabulary grows: added in order, never twice, rejects reported. */
     private void grow(List<String> qids, long rejected) {
         if (!(chosenSelection() instanceof VocabularySelection vocabulary)
-                || !editable.test(vocabulary)) return;
+                || !writable(vocabulary)) return;
         LinkedHashSet<String> values = new LinkedHashSet<>(vocabulary.valueQids());
         int before = values.size();
         values.addAll(qids);
@@ -250,7 +297,7 @@ public class SelectionViewerPanel extends JPanel {
 
     private void removeSelectedEntities() {
         Selection selection = chosenSelection();
-        if (selection == null || !editable.test(selection) || selectedQids.isEmpty()) return;
+        if (!writable(selection) || selectedQids.isEmpty()) return;
         LinkedHashSet<String> removed = new LinkedHashSet<>(selectedQids);
         switch (selection) {
             case VocabularySelection vocabulary -> vocabulary.valueQids(vocabulary.valueQids().stream()
@@ -269,9 +316,13 @@ public class SelectionViewerPanel extends JPanel {
 
     private void addPopulationMembers() {
         if (!(chosenSelection() instanceof PopulationSelection population)
-                || !editable.test(population)) return;
+                || !writable(population)) return;
+        growPopulation(population, populationMembers.apply(population));
+    }
+
+    private void growPopulation(PopulationSelection population, List<String> qids) {
         var members = new LinkedHashSet<>(population.instanceQids());
-        if (!members.addAll(populationMembers.apply(population))) return;
+        if (!members.addAll(qids)) return;
         population.instanceQids(List.copyOf(members));
         showChosen();
         afterChange.accept(population);
@@ -279,9 +330,11 @@ public class SelectionViewerPanel extends JPanel {
 
     void updateActions() {
         Selection selection = chosenSelection();
-        boolean writable = selection != null && editable.test(selection);
+        boolean writable = writable(selection);
+        addQids.setEnabled(writable);
         boolean population = selection instanceof PopulationSelection;
-        addPopulationMembers.setVisible(writable && population);
+        addPopulationMembers.setVisible(writable && population
+                && (!addQids.isVisible() || !populationMembers.apply((PopulationSelection) selection).isEmpty()));
         addPopulationMembers.setEnabled(writable && selection instanceof PopulationSelection p
                 && !p.instanceQids().containsAll(populationMembers.apply(p)));
         removeButton.setEnabled(writable && !selectedQids.isEmpty()

@@ -246,6 +246,14 @@ public final class ConfigurationReferenceInventory {
                 .filter(reference -> isClassTarget(reference.target(), clazz)).toList();
     }
 
+    /** References through a class or any of its subclasses resolve to the same field. */
+    public List<Reference> referencesToField(GeneratedFieldModel field) {
+        if (field == null) return List.of();
+        return entries.stream().map(Entry::reference)
+                .filter(reference -> reference.target().kind() == SiteKind.FIELD)
+                .filter(reference -> resolve(reference.target()) == field).toList();
+    }
+
     public List<Reference> referencesToTextSource(TextSource text) {
         if (text == null) return List.of();
         String id = text.declarationId();

@@ -132,6 +132,23 @@ class ProjectSaveTest {
         assertFalse(recovery.snapshotFile().exists(), "the save that persists the run ends it");
     }
 
+    @Test void aGroupOnlySaveKeepsTheRecoveryGraph() throws Exception {
+        var storage = DomainStorage.in(root.toFile());
+        var model = domain();
+        ProjectSave.plan(new ProjectSave.Input(model, run(model, member("Q1")), null, List.of()),
+                storage).write();
+        var recovery = recovery(storage, model, DomainSave.signature(model));
+        var group = new EditableGroup("All stars");
+        group.addGroup(new EditableGroup("Selected stars"));
+        var edited = new WikidataDynamicObjectJsonStore.LoadedGroupRoot("Star",
+                domain.transform.app.ViewableToWdo.pool(List.of(group)).getFirst());
+        ProjectSave.plan(new ProjectSave.Input(model, null, null, List.of(), List.of(),
+                List.of(edited)), storage).write();
+
+        assertTrue(recovery.canResume(model));
+        assertEquals(1, ProjectLoad.read(storage.snapshotFile(model.name())).groupRootBindings().size());
+    }
+
     @Test void aSaveOfAnotherModelLeavesARecoveryGraphItDidNotProduce() throws Exception {
         var storage = DomainStorage.in(root.toFile());
         var model = domain();

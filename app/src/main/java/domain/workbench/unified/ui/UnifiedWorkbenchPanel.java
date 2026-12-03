@@ -307,11 +307,11 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         instancesWindow = new InstancesWindow(this, project.projectModel(), runState,
                 graphReview.results(), this::showGraphFrontier, this::applyGraphResult,
                 () -> project.modelFile(), population -> {
-                    if (busy()) return;
+                    if (busy() || !configuration.resolveUnappliedEdits("creating a population selection")) return;
                     project.projectModel().replaceSelection(population);
                     project.populationChanged(population);
                     configuration.showNewConstruct(population);
-                    updateSave();
+                    declarationChanged();
                 });
         instancesWindow.instanceDomain(domain);
         generationWorkflows = new GenerationWorkflows(run -> installAcceptedRun(run, true),
@@ -609,7 +609,8 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
     private ProjectConfigurationPanel projectConfiguration() {
         var panel = ProjectConfigurationPanel.editWorkingConfiguration(project, transform,
                 this::constructSelected, this::fieldApplied, this::classApplied,
-                this::refreshPreview, this::updateSave);
+                this::refreshPreview, this::updateSave, this::declarationChanged);
+        panel.useQueryRunner(queries.runner());
         // The editors' own minimum (over 600 px) would otherwise win the split on any
         // window shorter than about 870 px and squeeze the actions out of sight.
         panel.setMinimumSize(new Dimension(0, CONFIGURATION_MINIMUM_HEIGHT));
@@ -1333,6 +1334,16 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         for (var child : element.children()) appendConfiguration(text, child, indent + "  ");
     }
 
+    private void declarationChanged() {
+        graphReview.declarationsChanged();
+        if (buildPlanOpen) resetBuild("");
+        resetGraphRun("");
+        compilePlan();
+        acquisitionTargetCurrent = false;
+        fieldSelected(selectedField);
+        refreshPreview();
+    }
+
     private void classApplied(GeneratedClassModel clazz, boolean graphChanged) {
         membershipDiscovery.showClass(project.projectModel(), clazz);
         if (graphChanged) graphReview.configurationChanged(clazz);
@@ -1610,6 +1621,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
     }
 
     private void blockInput(boolean block) {
+        configuration.setEditingEnabled(!block);
         JRootPane root = getRootPane();
         if (root == null) return;
         Component glass = root.getGlassPane();
@@ -1690,6 +1702,8 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
             startSave(closeWindow);
         }
     }
+
+    public void refreshConfigurationActions() { configuration.refreshAvailableCommands(); }
 
     @Override public void close() {
         instancesWindow.close();

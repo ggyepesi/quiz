@@ -18,7 +18,8 @@ public final class UnifiedWorkbenchApp {
     public static void main(String[] args) {
         var storage = DomainStorage.inDefaultLocation();
         DomainNavigator.showProjects(storage, () -> DomainCatalog.runBacked(storage),
-                "Unified Workbench — saved projects", UnifiedWorkbenchApp::openFrame);
+                "Unified Workbench — projects", UnifiedWorkbenchApp::openFrame,
+                model -> DomainCatalog.newWorkingProject(model, storage));
     }
 
     public static JFrame openFrame(DomainModel domain, String name) {
@@ -35,6 +36,10 @@ public final class UnifiedWorkbenchApp {
         frame.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
         frame.add(panel);
         frame.addWindowListener(new WindowAdapter() {
+            @Override public void windowActivated(WindowEvent event) {
+                panel.refreshConfigurationActions();
+            }
+
             @Override public void windowClosing(WindowEvent event) {
                 panel.requestClose(frame::dispose);
             }

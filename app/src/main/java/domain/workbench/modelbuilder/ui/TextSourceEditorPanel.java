@@ -189,12 +189,16 @@ final class TextSourceEditorPanel extends JPanel {
     /** Writes the draft to the shown text source; true when that changed it. */
     boolean applyEdits() {
         if (!differs()) return false;
-        shown.workQid(work());
-        shown.site(site());
-        shown.division(division());
-        shown.pages(pages());
+        writeDraft(shown);
         refreshOverview();
         return true;
+    }
+
+    void writeDraft(TextSource target) {
+        target.workQid(work());
+        target.site(site());
+        target.division(division());
+        target.pages(pages());
     }
 
     private String work() {

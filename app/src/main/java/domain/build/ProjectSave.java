@@ -306,11 +306,12 @@ public final class ProjectSave {
     public Result write() throws Exception {
         guard.requireDestination(storage, name());
         Result result = guard.write(this::writeFiles);
-        // The finalized generation graph is kept until a save persists its run: a save
-        // refused by the concurrency guard must not cost the acquisition (directive 22).
-        // Only a save of the model that produced it ends its purpose.
-        GenerationRecoveryStore recovery = GenerationRecoveryStore.in(storage, name());
-        if (recovery.canResume(input.model())) recovery.clear();
+        // Keep the finalized generation graph until a save publishes its generated run.
+        Run run = input.run();
+        if (run != null && result.instancesWritten() > 0) {
+            GenerationRecoveryStore recovery = GenerationRecoveryStore.in(storage, name());
+            if (recovery.matches(run.modelSignature())) recovery.clear();
+        }
         return result;
     }
 

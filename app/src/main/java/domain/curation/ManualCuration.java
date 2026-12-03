@@ -297,6 +297,23 @@ public final class ManualCuration implements CorrectionSource {
         return ContentDigest.sha256(MAPPER.writerWithDefaultPrettyPrinter().writeValueAsString(doc)).encoded();
     }
 
+    /**
+     * Curation entries kept under one field of the given classes: corrections (including those on
+     * paths below the field), field declarations and source recipes. A correction saved without a
+     * class may belong to any of them, so it counts too.
+     */
+    public int entriesForField(java.util.Set<String> types, String field) {
+        java.util.function.Predicate<String> onField = path -> path != null
+                && (path.equals(field) || path.startsWith(field + "."));
+        long count = corrections().stream().filter(entry -> (entry.type() == null || types.contains(entry.type()))
+                && onField.test(entry.field())).count();
+        count += fieldDeclarations().stream().filter(declaration -> types.contains(declaration.type())
+                && field.equals(declaration.name())).count();
+        count += sourceRecipes().stream().filter(recipe -> types.contains(recipe.type())
+                && onField.test(recipe.field())).count();
+        return (int) count;
+    }
+
     public List<TableMembershipReview.Decision> membershipIdentityReviews() throws IOException {
         return List.copyOf(readDoc().membershipIdentityReviews);
     }

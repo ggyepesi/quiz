@@ -1235,6 +1235,13 @@ Members of group (Member-side claim): Related record → P463 → this record
 
 == Unified Workbench / Field source and acquisition plan ==
   box: Project
+  button: Rename field
+  button: Add class
+  button: Copy class
+  button: Paste class…  (disabled)
+  button: Import class…
+  button: Add field
+  button: Remove
   button: ⇱ To window
   label: Use Actions and results to check the applied configuration.
   box: Field settings
@@ -1291,6 +1298,13 @@ Members of group (Member-side claim): Related record → P463 → this record
 
 == Unified Workbench / Load field values ==
   box: Project
+  button: Rename field
+  button: Add class
+  button: Copy class
+  button: Paste class…  (disabled)
+  button: Import class…
+  button: Add field
+  button: Remove
   button: ⇱ To window
   label: Use Actions and results to check the applied configuration.
   box: Field settings
@@ -1347,6 +1361,13 @@ Members of group (Member-side claim): Related record → P463 → this record
 
 == Unified Workbench / Edit transformation ==
   box: Project
+  button: Rename class
+  button: Add class
+  button: Copy class
+  button: Paste class…  (disabled)
+  button: Import class…
+  button: Add field
+  button: Remove
   button: ⇱ To window
   label: Class kind:
   combo: 5 item(s)  (disabled)
@@ -1389,6 +1410,13 @@ Members of group (Member-side claim): Related record → P463 → this record
 
 == Unified Workbench / Build project ==
   box: Project
+  button: Rename class
+  button: Add class
+  button: Copy class
+  button: Paste class…  (disabled)
+  button: Import class…
+  button: Add field
+  button: Remove
   button: ⇱ To window
   label: Class kind:
   combo: 5 item(s)  (disabled)
@@ -1424,6 +1452,13 @@ Members of group (Member-side claim): Related record → P463 → this record
 
 == Unified Workbench / Edit build steps ==
   box: Project
+  button: Rename class  (disabled)
+  button: Add class
+  button: Copy class  (disabled)
+  button: Paste class…  (disabled)
+  button: Import class…
+  button: Add field  (disabled)
+  button: Remove  (disabled)
   button: ⇱ To window
   label: Use Actions and results to check the applied configuration.
   label: Project overview
@@ -1465,6 +1500,13 @@ Members of group (Member-side claim): Related record → P463 → this record
 
 == Unified Workbench / Run a single step ==
   box: Project
+  button: Rename class  (disabled)
+  button: Add class
+  button: Copy class  (disabled)
+  button: Paste class…  (disabled)
+  button: Import class…
+  button: Add field  (disabled)
+  button: Remove  (disabled)
   button: ⇱ To window
   label: Use Actions and results to check the applied configuration.
   label: Project overview
@@ -1512,6 +1554,13 @@ Members of group (Member-side claim): Related record → P463 → this record
 
 == Unified Workbench / Review graph decisions ==
   box: Project
+  button: Rename class  (disabled)
+  button: Add class
+  button: Copy class  (disabled)
+  button: Paste class…  (disabled)
+  button: Import class…
+  button: Add field  (disabled)
+  button: Remove  (disabled)
   button: ⇱ To window
   label: Use Actions and results to check the applied configuration.
   label: Project overview
@@ -1551,6 +1600,13 @@ Members of group (Member-side claim): Related record → P463 → this record
 
 == Unified Workbench / Run graph ==
   box: Project
+  button: Rename class  (disabled)
+  button: Add class
+  button: Copy class  (disabled)
+  button: Paste class…  (disabled)
+  button: Import class…
+  button: Add field  (disabled)
+  button: Remove  (disabled)
   button: ⇱ To window
   label: Use Actions and results to check the applied configuration.
   label: Project overview
@@ -1591,6 +1647,13 @@ Members of group (Member-side claim): Related record → P463 → this record
 
 == Unified Workbench / Load instances ==
   box: Project
+  button: Rename class  (disabled)
+  button: Add class
+  button: Copy class  (disabled)
+  button: Paste class…  (disabled)
+  button: Import class…
+  button: Add field  (disabled)
+  button: Remove  (disabled)
   button: ⇱ To window
   label: Use Actions and results to check the applied configuration.
   label: Project overview

@@ -10,6 +10,7 @@ import domain.transform.ui.TransformController;
 import domain.transform.ui.TransformWorkbenchPanel;
 import domain.transform.ui.WorkbenchPurpose;
 import domain.transform.pipeline.ui.TransformationConfigurationEditor;
+import domain.workbench.modelbuilder.ui.ClassTransferActions;
 import domain.workbench.modelbuilder.ui.ModelSourceWorkbenchPanel;
 import domain.workbench.modelbuilder.ui.SelectionViewerPanel;
 import domain.workbench.modelbuilder.ui.SingleRootClassModelPanel;
@@ -32,11 +33,12 @@ import java.util.function.Consumer;
 public final class ProjectConfigurationPanel extends JPanel implements AutoCloseable {
     private final ModelSourceWorkbenchPanel details;
     private final SingleRootClassModelPanel constructs;
+    private final SelectionViewerPanel selections;
 
     public ProjectConfigurationPanel(ProjectBacking project, TransformController controller,
             WorkbenchPurpose purpose, List<? extends Viewable> selectedInstances, Object initialConstruct,
             Runnable populationChanged) {
-        this(project, controller.domain().instances().size(), initialConstruct, (details, selections) -> {
+        this(project, controller.domain().instances().size(), initialConstruct, false, (details, selections) -> {
             GeneratedProjectModel model = project.projectModel();
             selections.inspect(selection -> purpose.showsTransformActions() && !selection.isImported()
                             && selection instanceof PopulationSelection population
@@ -59,11 +61,22 @@ public final class ProjectConfigurationPanel extends JPanel implements AutoClose
             TransformController controller, Consumer<Object> selected,
             Consumer<GeneratedFieldModel> fieldApplied,
             BiConsumer<GeneratedClassModel, Boolean> classApplied,
-            Runnable recipeApplied, Runnable buildChanged) {
+            Runnable recipeApplied, Runnable buildChanged,
+            Runnable configurationChanged) {
         var panel = new ProjectConfigurationPanel(project, controller.domain().instances().size(),
-                project.projectModel().rootClass(),
+                project.projectModel().rootClass(), true,
                 (details, selections) -> {
-            selections.inspect(ignored -> false, ignored -> List.of());
+            selections.inspect(selection -> !selection.isImported()
+                    && (selection instanceof domain.config.VocabularySelection
+                        || selection instanceof PopulationSelection population
+                            && !isTransformationOutput(project.projectModel(), population)),
+                    ignored -> List.of());
+            selections.editExplicitQids();
+            selections.afterChange(selection -> {
+                if (selection instanceof PopulationSelection population) project.populationChanged(population);
+                else project.recordModelChange("Vocabulary " + selection.name());
+                configurationChanged.run();
+            });
             details.editWorkingConfiguration(transformationFields(controller), clazz -> {
                 transformationApplied(project, clazz);
                 recipeApplied.run();
@@ -71,12 +84,41 @@ public final class ProjectConfigurationPanel extends JPanel implements AutoClose
             details.afterChange(ignored -> {
                 if (details.selected() instanceof GeneratedFieldModel field) {
                     fieldApplied.accept(field);
+                } else if (details.selected() instanceof domain.config.TextSource text) {
+                    project.recordModelChange("Text source " + text.name());
+                    configurationChanged.run();
                 } else if (details.selected() instanceof GeneratedProjectModel) {
                     project.recordModelChange("Build steps");
                     buildChanged.run();
                 }
             });
         }, selected);
+        panel.constructs.onCommand((label, action) -> {
+            if (!panel.editingAllowed || !panel.resolveUnappliedEdits(label)) return;
+            panel.restoringSelection = true;
+            try {
+                action.run();
+            } finally {
+                panel.restoringSelection = false;
+            }
+        });
+        if (project.saveGuard() != null) {
+            new ClassTransferActions(panel.constructs, project.saveGuard().storage(), () -> { });
+        }
+        panel.constructs.curatedEntries((types, field) -> {
+            var curatable = controller.domain().capability(domain.curation.Curatable.class);
+            return curatable == null || curatable.curation() == null ? 0
+                    : curatable.curation().entriesForField(types, field);
+        });
+        panel.constructs.onModelChanged(() -> {
+            project.recordModelChange("Project declarations");
+            Object target = panel.constructs.selectedUserObject();
+            panel.details.edit(target);
+            if (target instanceof PopulationSelection population) project.populationChanged(population);
+            selected.accept(target);
+            configurationChanged.run();
+        });
+        panel.details.beforeKindChange(() -> panel.resolveUnappliedEdits("changing the class kind"));
         panel.details.afterApplyClass((clazz, graphChanged) -> {
             project.recordModelChange("Class configuration for " + clazz.className());
             panel.restoringSelection = true;
@@ -106,13 +148,13 @@ public final class ProjectConfigurationPanel extends JPanel implements AutoClose
                     process.swing.Dialogs.unappliedEdits(this, construct, action);
 
     private ProjectConfigurationPanel(ProjectBacking project, int loadedObjects, Object initialConstruct,
-            BiConsumer<ModelSourceWorkbenchPanel, SelectionViewerPanel> configure,
+            boolean structuralEdits, BiConsumer<ModelSourceWorkbenchPanel, SelectionViewerPanel> configure,
             Consumer<Object> selected) {
         super(new BorderLayout());
         GeneratedProjectModel model = project.projectModel();
-        constructs = new SingleRootClassModelPanel(model, false);
+        constructs = new SingleRootClassModelPanel(model, structuralEdits);
         details = new ModelSourceWorkbenchPanel(model);
-        var selections = new SelectionViewerPanel(model, null, null);
+        selections = new SelectionViewerPanel(model, null, null);
         details.selectionEditor(selections);
         configure.accept(details, selections);
         details.loadedProjectStatus(project.modelFile().isFile(), project.snapshotFile().isFile(), loadedObjects);
@@ -153,6 +195,12 @@ public final class ProjectConfigurationPanel extends JPanel implements AutoClose
         return output != null && output.materializedByTransformation();
     }
 
+    public void useQueryRunner(domain.workbench.execution.ui.SwingQueryRunner runner) {
+        details.textSourceQueryRunner(runner);
+    }
+
+    public void refreshAvailableCommands() { constructs.refreshAvailableCommands(); }
+
     public boolean hasDrafts() { return details.hasTransformationDrafts(); }
 
     public void selectConstruct(Object construct) { constructs.selectConstruct(construct); }
@@ -172,6 +220,8 @@ public final class ProjectConfigurationPanel extends JPanel implements AutoClose
 
     public void setEditingEnabled(boolean enabled) {
         editingAllowed = enabled;
+        constructs.setEditingEnabled(enabled);
+        selections.setEditingEnabled(enabled);
         details.setEditingEnabled(enabled);
     }
 

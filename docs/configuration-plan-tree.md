@@ -313,8 +313,18 @@ source until a concrete field operation is configured through the registry.
 
 ## Unified-workbench ownership
 
-Unified Workbench uses ModelBuilder's **Domain** and **Model** pickers. A project can be
-opened as soon as its configuration is saved, including before its first Build.
+Unified Workbench uses ModelBuilder's **Domain** and **Model** pickers and **New project**
+form. A new project begins in memory with one root class. An existing project can be opened as
+soon as its configuration is saved, including before its first Build.
+
+The **Project** tree uses ModelBuilder's declaration commands. Add, rename, remove, copy and
+import declarations there, and change a local class's kind in **Configuration**. These
+commands resolve any open draft first. A field rename is available for scalar fields with
+no configuration references and no saved curation entries, when no subclass already uses the
+new name. Update dependants before removing a referenced field, and
+rebuild to acquire values under a new field name. Text sources use **Apply text source**.
+Vocabularies and hand-picked populations accept explicitly entered QIDs. Imported
+declarations and populations published by a transformation are edited at their source.
 
 The unified workbench owns one live project object (#560). Components edit only the declarations
 they own on that object:
@@ -373,8 +383,7 @@ Follow #557 as checked milestones:
    **Done.**
 
 The first unified-workbench slice is available in `domain.workbench.unified.app.UnifiedWorkbenchApp`.
-Open a saved model or domain with an instance snapshot, select a field, and use the same field
-editor as ModelBuilder. **Apply field source** updates the working model and the **Field acquisition
+Open a model or domain, select a field, and use the same field editor as ModelBuilder. **Apply field source** updates the working model and the **Field acquisition
 plan** in the same window. The preview reads the plan compiler used by Generate and Enrich.
 Selecting a field or reading its plan sends no datasource requests.
 Leaving, saving or closing over unapplied edits asks first, as described under
