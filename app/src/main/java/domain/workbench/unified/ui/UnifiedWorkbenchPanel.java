@@ -1446,9 +1446,9 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
 
     boolean saving() { return saving; }
 
-    private void startSave(Runnable afterSuccess) {
+    private void startSave(Consumer<Boolean> afterSave) {
         if (!runState.hasUnsavedInstances()) {
-            writeSave(null, afterSuccess);
+            writeSave(null, afterSave);
             return;
         }
         saving = true;
@@ -1467,13 +1467,15 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
                     for (var warning : generated.warnings()) details.append("\n\n").append(warning.message());
                     if (!confirmPersistence.test("Save the accepted run and project changes?\n\n" + details)) {
                         finishSave();
+                        if (afterSave != null) afterSave.accept(false);
                         return;
                     }
-                    writeSave(generated, afterSuccess);
+                    writeSave(generated, afterSave);
                 } catch (Exception failure) {
                     finishSave();
                     Throwable cause = failure.getCause() == null ? failure : failure.getCause();
                     saveFailure.accept(cause.getMessage());
+                    if (afterSave != null) afterSave.accept(false);
                 }
             }
         }.execute();
@@ -1485,7 +1487,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         updateSave();
     }
 
-    private void writeSave(ProjectSave acceptedSave, Runnable afterSuccess) {
+    private void writeSave(ProjectSave acceptedSave, Consumer<Boolean> afterSave) {
         String savedPaths = acceptedSave == null ? savePaths() : String.join("\n", acceptedSave.planLines());
         boolean savingGraphDecisions = !graphReview.editedFiles().isEmpty();
         saving = true;
@@ -1516,7 +1518,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
                     }
                     if (buildPlanOpen || savingGraphDecisions) resetBuild("");
                     else buildStatus.setText(buildPlanPrompt());
-                    if (afterSuccess == null && showSaveSuccess) {
+                    if (afterSave == null && showSaveSuccess) {
                         Dialogs.showPersistenceSuccess(UnifiedWorkbenchPanel.this, saveVerb,
                                 project.projectName(), savedPaths);
                     }
@@ -1527,8 +1529,9 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
                 } finally {
                     finishSave();
                 }
-                if (saved && afterSuccess != null
-                        && (acceptedSave == null || acceptedSave.instances() > 0)) afterSuccess.run();
+                if (afterSave != null) {
+                    afterSave.accept(saved && (acceptedSave == null || acceptedSave.instances() > 0));
+                }
             }
         }.execute();
     }
@@ -1649,37 +1652,15 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
      * changes, Save and close / Discard changes and close / Stay. Stay is the default.
      * A refused Apply or a failed save keeps the window and the edits open.
      */
-    public void requestClose(Runnable closeWindow) {
-        if (saving || installingRun || graphReview.isLoading()) return;
-        if (generating) {
-            SwingCancellationConfirmation.requestForVisibleRun(this, generationRunner::cancel);
-            return;
-        }
-        if (!discovery.requestStopRun(this)) return;
-        if (building) {
-            SwingCancellationConfirmation.requestForVisibleRun(this, buildRunner::cancel);
-            return;
-        }
-        if (runningGraph) {
-            SwingCancellationConfirmation.requestForVisibleRun(this, graphRunner::cancel);
-            return;
-        }
-        if (queries.runner().isRunning() || previewing || loadingInstances) {
-            SwingCancellationConfirmation.requestForVisibleRun(this, queries.runner()::cancel);
-            return;
-        }
-        if (loadingValues) {
-            SwingCancellationConfirmation.requestForVisibleRun(this, valuePanel::cancelFindData);
-            return;
-        }
-        if (runningEvidence != null) {
-            SwingCancellationConfirmation.requestForVisibleRun(this, runningEvidence::cancelFindData);
+    public void requestClose(Consumer<Boolean> finished) {
+        if (closeBlockedByWork()) {
+            finished.accept(false);
             return;
         }
         boolean draft = configuration.hasUnappliedEdits();
         boolean unsaved = !project.unsavedModelChanges().isEmpty() || runState.hasUnsavedInstances();
         if (!draft && !unsaved) {
-            closeWindow.run();
+            finished.accept(true);
             return;
         }
         String file = savePaths();
@@ -1692,15 +1673,44 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
                 "Discard changes and close", "Stay"};
         int answer = choice.ask("Unsaved project changes", message, options, 2);
         if (answer == 1) {
-            closeWindow.run();
-        } else if (answer == 0) {
-            if (draft && !configuration.applyUnappliedEdits()) return;
-            if (project.unsavedModelChanges().isEmpty() && !runState.hasUnsavedInstances()) {
-                closeWindow.run();
-                return;
-            }
-            startSave(closeWindow);
+            finished.accept(true);
+        } else if (answer != 0 || (draft && !configuration.applyUnappliedEdits())) {
+            finished.accept(false);
+        } else if (project.unsavedModelChanges().isEmpty() && !runState.hasUnsavedInstances()) {
+            finished.accept(true);
+        } else {
+            startSave(finished);
         }
+    }
+
+    private boolean closeBlockedByWork() {
+        if (saving || installingRun || graphReview.isLoading()) return true;
+        if (generating) {
+            SwingCancellationConfirmation.requestForVisibleRun(this, generationRunner::cancel);
+            return true;
+        }
+        if (!discovery.requestStopRun(this)) return true;
+        if (building) {
+            SwingCancellationConfirmation.requestForVisibleRun(this, buildRunner::cancel);
+            return true;
+        }
+        if (runningGraph) {
+            SwingCancellationConfirmation.requestForVisibleRun(this, graphRunner::cancel);
+            return true;
+        }
+        if (queries.runner().isRunning() || previewing || loadingInstances) {
+            SwingCancellationConfirmation.requestForVisibleRun(this, queries.runner()::cancel);
+            return true;
+        }
+        if (loadingValues) {
+            SwingCancellationConfirmation.requestForVisibleRun(this, valuePanel::cancelFindData);
+            return true;
+        }
+        if (runningEvidence != null) {
+            SwingCancellationConfirmation.requestForVisibleRun(this, runningEvidence::cancelFindData);
+            return true;
+        }
+        return false;
     }
 
     public void refreshConfigurationActions() { configuration.refreshAvailableCommands(); }

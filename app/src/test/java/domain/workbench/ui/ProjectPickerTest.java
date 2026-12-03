@@ -6,20 +6,33 @@ import domain.config.GeneratedProjectModel;
 import domain.config.GeneratedProjectModelStore;
 import domain.transform.app.DomainCatalog;
 import domain.transform.ui.DomainNavigator;
+import domain.transform.ui.DomainNavigator.ProjectWindow;
 import domain.transform.ui.ProjectBacking;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import javax.swing.BoxLayout;
 import javax.swing.JComboBox;
+import javax.swing.JDialog;
+import javax.swing.JFrame;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
+import java.awt.Component;
+import java.awt.Container;
+import java.awt.Window;
+import java.awt.event.WindowEvent;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -84,6 +97,103 @@ class ProjectPickerTest {
         drainSwingEvents();
 
         assertEquals(List.of("Historical Positions"), opened);
+    }
+
+    @Test
+    void closingTheProjectPickerWaitsForEachProjectAndStopsOnStay(@TempDir Path root)
+            throws Exception {
+        var storage = DomainStorage.in(root.toFile());
+        var store = new GeneratedProjectModelStore();
+        for (String name : List.of("First", "Second")) {
+            var model = new GeneratedProjectModel();
+            model.name(name);
+            model.rootClass(new GeneratedClassModel("Position"));
+            store.save(model, storage.modelFile(name));
+        }
+
+        record CloseRequest(String name, Consumer<Boolean> finish) { }
+        List<CloseRequest> requests = new ArrayList<>();
+        var opened = new LinkedBlockingQueue<ProjectWindow>();
+        String title = "Project picker close test";
+        int[] exits = {0};
+        DomainNavigator.showProjects(storage, () -> DomainCatalog.runBacked(storage), title,
+                (domain, name) -> {
+                    var project = new ProjectWindow(name, finish ->
+                            requests.add(new CloseRequest(name, finish)));
+                    project.setSize(300, 150);
+                    project.setVisible(true);
+                    opened.add(project);
+                    return project;
+                }, model -> DomainCatalog.newWorkingProject(model, storage), () -> exits[0]++);
+        drainSwingEvents();
+        var frame = Arrays.stream(Window.getWindows()).filter(JFrame.class::isInstance)
+                .map(JFrame.class::cast).filter(window -> title.equals(window.getTitle()))
+                .findFirst().orElseThrow();
+        var picker = component(frame, ProjectPicker.class);
+        assertNotNull(picker);
+        List<ProjectWindow> projects = new ArrayList<>();
+        try {
+            for (String name : List.of("First", "Second")) {
+                SwingUtilities.invokeAndWait(() -> {
+                    picker.domainSelector().setSelectedItem(name);
+                    SwingUtilities.invokeLater(() -> {
+                        var dialog = Arrays.stream(frame.getOwnedWindows()).filter(JDialog.class::isInstance)
+                                .map(JDialog.class::cast).filter(Window::isShowing)
+                                .filter(window -> "Open domain".equals(window.getTitle()))
+                                .findFirst().orElseThrow();
+                        component(dialog, JOptionPane.class).setValue("Open domain");
+                    });
+                });
+                var project = opened.poll(10, TimeUnit.SECONDS);
+                assertNotNull(project, "the picker opens " + name);
+                projects.add(project);
+            }
+            SwingUtilities.invokeAndWait(() -> {
+                var close = new WindowEvent(frame, WindowEvent.WINDOW_CLOSING);
+                assertEquals(JFrame.DO_NOTHING_ON_CLOSE, frame.getDefaultCloseOperation());
+                frame.dispatchEvent(close);
+                assertEquals(List.of("First"), requests.stream().map(CloseRequest::name).toList());
+                assertFalse(picker.domainSelector().isEnabled());
+                frame.dispatchEvent(close);
+                assertEquals(1, requests.size(), "a second close cannot start another review");
+                requests.getFirst().finish().accept(false);
+                assertTrue(frame.isDisplayable());
+                assertTrue(projects.stream().allMatch(Window::isDisplayable));
+                assertTrue(picker.domainSelector().isEnabled());
+                assertEquals(0, exits[0], "Stay keeps the application running");
+
+                frame.dispatchEvent(close);
+                requests.getLast().finish().accept(true);
+                assertEquals(List.of("First", "First", "Second"),
+                        requests.stream().map(CloseRequest::name).toList());
+                assertFalse(projects.getFirst().isDisplayable());
+                assertTrue(projects.getLast().isDisplayable());
+                assertTrue(frame.isDisplayable(), "the picker stays open while a project saves");
+                assertEquals(0, exits[0]);
+                requests.getLast().finish().accept(true);
+                assertFalse(projects.getLast().isDisplayable());
+                assertFalse(frame.isDisplayable());
+                assertEquals(1, exits[0], "the application exits once every project agreed to close");
+            });
+        } finally {
+            SwingUtilities.invokeAndWait(() -> {
+                Arrays.stream(frame.getOwnedWindows()).forEach(Window::dispose);
+                projects.forEach(Window::dispose);
+                opened.forEach(Window::dispose);
+                frame.dispose();
+            });
+        }
+    }
+
+    private static <T extends Component> T component(Container parent, Class<T> type) {
+        for (Component child : parent.getComponents()) {
+            if (type.isInstance(child)) return type.cast(child);
+            if (child instanceof Container container) {
+                var found = component(container, type);
+                if (found != null) return found;
+            }
+        }
+        return null;
     }
 
     @Test

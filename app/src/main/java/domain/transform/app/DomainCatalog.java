@@ -225,7 +225,8 @@ public final class DomainCatalog {
         var guard = ProjectSaveGuard.newProject(storage, model.name());
         var modelFile = storage.modelFile(model.name());
         var curation = ManualCuration.forSnapshot(storage.snapshotFile(model.name()), guard);
-        var base = ProductCompiler.compile(model, List.of());
+        var base = ProductCompiler.compileForWorkingProject(model, List.of(), java.util.Map.of(),
+                ProductCompiler.classSchemas(model));
         var domain = new CuratableDomain(base, curation, List.of(), List.of(), modelFile, model, guard);
         domain.recordModelChange("New project");
         return domain;
@@ -238,7 +239,8 @@ public final class DomainCatalog {
         var curation = ManualCuration.forSnapshot(snapshot, saved.guard());
         curation.projectClasses(ConstructInventory.of(saved.project()),
                 storage.savedInventory(saved.project().name()));
-        var base = ProductCompiler.compile(saved.project(), List.of());
+        var base = ProductCompiler.compileForWorkingProject(saved.project(), List.of(),
+                java.util.Map.of(), ProductCompiler.classSchemas(saved.project()));
         var domain = new CuratableDomain(base, curation, List.of(), List.of(),
                 model, saved.project(), saved.guard());
         saved.guard().check();
@@ -347,7 +349,10 @@ public final class DomainCatalog {
             base = new SnapshotDomain(pool, fieldGraph, Set.of(), roleSelections);
         } else {
             BareReferenceCollapse.apply(pool);
-            base = ProductCompiler.compile(effectiveProject, pool, roleSelections, compiled);
+            base = project == null
+                    ? ProductCompiler.compile(effectiveProject, pool, roleSelections, compiled)
+                    : ProductCompiler.compileForWorkingProject(
+                            effectiveProject, pool, roleSelections, compiled);
         }
         // Carry the curation store so the workbench can offer a "Curate…" action.
         java.util.List<objectview.viewconfig.DomainGroupRoot> savedGroupRoots =

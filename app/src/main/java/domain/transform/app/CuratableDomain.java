@@ -26,7 +26,6 @@ import domain.config.GeneratedProjectModelStore;
 import domain.persistence.ProjectSaveGuard;
 import domain.config.PopulationSelection;
 import domain.compile.transform.PopulationSelections;
-import domain.compile.transform.RoleSelections;
 import dataset.DomainStorage;
 
 /**
@@ -49,8 +48,6 @@ final class CuratableDomain extends DelegatingDomainModel implements Curatable,
     private final domain.config.GeneratedProjectModel workingModel;
     private final ProjectSaveGuard saveGuard;
     private Set<String> unsavedModelChanges = new LinkedHashSet<>();
-    private final java.util.Map<String, List<Viewable>> editedPopulationMembers =
-            new java.util.LinkedHashMap<>();
 
     private record Backing(GeneratedProjectModel model, ProjectSaveGuard guard) { }
 
@@ -114,12 +111,6 @@ final class CuratableDomain extends DelegatingDomainModel implements Curatable,
     /** A new instance view of the same live project retains its working changes. */
     void carryWorkingChanges(CuratableDomain previous) {
         unsavedModelChanges = previous.unsavedModelChanges;
-        previous.editedPopulationMembers.keySet().forEach(name -> {
-            if (workingModel.findSelection(name) instanceof PopulationSelection selection) {
-                editedPopulationMembers.put(name,
-                        PopulationSelections.members(workingModel, selection, instances()));
-            }
-        });
     }
 
     @Override public ManualCuration curation() { return curation; }
@@ -200,18 +191,22 @@ final class CuratableDomain extends DelegatingDomainModel implements Curatable,
     }
 
     @Override public List<String> selectionNames() {
-        java.util.LinkedHashSet<String> names = new java.util.LinkedHashSet<>(base.selectionNames());
-        names.addAll(editedPopulationMembers.keySet());
+        LinkedHashSet<String> names = new LinkedHashSet<>(base.selectionNames());
+        if (workingModel != null) {
+            for (var selection : workingModel.selections()) {
+                if (selection instanceof PopulationSelection population) names.add(population.name());
+            }
+        }
         names.addAll(curationSourceSelections().keySet());
         return List.copyOf(names);
     }
     @Override public List<Viewable> selectionMembers(String name) {
-        List<Viewable> edited = editedPopulationMembers.get(name);
-        if (edited != null) return edited;
-        // Looked up by the exact name each selection was built under. The name is a
-        // label; nothing is decided by parsing it (it used to be gated on a
-        // "Source / " prefix).
         if (base.selectionNames().contains(name)) return base.selectionMembers(name);
+        if (workingModel != null
+                && workingModel.findSelection(name) instanceof PopulationSelection population
+                && population.name().equals(name)) {
+            return PopulationSelections.members(workingModel, population, instances());
+        }
         return curationSourceSelections().getOrDefault(name, List.of());
     }
 
@@ -302,12 +297,6 @@ final class CuratableDomain extends DelegatingDomainModel implements Curatable,
     }
 
     @Override public void populationChanged(PopulationSelection population) {
-        // As at load, a semantic role keeps its name if it occupies the same scope.
-        if (RoleSelections.definitions(workingModel).stream()
-                .noneMatch(role -> role.key().equals(population.name()))) {
-            editedPopulationMembers.put(population.name(),
-                    PopulationSelections.members(workingModel, population, instances()));
-        }
         recordModelChange("Population selection \"" + population.name() + "\": "
                 + population.instanceQids().size() + " " + population.className() + " instance QIDs");
     }

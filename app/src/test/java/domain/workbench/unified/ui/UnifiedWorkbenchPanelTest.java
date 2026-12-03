@@ -562,7 +562,7 @@ class UnifiedWorkbenchPanelTest {
                     throw new AssertionError("a clean transformation asked: " + action);
                 });
                 boolean[] closed = {false};
-                workbench.requestClose(() -> closed[0] = true);
+                workbench.requestClose(confirmed -> closed[0] = confirmed);
                 assertTrue(closed[0]);
             }
         });
@@ -1641,15 +1641,15 @@ class UnifiedWorkbenchPanelTest {
         SwingUtilities.invokeAndWait(() -> {
             try (var workbench = new UnifiedWorkbenchPanel(stay.domain())) {
                 edit(workbench, named(stay.working(), "symbol"), "Rendered.Parents");
-                boolean[] closed = {false};
+                var result = new AtomicReference<Boolean>();
                 workbench.choice((title, message, options, defaultOption) -> {
                     assertEquals(List.of("Apply, save and close", "Discard changes and close", "Stay"),
                             List.of(options));
                     assertEquals(2, defaultOption);
                     return defaultOption;
                 });
-                workbench.requestClose(() -> closed[0] = true);
-                assertFalse(closed[0]);
+                workbench.requestClose(result::set);
+                assertEquals(false, result.get(), "Stay reports that the picker must remain open");
                 assertEquals("Rendered.Parents", property(workbench));
             }
         });
@@ -1666,7 +1666,7 @@ class UnifiedWorkbenchPanelTest {
                     asked[0]++;
                     return 1;
                 });
-                workbench.requestClose(() -> closed[0] = true);
+                workbench.requestClose(confirmed -> closed[0] = confirmed);
                 assertTrue(closed[0]);
                 assertEquals(1, asked[0], "one decision, not Apply and then discard");
             }
@@ -1682,7 +1682,7 @@ class UnifiedWorkbenchPanelTest {
             panel.set(workbench);
             edit(workbench, named(apply.working(), "symbol"), "Rendered.Parents");
             workbench.choice((title, message, options, defaultOption) -> 0);
-            workbench.requestClose(() -> closed[0] = true);
+            workbench.requestClose(confirmed -> closed[0] = confirmed);
         });
         awaitSaved(panel.get());
         assertTrue(closed[0]);
@@ -1701,7 +1701,7 @@ class UnifiedWorkbenchPanelTest {
                             List.of(options));
                     return 2;
                 });
-                workbench.requestClose(() -> { throw new AssertionError("Stay closed the window"); });
+                workbench.requestClose(confirmed -> assertFalse(confirmed, "Stay closed the window"));
             }
         });
     }
@@ -1715,7 +1715,7 @@ class UnifiedWorkbenchPanelTest {
         var consort = named(opened.working(), "consort");
         var panel = new AtomicReference<UnifiedWorkbenchPanel>();
         List<String> failures = new java.util.concurrent.CopyOnWriteArrayList<>();
-        boolean[] closed = {false};
+        var result = new AtomicReference<Boolean>();
         SwingUtilities.invokeAndWait(() -> {
             var workbench = new UnifiedWorkbenchPanel(opened.domain());
             panel.set(workbench);
@@ -1732,10 +1732,10 @@ class UnifiedWorkbenchPanelTest {
                 assertTrue(message.contains("applied changes are not saved"), message);
                 return 0;
             });
-            panel.get().requestClose(() -> closed[0] = true);
+            panel.get().requestClose(result::set);
         });
         awaitSaved(panel.get());
-        assertFalse(closed[0], "a failed save keeps the workbench open");
+        assertEquals(false, result.get(), "a failed save keeps the project and picker open");
         assertEquals(1, failures.size(), failures.toString());
         assertEquals("Rendered.Children", consort.mapping().propertyPid(),
                 "the draft was applied and stays in memory");
@@ -1774,7 +1774,7 @@ class UnifiedWorkbenchPanelTest {
                 assertFalse(workbench.saving(), "a refused Apply saves nothing");
                 assertEquals(FieldSourceType.DATASOURCE, from.getSelectedItem());
 
-                workbench.requestClose(() -> closed[0] = true);
+                workbench.requestClose(confirmed -> closed[0] = confirmed);
                 assertFalse(closed[0], "a refused Apply keeps the window open");
                 assertEquals(FieldSourceType.DATASOURCE, from.getSelectedItem(), "and the edit");
                 assertEquals(FieldSourceType.WIKIPEDIA_INFOBOX, symbol.mapping().sourceType());
@@ -1906,7 +1906,7 @@ class UnifiedWorkbenchPanelTest {
                 workbench.persistenceConfirmation(message -> true);
                 find(workbench, JButton.class, button -> "Save domain…".equals(button.getText())).doClick();
                 assertFalse(workbench.saving());
-                workbench.requestClose(() -> { throw new AssertionError("an invalid draft closed the window"); });
+                workbench.requestClose(confirmed -> assertFalse(confirmed, "an invalid draft closed the window"));
                 assertTrue(workbench.hasUnappliedEdits());
 
                 setGraphProperty(edge, "P527");

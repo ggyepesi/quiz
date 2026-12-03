@@ -13,6 +13,7 @@ import domain.datasource.schema.FieldType;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedFieldModel;
 import domain.config.GeneratedProjectModel;
+import domain.config.PopulationSelection;
 import domain.enrichment.TextPassageLinks;
 
 import java.util.ArrayList;
@@ -22,6 +23,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 
 /**
  * Compiles a declared model + loaded snapshot pool into a {@link ProductDomain}
@@ -75,6 +77,22 @@ public final class ProductCompiler {
             GeneratedProjectModel model, List<WikidataDynamicObject> pool,
             Map<String, ? extends List<? extends Viewable>> persistedRoleSelections,
             ProductSchema classSchemas) {
+        return compile(model, pool, persistedRoleSelections, classSchemas, population -> true);
+    }
+
+    /** The workbench reads local populations from its live project model. */
+    public static ProductDomain compileForWorkingProject(
+            GeneratedProjectModel model, List<WikidataDynamicObject> pool,
+            Map<String, ? extends List<? extends Viewable>> persistedRoleSelections,
+            ProductSchema classSchemas) {
+        return compile(model, pool, persistedRoleSelections, classSchemas,
+                PopulationSelection::isImported);
+    }
+
+    private static ProductDomain compile(
+            GeneratedProjectModel model, List<WikidataDynamicObject> pool,
+            Map<String, ? extends List<? extends Viewable>> persistedRoleSelections,
+            ProductSchema classSchemas, Predicate<PopulationSelection> includePopulation) {
         // A modeled entity field is a typed boundary. Enforce it again at the serving
         // boundary as well as at generation finalization: an older or externally supplied
         // snapshot must not turn an unstamped or incompatible QID into a dead reference.
@@ -100,7 +118,8 @@ public final class ProductCompiler {
         // A saved population is a selection too. Materialized here, while the pool
         // still holds every loaded instance, so a loaded domain offers it by name
         // beside the roles; a role keeps its name if the two ever collide.
-        PopulationSelections.materialize(model, pool).forEach(roleSelections::putIfAbsent);
+        PopulationSelections.materialize(model, pool, includePopulation)
+                .forEach(roleSelections::putIfAbsent);
         // The snapshot pool also carries presentation graphs (currently saved group
         // roots) beside the modeled instances. Product compilation owns ONLY instances
         // of classes declared by this model. Applying reference collapse to a

@@ -26,7 +26,8 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
-import java.util.HashMap;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BiFunction;
@@ -49,13 +50,16 @@ public final class DomainNavigator {
         SwingUtilities.invokeLater(() -> showDomains(entries, title, openLabel, opener));
     }
 
-    /** The same saved domain and model pickers as ModelBuilder. */
+    /**
+     * The same saved domain and model pickers as ModelBuilder. Closing the picker asks every
+     * open project to close; {@code exit} runs once all of them have agreed.
+     */
     public static void showProjects(DomainStorage storage, Supplier<List<DomainEntry>> entries,
-            String title, BiFunction<DomainModel, String, JFrame> opener,
-            Function<GeneratedProjectModel, DomainModel> startProject) {
+            String title, BiFunction<DomainModel, String, ProjectWindow> opener,
+            Function<GeneratedProjectModel, DomainModel> startProject, Runnable exit) {
         SwingUtilities.invokeLater(() -> {
             var picker = new ProjectPicker();
-            var opening = new ProjectOpening(opener);
+            var opening = new ProjectOpening<>(opener);
             Runnable refresh = () -> picker.showSavedProjects(storage, null, false);
             picker.onOpen(name -> {
                 var entry = savedProject(entries.get(), name);
@@ -76,7 +80,7 @@ public final class DomainNavigator {
             var bottom = statusBar(opening.status);
             var create = new JButton("New project…");
             create.addActionListener(event -> {
-                if (opening.loading) return;
+                if (opening.loading || opening.closing) return;
                 var draft = ProjectCreation.choose(frame);
                 if (draft == null) return;
                 String key = DomainStorage.key(draft.name());
@@ -102,6 +106,30 @@ public final class DomainNavigator {
             });
             bottom.add(create, BorderLayout.EAST);
             frame.add(bottom, BorderLayout.SOUTH);
+            frame.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
+            frame.addWindowListener(new WindowAdapter() {
+                @Override public void windowClosing(WindowEvent event) {
+                    if (opening.loading) {
+                        opening.status.setText("Wait for “" + opening.loadingName + "” to open before closing.");
+                        return;
+                    }
+                    if (opening.closing) return;
+                    opening.closing = true;
+                    picker.setEditingEnabled(false);
+                    create.setEnabled(false);
+                    closeProjects(List.copyOf(opening.openFrames.values()).iterator(), closed -> {
+                        opening.closing = false;
+                        if (closed) {
+                            frame.dispose();
+                            // The picker used to exit on close; it still does, after every project agreed.
+                            exit.run();
+                        } else {
+                            picker.setEditingEnabled(true);
+                            create.setEnabled(true);
+                        }
+                    });
+                }
+            });
             refresh.run();
             reveal(frame, 560, 145);
         });
@@ -112,12 +140,55 @@ public final class DomainNavigator {
         return entries.stream().filter(candidate -> candidate.name().equals(name)).findFirst().orElse(null);
     }
 
+    private static void closeProjects(Iterator<ProjectWindow> projects, Consumer<Boolean> finished) {
+        if (!projects.hasNext()) {
+            finished.accept(true);
+            return;
+        }
+        projects.next().requestClose(closed -> {
+            if (closed) closeProjects(projects, finished);
+            else finished.accept(false);
+        });
+    }
+
+    /** A project window confirms its own close, including any asynchronous save. */
+    public static final class ProjectWindow extends JFrame {
+        private final Consumer<Consumer<Boolean>> confirmClose;
+        private boolean closing;
+
+        public ProjectWindow(String title, Consumer<Consumer<Boolean>> confirmClose) {
+            super(title);
+            this.confirmClose = confirmClose;
+            setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
+            addWindowListener(new WindowAdapter() {
+                @Override public void windowClosing(WindowEvent event) {
+                    requestClose(closed -> { });
+                }
+            });
+        }
+
+        private void requestClose(Consumer<Boolean> finished) {
+            if (!isDisplayable() || closing) {
+                finished.accept(!isDisplayable());
+                return;
+            }
+            closing = true;
+            setExtendedState(getExtendedState() & ~Frame.ICONIFIED);
+            toFront();
+            confirmClose.accept(confirmed -> {
+                closing = false;
+                if (confirmed) dispose();
+                finished.accept(confirmed);
+            });
+        }
+    }
+
     private static void showDomains(Supplier<List<DomainEntry>> entries, String title,
             String openLabel, BiFunction<DomainModel, String, JFrame> opener) {
         var model = new DefaultListModel<DomainEntry>();
         var list = new JList<>(model);
         list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        var opening = new ProjectOpening(opener);
+        var opening = new ProjectOpening<>(opener);
         var open = new JButton(openLabel == null || openLabel.isBlank() ? "Open" : openLabel);
         Runnable showCount = () -> opening.status.setText(model.size() + " domain(s)");
         Runnable refresh = () -> {
@@ -146,6 +217,7 @@ public final class DomainNavigator {
         var bottom = statusBar(opening.status);
         bottom.add(open, BorderLayout.EAST);
         var frame = frame(title, opening, refresh);
+        frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         frame.add(new JScrollPane(list), BorderLayout.CENTER);
         frame.add(bottom, BorderLayout.SOUTH);
         opening.opened = showCount;
@@ -160,13 +232,12 @@ public final class DomainNavigator {
         return bottom;
     }
 
-    private static JFrame frame(String title, ProjectOpening opening, Runnable refresh) {
+    private static JFrame frame(String title, ProjectOpening<?> opening, Runnable refresh) {
         var frame = new JFrame(title == null || title.isBlank() ? "Domains" : title);
-        frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         frame.setLayout(new BorderLayout());
         frame.addWindowListener(new WindowAdapter() {
             @Override public void windowActivated(WindowEvent event) {
-                if (!opening.loading) refresh.run();
+                if (!opening.loading && !opening.closing) refresh.run();
             }
         });
         return frame;
@@ -178,18 +249,20 @@ public final class DomainNavigator {
         frame.setVisible(true);
     }
 
-    private static final class ProjectOpening {
-        private final BiFunction<DomainModel, String, JFrame> opener;
-        private final Map<String, JFrame> openFrames = new HashMap<>();
+    private static final class ProjectOpening<F extends JFrame> {
+        private final BiFunction<DomainModel, String, F> opener;
+        private final Map<String, F> openFrames = new LinkedHashMap<>();
         private final JLabel status = new JLabel(" ");
         private boolean loading;
+        private String loadingName = "";
+        private boolean closing;
         private Runnable opened = () -> status.setText(" ");
 
-        private ProjectOpening(BiFunction<DomainModel, String, JFrame> opener) {
+        private ProjectOpening(BiFunction<DomainModel, String, F> opener) {
             this.opener = opener;
         }
 
-        private void remember(String name, JFrame frame) {
+        private void remember(String name, F frame) {
             openFrames.put(name, frame);
             frame.addWindowListener(new WindowAdapter() {
                 @Override public void windowClosed(WindowEvent event) {
@@ -200,7 +273,7 @@ public final class DomainNavigator {
 
         private void open(DomainEntry entry, Component owner, String verb,
                 Consumer<Boolean> enable, Runnable clearSelection) {
-            if (entry == null || loading) return;
+            if (entry == null || loading || closing) return;
             var existing = openFrames.get(entry.name());
             if (existing != null && existing.isDisplayable()) {
                 clearSelection.run();
@@ -214,6 +287,7 @@ public final class DomainNavigator {
                 return;
             }
             loading = true;
+            loadingName = entry.name();
             enable.accept(false);
             status.setText("Loading “" + entry.name() + "”…");
             new SwingWorker<DomainModel, Void>() {

@@ -13,6 +13,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 
 /**
  * Materializes each saved {@link PopulationSelection} over a loaded pool, so a loaded
@@ -28,10 +29,18 @@ public final class PopulationSelections {
 
     public static Map<String, List<Viewable>> materialize(
             GeneratedProjectModel model, Collection<WikidataDynamicObject> pool) {
+        return materialize(model, pool, population -> true);
+    }
+
+    static Map<String, List<Viewable>> materialize(
+            GeneratedProjectModel model, Collection<WikidataDynamicObject> pool,
+            Predicate<PopulationSelection> include) {
         LinkedHashMap<String, List<Viewable>> result = new LinkedHashMap<>();
         if (model == null || pool == null) return result;
         for (Selection selection : model.selections()) {
-            if (!(selection instanceof PopulationSelection population)) continue;
+            if (!(selection instanceof PopulationSelection population) || !include.test(population)) {
+                continue;
+            }
             result.put(population.name(), members(model, population, pool));
         }
         return java.util.Collections.unmodifiableMap(result);

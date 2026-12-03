@@ -81,12 +81,17 @@ a stale dependency.
 There is no packaged launcher yet; run the entry points from your IDE against the
 `app` module.
 
+For day-to-day domain work, start with `domain.workbench.unified.app.UnifiedWorkbenchApp`.
+Open a **Domain** or **Model**, or choose **New project…**. Configure it in the **Project**
+tree, then use **Build → Project → Build project**. Discovery, datasource review,
+transformations and the instance viewer use the same open project.
+See the [Unified Workbench guide](docs/configuration-plan-tree.html#unified-workbench-ownership).
+
 | | |
 |---|---|
-| `domain.workbench.modelbuilder.app.ModelBuilderApp` | the modelling workbench |
-| `domain.workbench.unified.app.UnifiedWorkbenchApp` | edit fields, inspect their acquisition plans, and load and review values in the same window for a saved project |
+| `domain.workbench.modelbuilder.app.ModelBuilderApp` | project rename and deletion, generated Java inspection, and standalone model editing |
 | `domain.datasource.app.DataSourceApp` | load identities and field values from configured external sources, then review and apply them |
-| `domain.transform.app.TransformApp` | local grouping, transformations and manual edits over a generated snapshot |
+| `domain.transform.app.TransformApp` | relation analysis, manual field curation, and conversion of older built-in domains |
 | `domain.datasource.discovery.app.DiscoveryApp` | bounded source discovery over one instance selection, with explicit promotion of reusable findings into ModelBuilder configuration |
 | `quiz.app.QuizApp` | choose a built domain and start a desktop quiz |
 | `quiz.web.cli.ViewableServerMain` | the API for the web client — port 7070, first argument overrides |
