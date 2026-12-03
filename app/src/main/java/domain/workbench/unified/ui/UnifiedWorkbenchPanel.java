@@ -31,6 +31,8 @@ import domain.config.ModelSourceExecutionPlan;
 import domain.config.OwnedFieldSources;
 import domain.curation.CorrectionsSidecar;
 import domain.curation.Curatable;
+import domain.curation.CurationStaging;
+import domain.curation.IdentitySubjects;
 import domain.curation.ManualCuration;
 import domain.curation.TableMembershipReview;
 import domain.curation.ui.TableMembershipReviewPanel;
@@ -45,6 +47,7 @@ import domain.datasource.api.SourceBinding;
 import domain.datasource.api.SourceBindingSlot;
 import domain.datasource.api.SourceExecutionPlan;
 import domain.transform.ui.ConfiguredFieldEvidenceActions;
+import domain.transform.ui.IdentityResolutionWorkflow;
 import domain.transform.ui.ProjectBacking;
 import domain.transform.ui.FieldDefinitions;
 import domain.transform.ui.TransformController;
@@ -109,6 +112,12 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
     private final WorkbenchActionResultNavigator.Action filterGroupsAction;
     private final JPanel filterGroupsDetail = new JPanel(new BorderLayout());
     private FilterGroupsPanel filterGroups;
+    private final JPanel fieldCurationDetail = new JPanel(new BorderLayout());
+    private final JPanel identityCurationDetail = new JPanel(new BorderLayout());
+    private ValidationPanel curationPanel;
+    private boolean fieldCurationSelected;
+    private boolean identityCurationSelected;
+    private final SwingProcessRunner identityRunner;
     private final java.util.Set<String> editedGroupTypes = new java.util.LinkedHashSet<>();
     private boolean filterGroupsSelected;
     private final WorkbenchActionResultNavigator.Action buildAction;
@@ -204,6 +213,8 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
                 new SwingProcessInputHandler(this));
         generationRunner = new SwingProcessRunner(queries.runner().context(), queries.logs(),
                 new SwingProcessInputHandler(this));
+        identityRunner = new SwingProcessRunner(queries.runner().context(), queries.logs(),
+                process.ProcessInputHandler.unsupported());
         transform = new TransformController(domain, null);
         project = Objects.requireNonNull(domain.capability(ProjectBacking.class),
                 "Open a model-backed project to edit field configuration");
@@ -238,6 +249,10 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         var transformSource = transformActions.addSource("transform", "Transform", null);
         filterGroupsAction = transformActions.addAction(transformSource, "filter-groups", "Groups",
                 filterGroupsDetail, this::showFilterGroups);
+        var curateField = transformActions.addAction(transformSource, "curate-field", "Curate field",
+                fieldCurationDetail, null);
+        var resolveIdentities = transformActions.addAction(transformSource, "resolve-identities",
+                "Wikidata identities", identityCurationDetail, null);
         var previewDetail = new JPanel(new BorderLayout());
         var previewTools = new JPanel(new FlowLayout(FlowLayout.LEFT));
         SwingCancellationConfirmation.wire(cancelPreview, this,
@@ -381,6 +396,10 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         transformActions.setSelectionListener(selection -> {
             filterGroupsSelected = filterGroupsAction.id().equals(selection.id());
             previewActionSelected = isActionOrResult(previewAction, selection);
+            boolean wasCurating = fieldCurationSelected || identityCurationSelected;
+            fieldCurationSelected = curateField.id().equals(selection.id());
+            identityCurationSelected = resolveIdentities.id().equals(selection.id());
+            if (wasCurating || fieldCurationSelected || identityCurationSelected) refreshCuration();
         });
         buildActions.setSelectionListener(selection -> {
             buildActionSelected = isActionOrResult(buildAction, selection);
@@ -396,6 +415,10 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         transformActions.selectAction(previewAction);
         compilePlan();
         configuration = projectConfiguration();
+        identityRunner.onRunningChanged(running -> {
+            configuration.setEditingEnabled(!running);
+            updateSave();
+        });
         syncGenerationDepth();
         discovery.selection().addHost(new BoundedInstanceSelection.Host() {
             @Override public void selectionChanged(String reason) { }
@@ -462,6 +485,10 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
     private void startGeneration(String activity,
             java.util.function.Supplier<GenerationWorkflows.Action> prepare) {
         if (busy() || !configuration.resolveUnappliedEdits(activity)) return;
+        if (hasPendingCuration()) {
+            saveStatus.setText("Save the curation changes before " + activity + ".");
+            return;
+        }
         if (project.saveGuard() == null) {
             saveStatus.setText("Open a saved project to run generation.");
             return;
@@ -477,6 +504,11 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
             var plannedLedger = runState.graphLedger();
             SwingProcessWorkflow.start(this, generationRunner, action, null, () -> {
                 if (busy() || !configuration.resolveUnappliedEdits(activity)) return false;
+                if (hasPendingCuration()) {
+                    Dialogs.showMessage(this, "Save the curation changes before starting this operation.",
+                            "Unsaved curation", JOptionPane.INFORMATION_MESSAGE);
+                    return false;
+                }
                 if (project != plannedProject || !plannedSubject.equals(runState.workflowSubject())
                         || plannedLedger != runState.graphLedger()
                         || !plannedSignature.equals(DomainSave.signature(project.projectModel()))) {
@@ -494,6 +526,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
 
     void installAcceptedRun(GenerationRun run, boolean reveal) {
         if (busy()) throw new IllegalStateException("Finish the current action before accepting instances.");
+        if (hasPendingCuration()) throw new IllegalStateException("Save curation before accepting instances.");
         runState.accept(run, false);
         installingRun = true;
         configuration.setEditingEnabled(false);
@@ -518,6 +551,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
                     if (filterGroupsSelected) showFilterGroups();
                     discovery.refreshInstances();
                     valuePanel = null;
+                    refreshCuration();
                     evidenceTarget = null;
                     acquisitionTargetCurrent = false;
                     refreshEvidence();
@@ -695,7 +729,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
             resetBuild("Save the accepted instances before building the saved project.");
             return false;
         }
-        if (!project.unsavedModelChanges().isEmpty()) {
+        if (hasPendingCuration() || !project.unsavedModelChanges().isEmpty()) {
             resetBuild("Use " + saveVerb + " to write " + savePaths() + " before building.");
             return false;
         }
@@ -809,7 +843,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
                 : shownInstances.memberRoots().size() + " saved instances loaded from "
                         + snapshot.getPath() + ". Show instances opens them; Load instances "
                         + "reads them again.\n";
-        loadInstancesStatus.setText(loaded + (!project.unsavedModelChanges().isEmpty()
+        loadInstancesStatus.setText(loaded + (hasPendingCuration() || !project.unsavedModelChanges().isEmpty()
                 ? "Use " + saveVerb + " to write " + savePaths() + " before loading instances."
                 : !snapshot.isFile() ? "No saved instances in " + snapshot.getPath() + ". Build the project first."
                 : !model.isFile() ? "No saved model at " + model.getPath() + "."
@@ -834,7 +868,8 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
                         new String[] {"Load saved instances", "Stay"}, 1) != 0) return;
         File model = project.modelFile();
         File snapshot = project.snapshotFile();
-        if (!project.unsavedModelChanges().isEmpty() || !snapshot.isFile() || !model.isFile()) {
+        if (hasPendingCuration() || !project.unsavedModelChanges().isEmpty()
+                || !snapshot.isFile() || !model.isFile()) {
             showLoadInstancesReadiness();
             return;
         }
@@ -1055,7 +1090,8 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
     private boolean projectBusy() {
         return saving || loadingValues || loadingInstances || installingRun || generating
                 || runningEvidence != null || previewing || building
-                || graphReview.isLoading() || runningGraph || queries.runner().isRunning();
+                || graphReview.isLoading() || runningGraph || queries.runner().isRunning()
+                || identityRunner.isRunning();
     }
 
     private void constructSelected(Object construct) {
@@ -1176,6 +1212,70 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         showPlan(field);
         refreshEvidence();
         if (loadActionSelected) refreshAcquisition();
+        if (fieldCurationSelected || identityCurationSelected) refreshCuration();
+    }
+
+    private void refreshCuration() {
+        fieldCurationDetail.removeAll();
+        identityCurationDetail.removeAll();
+        curationPanel = null;
+        if (!fieldCurationSelected && !identityCurationSelected) return;
+        var detail = fieldCurationSelected ? fieldCurationDetail : identityCurationDetail;
+        var owner = selectedField == null ? selectedClass
+                : project.projectModel().declaringClass(selectedField);
+        String path = owner == null || selectedField == null ? null
+                : OwnedFieldSources.declaredFieldPath(owner, selectedField);
+        if (fieldCurationSelected && path == null) {
+            detail.add(new JLabel("Select a field in the Project tree to edit its values."), BorderLayout.NORTH);
+        } else if (owner == null) {
+            detail.add(new JLabel("Select a class in the Project tree to review its Wikidata identities."),
+                    BorderLayout.NORTH);
+        } else if (fieldCurationSelected && !loadedFieldMatches(owner.className(), path, selectedField)) {
+            detail.add(new JLabel(owner.className() + "." + path
+                    + " needs instances built with its current field definition."), BorderLayout.NORTH);
+        } else {
+            showCurationPanel(detail, owner.className(), path);
+        }
+        detail.revalidate();
+        detail.repaint();
+    }
+
+    private void showCurationPanel(JPanel detail, String type, String path) {
+        var viewed = domain;
+        var field = selectedField;
+        List<objectview.Viewable> members = viewed.instancesOf(type).stream()
+                .map(objectview.Viewable.class::cast).toList();
+        if (identityCurationSelected) {
+            members = IdentitySubjects.of(members, member -> viewed.entityIdentity(member.typeName())).resolvable();
+        }
+        if (members.isEmpty()) {
+            detail.add(new JLabel(identityCurationSelected ? "No loaded entity identities for " + type + "."
+                    : "No loaded " + type + " instances."), BorderLayout.NORTH);
+            return;
+        }
+        var panel = new ValidationPanel(viewed, members, queries.runner(), this::curationChanged,
+                (scope, label) -> {
+                    if (busy() || !configuration.resolveUnappliedEdits("finding Wikidata identities")) return;
+                    IdentityResolutionWorkflow.open(this, viewed, scope, type, identityRunner,
+                            () -> domain == viewed && !busy(), () -> {
+                                curationChanged();
+                                if (identityCurationSelected) refreshCuration();
+                            });
+                }, WorkbenchPurpose.TRANSFORM);
+        panel.useProjectSave(() -> !busy() && domain == viewed
+                && configuration.resolveUnappliedEdits("editing loaded instances")
+                && (identityCurationSelected || selectedField == field
+                        && loadedFieldMatches(type, path, field)));
+        if (identityCurationSelected) panel.useFixedIdentityTarget(type);
+        else panel.useFixedTarget(type, path, "Select an instance to edit its value");
+        curationPanel = panel;
+        panel.manualEditingEnabled(!busy());
+        detail.add(panel, BorderLayout.CENTER);
+    }
+
+    private void curationChanged() {
+        if (instancesReady) refreshInstancesView();
+        updateSave();
     }
 
     private void refreshEvidence() {
@@ -1380,13 +1480,32 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
 
     private String verb() { return saveVerb; }
 
+    private ManualCuration curationStore() {
+        var curatable = domain.capability(Curatable.class);
+        return curatable == null ? null : curatable.curation();
+    }
+
+    private boolean hasPendingCuration() {
+        return CurationStaging.pendingCount(curationStore()) > 0;
+    }
+
+    private boolean hasUnsavedChanges() {
+        return hasPendingCuration() || !project.unsavedModelChanges().isEmpty()
+                || runState.hasUnsavedInstances();
+    }
+
     private String savePaths() {
-        var paths = new StringBuilder(project.modelFile().getPath());
-        graphReview.editedFiles().forEach(file -> paths.append('\n').append(file.getPath()));
-        if (!editedGroupTypes.isEmpty() || runState.hasUnsavedInstances()) {
-            paths.append('\n').append(project.snapshotFile().getPath());
+        var paths = new java.util.ArrayList<String>();
+        if (!hasPendingCuration() || configuration.hasUnappliedEdits()
+                || !project.unsavedModelChanges().isEmpty() || runState.hasUnsavedInstances()) {
+            paths.add(project.modelFile().getPath());
         }
-        return paths.toString();
+        graphReview.editedFiles().forEach(file -> paths.add(file.getPath()));
+        if (!editedGroupTypes.isEmpty() || runState.hasUnsavedInstances()) {
+            paths.add(project.snapshotFile().getPath());
+        }
+        if (hasPendingCuration()) paths.add(curationStore().file().getPath());
+        return String.join("\n", paths);
     }
 
     /** Lets a test confirm the shared persistence question instead of the dialog. */
@@ -1411,7 +1530,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
             if (answer == 2) return;
             applyDraft = answer == 0;
         }
-        if (!applyDraft && project.unsavedModelChanges().isEmpty() && !runState.hasUnsavedInstances()) {
+        if (!applyDraft && !hasUnsavedChanges()) {
             if (draft) configuration.discardUnappliedEdits();
             saveStatus.setText("No applied changes to save.");
             return;
@@ -1464,6 +1583,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
                 try {
                     var generated = get();
                     var details = new StringBuilder(String.join("\n", generated.planLines()));
+                    if (hasPendingCuration()) details.append("\nSave curation to ").append(curationStore().file());
                     for (var warning : generated.warnings()) details.append("\n\n").append(warning.message());
                     if (!confirmPersistence.test("Save the accepted run and project changes?\n\n" + details)) {
                         finishSave();
@@ -1488,7 +1608,10 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
     }
 
     private void writeSave(ProjectSave acceptedSave, Consumer<Boolean> afterSave) {
-        String savedPaths = acceptedSave == null ? savePaths() : String.join("\n", acceptedSave.planLines());
+        String savedPaths = acceptedSave == null ? savePaths() : String.join("\n", acceptedSave.planLines())
+                + (hasPendingCuration() ? "\n" + curationStore().file().getPath() : "");
+        var pending = hasPendingCuration() ? CurationStaging.forCuration(curationStore()) : null;
+        boolean saveModel = !project.unsavedModelChanges().isEmpty();
         boolean savingGraphDecisions = !graphReview.editedFiles().isEmpty();
         saving = true;
         // Keep the reader's place in view; only block input while the file is written.
@@ -1497,11 +1620,13 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         updateSave();
         new SwingWorker<Void, Void>() {
             @Override protected Void doInBackground() throws Exception {
-                if (acceptedSave == null) saveProject();
-                else {
+                if (acceptedSave != null) {
                     // The plan was made from a detached copy of the uncurated run.
                     acceptedSave.write().report().forEach(queries::info);
+                } else if (saveModel) {
+                    saveProject();
                 }
+                if (pending != null) pending.apply();
                 return null;
             }
 
@@ -1568,6 +1693,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
     private void updateSave() {
         discovery.selection().hostBusy(projectBusy());
         boolean dirty = !project.unsavedModelChanges().isEmpty();
+        if (curationPanel != null) curationPanel.manualEditingEnabled(!busy());
         // Enabled whenever not saving: unapplied edits can be the only change, and the
         // form cannot announce every keystroke. Save itself says when there is nothing.
         save.setEnabled(!busy());
@@ -1601,6 +1727,8 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
             saveStatus.setText("Loading and reviewing field values");
         } else if (runningEvidence != null) {
             saveStatus.setText("Finding and reviewing configured field evidence");
+        } else if (identityRunner.isRunning()) {
+            saveStatus.setText("Finding Wikidata identities — see Query logs");
         } else if (previewing) {
             saveStatus.setText("Previewing population for " + selectedClass.className());
         } else if (installingRun) {
@@ -1618,7 +1746,8 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         } else if (!saving) {
             saveStatus.setText(graphReview.editedFiles().isEmpty()
                     ? runState.hasUnsavedInstances() ? "Accepted instances are not saved"
-                            : dirty ? "Applied configuration has unsaved changes" : " "
+                            : dirty ? "Applied configuration has unsaved changes"
+                            : hasPendingCuration() ? "Curation has unsaved changes" : " "
                     : "Graph annotations have unsaved changes");
         }
     }
@@ -1658,7 +1787,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
             return;
         }
         boolean draft = configuration.hasUnappliedEdits();
-        boolean unsaved = !project.unsavedModelChanges().isEmpty() || runState.hasUnsavedInstances();
+        boolean unsaved = hasUnsavedChanges();
         if (!draft && !unsaved) {
             finished.accept(true);
             return;
@@ -1676,7 +1805,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
             finished.accept(true);
         } else if (answer != 0 || (draft && !configuration.applyUnappliedEdits())) {
             finished.accept(false);
-        } else if (project.unsavedModelChanges().isEmpty() && !runState.hasUnsavedInstances()) {
+        } else if (!hasUnsavedChanges()) {
             finished.accept(true);
         } else {
             startSave(finished);
@@ -1690,6 +1819,10 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
             return true;
         }
         if (!discovery.requestStopRun(this)) return true;
+        if (identityRunner.isRunning()) {
+            SwingCancellationConfirmation.requestForVisibleRun(this, identityRunner::cancel);
+            return true;
+        }
         if (building) {
             SwingCancellationConfirmation.requestForVisibleRun(this, buildRunner::cancel);
             return true;
@@ -1716,6 +1849,8 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
     public void refreshConfigurationActions() { configuration.refreshAvailableCommands(); }
 
     @Override public void close() {
+        identityRunner.cancel();
+        if (hasPendingCuration()) CurationStaging.forCuration(curationStore()).discard();
         instancesWindow.close();
         runState.replaceProject(null);
         discardFilterGroups();

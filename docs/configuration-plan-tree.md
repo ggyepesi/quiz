@@ -352,6 +352,12 @@ manual group and removal commands as TransformApp. Edits are visible immediately
 writes them in the project snapshot. A Build keeps the saved local groups and rebinds their
 members to the new instances. Model-configured groups are still derived from their declarations.
 
+Select a field in the **Project** tree and open **Transform → Curate field** to correct text,
+numbers or booleans on loaded instances. Select a class and open **Transform → Wikidata
+identities** to look up an instance directly or search and review matches for selected cards.
+**Save model/domain** writes the corrections and approved links to the project's curation file.
+Reopening or building the project reapplies that curation to the loaded instances.
+
 The transformed class's population branch names the input class and shows the ordered filter
 steps. TransformApp and the unified workbench can add, edit, remove and reorder the steps, then **Apply transformation**
 to update the open model. **Save model/domain** persists the applied recipe and **Build project**

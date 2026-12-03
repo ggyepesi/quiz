@@ -27,6 +27,9 @@ import domain.config.PopulationSelection;
 import domain.config.TransformationClassSource;
 import domain.config.TransformationStep;
 import domain.curation.CorrectionsSidecar;
+import domain.curation.CurationStaging;
+import domain.curation.Curatable;
+import domain.curation.IdentityLinks;
 import domain.curation.ManualCuration;
 import domain.datasource.schema.FieldType;
 import domain.datasource.graph.GraphDiscoveryState;
@@ -1325,6 +1328,155 @@ class UnifiedWorkbenchPanelTest {
         } finally {
             SwingUtilities.invokeAndWait(panel::close);
         }
+    }
+
+    @Test void fieldCorrectionsAndReviewedIdentityLinksSurviveSaveReopenAndBuild() throws Exception {
+        var storage = DomainStorage.in(root.toFile());
+        var model = new GeneratedProjectModel();
+        model.name("Places");
+        var place = new GeneratedClassModel("Place");
+        place.seedQids().add("Q1");
+        model.rootClass(place);
+        place.addField("description", FieldType.TEXT, FieldCardinality.SINGLE);
+        var generate = new BuildOperation(BuildOperation.Kind.GENERATE_PROJECT, "");
+        model.buildOperations(List.of(generate, new BuildOperation(BuildOperation.Kind.SAVE_PROJECT_RESULT, "")));
+        var known = new WikidataDynamicObject("Q1", "Known place");
+        known.type("Place");
+        known.put("description", "Acquired description");
+        var local = new WikidataDynamicObject("local:avenue", "Test avenue");
+        local.type("Place");
+        var raw = List.of(known, local);
+        var run = new ProjectSave.Run(raw, List.of(), null, model);
+        ProjectSave.plan(new ProjectSave.Input(model, run, null, List.of()), storage).write();
+        GenerationStepOutputStore.of(storage, model.name(), generate.declarationId())
+                .save(model, raw, List.of(), SelfReferenceLedger.EMPTY, GraphDiscoveryState.EMPTY, Map.of());
+        var snapshot = storage.snapshotFile(model.name());
+        var curationFile = ManualCuration.fileForSnapshot(snapshot);
+        var opener = DomainCatalog.runBacked(storage).getFirst().opener();
+        var loaded = opener.open();
+        var working = loaded.capability(ProjectBacking.class).projectModel();
+        var curation = loaded.capability(Curatable.class).curation();
+        var confirmation = new AtomicReference<String>();
+        var searchCount = new AtomicInteger();
+        var api = new WikidataApiClient("Test") {
+            @Override public List<SearchResult> searchEntities(String query, int limit) {
+                assertEquals("Test avenue", query, "native QIDs are already identified");
+                searchCount.incrementAndGet();
+                return List.of(new SearchResult("Q424242", "Test avenue", "Place", ""));
+            }
+        };
+        var holder = new AtomicReference<UnifiedWorkbenchPanel>();
+        var identityWindow = new AtomicReference<JFrame>();
+        try (var session = new SwingQuerySession(WikidataAccess.of(null, api).bind())) {
+            SwingUtilities.invokeAndWait(() -> {
+                var panel = new UnifiedWorkbenchPanel(loaded, session);
+                holder.set(panel);
+                panel.showSaveSuccess(false);
+                panel.saveFailure(message -> { throw new AssertionError(message); });
+                panel.persistenceConfirmation(message -> { confirmation.set(message); return true; });
+                var tree = find(panel, SingleRootClassModelPanel.class, unused -> true);
+                tree.selectField(named(working, "description"));
+                selectAction(panel, "Curate field");
+                var view = find(panel.transformView(), SearchableView.class, unused -> true);
+                view.renderContext().select(loaded.instancesOf("Place").stream()
+                        .filter(value -> "Q1".equals(value.getIdentifier())).findFirst().orElseThrow());
+                find(panel.transformView(), JTextField.class, field -> "curation.manualValue".equals(field.getName()))
+                        .setText("Corrected description");
+                find(panel.transformView(), JButton.class, button -> "Set / replace".equals(button.getText()))
+                        .doClick(0);
+                assertEquals(1, CurationStaging.pendingCount(curation));
+                tree.selectClass(working.rootClass());
+                selectAction(panel, "Wikidata identities");
+                find(panel.transformView(), JButton.class, button -> "Find Wikidata identities…".equals(button.getText()))
+                        .doClick(0);
+                var workflow = Arrays.stream(java.awt.Window.getWindows()).filter(JFrame.class::isInstance)
+                        .map(JFrame.class::cast).filter(JFrame::isShowing)
+                        .filter(frame -> frame.getTitle().equals("Wikidata identities — Place"))
+                        .findFirst().orElseThrow();
+                identityWindow.set(workflow);
+                assertTrue(descendants(workflow).anyMatch(component ->
+                                component instanceof JLabel label && label.getText() != null
+                                        && label.getText().contains("one request each")
+                                || component instanceof javax.swing.text.JTextComponent text
+                                        && text.getText().contains("one request each")),
+                        "the plan says how many requests the search sends");
+                find(workflow, JButton.class, button -> "Execute".equals(button.getText())).doClick(0);
+            });
+            await(() -> descendants(identityWindow.get()).filter(JButton.class::isInstance)
+                    .map(JButton.class::cast).anyMatch(button -> "Stage all safe results (1)".equals(button.getText())),
+                    "identity search did not return a review card");
+            SwingUtilities.invokeAndWait(() -> {
+                // The shared windowed workflow acknowledges staging in a modal message.
+                SwingUtilities.invokeLater(() -> Arrays.stream(java.awt.Window.getWindows())
+                        .filter(JDialog.class::isInstance).map(JDialog.class::cast).filter(JDialog::isShowing)
+                        .filter(dialog -> "Message".equals(dialog.getTitle())).findFirst().orElseThrow().dispose());
+                find(identityWindow.get(), JButton.class, button -> "Stage all safe results (1)".equals(button.getText()))
+                        .doClick(0);
+                var panel = holder.get();
+                assertEquals(2, CurationStaging.pendingCount(curation));
+                assertFalse(curationFile.exists(), "staging does not write the sidecar");
+                panel.choice((title, message, options, defaultOption) -> {
+                    assertTrue(message.contains(curationFile.getPath()));
+                    return defaultOption;
+                });
+                var close = new AtomicReference<Boolean>();
+                panel.requestClose(close::set);
+                assertEquals(false, close.get(), "Stay preserves both pending curation edits");
+                assertEquals(2, CurationStaging.pendingCount(curation));
+                selectAction(panel, "Build project");
+                find(panel, JButton.class, button -> "Plan build".equals(button.getText())).doClick(0);
+                find(panel, JLabel.class, label -> label.getText().contains("before building.")
+                        && label.getText().contains(curationFile.getPath()));
+                find(panel, JButton.class, button -> "Save domain…".equals(button.getText())).doClick(0);
+            });
+            awaitSaved(holder.get());
+            assertEquals(1, searchCount.get());
+            assertTrue(confirmation.get().contains(curationFile.getPath()));
+            assertFalse(confirmation.get().contains(storage.modelFile(model.name()).getPath()));
+            assertCurationSurvives(opener.open());
+            var built = new AtomicReference<UnifiedWorkbenchPanel.InstancesShown>();
+            SwingUtilities.invokeAndWait(() -> {
+                var panel = holder.get();
+                panel.onInstancesShown(built::set);
+                find(panel, JButton.class, button -> "Plan build".equals(button.getText())).doClick(0);
+                find(panel, JButton.class, button -> "Execute".equals(button.getText())).doClick(0);
+            });
+            await(() -> built.get() != null, "Build did not reload the curated project");
+            SwingUtilities.invokeAndWait(() -> {
+                var panel = holder.get();
+                var members = panel.instancesView().displayedObjectsByType().get("Place");
+                var corrected = members.stream().filter(value -> "Q1".equals(value.getIdentifier()))
+                        .findFirst().orElseThrow();
+                assertEquals("Corrected description", objectview.field.FieldSet.of(corrected).read("description"));
+                var resolved = members.stream().filter(value -> "local:avenue".equals(value.getIdentifier()))
+                        .findFirst().orElseThrow();
+                selectAction(panel, "Wikidata identities");
+                find(panel.transformView(), SearchableView.class, unused -> true).renderContext().select(resolved);
+                assertTrue(find(panel.transformView(), JButton.class,
+                        button -> "Change Wikidata identity (Q424242)…".equals(button.getText())).isEnabled());
+            });
+            assertCurationSurvives(opener.open());
+            assertEquals("Acquired description", new domain.runtime.WikidataDynamicObjectJsonStore().load(snapshot)
+                    .stream().filter(member -> "Q1".equals(member.getIdentifier())).findFirst().orElseThrow()
+                    .get("description"), "the snapshot remains the output of acquisition");
+        } finally {
+            SwingUtilities.invokeAndWait(() -> {
+                if (identityWindow.get() != null) identityWindow.get().dispose();
+                if (holder.get() != null) holder.get().close();
+            });
+        }
+    }
+
+    private static void assertCurationSurvives(domain.DomainModel domain) {
+        var members = domain.instancesOf("Place");
+        var corrected = members.stream().filter(value -> "Q1".equals(value.getIdentifier()))
+                .findFirst().orElseThrow();
+        assertEquals("Corrected description", objectview.field.FieldSet.of(corrected).read("description"));
+        var local = members.stream().filter(value -> "local:avenue".equals(value.getIdentifier()))
+                .findFirst().orElseThrow();
+        var curation = domain.capability(Curatable.class).curation();
+        assertEquals("Q424242", IdentityLinks.wikidataQid(curation, local));
+        assertEquals("Place", curation.identityLinks().getFirst().type());
     }
 
     private static boolean hasField(UnifiedWorkbenchPanel workbench, String field) {

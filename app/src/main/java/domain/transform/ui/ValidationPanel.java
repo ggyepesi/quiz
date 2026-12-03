@@ -185,8 +185,14 @@ public final class ValidationPanel extends JPanel {
     // Pending edits are deliberately separate from ManualCuration. The staging object is
     // shared by every panel for the same sidecar, so modeless windows cannot accidentally
     // save one another's pending work or display contradictory Apply counts.
-    private final CurationStaging staging;
-    private final Runnable stagingListener = this::updateApplyButton;
+    private CurationStaging staging;
+    private final Runnable stagingListener = () -> {
+        if (SwingUtilities.isEventDispatchThread()) updateApplyButton();
+        else SwingUtilities.invokeLater(this::updateApplyButton);
+    };
+    private BooleanSupplier beforeManualEdit = () -> true;
+    private boolean projectSavesCuration;
+    private boolean manualEditingEnabled = true;
     private final SwingQueryRunner queryRunner;
     private final SwingProcessRunner findDataRunner;
     // Re-render the owning view after an accepted enrichment writes a correction.
@@ -314,6 +320,7 @@ public final class ValidationPanel extends JPanel {
         showIdentifiedButton.addActionListener(e -> showIdentityScope(ScopeFilter.PRESENT));
         showUnresolvedButton.addActionListener(e -> showIdentityScope(ScopeFilter.MISSING));
         setValueButton.addActionListener(e -> saveManualValue(CorrectionPolicy.REPLACE));
+        manualValue.setName("curation.manualValue");
         addValueButton.addActionListener(e -> saveManualValue(CorrectionPolicy.ADD_TO_COLLECTION));
         setValueButton.setEnabled(false);
         addValueButton.setEnabled(false);
@@ -386,7 +393,9 @@ public final class ValidationPanel extends JPanel {
     // distribution, not the initial divider seeded from preferred sizes).
     @Override public void addNotify() {
         super.addNotify();
+        staging = CurationStaging.forCuration(curationStore());
         if (staging != null) staging.addChangeListener(stagingListener);
+        updateApplyButton();
         SwingUtilities.invokeLater(() -> split.setDividerLocation(0.5));
     }
 
@@ -424,14 +433,37 @@ public final class ValidationPanel extends JPanel {
         // The constructor already restricted the population to the visible instances, so
         // ALL here means all of that immutable target—not all members of the domain.
         selectField(type, field, ScopeFilter.ALL);
+        showFixedScope(type + "." + field, scopeDescription);
+    }
 
+    /** Use the same identity drill when the class was selected in the project tree. */
+    public void useFixedIdentityTarget(String type) {
+        selectType(type);
+        showIdentityMembers(null);
+        showFixedScope(type, "");
+    }
+
+    public void useProjectSave(BooleanSupplier beforeEdit) {
+        projectSavesCuration = true;
+        beforeManualEdit = beforeEdit;
+        updateApplyButton();
+    }
+
+    public void manualEditingEnabled(boolean enabled) {
+        manualEditingEnabled = enabled;
+        updateManualButtons();
+        updateIdentityButton();
+    }
+
+    private void showFixedScope(String target, String scopeDescription) {
         remove(split);
         if (fixedTargetSummary != null) remove(fixedTargetSummary);
         JPanel summary = fixedTargetSummary = new JPanel(
                 new objectview.utils.swing.WrapLayout(FlowLayout.LEFT, 6, 4));
-        summary.add(new JLabel(wikipediaEvidenceOnly ? "Finding evidence for"
+        summary.add(new JLabel(identityTask ? "Wikidata identities for"
+                : wikipediaEvidenceOnly ? "Finding evidence for"
                 : purpose.showsDatasourceActions() ? "Loading:" : "Editing:"));
-        summary.add(new JLabel(type + "." + field));
+        summary.add(new JLabel(target));
         if (scopeDescription != null && !scopeDescription.isBlank()) {
             summary.add(new JLabel("· " + scopeDescription));
         }
@@ -684,8 +716,10 @@ public final class ValidationPanel extends JPanel {
         header.add(new JLabel(matching.size() + " " + type + " instance(s) "
                                       + (identified == null ? "with any identity state"
                 : identified ? "with a Wikidata identity" : "without a Wikidata identity")));
-        if (Boolean.FALSE.equals(identified) && identityResolver != null && !matching.isEmpty()) {
-            resolveMissingButton.setText("Resolve " + matching.size() + " identities…");
+        if ((projectSavesCuration || Boolean.FALSE.equals(identified))
+                && identityResolver != null && !matching.isEmpty()) {
+            resolveMissingButton.setText(projectSavesCuration ? "Find Wikidata identities…"
+                    : "Resolve " + matching.size() + " identities…");
             header.add(resolveMissingButton);
         }
         header.add(exploreIdentityButton);
@@ -707,7 +741,7 @@ public final class ValidationPanel extends JPanel {
         // Reviewed results have already been accepted and saved. This control is only
         // for manual edits deliberately collected here, or recovery after a failed save;
         // where nothing is collected by hand it shows only when there is something to retry.
-        String label = saveButtonLabel(purpose.showsTransformActions(), n);
+        String label = projectSavesCuration ? null : saveButtonLabel(purpose.showsTransformActions(), n);
         applyButton.setVisible(label != null);
         if (label != null) applyButton.setText(label);
         applyButton.setToolTipText(n == 0
@@ -1073,9 +1107,11 @@ public final class ValidationPanel extends JPanel {
             JPanel manual = titledBlock("Set manually");
             manual.setName("local.field.actions");
             manual.add(headerLine(new JLabel("Selected:"), selectedLabel));
-            if (!media) {
+            if (supportsManualValue()) {
                 addValueButton.setVisible(field != null && field.collection());
                 manual.add(headerLine(manualValue, setValueButton, addValueButton));
+            } else {
+                manual.add(headerLine(new JLabel("Manual entry is available for text, numbers and booleans.")));
             }
             target.add(manual);
         }
@@ -2517,6 +2553,7 @@ public final class ValidationPanel extends JPanel {
     }
 
     private void exploreIdentity() {
+        if (!manualEditingEnabled || !beforeManualEdit.getAsBoolean()) return;
         if (selected == null) {
             JOptionPane.showMessageDialog(this, "Select a member card first.");
             return;
@@ -2562,7 +2599,7 @@ public final class ValidationPanel extends JPanel {
      *  Apply. Find Data reads that preview through the ordinary source contract, so the
      *  detached durable write never blocks a batch fill. */
     private void commitApprovedIdentity(Viewable target, String qid, String canonicalName) {
-        if (staging == null || target == null) return;
+        if (staging == null || target == null || !manualEditingEnabled) return;
         // Written under the stable identity type — see IdentityLinks.
         String targetType = IdentityLinks.stableType(target);
         String targetId = target.getIdentifier();
@@ -2577,6 +2614,7 @@ public final class ValidationPanel extends JPanel {
         // it back from there (and from the curation history), never from instance state.
         updateIdentityButton();
         updateIdentityStatus();
+        if (projectSavesCuration) onCurated.run();
         // Re-render (no re-filter) so the modal picker closes promptly and the just-resolved
         // instance stays visible with its source filled.
         if (identityTask) {
@@ -2608,13 +2646,16 @@ public final class ValidationPanel extends JPanel {
 
     private void updateIdentityButton() {
         ManualCuration curation = curationStore();
-        boolean enabled = selected != null && curation != null;
+        boolean anchored = projectSavesCuration && selected != null
+                && SourceIdentities.wikidataQid(selected) != null;
+        boolean enabled = manualEditingEnabled && selected != null && curation != null && !anchored;
         exploreIdentityButton.setEnabled(enabled);
-        String qid = enabled ? identityQid(selected) : null;
+        String qid = selected == null ? null : identityQid(selected);
         exploreIdentityButton.setText(qid == null
                                               ? "Explore Wikidata…"
                                               : "Change Wikidata identity (" + qid + ")…");
-        exploreIdentityButton.setToolTipText(enabled
+        exploreIdentityButton.setToolTipText(anchored ? "This instance has a Wikidata identity from its source."
+                : enabled
                                                      ? "Find and approve the exact Wikidata entity for the selected instance"
                                                      : "Select a member card first");
     }
@@ -2631,11 +2672,12 @@ public final class ValidationPanel extends JPanel {
      * IdentityLink. */
     private void saveManualValue(CorrectionPolicy policy) {
         ManualCuration store = curationStore();
-        if (store == null || staging == null || selected == null
-                || selectedFieldPath == null) return;
+        if (store == null || staging == null || selected == null || selectedFieldPath == null
+                || !manualEditingEnabled || !supportsManualValue() || !beforeManualEdit.getAsBoolean()) return;
         String text = manualValue.getText().trim();
         if (text.isEmpty()) return;
         DomainField field = selectedDomainField();
+        String memberType = fieldContextType(domain, selected, selectedFieldType);
         if (policy == CorrectionPolicy.ADD_TO_COLLECTION
                 && (field == null || !field.collection())) return;
 
@@ -2653,7 +2695,7 @@ public final class ValidationPanel extends JPanel {
             // durable entry when accumulating another collection member.
             java.util.stream.Stream.concat(
                         staging.corrections().stream(), store.corrections().stream())
-                                   .filter(c -> java.util.Objects.equals(c.type(), concreteType(selected))
+                                   .filter(c -> java.util.Objects.equals(c.type(), memberType)
                                            && selected.getIdentifier().equals(c.qid())
                                            && selectedFieldPath.equals(c.field())
                                            && c.effectivePolicy() == CorrectionPolicy.ADD_TO_COLLECTION)
@@ -2663,9 +2705,10 @@ public final class ValidationPanel extends JPanel {
                 });
             if (!additions.contains(value)) additions.add(value);
             value = List.copyOf(additions);
+        } else if (field != null && field.collection()) {
+            value = List.of(value);
         }
 
-        String memberType = concreteType(selected);
         Correction pending = new Correction(memberType, selected.getIdentifier(),
                                             selectedFieldPath, value, Correction.MANUAL, null, policy, null);
         staging.stage(pending);
@@ -2681,6 +2724,14 @@ public final class ValidationPanel extends JPanel {
     private void refreshCoverage() {
         coverageColumns.invalidate();
         coverage.repaint();
+    }
+
+    private boolean supportsManualValue() {
+        var schema = DomainSchemas.resolve(domain, selectedFieldType, selectedFieldPath);
+        return schema == null || switch (FieldDefinitions.fromFieldRef(schema).type()) {
+            case STRING, TEXT, NUMBER, BOOLEAN -> true;
+            default -> false;
+        };
     }
 
     private Object typedManualValue(String text) {
@@ -2709,8 +2760,7 @@ public final class ValidationPanel extends JPanel {
     private void selectedChanged(Viewable member) {
         selected = member;
         selectedLabel.setText(member == null ? "No instance selected" : member.getDisplayName());
-        setValueButton.setEnabled(member != null && selectedFieldPath != null);
-        addValueButton.setEnabled(member != null && selectedFieldPath != null);
+        updateManualButtons();
         if (member != null && selectedFieldPath != null) {
             Object current = objectview.field.FieldAccess.getPath(member, selectedFieldPath);
             manualValue.setText(current == null ? "" : String.valueOf(current));
@@ -2718,6 +2768,13 @@ public final class ValidationPanel extends JPanel {
             manualValue.setText("");
         }
         updateIdentityButton();
+    }
+
+    private void updateManualButtons() {
+        boolean enabled = manualEditingEnabled && selected != null && selectedFieldPath != null;
+        setValueButton.setEnabled(enabled);
+        addValueButton.setEnabled(enabled);
+        resolveMissingButton.setEnabled(manualEditingEnabled);
     }
 
     private void selectedCardsChanged(List<Object> values) {

@@ -52,7 +52,7 @@ public final class DomainNavigator {
 
     /**
      * The same saved domain and model pickers as ModelBuilder. Closing the picker asks every
-     * open project to close; {@code exit} runs once all of them have agreed.
+     * open project to close. {@code exit} runs after all project close handlers finish.
      */
     public static void showProjects(DomainStorage storage, Supplier<List<DomainEntry>> entries,
             String title, BiFunction<DomainModel, String, ProjectWindow> opener,
@@ -118,12 +118,12 @@ public final class DomainNavigator {
                     picker.setEditingEnabled(false);
                     create.setEnabled(false);
                     closeProjects(List.copyOf(opening.openFrames.values()).iterator(), closed -> {
-                        opening.closing = false;
                         if (closed) {
                             frame.dispose();
-                            // The picker used to exit on close; it still does, after every project agreed.
-                            exit.run();
+                            // Disposal queues WINDOW_CLOSED, where each project releases its resources.
+                            SwingUtilities.invokeLater(exit);
                         } else {
+                            opening.closing = false;
                             picker.setEditingEnabled(true);
                             create.setEnabled(true);
                         }

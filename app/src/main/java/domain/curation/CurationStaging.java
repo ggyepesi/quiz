@@ -40,8 +40,11 @@ public final class CurationStaging implements CorrectionSource {
 
     /** Pending work for an already-open curation transaction, without creating a
      * transaction merely because another action is checking whether it may save. */
-    public static synchronized int pendingCount(ManualCuration target) {
-        CurationStaging staging = target == null ? null : SESSIONS.get(target);
+    public static int pendingCount(ManualCuration target) {
+        CurationStaging staging;
+        synchronized (CurationStaging.class) {
+            staging = SESSIONS.get(target);
+        }
         return staging == null ? 0 : staging.size();
     }
 
@@ -103,6 +106,15 @@ public final class CurationStaging implements CorrectionSource {
 
     public synchronized int size() {
         return corrections.size() + identities.size() + instances.size();
+    }
+
+    /** Drop the edits belonging to a project window whose close was confirmed. */
+    public synchronized void discard() {
+        corrections.clear();
+        identities.clear();
+        instances.clear();
+        changed();
+        releaseIfUnused();
     }
 
     public synchronized void addChangeListener(Runnable listener) {

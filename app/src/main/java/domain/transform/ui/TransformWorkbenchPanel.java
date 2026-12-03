@@ -25,7 +25,6 @@ import domain.transform.pipeline.ui.ViewStepsPanel;
 import domain.curation.ScopeFilter;
 import domain.workbench.execution.ui.SwingQuerySession;
 import domain.workbench.ui.WikidataLabelLookup;
-import wikidata.ui.IdentityChip;
 
 import javax.swing.*;
 import java.awt.*;
@@ -462,178 +461,17 @@ public final class TransformWorkbenchPanel extends JPanel implements AutoCloseab
     }
 
     private void openIdentityActions(List<Viewable> members, String type) {
-        domain.curation.ManualCuration curation = curation();
-        if (curation == null) {
-            JOptionPane.showMessageDialog(this,
-                    "This domain has no curation store to record identities.");
-            return;
-        }
-        if (resolveRunner.isRunning()) {
-            JOptionPane.showMessageDialog(this,
-                    "An identity resolution is already running. Cancel it from its "
-                            + "curation window before starting another.");
-            return;
-        }
-        // Who actually HAS an entity identity to resolve is one rule, stated once
-        // (#102) — a statement is anchored by its statement id and has no label of its
-        // own, an untyped instance has nothing to key a link under.
-        domain.curation.IdentitySubjects split =
-                domain.curation.IdentitySubjects.of(members,
-                        member -> controller.domain().entityIdentity(member.typeName()));
-        List<Viewable> statements = split.statements();
-        List<Viewable> nonEntities = split.nonEntities();
-        List<Viewable> untyped = split.untyped();
-        List<Viewable> resolvable = split.resolvable();
-        if (split.hasNothingToResolve()) {
-            JOptionPane.showMessageDialog(this,
-                    split.excludedSummary()
-                            + " There is no identity to resolve in this scope.",
-                    "Nothing to resolve", JOptionPane.INFORMATION_MESSAGE);
-            return;
-        }
-        domain.enrichment.IdentityResolutionPlan plan =
-                domain.enrichment.IdentityResolutionPlan.inspect(
-                        type, resolvable,
-                        member -> currentQid(curation, member.typeName(), member));
-        // Every resolvable member is a subject: the process skips the ones that already
-        // carry an identity (an accepted identity is authoritative), so the scope needs no
-        // further pre-filtering and an all-identified scope still opens for inspection.
-        List<domain.enrichment.ResolveIdentitiesProcess.Subject> subjects = new ArrayList<>();
-        for (Viewable member : resolvable) {
-            // The link is written under the STABLE identity type, not the most-specific
-            // class: a subclass or a role membership can move the latter, and the link
-            // would then stop matching the very instance it identifies.
-            String memberType = domain.curation.IdentityLinks.stableType(member);
-            subjects.add(new domain.enrichment.ResolveIdentitiesProcess.Subject(
-                    memberType, member.getIdentifier(), member.getDisplayName(),
-                    currentQid(curation, memberType, member)));
-        }
-        domain.enrichment.ResolveIdentitiesProcess search =
-                new domain.enrichment.ResolveIdentitiesProcess(subjects, 12);
-        process.swing.workflow.ProcessWorkflowAction<
-                domain.enrichment.ResolveIdentitiesProcess.Result,
-                domain.enrichment.ResolveIdentitiesDecision.Resolved> action =
-                new process.swing.workflow.ProcessWorkflowAction<>() {
-                    @Override public String id() { return "resolve-identities"; }
-                    @Override public String subject() { return plan.scope(); }
-                    @Override public process.swing.workflow.ProcessWorkflowPlan plan() {
-                        return new process.swing.workflow.ProcessWorkflowPlan(
-                                "Wikidata identities — " + plan.scope(),
-                                plan.identified().size() + " instance(s) already have a Wikidata "
-                                        + "identity and will not be searched or changed; "
-                                        + plan.unresolved().size()
-                                        + " unresolved instance(s) will be searched, one "
-                                        + "request each. Nothing is written: the results are "
-                                        + "staged for review and saved separately."
-                                        + (statements.isEmpty() ? "" : " " + statements.size()
-                                                + " statement(s) are anchored already and "
-                                                + "cannot be searched at all.")
-                                        + (nonEntities.isEmpty() ? "" : " " + nonEntities.size()
-                                                + " derived/owned instance(s) have no "
-                                                + "independent entity identity.")
-                                        + (untyped.isEmpty() ? "" : " " + untyped.size()
-                                                + " untyped instance(s) need a stable kind "
-                                                + "before identity resolution."),
-                                List.of(new process.swing.workflow.ProcessWorkflowPlan.Tab(
-                                                "Already identified",
-                                                entries(plan.identified()),
-                                                TransformWorkbenchPanel.this::identityChip),
-                                        new process.swing.workflow.ProcessWorkflowPlan.Tab(
-                                                "Will search", entries(plan.unresolved())),
-                                        // Shown, not hidden: a scope that silently dropped
-                                        // members would make the counts unexplainable.
-                                        new process.swing.workflow.ProcessWorkflowPlan.Tab(
-                                                "Statements (nothing to resolve)", statements),
-                                        new process.swing.workflow.ProcessWorkflowPlan.Tab(
-                                                "Derived/owned (no entity identity)", nonEntities),
-                                        new process.swing.workflow.ProcessWorkflowPlan.Tab(
-                                                "Untyped (needs a kind)", untyped)),
-                                !plan.unresolved().isEmpty(),
-                                "All instances are already identified");
-                    }
-                    @Override public process.Process<
-                            domain.enrichment.ResolveIdentitiesProcess.Result> process() {
-                        return search;
-                    }
-                    @Override public process.swing.workflow.ProcessWorkflowResults<
-                            domain.enrichment.ResolveIdentitiesDecision.Resolved> results(
-                                    process.ProcessOutcome<
-                                            domain.enrichment.ResolveIdentitiesProcess.Result>
-                                            outcome) {
-                        return domain.enrichment.ui.IdentityResultCards.of(
-                                outcome.result(), outcome.summary());
-                    }
-                    @Override public void apply(
-                            List<domain.enrichment.ResolveIdentitiesDecision.Resolved> decisions) {
-                        applyResolvedIdentities(curation,
-                                new domain.enrichment.ResolveIdentitiesDecision(decisions));
-                    }
-                };
-        process.swing.workflow.SwingProcessWorkflow.start(this, resolveRunner, action);
-    }
-
-    private static List<Viewable> entries(
-            List<domain.enrichment.IdentityResolutionPlan.Entry> entries) {
-        return entries.stream().map(domain.enrichment.IdentityResolutionPlan.Entry::member).toList();
+        IdentityResolutionWorkflow.open(this, controller.domain(), members, type, resolveRunner,
+                () -> !closed, () -> {
+                    updateScopeStatus();
+                    render();
+                });
     }
 
     private static int stagedIdentityCount(domain.curation.ManualCuration curation) {
         domain.curation.CurationStaging staging =
                 domain.curation.CurationStaging.forCuration(curation);
         return staging == null ? 0 : staging.identityLinks().size();
-    }
-
-    /** The instance's current qid: its own id when it IS a qid, else an approved Wikidata
-     *  identity link — so already-resolved members are skipped by the process. Link keying
-     *  lives in {@link domain.curation.IdentityLinks}, which reads a link written under any
-     *  type this instance carries. */
-    private static String currentQid(
-            domain.curation.ManualCuration curation, String type, Viewable member) {
-        String id = member.getIdentifier();
-        if (domain.provenance.WikidataSource.isQid(id)) {
-            return id;
-        }
-        return domain.curation.IdentityLinks.wikidataQid(curation, member);
-    }
-
-    /** The card-header identity chip for a member: its native or curated Wikidata QID as a
-     *  link when known, else an "unidentified" marker. Identity exists independently of
-     *  whether the domain has a curation sidecar; only resolved identity links require one. */
-    private JComponent identityChip(Viewable member) {
-        domain.curation.ManualCuration curation = curation();
-        if (member == null) {
-            return null;
-        }
-        if (wikidata.WikidataIds.isStatementId(member.getIdentifier())) {
-            return IdentityChip.statement(member.getIdentifier());
-        }
-        String qid = currentQid(curation, member.typeName(), member);
-        // A native QID needs no curation sidecar. Conversely, do not label every member of a
-        // non-curatable, non-Wikidata domain "unidentified" when identity is not actionable.
-        return qid == null && curation == null ? null : IdentityChip.of(qid);
-    }
-
-    /** Stage the accepted assignments in memory. The staging session is the one record of
-     *  what is pending, so re-staging an assignment it already holds is a no-op and the
-     *  header's Save reads its count directly. The workflow host reports the outcome. */
-    private void applyResolvedIdentities(
-            domain.curation.ManualCuration curation, domain.enrichment.ResolveIdentitiesDecision decision) {
-        int changed = 0;
-        for (domain.enrichment.ResolveIdentitiesDecision.Resolved r : decision.resolved()) {
-            if (domain.curation.IdentityLinks.alreadyLinked(curation, r.targetId(), r.qid())) {
-                continue;
-            }
-            domain.curation.IdentityLink link = new domain.curation.IdentityLink(
-                    r.type(), r.targetId(), domain.curation.IdentityLinks.WIKIDATA, r.qid(),
-                    "https://www.wikidata.org/wiki/" + r.qid(), r.label(), "wikidata");
-            domain.curation.CurationStaging.forCuration(curation).stage(link);
-            changed++;
-        }
-        if (changed == 0) {
-            return;
-        }
-        updateScopeStatus();   // pending state on the scope buttons, immediately
-        render();
     }
 
     /** Forget the staged identities. A staged assignment is by definition unsaved, so
@@ -1054,7 +892,7 @@ public final class TransformWorkbenchPanel extends JPanel implements AutoCloseab
         long statements = identitySubjects.statements().size();
         long nonEntities = identitySubjects.nonEntities().size();
         long identified = identitySubjects.resolvable().stream()
-                .filter(member -> currentQid(curation, member.typeName(), member) != null)
+                .filter(member -> IdentityResolutionWorkflow.currentQid(curation, member) != null)
                 .count();
         long unresolved = identitySubjects.resolvable().size() - identified;
         long withoutWikidataLabel = scope.visibleMembers().stream()

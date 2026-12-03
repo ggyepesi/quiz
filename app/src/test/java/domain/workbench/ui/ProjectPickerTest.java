@@ -21,6 +21,7 @@ import javax.swing.SwingUtilities;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Window;
+import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -100,7 +101,7 @@ class ProjectPickerTest {
     }
 
     @Test
-    void closingTheProjectPickerWaitsForEachProjectAndStopsOnStay(@TempDir Path root)
+    void closingTheProjectPickerStopsOnStayAndExitsAfterProjectCleanup(@TempDir Path root)
             throws Exception {
         var storage = DomainStorage.in(root.toFile());
         var store = new GeneratedProjectModelStore();
@@ -115,16 +116,23 @@ class ProjectPickerTest {
         List<CloseRequest> requests = new ArrayList<>();
         var opened = new LinkedBlockingQueue<ProjectWindow>();
         String title = "Project picker close test";
-        int[] exits = {0};
+        List<String> cleanedProjects = new ArrayList<>();
+        List<List<String>> cleanupAtExit = new ArrayList<>();
         DomainNavigator.showProjects(storage, () -> DomainCatalog.runBacked(storage), title,
                 (domain, name) -> {
                     var project = new ProjectWindow(name, finish ->
                             requests.add(new CloseRequest(name, finish)));
+                    project.addWindowListener(new WindowAdapter() {
+                        @Override public void windowClosed(WindowEvent event) {
+                            cleanedProjects.add(name);
+                        }
+                    });
                     project.setSize(300, 150);
                     project.setVisible(true);
                     opened.add(project);
                     return project;
-                }, model -> DomainCatalog.newWorkingProject(model, storage), () -> exits[0]++);
+                }, model -> DomainCatalog.newWorkingProject(model, storage),
+                () -> cleanupAtExit.add(List.copyOf(cleanedProjects)));
         drainSwingEvents();
         var frame = Arrays.stream(Window.getWindows()).filter(JFrame.class::isInstance)
                 .map(JFrame.class::cast).filter(window -> title.equals(window.getTitle()))
@@ -160,7 +168,8 @@ class ProjectPickerTest {
                 assertTrue(frame.isDisplayable());
                 assertTrue(projects.stream().allMatch(Window::isDisplayable));
                 assertTrue(picker.domainSelector().isEnabled());
-                assertEquals(0, exits[0], "Stay keeps the application running");
+                assertTrue(cleanupAtExit.isEmpty(), "Stay keeps the application running");
+                assertTrue(cleanedProjects.isEmpty(), "Stay keeps both projects open");
 
                 frame.dispatchEvent(close);
                 requests.getLast().finish().accept(true);
@@ -169,12 +178,13 @@ class ProjectPickerTest {
                 assertFalse(projects.getFirst().isDisplayable());
                 assertTrue(projects.getLast().isDisplayable());
                 assertTrue(frame.isDisplayable(), "the picker stays open while a project saves");
-                assertEquals(0, exits[0]);
+                assertTrue(cleanupAtExit.isEmpty());
                 requests.getLast().finish().accept(true);
                 assertFalse(projects.getLast().isDisplayable());
                 assertFalse(frame.isDisplayable());
-                assertEquals(1, exits[0], "the application exits once every project agreed to close");
             });
+            SwingUtilities.invokeAndWait(() -> assertEquals(List.of(List.of("First", "Second")),
+                    cleanupAtExit, "the application exits once, after both close handlers finish"));
         } finally {
             SwingUtilities.invokeAndWait(() -> {
                 Arrays.stream(frame.getOwnedWindows()).forEach(Window::dispose);
