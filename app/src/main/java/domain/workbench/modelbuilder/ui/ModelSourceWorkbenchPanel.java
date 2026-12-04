@@ -318,7 +318,8 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
     /** Unapplied edits in the editor this host lets the user change (#535). */
     public boolean hasUnappliedEdits() {
         return switch (selected) {
-            case GeneratedFieldModel field -> canEditSelectedConstruct()
+            case GeneratedFieldModel field -> (canEditSelectedConstruct()
+                    || fieldSourcePanel.canEditImportedSource())
                     && fieldSourcePanel.hasUnappliedEdits();
             case GeneratedClassModel clazz -> {
                 if (classDraft != null) {
@@ -727,7 +728,9 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
         for (Component editor : cardPanel.getComponents()) {
             if (editor == domainOverview) continue;
             if (localConfiguration() && editor == selectionEditor) continue;
-            if (editor == fieldDock) fieldSourcePanel.setEditingEnabled(editable);
+            if (editor == fieldDock) fieldSourcePanel.setEditingEnabled(editable,
+                    editingEnabled && configurationAccess != ConfigurationAccess.INSPECT
+                            && selected instanceof GeneratedFieldModel);
             else EditableComponents.setEditable(editor, editable);
         }
         boolean editingProject = editingEnabled && selected instanceof GeneratedProjectModel;

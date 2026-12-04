@@ -76,6 +76,32 @@
       "membershipQid" : "",
       "membershipQualifierCondition" : null,
       "qualifierCondition" : null
+    }, {
+      "@class" : "domain.compile.rule.RuleIncludedField",
+      "fieldName" : "rangeMaps",
+      "propertyPid" : "P181",
+      "propertyLabel" : "taxon range map image",
+      "kind" : "MEDIA",
+      "optional" : true,
+      "collection" : true,
+      "direction" : "ROOT_TO_ITEM",
+      "membershipPid" : "",
+      "membershipQid" : "",
+      "membershipQualifierCondition" : null,
+      "qualifierCondition" : null
+    }, {
+      "@class" : "domain.compile.rule.RuleIncludedField",
+      "fieldName" : "conservationStatus",
+      "propertyPid" : "P141",
+      "propertyLabel" : "IUCN conservation status",
+      "kind" : "ENTITY",
+      "optional" : true,
+      "collection" : true,
+      "direction" : "ROOT_TO_ITEM",
+      "membershipPid" : "",
+      "membershipQid" : "",
+      "membershipQualifierCondition" : null,
+      "qualifierCondition" : null
     } ] ],
     "limit" : 500,
     "sortFieldName" : "",

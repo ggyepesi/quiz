@@ -187,6 +187,10 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
                                     "The Wikidata property supplying this field.",
                                     new SourceReferenceSchema(ID,
                                             SourceReferenceSchema.Kind.PROPERTY, false)),
+                            ParameterDescriptor.reference("valueQualifier", "Qualifier value", false, "",
+                                    "Read this qualifier of the owner’s property at an owned component’s production site.",
+                                    new SourceReferenceSchema(ID,
+                                            SourceReferenceSchema.Kind.PROPERTY, false)),
                             new ParameterDescriptor("valueLanguage", "Value language",
                                     ParameterDescriptor.Kind.TEXT, false, "", List.of(),
                                     "Optional language code for values constrained by "
@@ -340,6 +344,18 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
             parameters = List.copyOf(parameters == null ? List.of() : parameters);
         }
 
+        @Override public PreparedSourceOperation prepare(SourceBinding binding) {
+            if (PROPERTY_VALUE.equals(id) && binding != null) {
+                String qualifier = binding.recipe().parameter("valueQualifier");
+                if (!qualifier.isBlank() && (!binding.target().contextual()
+                        || !WikidataIds.isPid(qualifier))) {
+                    throw new IllegalArgumentException(
+                            "A property qualifier needs a valid PID and an owned component’s production site.");
+                }
+            }
+            return DatasourceOperation.super.prepare(binding);
+        }
+
         @Override public ContributionMethod contributionMethod() {
             return switch (id) {
                 case PROPERTY_VALUE -> new ContributionMethod("Statements",
@@ -356,7 +372,11 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
 
         @Override public String contributionInput(SourceBinding binding) {
             return switch (id) {
-                case PROPERTY_VALUE -> binding.recipe().parameter("property");
+                case PROPERTY_VALUE -> {
+                    String property = binding.recipe().parameter("property");
+                    String qualifier = binding.recipe().parameter("valueQualifier");
+                    yield qualifier.isBlank() ? property : property + " → qualifier " + qualifier;
+                }
                 case LABEL, ALIASES, IDENTIFIER, SITELINK -> displayName;
                 default -> DatasourceOperation.super.contributionInput(binding);
             };

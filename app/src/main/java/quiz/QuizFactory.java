@@ -340,11 +340,7 @@ public class QuizFactory {
         // a child leaves the independently selected parent caption intact.
         overlap.removeIf(path -> changed.isObjectFieldPath(path)
                 || other.isObjectFieldPath(path));
-        List<FieldPath> unticked = new java.util.ArrayList<>();
-        for (FieldPath path : overlap) {
-            if (other.uncheckFieldPath(path)) unticked.add(path);
-        }
-        return unticked;
+        return other.uncheckFieldPaths(overlap);
     }
 
     private ViewConfigEditor fieldEditor(boolean answer) {

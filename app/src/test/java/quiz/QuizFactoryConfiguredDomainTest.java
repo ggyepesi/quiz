@@ -7,11 +7,19 @@ import objectview.ViewableAdapter;
 import objectview.field.FieldPath;
 import objectview.viewconfig.DomainGroupRoot;
 import objectview.viewconfig.ViewConfig;
+import objectview.viewconfig.ViewConfigEditor;
 import org.junit.jupiter.api.Test;
 import quiz.data.ViewableKeyExtractor;
 import domain.transform.ui.ReflectionDomain;
 
+import javax.swing.JButton;
+import javax.swing.JRadioButton;
+import javax.swing.SwingUtilities;
+import java.awt.Component;
+import java.awt.Container;
+import java.util.Arrays;
 import java.util.List;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -297,6 +305,43 @@ class QuizFactoryConfiguredDomainTest {
         assertTrue(questionChanges[0] > 0, "the untick is announced like a click");
         assertEquals(List.of(), QuizFactory.keepDisjoint(answer, question),
                 "nothing left to resolve");
+    }
+
+    @Test void bulkSelectionMovesEveryOverlapToTheSideEditedInQuizSetup() throws Exception {
+        var domain = new ReflectionDomain(List.of(new Person("Charles", "king")));
+        SwingUtilities.invokeAndWait(() -> {
+            var panel = QuizFactory.domainSetupPanel(domain);
+            var editors = descendants(panel, ViewConfigEditor.class).toList();
+            assertEquals(2, editors.size());
+            var query = editors.get(0);
+            var answer = editors.get(1);
+            var all = query.selectedFieldPaths();
+            descendants(panel, JRadioButton.class).filter(radio -> "ABCD".equals(radio.getText()))
+                    .findFirst().orElseThrow().doClick(0);
+
+            clickFieldButton(answer, "Select all shown");
+            assertEquals(all, answer.selectedFieldPaths());
+            assertTrue(query.selectedFieldPaths().isEmpty());
+
+            clickFieldButton(query, "Select all shown");
+            assertEquals(all, query.selectedFieldPaths());
+            assertTrue(answer.selectedFieldPaths().isEmpty());
+
+            clickFieldButton(query, "Deselect all shown");
+            assertTrue(query.selectedFieldPaths().isEmpty());
+        });
+    }
+
+    private static void clickFieldButton(ViewConfigEditor editor, String label) {
+        descendants(editor, JButton.class).filter(button -> label.equals(button.getText()))
+                .findFirst().orElseThrow().doClick(0);
+    }
+
+    private static <T> Stream<T> descendants(Container root, Class<T> type) {
+        return Arrays.stream(root.getComponents()).flatMap(component -> {
+            Stream<T> current = type.isInstance(component) ? Stream.of(type.cast(component)) : Stream.empty();
+            return component instanceof Container child ? Stream.concat(current, descendants(child, type)) : current;
+        });
     }
 
     /** Removing the last overlapping child does not remove its independently selected

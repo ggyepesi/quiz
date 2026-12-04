@@ -61,6 +61,13 @@ public final class DomainNavigator {
             Function<GeneratedProjectModel, DomainModel> startProject, Runnable exit) {
         SwingUtilities.invokeLater(() -> {
             var picker = new ProjectPicker();
+            var create = new JButton("New project…");
+            var manage = new JButton("Manage projects…");
+            Consumer<Boolean> setActionsEnabled = enabled -> {
+                picker.setEditingEnabled(enabled);
+                create.setEnabled(enabled);
+                manage.setEnabled(enabled);
+            };
             var opening = new ProjectOpening<>(opener);
             Runnable refresh = () -> picker.showSavedProjects(storage, null, false);
             picker.onOpen(name -> {
@@ -71,7 +78,7 @@ public final class DomainNavigator {
                     return;
                 }
                 opening.open(entry, picker, storage.isModelKind(name) ? "Open model" : "Open domain",
-                        picker::setEditingEnabled, refresh);
+                        setActionsEnabled, refresh);
             });
 
             var frame = frame(title, opening, refresh);
@@ -80,7 +87,6 @@ public final class DomainNavigator {
             content.add(picker, BorderLayout.NORTH);
             frame.add(content, BorderLayout.CENTER);
             var bottom = statusBar(opening.status);
-            var create = new JButton("New project…");
             create.addActionListener(event -> {
                 if (opening.loading || opening.closing) return;
                 var draft = ProjectCreation.choose(frame);
@@ -103,7 +109,6 @@ public final class DomainNavigator {
                     Dialogs.showMessage(frame, failure.getMessage(), "New project", JOptionPane.ERROR_MESSAGE);
                 }
             });
-            var manage = new JButton("Manage projects…");
             manage.addActionListener(event -> {
                 if (opening.loading || opening.closing) return;
                 ProjectManagement.show(frame, storage, (project, finished) -> {
@@ -127,9 +132,7 @@ public final class DomainNavigator {
                     }
                     if (opening.closing) return;
                     opening.closing = true;
-                    picker.setEditingEnabled(false);
-                    create.setEnabled(false);
-                    manage.setEnabled(false);
+                    setActionsEnabled.accept(false);
                     closeProjects(List.copyOf(opening.openFrames.values()).iterator(), closed -> {
                         if (closed) {
                             frame.dispose();
@@ -137,9 +140,7 @@ public final class DomainNavigator {
                             SwingUtilities.invokeLater(exit);
                         } else {
                             opening.closing = false;
-                            picker.setEditingEnabled(true);
-                            create.setEnabled(true);
-                            manage.setEnabled(true);
+                            setActionsEnabled.accept(true);
                         }
                     });
                 }

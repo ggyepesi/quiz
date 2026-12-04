@@ -1,6 +1,7 @@
 package domain.workbench.execution.ui;
 
 import dataset.DomainStorage;
+import domain.DomainModel;
 import domain.build.GenerationPipeline;
 import domain.compile.transform.ProductCompiler;
 import domain.config.FieldCardinality;
@@ -14,6 +15,7 @@ import domain.runtime.SnapshotDomain;
 import domain.runtime.WikidataDynamicObject;
 import domain.runtime.WikidataDynamicObjectJsonStore;
 import domain.transform.app.DomainCatalog;
+import domain.workbench.execution.GenerationRunState;
 import objectview.Viewable;
 import objectview.demo.MultiView;
 import objectview.field.FieldPath;
@@ -43,6 +45,7 @@ import javax.swing.JTabbedPane;
 import javax.swing.SwingUtilities;
 import javax.swing.border.TitledBorder;
 import javax.swing.plaf.basic.BasicSplitPaneUI;
+import javax.swing.tree.DefaultMutableTreeNode;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.GraphicsEnvironment;
@@ -63,6 +66,88 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 class GroupInstancesPresentationTest {
+    @Test void showInstancesRemembersTheFocusedTaxonOnlyForItsProject(@TempDir File directory)
+            throws Exception {
+        var storage = DomainStorage.in(new File("../data/wikidata"));
+        var model = new GeneratedProjectModelStore().load(storage.modelFileOf("Mammals"));
+        var ancestor = instance("Q1", "Taxon", "Carnivora");
+        var felidae = instance("Q2", "Taxon", "Felidae");
+        var panthera = instance("Q3", "Taxon", "Panthera");
+        var lion = instance("Q140", "MammalSpecies", "Lion");
+        ancestor.put("childTaxa", List.of(felidae));
+        felidae.put("childTaxa", List.of(panthera));
+        panthera.put("childTaxa", List.of(lion));
+        var domain = ProductCompiler.compile(model, List.of(ancestor, felidae, panthera, lion));
+        var project = new File(directory, "mammals.model.json");
+        var copy = new File(directory, "mammals-copy.model.json");
+        var preferences = InstancesWindow.groupFocusPreferences(project, "Taxon");
+        var copyPreferences = InstancesWindow.groupFocusPreferences(copy, "Taxon");
+
+        try {
+            var first = projectInstances(model, domain, project);
+            SwingUtilities.invokeAndWait(() -> {
+                var group = taxonGroup(first);
+                var outline = find(group, GroupMembersView.class, view -> true).groups();
+                var parent = group.getRootGroup().getChildren().iterator().next();
+                var branch = parent.getChildren().iterator().next();
+                assertEquals("Felidae", branch.getDisplayName());
+                assertTrue(outline.selectGroup(branch, false));
+                groupButton(group, "Focus on group").doClick(0);
+                assertEquals("Felidae", outlineRoot(group));
+                assertTrue(group.getTree().getRowCount() > 1, "the branch includes its descendants");
+                groupButton(group, "Show full outline").doClick(0);
+                assertEquals("Taxon groups", outlineRoot(group));
+                groupButton(group, "Return to Felidae").doClick(0);
+                assertEquals("Felidae", outlineRoot(group));
+            });
+
+            var reopened = projectInstances(model, domain, project);
+            var copied = projectInstances(model, domain, copy);
+            SwingUtilities.invokeAndWait(() -> {
+                var group = taxonGroup(reopened);
+                assertEquals("Felidae", outlineRoot(group));
+                assertEquals("Felidae", group.selectedGroup().getDisplayName());
+                assertEquals("Taxon groups", outlineRoot(taxonGroup(copied)));
+                groupButton(group, "Clear focus").doClick(0);
+                assertEquals("Taxon groups", outlineRoot(group));
+            });
+            var cleared = projectInstances(model, domain, project);
+            SwingUtilities.invokeAndWait(() -> assertEquals("Taxon groups", outlineRoot(taxonGroup(cleared))));
+        } finally {
+            preferences.removeNode();
+            copyPreferences.removeNode();
+        }
+    }
+
+    private static InstancesWindow projectInstances(GeneratedProjectModel model, DomainModel domain,
+            File file) throws Exception {
+        var window = new InstancesWindow(null, model, new GenerationRunState(), null,
+                () -> { }, ignored -> { }, () -> file, ignored -> { });
+        SwingUtilities.invokeAndWait(() -> {
+            window.instanceDomain(domain);
+            window.refresh();
+        });
+        return window;
+    }
+
+    private static GroupView taxonGroup(InstancesWindow window) {
+        var group = find(window.view(), GroupView.class,
+                view -> view.getRootGroup().getDisplayName().equals("Taxon groups"));
+        assertNotNull(group);
+        return group;
+    }
+
+    private static JButton groupButton(GroupView group, String label) {
+        var button = find(group, JButton.class, value -> value.isVisible() && label.equals(value.getText()));
+        assertNotNull(button, label);
+        return button;
+    }
+
+    private static String outlineRoot(GroupView group) {
+        var root = (DefaultMutableTreeNode) group.getTree().getModel().getRoot();
+        return group.getViewableGroup(root).getDisplayName();
+    }
+
     @Test void groupFieldsShowsAnUnfilledDeclaredRankCollectionWhenEmptyFieldsAreOn(@TempDir File directory)
             throws Exception {
         var storage = DomainStorage.in(new File("../data/wikidata"));

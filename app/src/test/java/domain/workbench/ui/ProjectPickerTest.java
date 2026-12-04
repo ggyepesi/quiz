@@ -10,6 +10,7 @@ import domain.curation.ManualCuration;
 import domain.datasource.schema.FieldType;
 import domain.runtime.WikidataDynamicObject;
 import domain.transform.app.DomainCatalog;
+import domain.transform.ui.DomainEntry;
 import domain.transform.ui.DomainNavigator;
 import domain.transform.ui.DomainNavigator.ProjectWindow;
 import domain.transform.ui.ProjectBacking;
@@ -34,6 +35,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -107,6 +109,62 @@ class ProjectPickerTest {
         drainSwingEvents();
 
         assertEquals(List.of("Historical Positions"), opened);
+    }
+
+    @Test
+    void loadingDisablesAllProjectActionsUntilTheProjectOpens(@TempDir Path root) throws Exception {
+        var storage = DomainStorage.in(root.toFile());
+        var model = new GeneratedProjectModel();
+        model.name("History");
+        model.rootClass(new GeneratedClassModel("Position"));
+        new GeneratedProjectModelStore().save(model, storage.modelFile(model.name()));
+        var saved = DomainCatalog.runBacked(storage).getFirst();
+        var beganLoad = new CountDownLatch(1);
+        var finishLoad = new CountDownLatch(1);
+        var entry = new DomainEntry(saved.name(), saved.source(), saved.loadDescription(), () -> {
+            beganLoad.countDown();
+            if (!finishLoad.await(10, TimeUnit.SECONDS)) throw new IllegalStateException("Load timed out");
+            return saved.opener().open();
+        });
+        var opened = new AtomicReference<ProjectWindow>();
+        String title = "Project picker load test";
+        DomainNavigator.showProjects(storage, () -> List.of(entry), title, (domain, name) -> {
+            var window = new ProjectWindow(name, finish -> finish.accept(true));
+            opened.set(window);
+            return window;
+        }, draft -> DomainCatalog.newWorkingProject(draft, storage), () -> { });
+        var frame = awaitWindow(JFrame.class, window -> title.equals(window.getTitle()));
+        var picker = component(frame, ProjectPicker.class);
+        var manage = button(frame, "Manage projects…");
+        var create = button(frame, "New project…");
+        try {
+            SwingUtilities.invokeAndWait(() -> picker.domainSelector().setSelectedItem(entry.name()));
+            var confirmation = awaitWindow(JDialog.class, window -> "Open domain".equals(window.getTitle()));
+            SwingUtilities.invokeAndWait(() -> component(confirmation, JOptionPane.class).setValue("Open domain"));
+            assertTrue(beganLoad.await(10, TimeUnit.SECONDS), "the loader started");
+            SwingUtilities.invokeAndWait(() -> {
+                assertFalse(picker.domainSelector().isEnabled());
+                assertFalse(picker.modelSelector().isEnabled());
+                assertFalse(manage.isEnabled());
+                assertFalse(create.isEnabled());
+                manage.doClick(0);
+                create.doClick(0);
+            });
+
+            finishLoad.countDown();
+            await(() -> opened.get() != null && manage.isEnabled() && create.isEnabled()
+                    && picker.domainSelector().isEnabled() && picker.modelSelector().isEnabled(),
+                    "project actions were not restored after loading");
+            SwingUtilities.invokeAndWait(() -> assertFalse(Arrays.stream(frame.getOwnedWindows())
+                    .anyMatch(Window::isShowing), "clicks during loading must not open another dialog"));
+        } finally {
+            finishLoad.countDown();
+            SwingUtilities.invokeAndWait(() -> {
+                Arrays.stream(frame.getOwnedWindows()).forEach(Window::dispose);
+                if (opened.get() != null) opened.get().dispose();
+                frame.dispose();
+            });
+        }
     }
 
     @Test

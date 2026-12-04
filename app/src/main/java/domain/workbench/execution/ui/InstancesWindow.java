@@ -32,6 +32,7 @@ import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.FlowLayout;
 import java.io.File;
+import java.nio.charset.StandardCharsets;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
@@ -40,8 +41,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import java.util.prefs.Preferences;
 import java.util.stream.Collectors;
 
 /**
@@ -129,6 +132,8 @@ public final class InstancesWindow implements AutoCloseable {
     public void refresh() {
         GenerationRun run = runState.current();
         if (run == null && instanceDomain == null) return;
+        File projectFile = modelFile.get();
+        instances.groupFocusPreferences(groupClass -> groupFocusPreferences(projectFile, groupClass));
         // The window has one projection: the accepted run plus every graph result still
         // owned by its named graph class. Sending the run on its own would remove valid
         // annotation tabs after Generate, Load or Enrich.
@@ -141,6 +146,17 @@ public final class InstancesWindow implements AutoCloseable {
             ProjectInstancesPresentation.showSaved(instances, model, instanceDomain, graphs, review);
         } else {
             ProjectInstancesPresentation.show(instances, model, run.objectResult(), graphs, review);
+        }
+    }
+
+    static Preferences groupFocusPreferences(File projectFile, String groupClass) {
+        if (projectFile == null) return null;
+        String scope = projectFile.toPath().toAbsolutePath().normalize() + "\0" + groupClass;
+        String id = UUID.nameUUIDFromBytes(scope.getBytes(StandardCharsets.UTF_8)).toString();
+        try {
+            return Preferences.userNodeForPackage(InstancesWindow.class).node("group-focus").node(id);
+        } catch (RuntimeException unavailable) {
+            return null;
         }
     }
 

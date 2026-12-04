@@ -13,6 +13,7 @@ import domain.config.GeneratedFieldModel;
 import domain.config.GeneratedProjectModel;
 import domain.config.MembershipPattern;
 import domain.config.FieldSemantics;
+import domain.config.OwnedComponentSite;
 import domain.config.RuleDirection;
 import domain.datasource.api.SourceExecutionPlan;
 import domain.datasource.wikidata.WikidataDatasourceProvider;
@@ -750,6 +751,11 @@ public final class ReferentFieldLoad {
         Set<String> valueQids = new LinkedHashSet<>();
         for (WikidataApiClient.ApiEntity entity : details.values()) {
             for (String pid : pids) valueQids.addAll(entity.entityQids(pid));
+            for (GeneratedFieldModel field : fields) {
+                if (field.type() == FieldType.ENTITY && !valueQualifier(className, field).isBlank()) {
+                    valueQids.addAll(entityValues(className, field, entity));
+                }
+            }
         }
         Map<String, WikidataApiClient.ApiEntity> labels;
         if (deferLabels) {
@@ -953,7 +959,8 @@ public final class ReferentFieldLoad {
             if (field.type() != FieldType.DATE && field.type() != FieldType.STRING
                     && field.type() != FieldType.TEXT
                     && field.type() != FieldType.IMAGE) continue;
-            ranked |= field.mapping().qualifierCondition() != null;
+            ranked |= field.mapping().qualifierCondition() != null
+                    || !valueQualifier(className, field).isBlank();
             String pid = clean(field.mapping().propertyPid());
             domain.runtime.LoadedDeclaration done = known.get(
                     domain.runtime.LoadedDeclaration.key(
@@ -1034,7 +1041,7 @@ public final class ReferentFieldLoad {
         return qids;
     }
 
-    /** DATE / STRING / IMAGE values read off the statement mainsnaks. */
+    /** DATE / STRING / IMAGE values read from the selected statements. */
     private static LoadOutcome loadLiteralField(
             String className, List<WikidataDynamicObject> objs,
             GeneratedFieldModel field, GenerationLog log, LiteralFieldBatch batch) {
@@ -1053,6 +1060,7 @@ public final class ReferentFieldLoad {
                 && field.cardinality().isCollection();
         boolean date = field.type() == FieldType.DATE;
         boolean image = field.type() == FieldType.IMAGE;
+        String qualifier = valueQualifier(className, field);
         // Configuration is invariant for the whole field. Resolve it before touching
         // any object so an invalid language fails immediately rather than part-way
         // through a large population, and do not repeat the same work per entity.
@@ -1077,10 +1085,11 @@ public final class ReferentFieldLoad {
                 continue;
             }
             List<Object> values = new ArrayList<>();
-            List<String> rawValues = ss.stream()
+            List<String> rawValues = qualifier.isBlank() ? ss.stream()
                     .map(WikidataApiClient.ApiStatement::value)
                     .filter(java.util.Objects::nonNull)
-                    .toList();
+                    .toList() : ss.stream().filter(statement -> !statement.value().isBlank())
+                    .findFirst().map(statement -> statement.qualifier(qualifier)).orElse(List.of());
             List<String> selectedValues = date || image
                     ? rawValues
                     : wikidata.MonolingualTextCodec.select(
@@ -1146,10 +1155,6 @@ public final class ReferentFieldLoad {
 
         boolean collection = field.cardinality() != null
                 && field.cardinality().isCollection();
-        // Like literal language above, this is one field declaration, not an
-        // entity-specific decision.
-        String languageQid = wikidata.WikidataLanguageDefaults.entityQid(
-                field.mapping().valueLanguage());
         Set<String> allowedQids = FieldValueRestrictions.allowedQids(field);
         int loaded = 0;
         for (WikidataDynamicObject o : objs) {
@@ -1158,11 +1163,7 @@ public final class ReferentFieldLoad {
                 continue;   // no data, or already populated
             }
             List<WikidataDynamicObject> values = new ArrayList<>();
-            wikidata.QualifierCondition condition = field.mapping().qualifierCondition();
-            List<String> projected = languageQid.isBlank() && condition == null
-                    ? e.entityQids(pid)
-                    : e.entityQidsInLanguage(pid, languageQid, condition);
-            for (String vq : projected) {
+            for (String vq : entityValues(className, field, e)) {
                 // Referent loading runs after the ordinary transform sequence. Apply
                 // the field's authored vocabulary here as well, before a later semantic
                 // iteration can stamp the referent as a member of its target class.
@@ -1194,6 +1195,27 @@ public final class ReferentFieldLoad {
         // by DescriptiveVocabularyBuild, so it lists exactly the types that survive
         // (a type whose only bearer was pruned must not linger in the vocabulary).
         return new LoadOutcome(loaded, unreached);
+    }
+
+    private static String valueQualifier(String loadKey, GeneratedFieldModel field) {
+        return field.mapping().readsPropertyQualifier() && OwnedComponentSite.parse(loadKey) != null
+                ? field.mapping().qualifierPid() : "";
+    }
+
+    private static List<String> entityValues(String loadKey, GeneratedFieldModel field,
+            WikidataApiClient.ApiEntity entity) {
+        String pid = clean(field.mapping().propertyPid());
+        String qualifier = valueQualifier(loadKey, field);
+        var condition = field.mapping().qualifierCondition();
+        if (!qualifier.isBlank()) {
+            return entity.claimsWhere(pid, condition).stream()
+                    .filter(statement -> !statement.value().isBlank()).limit(1)
+                    .flatMap(statement -> statement.qualifier(qualifier).stream())
+                    .filter(WikidataIds::isQid).distinct().toList();
+        }
+        String language = wikidata.WikidataLanguageDefaults.entityQid(field.mapping().valueLanguage());
+        return language.isBlank() && condition == null
+                ? entity.entityQids(pid) : entity.entityQidsInLanguage(pid, language, condition);
     }
 
     /** Delegates to the one graph walk the snapshot writer also uses, so a field load

@@ -1104,15 +1104,13 @@ public class SingleRootClassModelPanel extends JPanel {
                 setText(model.projectKind() + ": " + model.name());
                 setFont(getFont().deriveFont(Font.BOLD));
             } else if (uo instanceof GeneratedClassModel cls) {
-                // The display alias when set; the real className follows in
-                // parentheses so the identity stays visible.
-                StringBuilder t = new StringBuilder(cls.displayClassName());
-                if (!cls.alias().isBlank()) {
-                    t.append(" (").append(cls.className()).append(')');
-                }
+                StringBuilder t = new StringBuilder(cls.className());
                 if (cls.hasBase()) {
                     t.append("   ").append(ClassConfigurationProjection.SUPERCLASS_LABEL)
                             .append(": ").append(cls.baseClassName());
+                }
+                if (!cls.alias().isBlank()) {
+                    t.append("   · ").append(cls.alias());
                 }
                 if (cls.isImported()) {
                     t.append("   imported from ").append(cls.importedFrom()).append(" (read-only)");

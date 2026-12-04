@@ -44,6 +44,7 @@ public class FieldSourcePanel extends JPanel {
     private GeneratedFieldModel field;
     private GeneratedProjectModel projectModel;
     private boolean inspectingSavedField;
+    private boolean allowsImportedSourceOverrides;
     // Evaluated on every edit, never captured: a class renamed or added since this
     // panel was built must appear in the target list without rebuilding anything.
     private java.util.function.Supplier<java.util.List<String>> targetClassCandidates =
@@ -585,9 +586,37 @@ public class FieldSourcePanel extends JPanel {
     }
 
     void setEditingEnabled(boolean editable) {
+        setEditingEnabled(editable, false);
+    }
+
+    void setEditingEnabled(boolean editable, boolean allowsSiteEdits) {
         editable &= !inspectingSavedField;
+        allowsImportedSourceOverrides = allowsSiteEdits && !inspectingSavedField;
         EditableComponents.setEditable(this, editable);
         if (editable) refreshRecipeShapeAccess();
+        refreshImportedSourceEditability();
+    }
+
+    boolean canEditImportedSource() {
+        var owner = ownerClass();
+        var site = selectedSourceSite();
+        if (!allowsImportedSourceOverrides || owner == null || !owner.isImported()
+                || site == null || OwnedClassSemantics.isOwnerReferenceField(owner, field)) return false;
+        var producer = projectModel.findClass(site.ownerClass());
+        return producer != null && !producer.isImported();
+    }
+
+    private void refreshImportedSourceEditability() {
+        var owner = ownerClass();
+        if (owner == null || !owner.isImported()) return;
+        boolean localSite = canEditImportedSource();
+        EditableComponents.setEditable(acquisitionForm, localSite);
+        refreshStatementFieldControls();
+        qualifierPidField.setEnabled(localSite && contextReadsOwnerClaim());
+        EditableComponents.setEditable(propertyPidField, localSite);
+        sourceContextBox.setEnabled(allowsImportedSourceOverrides && sourceContextBox.getItemCount() > 1);
+        clearSourceOverrideButton.setEnabled(localSite && activeOverride(false) != null);
+        applyButton.setEnabled(localSite);
     }
 
     /** Temporarily bind this very editor to the saved field the review is about. */
@@ -1146,12 +1175,15 @@ public class FieldSourcePanel extends JPanel {
         updateRecommendation();
         clearSourceOverrideButton.setEnabled(
                 selectedSourceSite() != null && activeOverride(false) != null);
+        refreshStatementFieldControls();
+        refreshImportedSourceEditability();
         refreshAppliedSourceDescriptions();
     }
 
     private void clearSourceOverride() {
         OwnedComponentSite site = selectedSourceSite();
-        if (site == null || projectModel == null) return;
+        if (site == null || projectModel == null || ownerClass() != null
+                && ownerClass().isImported() && !canEditImportedSource()) return;
         GeneratedFieldModel ownership = OwnedFieldSources.ownershipField(projectModel, site);
         OwnedFieldSources.removeOverride(ownership, componentFieldPath());
         FieldSourceBindings.synchronizeForSave(projectModel);
@@ -1932,8 +1964,8 @@ public class FieldSourcePanel extends JPanel {
                 form, c, y++, "Operation:", datasourceOperationForm);
         applicable(datasourceOperationRow, false);
 
-        qualifierPidField.setToolTipText("Read this qualifier on the owning class's Wikidata statement. "
-                + "For example, P585 (point in time) on an award received statement.");
+        qualifierPidField.setToolTipText("Read this qualifier from a Wikidata statement. An owned "
+                + "component reads it from the first best-ranked statement of its owner's configured property.");
         qualifierPidField.setName("field.source.qualifier");
         GridBagUtils.labeledRow(form, c, y++, "Statement qualifier:",
                 WikidataIdLines.pid(qualifierPidField));
@@ -2203,7 +2235,7 @@ public class FieldSourcePanel extends JPanel {
         sourceTypeBox.addActionListener(e -> {
             applicable(datasourceOperationRow,
                     sourceTypeBox.getSelectedItem() == FieldSourceType.DATASOURCE);
-            refreshDirectPropertyRows();
+            refreshStatementFieldControls();
             updateRecommendation();
             refreshGraphExpansionControl();
             requestAdvancedRefresh();
@@ -2552,7 +2584,7 @@ public class FieldSourcePanel extends JPanel {
 
     private boolean apply(boolean announce) {
         GeneratedClassModel owner = ownerClass();
-        if (inspectingSavedField || field == null || (owner != null && owner.isImported())
+        if (inspectingSavedField || field == null || (owner != null && owner.isImported() && !canEditImportedSource())
                 || OwnedClassSemantics.isOwnerReferenceField(owner, field)) {
             return false;
         }
@@ -2655,6 +2687,11 @@ public class FieldSourcePanel extends JPanel {
                             override, datasourceBinding);
                 }
             }
+        }
+        if (owner != null && owner.isImported()) {
+            FieldSourceBindings.synchronizeForSave(projectModel);
+            return new WriteResult(null, source == null
+                    ? displayedSource.propertyLabel() : source.propertyLabel(), false);
         }
         FieldProductionKind pk = (FieldProductionKind) productionBox.getSelectedItem();
         m.productionKind(pk);
@@ -2813,7 +2850,7 @@ public class FieldSourcePanel extends JPanel {
     private EditedField editedField() {
         if (field == null || projectModel == null) return null;
         GeneratedClassModel owner = ownerClass();
-        if (owner == null || owner.isImported()
+        if (owner == null || owner.isImported() && !canEditImportedSource()
                 || OwnedClassSemantics.isOwnerReferenceField(owner, field)) return null;
         String path = domain.config.OwnedFieldSources.declaredFieldPath(owner, field);
         GeneratedProjectModel copy = projectModel.copy();
@@ -3233,9 +3270,7 @@ public class FieldSourcePanel extends JPanel {
                 productionBox.getSelectedItem()
                         == FieldProductionKind.AUTO;
 
-        // A qualifier source is meaningful only on a StatementClass. The field
-        // remains visible so the class/field relationship is explicit.
-        qualifierPidField.setEnabled(statementClass && runtimeField);
+        qualifierPidField.setEnabled(runtimeField && (statementClass || contextReadsOwnerClaim()));
         refreshDirectPropertyRows();
         boolean dateQualifier = statementClass
                 && validQualifier
@@ -3267,6 +3302,11 @@ public class FieldSourcePanel extends JPanel {
                         : "<html>Available only for scalar ENTITY qualifier "
                           + "fields of a StatementClass loaded with "
                           + "Auto production.</html>");
+    }
+
+    private boolean contextReadsOwnerClaim() {
+        return selectedSourceSite() != null
+                && sourceTypeBox.getSelectedItem() == FieldSourceType.SPARQL;
     }
 
     private void refreshDirectPropertyRows() {

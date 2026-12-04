@@ -159,6 +159,12 @@ public class FieldSourceMapping {
         return qualifierPid.matches("(?i)P\\d+");
     }
 
+    /** A property on the owner supplies the statement whose qualifier is read. */
+    public boolean readsPropertyQualifier() {
+        return sourceType() == FieldSourceType.SPARQL
+                && wikidata.WikidataIds.isPid(propertyPid()) && isQualifier();
+    }
+
     /** Null on disk means YEAR so existing models retain their old projection. */
     public QualifierDateMode qualifierDateMode() {
         return qualifierDateMode == null ? QualifierDateMode.YEAR : qualifierDateMode;

@@ -31,6 +31,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.prefs.Preferences;
 
 public class QueryObjectResultPanel
         extends JPanel
@@ -63,6 +65,7 @@ public class QueryObjectResultPanel
     private java.util.function.Function<Viewable, JComponent> cardDecorator =
             ignored -> null;
     private Map<String, ConfiguredGroups.Binding> configuredGroups = Map.of();
+    private Function<String, Preferences> groupFocusPreferences;
     /** The domain whose class schemas type the shown sections; when set, each section's
      *  fields are enumerated from its class schema, never from an instance or the Java
      *  carrier class (WikidataDynamicObject). */
@@ -151,6 +154,11 @@ public class QueryObjectResultPanel
     }
 
     DomainModel schemaDomain() { return schemaDomain; }
+
+    /** Opts a project instances window into the shared group focus controls. */
+    void groupFocusPreferences(Function<String, Preferences> preferences) {
+        groupFocusPreferences = preferences;
+    }
 
     private Set<String> hiddenFields(String type) {
         Set<String> hidden = new LinkedHashSet<>(schemaDomain.structuralFields(type));
@@ -437,11 +445,15 @@ public class QueryObjectResultPanel
                     schemaDomain == null ? null : schemaDomain.configSample(group.groupClass()),
                     schemaDomain == null ? null : schemaDomain.fieldTypes(group.groupClass()));
         }
-        return new GroupView(group.root(), context, memberClass,
+        var view = new GroupView(group.root(), context, memberClass,
                 schemaDomain == null ? null : schemaDomain.configSample(memberClass),
                 schemaDomain == null ? null : schemaDomain.fieldTypes(memberClass),
                 schemaDomain == null ? List.of() : DomainSchemas.subtypeConfigs(schemaDomain, memberClass),
                 tabs);
+        if (groupFocusPreferences != null) {
+            view.enableFocus(groupFocusPreferences.apply(group.groupClass()));
+        }
+        return view;
     }
 
     private Set<String> visibleClassesFor(Collection<String> currentClasses) {

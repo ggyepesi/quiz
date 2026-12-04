@@ -113,6 +113,7 @@ member sets remain siblings.
 The group outline searches and optionally orders captions only; heterogeneous group classes do
 not create a synthetic shared field configuration. The selected group's parallel member view is
 still an ordinary `SearchableView` and owns the full Search/Sort/View controls for those members.
+Click a group caption to select it. Use the disclosure arrow to expand or collapse its branch.
 Membership evidence, when retained, is an ordinary read-only field of the group, not of
 the member. Its source link is shown once above the corresponding member rows. Opening
 group fields uses the saved evidence only and does not request any source data.
@@ -128,6 +129,9 @@ tab by default. A group takes two slots, keeping its outline and member pane sid
 with their divider controls. The member pane initially shows the root group's instances and
 then follows group selection without a separate Show instances action. Its heading names
 the displayed group and the member class when the caller has a declared class.
+**Focus on group** makes the selected group the outline's root and remembers it for
+that project's group section. **Show full outline** temporarily restores the whole
+tree; **Clear focus** also forgets the saved choice.
 Other multi-section hosts stay side by side unless they opt in.
 A modeled group whose member field targets its own class takes its child groups from
 that field. References to instances that form groups appear as children in the outline.
@@ -151,6 +155,10 @@ window) returns the same section; the docked search applies to it again.
 The shared **Show empty fields** control applies to every card view under the same
 multi-instance host, including unchecked classes, nested tabs, group details and
 member cards. All use the same field-presence rule.
+
+The shared multi-check field editor's **Select all shown** and **Deselect all shown**
+act on the rows in the open outline. Expand a branch to include its nested rows in
+the operation. Folded children retain their individual choices.
 
 Instance-level datasource links appear together in the read-only **Sources**
 collection. It projects the existing source descriptors and accepted-record

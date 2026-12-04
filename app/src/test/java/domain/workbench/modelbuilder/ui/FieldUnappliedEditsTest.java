@@ -53,6 +53,43 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class FieldUnappliedEditsTest {
 
+    @Test void aLocalProductionSiteCanEditItsQualifierOnAnImportedField() throws Exception {
+        var project = new GeneratedProjectModelStore().load(
+                Path.of("../data/wikidata/mammals/mammals.model.json").toFile());
+        var date = project.findClass("Discovery").fields().stream()
+                .filter(field -> "date".equals(field.name())).findFirst().orElseThrow();
+        var discovery = project.rootClass().fields().stream()
+                .filter(field -> "discovery".equals(field.name())).findFirst().orElseThrow();
+        SwingUtilities.invokeAndWait(() -> {
+            var panel = new FieldSourcePanel();
+            panel.setProjectModel(project);
+            panel.showLocalFieldEditor();
+            panel.edit(date);
+            panel.setEditingEnabled(false, true);
+            assertFalse(property(panel).isEditable());
+
+            var tree = panel.configurationTree();
+            var site = tree.nodes().stream().filter(node -> node.caption().equals(
+                    "When produced by MammalSpecies.discovery")).findFirst().orElseThrow();
+            tree.select(site.id());
+            var qualifier = (JTextField) field(panel, "qualifierPidField");
+            assertTrue(property(panel).isEditable());
+            assertTrue(qualifier.isEnabled() && qualifier.isEditable());
+            assertEquals("P574", qualifier.getText());
+            qualifier.setText("P585");
+            assertTrue(panel.hasUnappliedEdits());
+            assertTrue(panel.applyUnappliedEdits(), status(panel));
+
+            var override = OwnedFieldSources.override(discovery, "date");
+            assertEquals("P585", override.mapping().qualifierPid());
+            assertEquals("P585", override.sourceBindings().getFirst().recipe().parameter("valueQualifier"));
+            assertEquals("P575", date.mapping().propertyPid());
+            assertEquals("", date.mapping().qualifierPid());
+            panel.setEditingEnabled(false);
+            assertFalse(qualifier.isEditable());
+        });
+    }
+
     /** If Apply on unchanged controls changed anything, every field would ask. */
     @Test void everyShippedFieldOpensWithoutUnappliedEdits() throws Exception {
         List<String> dirty = new ArrayList<>();

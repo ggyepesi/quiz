@@ -14,11 +14,13 @@ import domain.datasource.schema.FieldType;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedFieldModel;
 import domain.config.GeneratedProjectModel;
+import domain.config.GeneratedProjectModelStore;
 import domain.config.GeneratedProjectModelValidator;
 import domain.config.OwnedFieldSource;
 import domain.config.OwnedFieldSources;
 import domain.config.RuleDirection;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -65,6 +67,59 @@ class ReferentFieldLoadTest {
         assertTrue(messages.stream().noneMatch(message ->
                         message.contains("symbolizedBy")),
                 "the unrelated semantic-completion phase must not report the field");
+    }
+
+    @Test void mammalsLoadsTheBestScientificNameAuthorityIntoTheSharedDiscovery() throws Exception {
+        var model = new GeneratedProjectModelStore().load(
+                new File("../data/wikidata/mammals/mammals.model.json"));
+        var discovery = model.findClass("Discovery");
+        assertEquals("Discovery", discovery.importedFrom());
+        assertEquals("P575", discovery.fields().stream().filter(field -> "date".equals(field.name()))
+                .findFirst().orElseThrow().mapping().propertyPid());
+        var lion = new WikidataDynamicObject("Q140", "Lion");
+        lion.type("MammalSpecies");
+        var earlier = Map.of("P574", List.of("+1800-00-00T00:00:00Z"), "P405", List.of("Q1"));
+        var authority = Map.of("P574", List.of("+1758-00-00T00:00:00Z"), "P405", List.of("Q1043"));
+        var otherName = new WikidataApiClient.ApiEntity.ApiClaimValue("Other name", earlier, "normal");
+        var acceptedName = new WikidataApiClient.ApiEntity.ApiClaimValue("Panthera leo", authority, "preferred");
+        var statuses = Map.of("P141", List.of("Q278113"));
+        var api = new FakeWikidataApiClient() {
+            @Override public Map<String, ApiEntity> getEntities(List<String> qids,
+                    List<String> pids, BatchLog log) {
+                var entities = super.getEntities(qids, pids, log);
+                if (qids.contains("Q140")) entities.put("Q140", new ApiEntity("Q140", "Lion",
+                        statuses, false, Map.of(), List.of(), false, statuses, "",
+                        Map.of("P225", List.of(otherName, acceptedName))));
+                return entities;
+            }
+
+            @Override public Map<String, List<ApiStatement>> getStatements(List<String> qids,
+                    String pid, List<String> qualifiers, BatchLog log) {
+                if (!pid.equals("P225") || !qids.contains("Q140")) {
+                    return super.getStatements(qids, pid, qualifiers, log);
+                }
+                return Map.of("Q140", List.of(
+                        new ApiStatement("Q140$other", "Other name", earlier, "normal", List.of()),
+                        new ApiStatement("Q140$name", "Panthera leo", authority, "preferred", List.of())));
+            }
+        };
+        api.entity("Q1043", "Carl Linnaeus").entity("Q278113", "Vulnerable")
+                .statement("Q140", "P181", "Q140$map", "Lion range.svg", Map.of());
+
+        OwnedComponents.apply(model, List.of(lion), null, null);
+        ReferentFieldLoad.apply(model, List.of(lion), api, null);
+
+        var account = assertInstanceOf(WikidataDynamicObject.class, lion.get("discovery"));
+        assertEquals("Discovery", account.typeName());
+        assertEquals(1758, assertInstanceOf(aux.FlexibleDate.class, account.get("date")).getYear());
+        var authors = assertInstanceOf(List.class, account.get("discoverers"));
+        assertEquals(1, authors.size());
+        assertEquals("Carl Linnaeus", assertInstanceOf(WikidataDynamicObject.class,
+                authors.getFirst()).getDisplayName());
+        assertInstanceOf(WikidataMediaValue.class, assertInstanceOf(List.class,
+                lion.get("rangeMaps")).getFirst());
+        assertEquals("Vulnerable", assertInstanceOf(WikidataDynamicObject.class,
+                assertInstanceOf(List.class, lion.get("conservationStatus")).getFirst()).getDisplayName());
     }
 
     @Test void outgoingCompletionLogSaysItCheckedOnlyPreviouslyMissingMembers() {

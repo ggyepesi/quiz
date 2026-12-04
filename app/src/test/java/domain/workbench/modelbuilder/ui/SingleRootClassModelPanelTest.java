@@ -440,6 +440,17 @@ class SingleRootClassModelPanelTest {
                 "a class this project wrote carries no marker");
     }
 
+    @Test void theClassCaptionPutsNameAndSuperclassBeforeAlias() throws Exception {
+        var project = new GeneratedProjectModelStore().load(
+                new File("../data/wikidata/mammals/mammals.model.json"));
+        SwingUtilities.invokeAndWait(() -> {
+            var panel = new SingleRootClassModelPanel(project);
+            String caption = renderedTextOf(panel, project.findClass("MammalSpecies"));
+            assertTrue(caption.startsWith(
+                    "MammalSpecies   Superclass: Taxon   · Mammal species (Felidae)"), caption);
+        });
+    }
+
     private static String renderedTextOf(
             SingleRootClassModelPanel panel, Object userObject) {
         JTree tree = find(panel, JTree.class);

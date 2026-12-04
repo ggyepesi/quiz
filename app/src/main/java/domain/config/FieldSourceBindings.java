@@ -27,6 +27,7 @@ public final class FieldSourceBindings {
     public static final String LABEL = "label";
     public static final String SOURCE_TYPE = "sourceType";
     public static final String VALUE_LANGUAGE = "valueLanguage";
+    public static final String VALUE_QUALIFIER = "valueQualifier";
     public static final String CONDITION_QUALIFIER = "conditionQualifier";
     public static final String CONDITION_VALUES = "conditionValues";
     public static final String PATTERN = "pattern";
@@ -386,6 +387,9 @@ public final class FieldSourceBindings {
             parameters.put(CONDITION_QUALIFIER, condition.qualifierPid());
             parameters.put(CONDITION_VALUES, String.join(" ", condition.allowedQids()));
         }
+        if (target.contextual() && mapping.readsPropertyQualifier()) {
+            parameters.put(VALUE_QUALIFIER, mapping.qualifierPid());
+        }
         return binding(target, source.provider(), source.operation(), parameters);
     }
 
@@ -572,6 +576,9 @@ public final class FieldSourceBindings {
                         recipe.parameter(CONDITION_QUALIFIER),
                         List.of(recipe.parameter(CONDITION_VALUES).trim()
                                 .split("\\s+"))));
+            }
+            if (binding.target().contextual() && recipe.parameters().containsKey(VALUE_QUALIFIER)) {
+                primary.qualifierPid(recipe.parameter(VALUE_QUALIFIER));
             }
         }
     }

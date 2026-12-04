@@ -15,6 +15,36 @@
     "name" : "Taxon",
     "kind" : "CLASS",
     "artifact" : "mammals.snapshot.json"
+  }, {
+    "declarationId" : "decl:960e0600-84cc-4d45-879b-9e4c3462385d",
+    "name" : "Discovery",
+    "kind" : "CLASS",
+    "artifact" : "mammals.snapshot.json"
+  }, {
+    "declarationId" : "decl:403f9ae2-4696-3cac-9507-9b962b5bc3cd",
+    "name" : "Owner",
+    "kind" : "CLASS",
+    "artifact" : "mammals.snapshot.json"
+  }, {
+    "declarationId" : "decl:77dc6386-8693-4268-864a-2b2eb4bcbb44",
+    "name" : "Discoverer",
+    "kind" : "CLASS",
+    "artifact" : "mammals.snapshot.json"
+  }, {
+    "declarationId" : "decl:8bc9f38d-d5bf-4c60-a752-7e70331b6613",
+    "name" : "Person",
+    "kind" : "CLASS",
+    "artifact" : "mammals.snapshot.json"
+  }, {
+    "declarationId" : "decl:9bd23022-231c-30ce-b125-183ee2d31295",
+    "name" : "Name",
+    "kind" : "CLASS",
+    "artifact" : "mammals.snapshot.json"
+  }, {
+    "declarationId" : "decl:ad427201-fa3f-467e-a6bb-a375711937f9",
+    "name" : "CountryOfCitizenship",
+    "kind" : "SELECTION",
+    "artifact" : "mammals.model.json"
   } ],
-  "snapshotSignature" : "model-v2:2215924a07e1c1850861df9a6dcf600533639e8827351c5ddf2186a308d06821"
+  "snapshotSignature" : "model-v2:b52ac93b39edfb87f4eb48815275732df6f0a8a822bb6d88316847cfcf3aebb2"
 }

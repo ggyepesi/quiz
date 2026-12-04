@@ -119,6 +119,10 @@ The reference is recognised by its stored `OWNER_REFERENCE` production kind, nev
 The named owner role is authored model vocabulary. Deriving an owned class's read-only
 `owner` target may select that role, but load, save, import and validation never create or
 delete the role; a missing required role is reported as a model error.
+An owned field source at a production site may read a qualifier of the owner's configured
+Wikidata property. Its fields read the first valued statement at the selected rank so a
+single component keeps related qualifiers together. A local production site may edit its
+source override while the imported component's shared declaration stays read-only.
 
 Remap re-runs the pure transforms offline in the same order. Enrich is additive and works in
 place, checkpointed by exact covered QIDs.

@@ -1229,11 +1229,19 @@ public final class GeneratedProjectModelValidator {
                                 + "' is configured more than once."));
                 continue;
             }
-            if (target != null && OwnedFieldSources.declaredField(
-                    project, target.className(), fieldPath) == null) {
+            var componentField = target == null ? null : OwnedFieldSources.declaredField(
+                    project, target.className(), fieldPath);
+            if (target != null && componentField == null) {
                 problems.add(Problem.error(path(owner, ownershipField),
                         "Owned-field source path '" + fieldPath + "' is not a field of '"
                                 + target.className() + "'."));
+            }
+            if (override.mapping().sourceType() == FieldSourceType.SPARQL
+                    && !clean(override.mapping().qualifierPid()).isBlank()
+                    && !override.mapping().readsPropertyQualifier()) {
+                problems.add(Problem.error(path(owner, ownershipField),
+                        "The qualifier source for '" + fieldPath
+                                + "' requires a valid owner property and qualifier."));
             }
         }
     }
