@@ -30,13 +30,17 @@ test('the generic card renders every linked text run at its own destination', as
   await expect(page.getByRole('link', { name: 'Child (Q2)' }))
     .toHaveAttribute('href', 'https://www.wikidata.org/wiki/Q2');
   await expect(page.locator('.linked-text').first()).toHaveText('Q1 — P40 → Child (Q2)');
-  await page.getByRole('button', { name: 'references (1)' }).click();
+  await expect(page.getByRole('button', { name: 'references (1)' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Q3' }))
     .toHaveAttribute('href', 'https://www.wikidata.org/wiki/Q3');
   await expect(page.getByRole('link', { name: 'P31' }))
     .toHaveAttribute('href', 'https://www.wikidata.org/wiki/Property:P31');
   await expect(page.getByRole('link', { name: 'Q5' }))
     .toHaveAttribute('href', 'https://www.wikidata.org/wiki/Q5');
+  await expect(page.getByText('genus', { exact: true })).toBeHidden();
+  await page.getByRole('button', { name: 'ranks (2)' }).click();
+  await expect(page.getByText('genus', { exact: true })).toBeVisible();
+  await expect(page.getByText('family', { exact: true })).toBeVisible();
 });
 
 test('quiz and pairing treat linked text as an ordinary textual answer field', async ({ page }) => {

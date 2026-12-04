@@ -52,5 +52,9 @@ public enum FilterOperator {
 
     public boolean isBinary() { return this == BETWEEN; }
 
+    public boolean comparesSize() {
+        return this == SIZE_EQUALS || this == SIZE_GREATER_THAN || this == SIZE_LESS_THAN;
+    }
+
     @Override public String toString() { return label; }
 }

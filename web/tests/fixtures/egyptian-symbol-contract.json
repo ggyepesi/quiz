@@ -15,7 +15,7 @@
         {
           "name": "@instance-sources",
           "kind": "refs",
-          "label": "Sources",
+          "heading": "Sources",
           "refs": [
             {
               "name": "Wikidata: Q1268",
@@ -46,7 +46,7 @@
         {
           "name": "@instance-sources",
           "kind": "refs",
-          "label": "Sources",
+          "heading": "Sources",
           "refs": [
             {
               "name": "Wikidata: Q47534",

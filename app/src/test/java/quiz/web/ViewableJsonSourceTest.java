@@ -33,10 +33,11 @@ class ViewableJsonSourceTest {
                 statementTicks("@view:display", "statementJson", "guid")));
 
         assertEquals("wikidataStatements", source.name());
-        assertEquals("refs", source.kind());
+        assertEquals("ref", source.kind());
+        assertNull(source.size(), "the collection adds no disclosure of its own");
         assertEquals("Q28 — P1411 → Best Actor (Q103916)",
-                source.refs().getFirst().name());
-        assertNull(source.refs().getFirst().url(),
+                source.ref().name());
+        assertNull(source.ref().url(),
                 "the complete triple must not pretend to have one destination");
         assertEquals(java.util.Arrays.asList(
                         "https://www.wikidata.org/wiki/Q28",
@@ -44,14 +45,14 @@ class ViewableJsonSourceTest {
                         "https://www.wikidata.org/wiki/Property:P1411",
                         null,
                         "https://www.wikidata.org/wiki/Q103916"),
-                source.refs().getFirst().links().stream()
+                source.ref().links().stream()
                         .map(ViewableView.LinkPart::url).toList());
-        ViewableView.Field exact = source.refs().getFirst().inline().fields().stream()
+        ViewableView.Field exact = source.ref().inline().fields().stream()
                 .filter(field -> "statementJson".equals(field.name()))
                 .findFirst().orElseThrow();
         assertEquals("https://www.wikidata.org/w/rest.php/wikibase/v1/statements/Q28%24a",
                 exact.url());
-        ViewableView.Field guid = source.refs().getFirst().inline().fields().stream()
+        ViewableView.Field guid = source.ref().inline().fields().stream()
                 .filter(field -> "guid".equals(field.name()))
                 .findFirst().orElseThrow();
         assertEquals("Q28$a", guid.label());
@@ -65,22 +66,21 @@ class ViewableJsonSourceTest {
         ViewableView.Field source = source(ViewableJson.of(person,
                 sourceTicks("caption")));
 
-        assertEquals("refs", source.kind());
-        assertEquals("Sources", source.label());
-        ViewableView.Ref identity = source.refs().getFirst();
-        assertEquals("Wikidata: Q42", identity.name());
-        assertEquals("https://www.wikidata.org/wiki/Q42", identity.links().getFirst().url());
-        assertNull(identity.inline(),
-                "DISPLAY is painted once as the linked caption, not repeated in a body");
+        assertEquals("linked-text", source.kind());
+        assertEquals("Sources", source.heading());
+        assertNull(source.size());
+        assertEquals("Wikidata: Q42", source.value());
+        assertEquals("https://www.wikidata.org/wiki/Q42", source.links().getFirst().url());
+        assertNull(source.ref(), "a caption-only member has no disclosure");
     }
 
     @Test void defaultEntitySourceCaptionIsTheSameQidLink() {
         var person = new domain.runtime.WikidataDynamicObject(
                 "Q42", "Douglas Adams");
 
-        ViewableView.Ref source = source(ViewableJson.of(person)).refs().getFirst();
+        ViewableView.Field source = source(ViewableJson.of(person));
 
-        assertEquals("Wikidata: Q42", source.name());
+        assertEquals("Wikidata: Q42", source.value());
         assertEquals("https://www.wikidata.org/wiki/Q42", source.links().getFirst().url());
     }
 
@@ -102,6 +102,8 @@ class ViewableJsonSourceTest {
         assertEquals("Le Duc Tho — Nobel Peace Prize", view.name());
         assertEquals("wikidataStatements", source.name());
         assertEquals("refs", source.kind());
+        assertEquals(2, source.size());
+        assertEquals(false, source.open());
         assertEquals(List.of(
                         "Q66107 — P166 → Nobel Peace Prize (Q35637)",
                         "Q233969 — P166 → Nobel Peace Prize (Q35637)"),

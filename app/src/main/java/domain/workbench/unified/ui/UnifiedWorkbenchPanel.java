@@ -1144,7 +1144,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
     }
 
     private void groupEdited(String type) {
-        if (editedGroupTypes.add(type)) project.recordModelChange("Edit " + type + " groups");
+        editedGroupTypes.add(type);
         if (buildPlanOpen) resetBuild("");
         updateSave();
     }
@@ -1555,8 +1555,14 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
     }
 
     private boolean hasUnsavedChanges() {
-        return hasPendingCuration() || !project.unsavedModelChanges().isEmpty()
-                || runState.hasUnsavedInstances();
+        return !unsavedChanges().isEmpty();
+    }
+
+    private List<String> unsavedChanges() {
+        var changes = new java.util.ArrayList<>(project.unsavedModelChanges());
+        if (hasPendingCuration()) changes.add("Staged curation changes");
+        if (runState.hasUnsavedInstances()) changes.add("Accepted instances");
+        return changes;
     }
 
     private String savePaths() {
@@ -1853,20 +1859,22 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
             return;
         }
         boolean draft = configuration.hasUnappliedEdits();
-        boolean unsaved = hasUnsavedChanges();
-        if (!draft && !unsaved) {
+        var changes = unsavedChanges();
+        if (!draft && changes.isEmpty()) {
             finished.accept(true);
             return;
         }
-        String file = savePaths();
-        String message = draft
-                ? configuration.editedConstructName() + " has edits that are not applied"
-                        + (unsaved ? ", and applied changes are not saved" : "")
-                        + ".\n\nSave writes " + file + "."
-                : "The applied changes to " + file + " are not saved.";
+        var message = new StringBuilder();
+        if (draft) {
+            message.append(configuration.editedConstructName()).append(" has unapplied edits.\n\n");
+        }
+        if (!changes.isEmpty()) {
+            message.append("Unsaved changes\n  • ").append(String.join("\n  • ", changes)).append("\n\n");
+        }
+        message.append("Saving writes to\n").append(savePaths());
         String[] options = {draft ? "Apply, save and close" : "Save and close",
                 "Discard changes and close", "Stay"};
-        int answer = choice.ask("Unsaved project changes", message, options, 2);
+        int answer = choice.ask("Unsaved project changes", message.toString(), options, 2);
         if (answer == 1) {
             finished.accept(true);
         } else if (answer != 0 || (draft && !configuration.applyUnappliedEdits())) {

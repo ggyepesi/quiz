@@ -43,6 +43,7 @@ final class ClassHeaderEditor extends JPanel {
     private final JLabel groupMembersLabel = new JLabel("Group members field:");
     private final JComboBox<String> groupMembersField = new JComboBox<>();
     private final JCheckBox directGroupInstances = new JCheckBox("Only this class forms groups");
+    private final JCheckBox childGroupMembers = new JCheckBox("Groups include their child groups’ members");
     private final JCheckBox excludeFromQuiz = new JCheckBox("Hide as quiz input");
 
     private final Supplier<GeneratedProjectModel> project;
@@ -91,9 +92,14 @@ final class ClassHeaderEditor extends JPanel {
         directGroupInstances.setToolTipText("Use this class’s own instances as groups. Subclass instances can still be members.");
         GridBagUtils.labeledRow(this, c, 4, "", directGroupInstances);
 
+        childGroupMembers.setName("class.childGroupMembers");
+        childGroupMembers.setToolTipText("When on, a group's members also include every member of its child "
+                + "groups, at any depth. When off, a group has only the members it lists itself.");
+        GridBagUtils.labeledRow(this, c, 5, "", childGroupMembers);
+
         excludeFromQuiz.setName("class.excludeFromQuiz");
         excludeFromQuiz.setToolTipText("Hide this class in desktop QuizApp. Its instances, fields and groups stay available elsewhere.");
-        GridBagUtils.labeledRow(this, c, 5, "QuizApp:", excludeFromQuiz);
+        GridBagUtils.labeledRow(this, c, 6, "QuizApp:", excludeFromQuiz);
     }
 
     void onBaseSelectionChanged(Consumer<Boolean> listener) {
@@ -139,6 +145,8 @@ final class ClassHeaderEditor extends JPanel {
         groupMembersField.setVisible(canShowGroup);
         directGroupInstances.setSelected(value != null && value.groupSpec() != null
                 && value.groupSpec().directInstancesOnly());
+        childGroupMembers.setSelected(value != null && value.groupSpec() != null
+                && value.groupSpec().includeChildGroupMembers());
         refreshGroupScope();
         boolean graph = value != null && value.classKind().identityFromClassifiedCandidate();
         excludeFromQuiz.setSelected(graph || value != null && value.excludeFromQuiz());
@@ -154,6 +162,15 @@ final class ClassHeaderEditor extends JPanel {
         Object members = groupMembersField.getSelectedItem();
         directGroupInstances.setVisible(members != null && !NOT_A_GROUP.equals(members));
         directGroupInstances.setEnabled(clazz != null && !clazz.isImported());
+        // Child groups exist only when the members field targets this class itself.
+        var field = clazz == null || members == null ? null : clazz.effectiveFields(project.get()).stream()
+                .filter(candidate -> candidate.name().equals(members)).findFirst().orElse(null);
+        boolean nests = field != null && GroupClassSpec.nestsChildGroups(
+                clazz.className(), field.entityClassName());
+        // A stored choice stays visible so it is never hidden while it still applies.
+        childGroupMembers.setVisible(directGroupInstances.isVisible()
+                && (nests || childGroupMembers.isSelected()));
+        childGroupMembers.setEnabled(clazz != null && !clazz.isImported());
     }
 
     /**
@@ -177,7 +194,8 @@ final class ClassHeaderEditor extends JPanel {
         }
         String members = (String) groupMembersField.getSelectedItem();
         clazz.groupSpec(members == null || NOT_A_GROUP.equals(members)
-                ? null : new GroupClassSpec(members, directGroupInstances.isSelected()));
+                ? null : new GroupClassSpec(members, directGroupInstances.isSelected(),
+                        childGroupMembers.isSelected()));
         if (!clazz.classKind().identityFromClassifiedCandidate()) {
             clazz.excludeFromQuiz(excludeFromQuiz.isSelected());
         }

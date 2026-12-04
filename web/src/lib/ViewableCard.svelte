@@ -10,10 +10,10 @@
 
   // A collection shows "fieldName (n)" like the desktop CollectionHeader convention.
   // The server sends its size; an object opened in place is not a collection.
-  const fieldLabel = (f) => f.size == null ? f.name : `${f.label ?? f.name} (${f.size})`;
+  const fieldLabel = (f) => f.size == null ? (f.heading ?? f.name) : `${f.heading ?? f.name} (${f.size})`;
 
-  // A collection starts folded unless the server says it starts open (singleton
-  // media, @Inline content); the reader's toggles are kept per field name.
+  // The server projects a singleton as a value. Counted collections take the
+  // server's initial disclosure state and keep reader toggles per field name.
   let toggled = $state({});
   const folded = (f) => f.open === false && (f.name in toggled ? !toggled[f.name] : true);
   const foldable = (f) => f.open != null && (f.size ?? 0) > 0;

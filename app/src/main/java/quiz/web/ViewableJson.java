@@ -605,7 +605,7 @@ public final class ViewableJson {
         @Override public ViewableView.Field collection(RenderExecutor.Decision decision,
                                                        Context context) {
             return collection(context.owner(), decision.field().name(), decision,
-                    context.ancestors()).collectionLabel(decision.field().label());
+                    context.ancestors()).withHeading(decision.field().label());
         }
 
         private static ViewableView.Ref navigation(RenderExecutor.Level object) {
@@ -663,7 +663,8 @@ public final class ViewableJson {
                 // client still builds/paints it only when the chip is opened.
                 return ViewableView.Field.ref(name, new ViewableView.Ref(
                         null, chip, target.typeName(), thumb(object),
-                        nested(object, decision.at(), ancestors)));
+                        nested(object, decision.at(), ancestors), null, object.captionUrl(),
+                        linkParts(object)));
             }
             return ViewableView.Field.inline(name,
                     List.of(nested(object, decision.at(), ancestors)));
@@ -679,13 +680,20 @@ public final class ViewableJson {
             }
         }
 
-        /** {@code name (size)}, always; its members, each decided by the executor. */
+        /** The single member directly, or a counted collection of projected members. */
         private ViewableView.Field collection(Viewable owner, String name,
                                               RenderExecutor.Decision decision,
                                               Set<Viewable> ancestors) {
             Collection<?> items = RenderExecutor.members(decision.value());
             boolean open = decision.open();
             List<String> images = images(owner, name, items);
+            if (decision.singleMemberInline()) {
+                if (!images.isEmpty()) return ViewableView.Field.image(name, images.getFirst());
+                RenderExecutor.Decision member = executor.member(decision.field(), items.iterator().next(),
+                        decision.at().member(0), ancestors);
+                ViewableView.Field value = field(owner, member, ancestors);
+                return value == null ? ViewableView.Field.empty(name) : value;
+            }
             if (!images.isEmpty()) {
                 return ViewableView.Field.images(name, images).collection(items.size(), open);
             }

@@ -667,14 +667,15 @@ construct per thing produced:
   Unticked means absent for every field and field role. View Config's **Show empty fields**
   is on by default; when off, selected blank text and collections/maps with no present member are absent,
   while null remains absent and a non-null reference remains a value. With it on, a ticked
-  collection always renders `field name (size)` immediately, including size zero, and renders its members
-  lazily only when expanded; each member recursively follows the same config. What starts open
+  collection renders `field name (size)` for zero or multiple members and builds its members
+  lazily on expansion. A single member renders directly under the field name with its own link
+  or disclosure. Each member recursively follows the same config. What starts open
   is a presentation policy independent of selection, and it is one rule (`Disclosure.initiallyOpen`,
   #398): **each expand opens exactly one level.** An open object shows its plain values; every
   object and collection inside it starts folded under its caption or field name. Opening a
   collection shows its members folded under their captions — a member with no caption has
-  nothing to fold under and shows itself. Singleton media starts open: it is content, not
-  structure. `@Inline` decides placement (in place rather than a reference chip), never this;
+  nothing to fold under and shows itself. `@Inline` decides placement (in place rather than
+  a reference chip), never this;
   a renderer paints the executor's open/folded decision and makes none of its own. A view
   may name config paths that open with their owner (`RenderContext.setOpensWithOwner`; the
   query log opens a run's `steps`) — an input to the rule, never an exception inside it.

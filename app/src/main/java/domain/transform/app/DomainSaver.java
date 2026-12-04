@@ -49,8 +49,8 @@ public final class DomainSaver implements DomainWriter {
                 + ", and their model to " + files + "."
                 + pendingCurationMessage(schema)
                 + (changes.isEmpty() ? ""
-                        : "\nUnsaved model changes written by this save:\n  - "
-                                + String.join("\n  - ", changes));
+                        : "\nChanges this save will keep\n  • "
+                                + String.join("\n  • ", changes));
     }
 
     @Override

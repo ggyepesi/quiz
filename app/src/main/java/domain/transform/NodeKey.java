@@ -10,7 +10,7 @@ import objectview.Viewable;
  * references shares this, so a grouping and the profile that decides whether grouping
  * is meaningful cannot disagree about how many nodes there are.
  */
-final class NodeKey {
+public final class NodeKey {
     private final Identity stable;
     private final Viewable reference;
 
@@ -28,7 +28,7 @@ final class NodeKey {
         }
     }
 
-    static NodeKey of(Viewable value) {
+    public static NodeKey of(Viewable value) {
         Identity identity = Identity.of(value);
         return identity == null ? new NodeKey(null, value) : stable(identity);
     }

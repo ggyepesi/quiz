@@ -20,8 +20,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
  * (#368). Reported: History's position → replaces, a list of Position under a Position,
  * opened to nothing, because its members followed their own empty ticks. On the web a
  * member is a chip fetched under the config at its path; that config is now the
- * inherited one, so the opened member shows the ancestor's fields, and its own inherited
- * list starts folded again — one level per open.
+ * inherited one. A singleton offers its member's disclosure directly, and opening that
+ * member shows the inherited fields one level at a time.
  */
 class WebFoldsInheritedLevelsTest {
 
@@ -68,12 +68,12 @@ class WebFoldsInheritedLevelsTest {
     }
 
     @Test void anOpenedInheritedMemberShowsTheAncestorsFieldsOneLevelAtATime() {
-        ViewableView card = ViewableJson.of(president, automaticConfig(),
-                (key, initiallyOpen) -> key instanceof java.util.Collection<?> || initiallyOpen);
+        ViewableView card = ViewableJson.of(president, automaticConfig());
 
         ViewableView.Field replaces = field(card, "replaces");
-        assertEquals(1, replaces.size());
-        ViewableView.Ref member = replaces.refs().get(0);
+        assertNull(replaces.size(), "the singleton needs no collection disclosure");
+        ViewableView.Ref member = replaces.ref();
+        assertNotNull(member);
         assertEquals("Emperor", member.name(), "the member's caption, ticked above");
         assertNotNull(member.via(), "fetched under the config at its path");
 
@@ -81,8 +81,10 @@ class WebFoldsInheritedLevelsTest {
                 member.via().path());
         assertEquals("German Empire", field(opened, "country").value(),
                 "the opened member renders by the inherited config");
-        assertEquals(Boolean.FALSE, field(opened, "replaces").open(),
-                "and its own inherited list starts folded again");
+        ViewableView.Field next = field(opened, "replaces");
+        assertNull(next.size());
+        assertEquals("King of Prussia", next.ref().name());
+        assertNotNull(next.ref().via(), "the next member still has its own disclosure");
     }
 
     @Test void aScalarReferenceWithNoSelectedDisplayIsOnlyItsFieldName() {

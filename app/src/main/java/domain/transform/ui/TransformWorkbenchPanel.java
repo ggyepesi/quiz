@@ -513,13 +513,6 @@ public final class TransformWorkbenchPanel extends JPanel implements AutoCloseab
                 ? c.curation() : null;
     }
 
-    /** True while identities are staged but not yet written. The staging session is the
-     *  single record of what is pending, so nothing else needs to track it. */
-    /**
-     * Whether closing may go ahead although model edits made here were never saved.
-     * Keeping the window open is the default; discarding is an explicit choice that names
-     * each edit it loses.
-     */
     /** Whether the embedded datasource workbench may close. Its running fetch is kept
      * unless the user confirms stopping it. */
     boolean confirmCloseDiscovery() {
@@ -527,22 +520,21 @@ public final class TransformWorkbenchPanel extends JPanel implements AutoCloseab
                 || datasourceWorkbench.requestStopRun(this);
     }
 
-    boolean confirmCloseWithUnsavedModelChanges() {
+    /** Keeping the window open is the default. Discarding names the edits it loses. */
+    boolean confirmCloseWithUnsavedProjectChanges() {
         ProjectBacking project = controller.domain().capability(ProjectBacking.class);
         List<String> changes = project == null ? List.of() : project.unsavedModelChanges();
         if (changes.isEmpty()) return true;
         String kind = project.projectKind().toString().toLowerCase();
-        Object[] options = {"Keep open", "Discard and close"};
-        int choice = JOptionPane.showOptionDialog(this,
-                "These model changes have not been saved to\n"
-                        + project.modelFile().getPath() + ":\n\n  - "
-                        + String.join("\n  - ", changes)
-                        + "\n\nUse \"Save " + kind + "\" to keep them.",
-                "Unsaved model changes", JOptionPane.DEFAULT_OPTION,
-                JOptionPane.WARNING_MESSAGE, null, options, options[0]);
+        int choice = process.swing.Dialogs.choose(this, "Unsaved project changes",
+                "Unsaved changes\n  • " + String.join("\n  • ", changes)
+                        + "\n\nSave " + kind + " writes to\n" + project.modelFile().getPath()
+                        + "\n" + project.snapshotFile().getPath(),
+                new String[] {"Keep open", "Discard and close"}, 0);
         return choice == 1;
     }
 
+    /** True while identities are staged but not yet written. */
     public boolean hasUnsavedIdentities() {
         return stagedIdentityCount(curation()) > 0;
     }
@@ -1955,7 +1947,7 @@ public final class TransformWorkbenchPanel extends JPanel implements AutoCloseab
         f.addWindowListener(new java.awt.event.WindowAdapter() {
             @Override public void windowClosing(java.awt.event.WindowEvent e) {
                 if (!panel.confirmCloseDiscovery()
-                        || !panel.confirmCloseWithUnsavedModelChanges()) {
+                        || !panel.confirmCloseWithUnsavedProjectChanges()) {
                     return;   // keep the window open
                 }
                 if (panel.hasUnsavedIdentities()) {

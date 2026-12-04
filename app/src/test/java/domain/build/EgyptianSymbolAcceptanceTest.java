@@ -107,7 +107,7 @@ class EgyptianSymbolAcceptanceTest {
         assertEquals("Amun", response.path("name").asText());
         assertEquals("was sceptre", field(response, "symbol").path("value").asText());
         JsonNode sources = field(response, InstanceSources.FIELD);
-        assertEquals("Sources", sources.path("label").asText());
+        assertEquals("Sources", sources.path("heading").asText());
         assertTrue(java.util.stream.StreamSupport.stream(sources.path("refs").spliterator(), false)
                 .flatMap(ref -> java.util.stream.StreamSupport.stream(ref.path("links").spliterator(), false))
                 .anyMatch(link -> "https://en.wikipedia.org/wiki/Amun".equals(link.path("url").asText())),

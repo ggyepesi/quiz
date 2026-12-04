@@ -19,6 +19,7 @@ import domain.config.GeneratedFieldModel;
 import domain.config.GeneratedProjectModel;
 import domain.config.GeneratedProjectModelStore;
 import domain.config.GroupClassSpec;
+import objectview.Viewable;
 
 import javax.swing.SwingUtilities;
 import java.awt.Component;
@@ -52,14 +53,61 @@ class ConfiguredGroupsTest {
         grandFir.put("taxonomicRanks", List.of("species"));
         grandFir.put("parentTaxa", List.of(abies));
         abies.put("childTaxa", List.of(grandFir));
+        var subfamily = new WikidataDynamicObject("Q2821616", "Abietoideae");
+        subfamily.type("Taxon");
+        subfamily.put("childTaxa", List.of(abies));
+        abies.put("parentTaxa", List.of(subfamily));
 
-        var binding = ConfiguredGroups.materialize(model, List.of(abies, grandFir)).getFirst();
+        var binding = ConfiguredGroups.materialize(model, List.of(abies, grandFir, subfamily)).getFirst();
         assertEquals("Taxon", binding.groupClass());
-        assertEquals(List.of("Abies"), names(binding.root()));
-        var group = binding.root().getChildren().iterator().next();
+        assertEquals(List.of("Abietoideae"), names(binding.root()));
+        var parent = binding.root().getChildren().iterator().next();
+        assertEquals(List.of("Abies"), names(parent));
+        assertTrue(parent.getMembers().isEmpty(), "Child groups are separate from direct members");
+        var group = parent.getChildren().iterator().next();
+        assertEquals(parent, group.getParent());
         assertEquals(List.of("genus"), FieldSet.of(group).read("taxonomicRanks"));
         assertEquals(List.of(grandFir), List.copyOf(group.getMembers()));
         assertEquals(List.of("species"), FieldSet.of(grandFir).read("taxonomicRanks"));
+    }
+
+    /** Whether a parent taxon's members include its descendants' trees is the group
+     *  class's stored decision: off keeps each group's own list, on rolls members up. */
+    @Test void aGroupClassDecidesWhetherParentGroupsIncludeTheirChildGroupsMembers() throws Exception {
+        var model = new GeneratedProjectModelStore().load(
+                Path.of("../data/wikidata/trees/trees.model.json").toFile());
+        var abies = new WikidataDynamicObject("Q25350", "Abies");
+        abies.type("Taxon");
+        var grandFir = new WikidataDynamicObject("Q147434", "Abies grandis");
+        grandFir.type("Tree");
+        var subfamily = new WikidataDynamicObject("Q2821616", "Abietoideae");
+        subfamily.type("Taxon");
+        var noble = new WikidataDynamicObject("Q1056553", "Abies procera");
+        noble.type("Tree");
+        abies.put("childTaxa", List.of(grandFir));
+        subfamily.put("childTaxa", List.of(abies, noble));
+        var taxon = model.findClass("Taxon");
+        var instances = List.<Viewable>of(abies, grandFir, subfamily, noble);
+
+        taxon.groupSpec(new GroupClassSpec("childTaxa", true, false));
+        var direct = ConfiguredGroups.materialize(model, instances).getFirst().root()
+                .getChildren().iterator().next();
+        assertEquals(List.of(noble), List.copyOf(direct.getMembers()));
+
+        taxon.groupSpec(new GroupClassSpec("childTaxa", true, true));
+        var rolledUp = ConfiguredGroups.materialize(model, instances).getFirst().root()
+                .getChildren().iterator().next();
+        assertEquals(List.of(noble, grandFir), List.copyOf(rolledUp.getMembers()));
+        assertEquals(List.of(grandFir), List.copyOf(
+                rolledUp.getChildren().iterator().next().getMembers()));
+    }
+
+    @Test void theChildMemberChoiceIsSavedOnlyWhenOn() throws Exception {
+        var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+        assertEquals("{\"membersField\":\"childTaxa\"}",
+                mapper.writeValueAsString(new GroupClassSpec("childTaxa")));
+        var on = new GroupClassSpec("childTaxa", false, true);
+        assertEquals(on, mapper.readValue(mapper.writeValueAsString(on), GroupClassSpec.class));
     }
 
     @Test void modelBuilderAndCompiledDomainsReceiveTheSameClassHierarchyGroups() {

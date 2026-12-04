@@ -12,11 +12,26 @@ import domain.datasource.schema.FieldType;
  * the usual way. Consumers adapt the same instances to {@code ViewableGroup}; they do
  * not infer group semantics from a class name or from a field that happens to be a
  * collection.
+ *
+ * <p>When the members field targets the group class itself, referenced instances that
+ * form groups are child groups and the rest are direct members. Whether a group's
+ * members also include its child groups' members is the stored
+ * {@code includeChildGroupMembers} decision; it is never inferred.
  */
 public record GroupClassSpec(String membersField,
-                             @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean directInstancesOnly) {
+                             @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean directInstancesOnly,
+                             @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean includeChildGroupMembers) {
     public GroupClassSpec(String membersField) {
-        this(membersField, false);
+        this(membersField, false, false);
+    }
+
+    public GroupClassSpec(String membersField, boolean directInstancesOnly) {
+        this(membersField, directInstancesOnly, false);
+    }
+
+    /** Whether a group class with this member class can have child groups. */
+    public static boolean nestsChildGroups(String groupClass, String memberClass) {
+        return groupClass != null && !groupClass.isBlank() && groupClass.equals(memberClass);
     }
 
     public GroupClassSpec {

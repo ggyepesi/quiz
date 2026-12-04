@@ -4,6 +4,7 @@ import domain.DomainField;
 import domain.DomainModel;
 import domain.transform.FilterCondition;
 import domain.transform.FilterOperator;
+import domain.transform.FilterPredicates;
 import domain.transform.ui.TransformController;
 import objectview.field.FieldKind;
 import objectview.field.FieldPath;
@@ -12,8 +13,11 @@ import objectview.utils.swing.WrapLayout;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JSpinner;
 import javax.swing.JTextField;
+import javax.swing.SpinnerNumberModel;
 import java.awt.FlowLayout;
+import java.text.ParseException;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.BiFunction;
@@ -22,12 +26,15 @@ import java.util.function.BiFunction;
 final class FilterConditionEditor extends JPanel {
     private final JComboBox<FilterOperator> operator = new JComboBox<>();
     private final JComboBox<String> value = new JComboBox<>();
+    private final JSpinner size = new JSpinner(new SpinnerNumberModel(
+            0, 0, Integer.MAX_VALUE, 1));
     private final JTextField value2 = new JTextField(10);
     private final BiFunction<String, FieldPath, DomainModel.ValueSelection> values;
     private final BiFunction<String, FieldPath, Object> sample;
     private DomainField field;
     private Object originalValue;
     private Object originalValue2;
+    private Object originalSize;
 
     FilterConditionEditor(BiFunction<String, FieldPath, DomainModel.ValueSelection> values,
             BiFunction<String, FieldPath, Object> sample) {
@@ -36,11 +43,14 @@ final class FilterConditionEditor extends JPanel {
         this.sample = sample;
         operator.setName("filter.operator");
         value.setName("filter.value");
+        size.setName("filter.size");
+        ((JSpinner.DefaultEditor) size.getEditor()).getTextField().setColumns(8);
         value.setPrototypeDisplayValue("wwwwwwww");
         add(new JLabel("Operator:"));
         add(operator);
         add(new JLabel("Value:"));
         add(value);
+        add(size);
         add(new JLabel("and:"));
         add(value2);
         operator.addActionListener(event -> updateValueControls());
@@ -51,6 +61,7 @@ final class FilterConditionEditor extends JPanel {
         this.field = field;
         originalValue = existing == null ? null : existing.value();
         originalValue2 = existing == null ? null : existing.value2();
+        originalSize = existing != null && existing.operator().comparesSize() ? originalValue : null;
         var previous = existing == null ? selectedOperator() : existing.operator();
         operator.removeAllItems();
         FieldKind kind = kindOf(field);
@@ -70,6 +81,7 @@ final class FilterConditionEditor extends JPanel {
         } else if (!choices.exhaustive()) {
             value.setSelectedItem("");
         }
+        size.setValue(Math.max(0, FilterPredicates.sizeThreshold(originalSize)));
         value2.setText(Objects.toString(originalValue2, ""));
         updateValueControls();
     }
@@ -77,8 +89,13 @@ final class FilterConditionEditor extends JPanel {
     FilterCondition condition() {
         var selected = selectedOperator();
         if (field == null || selected == null) return null;
-        Object item = value.isEditable() ? value.getEditor().getItem() : value.getSelectedItem();
-        Object first = selected.isUnary() ? null : unchangedOrParse(item, originalValue);
+        Object first = null;
+        if (selected.comparesSize()) {
+            first = sizeValue();
+        } else if (!selected.isUnary()) {
+            Object item = value.isEditable() ? value.getEditor().getItem() : value.getSelectedItem();
+            first = unchangedOrParse(item, originalValue);
+        }
         Object second = selected.isBinary()
                 ? unchangedOrParse(value2.getText(), originalValue2) : null;
         return new FilterCondition(field, selected, first, second);
@@ -90,8 +107,24 @@ final class FilterConditionEditor extends JPanel {
 
     private void updateValueControls() {
         var selected = selectedOperator();
+        boolean comparesSize = selected != null && selected.comparesSize();
+        value.setVisible(!comparesSize);
+        size.setVisible(comparesSize);
         value.setEnabled(selected != null && !selected.isUnary());
         value2.setEnabled(selected != null && selected.isBinary());
+        revalidate();
+    }
+
+    private Object sizeValue() {
+        try {
+            size.commitEdit();
+        } catch (ParseException invalid) {
+            // Return the editor to the last valid threshold, as on focus loss.
+            ((JSpinner.DefaultEditor) size.getEditor()).getTextField().setValue(size.getValue());
+        }
+        int threshold = (Integer) size.getValue();
+        return originalSize != null && threshold == FilterPredicates.sizeThreshold(originalSize)
+                ? originalSize : threshold;
     }
 
     private FieldKind kindOf(DomainField field) {

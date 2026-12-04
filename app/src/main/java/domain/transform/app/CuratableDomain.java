@@ -314,6 +314,10 @@ final class CuratableDomain extends DelegatingDomainModel implements Curatable,
         unsavedModelChanges.add(change);
     }
 
+    @Override public boolean forgetModelChange(String change) {
+        return unsavedModelChanges.remove(change);
+    }
+
     @Override public void populationChanged(PopulationSelection population) {
         recordModelChange("Population selection \"" + population.name() + "\": "
                 + population.instanceQids().size() + " " + population.className() + " instance QIDs");

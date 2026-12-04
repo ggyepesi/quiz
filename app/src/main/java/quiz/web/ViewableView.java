@@ -67,8 +67,9 @@ public record ViewableView(
      *   <li>{@code empty}  — nothing: a ticked object with nothing ticked under it shows
      *       its field name alone</li>
      * </ul>
-     * {@code size} and {@code open} are set on a collection: it always shows
-     * {@code name (size)}, and its members show once it is unfolded.
+     * A singleton collection is sent as its member's value. Other collections carry
+     * {@code size} and {@code open} for the counted heading and disclosure.
+     * {@code heading}, when present, is the field's label.
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Field(
@@ -83,7 +84,14 @@ public record ViewableView(
             List<ViewableView> nodes,
             Integer size,
             Boolean open,
-            List<LinkPart> links) {
+            List<LinkPart> links,
+            String heading) {
+
+        public Field(String name, String kind, String value, List<String> values,
+                     String label, String url, Ref ref, List<Ref> refs, List<ViewableView> nodes,
+                     Integer size, Boolean open, List<LinkPart> links) {
+            this(name, kind, value, values, label, url, ref, refs, nodes, size, open, links, null);
+        }
 
         public Field(String name, String kind, String value, List<String> values,
                      String label, String url, Ref ref, List<Ref> refs,
@@ -92,18 +100,18 @@ public record ViewableView(
                     null, null, null);
         }
 
-        /** Use the schema label for a collection heading without changing its field key. */
-        public Field collectionLabel(String heading) {
+        /** Use the schema's field heading while keeping the value's own caption. */
+        public Field withHeading(String heading) {
             if (heading == null || heading.isBlank() || heading.equals(name)) return this;
-            return new Field(name, kind, value, values, heading, url, ref, refs, nodes,
-                    size, open, links);
+            return new Field(name, kind, value, values, label, url, ref, refs, nodes,
+                    size, open, links, heading);
         }
 
         /** This field as a collection of {@code size} members that starts unfolded
          *  when {@code open}. */
         public Field collection(int size, boolean open) {
             return new Field(name, kind, value, values, label, url, ref, refs, nodes,
-                    size, open, links);
+                    size, open, links, heading);
         }
 
         public static Field empty(String name) {

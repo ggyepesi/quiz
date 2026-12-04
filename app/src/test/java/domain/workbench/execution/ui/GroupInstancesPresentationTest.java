@@ -35,6 +35,7 @@ import wikidata.explore.query.result.ObjectQueryResult;
 
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
+import javax.swing.JLabel;
 import javax.swing.JSplitPane;
 import javax.swing.JTabbedPane;
 import javax.swing.SwingUtilities;
@@ -44,6 +45,7 @@ import java.awt.Component;
 import java.awt.Container;
 import java.awt.GraphicsEnvironment;
 import java.awt.event.WindowEvent;
+import java.awt.event.MouseEvent;
 import java.io.File;
 import java.util.Arrays;
 import java.util.List;
@@ -71,13 +73,16 @@ class GroupInstancesPresentationTest {
         taxon.addField("parentTaxa", FieldType.ENTITY, FieldCardinality.COLLECTION)
                 .entityClassName("Taxon");
         taxon.addField("description", FieldType.STRING, FieldCardinality.SINGLE);
-        taxon.groupSpec(new GroupClassSpec("childTaxa"));
+        var taxonGroup = new GeneratedClassModel("TaxonGroup");
+        taxonGroup.baseClassName("Taxon");
+        taxonGroup.groupSpec(new GroupClassSpec("childTaxa"));
+        model.addClass(taxonGroup);
         var tree = new GeneratedClassModel("Tree");
         tree.baseClassName("Taxon");
         tree.addField("commonName", FieldType.STRING, FieldCardinality.SINGLE);
         model.addClass(tree);
 
-        var parent = instance("Q1", "Taxon", "Family");
+        var parent = instance("Q1", "TaxonGroup", "Family");
         var sibling = instance("Q3", "Taxon", "Another genus");
         var member = instance("Q2", "Tree", "Genus");
         parent.put("childTaxa", List.of(sibling, member));
@@ -103,7 +108,8 @@ class GroupInstancesPresentationTest {
         });
 
         SwingUtilities.invokeAndWait(() -> {
-            var group = find(panel, GroupView.class, value -> true);
+            var group = find(panel, GroupView.class,
+                    value -> value.getRootGroup().getDisplayName().equals("TaxonGroup groups"));
             assertNotNull(group);
             var members = find(group, SearchableView.class, value -> true);
             assertNotNull(members);
@@ -128,24 +134,129 @@ class GroupInstancesPresentationTest {
             assertNull(find(card, CollectionHeader.class, header -> FieldPath.of("childTaxa")
                     .equals(header.getClientProperty(FieldProperties.FIELD_PATH_PROPERTY))),
                     "the empty child collection remains hidden");
-            for (String field : List.of("parentTaxa", "taxonomicRanks")) {
-                var path = FieldPath.of(field);
-                assertTrue(card.revealPath(path), field + " has one member and can open");
-                card.refresh();
-                assertNotNull(find(card, CollectionHeader.class, header -> header.isExpanded()
-                        && path.equals(header.getClientProperty(FieldProperties.FIELD_PATH_PROPERTY))));
-            }
+            assertNull(find(card, CollectionHeader.class, header -> List.of(
+                            FieldPath.of("parentTaxa"), FieldPath.of("taxonomicRanks"))
+                    .contains(header.getClientProperty(FieldProperties.FIELD_PATH_PROPERTY))),
+                    "both one-item fields show their values directly");
             assertNotNull(find(card, TextRow.class, row -> row.matchesRenderedText(List.of("Family"), false)));
             assertNotNull(find(card, TextRow.class, row -> row.represents(FieldPath.of("taxonomicRanks"))
                     && row.matchesRenderedText(List.of("genus"), false)));
             var sources = FieldPath.of(InstanceSources.FIELD);
-            assertNotNull(find(card, CollectionHeader.class,
+            assertNull(find(card, CollectionHeader.class,
                     header -> sources.equals(header.getClientProperty(FieldProperties.FIELD_PATH_PROPERTY))));
-            assertTrue(card.revealPath(sources));
-            card.refresh();
             assertNotNull(find(card, TextRow.class,
                     row -> row.linkedUrls().contains("https://www.wikidata.org/wiki/Q2")));
         });
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void taxonChildGroupsAndTreesHaveSeparateViewsAndLinkToTheirOwnCards(boolean saved)
+            throws Exception {
+        var folder = new File("../data/wikidata/trees");
+        var modelFile = new File(folder, "trees.model.json");
+        var model = new GeneratedProjectModelStore().load(modelFile);
+        var panel = new QueryObjectResultPanel();
+        if (saved) {
+            var snapshot = new File(folder, "trees.snapshot.json");
+            assumeTrue(snapshot.isFile(), "The local Trees snapshot is not checked in");
+            var domain = DomainCatalog.open(snapshot, modelFile, DomainStorage.in(folder));
+            SwingUtilities.invokeAndWait(() ->
+                    ProjectInstancesPresentation.showSaved(panel, model, domain, List.of()));
+        } else {
+            var family = instance("Q2821616", "Taxon", "Abietoideae");
+            var abies = instance("Q25350", "Taxon", "Abies");
+            var pseudotsuga = instance("Q158771", "Taxon", "Pseudotsuga");
+            var grandis = instance("Q147434", "Tree", "Abies grandis");
+            family.put("childTaxa", List.of(abies, pseudotsuga));
+            abies.put("childTaxa", List.of(grandis));
+            grandis.put("parentTaxa", List.of(abies));
+            var pipeline = new GenerationPipeline();
+            var runtime = pipeline.buildRuntime(model);
+            var values = pipeline.materialize(runtime, List.of(family, abies, pseudotsuga, grandis));
+            SwingUtilities.invokeAndWait(() -> ProjectInstancesPresentation.show(panel, model,
+                    new ObjectQueryResult(values, runtime.generatedClass(), runtime.source()),
+                    List.of(), null));
+        }
+
+        SwingUtilities.invokeAndWait(() -> {
+            panel.setSize(1200, 800);
+            find(panel, MultiView.class, value -> true).visibleSections(Set.of("Taxon"));
+            layout(panel);
+            var group = find(panel, GroupView.class, value -> true);
+            var host = find(group, GroupMembersView.class, value -> true);
+            var tabs = find(group, JTabbedPane.class, value -> "objectview.group.tabs".equals(value.getName()));
+            assertEquals("Child Taxa", tabs.getTitleAt(0));
+            assertEquals("Tree members", tabs.getTitleAt(1));
+            assertEquals("Group fields", tabs.getTitleAt(2));
+            assertEquals(3, tabs.getTabCount());
+            assertNull(find(group.getMainPanel(), javax.swing.JToggleButton.class,
+                    button -> button.isVisible() && "Show group fields".equals(button.getText())));
+
+            var family = find(panel, javax.swing.JTextField.class, f -> f.getColumns() == 16
+                    && f.getBorder() instanceof TitledBorder border
+                    && "Search group names".equals(border.getTitle()));
+            assertNotNull(family);
+            family.setText("Abietoideae");
+            assertEquals("Q2821616", group.selectedGroup().getIdentifier());
+            assertEquals("Abietoideae", memberHeading((JSplitPane) host.getComponent(0)));
+            layout(panel);
+            var childView = (SearchableView) tabs.getComponentAt(0);
+            var childCards = childView.cardList().getVirtualList();
+            assertEquals(Set.of("Q25350", "Q158771"), childCards.items().stream()
+                    .map(Viewable::getIdentifier).collect(java.util.stream.Collectors.toSet()));
+            assertTrue(!(tabs.getComponentAt(1) instanceof SearchableView));
+            childView.restoreInteraction("Abies", false);
+            clickCaption(childCards, "Q25350", "Abies");
+            assertEquals("Q25350", group.selectedGroup().getIdentifier());
+            assertTrue(host.groups().isGroupDetailsExpanded(group.selectedGroup()));
+            assertEquals(2, tabs.getSelectedIndex());
+            assertGroupCardInTab(tabs, "Q25350");
+            assertNull(find(group.getMainPanel(), Card.class, value -> true));
+            assertTrue(!(tabs.getComponentAt(0) instanceof SearchableView));
+
+            family.setText("Abietoideae");
+            assertEquals(2, tabs.getSelectedIndex(), "Group fields stays open when selection changes");
+            assertGroupCardInTab(tabs, "Q2821616");
+            assertEquals("Abies", ((SearchableView) tabs.getComponentAt(0)).searchText());
+            family.setText("Abies");
+            assertEquals(2, tabs.getSelectedIndex());
+            assertGroupCardInTab(tabs, "Q25350");
+
+            tabs.setSelectedIndex(1);
+            layout(panel);
+
+            var memberView = (SearchableView) tabs.getComponentAt(1);
+            var memberCards = memberView.cardList().getVirtualList();
+            assertTrue(memberCards.items().stream().allMatch(item -> "Tree".equals(item.typeName())));
+            assertEquals("", memberView.searchText(), "The child query must not reach members");
+            assertTrue(!panel.displayedObjectsByType().containsKey("Tree"));
+            clickCaption(memberCards, "Q147434", "Abies grandis");
+            assertTrue(panel.displayedObjectsByType().containsKey("Tree"),
+                    "Following the member must reveal its main Tree section");
+
+            family.setText("");
+            family.setText("Abietoideae");
+            assertEquals("Abies", ((SearchableView) tabs.getComponentAt(0)).searchText());
+        });
+    }
+
+    private static void assertGroupCardInTab(JTabbedPane tabs, String id) {
+        var card = find((Container) tabs.getComponentAt(2), Card.class, value -> true);
+        assertNotNull(card);
+        assertEquals(id, card.getViewable().getIdentifier());
+    }
+
+    private static void clickCaption(VirtualizedCardList cards, String id, String label) {
+        var item = cards.items().stream().filter(value -> id.equals(value.getIdentifier()))
+                .findFirst().orElseThrow();
+        var card = (Card) cards.ensureVisible(item);
+        assertNotNull(card);
+        var caption = find(card, JLabel.class, value -> label.equals(value.getText())
+                && "Click to open the instance".equals(value.getToolTipText()));
+        assertNotNull(caption, "The displayed caption must be a link");
+        caption.dispatchEvent(new MouseEvent(caption, MouseEvent.MOUSE_CLICKED,
+                0, 0, 2, 2, 1, false, MouseEvent.BUTTON1));
     }
 
     @Test void groupsUseTwoSlotsAndTheirMembersAndDividerArrowsWork() throws Exception {

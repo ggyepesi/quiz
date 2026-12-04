@@ -31,8 +31,11 @@ public interface ProjectBacking extends DomainCapability {
     /** Distinct unsaved change descriptions, in the order first recorded. */
     List<String> unsavedModelChanges();
 
-    /** Records an applied edit of the working model for Save and Close, once per description. */
+    /** Records an applied project edit for Save and Close, once per description. */
     void recordModelChange(String change);
+
+    /** Drops an unsaved change that a later edit undid; false when it was not recorded. */
+    default boolean forgetModelChange(String change) { return false; }
 
     /** Reflects the authored members in the open domain's instance scope. */
     void populationChanged(PopulationSelection population);

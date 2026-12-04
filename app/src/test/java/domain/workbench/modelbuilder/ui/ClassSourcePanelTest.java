@@ -181,6 +181,29 @@ class ClassSourcePanelTest {
         assertEquals("members", choice.getSelectedItem());
     }
 
+    @Test void onlyASelfNestingGroupClassOffersTheChildMemberChoice() {
+        var taxon = new GeneratedClassModel("Taxon");
+        taxon.addField("childTaxa", domain.datasource.schema.FieldType.ENTITY,
+                domain.config.FieldCardinality.COLLECTION).entityClassName("Taxon");
+        taxon.addField("species", domain.datasource.schema.FieldType.ENTITY,
+                domain.config.FieldCardinality.COLLECTION).entityClassName("Species");
+        ClassSourcePanel panel = panelFor(taxon);
+        panel.edit(taxon);
+        JComboBox<?> members = named(panel, "class.groupMembersField", JComboBox.class);
+        var rollUp = named(panel, "class.childGroupMembers", javax.swing.JCheckBox.class);
+
+        members.setSelectedItem("species");
+        assertFalse(rollUp.isVisible(), "groups of another class have no child groups");
+        members.setSelectedItem("childTaxa");
+        assertTrue(rollUp.isVisible());
+        assertFalse(rollUp.isSelected(), "groups keep their own members unless chosen");
+        rollUp.doClick();
+        panel.applyEdits();
+        assertTrue(taxon.groupSpec().includeChildGroupMembers());
+        panel.edit(taxon.copy());
+        assertTrue(rollUp.isSelected());
+    }
+
     @Test void hidingAClassFromQuizAppIsAnExplicitClassChoice() {
         var helper = new GeneratedClassModel("Details");
         ClassSourcePanel panel = panelFor(helper);

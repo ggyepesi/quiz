@@ -40,14 +40,18 @@
 </span>
 {:else}
 <div class="chip" class:open>
-  {#if ref.links?.length}
+  {#if ref.links?.length || ref.url}
     <div class="head linked-head">
       <button class="disclosure" onclick={toggle} aria-label={open ? 'collapse' : 'expand'}>
         <span class="tri" class:open>▸</span>
       </button>
       {#if ref.thumb}<img class="avatar" src={assetUrl(ref.thumb)} alt="" loading="lazy" />{/if}
       <span class="name" title={ref.name}>
-        <LinkedText parts={ref.links} text={ref.name} onPlain={toggle} />
+        {#if ref.links?.length}
+          <LinkedText parts={ref.links} text={ref.name} onPlain={toggle} />
+        {:else}
+          <a href={ref.url} target="_blank" rel="noreferrer">{ref.name} ↗</a>
+        {/if}
       </span>
     </div>
   {:else}

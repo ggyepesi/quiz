@@ -11,6 +11,7 @@ import objectview.group.ViewableGroup;
 import objectview.group.ViewableGroupFields;
 import objectview.viewconfig.DomainGroupRoot;
 import domain.transform.ConfiguredGroup;
+import domain.transform.NodeKey;
 import domain.config.ClassSourceBindings;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedFieldModel;
@@ -25,8 +26,12 @@ import objectview.field.LinkedTextSequence;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * The one adaptation from a configured group class to ordinary ObjectView groups.
@@ -41,7 +46,11 @@ public final class ConfiguredGroups {
             String groupClass,
             String memberClass,
             String membersField,
-            ViewableGroup<?> root) { }
+            ViewableGroup<?> root) {
+        public boolean usesDirectChildGroups() {
+            return !membersField.isBlank() && GroupClassSpec.nestsChildGroups(groupClass, memberClass);
+        }
+    }
 
     private ConfiguredGroups() { }
 
@@ -106,6 +115,7 @@ public final class ConfiguredGroups {
         @Override public Role getRole() { return source.getRole(); }
         @Override public Viewable getKeyRef() { return source.getKeyRef(); }
         @Override public boolean initiallyExpanded() { return source.initiallyExpanded(); }
+        @Override public boolean inferParentsFromMembers() { return source.inferParentsFromMembers(); }
         @Override public ScopedGroup getParent() { return parent; }
         @Override public List<Viewable> getMembers() { return members; }
         @Override public List<ScopedGroup> getChildren() { return List.copyOf(children); }
@@ -132,8 +142,7 @@ public final class ConfiguredGroups {
 
             SourceRecipe recipe = ClassSourceBindings.alternativePopulationSource(groupClass);
             String category = populationCategory(recipe);
-            List<ViewableGroup<Viewable>> groups = new ArrayList<>();
-            List<Viewable> allMembers = new ArrayList<>();
+            Map<NodeKey, ConfiguredViewableGroup> groups = new LinkedHashMap<>();
             for (Viewable instance : instances) {
                 if (instance == null) continue;
                 boolean formsGroup = spec.directInstancesOnly()
@@ -145,12 +154,18 @@ public final class ConfiguredGroups {
                 ConfiguredViewableGroup group =
                         new ConfiguredViewableGroup(instance, groupClass.className(), memberField,
                                 category);
-                groups.add(group);
-                for (Viewable member : group.getMembers()) {
-                    if (!allMembers.contains(member)) allMembers.add(member);
-                }
+                groups.putIfAbsent(NodeKey.of(instance), group);
             }
             if (groups.isEmpty()) continue;
+            if (GroupClassSpec.nestsChildGroups(groupClass.className(), memberField.entityClassName())) {
+                organizeChildGroups(groups, spec.includeChildGroupMembers());
+            }
+            List<ViewableGroup<Viewable>> roots = new ArrayList<>();
+            Set<Viewable> allMembers = new LinkedHashSet<>();
+            for (ConfiguredViewableGroup group : groups.values()) {
+                if (group.getParent() == null) roots.add(group);
+                allMembers.addAll(group.getMembers());
+            }
             // One node per group class, named after its source category when it has one.
             String identity = groupClass.declarationId().isBlank()
                     ? groupClass.className() : groupClass.declarationId();
@@ -158,10 +173,46 @@ public final class ConfiguredGroups {
                     spec.membersField(),
                     new ConfiguredClassGroup(
                             identity, rootName(groupClass, recipe), groupClass.className(),
-                            memberField.entityClassName(), spec.membersField(), groups,
-                            allMembers)));
+                            memberField.entityClassName(), spec.membersField(), roots,
+                            List.copyOf(allMembers))));
         }
         return List.copyOf(result);
+    }
+
+    /** A self-referencing member field links both child groups and ordinary members. */
+    private static void organizeChildGroups(Map<NodeKey, ConfiguredViewableGroup> groups,
+            boolean includeChildGroupMembers) {
+        for (ConfiguredViewableGroup group : groups.values()) {
+            group.includeChildGroupMembers = includeChildGroupMembers;
+            var members = new ArrayList<Viewable>();
+            var children = new LinkedHashSet<ConfiguredViewableGroup>();
+            for (Viewable value : group.configuredMembers()) {
+                ConfiguredViewableGroup child = groups.get(NodeKey.of(value));
+                if (child == null) members.add(value);
+                else children.add(child);
+            }
+            group.directMembers = List.copyOf(members);
+            group.children.addAll(children);
+        }
+        // A bad datasource cycle cannot become an unbounded outline. Keep the
+        // source references intact and omit only the edge that closes the cycle.
+        var visited = new HashSet<ConfiguredViewableGroup>();
+        var path = new HashSet<ConfiguredViewableGroup>();
+        for (ConfiguredViewableGroup group : groups.values()) {
+            removeCyclicChildren(group, visited, path);
+            for (ConfiguredViewableGroup child : group.children) {
+                if (child.parent == null) child.parent = group;
+            }
+        }
+    }
+
+    private static void removeCyclicChildren(ConfiguredViewableGroup group,
+            Set<ConfiguredViewableGroup> visited, Set<ConfiguredViewableGroup> path) {
+        if (!visited.add(group)) return;
+        path.add(group);
+        group.children.removeIf(path::contains);
+        group.children.forEach(child -> removeCyclicChildren(child, visited, path));
+        path.remove(group);
     }
 
     /** The already-materialized configured group-class root in a loaded domain. This
@@ -333,6 +384,10 @@ public final class ConfiguredGroups {
         private final GeneratedFieldModel memberField;
         private final String membersField;
         private final LinkedTextSequence groupSource;
+        private final List<ConfiguredViewableGroup> children = new ArrayList<>();
+        private ConfiguredViewableGroup parent;
+        private List<Viewable> directMembers;
+        private boolean includeChildGroupMembers;
         private List<Viewable> evidenceMembers;
         private List<MembershipEvidence> membershipEvidence;
         private String memberSources;
@@ -358,12 +413,35 @@ public final class ConfiguredGroups {
         @Override public Role getRole() { return Role.BUCKET; }
         @Override public Viewable getKeyRef() { return entity; }
         @Override public Collection<? extends ViewableGroup<Viewable>> getChildren() {
-            return List.of();
+            return List.copyOf(children);
         }
-        @Override public ViewableGroup<Viewable> getParent() { return null; }
+        @Override public ViewableGroup<Viewable> getParent() { return parent; }
         @Override public String getFullName() { return getDisplayName(); }
 
         @Override public List<Viewable> getMembers() {
+            if (directMembers == null) return configuredMembers();
+            if (!includeChildGroupMembers) return directMembers;
+            // The configured roll-up is recomputed from the children, never stored.
+            Set<Viewable> members = new LinkedHashSet<>(directMembers);
+            var seen = java.util.Collections.newSetFromMap(
+                    new java.util.IdentityHashMap<ConfiguredViewableGroup, Boolean>());
+            seen.add(this);
+            addChildMembers(this, members, seen);
+            return List.copyOf(members);
+        }
+
+        private static void addChildMembers(ConfiguredViewableGroup group, Set<Viewable> members,
+                Set<ConfiguredViewableGroup> seen) {
+            for (ConfiguredViewableGroup child : group.children) {
+                if (!seen.add(child)) continue;
+                members.addAll(child.directMembers);
+                addChildMembers(child, members, seen);
+            }
+        }
+
+        @Override public boolean inferParentsFromMembers() { return directMembers == null; }
+
+        private List<Viewable> configuredMembers() {
             Object value = entity.fields().read(membersField);
             Collection<?> values = value instanceof Map<?, ?> map
                     ? map.values() : value instanceof Collection<?> collection

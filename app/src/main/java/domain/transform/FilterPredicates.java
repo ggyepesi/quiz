@@ -24,9 +24,9 @@ public final class FilterPredicates {
             case NOT_EQUALS -> !Objects.equals(normalize(actual), normalize(value));
             case CONTAINS -> contains(actual, value);
             case NOT_CONTAINS -> !contains(actual, value);
-            case SIZE_EQUALS -> sizeOf(actual) == intOf(value);
-            case SIZE_GREATER_THAN -> sizeOf(actual) > intOf(value);
-            case SIZE_LESS_THAN -> sizeOf(actual) < intOf(value);
+            case SIZE_EQUALS -> sizeOf(actual) == sizeThreshold(value);
+            case SIZE_GREATER_THAN -> sizeOf(actual) > sizeThreshold(value);
+            case SIZE_LESS_THAN -> sizeOf(actual) < sizeThreshold(value);
             case STARTS_WITH -> string(actual).startsWith(string(value));
             case ENDS_WITH -> string(actual).endsWith(string(value));
             case LESS_THAN -> compare(actual, value) < 0;
@@ -88,7 +88,8 @@ public final class FilterPredicates {
         return 1;
     }
 
-    private static int intOf(Object value) {
+    /** Interpret both older text thresholds and numeric thresholds in the editor and evaluator. */
+    public static int sizeThreshold(Object value) {
         if (value instanceof Number number) return number.intValue();
         try {
             return Integer.parseInt(string(value).trim());

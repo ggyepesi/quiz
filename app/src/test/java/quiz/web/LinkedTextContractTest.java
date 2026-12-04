@@ -18,10 +18,8 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
- * The browser's linked-text fixture is the real HTTP card, not a hand-written shape: a
- * linked-text field value and a reference chip whose caption is a linked text sequence,
- * both served through {@link ViewableHttpServer}. A hand-written fixture had drifted: it
- * declared a scalar reference as a chip, which the server sends as a linked-text field.
+ * The browser fixture checks the HTTP card served through {@link ViewableHttpServer},
+ * including the links in a singleton and disclosure for several values.
  */
 class LinkedTextContractTest {
 
@@ -34,7 +32,7 @@ class LinkedTextContractTest {
                 response.toPrettyString());
     }
 
-    /** One served object carrying both linked-text shapes the web client renders. */
+    /** One served object with linked text and collections of different sizes. */
     public static final class Statement extends ViewableAdapter {
         static final String ID = "Q1$child";
 
@@ -42,10 +40,11 @@ class LinkedTextContractTest {
         private final LinkedTextSequence source = (LinkedTextSequence)
                 objectview.field.FieldSet.of(new WikidataStatementSource(
                         ID, "Q1", "P40", "Q2", "Child")).read("source");
-        /** A collection member is a chip, so its caption carries the chip's links. */
+        /** The singleton keeps the links of its member's caption. */
         @Reference
         private final List<WikidataStatementSource> references = List.of(
                 new WikidataStatementSource("Q3$instance", "Q3", "P31", "Q5", ""));
+        private final List<String> ranks = List.of("genus", "family");
 
         @Override public String getIdentifier() { return ID; }
         @Override public String getDisplayName() { return "Statement"; }

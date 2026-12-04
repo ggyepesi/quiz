@@ -248,8 +248,7 @@ public final class TransformController {
         FacetGroup group = new FacetGroup(
                 name, type, field.field(), bucketing);
         group.reproduce(parent.getMembers());
-        parent.addGroup(group);
-        return group;
+        return addGroup(parent, group);
     }
 
     public NearestAncestorGroup addNearestAncestorGroup(
@@ -262,8 +261,7 @@ public final class TransformController {
                 new NearestAncestorGroup(
                         name, type, field.field(), anchors);
         group.reproduce(parent.getMembers());
-        parent.addGroup(group);
-        return group;
+        return addGroup(parent, group);
     }
 
     /** One schema-valid way to traverse a statement/relation class between the
@@ -344,8 +342,7 @@ public final class TransformController {
                 name, type, option.bridgeType(), option.memberField(), option.entityField(),
                 option.admissionSelection(), seeds);
         group.reproduce(parent.getMembers(), domain);
-        parent.addGroup(group);
-        return group;
+        return addGroup(parent, group);
     }
 
     private boolean acceptsAny(String targetType, Collection<? extends Viewable> values) {
@@ -527,8 +524,7 @@ public final class TransformController {
         OperationGroup group = new OperationGroup(
                 name, type, condition);
         group.reproduce(parent.getMembers());
-        parent.addGroup(group);
-        return group;
+        return addGroup(parent, group);
     }
 
     public TypeSpecGroup addTypeSpecGroup(
@@ -546,8 +542,7 @@ public final class TransformController {
         // is re-derived. Whether an empty result means "typo" or "not yet" is the author's
         // call, so the workbench confirms it against the preview count instead.
         group.reproduce(parent.getMembers());
-        parent.addGroup(group);
-        return group;
+        return addGroup(parent, group);
     }
 
     /** Reject a spec whose paths cannot be typed against the schema, using the SAME walk
@@ -586,9 +581,23 @@ public final class TransformController {
     public EditableGroup addManualGroup(
             EditableGroup parent, String name) {
         if (parent == null) return null;
-        EditableGroup group = new EditableGroup(name);
+        return addGroup(parent, new EditableGroup(name));
+    }
+
+    private <G extends EditableGroup> G addGroup(EditableGroup parent, G group) {
         parent.addGroup(group);
+        recordGroupChange("Added", parent, group);
         return group;
+    }
+
+    private void recordGroupChange(String action, EditableGroup parent, EditableGroup group) {
+        var project = domain.capability(ProjectBacking.class);
+        if (project == null) return;
+        String kind = group instanceof OperationGroup ? "filter group" : "group";
+        String subject = kind + " “" + group.name() + "” under “" + parent.getFullName() + "”";
+        // Removing a group added in this session leaves nothing to save.
+        if ("Removed".equals(action) && project.forgetModelChange("Added " + subject)) return;
+        project.recordModelChange(action + " " + subject);
     }
 
     /** Define a subclass from a group's members; returns how many were assigned (members
@@ -661,6 +670,7 @@ public final class TransformController {
             return false;
         }
         parent.removeGroup(group);
+        recordGroupChange("Removed", parent, group);
         return true;
     }
 

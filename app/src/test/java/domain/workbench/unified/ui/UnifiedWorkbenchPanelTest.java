@@ -69,6 +69,7 @@ import javax.swing.JDialog;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JList;
+import javax.swing.JSpinner;
 import javax.swing.JTabbedPane;
 import javax.swing.JSplitPane;
 import javax.swing.JPanel;
@@ -80,6 +81,7 @@ import javax.swing.tree.TreePath;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Rectangle;
+import java.awt.event.ActionEvent;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -570,6 +572,68 @@ class UnifiedWorkbenchPanelTest {
             }
         });
         assertEquals(2, working.transformationSource().steps().size());
+    }
+
+    @Test void sizeFilterArrowsChangeTheThresholdAndCloseNamesTheUnsavedGroup() throws Exception {
+        var storage = DomainStorage.in(root.toFile());
+        var model = new GeneratedProjectModel();
+        model.name("Taxa");
+        model.rootClass().className("Taxon");
+        model.rootClass().seedQids().addAll(List.of("Q1", "Q2"));
+        model.rootClass().addField("ranks", FieldType.STRING, FieldCardinality.COLLECTION);
+        var oneRank = new WikidataDynamicObject("Q1", "One rank");
+        oneRank.type("Taxon");
+        oneRank.put("ranks", List.of("species"));
+        var twoRanks = new WikidataDynamicObject("Q2", "Two ranks");
+        twoRanks.type("Taxon");
+        twoRanks.put("ranks", List.of("division", "superclass"));
+        ProjectSave.plan(new ProjectSave.Input(model,
+                new ProjectSave.Run(List.of(oneRank, twoRanks), List.of(), null, model),
+                null, List.of()), storage).write();
+        var snapshot = storage.snapshotFile(model.name()).toPath();
+        String originalSnapshot = Files.readString(snapshot);
+        var domain = DomainCatalog.modelBacked(storage).getFirst().opener().open();
+
+        SwingUtilities.invokeAndWait(() -> {
+            try (var workbench = new UnifiedWorkbenchPanel(domain)) {
+                selectAction(workbench, "Groups");
+                var filters = find(workbench.transformView(), FilterGroupsPanel.class, unused -> true);
+                find(filters, ViewConfigEditor.class, unused -> true).setSelectedPath(FieldPath.of("ranks"));
+                find(filters, JComboBox.class, combo -> "filter.operator".equals(combo.getName()))
+                        .setSelectedItem(FilterOperator.SIZE_GREATER_THAN);
+                var spinner = find(filters, JSpinner.class, value -> "filter.size".equals(value.getName()));
+                assertNotNull(spinner);
+                assertTrue(spinner.isVisible());
+                assertFalse(find(filters, JComboBox.class, combo -> "filter.value".equals(combo.getName()))
+                        .isVisible(), "the choices are ranks, while the threshold counts them");
+                var increment = spinner.getActionMap().get("increment");
+                var decrement = spinner.getActionMap().get("decrement");
+                var event = new ActionEvent(spinner, ActionEvent.ACTION_PERFORMED, "");
+                increment.actionPerformed(event);
+                increment.actionPerformed(event);
+                assertEquals(2, spinner.getValue());
+                decrement.actionPerformed(event);
+                assertEquals(1, spinner.getValue());
+
+                filters.filterGroupNamePrompt(() -> "Multiple ranks");
+                find(filters, JButton.class, button -> "Add filter group".equals(button.getText())).doClick();
+                var group = find(filters, GroupMembersView.class, unused -> true).groups().selectedGroup();
+                assertEquals("Multiple ranks", group.getDisplayName());
+                assertEquals(List.of("Q2"), group.getMembers().stream()
+                        .map(objectview.Viewable::getIdentifier).toList());
+
+                var close = new AtomicReference<Boolean>();
+                workbench.choice((title, message, options, defaultOption) -> {
+                    assertTrue(message.contains("Added filter group “Multiple ranks”"), message);
+                    assertTrue(message.contains(snapshot.toString()), message);
+                    assertEquals("Stay", options[defaultOption]);
+                    return defaultOption;
+                });
+                workbench.requestClose(close::set);
+                assertEquals(false, close.get());
+            }
+        });
+        assertEquals(originalSnapshot, Files.readString(snapshot));
     }
 
     @Test void createsAFilterProducedClassPreviewsAndBuildsItInTheSameWindow() throws Exception {
@@ -2026,7 +2090,8 @@ class UnifiedWorkbenchPanelTest {
         Files.writeString(opened.modelPath(), opened.savedModel() + " ");
         SwingUtilities.invokeAndWait(() -> {
             panel.get().choice((title, message, options, defaultOption) -> {
-                assertTrue(message.contains("applied changes are not saved"), message);
+                assertTrue(message.contains("has unapplied edits"), message);
+                assertTrue(message.contains("Field configuration EgyptianDeity.consort"), message);
                 return 0;
             });
             panel.get().requestClose(result::set);

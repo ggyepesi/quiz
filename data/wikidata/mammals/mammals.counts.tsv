@@ -1,0 +1,3 @@
+# Mammals — per-class counts, one row per save
+# counts every saved entity by class membership (ids include statement ids); classes overlap, so columns may exceed total
+2026-12-04T05:27:42	total=66	MammalSpecies=46	Taxon=20

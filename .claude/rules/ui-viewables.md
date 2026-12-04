@@ -74,14 +74,15 @@ Discovery's results had no search box, because they were a `JTable` rather than 
 - **Render `ViewConfig` literally and recursively.** Unticked fields contribute nothing. A
   selected object with no selected children contributes its field name. A selected DISPLAY
   field has one painted occurrence: the object's caption, carrying that DISPLAY field's path
-  and value for search/highlighting; it is never repeated as a body row. Every selected
-  collection contributes `field name (size)` immediately and builds its configured members only
-  after expansion. View Config's **Show empty fields** is on by default; turning it off suppresses
+  and value for search/highlighting; it is never repeated as a body row. A collection with one
+  member shows that member under the field name with its normal link or disclosure. Other
+  collections show `field name (size)` and build their members on expansion.
+  View Config's **Show empty fields** is on by default; turning it off suppresses
   selected blank text and collections/maps with no present member through this same shared decision path,
   without suppressing a non-null reference. Initial expansion is independent presentation policy, one rule for every
   layout (`Disclosure.initiallyOpen`, #398): each expand opens exactly one level — nested
-  objects and collections start folded under their caption or field name, a caption-less
-  collection member shows itself, singleton media stays open. A view may name paths that
+  objects and collections start folded under their caption or field name, and a caption-less
+  collection member shows itself. A view may name paths that
   open with their owner (`RenderContext.setOpensWithOwner`, e.g. the query log's `steps`);
   that is the rule's input, not an exception in it, and no renderer decides it alone.
   A root card is that rule's root occurrence, in the same choice store; whether roots start
@@ -127,6 +128,13 @@ with their divider controls. The member pane initially shows the root group's in
 then follows group selection without a separate Show instances action. Its heading names
 the displayed group and the member class when the caller has a declared class.
 Other multi-section hosts stay side by side unless they opt in.
+A modeled group whose member field targets its own class takes its child groups from
+that field. References to instances that form groups appear as children in the outline.
+The remaining references are direct members. The shared right pane shows these as two
+tabs with independent Search, Sort and View settings. The third tab, **Group fields**,
+hosts the selected group's ordinary card and stays selected while browsing the outline.
+A child caption opens that tab for the child group. A member caption opens its main
+instance card. The group still uses two panel slots.
 A reference to a loaded instance stays clickable even when its class is unchecked.
 Following it checks that class in **Classes shown**, reveals its tab, and focuses the card
 through the existing navigation registry (#584). Hiding a class still excludes it from the

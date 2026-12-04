@@ -7,6 +7,7 @@ import domain.transform.app.ConfiguredGroups;
 import wikidata.ui.WikidataLinks;
 
 import objectview.demo.MultiView;
+import objectview.render.FieldLabels;
 import objectview.render.GroupView;
 import objectview.render.RenderContext;
 import objectview.Viewable;
@@ -401,14 +402,8 @@ public class QueryObjectResultPanel
                 multi.addDedicatedTab(entry.getKey(), sectionTitle(entry.getKey(), values.size()),
                         () -> groupedBrowser(peer, multi.context()), capped(values));
             } else if (group != null) {
-                var memberClass = group.memberClass();
-                var memberSample = schemaDomain == null ? null : schemaDomain.configSample(memberClass);
-                var memberFields = schemaDomain == null ? null : schemaDomain.fieldTypes(memberClass);
-                var memberSubtypes = schemaDomain == null ? List.<SearchPanel.SubtypeConfig>of()
-                        : DomainSchemas.subtypeConfigs(schemaDomain, memberClass);
                 multi.addWideSection(entry.getKey(), sectionTitle(entry.getKey(), values.size()),
-                        () -> new GroupView(group.root(), multi.context(), memberClass,
-                                memberSample, memberFields, memberSubtypes),
+                        () -> groupView(group, multi.context()),
                         capped(values));
             } else if (schemaDomain != null) {
                 String type = entry.getKey();
@@ -425,6 +420,28 @@ public class QueryObjectResultPanel
         multi.build(1);
         activeContext = multi.context();
         return multi;
+    }
+
+    private GroupView groupView(ConfiguredGroups.Binding group, RenderContext context) {
+        String memberClass = group.memberClass();
+        GroupView.GroupTabs tabs = null;
+        if (group.usesDirectChildGroups()) {
+            // A homogeneous member pane uses that logical type's declared fields.
+            // Mixed member types use the field's declared base and subtype settings.
+            var memberTypes = group.root().getMembers().stream().map(Viewable::typeName)
+                    .distinct().limit(2).toList();
+            boolean singleType = memberTypes.size() == 1;
+            if (singleType) memberClass = memberTypes.getFirst();
+            tabs = new GroupView.GroupTabs(FieldLabels.humanize(group.membersField()),
+                    singleType ? FieldLabels.humanize(memberClass) + " members" : "Members",
+                    schemaDomain == null ? null : schemaDomain.configSample(group.groupClass()),
+                    schemaDomain == null ? null : schemaDomain.fieldTypes(group.groupClass()));
+        }
+        return new GroupView(group.root(), context, memberClass,
+                schemaDomain == null ? null : schemaDomain.configSample(memberClass),
+                schemaDomain == null ? null : schemaDomain.fieldTypes(memberClass),
+                schemaDomain == null ? List.of() : DomainSchemas.subtypeConfigs(schemaDomain, memberClass),
+                tabs);
     }
 
     private Set<String> visibleClassesFor(Collection<String> currentClasses) {

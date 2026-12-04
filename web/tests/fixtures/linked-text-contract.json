@@ -47,34 +47,37 @@
         },
         {
           "name": "references",
-          "kind": "refs",
-          "refs": [
+          "kind": "linked-text",
+          "value": "Q3 — P31 → Q5",
+          "links": [
             {
-              "name": "Q3 — P31 → Q5",
-              "type": "WikidataStatementSource",
-              "links": [
-                {
-                  "text": "Q3",
-                  "url": "https://www.wikidata.org/wiki/Q3"
-                },
-                {
-                  "text": " — "
-                },
-                {
-                  "text": "P31",
-                  "url": "https://www.wikidata.org/wiki/Property:P31"
-                },
-                {
-                  "text": " → "
-                },
-                {
-                  "text": "Q5",
-                  "url": "https://www.wikidata.org/wiki/Q5"
-                }
-              ]
+              "text": "Q3",
+              "url": "https://www.wikidata.org/wiki/Q3"
+            },
+            {
+              "text": " — "
+            },
+            {
+              "text": "P31",
+              "url": "https://www.wikidata.org/wiki/Property:P31"
+            },
+            {
+              "text": " → "
+            },
+            {
+              "text": "Q5",
+              "url": "https://www.wikidata.org/wiki/Q5"
             }
+          ]
+        },
+        {
+          "name": "ranks",
+          "kind": "list",
+          "values": [
+            "genus",
+            "family"
           ],
-          "size": 1,
+          "size": 2,
           "open": false
         }
       ]

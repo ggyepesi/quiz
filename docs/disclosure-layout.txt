@@ -49,8 +49,7 @@ OBJECT <root> caption="Metropolis" open
   OBJECT director caption="Fritz Lang" open
   COLLECTION cast (2) folded
     DEFER cast COLLAPSED
-  COLLECTION posters (1) open
-    MEDIA posters[0] "poster"
+  MEDIA posters[0] "poster"
   LINK website "https://example.org/metropolis"
   OBJECT details caption="Restoration" folded
     DEFER details COLLAPSED
@@ -61,8 +60,7 @@ OBJECT <root> caption="Metropolis" open
   COLLECTION cast (2) open
     OBJECT cast[0] caption="Brigitte Helm" open
     OBJECT cast[1] caption="Fritz Lang" open
-  COLLECTION posters (1) open
-    MEDIA posters[0] "poster"
+  MEDIA posters[0] "poster"
   LINK website "https://example.org/metropolis"
   OBJECT details caption="Restoration" open
     TEXT details.year "2010"
@@ -76,8 +74,7 @@ OBJECT <root> caption="Metropolis" open
   OBJECT director caption="Fritz Lang" open
   COLLECTION cast (2) folded
     DEFER cast COLLAPSED
-  COLLECTION posters (1) open
-    MEDIA posters[0] "poster"
+  MEDIA posters[0] "poster"
   LINK website "https://example.org/metropolis"
   OBJECT details caption="Restoration" folded
     DEFER details COLLAPSED
@@ -87,8 +84,7 @@ OBJECT <root> caption="Metropolis" open
   OBJECT director caption="Fritz Lang" open
   COLLECTION cast (2) folded
     DEFER cast COLLAPSED
-  COLLECTION posters (1) open
-    MEDIA posters[0] "poster"
+  MEDIA posters[0] "poster"
   LINK website "https://example.org/metropolis"
   OBJECT details caption="Restoration" folded
     DEFER details COLLAPSED

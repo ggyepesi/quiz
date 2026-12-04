@@ -154,12 +154,18 @@ class ModelInvertsTest {
         genus.put("parentTaxa", List.of(family));
         ModelInverts.apply(ProjectModelCompiler.compile(project), List.of(leaf, genus, family), null);
 
-        var groups = domain.transform.app.ConfiguredGroups.materialize(project, List.of(leaf, genus, family))
-                .getFirst().root().getChildren();
-        assertEquals(List.of(leaf), groups.stream().filter(group -> group.getKeyRef() == genus)
-                .findFirst().orElseThrow().getMembers());
-        assertEquals(List.of(genus), groups.stream().filter(group -> group.getKeyRef() == family)
-                .findFirst().orElseThrow().getMembers());
+        // Every Taxon instance, Tree included, forms a group, so the inverted childTaxa
+        // nest the genus under the family rather than listing it as a member.
+        var roots = List.copyOf(domain.transform.app.ConfiguredGroups.materialize(
+                project, List.of(leaf, genus, family)).getFirst().root().getChildren());
+        assertEquals(1, roots.size());
+        var familyGroup = roots.getFirst();
+        assertEquals(family, familyGroup.getKeyRef());
+        assertEquals(List.of(), List.copyOf(familyGroup.getMembers()));
+        var genusGroup = familyGroup.getChildren().iterator().next();
+        assertEquals(genus, genusGroup.getKeyRef());
+        var leafGroup = genusGroup.getChildren().iterator().next();
+        assertEquals(leaf, leafGroup.getKeyRef());
         assertEquals("Tree", genus.typeName());
         assertEquals(java.util.Set.of("Tree"), genus.directClassNames());
     }

@@ -1,0 +1,20 @@
+{
+  "version" : 1,
+  "constructs" : [ {
+    "declarationId" : "decl:1c998ccc-1104-4d40-b7fd-688cfcbd1916",
+    "name" : "MammalSpecies",
+    "kind" : "CLASS",
+    "artifact" : "mammals.snapshot.json"
+  }, {
+    "declarationId" : "decl:76ad7653-0274-4bde-9d0c-ca9bda983f4a",
+    "name" : "Taxon",
+    "kind" : "CLASS",
+    "artifact" : "mammals.snapshot.json"
+  }, {
+    "declarationId" : "decl:a9e80dbb-f100-432a-a668-994c3c1be6d8",
+    "name" : "AncestorTaxonDiscovery",
+    "kind" : "GRAPH",
+    "artifact" : "ancestortaxondiscovery.graph.snapshot.json"
+  } ],
+  "snapshotSignature" : "model-v2:ff48efc263a5c781eae3c9d4232f7ba686a04f44b27922c3eb686330b3001903"
+}
