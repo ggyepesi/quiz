@@ -618,8 +618,7 @@ public final class ProjectBuild {
                 } else if (result == null) {
                     state = State.MISSING;
                     because.add("no saved result for " + graph.className());
-                } else if (!result.configurationSignature().equals(
-                        GraphResults.configurationSignature(model, graph))) {
+                } else if (!GraphResults.matchesConfiguration(model, graph, result)) {
                     state = State.STALE;
                     because.add(result.configurationSignature().isBlank()
                             ? "the saved result does not record its configuration"
@@ -1129,7 +1128,7 @@ public final class ProjectBuild {
             }
             if (operation.declarationId().equals(generate.declarationId())) after = true;
         }
-        return results.all().stream().filter(result -> {
+        return results.current().stream().filter(result -> {
             GeneratedClassModel graph = model.findClass(result.type());
             return graph == null || !runLater.contains(graph.declarationId());
         }).toList();

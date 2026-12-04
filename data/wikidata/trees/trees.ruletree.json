@@ -15,8 +15,8 @@
     "direction" : "ITEM_TO_ROOT",
     "membershipIncludesDescendants" : true,
     "membershipQualifierCondition" : null,
-    "membershipPid" : "P31",
-    "membershipQid" : "Q16521",
+    "membershipPid" : "P105",
+    "membershipQid" : "Q7432",
     "membershipFilterIncludesDescendants" : false,
     "membershipFilterQualifierCondition" : null,
     "labelConfig" : {

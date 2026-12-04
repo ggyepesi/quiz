@@ -12,16 +12,21 @@ import domain.datasource.api.SourceExecutionPlan;
 import domain.datasource.api.SourceRecipe;
 import domain.datasource.schema.FieldType;
 import domain.datasource.wikidata.WikidataDatasourceProvider;
+import domain.runtime.AcquiredFieldSource;
 import domain.runtime.GenerationLog;
 import domain.runtime.WikidataDynamicObject;
 import org.junit.jupiter.api.Test;
 import wikidata.WikidataBinding;
 import wikidata.WikidataSparqlClient;
 
+import java.io.IOException;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -74,6 +79,48 @@ class WikidataComputedFieldAcquisitionTest {
         assertEquals("bükk", beech.get("hungarianName"));
         assertEquals("Beech family", family.get("englishName"));
         assertNull(family.get("hungarianName"));
+    }
+
+    @Test void anExaminedEmptyLabelClearsThePreviousValueAndSourceButAFailureKeepsThem()
+            throws Exception {
+        var model = new GeneratedProjectModel();
+        var taxon = new GeneratedClassModel("Taxon");
+        model.rootClass(taxon);
+        var field = taxon.addField("hungarianName", FieldType.STRING, FieldCardinality.SINGLE);
+        var plan = SourceExecutionPlan.compile(List.of(new SourceBinding(
+                SourceBindingTarget.fieldValue(taxon.className(), field.name(),
+                        SourceBindingSlot.PRIMARY_FIELD_VALUE),
+                new SourceRecipe("wikidata", "entity-label", Map.of("language", "hu")))),
+                Datasources.standard());
+        var member = new WikidataDynamicObject("Q1", "Test taxon");
+        member.type("Taxon");
+        member.put(field.name(), "Previously saved name");
+        member.captureFieldSource(field.name());
+        AcquiredFieldSource.wikidata(member, field.name(), "", "ENTITY_LABEL", "hu");
+        var previousSource = member.capturedFieldSource();
+        assertNotNull(previousSource);
+
+        var unavailable = new AtomicBoolean(true);
+        try (var client = new WikidataSparqlClient("test") {
+            @Override public List<WikidataBinding> query(String sparql) {
+                if (unavailable.get()) throw new IllegalStateException("Wikidata unavailable");
+                return List.of(new WikidataBinding(Map.of("entity", "http://www.wikidata.org/entity/Q1")));
+            }
+        }) {
+            assertThrows(IOException.class, () -> WikidataComputedFieldAcquisition.apply(
+                    model, List.of(member), plan, client, GenerationLog.NOOP));
+            assertEquals("Previously saved name", member.get(field.name()));
+            assertEquals(previousSource, member.capturedFieldSource());
+            assertFalse(member.capturedFieldAnswered());
+
+            unavailable.set(false);
+            WikidataComputedFieldAcquisition.apply(model, List.of(member), plan, client,
+                    GenerationLog.NOOP);
+        }
+
+        assertNull(member.get(field.name()));
+        assertNull(member.capturedFieldSource());
+        assertTrue(member.capturedFieldAnswered());
     }
 
     @Test void sitelinkCountReadsTheStoredWikidataMeasureForABoundedBatch() {

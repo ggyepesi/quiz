@@ -439,6 +439,30 @@ class ProjectBuildTest {
                         + "its output acquired 0"), generate.because());
     }
 
+    @Test void aSavedGraphResultFromAnOlderConfigurationCannotSupplyInstances()
+            throws Exception {
+        var storage = DomainStorage.in(root.toFile());
+        var model = additiveProject(false);
+        var graph = model.findClass("PositionGraph");
+        saveAppliedAdditiveResult(model, storage);
+        var current = new GraphResults(model, storage);
+        current.restore(List.of(), ignored -> { });
+        assertEquals(Map.of("Position", List.of("Q3")),
+                current.pendingPopulationAcquisitions(List.of(position("Q1"))));
+
+        var older = current.of(graph);
+        older.instances().forEach(annotation -> annotation.put(
+                GraphDiscoveryResultStore.CONFIGURATION_SIGNATURE, "graph-v1:previous-configuration"));
+        GraphDiscoveryResultStore.save(older, storage);
+
+        var reopened = new GraphResults(model, storage);
+        reopened.restore(List.of(), ignored -> { });
+        assertTrue(reopened.of(graph).applied(), "older annotations are still retained");
+        assertTrue(reopened.pendingPopulationAcquisitions(List.of(position("Q1"))).isEmpty());
+        assertTrue(ProjectBuild.acquisitionsOf(model, reopened,
+                model.buildOperations().getFirst()).isEmpty());
+    }
+
     @Test void anAdditiveGraphAcquiresMembersUsingTheOutputClassOwnSource()
             throws Exception {
         DomainStorage storage = DomainStorage.in(root.toFile());

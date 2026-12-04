@@ -67,6 +67,18 @@ public final class GraphResults {
         return model.graphClasses().stream().map(this::of).filter(Objects::nonNull).toList();
     }
 
+    /** Results eligible for reuse. Older annotations remain available to carry manual decisions into a rerun. */
+    List<GraphDiscoveryResultStore.Artifact> current() {
+        return all().stream().filter(result ->
+                matchesConfiguration(model, model.findClass(result.type()), result)).toList();
+    }
+
+    static boolean matchesConfiguration(GeneratedProjectModel model, GeneratedClassModel graph,
+            GraphDiscoveryResultStore.Artifact result) {
+        return graph != null && graph.graphSource() != null
+                && result.configurationSignature().equals(configurationSignature(model, graph));
+    }
+
     /**
      * Holds a completed run as its class's result. The manual decisions on the result it
      * replaces are carried onto the entities both share: a decision is the modeller's, and
@@ -166,7 +178,7 @@ public final class GraphResults {
      */
     public Map<String, List<String>> pendingPopulationAdditions(
             Collection<WikidataDynamicObject> generated) {
-        return pendingPopulationAdditions(all(), generated);
+        return pendingPopulationAdditions(current(), generated);
     }
 
     /**
@@ -177,7 +189,7 @@ public final class GraphResults {
      */
     public Map<String, List<String>> pendingPopulationAcquisitions(
             Collection<WikidataDynamicObject> generated) {
-        return pendingPopulationAcquisitions(model, all(), generated);
+        return pendingPopulationAcquisitions(model, current(), generated);
     }
 
     public static Map<String, List<String>> pendingPopulationAcquisitions(

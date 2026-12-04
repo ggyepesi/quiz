@@ -122,7 +122,11 @@ public final class WikidataComputedFieldAcquisition {
                         WikidataDynamicObject target = targets.get(qid);
                         if (target == null) return;
                         target.recordFieldAnswer(field.name(), true);
-                        if (value == null) return;
+                        if (value == null) {
+                            target.remove(field.name());
+                            target.recordFieldSource(field.name(), null);
+                            return;
+                        }
                         target.put(field.name(), value);
                         domain.runtime.AcquiredFieldSource.wikidata(target, field.name(),
                                 spec.propertyPid(), spec.kind().name(), spec.language());
