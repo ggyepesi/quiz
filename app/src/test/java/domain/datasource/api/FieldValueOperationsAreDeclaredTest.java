@@ -24,6 +24,7 @@ class FieldValueOperationsAreDeclaredTest {
     private static final Set<String> FILLS_FIELD_VALUES = Set.of(
             "dbpedia/property",
             "wikidata/description",
+            "wikidata/entity-label",
             "wikidata/incoming-relation-count",
             "wikidata/inherited-incoming-relation-count",
             "wikidata/property-value",

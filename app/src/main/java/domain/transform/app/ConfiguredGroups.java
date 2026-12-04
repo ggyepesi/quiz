@@ -135,7 +135,11 @@ public final class ConfiguredGroups {
             List<ViewableGroup<Viewable>> groups = new ArrayList<>();
             List<Viewable> allMembers = new ArrayList<>();
             for (Viewable instance : instances) {
-                if (instance == null || !isInstanceOf(model, instance, groupClass.className())) {
+                if (instance == null) continue;
+                boolean formsGroup = spec.directInstancesOnly()
+                        ? instance.directClassNames().contains(groupClass.className())
+                        : isInstanceOf(model, instance, groupClass.className());
+                if (!formsGroup) {
                     continue;
                 }
                 ConfiguredViewableGroup group =

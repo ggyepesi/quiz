@@ -923,6 +923,14 @@ public final class ProjectBuild {
                     ConfiguredGraphDiscoveryQuery.Result result = new ConfiguredGraphDiscoveryQuery(
                             copy, copy.findClass(graph.className()), run.instances())
                             .execute(context);
+                    String incomplete = result.incompletePopulationMessage();
+                    if (!incomplete.isEmpty()) {
+                        outcome = State.INCOMPLETE;
+                        record(done, new Done(step, Action.STOPPED,
+                                "Could not finish " + graph.className() + ". " + incomplete),
+                                outcome, observer, model.name());
+                        continue;
+                    }
                     GraphDiscoveryResultStore.Artifact artifact = GraphDiscoveryResultStore
                             .artifact(model.name(), graph.className(), result);
                     results.record(graph, artifact);

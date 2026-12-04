@@ -1,5 +1,6 @@
 package domain.config;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import domain.datasource.schema.FieldType;
 
 /**
@@ -12,7 +13,12 @@ import domain.datasource.schema.FieldType;
  * not infer group semantics from a class name or from a field that happens to be a
  * collection.
  */
-public record GroupClassSpec(String membersField) {
+public record GroupClassSpec(String membersField,
+                             @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean directInstancesOnly) {
+    public GroupClassSpec(String membersField) {
+        this(membersField, false);
+    }
+
     public GroupClassSpec {
         membersField = clean(membersField);
         if (membersField.isBlank()) {

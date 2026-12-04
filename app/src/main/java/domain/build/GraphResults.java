@@ -282,8 +282,8 @@ public final class GraphResults {
     }
 
     /**
-     * One next node as signature text. The original components keep their recorded form, and
-     * a stop condition is added only when set, so graphs without one keep their checkpoints.
+     * The original components keep their recorded form so non-repeating graphs keep
+     * their checkpoints.
      */
     private static String signatureText(domain.datasource.graph.GraphDiscoveryConfiguration.NextNode node) {
         return "NextNode[property=" + node.property()
@@ -295,7 +295,9 @@ public final class GraphResults {
                 + ", repeatUntilStable=" + node.repeatUntilStable()
                 + ", admissionPopulationSelection=" + node.admissionPopulationSelection()
                 + ", admissionPopulationSelectionId=" + node.admissionPopulationSelectionId()
-                + (node.repeatStop() == null ? "" : ", repeatStop=" + node.repeatStop()) + "]";
+                + (node.repeatStop() == null ? "" : ", repeatStop=" + node.repeatStop())
+                // Earlier repeating runs could cache a result after dropping an unread branch.
+                + (node.repeatUntilStable() ? ", requireCompleteCoverage=true" : "") + "]";
     }
 
     private static void preserveManualDecisions(

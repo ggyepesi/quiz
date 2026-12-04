@@ -2842,7 +2842,7 @@ public final class ValidationPanel extends JPanel {
     private JComponent instancesView(List<Viewable> missing, String type) {
         return objectview.view.SearchableView.builder(missing)
                 .valueLinker(wikidata.ui.WikidataLinks.valueLinker())
-                                                   .sample(missing.get(0))
+                                                   .sample(domain.configSample(type))
                                                    .hiddenFields(domain.structuralFields(type))
                                                    .fieldTypes(domain.fieldTypes(type))
                                                    .fieldSchemas(q -> domain.fieldSchema(q.typeName()))

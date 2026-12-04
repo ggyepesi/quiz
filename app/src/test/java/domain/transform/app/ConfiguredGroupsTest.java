@@ -3,6 +3,7 @@ package domain.transform.app;
 import domain.datasource.evidence.CategoryMembership;
 import domain.datasource.evidence.SourceDocument;
 import domain.datasource.schema.FieldType;
+import domain.compile.rule.RuleTreeCompiler;
 import objectview.field.FieldSet;
 import objectview.field.LinkedTextSequence;
 import objectview.render.Card;
@@ -16,6 +17,7 @@ import domain.config.FieldCardinality;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedFieldModel;
 import domain.config.GeneratedProjectModel;
+import domain.config.GeneratedProjectModelStore;
 import domain.config.GroupClassSpec;
 
 import javax.swing.SwingUtilities;
@@ -32,6 +34,33 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** A configured group keeps ordinary entity rendering; it is not a second card type. */
 class ConfiguredGroupsTest {
+
+    @Test void treesAreSpeciesMembersOfTheirParentTaxonGroups() throws Exception {
+        var model = new GeneratedProjectModelStore().load(
+                Path.of("../data/wikidata/trees/trees.model.json").toFile());
+        var tree = RuleTreeCompiler.compileProject(model);
+        assertEquals("P279", tree.propertyPid());
+        assertEquals("Q10884", tree.sourceQid());
+        assertEquals("P105", tree.membershipPid());
+        assertEquals("Q7432", tree.membershipQid());
+
+        var abies = new WikidataDynamicObject("Q25350", "Abies");
+        abies.type("Taxon");
+        abies.put("taxonomicRanks", List.of("genus"));
+        var grandFir = new WikidataDynamicObject("Q147434", "Abies grandis");
+        grandFir.type("Tree");
+        grandFir.put("taxonomicRanks", List.of("species"));
+        grandFir.put("parentTaxa", List.of(abies));
+        abies.put("childTaxa", List.of(grandFir));
+
+        var binding = ConfiguredGroups.materialize(model, List.of(abies, grandFir)).getFirst();
+        assertEquals("Taxon", binding.groupClass());
+        assertEquals(List.of("Abies"), names(binding.root()));
+        var group = binding.root().getChildren().iterator().next();
+        assertEquals(List.of("genus"), FieldSet.of(group).read("taxonomicRanks"));
+        assertEquals(List.of(grandFir), List.copyOf(group.getMembers()));
+        assertEquals(List.of("species"), FieldSet.of(grandFir).read("taxonomicRanks"));
+    }
 
     @Test void modelBuilderAndCompiledDomainsReceiveTheSameClassHierarchyGroups() {
         GeneratedProjectModel model = new GeneratedProjectModel();

@@ -42,6 +42,7 @@ final class ClassHeaderEditor extends JPanel {
     private final JComboBox<String> baseClass = new JComboBox<>();
     private final JLabel groupMembersLabel = new JLabel("Group members field:");
     private final JComboBox<String> groupMembersField = new JComboBox<>();
+    private final JCheckBox directGroupInstances = new JCheckBox("Only this class forms groups");
     private final JCheckBox excludeFromQuiz = new JCheckBox("Hide as quiz input");
 
     private final Supplier<GeneratedProjectModel> project;
@@ -83,11 +84,16 @@ final class ClassHeaderEditor extends JPanel {
         groupMembersField.setName("class.groupMembersField");
         groupMembersField.setToolTipText("Use each instance of this class as a group, "
                 + "taking its members from the selected collection field.");
+        groupMembersField.addActionListener(event -> refreshGroupScope());
         GridBagUtils.labeledRow(this, c, 3, groupMembersLabel, groupMembersField);
+
+        directGroupInstances.setName("class.directGroupInstances");
+        directGroupInstances.setToolTipText("Use this class’s own instances as groups. Subclass instances can still be members.");
+        GridBagUtils.labeledRow(this, c, 4, "", directGroupInstances);
 
         excludeFromQuiz.setName("class.excludeFromQuiz");
         excludeFromQuiz.setToolTipText("Hide this class in desktop QuizApp. Its instances, fields and groups stay available elsewhere.");
-        GridBagUtils.labeledRow(this, c, 4, "QuizApp:", excludeFromQuiz);
+        GridBagUtils.labeledRow(this, c, 5, "QuizApp:", excludeFromQuiz);
     }
 
     void onBaseSelectionChanged(Consumer<Boolean> listener) {
@@ -131,6 +137,9 @@ final class ClassHeaderEditor extends JPanel {
         boolean canShowGroup = groupMembersField.getItemCount() > 1;
         groupMembersLabel.setVisible(canShowGroup);
         groupMembersField.setVisible(canShowGroup);
+        directGroupInstances.setSelected(value != null && value.groupSpec() != null
+                && value.groupSpec().directInstancesOnly());
+        refreshGroupScope();
         boolean graph = value != null && value.classKind().identityFromClassifiedCandidate();
         excludeFromQuiz.setSelected(graph || value != null && value.excludeFromQuiz());
         refreshQuizAvailability();
@@ -139,6 +148,12 @@ final class ClassHeaderEditor extends JPanel {
     void refreshQuizAvailability() {
         excludeFromQuiz.setEnabled(clazz != null && !clazz.isImported()
                 && !clazz.classKind().identityFromClassifiedCandidate());
+    }
+
+    private void refreshGroupScope() {
+        Object members = groupMembersField.getSelectedItem();
+        directGroupInstances.setVisible(members != null && !NOT_A_GROUP.equals(members));
+        directGroupInstances.setEnabled(clazz != null && !clazz.isImported());
     }
 
     /**
@@ -162,7 +177,7 @@ final class ClassHeaderEditor extends JPanel {
         }
         String members = (String) groupMembersField.getSelectedItem();
         clazz.groupSpec(members == null || NOT_A_GROUP.equals(members)
-                ? null : new GroupClassSpec(members));
+                ? null : new GroupClassSpec(members, directGroupInstances.isSelected()));
         if (!clazz.classKind().identityFromClassifiedCandidate()) {
             clazz.excludeFromQuiz(excludeFromQuiz.isSelected());
         }

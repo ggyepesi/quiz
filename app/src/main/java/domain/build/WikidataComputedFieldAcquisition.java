@@ -17,7 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Loads numeric facts computed by WDQS for already identified model instances. */
+/** Loads scalar values from WDQS for already identified model instances. */
 public final class WikidataComputedFieldAcquisition {
     private static final int BATCH = 50;
 
@@ -102,12 +102,12 @@ public final class WikidataComputedFieldAcquisition {
         List<String> qids = new ArrayList<>(targets.keySet());
         java.util.concurrent.atomic.AtomicInteger merged =
                 new java.util.concurrent.atomic.AtomicInteger();
-        List<batch.WorkUnit<Map<String, Long>>> units = new ArrayList<>();
+        List<batch.WorkUnit<Map<String, Object>>> units = new ArrayList<>();
         for (int offset = 0; offset < qids.size(); offset += BATCH) {
             List<String> batch = qids.subList(offset, Math.min(offset + BATCH, qids.size()));
             units.add(unit(List.copyOf(batch), spec, client, field.name()));
         }
-        try (GenerationLog.Group group = log.group("Compute " + field.name() + " for "
+        try (GenerationLog.Group group = log.group("Load " + field.name() + " for "
                 + qids.size() + " entities in batches of " + BATCH)) {
             // The SPARQL transport already retries transient endpoint failures. At this
             // level, immediately split a failed query: repeating the same 100-QID query
@@ -115,15 +115,17 @@ public final class WikidataComputedFieldAcquisition {
             // was never attempted.
             batch.BatchPolicy policy = new batch.BatchPolicy(1, 4, 0L, false, 2);
             List<batch.WorkDescriptor> failed =
-                    new batch.BatchExecutor<Map<String, Long>>(policy, group.batchProgress(),
+                    new batch.BatchExecutor<Map<String, Object>>(policy, group.batchProgress(),
                     wikidata.WikidataBatchFailureClassifier.INSTANCE, cancellation,
                     batch.BatchCheckpointStore.NONE, client.maxParallelRequests())
                     .runBestEffort(units, (descriptor, values) -> values.forEach((qid, value) -> {
                         WikidataDynamicObject target = targets.get(qid);
-                        if (target == null || value == null) return;
+                        if (target == null) return;
+                        target.recordFieldAnswer(field.name(), true);
+                        if (value == null) return;
                         target.put(field.name(), value);
                         domain.runtime.AcquiredFieldSource.wikidata(target, field.name(),
-                                spec.propertyPid(), spec.kind().name(), "");
+                                spec.propertyPid(), spec.kind().name(), spec.language());
                         merged.incrementAndGet();
                     }));
             if (!failed.isEmpty()) {
@@ -268,7 +270,7 @@ public final class WikidataComputedFieldAcquisition {
             Map<String, java.util.Set<String>> sourcesByDescendant,
             Map<String, java.util.Set<String>> ancestorsByDescendant) { }
 
-    private static batch.WorkUnit<Map<String, Long>> unit(List<String> qids,
+    private static batch.WorkUnit<Map<String, Object>> unit(List<String> qids,
             WikidataDatasourceProvider.ComputedFieldSpec spec,
             WikidataSparqlClient client, String fieldName) {
         return new batch.WorkUnit<>() {
@@ -284,20 +286,27 @@ public final class WikidataComputedFieldAcquisition {
                 return query(qids, spec);
             }
 
-            @Override public Map<String, Long> execute() throws Exception {
-                Map<String, Long> result = new LinkedHashMap<>();
+            @Override public Map<String, Object> execute() throws Exception {
+                boolean labels = spec.kind() == WikidataDatasourceProvider.ComputedFieldSpec.Kind.ENTITY_LABEL;
+                Map<String, Object> result = new LinkedHashMap<>();
                 for (WikidataBinding row : client.query(query(qids, spec))) {
                     String qid = qidFromUri(row.value("entity"));
-                    String value = row.value("count");
-                    if (qid == null || value == null || value.isBlank()) continue;
-                    try {
-                        result.put(qid, Long.parseLong(value));
-                    } catch (NumberFormatException ignored) { }
+                    if (qid == null) continue;
+                    if (labels) {
+                        String label = row.value("label");
+                        result.put(qid, label == null || label.isBlank() ? null : label);
+                    } else {
+                        String count = row.value("count");
+                        if (count == null || count.isBlank()) continue;
+                        try {
+                            result.put(qid, Long.parseLong(count));
+                        } catch (NumberFormatException ignored) { }
+                    }
                 }
                 return result;
             }
 
-            @Override public List<? extends batch.WorkUnit<Map<String, Long>>> split() {
+            @Override public List<? extends batch.WorkUnit<Map<String, Object>>> split() {
                 if (qids.size() < 2) return List.of();
                 int middle = qids.size() / 2;
                 return List.of(
@@ -312,6 +321,11 @@ public final class WikidataComputedFieldAcquisition {
             WikidataDatasourceProvider.ComputedFieldSpec spec) {
         String values = qids.stream().filter(WikidataIds::isQid)
                 .map(qid -> "wd:" + qid).collect(java.util.stream.Collectors.joining(" "));
+        if (spec.kind() == WikidataDatasourceProvider.ComputedFieldSpec.Kind.ENTITY_LABEL) {
+            return "SELECT ?entity ?label WHERE { VALUES ?entity { " + values
+                    + " } OPTIONAL { ?entity rdfs:label ?label . "
+                    + wikidata.query.LabelService.exactLabelFilter("label", spec.language()) + " } }";
+        }
         if (spec.kind() == WikidataDatasourceProvider.ComputedFieldSpec.Kind.SITELINKS) {
             return "SELECT ?entity ?count WHERE { VALUES ?entity { " + values
                     + " } OPTIONAL { ?entity wikibase:sitelinks ?sitelinks . } "

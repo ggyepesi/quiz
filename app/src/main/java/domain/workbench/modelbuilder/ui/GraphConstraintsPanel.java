@@ -1359,7 +1359,9 @@ final class GraphConstraintsPanel extends JPanel {
             String projectName, String graphName) {
         GraphDiscoveryResultStore.Artifact artifact =
                 GraphDiscoveryResultStore.artifact(projectName, graphName, result);
-        results.record(owner(graphName), artifact);
+        if (result.incompletePopulationMessage().isEmpty()) {
+            results.record(owner(graphName), artifact);
+        }
         return GraphRunWorkflow.resultViews(result, artifact, "Apply result",
                 "Close without applying result",
                 "Apply result updates the loaded " + artifact.outputClass() + " population.");

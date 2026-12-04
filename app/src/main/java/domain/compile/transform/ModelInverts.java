@@ -13,6 +13,7 @@ import domain.config.GeneratedProjectModel;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.function.BiPredicate;
 
 /**
  * Turns a model's {@code production = INVERT} fields into {@link InvertConstruct}s,
@@ -32,17 +33,18 @@ public final class ModelInverts {
     public static void apply(GeneratedProjectModel project,
                              Collection<WikidataDynamicObject> pool,
                              GenerationLog log) {
-        apply(derive(project), pool, log);
+        if (project != null) apply(derive(project), project::isSameOrSubclass, pool, log);
     }
 
     /** Compiled-model overload — same invert application, compiled derivation. */
     public static void apply(CompiledProjectModel project,
                              Collection<WikidataDynamicObject> pool,
                              GenerationLog log) {
-        apply(derive(project), pool, log);
+        if (project != null) apply(derive(project), project::isSameOrSubclass, pool, log);
     }
 
     private static void apply(List<InvertConstruct> inverts,
+                              BiPredicate<String, String> isSameOrSubclass,
                               Collection<WikidataDynamicObject> pool,
                               GenerationLog log) {
         if (inverts.isEmpty()) {
@@ -50,7 +52,8 @@ public final class ModelInverts {
         }
         TransformEngine engine = new TransformEngine();
         for (InvertConstruct c : inverts) {
-            engine.applyInvert(pool, c);
+            engine.applyInvert(pool, c, (object, expected) -> object.directClassNames().stream()
+                    .anyMatch(actual -> isSameOrSubclass.test(actual, expected)));
             if (log != null) {
                 log.message("Invert " + c.sourceType() + "." + c.refField()
                         + " -> " + c.targetType() + "." + c.backRefField() + "\n");

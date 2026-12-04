@@ -42,6 +42,7 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
     public static final String IDENTIFIER = "identifier";
     /** The label, in a language preference — what an instance displays as its name. */
     public static final String LABEL = "label";
+    public static final String ENTITY_LABEL_FIELD = "entity-label";
     /** The configured "Also known as" names. */
     public static final String ALIASES = "aliases";
     /** The short gloss under a label. */
@@ -170,6 +171,9 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
             offering(LABEL, "Label", BindingScope.CLASS_NAMES,
                     new SourceValueSchema(SourceValueKind.LANGUAGE_TEXT, false, ""),
                     List.of(LANGUAGES)),
+            new ComputedFieldOffering(ENTITY_LABEL_FIELD, "Label in a specific language", List.of(
+                    new ParameterDescriptor("language", "Language code", ParameterDescriptor.Kind.TEXT,
+                            true, "en", List.of(), "Read the exact label for this language."))),
             offering(ALIASES, "Also known as", BindingScope.CLASS_NAMES,
                     SourceValueSchema.collection(SourceValueKind.LANGUAGE_TEXT),
                     List.of(LANGUAGES)),
@@ -359,8 +363,12 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
         }
     }
 
-    public record ComputedFieldSpec(Kind kind, String propertyPid) {
-        public enum Kind { SITELINKS, INCOMING_RELATION, INHERITED_INCOMING_RELATION }
+    public record ComputedFieldSpec(Kind kind, String propertyPid, String language) {
+        public ComputedFieldSpec(Kind kind, String propertyPid) {
+            this(kind, propertyPid, "");
+        }
+
+        public enum Kind { SITELINKS, INCOMING_RELATION, INHERITED_INCOMING_RELATION, ENTITY_LABEL }
     }
 
     private record RelationRoutesOffering() implements DatasourceOperation {
@@ -444,9 +452,12 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
             implements DatasourceOperation {
         @Override public BindingScope scope() { return BindingScope.FIELD_VALUE; }
         @Override public SourceValueSchema outputSchema() {
-            return new SourceValueSchema(SourceValueKind.QUANTITY, false, "");
+            return new SourceValueSchema(ENTITY_LABEL_FIELD.equals(id)
+                    ? SourceValueKind.LANGUAGE_TEXT : SourceValueKind.QUANTITY, false, "");
         }
         @Override public PreparedSourceOperation prepare(domain.datasource.api.SourceBinding binding) {
+            String language = binding.recipe().parameter("language").trim();
+            if (ENTITY_LABEL_FIELD.equals(id)) wikidata.query.LabelService.requireLanguageCode(language);
             String property = binding.recipe().parameter("property").trim().toUpperCase();
             if ((INCOMING_RELATION_COUNT.equals(id)
                     || INHERITED_INCOMING_RELATION_COUNT.equals(id))
@@ -456,12 +467,14 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
             }
             ComputedFieldSpec spec = new ComputedFieldSpec(
                     SITELINK_COUNT.equals(id) ? ComputedFieldSpec.Kind.SITELINKS
+                            : ENTITY_LABEL_FIELD.equals(id) ? ComputedFieldSpec.Kind.ENTITY_LABEL
                             : INHERITED_INCOMING_RELATION_COUNT.equals(id)
                                     ? ComputedFieldSpec.Kind.INHERITED_INCOMING_RELATION
                                     : ComputedFieldSpec.Kind.INCOMING_RELATION,
-                    property);
+                    property, language);
             String operation = switch (spec.kind()) {
                 case SITELINKS -> "Read wikibase:sitelinks";
+                case ENTITY_LABEL -> "Read the label in " + language;
                 case INCOMING_RELATION ->
                         "Count distinct incoming " + property + " entities";
                 case INHERITED_INCOMING_RELATION ->

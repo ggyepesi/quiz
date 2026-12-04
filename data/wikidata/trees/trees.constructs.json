@@ -1,0 +1,20 @@
+{
+  "version" : 1,
+  "constructs" : [ {
+    "declarationId" : "decl:e74919b9-141f-4036-afee-bbd6d6ec1fbc",
+    "name" : "Tree",
+    "kind" : "CLASS",
+    "artifact" : "trees.snapshot.json"
+  }, {
+    "declarationId" : "decl:e5331b48-ba5d-4611-a6e4-0d516d9222b9",
+    "name" : "Taxon",
+    "kind" : "CLASS",
+    "artifact" : "trees.snapshot.json"
+  }, {
+    "declarationId" : "decl:4d347bde-c25f-4424-8e3e-118b307aa97c",
+    "name" : "AncestorTaxonDiscovery",
+    "kind" : "GRAPH",
+    "artifact" : "ancestortaxondiscovery.graph.snapshot.json"
+  } ],
+  "snapshotSignature" : "model-v2:10f45ed3bc35fbfb0c94cd6f93309eb4ce50f5223f16f5572c809ede426c1aec"
+}

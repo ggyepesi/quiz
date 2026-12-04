@@ -91,6 +91,27 @@ public final class LabelService {
     }
 
     /**
+     * The filter for a label in exactly one language, with no {@code mul} fallback: a field
+     * that asks for the Hungarian name must stay empty rather than show another language's.
+     */
+    public static String exactLabelFilter(String labelVar, String lang) {
+        requireLanguageCode(lang);
+        String bare = labelVar == null ? "" : labelVar.trim();
+        bare = bare.startsWith("?") ? bare.substring(1) : bare;
+        return "FILTER(LANG(?" + bare + ") = \"" + lang.trim().toLowerCase(java.util.Locale.ROOT) + "\")";
+    }
+
+    /** Rejects anything but one language code, such as {@code en}, {@code hu} or {@code zh-Hant}. */
+    public static void requireLanguageCode(String lang) {
+        String code = lang == null ? "" : lang.trim();
+        if (!code.matches(LANGUAGE_CODE)) {
+            throw new IllegalArgumentException("Enter one Wikidata language code, such as en or hu");
+        }
+    }
+
+    private static final String LANGUAGE_CODE = "[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*";
+
+    /**
      * Rejects a language setting that would match nothing.
      *
      * <p>A list inlined as one tag — {@code LANG(?l) = "en,tr,es"} — is a filter no
@@ -101,7 +122,7 @@ public final class LabelService {
         if (lang == null || lang.isBlank() || "any".equalsIgnoreCase(lang.trim())) return;
         for (String code : lang.split(",")) {
             String trimmed = code.trim();
-            if (!trimmed.matches("[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*")) {
+            if (!trimmed.matches(LANGUAGE_CODE)) {
                 throw new IllegalArgumentException(
                         "Not a language code: \"" + trimmed + "\". Use codes separated by"
                                 + " commas, for example \"en,tr,es\", or \"any\".");

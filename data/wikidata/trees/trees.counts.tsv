@@ -1,0 +1,4 @@
+# Trees — per-class counts, one row per save
+# counts every saved entity by class membership (ids include statement ids); classes overlap, so columns may exceed total
+2026-12-03T23:56:04	total=402	Taxon=209	Tree=193
+2026-12-04T01:41:24	total=428	Taxon=235	Tree=193

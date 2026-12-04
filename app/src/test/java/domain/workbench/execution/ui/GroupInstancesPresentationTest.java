@@ -1,21 +1,26 @@
 package domain.workbench.execution.ui;
 
 import dataset.DomainStorage;
+import domain.build.GenerationPipeline;
+import domain.compile.transform.ProductCompiler;
 import domain.config.FieldCardinality;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedProjectModel;
 import domain.config.GeneratedProjectModelStore;
 import domain.config.GroupClassSpec;
 import domain.datasource.schema.FieldType;
+import domain.provenance.InstanceSources;
 import domain.runtime.SnapshotDomain;
 import domain.runtime.WikidataDynamicObject;
 import domain.transform.app.DomainCatalog;
 import objectview.Viewable;
 import objectview.demo.MultiView;
 import objectview.field.FieldPath;
+import objectview.field.FieldProperties;
 import objectview.field.FieldSet;
 import objectview.field.LinkedTextSequence;
 import objectview.render.Card;
+import objectview.render.CollectionHeader;
 import objectview.render.GroupMembersView;
 import objectview.render.GroupView;
 import objectview.render.TextBlock;
@@ -23,9 +28,13 @@ import objectview.render.TextRow;
 import objectview.view.SearchableView;
 import objectview.virtual.VirtualizedCardList;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import process.swing.DetachablePanel;
+import wikidata.explore.query.result.ObjectQueryResult;
 
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
 import javax.swing.JSplitPane;
 import javax.swing.JTabbedPane;
 import javax.swing.SwingUtilities;
@@ -49,6 +58,96 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 class GroupInstancesPresentationTest {
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void groupMemberFieldsComeFromTheDeclaredClassWithEmptyFieldsHidden(boolean reopened) throws Exception {
+        var model = new GeneratedProjectModel();
+        var taxon = model.rootClass();
+        taxon.className("Taxon");
+        taxon.addField("childTaxa", FieldType.ENTITY, FieldCardinality.COLLECTION)
+                .entityClassName("Taxon");
+        taxon.addField("rank", FieldType.STRING, FieldCardinality.SINGLE);
+        taxon.addField("taxonomicRanks", FieldType.STRING, FieldCardinality.COLLECTION);
+        taxon.addField("parentTaxa", FieldType.ENTITY, FieldCardinality.COLLECTION)
+                .entityClassName("Taxon");
+        taxon.addField("description", FieldType.STRING, FieldCardinality.SINGLE);
+        taxon.groupSpec(new GroupClassSpec("childTaxa"));
+        var tree = new GeneratedClassModel("Tree");
+        tree.baseClassName("Taxon");
+        tree.addField("commonName", FieldType.STRING, FieldCardinality.SINGLE);
+        model.addClass(tree);
+
+        var parent = instance("Q1", "Taxon", "Family");
+        var sibling = instance("Q3", "Taxon", "Another genus");
+        var member = instance("Q2", "Tree", "Genus");
+        parent.put("childTaxa", List.of(sibling, member));
+        sibling.put("recordOnly", "Unmodeled field");
+        member.put("rank", "genus");
+        member.put("taxonomicRanks", "genus");
+        member.put("parentTaxa", parent);
+        member.put("commonName", "Fir");
+        var panel = new QueryObjectResultPanel();
+        List<WikidataDynamicObject> instances = List.of(parent, sibling, member);
+        var pipeline = new GenerationPipeline();
+        var runtime = reopened ? null : pipeline.buildRuntime(model);
+        var generated = reopened ? List.<Viewable>of() : pipeline.materialize(runtime, instances);
+        SwingUtilities.invokeAndWait(() -> {
+            if (reopened) {
+                var domain = ProductCompiler.compile(model, instances);
+                ProjectInstancesPresentation.showSaved(panel, model, domain, List.of());
+            } else {
+                ProjectInstancesPresentation.show(panel, model,
+                        new ObjectQueryResult(generated, runtime.generatedClass(), runtime.source()),
+                        List.of(), null);
+            }
+        });
+
+        SwingUtilities.invokeAndWait(() -> {
+            var group = find(panel, GroupView.class, value -> true);
+            assertNotNull(group);
+            var members = find(group, SearchableView.class, value -> true);
+            assertNotNull(members);
+            var view = members.configState().view();
+            assertNotNull(view.getFieldConfig("description"), "a declared field is offered even without values");
+            assertNull(view.getFieldConfig("recordOnly"), "the first record cannot add fields to the class");
+            var showEmpty = find(panel, JCheckBox.class, value -> "Show empty fields".equals(value.getText()));
+            assertNotNull(showEmpty);
+            assertTrue(showEmpty.isSelected());
+            showEmpty.doClick();
+
+            var cards = members.cardList().getVirtualList();
+            Viewable shownMember = cards.items().stream()
+                    .filter(value -> member.getIdentifier().equals(value.getIdentifier()))
+                    .findFirst().orElseThrow();
+            var card = (Card) cards.ensureVisible(shownMember);
+            assertNotNull(card);
+            assertNotNull(find(card, TextBlock.class,
+                    block -> block.hasMatchingRow(FieldPath.of("rank"), List.of("genus"))));
+            assertNotNull(find(card, TextBlock.class,
+                    block -> block.hasMatchingRow(FieldPath.of("commonName"), List.of("Fir"))));
+            assertNull(find(card, CollectionHeader.class, header -> FieldPath.of("childTaxa")
+                    .equals(header.getClientProperty(FieldProperties.FIELD_PATH_PROPERTY))),
+                    "the empty child collection remains hidden");
+            for (String field : List.of("parentTaxa", "taxonomicRanks")) {
+                var path = FieldPath.of(field);
+                assertTrue(card.revealPath(path), field + " has one member and can open");
+                card.refresh();
+                assertNotNull(find(card, CollectionHeader.class, header -> header.isExpanded()
+                        && path.equals(header.getClientProperty(FieldProperties.FIELD_PATH_PROPERTY))));
+            }
+            assertNotNull(find(card, TextRow.class, row -> row.matchesRenderedText(List.of("Family"), false)));
+            assertNotNull(find(card, TextRow.class, row -> row.represents(FieldPath.of("taxonomicRanks"))
+                    && row.matchesRenderedText(List.of("genus"), false)));
+            var sources = FieldPath.of(InstanceSources.FIELD);
+            assertNotNull(find(card, CollectionHeader.class,
+                    header -> sources.equals(header.getClientProperty(FieldProperties.FIELD_PATH_PROPERTY))));
+            assertTrue(card.revealPath(sources));
+            card.refresh();
+            assertNotNull(find(card, TextRow.class,
+                    row -> row.linkedUrls().contains("https://www.wikidata.org/wiki/Q2")));
+        });
+    }
+
     @Test void groupsUseTwoSlotsAndTheirMembersAndDividerArrowsWork() throws Exception {
         var model = new GeneratedProjectModel();
         model.rootClass().className("Character");

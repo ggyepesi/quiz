@@ -43,7 +43,7 @@ class NameCollisionInspectionTest {
         AtomicReference<NameCollisionInspectionPanel> panel = new AtomicReference<>();
 
         SwingUtilities.invokeAndWait(() -> panel.set(new NameCollisionInspectionPanel(
-                List.of(lycus, agenor), new RenderContext())));
+                List.of(lycus, agenor), new RenderContext(), null)));
         try {
             assertEquals(List.of("Agenor", "Lycus"), panel.get().collisions().stream()
                     .map(NameCollision::name).toList());

@@ -24,6 +24,7 @@ import graphview.GraphViewModel;
 import objectview.Viewable;
 import process.ProcessOutcome;
 import process.ProcessPlan;
+import process.ProcessStatus;
 import process.ProcessWorkflowPipeline;
 import process.QuerySubprocess;
 import process.swing.workflow.ProcessWorkflowAction;
@@ -98,6 +99,12 @@ public final class GraphRunWorkflow {
                         pipeline.start("discover-graph", query.purpose());
                         previous = handling.previous().call();
                         var outcome = context.run(new QuerySubprocess<>(query));
+                        if (outcome.status() == ProcessStatus.SUCCEEDED && outcome.result() != null) {
+                            String problem = outcome.result().incompletePopulationMessage();
+                            if (!problem.isEmpty()) {
+                                outcome = ProcessOutcome.partial(outcome.result(), null, problem);
+                            }
+                        }
                         pipeline.finish(outcome.status(), outcome.summary());
                         return outcome;
                     }
@@ -107,7 +114,9 @@ public final class GraphRunWorkflow {
                     ProcessOutcome<ConfiguredGraphDiscoveryQuery.Result> outcome) {
                 var artifact = GraphDiscoveryResultStore.artifact(snapshot.name(), graphClass.className(),
                         outcome.result());
-                GraphResults.prepare(snapshot, graphClass, previous, artifact);
+                if (outcome.result().incompletePopulationMessage().isEmpty()) {
+                    GraphResults.prepare(snapshot, graphClass, previous, artifact);
+                }
                 return resultViews(outcome.result(), artifact, handling.verb(), handling.closeVerb(),
                         handling.consequence());
             }
@@ -131,11 +140,16 @@ public final class GraphRunWorkflow {
         int incomplete = last == null ? 0 : last.incomplete().size();
         String labels = result.labelledEntities() < graph.start().size() + reached
                 ? "; labels loaded for the first " + result.labelledEntities() : "";
+        String problem = result.incompletePopulationMessage();
         String summary = reached + " reached: " + accepted + " accepted, " + review
                 + " review, " + rejected + " rejected"
                 + (unavailable + incomplete == 0 ? "" : "; " + unavailable
                         + " unavailable, " + incomplete + " incomplete") + labels
-                + ". " + consequence;
+                + ". " + (problem.isEmpty() ? consequence : problem + " Run the graph again to apply its result.");
+        if (!problem.isEmpty()) {
+            return new ProcessWorkflowResults<>("Run graph — results", summary, verb,
+                    List.of(artifactTab("All", artifact, null, false)), null, "Close");
+        }
         return new ProcessWorkflowResults<>("Run graph — results", summary, verb,
                 List.of(artifactTab("All", artifact, null),
                         artifactTab("Accepted", artifact, "Accepted"),
@@ -146,16 +160,21 @@ public final class GraphRunWorkflow {
 
     static ProcessWorkflowResults.Tab<GraphDiscoveryResultStore.Artifact> artifactTab(
             String title, GraphDiscoveryResultStore.Artifact artifact, String decision) {
+        return artifactTab(title, artifact, decision, true);
+    }
+
+    private static ProcessWorkflowResults.Tab<GraphDiscoveryResultStore.Artifact> artifactTab(
+            String title, GraphDiscoveryResultStore.Artifact artifact, String decision, boolean editable) {
         List<ProcessWorkflowResults.Card<GraphDiscoveryResultStore.Artifact>> cards =
                 artifact.instances().stream()
                         .filter(value -> decision == null
                                 || decisionValue(value).contains(decision))
                         .map(value -> new ProcessWorkflowResults.Card<GraphDiscoveryResultStore.Artifact>(
                                 GraphResultPresentation.candidate(value), () -> null, false,
-                                () -> GraphResultPresentation.decoration(value))).toList();
+                                () -> editable ? GraphResultPresentation.decoration(value) : null)).toList();
         return new ProcessWorkflowResults.Tab<>(title + " — " + cards.size() + " total", cards,
                 GraphResultPresentation.shapeSample(artifact),
-                GraphResultPresentation.decisionActions(artifact));
+                editable ? GraphResultPresentation.decisionActions(artifact) : List.of());
     }
 
     private static List<String> decisionValue(WikidataDynamicObject value) {

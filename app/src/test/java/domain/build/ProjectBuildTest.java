@@ -15,6 +15,13 @@ import domain.config.EntityBound;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedProjectModel;
 import domain.config.GraphClassSource;
+import domain.datasource.EntityRef;
+import domain.datasource.graph.GraphDiscoveryConfiguration;
+import domain.datasource.graph.GraphDiscoveryConfiguration.NodeUse;
+import domain.datasource.graph.GraphDiscoveryConfiguration.PopulationOperation;
+import domain.datasource.graph.GraphRelation;
+import domain.datasource.graph.GraphTraversalDirection;
+import domain.datasource.graph.constraint.GraphRelationReaches;
 import domain.curation.ManualCuration;
 import domain.curation.ReviewedAdmission;
 import domain.curation.ValueSource;
@@ -23,6 +30,7 @@ import domain.membership.CorroboratedMembership.Site;
 import domain.compile.transform.SelfReferenceLedger;
 import wikidata.WikidataBinding;
 import wikidata.WikidataSparqlClient;
+import wikidata.api.WikidataApiClient;
 import wikidata.query.core.Datasource;
 import wikidata.query.core.WikidataAccess;
 import work.QueryContext;
@@ -79,6 +87,59 @@ class ProjectBuildTest {
         assertEquals(ProjectBuild.State.STALE, generate.state());
         assertEquals(List.of("the model changed since this step generated"),
                 generate.because());
+    }
+
+    @Test void anUnavailableStartingTreeStopsBuildAndIsRetriedOnTheNextBuild() throws Exception {
+        var storage = DomainStorage.in(root.toFile());
+        var model = project();
+        model.name("Trees");
+        model.rootClass().className("Tree");
+        model.addClass(new GeneratedClassModel("Taxon"));
+        var graph = model.findClass("PositionGraph");
+        graph.graphSource(new GraphClassSource(new GraphDiscoveryConfiguration.StartNode("Tree", NodeUse.INTERMEDIATE_ONLY),
+                List.of(new GraphDiscoveryConfiguration.NextNode(new GraphRelation("wikidata", "P171"),
+                        GraphTraversalDirection.OUTGOING, NodeUse.CLASS_POPULATION, "Taxon", null, List.of(),
+                        PopulationOperation.ADD, true, "", "",
+                        new GraphRelationReaches(new GraphRelation("wikidata", "P105"),
+                                GraphTraversalDirection.OUTGOING, EntityRef.wikidata("Q37517"))))));
+        var operations = model.buildOperations();
+        model.buildOperations(List.of(operations.get(0), operations.get(1), operations.get(2),
+                operations.get(0).repeat(), operations.getLast()));
+        var tree = new WikidataDynamicObject("Q1", "Test tree");
+        tree.type("Tree");
+        ProjectSave.plan(new ProjectSave.Input(model,
+                new ProjectSave.Run(List.of(tree), List.of(), null, model.copy()), null, List.of()), storage).write();
+        saveGenerateOutputs(model, storage, List.of(tree));
+        var snapshot = storage.snapshotFile(model.name()).toPath();
+        String lastComplete = Files.readString(snapshot);
+        var graphFile = GraphDiscoveryResultStore.destination(storage, model.name(), graph.className()).toPath();
+        var requests = new ArrayList<List<String>>();
+        try (var sparql = new WikidataSparqlClient("test", 1)) {
+            var api = new WikidataApiClient("test") {
+                @Override public PartialStatements getStatementsByPropertyPartial(List<String> qids,
+                        List<String> properties, BatchLog log, StatementBatchCommitter committer) {
+                    assertEquals(List.of("P105"), properties);
+                    requests.add(qids);
+                    return new PartialStatements(Map.of(), 1, qids);
+                }
+
+                @Override public Map<String, ApiEntity> getEntities(List<String> qids,
+                        List<String> properties, BatchLog log) {
+                    return Map.of("Q1", new ApiEntity("Q1", "Test tree", Map.of()));
+                }
+            };
+            for (int attempt = 0; attempt < 2; attempt++) {
+                var report = ProjectBuild.run(model, storage, WikidataAccess.of(sparql, api).bind(), null);
+                assertEquals(ProjectBuild.State.INCOMPLETE, report.outcome());
+                assertEquals(ProjectBuild.Action.STOPPED, report.steps().get(1).action());
+                assertTrue(report.steps().get(1).detail().contains("Test tree (Q1)"), report.toString());
+                assertEquals(ProjectBuild.Action.NOT_REACHED, report.steps().getLast().action());
+                assertFalse(Files.exists(graphFile));
+                assertEquals(lastComplete, Files.readString(snapshot));
+                assertEquals(ProjectBuild.State.MISSING, ProjectBuild.plan(model, storage).get(1).state());
+            }
+        }
+        assertEquals(List.of(List.of("Q1"), List.of("Q1")), requests);
     }
 
     @Test void graphsWithoutAStopKeepTheirExistingCheckpointSignature() {

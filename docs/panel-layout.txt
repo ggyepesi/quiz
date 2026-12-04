@@ -816,7 +816,7 @@ subjects from Person
   label: From:
   combo: 11 item(s)
   label: Operation:
-  combo: 3 item(s)
+  combo: 4 item(s)
   label: Wikidata relationships *:
   label: Listed members (Group-side list): This record → P527 → related record
 Members with part of group (Member-side claim): Related record → P361 → this record

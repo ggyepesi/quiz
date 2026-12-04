@@ -201,8 +201,15 @@ public final class GroupEditingActions {
             List<Viewable> candidates) {
         java.util.concurrent.atomic.AtomicReference<List<Viewable>> selected =
                 new java.util.concurrent.atomic.AtomicReference<>(List.of());
+        var bridge = controller.fieldSchema(option.bridgeType());
+        var field = bridge == null ? null : bridge.field(option.entityField());
+        String type = field == null ? null : field.targetType();
+        boolean declared = type != null && controller.fieldSchema(type) != null
+                && candidates.stream().allMatch(value -> controller.isInstanceOf(value, type));
         var view = objectview.view.SearchableView.builder(candidates)
-                .sample(candidates.getFirst())
+                .sample(declared ? controller.configSample(type) : candidates.getFirst())
+                .fieldTypes(declared ? controller.fieldTypes(type) : null)
+                .subtypeConfigs(declared ? controller.subtypeConfigs(type) : List.of())
                 .fieldSchemas(value -> controller.renderedFieldSchema(
                         value, value.typeName()))
                 .typeSchemas(controller::fieldSchema)

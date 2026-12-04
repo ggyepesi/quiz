@@ -133,6 +133,37 @@ class ModelInvertsTest {
         assertTrue(ns.contains(f1) && ns.contains(f2), ns.toString());
     }
 
+    @Test void aTaxonGroupsTreeSubclassesWithoutChangingTheirTypes() {
+        var taxon = new GeneratedClassModel("Taxon");
+        taxon.fields().add(entityField("parentTaxa", "P171", "Taxon"));
+        var children = entityField("childTaxa", "", "Taxon");
+        children.mapping().productionKind(FieldProductionKind.INVERT);
+        children.mapping().inverseField("parentTaxa");
+        taxon.fields().add(children);
+        taxon.groupSpec(new domain.config.GroupClassSpec(children.name()));
+        var tree = new GeneratedClassModel("Tree");
+        tree.baseClassName("Taxon");
+        var project = new GeneratedProjectModel();
+        project.rootClass(tree);
+        project.addClass(taxon);
+
+        var leaf = obj("Q1", "European beech", "Tree");
+        var genus = obj("Q2", "Beech", "Tree");
+        var family = obj("Q3", "Beech family", "Taxon");
+        leaf.put("parentTaxa", List.of(genus));
+        genus.put("parentTaxa", List.of(family));
+        ModelInverts.apply(ProjectModelCompiler.compile(project), List.of(leaf, genus, family), null);
+
+        var groups = domain.transform.app.ConfiguredGroups.materialize(project, List.of(leaf, genus, family))
+                .getFirst().root().getChildren();
+        assertEquals(List.of(leaf), groups.stream().filter(group -> group.getKeyRef() == genus)
+                .findFirst().orElseThrow().getMembers());
+        assertEquals(List.of(genus), groups.stream().filter(group -> group.getKeyRef() == family)
+                .findFirst().orElseThrow().getMembers());
+        assertEquals("Tree", genus.typeName());
+        assertEquals(java.util.Set.of("Tree"), genus.directClassNames());
+    }
+
     private static WikidataDynamicObject obj(String qid, String name, String type) {
         WikidataDynamicObject o = new WikidataDynamicObject(qid, name);
         o.type(type);

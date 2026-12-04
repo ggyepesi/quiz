@@ -8,12 +8,12 @@
     "className" : "Tree",
     "baseClassName" : "Taxon",
     "baseClassId" : "decl:e5331b48-ba5d-4611-a6e4-0d516d9222b9",
-    "discriminatorPid" : "P31",
-    "discriminatorQid" : "Q16521",
+    "discriminatorPid" : "P105",
+    "discriminatorQid" : "Q7432",
     "subclassCondition" : {
       "kind" : "PROPERTY_VALUE",
-      "propertyPid" : "P31",
-      "qid" : "Q16521",
+      "propertyPid" : "P105",
+      "qid" : "Q7432",
       "includeDescendants" : false
     },
     "alias" : "",
@@ -233,12 +233,12 @@
     "className" : "Tree",
     "baseClassName" : "Taxon",
     "baseClassId" : "decl:e5331b48-ba5d-4611-a6e4-0d516d9222b9",
-    "discriminatorPid" : "P31",
-    "discriminatorQid" : "Q16521",
+    "discriminatorPid" : "P105",
+    "discriminatorQid" : "Q7432",
     "subclassCondition" : {
       "kind" : "PROPERTY_VALUE",
-      "propertyPid" : "P31",
-      "qid" : "Q16521",
+      "propertyPid" : "P105",
+      "qid" : "Q7432",
       "includeDescendants" : false
     },
     "alias" : "",
@@ -465,6 +465,10 @@
     "importedFrom" : "",
     "classKind" : "SOURCE",
     "graphSource" : null,
+    "groupSpec" : {
+      "membersField" : "childTaxa",
+      "directInstancesOnly" : true
+    },
     "generationDepth" : 1,
     "instanceMapping" : {
       "@class" : "domain.config.FieldSourceMapping",
@@ -700,6 +704,176 @@
         }
       } ] ],
       "fields" : [ "java.util.ArrayList", [ ] ]
+    }, {
+      "@class" : "domain.config.GeneratedFieldModel",
+      "name" : "englishName",
+      "type" : "STRING",
+      "entityClassName" : "",
+      "unclassedEntity" : false,
+      "cardinality" : "SINGLE",
+      "renderMode" : "AUTO",
+      "required" : false,
+      "filterOperator" : null,
+      "filterValue" : null,
+      "edgeMembership" : "INHERIT",
+      "sortFieldName" : "",
+      "sortDescending" : false,
+      "unit" : "",
+      "mapping" : {
+        "@class" : "domain.config.FieldSourceMapping",
+        "sourceQid" : "",
+        "sourceLabel" : "",
+        "propertyPid" : "",
+        "propertyLabel" : "",
+        "qualifierPid" : "",
+        "qualifierLabel" : "",
+        "subjectField" : "",
+        "matchValueField" : "",
+        "matchRoleField" : "",
+        "inverseField" : "",
+        "direction" : "ROOT_TO_ITEM",
+        "requireLabel" : true,
+        "labelLanguage" : "en",
+        "valueLanguage" : "",
+        "requireSitelink" : false,
+        "limit" : 200,
+        "rankBy" : "",
+        "rankDescending" : true,
+        "productionKind" : "AUTO",
+        "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "sourceType" : "DATASOURCE"
+      },
+      "sourceBindings" : [ "java.util.ArrayList", [ {
+        "target" : {
+          "scope" : "FIELD_VALUE",
+          "className" : "Taxon",
+          "fieldPath" : "englishName",
+          "slot" : "PRIMARY_FIELD_VALUE",
+          "classDeclarationId" : "decl:e5331b48-ba5d-4611-a6e4-0d516d9222b9",
+          "contextClassName" : "",
+          "contextFieldPath" : "",
+          "contextClassDeclarationId" : ""
+        },
+        "recipe" : {
+          "providerId" : "wikidata",
+          "operationId" : "entity-label",
+          "parameters" : {
+            "@class" : "java.util.ImmutableCollections$Map1",
+            "language" : "en"
+          }
+        }
+      } ] ],
+      "fields" : [ "java.util.ArrayList", [ ] ]
+    }, {
+      "@class" : "domain.config.GeneratedFieldModel",
+      "name" : "hungarianName",
+      "type" : "STRING",
+      "entityClassName" : "",
+      "unclassedEntity" : false,
+      "cardinality" : "SINGLE",
+      "renderMode" : "AUTO",
+      "required" : false,
+      "filterOperator" : null,
+      "filterValue" : null,
+      "edgeMembership" : "INHERIT",
+      "sortFieldName" : "",
+      "sortDescending" : false,
+      "unit" : "",
+      "mapping" : {
+        "@class" : "domain.config.FieldSourceMapping",
+        "sourceQid" : "",
+        "sourceLabel" : "",
+        "propertyPid" : "",
+        "propertyLabel" : "",
+        "qualifierPid" : "",
+        "qualifierLabel" : "",
+        "subjectField" : "",
+        "matchValueField" : "",
+        "matchRoleField" : "",
+        "inverseField" : "",
+        "direction" : "ROOT_TO_ITEM",
+        "requireLabel" : true,
+        "labelLanguage" : "en",
+        "valueLanguage" : "",
+        "requireSitelink" : false,
+        "limit" : 200,
+        "rankBy" : "",
+        "rankDescending" : true,
+        "productionKind" : "AUTO",
+        "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "sourceType" : "DATASOURCE"
+      },
+      "sourceBindings" : [ "java.util.ArrayList", [ {
+        "target" : {
+          "scope" : "FIELD_VALUE",
+          "className" : "Taxon",
+          "fieldPath" : "hungarianName",
+          "slot" : "PRIMARY_FIELD_VALUE",
+          "classDeclarationId" : "decl:e5331b48-ba5d-4611-a6e4-0d516d9222b9",
+          "contextClassName" : "",
+          "contextFieldPath" : "",
+          "contextClassDeclarationId" : ""
+        },
+        "recipe" : {
+          "providerId" : "wikidata",
+          "operationId" : "entity-label",
+          "parameters" : {
+            "@class" : "java.util.ImmutableCollections$Map1",
+            "language" : "hu"
+          }
+        }
+      } ] ],
+      "fields" : [ "java.util.ArrayList", [ ] ]
+    }, {
+      "@class" : "domain.config.GeneratedFieldModel",
+      "name" : "childTaxa",
+      "type" : "ENTITY",
+      "entityClassName" : "Taxon",
+      "entityDeclarationId" : "decl:e5331b48-ba5d-4611-a6e4-0d516d9222b9",
+      "unclassedEntity" : false,
+      "cardinality" : "COLLECTION",
+      "renderMode" : "REFERENCE",
+      "required" : false,
+      "filterOperator" : null,
+      "filterValue" : null,
+      "edgeMembership" : "INHERIT",
+      "sortFieldName" : "",
+      "sortDescending" : false,
+      "unit" : "",
+      "mapping" : {
+        "@class" : "domain.config.FieldSourceMapping",
+        "sourceQid" : "",
+        "sourceLabel" : "",
+        "propertyPid" : "",
+        "propertyLabel" : "",
+        "qualifierPid" : "",
+        "qualifierLabel" : "",
+        "subjectField" : "",
+        "matchValueField" : "",
+        "matchRoleField" : "",
+        "inverseField" : "parentTaxa",
+        "direction" : "ROOT_TO_ITEM",
+        "requireLabel" : true,
+        "labelLanguage" : "en",
+        "valueLanguage" : "",
+        "requireSitelink" : false,
+        "limit" : 200,
+        "rankBy" : "",
+        "rankDescending" : true,
+        "productionKind" : "INVERT",
+        "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "sourceType" : "SPARQL"
+      },
+      "fields" : [ "java.util.ArrayList", [ ] ]
     } ] ],
     "seedQids" : [ "java.util.ArrayList", [ ] ],
     "populationMode" : "GENERATED",
@@ -816,7 +990,7 @@
           "direction" : "OUTGOING",
           "entity" : {
             "namespace" : "wikidata",
-            "id" : "Q36602"
+            "id" : "Q37517"
           }
         }
       } ] ]

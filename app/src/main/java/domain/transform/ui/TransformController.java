@@ -27,6 +27,7 @@ import java.util.Map;
 import java.util.Set;
 import domain.DomainField;
 import domain.DomainModel;
+import domain.DomainSchemas;
 import domain.runtime.WikidataDynamicObjectJsonStore.LoadedGroupRoot;
 import domain.transform.app.ViewableToWdo;
 
@@ -219,16 +220,7 @@ public final class TransformController {
      *  hierarchy uses this one list. */
     public List<objectview.search.SearchPanel.SubtypeConfig> subtypeConfigs(String type) {
         if (type == null || ALL_ENTITIES.equals(type)) return List.of();
-        List<objectview.search.SearchPanel.SubtypeConfig> subtypes = new java.util.ArrayList<>();
-        for (String subtype : subtypesOf(type)) {
-            Set<String> additional = additionalFields(subtype);
-            if (additional.isEmpty()) continue;
-            subtypes.add(new objectview.search.SearchPanel.SubtypeConfig(
-                    subtype, baseType(subtype), configSample(subtype),
-                    fieldTypes(subtype), additional,
-                    member -> isInstanceOf(member, subtype)));
-        }
-        return List.copyOf(subtypes);
+        return DomainSchemas.subtypeConfigs(schemaDomain(type), type);
     }
 
     /** The explicit group root paired with the selected member type. */

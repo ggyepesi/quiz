@@ -54,6 +54,15 @@ public final class GraphDiscoveryExecutor {
             start = start == null ? List.of() : List.copyOf(start);
             nodes = nodes == null ? List.of() : List.copyOf(nodes);
         }
+
+        public List<EntityRef> unreadEntities() {
+            var unread = new LinkedHashSet<EntityRef>();
+            for (NodeResult node : nodes) {
+                unread.addAll(node.incomplete());
+                unread.addAll(node.unavailable());
+            }
+            return List.copyOf(unread);
+        }
     }
 
     public static Result execute(

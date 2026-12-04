@@ -40,6 +40,21 @@ public final class ConfiguredGraphDiscoveryQuery
         public String label(EntityRef entity) {
             return entity == null ? "" : labels.getOrDefault(entity.id(), entity.id());
         }
+
+        /** A repeating traversal cannot establish its population until every branch is read. */
+        public String incompletePopulationMessage() {
+            if (graph.nodes().stream().noneMatch(node -> node.configuration().repeatUntilStable())) {
+                return "";
+            }
+            List<EntityRef> unread = graph.unreadEntities();
+            if (unread.isEmpty()) return "";
+            String names = unread.stream().limit(10).map(entity -> {
+                String name = label(entity);
+                return name.equals(entity.id()) ? name : name + " (" + entity.id() + ")";
+            }).collect(java.util.stream.Collectors.joining(", "));
+            if (unread.size() > 10) names += " and " + (unread.size() - 10) + " more";
+            return "Wikidata could not supply all graph relationships for " + names + ".";
+        }
     }
 
     private final GraphDiscoveryConfiguration configuration;
@@ -201,7 +216,9 @@ public final class ConfiguredGraphDiscoveryQuery
         int review = graph.nodes().stream()
                 .mapToInt(node -> node.review().size()).sum();
         step.summary(ids.size() + " distinct node(s); " + accepted
-                + " accepted, " + review + " review");
+                + " accepted, " + review + " review"
+                + (graph.unreadEntities().isEmpty() ? "" : ", " + graph.unreadEntities().size()
+                        + " with unread relationships"));
         return new Result(graph, new LinkedHashMap<>(labels), labelled.size());
     }
 

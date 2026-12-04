@@ -1021,6 +1021,26 @@ class GraphConstraintsPanelTest {
                         "Historical Positions", "PositionValidity").getPath());
     }
 
+    @Test void aRepeatingGraphWithAnUnavailableStartHasNoApplyAction() {
+        var source = EntityRef.wikidata("Q1");
+        var output = new GraphDiscoveryConfiguration.NextNode(
+                new GraphRelation("wikidata", "P171"), GraphTraversalDirection.OUTGOING,
+                GraphDiscoveryConfiguration.NodeUse.CLASS_POPULATION, "Position", null,
+                List.of(), GraphDiscoveryConfiguration.PopulationOperation.ADD, true);
+        var node = new GraphDiscoveryExecutor.NodeResult(
+                1, output, null, List.of(), List.of(), List.of(), List.of(),
+                List.of(), List.of(), List.of(), List.of(source));
+        var result = new ConfiguredGraphDiscoveryQuery.Result(
+                new GraphDiscoveryExecutor.Result(List.of(source), List.of(node)),
+                java.util.Map.of("Q1", "Unavailable start"), 1);
+
+        var view = graphPanel(model()).graphResults(result, "Ancestors");
+
+        assertTrue(view.summary().contains("Unavailable start (Q1)"));
+        assertNull(view.resultDecision());
+        assertTrue(view.tabs().stream().allMatch(tab -> tab.selectionActions().isEmpty()));
+    }
+
     @Test void graphAnnotationsReferenceCandidatesAndManualDecisionsOverrideInclusion() {
         EntityRef accepted = EntityRef.wikidata("Q1");
         EntityRef rejected = EntityRef.wikidata("Q2");

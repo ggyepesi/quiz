@@ -4,6 +4,7 @@ import objectview.field.FieldKind;
 import objectview.field.FieldPath;
 import objectview.field.FieldRef;
 import objectview.field.FieldSchema;
+import objectview.search.SearchPanel;
 import objectview.viewconfig.FieldTypeSource;
 
 import java.util.ArrayList;
@@ -102,6 +103,19 @@ public final class DomainSchemas {
     public static FieldTypeSource fieldTypes(
             DomainModel domain, String type) {
         return new SchemaFieldTypeSource(domain, type);
+    }
+
+    /** Subclass-specific fields for a view whose declared class may have mixed members. */
+    public static List<SearchPanel.SubtypeConfig> subtypeConfigs(DomainModel domain, String type) {
+        List<SearchPanel.SubtypeConfig> subtypes = new ArrayList<>();
+        for (String subtype : domain.subtypesOf(type)) {
+            Set<String> additional = domain.additionalFields(subtype);
+            if (additional.isEmpty()) continue;
+            subtypes.add(new SearchPanel.SubtypeConfig(
+                    subtype, domain.baseType(subtype), domain.configSample(subtype),
+                    domain.fieldTypes(subtype), additional, member -> domain.isInstanceOf(member, subtype)));
+        }
+        return List.copyOf(subtypes);
     }
 
     /** The subtype "class branches" for {@code baseType}: one branch per subtype that

@@ -1,5 +1,7 @@
 package domain.workbench.execution.ui;
 
+import domain.DomainModel;
+import domain.DomainSchemas;
 import domain.workbench.ui.InstanceMultiView;
 import domain.transform.app.ConfiguredGroups;
 import wikidata.ui.WikidataLinks;
@@ -147,6 +149,8 @@ public class QueryObjectResultPanel
         unusedSourceFields = domain == null ? Map.of() : UnusedSourceFields.byClass(domain);
     }
 
+    DomainModel schemaDomain() { return schemaDomain; }
+
     private Set<String> hiddenFields(String type) {
         Set<String> hidden = new LinkedHashSet<>(schemaDomain.structuralFields(type));
         hidden.addAll(unusedSourceFields.getOrDefault(type, Set.of()));
@@ -184,6 +188,7 @@ public class QueryObjectResultPanel
 
     /** Opens the ordinary roots of a saved domain in the shared multi-instance view. */
     public void acceptDomain(domain.DomainModel domain) {
+        schemaDomain(domain);
         acceptSavedRoots(domain.memberRoots(), Map.of());
     }
 
@@ -396,8 +401,14 @@ public class QueryObjectResultPanel
                 multi.addDedicatedTab(entry.getKey(), sectionTitle(entry.getKey(), values.size()),
                         () -> groupedBrowser(peer, multi.context()), capped(values));
             } else if (group != null) {
+                var memberClass = group.memberClass();
+                var memberSample = schemaDomain == null ? null : schemaDomain.configSample(memberClass);
+                var memberFields = schemaDomain == null ? null : schemaDomain.fieldTypes(memberClass);
+                var memberSubtypes = schemaDomain == null ? List.<SearchPanel.SubtypeConfig>of()
+                        : DomainSchemas.subtypeConfigs(schemaDomain, memberClass);
                 multi.addWideSection(entry.getKey(), sectionTitle(entry.getKey(), values.size()),
-                        () -> new GroupView(group.root(), multi.context(), group.memberClass()),
+                        () -> new GroupView(group.root(), multi.context(), memberClass,
+                                memberSample, memberFields, memberSubtypes),
                         capped(values));
             } else if (schemaDomain != null) {
                 String type = entry.getKey();
@@ -591,14 +602,22 @@ public class QueryObjectResultPanel
             return new JLabel("No typed objects.");
         }
 
-        Viewable first =
-                shown.getFirst();
-        objectview.view.SearchableView browser =
-                objectview.view.SearchableView.builder(shown)
-                        .sample(first)
-                        .cardDecorator(cardDecorator)
-                        .valueLinker(WikidataLinks.valueLinker())
-                        .build();
+        Viewable first = shown.getFirst();
+        var builder = SearchableView.builder(shown)
+                .cardDecorator(cardDecorator)
+                .valueLinker(WikidataLinks.valueLinker());
+        var domain = schemaDomain;
+        if (domain == null || domain.fieldSchema(first.typeName()) == null) {
+            builder.sample(first);
+        } else {
+            String type = first.typeName();
+            builder.sample(domain.configSample(type))
+                    .fieldTypes(domain.fieldTypes(type))
+                    .typeSchemas(domain::fieldSchema)
+                    .fieldSchemas(value -> domain.fieldSchema(value.typeName()))
+                    .hiddenFields(hiddenFields(type));
+        }
+        SearchableView browser = builder.build();
         activeContext = browser.renderContext();
 
         JPanel wrapped = new JPanel(new BorderLayout());

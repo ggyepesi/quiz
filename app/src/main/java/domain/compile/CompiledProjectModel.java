@@ -157,6 +157,18 @@ public final class CompiledProjectModel {
                 .contains(nameKey(className));
     }
 
+    public boolean isSameOrSubclass(String actualClassName, String expectedClassName) {
+        String expected = nameKey(expectedClassName);
+        String current = nameKey(actualClassName);
+        Set<String> visited = new HashSet<>();
+        while (!current.isEmpty() && visited.add(current)) {
+            if (current.equals(expected)) return true;
+            CompiledClass clazz = classesByLowerName.get(current);
+            current = clazz == null ? "" : nameKey(clazz.baseClassName());
+        }
+        return false;
+    }
+
     private static String nameKey(String value) {
         return clean(value).toLowerCase(Locale.ROOT);
     }

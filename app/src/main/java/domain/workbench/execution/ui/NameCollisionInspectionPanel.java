@@ -1,5 +1,6 @@
 package domain.workbench.execution.ui;
 
+import domain.DomainModel;
 import domain.workbench.execution.NameCollision;
 
 import objectview.Viewable;
@@ -27,15 +28,18 @@ final class NameCollisionInspectionPanel extends JPanel implements AutoCloseable
 
     private final List<NameCollision> collisions;
     private final RenderContext memberContext;
+    private final DomainModel domain;
     private final JPanel membersHost = new JPanel(new BorderLayout());
     private final SearchableView collisionView;
     private SearchableView membersView;
     private NameCollision selectedCollision;
 
     NameCollisionInspectionPanel(Collection<NameCollision> collisions,
-            RenderContext memberContext) {
+            RenderContext memberContext, DomainModel domain) {
         super(new BorderLayout());
         this.memberContext = memberContext == null ? new RenderContext() : memberContext;
+        this.domain = domain;
+        if (domain != null) this.memberContext.setSchemas(domain::fieldSchema);
         List<NameCollision> ordered = new ArrayList<>();
         if (collisions != null) ordered.addAll(collisions);
         ordered.sort(DISPLAY_ORDER);
@@ -80,8 +84,11 @@ final class NameCollisionInspectionPanel extends JPanel implements AutoCloseable
         if (membersView != null) membersView.dispose();
         membersHost.removeAll();
         List<Viewable> members = collision == null ? List.of() : collision.entities();
+        String type = collision == null ? null : collision.className();
+        boolean declared = type != null && domain != null && domain.fieldSchema(type) != null;
         membersView = SearchableView.builder(members)
-                .sample(members.isEmpty() ? null : members.getFirst())
+                .sample(declared ? domain.configSample(type) : members.isEmpty() ? null : members.getFirst())
+                .fieldTypes(declared ? domain.fieldTypes(type) : null)
                 .renderContext(memberContext)
                 .collapsible(true)
                 .columns(1)

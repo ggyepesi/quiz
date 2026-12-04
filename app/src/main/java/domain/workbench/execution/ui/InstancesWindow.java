@@ -389,7 +389,8 @@ public final class InstancesWindow implements AutoCloseable {
         context.setInPlaceNavigation(true);
         context.setValueLinker(WikidataLinks.valueLinker());
         if (nameCollisionInspection != null) nameCollisionInspection.close();
-        nameCollisionInspection = new NameCollisionInspectionPanel(runState.nameCollisions(), context);
+        nameCollisionInspection = new NameCollisionInspectionPanel(
+                runState.nameCollisions(), context, instances.schemaDomain());
 
         if (nameCollisionsWindow == null || !nameCollisionsWindow.isDisplayable()) {
             nameCollisionsWindow = new JFrame("Name collisions");

@@ -2,9 +2,12 @@ package domain.workbench.execution.ui;
 
 import domain.DomainModel;
 import domain.build.GraphDiscoveryResultStore;
+import domain.compile.transform.ProductCompiler;
 import domain.config.ConstructInventory;
 import domain.config.GeneratedProjectModel;
 import domain.transform.app.ConfiguredGroups;
+import domain.transform.app.ProductDomain;
+import objectview.Viewable;
 import wikidata.explore.query.result.ObjectQueryResult;
 
 import java.util.Collection;
@@ -19,7 +22,9 @@ public final class ProjectInstancesPresentation {
     public static void show(QueryObjectResultPanel viewer, GeneratedProjectModel model,
             ObjectQueryResult result, Collection<GraphDiscoveryResultStore.Artifact> graphs,
             Function<GraphDiscoveryResultStore.Artifact, QueryObjectResultPanel.GroupedSection> review) {
-        viewer.schemaDomain(null);
+        var schemas = ProductCompiler.classSchemas(model);
+        viewer.schemaDomain(new ProductDomain(schemas.withMembers(schemas.allClassNames()),
+                result.objects(), Viewable.class, null));
         viewer.configuredGroups(ConfiguredGroups.presentationBindings(model, result.objects()));
         viewer.acceptGrouped(new ObjectQueryResult(
                 ConstructInventory.of(model).visibleInstances(result.objects()), result.primaryClass(),

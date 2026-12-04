@@ -248,6 +248,11 @@ public class TransformEngine {
      */
     public void applyInvert(Collection<WikidataDynamicObject> pool,
                             InvertConstruct c) {
+        applyInvert(pool, c, (object, expected) -> expected.equals(object.typeName()));
+    }
+
+    void applyInvert(Collection<WikidataDynamicObject> pool, InvertConstruct c,
+                     java.util.function.BiPredicate<WikidataDynamicObject, String> isOfType) {
         if (pool == null || c == null
                 || c.sourceType() == null || c.refField() == null
                 || c.targetType() == null || c.backRefField() == null) {
@@ -258,14 +263,14 @@ public class TransformEngine {
         // a stable snapshot of the sources.
         List<WikidataDynamicObject> sources = new ArrayList<>();
         for (WikidataDynamicObject o : pool) {
-            if (o != null && c.sourceType().equals(o.typeName())) {
+            if (o != null && isOfType.test(o, c.sourceType())) {
                 sources.add(o);
             }
         }
 
         for (WikidataDynamicObject src : sources) {
             for (WikidataDynamicObject target : referencedObjects(src.get(c.refField()))) {
-                target.type(c.targetType());
+                if (!isOfType.test(target, c.targetType())) target.type(c.targetType());
                 target.merge(c.backRefField(), src);
             }
         }

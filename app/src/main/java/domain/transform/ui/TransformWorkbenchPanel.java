@@ -1494,7 +1494,7 @@ public final class TransformWorkbenchPanel extends JPanel implements AutoCloseab
             String t = e.getKey();
             List<Viewable> objs = e.getValue();
             mv.addSection(t, sampleClass(objs.get(0)), objs,
-                    objs.get(0), controller.structuralFields(t), controller.fieldTypes(t),
+                    controller.configSample(t), controller.structuralFields(t), controller.fieldTypes(t),
                     instanceConfigsByType.get(t),
                     config -> instanceConfigsByType.put(t, config));
         }

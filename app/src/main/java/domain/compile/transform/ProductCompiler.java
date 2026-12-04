@@ -169,7 +169,7 @@ public final class ProductCompiler {
         TextPassageLinks.install(model, modeledPool);
 
         ProductSchema schema = classSchemas.withMembers(memberList);
-        projectSingleValuedFields(modeledPool, schema);
+        applyDeclaredCardinality(modeledPool, schema);
         // Give every instance of a class the SAME field order (its ProductClass
         // order), so cards read consistently instead of each entity's raw
         // extraction-insertion order.
@@ -189,30 +189,32 @@ public final class ProductCompiler {
         return domain.transform.app.ConfiguredGroups.rootBindings(model, pool);
     }
 
-    /** The saved pool keeps every value a provider returned, so a field declared single
-     * (an image, a "named after" reference, a text) may hold several. Project each such
-     * field like the generated mapper — the first value of the declared kind, in source
-     * order — without dropping source values from the pool. When no value has the declared
-     * kind (a date kept as text), the first value is shown rather than nothing. */
-    private static void projectSingleValuedFields(List<WikidataDynamicObject> pool, ProductSchema schema) {
-        Map<String, List<FieldRef>> singleByClass = new LinkedHashMap<>();
+    /** Match generated instances' cardinality when the saved pool holds a compact
+     * singleton or several provider values for a single field. Keep every provider value. */
+    private static void applyDeclaredCardinality(List<WikidataDynamicObject> pool, ProductSchema schema) {
+        Map<String, List<FieldRef>> fieldsByClass = new LinkedHashMap<>();
         for (WikidataDynamicObject object : pool) {
-            List<FieldRef> single = singleByClass.computeIfAbsent(object.typeName(), type -> {
-                var fields = schema.fieldSchema(type);
-                return fields == null ? List.of() : fields.fields().stream()
-                        .filter(field -> !field.collection() && field.kind() != FieldKind.COLLECTION)
-                        .toList();
+            List<FieldRef> fields = fieldsByClass.computeIfAbsent(object.typeName(), type -> {
+                var declared = schema.fieldSchema(type);
+                return declared == null ? List.of() : declared.fields();
             });
-            for (FieldRef field : single) {
+            for (FieldRef field : fields) {
                 String name = field.name();
-                if (!(object.get(name) instanceof Iterable<?>)) continue;
-                object.runtimeFieldProjection(name, stored -> {
-                    Object values = stored.get(name);
-                    Object declared = FieldCardinality.firstMapped(values,
-                            value -> FieldKind.ofValue(value) == field.kind() ? value : null);
-                    return declared != null ? declared
-                            : FieldCardinality.firstMapped(values, value -> value);
-                });
+                Object value = object.get(name);
+                if (field.collection() || field.kind() == FieldKind.COLLECTION) {
+                    if (value != null && !(value instanceof Collection<?>) && !(value instanceof Map<?, ?>)) {
+                        object.put(name, new ArrayList<>(List.of(value)));
+                    }
+                } else if (value instanceof Iterable<?>) {
+                    // Project the first value of the declared kind without discarding the saved list.
+                    object.runtimeFieldProjection(name, stored -> {
+                        Object values = stored.get(name);
+                        Object declared = FieldCardinality.firstMapped(values,
+                                item -> FieldKind.ofValue(item) == field.kind() ? item : null);
+                        return declared != null ? declared
+                                : FieldCardinality.firstMapped(values, item -> item);
+                    });
+                }
             }
         }
     }

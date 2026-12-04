@@ -1,16 +1,80 @@
 package domain.build;
 
+import domain.config.FieldCardinality;
+import domain.config.FieldSourceBindings;
+import domain.config.GeneratedClassModel;
+import domain.config.GeneratedProjectModel;
+import domain.datasource.Datasources;
+import domain.datasource.api.SourceBinding;
+import domain.datasource.api.SourceBindingSlot;
+import domain.datasource.api.SourceBindingTarget;
+import domain.datasource.api.SourceExecutionPlan;
+import domain.datasource.api.SourceRecipe;
+import domain.datasource.schema.FieldType;
 import domain.datasource.wikidata.WikidataDatasourceProvider;
+import domain.runtime.GenerationLog;
+import domain.runtime.WikidataDynamicObject;
 import org.junit.jupiter.api.Test;
+import wikidata.WikidataBinding;
+import wikidata.WikidataSparqlClient;
 
 import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class WikidataComputedFieldAcquisitionTest {
+
+    @Test void localizedNamesApplyToTaxaAndTreesWithoutLanguageFallback() throws Exception {
+        var taxon = new GeneratedClassModel("Taxon");
+        var tree = new GeneratedClassModel("Tree");
+        tree.baseClassName("Taxon");
+        var model = new GeneratedProjectModel();
+        model.rootClass(tree);
+        model.addClass(taxon);
+        for (var language : Map.of("englishName", "en", "hungarianName", "hu").entrySet()) {
+            var field = taxon.addField(language.getKey(), FieldType.STRING, FieldCardinality.SINGLE);
+            FieldSourceBindings.put(field, new SourceBinding(
+                    SourceBindingTarget.fieldValue(taxon.className(), field.name(),
+                            SourceBindingSlot.PRIMARY_FIELD_VALUE),
+                    new SourceRecipe("wikidata", "entity-label", Map.of("language", language.getValue()))));
+        }
+        var plan = SourceExecutionPlan.compile(
+                FieldSourceBindings.collect(model), Datasources.standard());
+        var beech = new WikidataDynamicObject("Q1", "European beech");
+        beech.type("Tree");
+        var family = new WikidataDynamicObject("Q2", "Beech family");
+        family.type("Taxon");
+
+        try (var client = new WikidataSparqlClient("test") {
+            @Override public List<WikidataBinding> query(String sparql) {
+                assertTrue(sparql.contains("VALUES ?entity { wd:Q1 wd:Q2 }"), sparql);
+                if (sparql.contains("FILTER(LANG(?label) = \"hu\")")) {
+                    return List.of(
+                            new WikidataBinding(Map.of("entity", "http://www.wikidata.org/entity/Q1",
+                                    "label", "bükk")),
+                            new WikidataBinding(Map.of("entity", "http://www.wikidata.org/entity/Q2")));
+                }
+                assertTrue(sparql.contains("FILTER(LANG(?label) = \"en\")"), sparql);
+                return List.of(
+                        new WikidataBinding(Map.of("entity", "http://www.wikidata.org/entity/Q1",
+                                "label", "European beech")),
+                        new WikidataBinding(Map.of("entity", "http://www.wikidata.org/entity/Q2",
+                                "label", "Beech family")));
+            }
+        }) {
+            WikidataComputedFieldAcquisition.apply(model, List.of(beech, family), plan, client,
+                    GenerationLog.NOOP);
+        }
+
+        assertEquals("European beech", beech.get("englishName"));
+        assertEquals("bükk", beech.get("hungarianName"));
+        assertEquals("Beech family", family.get("englishName"));
+        assertNull(family.get("hungarianName"));
+    }
 
     @Test void sitelinkCountReadsTheStoredWikidataMeasureForABoundedBatch() {
         String query = WikidataComputedFieldAcquisition.query(List.of("Q1", "Q2"),

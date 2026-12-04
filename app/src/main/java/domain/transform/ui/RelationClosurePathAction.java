@@ -217,7 +217,8 @@ public final class RelationClosurePathAction {
         context.setValueLinker(wikidata.ui.WikidataLinks.valueLinker());
         context.addTopLevel(holding);
         return objectview.view.SearchableView.builder(List.of(holding))
-                .sample(holding)
+                .sample(controller.configSample(holding.typeName()))
+                .fieldTypes(controller.fieldTypes(holding.typeName()))
                 .renderContext(context)
                 .fieldSchemas(value -> controller.renderedFieldSchema(
                         value, value.typeName()))

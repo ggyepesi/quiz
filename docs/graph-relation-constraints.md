@@ -622,10 +622,15 @@ A repeating node can **stop a branch** when its current entity has a configured 
 an exact item. The matching entity remains reached and can be added to the output population.
 Its outgoing traversal edge is never followed in that repeat. A branch also ends when its
 relation has no further value. An entity whose boundary cannot be read is not expanded and is
-reported as incomplete, like any other adjacency the run could not read. The Trees project follows outgoing `parent taxon`
-from `Tree` and keeps ancestors through the first taxon with `taxon rank` equal to `order`.
-Build applies those identities to `Taxon`, generates their fields and saves them alongside
-`Tree`. Other domains can choose their own start class, traversed relation and stop condition.
+reported as incomplete, like any other adjacency the run could not read. Build withholds a
+repeating graph's result when any required adjacency is unread. The Trees project uses
+`subclass of tree` together with `taxon rank = species` to find its `Tree` instances. It follows
+outgoing `parent taxon` from those species through the first ancestor with the taxonomic
+rank `class`. Build applies those identities to `Taxon`, generates their fields and saves
+them alongside `Tree`. Taxon groups use direct `Taxon` instances as group nodes and reverse the
+parent links to list their loaded direct children. A `Tree` can appear as a member of its parent
+group, with its own rank on its instance card. Other domains can choose their own start class,
+traversed relation and stop condition.
 
 Incoming Wikidata adjacency uses R18 keyset paging over the statement IRI, through the shared
 `WikidataKeysetPages`. Each bounded target partition keeps reading ordered pages even when a page

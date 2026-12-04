@@ -428,9 +428,8 @@ public final class MergePanel extends JPanel implements AutoCloseable {
     }
 
     private SearchableView instancesView(List<Viewable> items, String type) {
-        Viewable sample = items.isEmpty() ? null : items.get(0);
         return objectview.view.SearchableView.builder(items)
-                .sample(sample)
+                .sample(domain.configSample(type))
                 .hiddenFields(domain.structuralFields(type))
                 .fieldTypes(domain.fieldTypes(type))
                 .fieldSchemas(q -> domain.fieldSchema(q.typeName()))
