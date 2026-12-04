@@ -77,9 +77,10 @@ Discovery's results had no search box, because they were a `JTable` rather than 
   and value for search/highlighting; it is never repeated as a body row. A collection with one
   member shows that member under the field name with its normal link or disclosure. Other
   collections show `field name (size)` and build their members on expansion.
-  View Config's **Show empty fields** is on by default; turning it off suppresses
+  View Config's **Show empty fields** is off by default. When off, it suppresses
   selected blank text and collections/maps with no present member through this same shared decision path,
-  without suppressing a non-null reference. Initial expansion is independent presentation policy, one rule for every
+  without suppressing a non-null reference. A declared collection with no stored value
+  renders with a zero count when the toggle is on. Initial expansion is independent presentation policy, one rule for every
   layout (`Disclosure.initiallyOpen`, #398): each expand opens exactly one level — nested
   objects and collections start folded under their caption or field name, and a caption-less
   collection member shows itself. A view may name paths that

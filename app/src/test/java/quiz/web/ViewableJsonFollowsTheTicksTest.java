@@ -14,10 +14,10 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The web card is a sink of the same executor as the desktop card: a field shows if
- * and only if it is ticked, DISPLAY is the caption, a scalar reference to an object
- * with its own card navigates ("Open" without its DISPLAY), a collection always shows
- * its size and starts folded, and a member fetched later renders under its
+ * The web card uses the same executor as the desktop card. Selected fields follow
+ * the empty-field choice, DISPLAY is the caption, a scalar reference to an object
+ * with its own card navigates ("Open" without its DISPLAY), a displayed collection
+ * carries its size, and a member fetched later renders under its
  * collection's config.
  */
 class ViewableJsonFollowsTheTicksTest {
@@ -26,12 +26,11 @@ class ViewableJsonFollowsTheTicksTest {
     private final Person helm = new Person("Brigitte Helm", "1906-03-17");
     private final Film film = new Film(lang, List.of(helm, lang));
 
-    @Test void theDefaultShowsEveryTopLevelFieldAndEachObjectsCaption() {
+    @Test void theDefaultShowsPopulatedTopLevelFieldsAndEachObjectsCaption() {
         ViewableView view = ViewableJson.of(film);
 
         assertEquals("Metropolis", view.name(), "DISPLAY is the caption");
-        assertEquals(List.of("director", "cast", "crew"), names(view),
-                "the caption is not repeated as a body field");
+        assertEquals(List.of("director", "cast"), names(view));
 
         ViewableView.Field director = field(view, "director");
         assertEquals("ref", director.kind());
@@ -46,9 +45,6 @@ class ViewableJsonFollowsTheTicksTest {
         assertTrue(cast.refs().stream().allMatch(ref -> ref.id() == null
                         && ref.inline() == null),
                 "a member with only its caption ticked is the caption alone");
-
-        ViewableView.Field crew = field(view, "crew");
-        assertEquals(0, crew.size(), "an empty collection still shows its size");
     }
 
     @Test void anUntickedDisplayLeavesNoCaptionAndTheReferenceReadsOpen() {
@@ -63,6 +59,19 @@ class ViewableJsonFollowsTheTicksTest {
         assertEquals(List.of("director"), names(view), "unticked fields are absent");
         assertEquals(ReferenceRow.NAVIGATION_LABEL,
                 field(view, "director").ref().name());
+    }
+
+    @Test void aMissingCollectionIsCountedOnlyWhenEmptyFieldsAreShown() {
+        var noCast = new Film(lang, null);
+        ViewConfig config = ViewConfig.leaf();
+        var display = ViewConfig.leaf();
+        display.addField("name", ViewConfig.leaf());
+        config.addField("cast", display);
+        assertEquals(List.of(), names(ViewableJson.of(noCast, config)));
+
+        ViewableView shown = ViewableJson.of(noCast, config.emptyFieldsVisible(true));
+        assertEquals(0, field(shown, "cast").size());
+        assertEquals(Boolean.FALSE, field(shown, "cast").open());
     }
 
     @Test void aMemberIsFetchedUnderItsCollectionsConfig() {

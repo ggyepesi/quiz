@@ -113,7 +113,10 @@ class EgyptianSymbolAcceptanceTest {
                 .anyMatch(link -> "https://en.wikipedia.org/wiki/Amun".equals(link.path("url").asText())),
                 response.toPrettyString());
         JsonNode emptyResponse = httpCard(remapped.instances(), "Q47534");
-        assertEquals("", field(emptyResponse, "symbol").path("value").asText());
+        // Anubis was examined and has no symbol. That stays in the data above; the
+        // served card leaves the blank field out while empty fields are hidden.
+        assertTrue(optionalField(emptyResponse, "symbol").isMissingNode(),
+                emptyResponse.toPrettyString());
 
         JsonNode browserContract = new ObjectMapper().readTree(Path.of(
                 "../web/tests/fixtures/egyptian-symbol-contract.json").toFile());
@@ -152,6 +155,13 @@ class EgyptianSymbolAcceptanceTest {
         throw new AssertionError("No field " + name + " in " + view.toPrettyString());
     }
 
+    private static JsonNode optionalField(JsonNode view, String name) {
+        for (JsonNode field : view.path("fields")) {
+            if (name.equals(field.path("name").asText())) return field;
+        }
+        return com.fasterxml.jackson.databind.node.MissingNode.getInstance();
+    }
+
     /** The exact server response slice consumed by the browser test. Extra configured
      * fields may exist on the real card; this contract follows the two fields under test. */
     private static JsonNode contractFields(JsonNode response) {
@@ -162,7 +172,8 @@ class EgyptianSymbolAcceptanceTest {
         contract.put("type", response.path("type").asText());
         var fields = contract.putArray("fields");
         fields.add(field(response, InstanceSources.FIELD));
-        fields.add(field(response, "symbol"));
+        JsonNode symbol = optionalField(response, "symbol");
+        if (!symbol.isMissingNode()) fields.add(symbol);
         return contract;
     }
 

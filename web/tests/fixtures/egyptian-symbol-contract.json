@@ -65,8 +65,7 @@
           ],
           "size": 2,
           "open": false
-        },
-        { "name": "symbol", "kind": "text", "value": "" }
+        }
       ]
     }
   }

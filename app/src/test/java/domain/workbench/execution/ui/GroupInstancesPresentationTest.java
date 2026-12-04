@@ -12,6 +12,7 @@ import domain.datasource.schema.FieldType;
 import domain.provenance.InstanceSources;
 import domain.runtime.SnapshotDomain;
 import domain.runtime.WikidataDynamicObject;
+import domain.runtime.WikidataDynamicObjectJsonStore;
 import domain.transform.app.DomainCatalog;
 import objectview.Viewable;
 import objectview.demo.MultiView;
@@ -28,6 +29,7 @@ import objectview.render.TextRow;
 import objectview.view.SearchableView;
 import objectview.virtual.VirtualizedCardList;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import process.swing.DetachablePanel;
@@ -53,6 +55,7 @@ import java.util.Set;
 import java.util.function.Predicate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -60,6 +63,57 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 class GroupInstancesPresentationTest {
+    @Test void groupFieldsShowsAnUnfilledDeclaredRankCollectionWhenEmptyFieldsAreOn(@TempDir File directory)
+            throws Exception {
+        var storage = DomainStorage.in(new File("../data/wikidata"));
+        var modelFile = storage.modelFileOf("Mammals");
+        var model = new GeneratedProjectModelStore().load(modelFile);
+        var taxon = instance("Q2082668", "Taxon", "Mammaliaformes");
+        var species = instance("Q140", "MammalSpecies", "Lion");
+        taxon.put("childTaxa", List.of(species));
+        var snapshot = new File(directory, "mammals.snapshot.json");
+        new WikidataDynamicObjectJsonStore().saveWithFieldGraph(List.of(taxon, species), snapshot, model);
+        var domain = DomainCatalog.open(snapshot, modelFile, storage);
+        var panel = new QueryObjectResultPanel();
+        SwingUtilities.invokeAndWait(() ->
+                ProjectInstancesPresentation.showSaved(panel, model, domain, List.of()));
+
+        SwingUtilities.invokeAndWait(() -> {
+            panel.setSize(1200, 800);
+            find(panel, MultiView.class, view -> true).visibleSections(Set.of("Taxon"));
+            layout(panel);
+            var group = find(panel, GroupView.class,
+                    view -> view.getRootGroup().getDisplayName().equals("Taxon groups"));
+            assertNotNull(group);
+            group.getTree().setSelectionRow(1);
+            var selected = group.selectedGroup();
+            assertEquals("Q2082668", selected.getIdentifier());
+            var fields = FieldSet.of(selected);
+            assertTrue(fields.has("taxonomicRanks"), "the imported class declares the rank collection");
+            assertNull(fields.read("taxonomicRanks"));
+            var host = find(group, GroupMembersView.class, view -> true);
+            assertTrue(host.groups().setGroupDetailsExpanded(selected, true));
+            var tabs = find(group, JTabbedPane.class,
+                    view -> "objectview.group.tabs".equals(view.getName()));
+            assertEquals("Group fields", tabs.getTitleAt(tabs.getSelectedIndex()));
+            assertGroupCardInTab(tabs, "Q2082668");
+            var rank = FieldPath.of("taxonomicRanks");
+            Predicate<CollectionHeader> rankHeader = header ->
+                    rank.equals(header.getClientProperty(FieldProperties.FIELD_PATH_PROPERTY));
+
+            var showEmpty = find(panel, JCheckBox.class,
+                    value -> "Show empty fields".equals(value.getText()));
+            assertFalse(showEmpty.isSelected());
+            assertNull(find((Container) tabs.getSelectedComponent(), CollectionHeader.class, rankHeader));
+            showEmpty.doClick();
+            var header = find((Container) tabs.getSelectedComponent(), CollectionHeader.class, rankHeader);
+            assertNotNull(header);
+            assertEquals("0 items", header.getToolTipText());
+            showEmpty.doClick();
+            assertNull(find((Container) tabs.getSelectedComponent(), CollectionHeader.class, rankHeader));
+        });
+    }
+
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     void groupMemberFieldsComeFromTheDeclaredClassWithEmptyFieldsHidden(boolean reopened) throws Exception {
@@ -118,8 +172,7 @@ class GroupInstancesPresentationTest {
             assertNull(view.getFieldConfig("recordOnly"), "the first record cannot add fields to the class");
             var showEmpty = find(panel, JCheckBox.class, value -> "Show empty fields".equals(value.getText()));
             assertNotNull(showEmpty);
-            assertTrue(showEmpty.isSelected());
-            showEmpty.doClick();
+            assertFalse(showEmpty.isSelected());
 
             var cards = members.cardList().getVirtualList();
             Viewable shownMember = cards.items().stream()

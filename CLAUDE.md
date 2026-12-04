@@ -665,9 +665,10 @@ construct per thing produced:
   not infer View recursion from the same literal field tree. This keeps one config usable
   for both quiz projection and presentation without reinterpreting its selected paths.
   Unticked means absent for every field and field role. View Config's **Show empty fields**
-  is on by default; when off, selected blank text and collections/maps with no present member are absent,
-  while null remains absent and a non-null reference remains a value. With it on, a ticked
-  collection renders `field name (size)` for zero or multiple members and builds its members
+  is off by default. When off, selected blank text and collections/maps with no present member are absent.
+  A declared collection with no stored value counts as an empty collection, so it shows only
+  while the toggle is on; an absent scalar remains absent. With the toggle on, a ticked collection renders
+  `field name (size)` for zero or multiple members and builds its members
   lazily on expansion. A single member renders directly under the field name with its own link
   or disclosure. Each member recursively follows the same config. What starts open
   is a presentation policy independent of selection, and it is one rule (`Disclosure.initiallyOpen`,
