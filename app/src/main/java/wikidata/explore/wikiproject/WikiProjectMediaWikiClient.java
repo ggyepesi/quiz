@@ -43,7 +43,7 @@ public class WikiProjectMediaWikiClient {
     private boolean debug;
 
     public WikiProjectMediaWikiClient() {
-        this("QuizProject/1.0 (ggyepesi@gmail.com)", BULK_INTERVAL_MILLIS);
+        this(SharedHttpTransport.userAgent("QuizProject/1.0"), BULK_INTERVAL_MILLIS);
     }
 
     public WikiProjectMediaWikiClient(String userAgent, long minIntervalMillis) {
@@ -53,7 +53,7 @@ public class WikiProjectMediaWikiClient {
     public WikiProjectMediaWikiClient(
             String userAgent, long minIntervalMillis, SharedHttpTransport transport) {
         this.userAgent = userAgent == null || userAgent.isBlank()
-                ? "QuizProject/1.0"
+                ? SharedHttpTransport.userAgent("QuizProject/1.0")
                 : userAgent;
         this.minIntervalMillis = Math.max(0, minIntervalMillis);
         this.transport = transport == null ? SharedHttpTransport.standard() : transport;
@@ -62,7 +62,7 @@ public class WikiProjectMediaWikiClient {
     /** A client paced for interactive browsing rather than a bulk walk. */
     public static WikiProjectMediaWikiClient interactive() {
         return new WikiProjectMediaWikiClient(
-                "QuizProject/1.0 (ggyepesi@gmail.com)", INTERACTIVE_INTERVAL_MILLIS);
+                SharedHttpTransport.userAgent("QuizProject/1.0"), INTERACTIVE_INTERVAL_MILLIS);
     }
 
     public void debug(boolean debug) {

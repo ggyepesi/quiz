@@ -552,7 +552,9 @@ public class FieldSourcePanel extends JPanel {
             qualifierPidField.setEnabled(false);
             typeBox.setSelectedItem(FieldType.ENTITY);
             shapeBox.setSelectedItem(FieldCardinality.SINGLE);
-            renderModeBox.setSelectedItem(FieldRenderMode.INLINE);
+            if (!(renderModeBox.getSelectedItem() instanceof FieldRenderMode mode) || !mode.inline()) {
+                renderModeBox.setSelectedItem(FieldRenderMode.INLINE);
+            }
             propertyPidField.setText("");
             qualifierPidField.setText("");
             requiredBox.setSelected(false);
@@ -2754,7 +2756,7 @@ public class FieldSourcePanel extends JPanel {
         if (ownedComponent) {
             field.type(FieldType.ENTITY);
             field.cardinality(FieldCardinality.SINGLE);
-            field.renderMode(FieldRenderMode.INLINE);
+            if (!field.renderInline()) field.renderMode(FieldRenderMode.INLINE);
         } else if (inverse) {
             field.type(FieldType.ENTITY);
             field.cardinality(FieldCardinality.COLLECTION);
@@ -3439,8 +3441,8 @@ public class FieldSourcePanel extends JPanel {
 
         if (renderMode == FieldRenderMode.REFERENCE) {
             text += " | Render: clickable references";
-        } else if (renderMode == FieldRenderMode.INLINE) {
-            text += " | Render: inline";
+        } else if (renderMode != null && renderMode.inline()) {
+            text += " | Render: " + renderMode;
         }
 
         recommendationLabel.setText(text);

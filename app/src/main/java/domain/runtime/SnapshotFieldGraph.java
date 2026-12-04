@@ -184,7 +184,7 @@ public final class SnapshotFieldGraph {
                     field.inline && !field.reference,
                     field.embedded || (field.inline && field.reference),
                     field.link, field.linkText,
-                    field.annotatedReference));
+                    field.annotatedReference, field.opensWithOwner));
         }
         List<FieldRef> immutable = List.copyOf(refs);
         return () -> immutable;
@@ -520,6 +520,8 @@ public final class SnapshotFieldGraph {
         /** Structured embedding, separate from scalar inline presentation. Older
          * snapshots omit it and are migrated from inline+reference when read. */
         public boolean embedded;
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_DEFAULT)
+        public boolean opensWithOwner;
         public boolean link;
         public String linkText = "";
         public boolean annotatedReference;
@@ -554,6 +556,7 @@ public final class SnapshotFieldGraph {
             minor |= field.minor();
             inline |= field.inline();
             embedded |= field.embedded();
+            opensWithOwner |= field.opensWithOwner();
             link |= field.link();
             if (field.linkText() != null && !field.linkText().isBlank()) {
                 linkText = field.linkText();

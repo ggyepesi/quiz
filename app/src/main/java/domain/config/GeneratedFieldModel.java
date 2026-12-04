@@ -197,7 +197,7 @@ public class GeneratedFieldModel {
     }
 
     public boolean renderInline() {
-        return renderMode == FieldRenderMode.INLINE;
+        return renderMode.inline();
     }
 
     public boolean required() { return required; }
@@ -384,8 +384,8 @@ public class GeneratedFieldModel {
 
         if (renderMode == FieldRenderMode.REFERENCE) {
             s += " [reference]";
-        } else if (renderMode == FieldRenderMode.INLINE) {
-            s += " [inline]";
+        } else if (renderInline()) {
+            s += " [" + renderMode + "]";
         }
 
         if (required) {

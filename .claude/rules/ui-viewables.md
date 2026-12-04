@@ -86,6 +86,10 @@ Discovery's results had no search box, because they were a `JTable` rather than 
   collection member shows itself. A view may name paths that
   open with their owner (`RenderContext.setOpensWithOwner`, e.g. the query log's `steps`);
   that is the rule's input, not an exception in it, and no renderer decides it alone.
+  A modeled field can choose **Inline details** to open with its owner through the same
+  disclosure rule. Its default nested selection includes the detail fields and leaves the
+  nested DISPLAY and derived owner reference unticked. A collection opens to its ordinary
+  labelled members. Explicit View Config ticks still apply.
   A root card is that rule's root occurrence, in the same choice store; whether roots start
   open or as captions only is the view config's `rootsFolded`, set by View Config's
   **Top-level cards: captions only** (#407). More than one level at once is the explicit

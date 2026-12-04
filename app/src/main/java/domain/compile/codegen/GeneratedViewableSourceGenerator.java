@@ -5,6 +5,7 @@ import domain.datasource.schema.FieldType;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedFieldModel;
 import domain.config.GeneratedProjectModel;
+import domain.config.OwnedClassSemantics;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -136,10 +137,14 @@ public class GeneratedViewableSourceGenerator {
                 sb.append("    // inherited from ").append(model.baseClassName()).append("\n");
             }
 
+            if (OwnedClassSemantics.isOwnerReferenceField(model, field)) {
+                sb.append("    @objectview.annotations.Role(objectview.field.FieldRole.OWNER)\n");
+            }
             if (field.renderAsReference()) {
                 sb.append("    @Reference\n");
             } else if (field.renderInline()) {
-                sb.append("    @Inline\n");
+                sb.append(field.renderMode().opensWithOwner()
+                        ? "    @Inline(opensWithOwner = true)\n" : "    @Inline\n");
             }
             // Quantity fields sort by their leading number, not lexically.
             if (effectiveType(field) == FieldType.NUMBER) {

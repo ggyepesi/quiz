@@ -1,5 +1,7 @@
 package domain.runtime;
 
+import domain.datasource.http.SharedHttpTransport;
+
 import wikidata.WikidataIds;
 
 import domain.runtime.WikidataDynamicObject;
@@ -102,7 +104,7 @@ public class RuleTreeExtractor {
 
     private WikidataApiClient api() {
         if (api == null) {
-            api = new WikidataApiClient("QuizProject/1.0 (ggyepesi@gmail.com)");
+            api = new WikidataApiClient(SharedHttpTransport.userAgent("QuizProject/1.0"));
         }
         return api;
     }

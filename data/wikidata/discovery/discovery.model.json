@@ -578,7 +578,7 @@
       "entityDeclarationId" : "decl:77dc6386-8693-4268-864a-2b2eb4bcbb44",
       "unclassedEntity" : false,
       "cardinality" : "COLLECTION",
-      "renderMode" : "REFERENCE",
+      "renderMode" : "INLINE_DETAILS",
       "required" : false,
       "filterOperator" : null,
       "filterValue" : null,

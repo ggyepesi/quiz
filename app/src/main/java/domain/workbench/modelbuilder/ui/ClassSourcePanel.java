@@ -1,5 +1,7 @@
 package domain.workbench.modelbuilder.ui;
 
+import domain.datasource.http.SharedHttpTransport;
+
 import wikidata.WikidataIds;
 
 import objectview.utils.swing.GridBagUtils;
@@ -1318,7 +1320,7 @@ public class ClassSourcePanel extends JPanel {
 
     private WikidataApiClient api() {
         if (api == null) {
-            api = new WikidataApiClient("quiz-modelbuilder/1.0 (ggyepesi@gmail.com)");
+            api = new WikidataApiClient(SharedHttpTransport.userAgent("quiz-modelbuilder/1.0"));
             // Surface every API request (URL + timing) on stdout AND in the query
             // log, the same way SPARQL is logged.
             api.log(s -> {

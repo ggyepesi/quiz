@@ -1,5 +1,7 @@
 package domain.compile.transform.cli;
 
+import domain.datasource.http.SharedHttpTransport;
+
 import domain.compile.transform.FieldFallbackRule;
 import domain.compile.transform.PropertyFallbackCorrectionSource;
 import domain.curation.Correction;
@@ -29,7 +31,7 @@ public final class AwardYearFixMain {
         System.out.println("Pool entities: " + pool.size());
 
         try (WikidataSparqlClient client =
-                     new WikidataSparqlClient("quiz-award-year-fix/1.0 (ggyepesi@gmail.com)")) {
+                     new WikidataSparqlClient(SharedHttpTransport.userAgent("quiz-award-year-fix/1.0"))) {
             List<Correction> corrections =
                     new PropertyFallbackCorrectionSource(pool, client, FieldFallbackRule.oscarYear())
                             .log(System.out::println)

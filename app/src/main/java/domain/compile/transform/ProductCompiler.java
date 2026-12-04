@@ -13,6 +13,7 @@ import domain.datasource.schema.FieldType;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedFieldModel;
 import domain.config.GeneratedProjectModel;
+import domain.config.OwnedClassSemantics;
 import domain.config.PopulationSelection;
 import domain.enrichment.TextPassageLinks;
 
@@ -314,17 +315,18 @@ public final class ProductCompiler {
         String target = f.entityClassName();
         boolean targetDeclared = type == FieldType.ENTITY
                 && (f.unclassedEntity() || model.findClass(target) != null);
-        boolean reference = targetDeclared
-                || domain.config.OwnedClassSemantics
-                        .isOwnerReferenceField(owner, f);
+        boolean ownerReference = OwnedClassSemantics.isOwnerReferenceField(owner, f);
+        boolean reference = targetDeclared || ownerReference;
 
         boolean collection = f.cardinality() ==
                 domain.config.FieldCardinality.COLLECTION;
 
         String label = label(model, type, target, reference, collection);
         String nested = reference ? target : null;
-        return new ProductField(f.name(), label, reference, collection, nested, false,
+        ProductField field = new ProductField(f.name(), label, reference, collection, nested, false,
                 type == FieldType.ENTITY);
+        return field.withDeclaration(f.renderMode().describe(field.asFieldRef(), ownerReference
+                ? objectview.field.FieldRole.OWNER : objectview.field.FieldRole.NONE));
     }
 
     private static String label(GeneratedProjectModel model, FieldType type,
@@ -370,8 +372,7 @@ public final class ProductCompiler {
             for (GeneratedFieldModel f : c.effectiveFields(model)) {
                 if (f != null && f.type() == FieldType.ENTITY
                         && !f.unclassedEntity()
-                        && !domain.config.OwnedClassSemantics
-                                .isOwnerReferenceField(c, f)
+                        && !OwnedClassSemantics.isOwnerReferenceField(c, f)
                         && model.findClass(f.entityClassName()) == null) {
                     unmodeled.add(c.className() + " " + f.name());
                 }
@@ -554,8 +555,7 @@ public final class ProductCompiler {
             GeneratedFieldModel field) {
         return field != null && field.type() == FieldType.ENTITY
                 && (field.unclassedEntity()
-                        || domain.config.OwnedClassSemantics
-                                .isOwnerReferenceField(owner, field)
+                        || OwnedClassSemantics.isOwnerReferenceField(owner, field)
                         || model.findClass(field.entityClassName()) != null);
     }
 

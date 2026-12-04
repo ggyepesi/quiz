@@ -1,5 +1,7 @@
 package wikidata.explore;
 
+import domain.datasource.http.SharedHttpTransport;
+
 import wikidata.WikidataIds;
 
 import wikidata.WikidataBinding;
@@ -17,7 +19,7 @@ public class WikidataPropertyCacheDownloader {
     public static void main(String[] args) {
         try (WikidataSparqlClient client =
                      new WikidataSparqlClient(
-                             "QuizProject/1.0 (ggyepesi@gmail.com)",
+                             SharedHttpTransport.userAgent("QuizProject/1.0"),
                              1)) {
 
             String sparql =

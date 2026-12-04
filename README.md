@@ -11,26 +11,26 @@ onto the same snapshot format.)
 
 ## Try the demo
 
-On a graphical desktop with Java 21 and Maven, run `./scripts/demo.sh workbench`.
-Build **First Eight Elements**, then run `./scripts/demo.sh quiz` to play a quiz with
-the saved elements. The demo has its own workspace. Follow the
-[First Eight Elements walkthrough](docs/first-eight-elements-demo.html) for the controls
-and the automated check.
+On a graphical desktop with Java 21 and Maven, run the launcher from the checkout root.
 
-## What it produces
+1. Run `./scripts/demo.sh workbench`. Open **Periodic Table** and click **Show instances**
+   to browse 118 elements and 11 element families.
+2. Run `./scripts/demo.sh quiz`. Select **Periodic Table**, load the domain, and choose
+   **Element** and **ABCD**. Set **Query fields** to **symbol** and **Answer fields** to
+   **Display name**, then click **Create quiz**.
 
-Seven domains built through the same workbench, each with a saved model and the object
-counts it generates:
+The launcher installs the saved snapshot in `.quiz-demo`. Once Maven has downloaded
+the dependencies, add `-o` to either command to run offline. Both desktop apps read the
+local snapshot directly. The Java web server is needed while using the browser client.
+See the [Periodic Table source and licence credits](demo/periodictable-credits.md).
 
-| domain | objects | shape |
-|---|---|---|
-| Oscar nominations | 33,796 | nominations reified from `P1411` statements, with ceremonies, works and nominee types |
-| Movies | 20,000 | a large flat population |
-| Nobel prizes | 2,378 | awards reified from `P166`, grouped into prizes by category and year |
-| Constellations | 635 | stars and the constellations they belong to |
-| Greek mythology | 557 | characters and episodes |
-| History | 449 | people, positions, and office holdings as reified statements |
-| Periodic table | 175 | elements |
+Run `./scripts/demo.sh verify -o` on a graphical desktop with the dependencies cached
+to check browsing and quiz generation from a fresh demo workspace. If you have an older
+demo workspace, set `QUIZ_DEMO_DIR` to a new directory for both launch commands.
+
+The [First Eight Elements walkthrough](docs/first-eight-elements-demo.html) covers live
+Build. The [first release demo plan](https://github.com/ggyepesi/quiz/issues/605)
+covers the remaining demos and image credits.
 
 ## The idea
 
@@ -72,10 +72,13 @@ reproducible from the model that made it.
 
 ## Building
 
-Java 21 and Maven. Always build through the reactor:
+Java 21 and Maven. To try the current workbench development branch, clone with its
+ObjectView submodule and build through the reactor.
+
+<!-- Remove the branch option when the release is available on the default branch. -->
 
 ```bash
-git clone --recurse-submodules https://github.com/ggyepesi/quiz.git
+git clone --branch quizable-web-ui --recurse-submodules https://github.com/ggyepesi/quiz.git
 cd quiz
 mvn -pl app -am test            # app + objectview suites
 ```
@@ -127,4 +130,10 @@ deprecation cycles.
 
 ## Licence
 
-[Apache-2.0](LICENSE).
+The software is licensed under [Apache-2.0](LICENSE). Wikidata’s structured data is [CC0](https://www.wikidata.org/wiki/Wikidata:Licensing).
+Wikipedia material and Wikimedia Commons files have their own terms. Demo packaging needs
+source and licence information for the media and text it includes. [Commons reuse guide](https://commons.wikimedia.org/wiki/Commons:Reusing_content_outside_Wikimedia/en)
+
+The shared request clients identify the project by its repository URL by default. Operators
+can supply a public contact URL or address by setting the JVM option `-Dobjectview.http.contact=…`.
+[Wikimedia User-Agent Policy](https://foundation.wikimedia.org/wiki/Policy:Wikimedia_Foundation_User-Agent_Policy/en)

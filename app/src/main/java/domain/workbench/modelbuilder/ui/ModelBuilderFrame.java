@@ -1,5 +1,7 @@
 package domain.workbench.modelbuilder.ui;
 
+import domain.datasource.http.SharedHttpTransport;
+
 import domain.persistence.ProjectSaveGuard;
 
 import domain.build.ProjectBuild;
@@ -193,7 +195,7 @@ public class ModelBuilderFrame extends JFrame {
         // The factory owns the datasource↔endpoint bindings; we take a context with every
         // datasource wired (WDQS default + DBpedia). client stays the WDQS primary.
         this.queryFactory = new QueryFactory(
-                client, apiClient, "quiz-modelbuilder (ggyepesi@gmail.com)");
+                client, apiClient, SharedHttpTransport.userAgent("quiz-modelbuilder/1.0"));
         QueryContext queryContext = queryFactory.newContext(
                 java.nio.file.Path.of(aux.Constants.wikidataDataDirectory));
         this.querySession = new SwingQuerySession(queryContext);

@@ -1,5 +1,7 @@
 package domain.workbench.modelbuilder.app;
 
+import domain.datasource.http.SharedHttpTransport;
+
 import domain.workbench.modelbuilder.ui.ModelBuilderFrame;
 import wikidata.WikidataSparqlClient;
 
@@ -15,7 +17,7 @@ public final class ModelBuilderApp {
         // self-throttles (Retry-After + backoff), so a few in flight is safe.
         WikidataSparqlClient client =
                 new WikidataSparqlClient(
-                        "quiz-modelbuilder/1.0 (ggyepesi@gmail.com)",
+                        SharedHttpTransport.userAgent("quiz-modelbuilder/1.0"),
                         4);
 
         SwingUtilities.invokeLater(() ->

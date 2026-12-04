@@ -1,5 +1,7 @@
 package wikidata.explore.wikiproject;
 
+import domain.datasource.http.SharedHttpTransport;
+
 import wikidata.WikidataSparqlClient;
 
 import java.util.List;
@@ -8,7 +10,7 @@ public class WikiProjectAstronomyDemo {
     public static void main(String[] args) throws Exception {
         WikiProjectMediaWikiClient mediaWiki =
                 new WikiProjectMediaWikiClient(
-                        "QuizProject/1.0 (ggyepesi@gmail.com)",
+                        SharedHttpTransport.userAgent("QuizProject/1.0"),
                         1000);
 
         mediaWiki.debug(false);
@@ -23,7 +25,7 @@ public class WikiProjectAstronomyDemo {
 
         WikidataSparqlClient wikidata =
                 new WikidataSparqlClient(
-                        "QuizProject/1.0 (ggyepesi@gmail.com)",
+                        SharedHttpTransport.userAgent("QuizProject/1.0"),
                         1);
 
         WikiProjectQidResolver resolver =

@@ -1,5 +1,7 @@
 package domain.workbench.modelbuilder.app;
 
+import domain.datasource.http.SharedHttpTransport;
+
 import domain.workbench.modelbuilder.ui.StatementSummaryPanel;
 import wikidata.WikidataSparqlClient;
 
@@ -14,7 +16,7 @@ public final class StatementSummaryApp {
     public static void main(String[] args) {
         SwingUtilities.invokeLater(() -> {
             WikidataSparqlClient client = new WikidataSparqlClient(
-                    "quiz-statement-summary/1.0 (ggyepesi@gmail.com)");
+                    SharedHttpTransport.userAgent("quiz-statement-summary/1.0"));
             StatementSummaryPanel panel = new StatementSummaryPanel(client);
             JFrame frame = new JFrame("Statement summary (example-first) — #91");
             frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);

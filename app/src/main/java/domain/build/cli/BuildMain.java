@@ -1,5 +1,7 @@
 package domain.build.cli;
 
+import domain.datasource.http.SharedHttpTransport;
+
 import domain.persistence.ProjectSaveGuard;
 
 import domain.build.ProjectBuild;
@@ -31,7 +33,7 @@ import java.util.function.Supplier;
  */
 public final class BuildMain {
 
-    private static final String USER_AGENT = "quiz-build/1.0 (ggyepesi@gmail.com)";
+    private static final String USER_AGENT = SharedHttpTransport.userAgent("quiz-build/1.0");
 
     private BuildMain() { }
 

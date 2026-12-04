@@ -37,13 +37,11 @@ public final class FieldDefinitions {
             case AUTO -> "Object";
         };
         String label = collection ? "Collection<" + scalarLabel + ">" : scalarLabel;
-        return FieldRef.described(definition.name(), kind, valueKind, label,
+        var field = FieldRef.described(definition.name(), kind, valueKind, label,
                 reference, collection,
                 reference ? definition.entityClassName() : null,
-                false, false,
-                definition.renderMode() == FieldRenderMode.INLINE,
-                false, "",
-                definition.renderMode() == FieldRenderMode.REFERENCE);
+                false, false, false, false, "", false);
+        return definition.renderMode().describe(field, field.role());
     }
 
     public static FieldDefinition fromFieldRef(FieldRef field) {
@@ -59,7 +57,8 @@ public final class FieldDefinitions {
                 };
         FieldCardinality cardinality = field.collection()
                 ? FieldCardinality.COLLECTION : FieldCardinality.SINGLE;
-        FieldRenderMode render = field.inline() || field.embedded() ? FieldRenderMode.INLINE
+        FieldRenderMode render = field.opensWithOwner() ? FieldRenderMode.INLINE_DETAILS
+                : field.inline() || field.embedded() ? FieldRenderMode.INLINE
                 : field.annotatedReference() || field.reference()
                 ? FieldRenderMode.REFERENCE : FieldRenderMode.AUTO;
         return new FieldDefinition(field.name(), type,

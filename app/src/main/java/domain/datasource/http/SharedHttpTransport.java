@@ -1,6 +1,7 @@
 package domain.datasource.http;
 
 import batch.ResponseTimeoutException;
+import objectview.utils.UrlOpener;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -44,6 +45,10 @@ public final class SharedHttpTransport {
     }
 
     public static SharedHttpTransport standard() { return STANDARD; }
+
+    public static String userAgent(String product) {
+        return UrlOpener.userAgent(product, "https://github.com/ggyepesi/quiz");
+    }
 
     public Response get(URI uri, Map<String, String> headers, Duration timeout)
             throws IOException, InterruptedException {

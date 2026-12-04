@@ -1,19 +1,34 @@
 package domain.compile.codegen;
 
+import aux.FlexibleDate;
+import domain.compile.transform.ProductCompiler;
 import domain.datasource.schema.FieldType;
 
 import org.junit.jupiter.api.Test;
 import objectview.Viewable;
+import objectview.field.FieldPath;
+import objectview.field.FieldSet;
 import objectview.render.Card;
 import objectview.render.RenderContext;
+import objectview.render.TextBlock;
+import objectview.render.TextRow;
+import objectview.view.SearchableView;
 import objectview.viewconfig.ViewConfig;
 import domain.runtime.WikidataDynamicObject;
 import domain.config.*;
 import domain.compile.transform.OwnedComponents;
 
+import javax.swing.SwingUtilities;
+import java.awt.Component;
+import java.awt.Container;
+import java.io.File;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -88,6 +103,75 @@ class PartRenderingTest {
             assertTrue(whole[0].hasRenderedConfiguredContent(),
                     "an undrilled inline selection renders the owned value's fields");
         }
+    }
+
+    @Test void mammalDiscoveryShowsItsDetailsInTheOwnerCardByDefault() throws Exception {
+        var project = new GeneratedProjectModelStore().load(
+                new File("../data/wikidata/mammals/mammals.model.json"));
+        var lion = new WikidataDynamicObject("Q140", "Lion");
+        lion.type("MammalSpecies");
+        var linnaeus = new WikidataDynamicObject("Q1043", "Carl Linnaeus");
+        linnaeus.type("Person");
+        var coauthor = new WikidataDynamicObject("Q1", "Another author");
+        coauthor.type("Person");
+        var pool = new ArrayList<>(List.of(lion, linnaeus, coauthor));
+        OwnedComponents.apply(project, List.of(lion), null, null).addTo(pool);
+        var discovery = (WikidataDynamicObject) lion.get("discovery");
+        discovery.put("date", new FlexibleDate(1758));
+        discovery.put("discoverers", List.of(linnaeus, coauthor));
+
+        try (var runtime = new GeneratedViewableRuntimeBuilder().build(project)) {
+            var generated = new GeneratedViewableMapper(runtime).mapRoots(pool);
+            SwingUtilities.invokeAndWait(() -> assertDiscoveryCard(new Card(generated.getFirst(), null,
+                    new RenderContext(generated), false)));
+        }
+
+        var domain = ProductCompiler.compile(project, pool);
+        SwingUtilities.invokeAndWait(() -> {
+            var context = new RenderContext(List.of(lion, linnaeus, coauthor));
+            context.setSchemas(domain::fieldSchema);
+            var view = SearchableView.builder(List.of(lion))
+                    .sample(domain.configSample("MammalSpecies"))
+                    .fieldTypes(domain.fieldTypes("MammalSpecies"))
+                    .renderContext(context).build();
+            try {
+                var config = view.configState().view().getFieldConfig("discovery");
+                assertNotNull(config);
+                assertFalse(config.hasField("owner"));
+                assertFalse(config.hasField(FieldSet.of(discovery).displayField().name()));
+                var card = (Card) view.cardList().getVirtualList().buildIfNeeded(lion);
+                assertDiscoveryCard(card);
+            } finally {
+                view.dispose();
+            }
+        });
+    }
+
+    private static void assertDiscoveryCard(Card card) {
+        assertEquals("Lion", card.getTitle());
+        var components = components(card).toList();
+        var date = FieldPath.parse("discovery.date");
+        assertTrue(components.stream().anyMatch(component ->
+                component instanceof TextBlock block && block.hasMatchingRow(date, List.of("1758"))
+                        || component instanceof TextRow row && row.represents(date)
+                        && row.matchesRenderedText(List.of("1758"), true)));
+        for (String discoverer : List.of("Carl Linnaeus", "Another author")) {
+            assertTrue(components.stream().filter(TextRow.class::isInstance)
+                    .map(TextRow.class::cast).anyMatch(row ->
+                            row.matchesRenderedText(List.of(discoverer), true)), discoverer);
+        }
+        assertFalse(components.stream().filter(TextRow.class::isInstance)
+                .map(TextRow.class::cast).anyMatch(row -> row.represents(FieldPath.parse("discovery.owner"))));
+        assertFalse(components.stream().filter(TextRow.class::isInstance)
+                .map(TextRow.class::cast).anyMatch(row -> row.represents(FieldPath.of("discovery"))
+                        && row.matchesRenderedText(List.of("Lion"), true)));
+    }
+
+    private static Stream<Component> components(Component component) {
+        return component instanceof Container container
+                ? Stream.concat(Stream.of(component), Arrays.stream(container.getComponents())
+                        .flatMap(PartRenderingTest::components))
+                : Stream.of(component);
     }
 
     private static Object read(Object owner, String field) {

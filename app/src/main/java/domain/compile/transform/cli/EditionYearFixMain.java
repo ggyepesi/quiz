@@ -1,5 +1,7 @@
 package domain.compile.transform.cli;
 
+import domain.datasource.http.SharedHttpTransport;
+
 import domain.compile.transform.ReferenceLookupCorrectionSource;
 import domain.compile.transform.ReferenceLookupRule;
 import domain.curation.Correction;
@@ -30,7 +32,7 @@ public final class EditionYearFixMain {
         System.out.println("Pool entities: " + pool.size());
 
         try (WikidataSparqlClient client =
-                     new WikidataSparqlClient("quiz-edition-year-fix/1.0 (ggyepesi@gmail.com)")) {
+                     new WikidataSparqlClient(SharedHttpTransport.userAgent("quiz-edition-year-fix/1.0"))) {
             List<Correction> corrections =
                     new ReferenceLookupCorrectionSource(pool, client,
                             ReferenceLookupRule.oscarEditionYear())

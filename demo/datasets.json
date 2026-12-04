@@ -1,0 +1,17 @@
+{
+  "datasets": [
+    {
+      "name": "Periodic Table",
+      "key": "periodictable",
+      "rootClass": "Element",
+      "modelPath": "periodictable/periodictable.model.json",
+      "ruletreePath": "periodictable/periodictable.ruletree.json",
+      "snapshotPath": "periodictable/periodictable.snapshot.json",
+      "types": [
+        "Element",
+        "ElementFamily"
+      ],
+      "served": true
+    }
+  ]
+}

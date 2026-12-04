@@ -2,9 +2,7 @@ package domain.transform.app;
 
 import objectview.field.FieldRef;
 import objectview.field.FieldSchema;
-import objectview.field.FieldKind;
 
-import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -51,23 +49,7 @@ public record ProductClass(String className,
      *  the schema with an explicit role: persistence retains them while ordinary
      *  field pickers consistently omit them. */
     public FieldSchema asFieldSchema() {
-        List<FieldRef> refs = new ArrayList<>();
-        for (ProductField f : fields) {
-            if (f.declaration() != null) {
-                refs.add(f.declaration());
-                continue;
-            }
-            FieldKind kind = f.collection() ? FieldKind.COLLECTION
-                    : f.reference() ? FieldKind.REFERENCE
-                    : FieldKind.ofTypeLabel(f.typeLabel());
-            FieldKind valueKind = f.reference() ? FieldKind.REFERENCE
-                    : FieldKind.ofTypeLabel(f.typeLabel());
-            refs.add(FieldRef.described(f.name(), kind, valueKind,
-                    f.typeLabel(), f.reference(), f.collection(),
-                    f.nestedClassName(), f.structural(), false,
-                    false, false, "", false));
-        }
-        List<FieldRef> immutable = List.copyOf(refs);
-        return () -> immutable;
+        List<FieldRef> refs = fields.stream().map(ProductField::asFieldRef).toList();
+        return () -> refs;
     }
 }

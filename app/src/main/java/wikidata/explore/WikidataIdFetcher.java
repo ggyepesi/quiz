@@ -1,5 +1,7 @@
 package wikidata.explore;
 
+import domain.datasource.http.SharedHttpTransport;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -28,9 +30,7 @@ public class WikidataIdFetcher {
             HttpRequest request = HttpRequest.newBuilder()
                                              .uri(URI.create(url))
                                              .header("User-Agent",
-                                                     "QuizProject" +
-                                                     "/1.0" +
-                                                     " (ggyepesi@gmail.com)")
+                                                     SharedHttpTransport.userAgent("QuizProject/1.0"))
                                              .GET()
                                              .build();
 

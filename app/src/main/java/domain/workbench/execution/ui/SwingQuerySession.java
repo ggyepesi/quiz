@@ -1,5 +1,7 @@
 package domain.workbench.execution.ui;
 
+import domain.datasource.http.SharedHttpTransport;
+
 import work.QueryContext;
 
 import java.awt.Component;
@@ -17,7 +19,7 @@ public final class SwingQuerySession implements AutoCloseable {
     private Runnable release = () -> { };
 
     public static SwingQuerySession openWorkbench() {
-        String agent = "QuizProject/1.0 (ggyepesi@gmail.com)";
+        String agent = SharedHttpTransport.userAgent("QuizProject/1.0");
         var client = new wikidata.WikidataSparqlClient(agent, 2);
         var factory = new wikidata.query.core.QueryFactory(client, new wikidata.api.WikidataApiClient(agent), agent);
         var session = new SwingQuerySession(factory.newContext(

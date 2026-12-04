@@ -1,5 +1,8 @@
 package domain.transform.app;
 
+import objectview.field.FieldKind;
+import objectview.field.FieldRef;
+
 /**
  * One field of a {@link ProductClass} — the compiled, typed view of a declared
  * model field. Unlike a raw instance field, its shape ({@code reference} /
@@ -19,7 +22,7 @@ public record ProductField(String name,
                            String nestedClassName,
                            boolean structural,
                            boolean entityOrigin,
-                           objectview.field.FieldRef declaration) {
+                           FieldRef declaration) {
 
     public ProductField(String name, String typeLabel, boolean reference,
                         boolean collection, String nestedClassName,
@@ -35,7 +38,7 @@ public record ProductField(String name,
     }
 
     /** A field whose complete presentation/role declaration comes from its provider. */
-    public static ProductField declared(objectview.field.FieldRef field) {
+    public static ProductField declared(FieldRef field) {
         return new ProductField(field.name(), field.typeLabel(), field.reference(),
                 field.collection(), field.targetType(), field.structural(),
                 field.reference(), field);
@@ -44,5 +47,18 @@ public record ProductField(String name,
     /** A structural (hidden) marker field — plumbing the pickers skip. */
     public static ProductField structural(String name) {
         return new ProductField(name, "", false, false, null, true, false, null);
+    }
+
+    public FieldRef asFieldRef() {
+        if (declaration != null) return declaration;
+        FieldKind valueKind = reference ? FieldKind.REFERENCE : FieldKind.ofTypeLabel(typeLabel);
+        return FieldRef.described(name, collection ? FieldKind.COLLECTION : valueKind, valueKind,
+                typeLabel, reference, collection, nestedClassName, structural, false,
+                false, false, "", false);
+    }
+
+    public ProductField withDeclaration(FieldRef field) {
+        return new ProductField(name, typeLabel, reference, collection, nestedClassName,
+                structural, entityOrigin, field);
     }
 }

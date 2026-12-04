@@ -588,7 +588,7 @@ subjects from Person
     label: Count:
     combo: 2 item(s)
     label: Display:
-    combo: 3 item(s)
+    combo: 4 item(s)
   label: Load as:
   combo: 11 item(s)
   label: Reads
@@ -642,7 +642,7 @@ subjects from Person
     label: Count:
     combo: 2 item(s)
     label: Display:
-    combo: 3 item(s)
+    combo: 4 item(s)
   label: Load as:
   combo: 11 item(s)
   label: Reads
@@ -807,7 +807,7 @@ subjects from Person
     label: Count:
     combo: 2 item(s)
     label: Display:
-    combo: 3 item(s)
+    combo: 4 item(s)
   label: Load as:
   combo: 11 item(s)
   label: Corroborated membership:
@@ -1132,7 +1132,7 @@ Members of group (Member-side claim): Related record → P463 → this record
     label: Count:
     combo: 2 item(s)  (disabled)
     label: Display:
-    combo: 3 item(s)  (disabled)
+    combo: 4 item(s)  (disabled)
   label: Load as:
   combo: 11 item(s)  (disabled)
   label: Reads
@@ -1205,7 +1205,7 @@ Members of group (Member-side claim): Related record → P463 → this record
     label: Count:
     combo: 2 item(s)  (disabled)
     label: Display:
-    combo: 3 item(s)  (disabled)
+    combo: 4 item(s)  (disabled)
   label: Load as:
   combo: 11 item(s)  (disabled)
   label: Reads
@@ -1263,7 +1263,7 @@ Members of group (Member-side claim): Related record → P463 → this record
     label: Count:
     combo: 2 item(s)
     label: Display:
-    combo: 3 item(s)
+    combo: 4 item(s)
   label: Load as:
   combo: 11 item(s)
   label: Reads
@@ -1327,7 +1327,7 @@ Members of group (Member-side claim): Related record → P463 → this record
     label: Count:
     combo: 2 item(s)
     label: Display:
-    combo: 3 item(s)
+    combo: 4 item(s)
   label: Load as:
   combo: 11 item(s)
   label: Reads

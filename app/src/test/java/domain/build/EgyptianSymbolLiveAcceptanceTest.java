@@ -1,5 +1,7 @@
 package domain.build;
 
+import domain.datasource.http.SharedHttpTransport;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.api.io.TempDir;
@@ -29,7 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @EnabledIfEnvironmentVariable(named = "QUIZ_LIVE_EGYPTIAN_SYMBOL", matches = "true")
 class EgyptianSymbolLiveAcceptanceTest {
     private static final String USER_AGENT =
-            "quiz-egyptian-symbol-acceptance/1.0 (ggyepesi@gmail.com)";
+            SharedHttpTransport.userAgent("quiz-egyptian-symbol-acceptance/1.0");
 
     @Test void cleanGenerationFindsTheBoundedPopulationAndWikipediaSymbols(
             @TempDir Path cleanData) throws Exception {

@@ -1,5 +1,7 @@
 package wikidata.api;
 
+import domain.datasource.http.SharedHttpTransport;
+
 import batch.BatchExecutor;
 import batch.BatchPolicy;
 import batch.BatchProgress;
@@ -84,7 +86,7 @@ public class WikidataApiClient {
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(60);
 
     public static final String DEFAULT_USER_AGENT =
-            "QuizProject/1.0 (ggyepesi@gmail.com)";
+            SharedHttpTransport.userAgent("QuizProject/1.0");
 
     private static final String WIKIDATA_API =
             "https://www.wikidata.org/w/api.php";

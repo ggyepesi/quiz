@@ -1,5 +1,7 @@
 package domain.workbench.modelbuilder.cli;
 
+import domain.datasource.http.SharedHttpTransport;
+
 import domain.workbench.modelbuilder.ui.MergedStatementSummary;
 import wikidata.statement.EntityStatementSummary;
 
@@ -16,7 +18,7 @@ public final class EntityStatementSummaryMain {
     public static void main(String[] args) {
         String[] qids = args.length > 0 ? args : new String[]{"Q137855674", "Q103474"};
         try (WikidataSparqlClient client =
-                     new WikidataSparqlClient("quiz-statement-summary/1.0 (ggyepesi@gmail.com)")) {
+                     new WikidataSparqlClient(SharedHttpTransport.userAgent("quiz-statement-summary/1.0"))) {
             for (String qid : qids) {
                 System.out.println("================ " + qid + " ================");
                 try {

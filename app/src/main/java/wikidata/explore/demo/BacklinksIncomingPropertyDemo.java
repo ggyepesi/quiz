@@ -1,5 +1,7 @@
 package wikidata.explore.demo;
 
+import domain.datasource.http.SharedHttpTransport;
+
 import wikidata.WikidataIds;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -77,7 +79,7 @@ import java.util.*;
 public class BacklinksIncomingPropertyDemo {
 
     private static final String USER_AGENT =
-            "QuizProject/1.0 (ggyepesi@gmail.com)";
+            SharedHttpTransport.userAgent("QuizProject/1.0");
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
 

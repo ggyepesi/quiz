@@ -675,9 +675,10 @@ construct per thing produced:
   #398): **each expand opens exactly one level.** An open object shows its plain values; every
   object and collection inside it starts folded under its caption or field name. Opening a
   collection shows its members folded under their captions — a member with no caption has
-  nothing to fold under and shows itself. `@Inline` decides placement (in place rather than
-  a reference chip), never this;
-  a renderer paints the executor's open/folded decision and makes none of its own. A view
+  nothing to fold under and shows itself. Plain `@Inline` decides placement. **Inline details**
+  explicitly opens a modeled field with its owner and defaults to the nested detail fields,
+  leaving its DISPLAY and owner reference unticked. A renderer paints the executor's
+  open/folded decision and makes none of its own. A view
   may name config paths that open with their owner (`RenderContext.setOpensWithOwner`; the
   query log opens a run's `steps`) — an input to the rule, never an exception inside it.
   A card is the root occurrence of the same rule and the same choice store. In a view with

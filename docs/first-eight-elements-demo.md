@@ -58,7 +58,7 @@ Once the domain is built, playing the quiz reads the saved snapshot locally.
 
 ## Verify the workflow
 
-Run `./scripts/demo.sh verify` to exercise the checked-in model in a temporary directory.
+Run `./scripts/demo.sh verify '-Dtest=DesktopDemoTest#buildsTheCheckedInModelAndPlaysAllEightRounds'` to exercise the checked-in model in a temporary directory.
 The test uses fixed Wikidata responses, clicks the workbench's Build controls, loads the
 saved domain through the quiz catalogue, and plays all eight rounds. It needs a graphical
 desktop and can run with `verify -o` once the Maven dependencies are installed.
