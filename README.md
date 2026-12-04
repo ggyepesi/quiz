@@ -19,10 +19,31 @@ On a graphical desktop with Java 21 and Maven, run the launcher from the checkou
    **Element** and **ABCD**. Set **Query fields** to **symbol** and **Answer fields** to
    **Display name**, then click **Create quiz**.
 
-The launcher installs the saved snapshot in `.quiz-demo`. Once Maven has downloaded
+The launcher installs the saved snapshots in `.quiz-demo`. Once Maven has downloaded
 the dependencies, add `-o` to either command to run offline. Both desktop apps read the
 local snapshot directly. The Java web server is needed while using the browser client.
 See the [Periodic Table source and licence credits](demo/periodictable-credits.md).
+
+For **Cats**, open its saved instances in Unified Workbench and select **Felidae**
+in the taxon outline. Click **Focus on group** to browse the family branch. In
+QuizApp, load **Cats**, choose **MammalSpecies** and **ABCD**, and use
+**scientificName** for the question and **Display name** for the answer.
+The offline copy contains 46 species and omits the remote photographs and range
+maps. See the [Cats source and licence credits](demo/cats-credits.md).
+
+The separate **Mammals** project also includes a Canidae population selected
+from the [Mammal Diversity Database v2.5](https://doi.org/10.5281/zenodo.21654811).
+Its Wikidata records were matched by
+[ASM Mammal Diversity Database ID](https://www.wikidata.org/wiki/Property:P12560),
+species rank and a parent-taxon path to [Canidae](https://www.wikidata.org/wiki/Q25324).
+
+For **Egyptian Gods**, open **Show instances** in Unified Workbench and find
+**Anubis** to see its `symbol` and **Sources**. In the **DeityGroup** outline,
+select **Ennead** or **Ogdoad**, open **Show group fields**, and expand
+**Membership evidence**. Ennead links to the saved Wikipedia revision and
+Ogdoad links to Wikidata claims. In QuizApp, choose **EgyptianDeity** and **ABCD**,
+using **symbol** as the question and **Display name** as the answer.
+See the [Egyptian Gods source and licence credits](demo/egyptiangods-credits.md).
 
 Run `./scripts/demo.sh verify -o` on a graphical desktop with the dependencies cached
 to check browsing and quiz generation from a fresh demo workspace. If you have an older
@@ -30,7 +51,7 @@ demo workspace, set `QUIZ_DEMO_DIR` to a new directory for both launch commands.
 
 The [First Eight Elements walkthrough](docs/first-eight-elements-demo.html) covers live
 Build. The [first release demo plan](https://github.com/ggyepesi/quiz/issues/605)
-covers the remaining demos and image credits.
+tracks the release checklist and image credits.
 
 ## The idea
 

@@ -447,7 +447,7 @@ class SingleRootClassModelPanelTest {
             var panel = new SingleRootClassModelPanel(project);
             String caption = renderedTextOf(panel, project.findClass("MammalSpecies"));
             assertTrue(caption.startsWith(
-                    "MammalSpecies   Superclass: Taxon   · Mammal species (Felidae)"), caption);
+                    "MammalSpecies   Superclass: Taxon   · Mammal species (Felidae, Canidae)"), caption);
         });
     }
 

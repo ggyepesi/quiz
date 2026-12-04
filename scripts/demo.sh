@@ -28,7 +28,7 @@ fi
 
 if [ "$action" = verify ]; then
   cd "$repo_dir"
-  exec "$maven" -pl app -am test '-Dtest=DesktopDemoTest#aFreshWorkspaceBrowsesPeriodicTableAndPlaysAQuiz' \
+  exec "$maven" -pl app -am test '-Dtest=DesktopDemoTest#aFreshWorkspaceBrowses*' \
     -Dsurefire.failIfNoSpecifiedTests=false "$@"
 fi
 
@@ -42,16 +42,29 @@ copy_missing() {
 store="$workspace/data/wikidata"
 periodic="$store/periodictable"
 first_eight="$store/firsteightelements"
-mkdir -p "$periodic" "$first_eight"
-for file in periodictable.model.json periodictable.ruletree.json; do
-  copy_missing "$repo_dir/data/wikidata/periodictable/$file" "$periodic/$file"
+cats="$store/cats"
+egyptian="$store/egyptiangods"
+mkdir -p "$periodic" "$first_eight" "$cats" "$egyptian"
+# Each demo ships the model that produced its frozen snapshot, so later project edits cannot split them.
+for file in periodictable.model.json periodictable.ruletree.json periodictable.snapshot.json \
+    periodictable.constructs.json periodictable-credits.md; do
+  copy_missing "$repo_dir/demo/$file" "$periodic/$file"
 done
-copy_missing "$repo_dir/demo/periodictable.snapshot.json" "$periodic/periodictable.snapshot.json"
-copy_missing "$repo_dir/demo/periodictable.constructs.json" "$periodic/periodictable.constructs.json"
+for file in cats.model.json cats.ruletree.json cats.snapshot.json cats.constructs.json cats-credits.md; do
+  copy_missing "$repo_dir/demo/$file" "$cats/$file"
+done
+# The Cats model resolves its imports from the workspace like any other project.
+for model in taxonomy discovery person; do
+  mkdir -p "$store/$model"
+  copy_missing "$repo_dir/data/wikidata/$model/$model.model.json" "$store/$model/$model.model.json"
+done
+for file in egyptiangods.model.json egyptiangods.ruletree.json egyptiangods.curation.json \
+    egyptiangods.snapshot.json egyptiangods.constructs.json egyptiangods-credits.md; do
+  copy_missing "$repo_dir/demo/$file" "$egyptian/$file"
+done
 copy_missing "$repo_dir/demo/datasets.json" "$store/datasets.json"
 copy_missing "$repo_dir/demo/firsteightelements.model.json" "$first_eight/firsteightelements.model.json"
 copy_missing "$repo_dir/data/wikidata/properties.tsv" "$store/properties.tsv"
-copy_missing "$repo_dir/demo/periodictable-credits.md" "$periodic/periodictable-credits.md"
 workspace="$(cd "$workspace" && pwd)"
 
 if [ "$action" = prepare ]; then

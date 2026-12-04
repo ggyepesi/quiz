@@ -1,16 +1,28 @@
 package quiz;
 
 import dataset.DomainStorage;
+import domain.DomainModel;
 import domain.provenance.InstanceSources;
 import domain.provenance.Source;
+import domain.provenance.SourceIdentities;
+import domain.provenance.WikidataRelationRouteMatch;
+import domain.runtime.WikidataDynamicObject;
+import domain.workbench.execution.ui.QueryObjectResultPanel;
 import domain.transform.app.DomainCatalog;
 import domain.workbench.execution.ui.SwingQuerySession;
 import domain.workbench.ui.WorkbenchActionResultNavigator;
 import domain.workbench.unified.ui.UnifiedWorkbenchPanel;
+import objectview.Viewable;
 import objectview.field.FieldPath;
 import objectview.field.FieldSet;
+import objectview.field.LinkedTextSequence;
 import objectview.field.ViewableContractFieldSet;
 import objectview.render.Card;
+import objectview.render.GroupMembersView;
+import objectview.render.GroupView;
+import objectview.render.TextBlock;
+import objectview.render.TextRow;
+import objectview.virtual.VirtualizedCardList;
 import objectview.viewconfig.ViewConfigEditor;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -43,6 +55,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -60,6 +73,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class DesktopDemoTest {
     private static final String DEMO = "First Eight Elements";
     private static final FieldPath SYMBOL = FieldPath.of("symbol");
+    private static final String EGYPTIAN_GODS = "Egyptian Gods";
+    private static final FieldPath SCIENTIFIC_NAME = FieldPath.of("scientificName");
     private static final FieldPath DISPLAY = FieldPath.of(ViewableContractFieldSet.DISPLAY_KEY);
 
     private record Element(String id, String label, String symbol, String number) {}
@@ -76,14 +91,7 @@ class DesktopDemoTest {
 
     @Test void aFreshWorkspaceBrowsesPeriodicTableAndPlaysAQuiz(@TempDir Path directory)
             throws Exception {
-        var prepare = new ProcessBuilder("bash", "../scripts/demo.sh", "prepare")
-                .redirectErrorStream(true);
-        prepare.environment().put("QUIZ_DEMO_DIR", directory.toString());
-        var setup = prepare.start();
-        assertTrue(setup.waitFor(10, TimeUnit.SECONDS), "Preparing the local demo should finish quickly");
-        assertEquals(0, setup.exitValue(), new String(setup.getInputStream().readAllBytes()));
-
-        var storage = DomainStorage.in(directory.resolve("data/wikidata").toFile());
+        var storage = prepareDemo(directory);
         var manifest = storage.constructManifest("Periodic Table");
         assertEquals(List.of("Element", "ElementFamily"),
                 manifest.constructs.stream().map(construct -> construct.name).toList());
@@ -91,22 +99,10 @@ class DesktopDemoTest {
                 "the demo is an export without a live build signature");
         var project = DomainCatalog.runBacked(storage).stream()
                 .filter(entry -> entry.name().equals("Periodic Table")).findFirst().orElseThrow().opener().open();
-        var shown = new AtomicReference<UnifiedWorkbenchPanel.InstancesShown>();
         var workbench = new AtomicReference<UnifiedWorkbenchPanel>();
         var quizFrame = new AtomicReference<JFrame>();
         try {
-            SwingUtilities.invokeAndWait(() -> {
-                var panel = new UnifiedWorkbenchPanel(project);
-                workbench.set(panel);
-                panel.onInstancesShown(shown::set);
-                selectBuildAction(panel, "Load instances");
-                var show = component(panel, JButton.class, button -> "load.instances.show".equals(button.getName()));
-                assertTrue(show.isEnabled());
-                show.doClick(0);
-
-                assertEquals(new UnifiedWorkbenchPanel.InstancesShown(
-                        "Saved instances (129) — periodictable.snapshot.json", true), shown.get());
-            });
+            showSavedInstances(project, workbench, "Saved instances (129) — periodictable.snapshot.json");
             SwingUtilities.invokeAndWait(() -> {
                 var displayed = workbench.get().instancesView().displayedObjectsByType();
                 assertEquals(118, displayed.get("Element").size());
@@ -134,19 +130,164 @@ class DesktopDemoTest {
             });
 
             var saved = DomainCatalog.configured(storage);
-            assertEquals(List.of("Periodic Table"), saved.stream().map(entry -> entry.name()).toList());
+            assertEquals(List.of("Periodic Table", "Cats", EGYPTIAN_GODS),
+                    saved.stream().map(entry -> entry.name()).toList());
             var domain = saved.getFirst().opener().open();
-            var elementNames = domain.instancesOf("Element").stream().collect(Collectors.toMap(
-                    value -> FieldSet.of(value).read("symbol").toString(), value -> value.getDisplayName()));
-            SwingUtilities.invokeAndWait(() -> createAbcdQuiz(QuizFactory.domainSetupPanel(domain), 118));
+            var elementNames = quizAnswers(domain, "Element", "symbol");
+            SwingUtilities.invokeAndWait(() -> createAbcdQuiz(QuizFactory.domainSetupPanel(domain), "Element", 118, SYMBOL));
             awaitQuizFrame(quizFrame);
-            SwingUtilities.invokeAndWait(() -> playRound(quizFrame.get(), 1, 118, elementNames));
+            SwingUtilities.invokeAndWait(() -> playRound(quizFrame.get(), 1, 118, "symbol", elementNames));
         } finally {
-            SwingUtilities.invokeAndWait(() -> {
-                if (quizFrame.get() != null) quizFrame.get().dispose();
-                if (workbench.get() != null) workbench.get().close();
-            });
+            closeDemo(workbench, quizFrame);
         }
+    }
+
+    @Test void aFreshWorkspaceBrowsesCatsAndPlaysAQuiz(@TempDir Path directory) throws Exception {
+        var storage = prepareDemo(directory);
+        var project = DomainCatalog.runBacked(storage).stream()
+                .filter(entry -> entry.name().equals("Cats")).findFirst().orElseThrow().opener().open();
+        var workbench = new AtomicReference<UnifiedWorkbenchPanel>();
+        var quizFrame = new AtomicReference<JFrame>();
+        try {
+            showSavedInstances(project, workbench, "Saved instances (146) — cats.snapshot.json");
+            SwingUtilities.invokeAndWait(() -> {
+                var view = workbench.get().instancesView();
+                var displayed = view.displayedObjectsByType();
+                assertEquals(46, displayed.get("MammalSpecies").size());
+                assertEquals(100, displayed.get("Taxon").size());
+                assertTrue(displayed.get("Taxon").stream().noneMatch(value -> value.getIdentifier().equals("Q25324")));
+
+                var taxon = component(view, GroupView.class,
+                        group -> group.getRootGroup().getDisplayName().equals("Taxon groups"));
+                var root = (DefaultMutableTreeNode) taxon.getTree().getModel().getRoot();
+                var felidae = Collections.list(root.depthFirstEnumeration()).stream()
+                        .map(DefaultMutableTreeNode.class::cast)
+                        .filter(node -> "Felidae".equals(taxon.getViewableGroup(node).getDisplayName()))
+                        .findFirst().orElseThrow();
+                taxon.getTree().setSelectionPath(new TreePath(felidae.getPath()));
+                button(taxon, "Focus on group").doClick(0);
+                assertEquals("Felidae", taxon.selectedGroup().getDisplayName());
+                assertTrue(taxon.getTree().getRowCount() > 1);
+
+                var lion = displayed.get("MammalSpecies").stream()
+                        .filter(value -> value.getIdentifier().equals("Q140")).findFirst().orElseThrow();
+                var fields = FieldSet.of(lion);
+                assertEquals("Panthera leo", fields.read("scientificName"));
+                assertNotNull(fields.read("discovery"));
+                assertNotNull(fields.read("conservationStatus"));
+                List<?> sources = assertInstanceOf(List.class, fields.read(InstanceSources.FIELD));
+                assertTrue(sources.stream().map(Source.class::cast)
+                        .anyMatch(source -> source.provenance().equals("wikidata") && source.id().equals("Q140")));
+                for (var species : displayed.get("MammalSpecies")) {
+                    var speciesFields = FieldSet.of(species);
+                    for (String field : List.of("image", "rangeMaps")) {
+                        Object value = speciesFields.read(field);
+                        assertTrue(value == null || value instanceof Collection<?> images && images.isEmpty(),
+                                "the offline package has no remote images");
+                    }
+                }
+            });
+
+            var domain = DomainCatalog.configured(storage).stream()
+                    .filter(entry -> entry.name().equals("Cats")).findFirst().orElseThrow().opener().open();
+            var names = quizAnswers(domain, "MammalSpecies", "scientificName");
+            SwingUtilities.invokeAndWait(() -> createAbcdQuiz(
+                    QuizFactory.domainSetupPanel(domain), "MammalSpecies", 46, SCIENTIFIC_NAME));
+            awaitQuizFrame(quizFrame);
+            SwingUtilities.invokeAndWait(() -> playRound(quizFrame.get(), 1, 46, "scientificName", names));
+        } finally {
+            closeDemo(workbench, quizFrame);
+        }
+    }
+
+    @Test void aFreshWorkspaceBrowsesEgyptianGodsAndPlaysAQuiz(@TempDir Path directory) throws Exception {
+        var storage = prepareDemo(directory);
+        var project = DomainCatalog.runBacked(storage).stream()
+                .filter(entry -> entry.name().equals(EGYPTIAN_GODS)).findFirst().orElseThrow().opener().open();
+        var workbench = new AtomicReference<UnifiedWorkbenchPanel>();
+        var quizFrame = new AtomicReference<JFrame>();
+        try {
+            showSavedInstances(project, workbench, "Saved instances (209) — egyptiangods.snapshot.json");
+            SwingUtilities.invokeAndWait(() -> {
+                var view = workbench.get().instancesView();
+                var deities = view.displayedObjectsByType().get("EgyptianDeity");
+                var anubis = deities.stream().filter(value -> value.getIdentifier().equals("Q47534"))
+                        .findFirst().orElseThrow();
+                assertEquals(70, deities.stream().filter(value -> FieldSet.of(value).read("symbol") != null).count());
+                var list = component(view, VirtualizedCardList.class, cards -> cards.items().contains(anubis));
+                var card = assertInstanceOf(Card.class, list.buildIfNeeded(anubis));
+                component(card, TextBlock.class, block -> block.hasMatchingRow(SYMBOL,
+                        List.of("Mummy gauze, fetish, jackal, flail"), true));
+                var sources = FieldSet.of(anubis).read(InstanceSources.FIELD);
+                view.activeRenderContext().setCollectionExpanded(sources, true);
+                card.refresh();
+                component(card, TextRow.class, row -> row.linkedUrls().contains(
+                        "https://en.wikipedia.org/wiki/Anubis"));
+
+                var groups = component(view, GroupView.class, group -> group.getRootGroup().getChildren().stream()
+                        .anyMatch(child -> child.getIdentifier().equals("Q233458")));
+                showMembershipEvidence(view, groups, "Q233458", 9,
+                        "https://en.wikipedia.org/wiki/Special:PermanentLink/1386983355");
+                assertTrue(groups.selectedGroup().getMembers().stream()
+                        .anyMatch(member -> member.getDisplayName().equals("Nephthys")));
+                assertFalse(groups.selectedGroup().getMembers().stream()
+                        .anyMatch(member -> member.getDisplayName().equals("Mut")));
+
+                var ogdoad = showMembershipEvidence(view, groups, "Q265177", 8,
+                        "https://www.wikidata.org/wiki/Q265177#P527");
+                var savedOgdoad = (WikidataDynamicObject) groups.selectedGroup().getKeyRef();
+                var statement = savedOgdoad.wikidataRelationRouteMatches().stream()
+                        .filter(match -> "listed-members".equals(match.routeId())
+                                && match.status() == WikidataRelationRouteMatch.Status.RETAINED)
+                        .flatMap(match -> match.statements().stream())
+                        .map(SourceIdentities::wikidataStatementPermalink)
+                        .filter(url -> !url.isEmpty()).findFirst().orElseThrow();
+                component(ogdoad, TextRow.class, row -> row.linkedUrls().contains(statement));
+
+                var assessors = groups.getRootGroup().getChildren().stream()
+                        .filter(group -> group.getIdentifier().equals("Q9133532")).findFirst().orElseThrow();
+                assertEquals(42, assessors.getMembers().size(), "the saved table curation is installed");
+            });
+
+            var domain = DomainCatalog.configured(storage).stream()
+                    .filter(entry -> entry.name().equals(EGYPTIAN_GODS)).findFirst().orElseThrow().opener().open();
+            var answers = quizAnswers(domain, "EgyptianDeity", "symbol");
+            assertEquals(63, answers.size());
+            SwingUtilities.invokeAndWait(() -> createAbcdQuiz(
+                    QuizFactory.domainSetupPanel(domain), "EgyptianDeity", 162, SYMBOL));
+            awaitQuizFrame(quizFrame);
+            SwingUtilities.invokeAndWait(() -> playRound(quizFrame.get(), 1, 63, "symbol", answers));
+        } finally {
+            closeDemo(workbench, quizFrame);
+        }
+    }
+
+    private static Card showMembershipEvidence(QueryObjectResultPanel view, GroupView groups,
+            String qid, int count, String sourceUrl) {
+        var group = groups.getRootGroup().getChildren().stream()
+                .filter(value -> value.getIdentifier().equals(qid)).findFirst().orElseThrow();
+        var host = component(groups, GroupMembersView.class, unused -> true);
+        assertTrue(host.groups().setGroupDetailsExpanded(group, true));
+        assertEquals(count, group.getMembers().size());
+        var fields = FieldSet.of(group);
+        var field = fields.fields().stream().filter(value -> value.label().equals("Membership evidence"))
+                .findFirst().orElseThrow();
+        var evidence = (List<?>) fields.read(field.name());
+        var source = evidence.stream().map(Viewable.class::cast).filter(value -> {
+            var sourceFields = FieldSet.of(value);
+            Object caption = sourceFields.read(sourceFields.displayField().name());
+            return caption instanceof LinkedTextSequence links && links.urls().contains(sourceUrl);
+        }).findFirst().orElseThrow();
+        var memberDetails = (List<?>) FieldSet.of(source).read("members");
+        assertEquals(count, memberDetails.size());
+        var context = view.activeRenderContext();
+        context.setCollectionExpanded(evidence, true);
+        context.setExpanded(source, true);
+        context.setCollectionExpanded(memberDetails, true);
+        var card = component(host, Card.class, value -> value.renderedInstance() == group);
+        card.refresh();
+        component(card, TextRow.class, row -> row.linkedUrls().contains(sourceUrl));
+        return card;
     }
 
     @Test void buildsTheCheckedInModelAndPlaysAllEightRounds(@TempDir Path directory) throws Exception {
@@ -199,15 +340,46 @@ class DesktopDemoTest {
                 assertEquals(expected.number(), FieldSet.of(actual).read("atomicNumber").toString());
             }
 
-            SwingUtilities.invokeAndWait(() -> createAbcdQuiz(QuizFactory.domainSetupPanel(domain), 8));
+            SwingUtilities.invokeAndWait(() -> createAbcdQuiz(QuizFactory.domainSetupPanel(domain), "Element", 8, SYMBOL));
             awaitQuizFrame(quizFrame);
             SwingUtilities.invokeAndWait(() -> playAllRounds(quizFrame.get()));
         } finally {
-            SwingUtilities.invokeAndWait(() -> {
-                if (quizFrame.get() != null) quizFrame.get().dispose();
-                if (workbench.get() != null) workbench.get().close();
-            });
+            closeDemo(workbench, quizFrame);
         }
+    }
+
+    private static DomainStorage prepareDemo(Path directory) throws Exception {
+        var prepare = new ProcessBuilder("bash", "../scripts/demo.sh", "prepare")
+                .redirectErrorStream(true);
+        prepare.environment().put("QUIZ_DEMO_DIR", directory.toString());
+        var setup = prepare.start();
+        assertTrue(setup.waitFor(10, TimeUnit.SECONDS), "Preparing the local demo should finish quickly");
+        assertEquals(0, setup.exitValue(), new String(setup.getInputStream().readAllBytes()));
+
+        return DomainStorage.in(directory.resolve("data/wikidata").toFile());
+    }
+
+    private static void showSavedInstances(DomainModel project, AtomicReference<UnifiedWorkbenchPanel> workbench,
+                                           String title) throws Exception {
+        var shown = new AtomicReference<UnifiedWorkbenchPanel.InstancesShown>();
+        SwingUtilities.invokeAndWait(() -> {
+            var panel = new UnifiedWorkbenchPanel(project);
+            workbench.set(panel);
+            panel.onInstancesShown(shown::set);
+            selectBuildAction(panel, "Load instances");
+            var show = component(panel, JButton.class, button -> "load.instances.show".equals(button.getName()));
+            assertTrue(show.isEnabled());
+            show.doClick(0);
+            assertEquals(new UnifiedWorkbenchPanel.InstancesShown(title, true), shown.get());
+        });
+    }
+
+    private static void closeDemo(AtomicReference<UnifiedWorkbenchPanel> workbench,
+                                  AtomicReference<JFrame> quizFrame) throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            if (quizFrame.get() != null) quizFrame.get().dispose();
+            if (workbench.get() != null) workbench.get().close();
+        });
     }
 
     private static FakeWikidataSparqlClient sparqlFixture() {
@@ -239,15 +411,16 @@ class DesktopDemoTest {
         return api;
     }
 
-    private static void createAbcdQuiz(JPanel setup, int size) {
-        assertEquals(new QuizFactory.QuizClass("Element", size),
-                component(setup, JComboBox.class, box -> "quiz.inputClass".equals(box.getName()))
-                        .getSelectedItem());
+    private static void createAbcdQuiz(JPanel setup, String type, int size, FieldPath queryField) {
+        var picker = component(setup, JComboBox.class, box -> "quiz.inputClass".equals(box.getName()));
+        var selectedClass = new QuizFactory.QuizClass(type, size);
+        picker.setSelectedItem(selectedClass);
+        assertEquals(selectedClass, picker.getSelectedItem());
         component(setup, JRadioButton.class, choice -> "ABCD".equals(choice.getText())).doClick(0);
         var fields = descendants(setup).filter(ViewConfigEditor.class::isInstance)
                 .map(ViewConfigEditor.class::cast).toList();
         assertEquals(2, fields.size());
-        selectOnly(fields.getFirst(), SYMBOL);
+        selectOnly(fields.getFirst(), queryField);
         selectOnly(fields.getLast(), DISPLAY);
         button(setup, "Create quiz").doClick(0);
     }
@@ -283,37 +456,47 @@ class DesktopDemoTest {
         assertEquals(List.of(desired), editor.selectedFieldPaths());
     }
 
+    private static Map<String, Set<String>> quizAnswers(DomainModel domain, String type, String field) {
+        return domain.instancesOf(type).stream()
+                .filter(value -> FieldSet.of(value).read(field) != null)
+                .collect(Collectors.groupingBy(value -> FieldSet.of(value).read(field).toString(),
+                        Collectors.mapping(Viewable::getDisplayName, Collectors.toSet())));
+    }
+
     private static void playAllRounds(JFrame frame) {
-        var expectedNames = ELEMENTS.stream().collect(Collectors.toMap(Element::symbol, Element::label));
+        var expectedNames = ELEMENTS.stream().collect(Collectors.toMap(
+                Element::symbol, element -> Set.of(element.label())));
         for (int round = 1; round <= ELEMENTS.size(); round++) {
-            playRound(frame, round, ELEMENTS.size(), expectedNames);
+            playRound(frame, round, ELEMENTS.size(), "symbol", expectedNames);
         }
         assertTrue(expectedNames.isEmpty());
         component(frame, JLabel.class, label -> label.getText().contains("Quiz completed!"));
     }
 
-    private static void playRound(JFrame frame, int round, int total, Map<String, String> expectedNames) {
+    private static void playRound(JFrame frame, int round, int total, String queryField,
+                                  Map<String, Set<String>> expectedNames) {
         var shell = component(frame, RoundShell.class, unused -> true);
         String progress = "Round " + round + " of " + total;
         component(shell, JLabel.class, label -> progress.equals(label.getText()));
         var prompt = component(shell, Card.class, card -> card.renderedInstance() != null
-                && FieldSet.of(card.renderedInstance()).read("symbol") != null);
-        String symbol = FieldSet.of(prompt.renderedInstance()).read("symbol").toString();
-        String expected = expectedNames.remove(symbol);
-        assertNotNull(expected, "each symbol should be asked once");
+                && FieldSet.of(card.renderedInstance()).read(queryField) != null);
+        String question = FieldSet.of(prompt.renderedInstance()).read(queryField).toString();
+        Set<String> expected = expectedNames.remove(question);
+        assertNotNull(expected, "each question should be asked once");
         var choices = component(shell, ChoiceBoard.class, unused -> true).choices();
         assertEquals(4, choices.size());
         var advance = button(shell, round == total ? "Finish" : "Next");
 
-        var wrong = choices.stream().filter(choice -> !expected.equals(choice.item().getDisplayName()))
+        var wrong = choices.stream().filter(choice -> !expected.contains(choice.item().getDisplayName()))
                 .findFirst().orElseThrow().card();
         wrong.dispatchEvent(new MouseEvent(wrong, MouseEvent.MOUSE_PRESSED, 0, 0, 1, 1, 1, false));
         assertFalse(advance.isEnabled(), "a distractor must not unlock the next round");
 
-        var correct = choices.stream().filter(choice -> expected.equals(choice.item().getDisplayName()))
-                .findFirst().orElseThrow().card();
-        assertEquals(expected, correct.card().getTitle());
-        correct.dispatchEvent(new MouseEvent(correct, MouseEvent.MOUSE_PRESSED, 0, 0, 1, 1, 1, false));
+        var correct = choices.stream().filter(choice -> expected.contains(choice.item().getDisplayName()))
+                .findFirst().orElseThrow();
+        assertEquals(correct.item().getDisplayName(), correct.card().card().getTitle());
+        var correctCard = correct.card();
+        correctCard.dispatchEvent(new MouseEvent(correctCard, MouseEvent.MOUSE_PRESSED, 0, 0, 1, 1, 1, false));
         assertTrue(advance.isEnabled());
         advance.doClick(0);
     }

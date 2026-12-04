@@ -12,6 +12,33 @@
         "ElementFamily"
       ],
       "served": true
+    },
+    {
+      "name": "Cats",
+      "key": "cats",
+      "rootClass": "MammalSpecies",
+      "modelPath": "cats/cats.model.json",
+      "ruletreePath": "cats/cats.ruletree.json",
+      "snapshotPath": "cats/cats.snapshot.json",
+      "types": [
+        "MammalSpecies",
+        "Taxon"
+      ],
+      "served": true
+    },
+    {
+      "name": "Egyptian Gods",
+      "key": "egyptiangods",
+      "rootClass": "EgyptianDeity",
+      "modelPath": "egyptiangods/egyptiangods.model.json",
+      "ruletreePath": "egyptiangods/egyptiangods.ruletree.json",
+      "snapshotPath": "egyptiangods/egyptiangods.snapshot.json",
+      "types": [
+        "EgyptianDeity",
+        "DeityGroup",
+        "AssessorOfMaat"
+      ],
+      "served": true
     }
   ]
 }
