@@ -586,18 +586,25 @@ public final class TransformController {
 
     private <G extends EditableGroup> G addGroup(EditableGroup parent, G group) {
         parent.addGroup(group);
-        recordGroupChange("Added", parent, group);
+        var project = domain.capability(ProjectBacking.class);
+        if (project != null) project.recordModelChange("Added " + groupSubject(parent, group));
         return group;
     }
 
-    private void recordGroupChange(String action, EditableGroup parent, EditableGroup group) {
-        var project = domain.capability(ProjectBacking.class);
-        if (project == null) return;
+    private static String groupSubject(EditableGroup parent, EditableGroup group) {
         String kind = group instanceof OperationGroup ? "filter group" : "group";
-        String subject = kind + " “" + group.name() + "” under “" + parent.getFullName() + "”";
-        // Removing a group added in this session leaves nothing to save.
-        if ("Removed".equals(action) && project.forgetModelChange("Added " + subject)) return;
-        project.recordModelChange(action + " " + subject);
+        return kind + " “" + group.name() + "” under “" + parent.getFullName() + "”";
+    }
+
+    private static boolean forgetAddedGroups(
+            ProjectBacking project, EditableGroup parent, EditableGroup group) {
+        boolean addedInSession = project.forgetModelChange("Added " + groupSubject(parent, group));
+        for (var child : group.getChildren()) {
+            if (child instanceof EditableGroup editable && editable.getParent() == group) {
+                forgetAddedGroups(project, group, editable);
+            }
+        }
+        return addedInSession;
     }
 
     /** Define a subclass from a group's members; returns how many were assigned (members
@@ -669,8 +676,12 @@ public final class TransformController {
                 || !(group.getParent() instanceof EditableGroup parent)) {
             return false;
         }
+        // Read descendant paths while the branch is still attached.
+        var project = domain.capability(ProjectBacking.class);
+        if (project != null && !forgetAddedGroups(project, parent, group)) {
+            project.recordModelChange("Removed " + groupSubject(parent, group));
+        }
         parent.removeGroup(group);
-        recordGroupChange("Removed", parent, group);
         return true;
     }
 

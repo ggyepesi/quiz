@@ -1,9 +1,17 @@
 package domain.transform.ui;
 
+import dataset.DomainStorage;
+import domain.build.ProjectSave;
+import domain.config.GeneratedProjectModel;
+import domain.runtime.WikidataDynamicObject;
+import domain.transform.EditableGroup;
+import domain.transform.app.DomainCatalog;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import objectview.Viewable;
 import objectview.field.FieldPath;
 
+import java.nio.file.Path;
 import java.util.Collection;
 import java.util.List;
 
@@ -260,6 +268,41 @@ class TransformControllerTest {
         assertTrue(c.removeGroup("City", filtered));
         assertTrue(europe.getChildren().isEmpty());
         assertFalse(c.removeGroup("City", root));
+    }
+
+    @Test void removingANewGroupClearsAdditionsUnderItButKeepsOtherEdits(@TempDir Path directory)
+            throws Exception {
+        var storage = DomainStorage.in(directory.toFile());
+        var model = new GeneratedProjectModel();
+        model.name("Taxa");
+        model.rootClass().className("Taxon");
+        model.rootClass().seedQids().add("Q1");
+        var taxon = new WikidataDynamicObject("Q1", "Example taxon");
+        taxon.type("Taxon");
+        ProjectSave.plan(new ProjectSave.Input(model,
+                new ProjectSave.Run(List.of(taxon), List.of(), null, model), null, List.of()),
+                storage).write();
+        var domain = DomainCatalog.modelBacked(storage).getFirst().opener().open();
+        var backing = domain.capability(ProjectBacking.class);
+        var controller = new TransformController(domain, null);
+        var root = (EditableGroup) controller.groupRoot("Taxon");
+
+        var removed = controller.addManualGroup(root, "First branch");
+        var child = controller.addManualGroup(removed, "Nested group");
+        controller.addManualGroup(child, "Deeply nested group");
+        var kept = controller.addManualGroup(root, "Second branch");
+        controller.addManualGroup(kept, "Nested group");
+        assertEquals(5, backing.unsavedModelChanges().size());
+
+        assertTrue(controller.removeGroup("Taxon", removed));
+
+        assertEquals(List.of(kept), List.copyOf(root.getChildren()));
+        assertEquals(List.of(
+                "Added group “Second branch” under “" + root.getFullName() + "”",
+                "Added group “Nested group” under “" + kept.getFullName() + "”"),
+                backing.unsavedModelChanges());
+        assertTrue(controller.removeGroup("Taxon", kept));
+        assertTrue(backing.unsavedModelChanges().isEmpty());
     }
 
     @Test void createSubclassFromAnEmptyGroupIsRejected() {

@@ -6,15 +6,15 @@
     "kind" : "CLASS",
     "artifact" : "mammals.snapshot.json"
   }, {
-    "declarationId" : "decl:76ad7653-0274-4bde-9d0c-ca9bda983f4a",
-    "name" : "Taxon",
-    "kind" : "CLASS",
-    "artifact" : "mammals.snapshot.json"
-  }, {
     "declarationId" : "decl:a9e80dbb-f100-432a-a668-994c3c1be6d8",
     "name" : "AncestorTaxonDiscovery",
     "kind" : "GRAPH",
     "artifact" : "ancestortaxondiscovery.graph.snapshot.json"
+  }, {
+    "declarationId" : "decl:e5331b48-ba5d-4611-a6e4-0d516d9222b9",
+    "name" : "Taxon",
+    "kind" : "CLASS",
+    "artifact" : "mammals.snapshot.json"
   } ],
-  "snapshotSignature" : "model-v2:ff48efc263a5c781eae3c9d4232f7ba686a04f44b27922c3eb686330b3001903"
+  "snapshotSignature" : "model-v2:2215924a07e1c1850861df9a6dcf600533639e8827351c5ddf2186a308d06821"
 }
