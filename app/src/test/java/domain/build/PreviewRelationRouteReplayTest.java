@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Preview must interpret configured sources through the same semantic stages as a run. */
@@ -132,8 +133,13 @@ class PreviewRelationRouteReplayTest {
             }
         };
         StringBuilder log = new StringBuilder();
-        pipeline.fullRun(model, 1, null, GenerationLog.of(log::append), api,
+        var preview = pipeline.fullRun(model, 1, null, GenerationLog.of(log::append), api,
                 new work.CancellationToken(), plan, null);
+        if (withRoute) {
+            assertTrue(preview.ownedCompositionAudit().executed());
+            assertNull(owner.get("birthName"), "an owner link alone does not populate the component");
+            assertTrue(preview.dynamicObjects().stream().noneMatch(WikidataDynamicObject::isPart));
+        }
         return log.toString();
     }
 

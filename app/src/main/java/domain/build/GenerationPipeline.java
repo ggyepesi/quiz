@@ -485,6 +485,12 @@ public class GenerationPipeline {
 
         // displayName from each class's CanonicalSpec (see Canonicalization).
         domain.compile.transform.Canonicalization.apply(snapshot, dynamicObjects, log);
+        if (semantic != null) {
+            // A class preview can compose parts when an entity-valued source replays
+            // semantics. Apply the same content rule before showing those parts.
+            domain.compile.transform.EntityFieldTypeConstraints.apply(snapshot, dynamicObjects, log);
+            domain.compile.transform.OwnedComponents.pruneValuelessParts(snapshot, dynamicObjects);
+        }
 
         // Resolve units BEFORE building the runtime. The mapper reads
         // field.unit() live at materialize, and buildRuntime happens to share the
