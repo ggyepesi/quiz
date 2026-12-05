@@ -104,6 +104,8 @@ The pipeline's order encodes real dependencies. Changing it means checking these
    source identity and admission are evidence of existence, and statements keep their stricter
    declared-end rule. `ConstructedInstanceContent` states the rule generally; another constructed
    kind joins it only when something forces it.
+7. Rebuild inverses from surviving owned parts in the current project pool. The reverse
+   link points to the exact part, and its target must already have the declared type.
 
 An owned class is produced per owning instance on the OWNER's QID; being owned is a property of
 the CLASS, where it is produced is a property of the FIELD (the production site is part of the

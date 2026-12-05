@@ -178,7 +178,7 @@ public final class ProjectSaveGuard {
                 versions.put(path, previous != null && fileKey != null && previous.size() == size
                         && previous.modified().equals(modified)
                         && java.util.Objects.equals(previous.fileKey(), fileKey)
-                        ? previous : new Version(size, modified, fileKey, digest(path)));
+                        ? previous : new Version(size, modified, fileKey, fingerprint(path)));
             } catch (NoSuchFileException missing) {
                 // Absence matters too: a new file is a change to the baseline.
             }
@@ -190,7 +190,7 @@ public final class ProjectSaveGuard {
         return version == null ? null : version.digest();
     }
 
-    private static String digest(Path path) throws IOException {
+    public static String fingerprint(Path path) throws IOException {
         try {
             MessageDigest sha = MessageDigest.getInstance("SHA-256");
             try (var in = new DigestInputStream(Files.newInputStream(path), sha)) {

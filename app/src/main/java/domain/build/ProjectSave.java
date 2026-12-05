@@ -389,8 +389,8 @@ public final class ProjectSave {
     private GeneratedClassModel outputClass(Publication publication) {
         GeneratedClassModel output = input.model().findClassById(
                 publication.classDeclarationId());
-        if (output == null || !output.materializedByTransformation()) {
-            throw new IllegalStateException("The materialized class selected for publication "
+        if (output == null || !population(publication).publishesInstances(input.model())) {
+            throw new IllegalStateException("The class selected for typed publication "
                     + "no longer exists: " + publication.classDeclarationId());
         }
         return output;

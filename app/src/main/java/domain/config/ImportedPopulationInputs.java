@@ -33,6 +33,11 @@ public final class ImportedPopulationInputs {
         if (project == null) return new ImportedPopulationInputs(Map.of(), Map.of());
 
         Set<String> referencedSelections = new LinkedHashSet<>();
+        for (String id : project.populationInputIds()) {
+            if (project.findSelectionById(id) instanceof PopulationSelection population) {
+                referencedSelections.add(population.name());
+            }
+        }
         for (GeneratedClassModel clazz : project.classes()) {
             if (clazz == null || clazz.isImported()) continue;
             addBound(referencedSelections, clazz.membership());

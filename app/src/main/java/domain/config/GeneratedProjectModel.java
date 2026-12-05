@@ -5,6 +5,7 @@ import domain.datasource.graph.GraphDiscoveryConfiguration;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 
 public class GeneratedProjectModel {
@@ -40,6 +41,17 @@ public class GeneratedProjectModel {
     private final List<EntityKindRule> entityKindRules = new ArrayList<>();
     private final List<EntityRepresentationRule> entityRepresentationRules = new ArrayList<>();
     private final List<ModelImport> imports = new ArrayList<>();
+    @com.fasterxml.jackson.annotation.JsonInclude(
+            com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+    private final List<DomainField> domainFields = new ArrayList<>();
+
+    /** A field authored by a domain on a class whose declaration belongs to a model. */
+    public record DomainField(String classDeclarationId, GeneratedFieldModel field) {
+        DomainField copy() { return new DomainField(classDeclarationId, field.copy()); }
+    }
+    @com.fasterxml.jackson.annotation.JsonInclude(
+            com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+    private final List<String> populationInputIds = new ArrayList<>();
     @com.fasterxml.jackson.annotation.JsonInclude(
             com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
     private final List<ImportedGraphInputs> importedGraphInputs = new ArrayList<>();
@@ -137,6 +149,78 @@ public class GeneratedProjectModel {
     }
 
     public boolean isModel() { return projectKind() == ProjectKind.MODEL; }
+
+    public List<DomainField> domainFields() {
+        return List.copyOf(domainFields);
+    }
+
+    public boolean canAddField(GeneratedClassModel owner) {
+        return owner != null && (!owner.isImported() || !isModel());
+    }
+
+    public boolean ownsField(GeneratedClassModel owner, GeneratedFieldModel field) {
+        return owner == null || !owner.isImported()
+                || domainFields.stream().anyMatch(addition ->
+                        owner.declarationId().equals(addition.classDeclarationId())
+                                && (addition.field() == field
+                                    || containsField(addition.field().fields(), field)));
+    }
+
+    public GeneratedFieldModel addField(GeneratedClassModel owner, String name,
+                                        FieldType type, FieldCardinality cardinality) {
+        if (!canAddField(owner)) throw new IllegalArgumentException("The class is read-only here.");
+        if (!owner.isImported()) return owner.addField(name, type, cardinality);
+        if (name == null || name.isBlank() || GeneratedClassModel.isReservedFieldName(name)) {
+            throw new IllegalArgumentException("Enter a non-reserved field name.");
+        }
+        ensureDeclarationIdentities();
+        if (owner.effectiveFields(this).stream().anyMatch(field -> field.name().equals(name))) {
+            throw new IllegalArgumentException(owner.className() + " already has a field named " + name);
+        }
+        var field = new GeneratedFieldModel(name, type, cardinality);
+        domainFields.add(new DomainField(owner.declarationId(), field));
+        bindDomainFields();
+        return field;
+    }
+
+    public boolean removeField(GeneratedClassModel owner, GeneratedFieldModel field) {
+        if (owner == null) return false;
+        if (!owner.isImported()) return owner.fields().remove(field);
+        if (!domainFields.removeIf(addition -> addition.field() == field
+                && owner.declarationId().equals(addition.classDeclarationId()))) return false;
+        bindDomainFields();
+        return true;
+    }
+
+    /** Bind the domain's declarations after imports are resolved, without modifying their model fields. */
+    private void bindDomainFields() {
+        if (domainFields.isEmpty()) {
+            for (var owner : classes) owner.domainFields(List.of());
+            return;
+        }
+        var byClass = new LinkedHashMap<String, List<GeneratedFieldModel>>();
+        for (var addition : domainFields) {
+            byClass.computeIfAbsent(addition.classDeclarationId(), ignored -> new ArrayList<>())
+                    .add(addition.field());
+        }
+        for (var owner : classes) {
+            owner.domainFields(owner.isImported()
+                    ? byClass.getOrDefault(owner.declarationId(), List.of())
+                    : List.of());
+        }
+    }
+
+    void restoreDomainFields(GeneratedProjectModel source) {
+        domainFields.clear();
+        source.domainFields.stream().map(DomainField::copy).forEach(domainFields::add);
+        bindDomainFields();
+        reconcileSourceBindingTargets();
+    }
+
+    void unbindDomainFields() {
+        domainFields.clear();
+        bindDomainFields();
+    }
 
     /** Reuse and execution are independent: a complete model can generate locally. */
     public boolean supportsExecution() {
@@ -397,6 +481,14 @@ public class GeneratedProjectModel {
         return Collections.unmodifiableList(imports);
     }
 
+    public List<String> populationInputIds() { return List.copyOf(populationInputIds); }
+
+    public void usePopulationInput(PopulationSelection population, boolean use) {
+        String id = population.declarationId();
+        if (use && !populationInputIds.contains(id)) populationInputIds.add(id);
+        if (!use) populationInputIds.remove(id);
+    }
+
     public void imports(List<ModelImport> values) {
         imports.clear();
         if (values != null) values.stream().filter(java.util.Objects::nonNull)
@@ -476,6 +568,11 @@ public class GeneratedProjectModel {
                 .forEach(this.entityRepresentationRules::add);
         this.imports.clear();
         other.imports.stream().map(ModelImport::copy).forEach(this.imports::add);
+        this.domainFields.clear();
+        this.domainFields.addAll(other.domainFields);
+        bindDomainFields();
+        this.populationInputIds.clear();
+        this.populationInputIds.addAll(other.populationInputIds);
         this.importedGraphInputs.clear();
         this.importedGraphInputs.addAll(other.importedGraphInputs);
         this.buildOperations(other.buildOperations);
@@ -658,6 +755,7 @@ public class GeneratedProjectModel {
         replacement.declarationId(existing.declarationId());
         classes.set(index, replacement);
         if (rootClass == existing) rootClass = replacement;
+        bindDomainFields();
     }
 
     public void replaceSelection(Selection replacement) {
@@ -1069,6 +1167,9 @@ public class GeneratedProjectModel {
         for (ModelImport dependency : imports) {
             if (dependency != null) c.imports.add(dependency.copy());
         }
+        domainFields.stream().map(DomainField::copy).forEach(c.domainFields::add);
+        c.bindDomainFields();
+        c.populationInputIds.addAll(populationInputIds);
         c.importedGraphInputs.addAll(importedGraphInputs);
         c.buildOperations(buildOperations);
 
@@ -1108,6 +1209,7 @@ public class GeneratedProjectModel {
         }
 
         classes.remove(c);
+        domainFields.removeIf(addition -> c.declarationId().equals(addition.classDeclarationId()));
     }
 
     @Override

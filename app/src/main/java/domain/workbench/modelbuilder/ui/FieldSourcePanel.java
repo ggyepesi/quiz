@@ -599,10 +599,16 @@ public class FieldSourcePanel extends JPanel {
         refreshImportedSourceEditability();
     }
 
+    /** Without a project, only an imported class marks a field as read-only. */
+    private boolean ownsField(GeneratedClassModel owner, GeneratedFieldModel candidate) {
+        return projectModel == null ? owner == null || !owner.isImported()
+                : projectModel.ownsField(owner, candidate);
+    }
+
     boolean canEditImportedSource() {
         var owner = ownerClass();
         var site = selectedSourceSite();
-        if (!allowsImportedSourceOverrides || owner == null || !owner.isImported()
+        if (!allowsImportedSourceOverrides || projectModel == null || ownsField(owner, field)
                 || site == null || OwnedClassSemantics.isOwnerReferenceField(owner, field)) return false;
         var producer = projectModel.findClass(site.ownerClass());
         return producer != null && !producer.isImported();
@@ -610,7 +616,7 @@ public class FieldSourcePanel extends JPanel {
 
     private void refreshImportedSourceEditability() {
         var owner = ownerClass();
-        if (owner == null || !owner.isImported()) return;
+        if (projectModel == null || ownsField(owner, field)) return;
         boolean localSite = canEditImportedSource();
         EditableComponents.setEditable(acquisitionForm, localSite);
         refreshStatementFieldControls();
@@ -1029,7 +1035,7 @@ public class FieldSourcePanel extends JPanel {
         if (field == null) return "Select an entity-list field first.";
         GeneratedClassModel owner = ownerClass();
         if (owner == null) return "The selected field does not belong to this project.";
-        if (owner.isImported()) {
+        if (!ownsField(owner, field)) {
             return "This field is imported; add the route in " + owner.importedFrom() + ".";
         }
         if (field.type() != FieldType.ENTITY
@@ -1184,8 +1190,8 @@ public class FieldSourcePanel extends JPanel {
 
     private void clearSourceOverride() {
         OwnedComponentSite site = selectedSourceSite();
-        if (site == null || projectModel == null || ownerClass() != null
-                && ownerClass().isImported() && !canEditImportedSource()) return;
+        if (site == null || projectModel == null
+                || !ownsField(ownerClass(), field) && !canEditImportedSource()) return;
         GeneratedFieldModel ownership = OwnedFieldSources.ownershipField(projectModel, site);
         OwnedFieldSources.removeOverride(ownership, componentFieldPath());
         FieldSourceBindings.synchronizeForSave(projectModel);
@@ -2586,7 +2592,7 @@ public class FieldSourcePanel extends JPanel {
 
     private boolean apply(boolean announce) {
         GeneratedClassModel owner = ownerClass();
-        if (inspectingSavedField || field == null || (owner != null && owner.isImported() && !canEditImportedSource())
+        if (inspectingSavedField || field == null || (!ownsField(owner, field) && !canEditImportedSource())
                 || OwnedClassSemantics.isOwnerReferenceField(owner, field)) {
             return false;
         }
@@ -2690,7 +2696,7 @@ public class FieldSourcePanel extends JPanel {
                 }
             }
         }
-        if (owner != null && owner.isImported()) {
+        if (!ownsField(owner, field)) {
             FieldSourceBindings.synchronizeForSave(projectModel);
             return new WriteResult(null, source == null
                     ? displayedSource.propertyLabel() : source.propertyLabel(), false);
@@ -2852,7 +2858,7 @@ public class FieldSourcePanel extends JPanel {
     private EditedField editedField() {
         if (field == null || projectModel == null) return null;
         GeneratedClassModel owner = ownerClass();
-        if (owner == null || owner.isImported() && !canEditImportedSource()
+        if (owner == null || !ownsField(owner, field) && !canEditImportedSource()
                 || OwnedClassSemantics.isOwnerReferenceField(owner, field)) return null;
         String path = domain.config.OwnedFieldSources.declaredFieldPath(owner, field);
         GeneratedProjectModel copy = projectModel.copy();
@@ -3477,7 +3483,7 @@ public class FieldSourcePanel extends JPanel {
                 && owner.groupSpec().membersField().equals(field.name())
                 && GroupClassSpec.acceptsMembersDefinition(fieldDefinitionPanel.definition());
         applicable(corroboratedMembershipRow, groupMembers || corroboratedMembership.isSelected());
-        corroboratedMembership.setEnabled(owner != null && !owner.isImported()
+        corroboratedMembership.setEnabled(owner != null && ownsField(owner, field)
                 && (groupMembers || corroboratedMembership.isSelected()));
     }
 

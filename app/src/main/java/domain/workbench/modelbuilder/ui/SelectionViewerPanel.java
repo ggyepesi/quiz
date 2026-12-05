@@ -39,6 +39,8 @@ public class SelectionViewerPanel extends JPanel {
     private final JButton addQids = new JButton("Add QIDs…");
     private boolean editingEnabled = true;
     private final JButton addPopulationMembers = new JButton("Add selected instances");
+    private final JCheckBox publishInstances = new JCheckBox("Publish instances during Build");
+    private final JCheckBox usePublishedInstances = new JCheckBox("Use published instances in this project");
     // Labels this panel has been told, by QID. A vocabulary stores QIDs only, so
     // without this the six prizes just picked BY LABEL redraw as six bare QIDs.
     private final Map<String, String> knownLabels = new HashMap<>();
@@ -73,6 +75,8 @@ public class SelectionViewerPanel extends JPanel {
         entityActions.add(addQids);
         entityActions.add(addPopulationMembers);
         entityActions.add(removeButton);
+        entityActions.add(publishInstances);
+        entityActions.add(usePublishedInstances);
         JPanel south = new JPanel(new BorderLayout());
         south.add(entityActions, BorderLayout.NORTH);
         south.add(status, BorderLayout.SOUTH);
@@ -85,6 +89,19 @@ public class SelectionViewerPanel extends JPanel {
         removeButton.addActionListener(e -> removeSelectedEntities());
         addQids.addActionListener(e -> addQids());
         addPopulationMembers.addActionListener(e -> addPopulationMembers());
+        publishInstances.addActionListener(e -> {
+            if (chosenSelection() instanceof PopulationSelection population) {
+                population.publishInstances(publishInstances.isSelected());
+                afterChange.accept(population);
+                updateActions();
+            }
+        });
+        usePublishedInstances.addActionListener(e -> {
+            if (chosenSelection() instanceof PopulationSelection population) {
+                project.usePopulationInput(population, usePublishedInstances.isSelected());
+                afterChange.accept(population);
+            }
+        });
         refreshSelections();
     }
 
@@ -126,7 +143,8 @@ public class SelectionViewerPanel extends JPanel {
     }
 
     private boolean writable(Selection selection) {
-        return editingEnabled && selection != null && editable.test(selection);
+        return editingEnabled && selection != null && editable.test(selection)
+                && (!(selection instanceof PopulationSelection population) || !population.publishesInstances(project));
     }
 
     private void addQids() {
@@ -330,6 +348,19 @@ public class SelectionViewerPanel extends JPanel {
 
     void updateActions() {
         Selection selection = chosenSelection();
+        var selectedPopulation = selection instanceof PopulationSelection population ? population : null;
+        var selectedClass = selectedPopulation == null ? null : project.findClass(selectedPopulation.className());
+        boolean localGenerated = selectedClass != null && !selectedClass.isImported()
+                && !selectedClass.materializedByTransformation() && !selectedPopulation.isImported();
+        publishInstances.setVisible(addQids.isVisible() && localGenerated);
+        publishInstances.setEnabled(editingEnabled);
+        publishInstances.setSelected(localGenerated && selectedPopulation.publishInstances());
+        boolean importedPublication = selectedPopulation != null && selectedPopulation.isImported()
+                && selectedPopulation.publishesInstances(project);
+        usePublishedInstances.setVisible(addQids.isVisible() && importedPublication);
+        usePublishedInstances.setEnabled(editingEnabled);
+        usePublishedInstances.setSelected(importedPublication
+                && project.populationInputIds().contains(selectedPopulation.declarationId()));
         boolean writable = writable(selection);
         addQids.setEnabled(writable);
         boolean population = selection instanceof PopulationSelection;

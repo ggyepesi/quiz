@@ -98,7 +98,7 @@ public final class DomainSave {
      */
     private static final java.util.Set<String> OUTSIDE_GENERATION =
             java.util.Set.of("graphSource", "importedGraphInputs", "transformationSource", "buildOperations",
-                    "excludeFromQuiz", "includeMemberBranches");
+                    "excludeFromQuiz", "includeMemberBranches", "publishInstances", "populationInputIds");
 
     /**
      * Values used while mapping raw snapshot data, but not while acquiring or storing it.
@@ -117,6 +117,13 @@ public final class DomainSave {
         try {
             String json = withoutDeclarationIdentities(
                     new GeneratedProjectModelStore().toJson(persistedModel(model)));
+            if (!model.domainFields().isEmpty()) {
+                // Additions store the owner by declaration ID. The fingerprint still
+                // needs the semantic owner after stripping declaration identities.
+                json += "\nDomain field owners " + model.domainFields().stream()
+                        .map(addition -> model.findClassById(addition.classDeclarationId()).className())
+                        .toList();
+            }
             byte[] hash = MessageDigest.getInstance("SHA-256")
                     .digest(json.getBytes(StandardCharsets.UTF_8));
             StringBuilder out = new StringBuilder();
@@ -155,8 +162,8 @@ public final class DomainSave {
             // A generated population is an OUTPUT of this project's build. Its rule and
             // producer affect generation; the QIDs it publishes do not feed the owner
             // back into its own upstream generation and must not make it stale forever.
-            if (object.has("instanceQids") && materializedClasses.contains(
-                    object.path("className").asText(""))) {
+            if (object.has("instanceQids") && (object.path("publishInstances").asBoolean()
+                    || materializedClasses.contains(object.path("className").asText("")))) {
                 object.remove("instanceQids");
             }
             object.remove(DECLARATION_IDENTITY_FIELDS);

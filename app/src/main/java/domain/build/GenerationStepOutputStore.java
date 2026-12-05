@@ -67,9 +67,10 @@ public final class GenerationStepOutputStore {
     /** Writes {@code run} as this step's output; returns the files written. */
     public List<String> save(GeneratedProjectModel model, GenerationRun run,
                              GraphDiscoveryState graphDiscovery,
-                             Map<String, List<String>> acquisitions) throws IOException {
+                             Map<String, List<String>> acquisitions,
+                             Map<String, String> publications) throws IOException {
         return save(model, run.dynamicObjects(), run.loadedDeclarations(),
-                run.selfReferenceAudit().ledger(), graphDiscovery, acquisitions);
+                run.selfReferenceAudit().ledger(), graphDiscovery, acquisitions, publications);
     }
 
     public List<String> save(GeneratedProjectModel model, List<WikidataDynamicObject> objects,
@@ -77,6 +78,13 @@ public final class GenerationStepOutputStore {
                              SelfReferenceLedger selfReferences,
                              GraphDiscoveryState graphDiscovery,
                              Map<String, List<String>> acquisitions) throws IOException {
+        return save(model, objects, loadedDeclarations, selfReferences, graphDiscovery, acquisitions, Map.of());
+    }
+
+    private List<String> save(GeneratedProjectModel model, List<WikidataDynamicObject> objects,
+                              List<LoadedDeclaration> loadedDeclarations, SelfReferenceLedger selfReferences,
+                              GraphDiscoveryState graphDiscovery, Map<String, List<String>> acquisitions,
+                              Map<String, String> publications) throws IOException {
         Objects.requireNonNull(model, "model");
         File directory = snapshot.getParentFile();
         if (directory != null) Files.createDirectories(directory.toPath());
@@ -86,7 +94,7 @@ public final class GenerationStepOutputStore {
             new WikidataDynamicObjectJsonStore().saveWithFieldGraph(objects, snapshotTemp,
                     model, loadedDeclarations, graphDiscovery, selfReferences);
             JSON.writerWithDefaultPrettyPrinter().writeValue(metadataTemp,
-                    new Metadata(DomainSave.signature(model), acquisitions));
+                    new Metadata(DomainSave.signature(model), acquisitions, publications));
             Files.deleteIfExists(metadata.toPath());
             DomainStorage.replaceAtomically(snapshotTemp, snapshot);
             DomainStorage.replaceAtomically(metadataTemp, metadata);
@@ -114,12 +122,15 @@ public final class GenerationStepOutputStore {
         public String modelSignature;
         /** Supplemental identities requested, by the class that acquired them. */
         public Map<String, List<String>> acquisitions = Map.of();
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+        public Map<String, String> publications = Map.of();
 
         public Metadata() { }
 
-        Metadata(String modelSignature, Map<String, List<String>> acquisitions) {
+        Metadata(String modelSignature, Map<String, List<String>> acquisitions, Map<String, String> publications) {
             this.modelSignature = modelSignature;
             this.acquisitions = normalized(acquisitions);
+            this.publications = Map.copyOf(publications);
         }
 
         /** Whether this output was produced for exactly {@code requested}. */

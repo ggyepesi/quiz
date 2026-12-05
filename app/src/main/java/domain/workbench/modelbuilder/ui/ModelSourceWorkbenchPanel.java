@@ -695,7 +695,7 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
             case GeneratedClassModel clazz -> !clazz.isImported();
             case GeneratedFieldModel field -> {
                 GeneratedClassModel owner = owningClassOf(field);
-                yield (owner == null || !owner.isImported())
+                yield projectModel.ownsField(owner, field)
                         && !domain.config.OwnedClassSemantics.isOwnerReferenceField(owner, field);
             }
             case domain.config.Selection selection -> !selection.isImported();
@@ -820,7 +820,8 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
             kindHeader.setVisible(false);
             showImportedNotice(null);
             fieldSourcePanel.edit(field);
-            showImportedNotice(owningClassOf(field));
+            var owner = owningClassOf(field);
+            showImportedNotice(projectModel.ownsField(owner, field) ? null : owner);
             layout.show(cardPanel, "field");
         } else if (selected instanceof domain.config.Selection selection
                 && selectionEditor != null) {
@@ -1695,7 +1696,7 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
         if (!editingEnabled) return false;
         if (selected instanceof GeneratedFieldModel field) {
             GeneratedClassModel owner = owningClassOf(field);
-            return owner == null || !owner.isImported();
+            return projectModel.ownsField(owner, field);
         }
         return selected instanceof GeneratedClassModel clazz
                 && clazz.classKind() == domain.config.ClassKind.SOURCE

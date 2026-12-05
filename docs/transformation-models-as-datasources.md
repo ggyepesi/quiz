@@ -587,12 +587,13 @@ Class configuration and instance publication cross different boundaries:
 
 An ordinary referenced population's QIDs enter the shared acquisition and materialization
 pipeline, so its members receive the imported class schema without importing the owner's
-intermediate objects. A population over a materialized class uses the same selection boundary;
-the selection also owns one separate typed `*.publication.snapshot.json` artifact, staged by
-`PUBLISH_POPULATION` and written by Save project. The importer loads only the selected members of that publication into the
-shared object graph: transformed fields and
-links survive, no population request is issued, and the owner's complete snapshot remains
-private. This is not class-snapshot import under another name.
+intermediate objects. A population over a materialized class, or a generated class's
+population marked **Publish instances during Build**, owns a separate typed
+`*.publication.snapshot.json` artifact. **Publish population** stages it and **Save project**
+writes it. An importer can explicitly select **Use published instances in this project**.
+The importer reads the selected members with their saved fields and links into its object
+graph. A Build dependency can refresh the owner publication before generation. A change to
+the published records makes the importing Generate step stale even if the QIDs agree.
 
 The UI action is therefore one concept: import/use a population. Showing the class configuration
 that follows it is explanation of its type, not a separate instance-import operation.

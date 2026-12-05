@@ -477,6 +477,10 @@ public final class ProjectBuild {
                 } else if (!recorded.modelSignature.equals(DomainSave.signature(model))) {
                     state = State.STALE;
                     because.add("the model changed since this step generated");
+                } else if (!java.util.Objects.equals(recorded.publications,
+                        ImportedMaterializedPopulationInputs.fingerprints(model, storage))) {
+                    state = State.STALE;
+                    because.add("a published population changed since this step generated");
                 } else if (!recorded.acquired(requested)) {
                     state = State.STALE;
                     because.add("the accepted population input changed: it now requests " + asked
@@ -557,10 +561,9 @@ public final class ProjectBuild {
                     break;
                 }
                 GeneratedClassModel outputClass = model.findClass(population.className());
-                if (outputClass == null || !outputClass.materializedByTransformation()
-                        || outputClass.transformationSource() == null) {
+                if (outputClass == null || population.isImported() || !population.publishesInstances(model)) {
                     state = State.FAILED;
-                    because.add("the population's class has no transformation producer");
+                    because.add("the population is not configured for publication");
                     break;
                 }
                 if (hasMembershipWork(model)
@@ -836,6 +839,7 @@ public final class ProjectBuild {
                 case GENERATE_PROJECT -> {
                     Map<String, List<String>> additions =
                             acquisitionsOf(model, results, operation, step.reviewedAdmissions());
+                    var publicationsRead = ImportedMaterializedPopulationInputs.fingerprints(model, storage);
                     ProcessOutcome<GenerationRun> generated = new GenerateDomainProcess(
                             CompiledPipelineRun.compile(PipelineRequest.generateDomain(
                                     model.copy(), additions)),
@@ -855,6 +859,14 @@ public final class ProjectBuild {
                                 outcome, observer, model.name());
                         continue;
                     }
+                    if (!publicationsRead.equals(ImportedMaterializedPopulationInputs.fingerprints(model, storage))) {
+                        generated.result().runtime().close();
+                        outcome = State.INCOMPLETE;
+                        record(done, new Done(step, Action.STOPPED,
+                                "A published population changed during generation. Run the build again."),
+                                outcome, observer, model.name());
+                        continue;
+                    }
                     List<String> missingAdmissions = missingReviewedAdmissions(
                             step.reviewedAdmissions(), generated.result().dynamicObjects());
                     if (!missingAdmissions.isEmpty()) {
@@ -871,7 +883,7 @@ public final class ProjectBuild {
                             storage, model.name(), operation.declarationId());
                     say.accept("Saving this step's output to "
                             + output.snapshotFile().getPath());
-                    files.addAll(output.save(model, run, ledger, additions));
+                    files.addAll(output.save(model, run, ledger, additions, publicationsRead));
                     record(done, new Done(step, Action.RAN,
                             run.dynamicObjects().size() + " objects -> "
                                     + output.snapshotFile().getPath()), outcome,
@@ -986,6 +998,9 @@ public final class ProjectBuild {
                             observer, model.name());
                 }
                 case SAVE_PROJECT_RESULT -> {
+                    if (run == null && reusedGeneration != null) {
+                        run = loaded(model, storage, snapshot, reusedGeneration, say);
+                    }
                     ProjectSave save = ProjectSave.plan(new ProjectSave.Input(model,
                             run == null ? null : new ProjectSave.Run(run.dynamicObjects(),
                                     run.loadedDeclarations(),

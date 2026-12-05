@@ -82,8 +82,7 @@ public final class ConstructInventory {
                 .filter(id -> {
                     PopulationSelection population = (PopulationSelection)
                             project.findSelectionById(id);
-                    GeneratedClassModel output = project.findClass(population.className());
-                    return output != null && output.materializedByTransformation();
+                    return !population.isImported() && population.publishesInstances(project);
                 })
                 .collect(java.util.stream.Collectors.toUnmodifiableSet());
         java.util.ArrayList<Entry> entries = new java.util.ArrayList<>();

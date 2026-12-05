@@ -14,6 +14,8 @@ public class PopulationSelection extends Selection {
 
     private String className = "";
     private final List<String> instanceQids = new ArrayList<>();
+    @JsonInclude(JsonInclude.Include.NON_DEFAULT)
+    private boolean publishInstances;
 
     public PopulationSelection() {
         super();
@@ -41,9 +43,19 @@ public class PopulationSelection extends Selection {
         addQids(instanceQids, values);
     }
 
+    public boolean publishInstances() { return publishInstances; }
+
+    public void publishInstances(boolean value) { publishInstances = value; }
+
+    public boolean publishesInstances(GeneratedProjectModel project) {
+        var clazz = project.findClass(className());
+        return clazz != null && (publishInstances || clazz.materializedByTransformation());
+    }
+
     @Override
     public boolean isConfigured() {
-        return !name().isBlank() && !className().isBlank() && !instanceQids.isEmpty();
+        return !name().isBlank() && !className().isBlank()
+                && (publishInstances || !instanceQids.isEmpty());
     }
 
     @Override
@@ -52,6 +64,7 @@ public class PopulationSelection extends Selection {
         copyIdentityTo(c);
         c.className = className;
         c.instanceQids.addAll(instanceQids);
+        c.publishInstances = publishInstances;
         return c;
     }
 }

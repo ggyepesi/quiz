@@ -90,6 +90,30 @@ class FieldUnappliedEditsTest {
         });
     }
 
+    @Test void theOrdinaryFieldEditorAppliesDomainFieldsOnAnImportedClass() throws Exception {
+        var project = new GeneratedProjectModelStore().load(
+                Path.of("../data/wikidata/mammals/mammals.model.json").toFile());
+        var person = project.findClass("Person");
+        var local = project.addField(person, "localNote", FieldType.TEXT, FieldCardinality.SINGLE);
+        SwingUtilities.invokeAndWait(() -> {
+            try (var workbench = new ModelSourceWorkbenchPanel(project)) {
+                workbench.edit(local);
+                var editor = (FieldSourcePanel) field(workbench, "fieldSourcePanel");
+                assertFalse(editor.hasUnappliedEdits());
+                assertTrue(required(editor).isEnabled());
+                required(editor).setSelected(true);
+                assertTrue(editor.applyUnappliedEdits(), status(editor));
+                assertTrue(local.required());
+
+                var imported = person.fields().stream()
+                        .filter(value -> value.name().equals("structuredName")).findFirst().orElseThrow();
+                workbench.edit(imported);
+                assertFalse(required(editor).isEnabled());
+                assertFalse(editor.hasUnappliedEdits());
+            }
+        });
+    }
+
     /** If Apply on unchanged controls changed anything, every field would ask. */
     @Test void everyShippedFieldOpensWithoutUnappliedEdits() throws Exception {
         List<String> dirty = new ArrayList<>();
@@ -102,8 +126,8 @@ class FieldUnappliedEditsTest {
                     panel.setProjectModel(model);
                     panel.showLocalFieldEditor();
                     for (GeneratedClassModel clazz : model.classes()) {
-                        if (clazz.isImported()) continue;
                         for (GeneratedFieldModel field : clazz.fields()) {
+                            if (!model.ownsField(clazz, field)) continue;
                             panel.edit(field);
                             fields[0]++;
                             if (panel.hasUnappliedEdits()) {
@@ -540,9 +564,9 @@ class FieldUnappliedEditsTest {
         return (JComboBox<Object>) field(panel, name);
     }
 
-    private static Object field(FieldSourcePanel panel, String name) {
+    private static Object field(Object panel, String name) {
         try {
-            var declared = FieldSourcePanel.class.getDeclaredField(name);
+            var declared = panel.getClass().getDeclaredField(name);
             declared.setAccessible(true);
             return declared.get(panel);
         } catch (ReflectiveOperationException missing) {

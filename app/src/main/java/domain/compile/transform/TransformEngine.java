@@ -8,8 +8,12 @@ import domain.runtime.WikidataDynamicObject;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.function.BiPredicate;
 
 /**
  * Applies Transform constructs to a loaded snapshot pool (the
@@ -252,7 +256,13 @@ public class TransformEngine {
     }
 
     void applyInvert(Collection<WikidataDynamicObject> pool, InvertConstruct c,
-                     java.util.function.BiPredicate<WikidataDynamicObject, String> isOfType) {
+                     BiPredicate<WikidataDynamicObject, String> isOfType) {
+        applyInvert(pool, c, isOfType, true);
+    }
+
+    void applyInvert(Collection<WikidataDynamicObject> pool, InvertConstruct c,
+                     BiPredicate<WikidataDynamicObject, String> isOfType,
+                     boolean mayAssignTargetType) {
         if (pool == null || c == null
                 || c.sourceType() == null || c.refField() == null
                 || c.targetType() == null || c.backRefField() == null) {
@@ -268,12 +278,24 @@ public class TransformEngine {
             }
         }
 
+        Map<WikidataDynamicObject, Set<WikidataDynamicObject>> ownedSources = new IdentityHashMap<>();
         for (WikidataDynamicObject src : sources) {
             for (WikidataDynamicObject target : referencedObjects(src.get(c.refField()))) {
-                if (!isOfType.test(target, c.targetType())) target.type(c.targetType());
-                target.merge(c.backRefField(), src);
+                if (!isOfType.test(target, c.targetType())) {
+                    if (!mayAssignTargetType) continue;
+                    target.type(c.targetType());
+                }
+                if (mayAssignTargetType) {
+                    target.merge(c.backRefField(), src);
+                } else {
+                    // Owned records can share their owner's QID. Deduplicate using
+                    // the record identity, which includes the production site.
+                    ownedSources.computeIfAbsent(target, ignored -> new LinkedHashSet<>()).add(src);
+                }
             }
         }
+        ownedSources.forEach((target, records) ->
+                target.put(c.backRefField(), new ArrayList<>(records)));
     }
 
     /**

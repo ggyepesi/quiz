@@ -6,6 +6,7 @@ import domain.datasource.wikipedia.WikipediaDatasourceProvider;
 
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -46,9 +47,16 @@ public final class GeneratedProjectModelValidator {
 
         validateUniqueClassNames(project, problems);
         validateUniqueDeclarationIds(project, problems);
+        validateDomainFields(project, problems);
         ConfigurationReferenceInventory references =
                 ConfigurationReferenceInventory.of(project);
         validateSelectionsAndKindRules(project, problems);
+        for (String id : project.populationInputIds()) {
+            if (!(project.findSelectionById(id) instanceof PopulationSelection population)
+                    || !population.isImported() || !population.publishesInstances(project)) {
+                problems.add(Problem.error("Population inputs", "A population input must name an imported publication."));
+            }
+        }
         validateTextSources(project, problems);
         validateTransformations(project, problems);
         validateTransformationBuildSteps(project, problems);
@@ -410,12 +418,11 @@ public final class GeneratedProjectModelValidator {
         for (Selection selection : project.selections()) {
             if (!(selection instanceof PopulationSelection population)
                     || population.isImported()) continue;
-            GeneratedClassModel output = project.findClass(population.className());
-            if (output == null || !output.materializedByTransformation()) continue;
+            if (!population.publishesInstances(project)) continue;
             if (!has.test(BuildOperation.Kind.PUBLISH_POPULATION, population.declarationId())) {
                 problems.add(Problem.warning(population.name(), "The build has no step "
                         + "Publish population " + population.name() + ", so no importer can "
-                        + "read its " + output.className() + " members; add it to the Build "
+                        + "read its " + population.className() + " members; add it to the Build "
                         + "list."));
             }
         }
@@ -428,11 +435,9 @@ public final class GeneratedProjectModelValidator {
                             : "its class is not a materialized transformation";
                 }
                 case PUBLISH_POPULATION -> {
-                    GeneratedClassModel target = operation.selectionTarget(project)
-                            instanceof PopulationSelection population
-                            ? project.findClass(population.className()) : null;
-                    yield target != null && target.materializedByTransformation() ? null
-                            : "its population is not drawn from a materialized transformation";
+                    yield operation.selectionTarget(project) instanceof PopulationSelection population
+                            && !population.isImported() && population.publishesInstances(project) ? null
+                            : "its population is not configured for publication";
                 }
                 default -> null;
             };
@@ -1337,6 +1342,28 @@ public final class GeneratedProjectModelValidator {
                 problems.add(Problem.error("Entity representations",
                         "Duplicate representation " + rule.roleClassName() + " -> "
                                 + rule.representationClassName() + "."));
+            }
+        }
+    }
+
+    private static void validateDomainFields(
+            GeneratedProjectModel project, List<Problem> problems) {
+        var namesByClass = new LinkedHashMap<String, Set<String>>();
+        for (var addition : project.domainFields()) {
+            var owner = project.findClassById(addition.classDeclarationId());
+            String name = addition.field().name();
+            if (project.isModel() || owner == null || !owner.isImported()) {
+                problems.add(Problem.error(name, "A domain field must belong to an imported class."));
+                continue;
+            }
+            var names = namesByClass.computeIfAbsent(owner.declarationId(), ignored -> new HashSet<>());
+            var base = project.resolveClass(owner.baseClassId(), owner.baseClassName());
+            if (!names.add(name) || owner.declaredFields().stream()
+                        .anyMatch(field -> field != null && field.name().equals(name))
+                    || base != null && base.effectiveFields(project).stream()
+                            .anyMatch(field -> field.name().equals(name))) {
+                problems.add(Problem.error(owner.className() + "." + name,
+                        "A domain field must have a different name from the class's other fields."));
             }
         }
     }

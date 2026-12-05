@@ -133,6 +133,22 @@ class ModelInvertsTest {
         assertTrue(ns.contains(f1) && ns.contains(f2), ns.toString());
     }
 
+    @Test void anOwnedInverseKeepsDistinctProductionSitesOfTheSameOwner() {
+        var person = obj("Q1", "Discoverer", "Person");
+        var first = obj("Q2", "First discovery", "Discovery");
+        first.typeKey("Discovery.first");
+        first.put("discoverers", List.of(person, person));
+        var second = obj("Q2", "Second discovery", "Discovery");
+        second.typeKey("Discovery.second");
+        second.put("discoverers", person);
+
+        new TransformEngine().applyInvert(List.of(first, second, person),
+                new InvertConstruct("Discovery", "discoverers", "Person", "discoveries"),
+                (object, expected) -> expected.equals(object.typeName()), false);
+
+        assertEquals(List.of(first, second), person.get("discoveries"));
+    }
+
     @Test void aTaxonGroupsTreeSubclassesWithoutChangingTheirTypes() {
         var taxon = new GeneratedClassModel("Taxon");
         taxon.fields().add(entityField("parentTaxa", "P171", "Taxon"));

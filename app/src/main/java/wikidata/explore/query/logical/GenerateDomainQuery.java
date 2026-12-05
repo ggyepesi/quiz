@@ -189,7 +189,7 @@ public class GenerateDomainQuery implements Query<GenerationRun> {
                         }
                         if (populationInput.importedMaterialized()) {
                             populationInput.materializedObjects().forEach(shared::adoptIfAbsent);
-                            genLog.message("Load published materialized population "
+                            genLog.message("Load published population "
                                     + String.join(", ", populationInput.selectionNames())
                                     + ": " + populationInput.materializedObjects().size()
                                     + " typed " + cls.className() + " instances"

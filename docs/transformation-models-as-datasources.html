@@ -525,12 +525,13 @@ exactly its saved identities, typed by the population's class;</li>
 </ul>
 <p>An ordinary referenced population's QIDs enter the shared acquisition and materialization
 pipeline, so its members receive the imported class schema without importing the owner's
-intermediate objects. A population over a materialized class uses the same selection boundary;
-the selection also owns one separate typed <code>*.publication.snapshot.json</code> artifact, staged by
-<code>PUBLISH_POPULATION</code> and written by Save project. The importer loads only the selected members of that publication into the
-shared object graph: transformed fields and
-links survive, no population request is issued, and the owner's complete snapshot remains
-private. This is not class-snapshot import under another name.</p>
+intermediate objects. A population over a materialized class, or a generated class's
+population marked <strong>Publish instances during Build</strong>, owns a separate typed
+<code>*.publication.snapshot.json</code> artifact. <strong>Publish population</strong> stages it and <strong>Save project</strong>
+writes it. An importer can explicitly select <strong>Use published instances in this project</strong>.
+The importer reads the selected members with their saved fields and links into its object
+graph. A Build dependency can refresh the owner publication before generation. A change to
+the published records makes the importing Generate step stale even if the QIDs agree.</p>
 <p>The UI action is therefore one concept: import/use a population. Showing the class configuration
 that follows it is explanation of its type, not a separate instance-import operation.</p>
 <h2 id="application-responsibilities">Application responsibilities</h2>

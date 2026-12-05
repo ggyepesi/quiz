@@ -2,6 +2,7 @@ package domain.build;
 
 import wikidata.api.WikidataApiClient;
 import domain.compile.CompiledProjectModel;
+import domain.compile.transform.ModelInverts;
 import domain.runtime.GenerationLog;
 import domain.runtime.WikidataDynamicObject;
 import domain.config.GeneratedProjectModel;
@@ -166,6 +167,8 @@ public final class DomainFinalization {
                         }
                     }
                 }),
+                stage("owned-inverses", "Refresh reverse links from owned records", () ->
+                        ModelInverts.applyOwnedSources(compiled, pool, log)),
                 stage("relation-route-coverage", "Settle relation-route coverage", () -> {
                     routeCoverage.addAll(WikidataRelationRouteCoverage.settle(pool));
                     if (log != null) {

@@ -7,6 +7,7 @@ import domain.datasource.api.SourceRecipe;
 import domain.datasource.api.SourceBinding;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -101,6 +102,7 @@ public class GeneratedClassModel {
     private EntityBound membership = EntityBound.unbounded();
 
     private final List<GeneratedFieldModel> fields = new ArrayList<>();
+    private transient List<GeneratedFieldModel> domainFields = List.of();
     private final List<String> seedQids = new ArrayList<>();
 
     /** Persisted provider/operation view of this class's population configuration.
@@ -536,6 +538,17 @@ public class GeneratedClassModel {
     }
 
     public List<GeneratedFieldModel> fields() {
+        if (domainFields.isEmpty()) return fields;
+        var combined = new ArrayList<>(fields);
+        combined.addAll(domainFields);
+        return Collections.unmodifiableList(combined);
+    }
+
+    void domainFields(List<GeneratedFieldModel> additions) {
+        domainFields = List.copyOf(additions);
+    }
+
+    List<GeneratedFieldModel> declaredFields() {
         return fields;
     }
 
@@ -551,12 +564,12 @@ public class GeneratedClassModel {
         if (baseClassName.isEmpty()
                 || project == null
                 || !visited.add(className)) {
-            return new ArrayList<>(fields);
+            return new ArrayList<>(fields());
         }
 
         GeneratedClassModel base = project.findClass(baseClassName);
         if (base == null) {
-            return new ArrayList<>(fields);
+            return new ArrayList<>(fields());
         }
 
         LinkedHashMap<String, GeneratedFieldModel> merged =
@@ -569,7 +582,7 @@ public class GeneratedClassModel {
             }
         }
 
-        for (GeneratedFieldModel own : fields) {
+        for (GeneratedFieldModel own : fields()) {
             if (own != null && own.name() != null) {
                 merged.put(own.name(), own);
             }

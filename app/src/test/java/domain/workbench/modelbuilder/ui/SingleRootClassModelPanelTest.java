@@ -57,7 +57,7 @@ class SingleRootClassModelPanelTest {
             assertTrue(renderedTextOf(panel, work).contains("Superclass: MythologicalWork"));
             panel.selectClass(base);
             assertFalse(button(panel, "Rename class").isEnabled());
-            assertFalse(button(panel, "Add field").isEnabled());
+            assertTrue(button(panel, "Add domain field").isEnabled());
             panel.selectClass(jotunn);
             assertSame(jotunn, panel.selectedUserObject());
             assertTrue(button(panel, "Rename class").isEnabled());
@@ -347,11 +347,9 @@ class SingleRootClassModelPanelTest {
     }
 
     /**
-     * An imported class is owned by the model it comes from and is not edited here. The
-     * class itself stays removable: dropping an import ends the use, which is the one
-     * thing about it this project does decide.
+     * Imported declarations stay read-only. Fields the domain adds belong to the domain.
      */
-    @Test void theEditActionsOfAnImportedClassAreLocked() {
+    @Test void importsKeepTheirFieldsReadOnlyAndAcceptDomainFields() {
         GeneratedProjectModel project = new GeneratedProjectModel();
         project.name("Nobel");
         project.rootClass(new GeneratedClassModel("Prize"));
@@ -372,11 +370,20 @@ class SingleRootClassModelPanelTest {
         JButton remove = button(panel, "Remove");
 
         panel.selectClass(imported);
-        assertFalse(addField.isEnabled(), "cannot add a field to an imported class");
+        assertTrue(addField.isEnabled());
+        assertEquals("Add domain field", addField.getText());
         assertTrue(remove.isEnabled(), "but the import itself can be dropped");
 
         panel.selectField(importedField);
         assertFalse(remove.isEnabled(), "cannot remove an imported class's field");
+
+        panel.selectClass(imported);
+        panel.addFieldNamed(imported, "localNote");
+        var local = project.domainFields().getFirst().field();
+        assertSame(local, panel.selectedUserObject());
+        assertTrue(remove.isEnabled());
+        panel.removeField(local);
+        assertTrue(project.domainFields().isEmpty());
 
         panel.selectClass(mine);
         assertTrue(addField.isEnabled(), "a class this project wrote is unaffected");

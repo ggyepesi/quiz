@@ -7,6 +7,7 @@ import domain.config.GeneratedProjectModel;
 import domain.config.GeneratedProjectModelStore;
 import domain.config.ImportedPopulationInputs;
 import domain.config.PopulationSelection;
+import domain.persistence.ProjectSaveGuard;
 import domain.compile.transform.MaterializedPopulationStore;
 
 import java.io.File;
@@ -19,6 +20,25 @@ import java.util.Set;
 
 /** Resolves the typed, explicitly published instance boundary of imported models. */
 public final class ImportedMaterializedPopulationInputs {
+    /** Track the actual typed records, including a change to links with the same QIDs. */
+    static Map<String, String> fingerprints(GeneratedProjectModel model, DomainStorage storage) {
+        var referenced = ImportedPopulationInputs.of(model);
+        Map<String, String> signatures = new LinkedHashMap<>();
+        for (var clazz : model.classes()) {
+            if (!clazz.isImported()) continue;
+            for (var selection : referenced.selectionsFor(model, clazz.className())) {
+                if (!selection.publishesInstances(model)) continue;
+                File file = storage.publishedPopulationFile(selection.importedFrom(), selection.declarationId());
+                try {
+                    signatures.put(file.getPath(), file.isFile() ? ProjectSaveGuard.fingerprint(file.toPath()) : "");
+                } catch (java.io.IOException unreadable) {
+                    throw new IllegalStateException("Cannot read published population " + file.getPath(), unreadable);
+                }
+            }
+        }
+        return signatures;
+    }
+
     private final Map<String, List<WikidataDynamicObject>> membersByClass;
     private final Map<String, List<String>> identitiesByClass;
 
@@ -39,15 +59,18 @@ public final class ImportedMaterializedPopulationInputs {
         Map<String, List<String>> identities = new LinkedHashMap<>();
 
         for (GeneratedClassModel clazz : consumer.classes()) {
-            if (clazz == null || !clazz.isImported()
-                    || !clazz.materializedByTransformation()) continue;
-            List<PopulationSelection> selections = referenced.selectionsFor(
-                    consumer, clazz.className());
+            if (clazz == null || !clazz.isImported()) continue;
+            var requested = referenced.selectionsFor(consumer, clazz.className());
+            List<PopulationSelection> selections = requested.stream()
+                    .filter(selection -> selection.publishesInstances(consumer)).toList();
             if (selections.isEmpty()) continue;
 
             List<WikidataDynamicObject> combined = new ArrayList<>();
             Set<String> seen = new LinkedHashSet<>();
             Set<String> publishedIdentities = new LinkedHashSet<>();
+            requested.stream().filter(selection -> !selection.publishesInstances(consumer))
+                    .flatMap(selection -> selection.instanceQids().stream())
+                    .forEach(publishedIdentities::add);
             for (PopulationSelection selection : selections) {
                 String ownerName = selection.importedFrom();
                 File ownerFile = source.modelFileOf(ownerName);
@@ -59,8 +82,7 @@ public final class ImportedMaterializedPopulationInputs {
                 GeneratedProjectModel owner = new GeneratedProjectModelStore().load(ownerFile);
                 GeneratedClassModel outputClass = owner.resolveClass(
                         clazz.declarationId(), clazz.className());
-                if (outputClass == null || !outputClass.materializedByTransformation()
-                        || outputClass.transformationSource() == null) {
+                if (outputClass == null) {
                     throw new IllegalStateException("Imported population " + selection.name()
                             + " names materialized class " + clazz.className()
                             + " which is not produced by " + ownerName);
@@ -72,7 +94,7 @@ public final class ImportedMaterializedPopulationInputs {
                 PopulationSelection ownerSelection = byId instanceof PopulationSelection value
                         ? value : byName instanceof PopulationSelection fallback
                                 ? fallback : null;
-                if (ownerSelection == null
+                if (ownerSelection == null || !ownerSelection.publishesInstances(owner)
                         || !ownerSelection.className().equals(outputClass.className())) {
                     throw new IllegalStateException("Published population " + selection.name()
                             + " is no longer declared by " + owner.name());
@@ -89,7 +111,9 @@ public final class ImportedMaterializedPopulationInputs {
                         || !MaterializedPopulationStore.signature(outputClass)
                                 .equals(metadata.transformationSignature())
                         || !source.savedSnapshotSignature(owner.name())
-                                .equals(metadata.inputSnapshotSignature())) {
+                                .equals(metadata.inputSnapshotSignature())
+                        || ownerSelection.publishInstances() && !outputClass.materializedByTransformation()
+                                && !DomainSave.signature(owner).equals(metadata.inputSnapshotSignature())) {
                     throw new IllegalStateException("Published population "
                             + selection.name() + " is stale; rebuild " + owner.name()
                             + " before building " + consumer.name());
@@ -143,7 +167,6 @@ public final class ImportedMaterializedPopulationInputs {
     }
 
     public List<String> identitiesFor(String className) {
-        return identitiesByClass.getOrDefault(
-                className == null ? "" : className.trim(), List.of());
+        return identitiesByClass.get(className == null ? "" : className.trim());
     }
 }

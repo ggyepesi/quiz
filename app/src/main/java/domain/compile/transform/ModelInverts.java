@@ -5,6 +5,7 @@ import domain.compile.CompiledField;
 import domain.compile.CompiledProjectModel;
 import domain.runtime.GenerationLog;
 import domain.runtime.WikidataDynamicObject;
+import domain.config.ClassKind;
 import domain.config.FieldProductionKind;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedFieldModel;
@@ -12,6 +13,8 @@ import domain.config.GeneratedProjectModel;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.function.BiPredicate;
 
@@ -29,18 +32,50 @@ public final class ModelInverts {
 
     private ModelInverts() {}
 
-    /** Derive every model invert and apply it to the pool in place (no query). */
+    /** Apply inverses whose source records are available before owned-part finalization. */
     public static void apply(GeneratedProjectModel project,
                              Collection<WikidataDynamicObject> pool,
                              GenerationLog log) {
-        if (project != null) apply(derive(project), project::isSameOrSubclass, pool, log);
+        if (project != null) apply(derive(project).stream()
+                .filter(invert -> !project.findClass(invert.sourceType()).ownedClass()).toList(),
+                project::isSameOrSubclass, pool, log);
     }
 
     /** Compiled-model overload — same invert application, compiled derivation. */
     public static void apply(CompiledProjectModel project,
                              Collection<WikidataDynamicObject> pool,
                              GenerationLog log) {
-        if (project != null) apply(derive(project), project::isSameOrSubclass, pool, log);
+        if (project != null) apply(derive(project).stream()
+                .filter(invert -> !ownedSource(project, invert)).toList(),
+                project::isSameOrSubclass, pool, log);
+    }
+
+    /** Owned sources have acquired their fields and survived owner pruning by this point.
+     * Rebuild the inverse from the current pool, after contextual target types have settled. */
+    public static void applyOwnedSources(CompiledProjectModel project,
+                                         Collection<WikidataDynamicObject> pool,
+                                         GenerationLog log) {
+        if (project == null) return;
+        var inverts = derive(project).stream().filter(invert -> ownedSource(project, invert)).toList();
+        if (inverts.isEmpty()) return;
+        var members = Collections.newSetFromMap(new IdentityHashMap<WikidataDynamicObject, Boolean>());
+        members.addAll(pool);
+        BiPredicate<WikidataDynamicObject, String> matches = (object, expected) -> members.contains(object)
+                && hasClass(object, expected, project::isSameOrSubclass);
+        var engine = new TransformEngine();
+        for (var invert : inverts) {
+            for (var object : pool) {
+                if (object != null && matches.test(object, invert.targetType())) {
+                    object.remove(invert.backRefField());
+                }
+            }
+            engine.applyInvert(pool, invert, matches, false);
+            logInvert(invert, log);
+        }
+    }
+
+    private static boolean ownedSource(CompiledProjectModel project, InvertConstruct invert) {
+        return project.findClass(invert.sourceType()).orElseThrow().classKind() == ClassKind.OWNED;
     }
 
     private static void apply(List<InvertConstruct> inverts,
@@ -52,13 +87,19 @@ public final class ModelInverts {
         }
         TransformEngine engine = new TransformEngine();
         for (InvertConstruct c : inverts) {
-            engine.applyInvert(pool, c, (object, expected) -> object.directClassNames().stream()
-                    .anyMatch(actual -> isSameOrSubclass.test(actual, expected)));
-            if (log != null) {
-                log.message("Invert " + c.sourceType() + "." + c.refField()
-                        + " -> " + c.targetType() + "." + c.backRefField() + "\n");
-            }
+            engine.applyInvert(pool, c, (object, expected) -> hasClass(object, expected, isSameOrSubclass));
+            logInvert(c, log);
         }
+    }
+
+    private static boolean hasClass(WikidataDynamicObject object, String expected,
+                                    BiPredicate<String, String> isSameOrSubclass) {
+        return object.directClassNames().stream().anyMatch(actual -> isSameOrSubclass.test(actual, expected));
+    }
+
+    private static void logInvert(InvertConstruct invert, GenerationLog log) {
+        if (log != null) log.message("Invert " + invert.sourceType() + "." + invert.refField()
+                + " -> " + invert.targetType() + "." + invert.backRefField() + "\n");
     }
 
     public static List<InvertConstruct> derive(GeneratedProjectModel project) {

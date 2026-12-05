@@ -426,7 +426,7 @@ public class GenerationPipeline {
             dynamicObjects = new java.util.ArrayList<>();
         }
         if (populationInput.importedMaterialized() && log != null) {
-            log.message("Load published materialized population "
+            log.message("Load published population "
                     + String.join(", ", populationInput.selectionNames()) + ": "
                     + dynamicObjects.size() + " typed "
                     + snapshot.rootClass().className()

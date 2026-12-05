@@ -169,10 +169,11 @@ public final class PopulationSourceExecution {
             List<String> names = inputs.selectionNamesFor(clazz.className());
             List<WikidataDynamicObject> materialized = materializedInputs == null
                     ? List.of() : materializedInputs.membersFor(clazz.className());
-            if (!materialized.isEmpty()) {
-                List<String> published = materializedInputs.identitiesFor(clazz.className());
+            List<String> published = materializedInputs == null
+                    ? null : materializedInputs.identitiesFor(clazz.className());
+            if (published != null) {
                 return new Resolution(Resolution.Kind.IMPORTED_MATERIALIZED,
-                        published.isEmpty() ? qids : published,
+                        published,
                         names, null, "", materialized);
             }
             return qids.isEmpty()
