@@ -19,7 +19,8 @@
     "graphSource" : null,
     "groupSpec" : {
       "membersField" : "childTaxa",
-      "directInstancesOnly" : true
+      "directInstancesOnly" : true,
+      "includeMemberBranches" : true
     },
     "generationDepth" : 1,
     "instanceMapping" : {
@@ -517,7 +518,8 @@
     "graphSource" : null,
     "groupSpec" : {
       "membersField" : "childTaxa",
-      "directInstancesOnly" : true
+      "directInstancesOnly" : true,
+      "includeMemberBranches" : true
     },
     "generationDepth" : 1,
     "instanceMapping" : {
@@ -982,6 +984,108 @@
         }
       }
     } ] ],
+    "canonical" : {
+      "@class" : "domain.config.CanonicalSpec",
+      "keyFields" : [ "java.util.ArrayList", [ ] ],
+      "reductions" : {
+        "@class" : "java.util.LinkedHashMap"
+      },
+      "missingKeyPolicy" : "INCOMPLETE_GROUP",
+      "duplicatePolicy" : [ "domain.config.CanonicalSpec$DuplicatePolicy", "KEEP_ONE" ],
+      "displayNameMode" : "LABEL",
+      "displayNameField" : "",
+      "displayNameTemplate" : "",
+      "labelLanguage" : "en",
+      "primaryListField" : ""
+    }
+  }, {
+    "@class" : "domain.config.GeneratedClassModel",
+    "declarationId" : "decl:34bca9e5-0e04-439c-bd6e-7f8590764b98",
+    "className" : "TaxonDescendantDiscovery",
+    "baseClassName" : "",
+    "discriminatorPid" : "",
+    "discriminatorQid" : "",
+    "subclassCondition" : {
+      "kind" : "NONE",
+      "includeDescendants" : false
+    },
+    "alias" : "",
+    "importedFrom" : "",
+    "classKind" : "GRAPH",
+    "graphSource" : {
+      "startNode" : {
+        "qidSourceClass" : "Taxon",
+        "populationSelection" : "",
+        "use" : "INTERMEDIATE_ONLY",
+        "populationSelectionId" : ""
+      },
+      "nextNodes" : [ "java.util.ImmutableCollections$ListN", [ {
+        "property" : {
+          "providerId" : "wikidata",
+          "relationId" : "P171"
+        },
+        "directionFromPrevious" : "INCOMING",
+        "use" : "CLASS_POPULATION",
+        "populationClass" : "Taxon",
+        "evidenceCondition" : null,
+        "alternativeEdges" : [ "java.util.ImmutableCollections$ListN", [ ] ],
+        "populationOperation" : "ADD",
+        "repeatUntilStable" : true,
+        "admissionPopulationSelection" : "",
+        "admissionPopulationSelectionId" : "",
+        "repeatStop" : {
+          "kind" : "relation-reaches",
+          "relation" : {
+            "providerId" : "wikidata",
+            "relationId" : "P105"
+          },
+          "direction" : "OUTGOING",
+          "entity" : {
+            "namespace" : "wikidata",
+            "id" : "Q68947"
+          }
+        }
+      } ] ]
+    },
+    "generationDepth" : 1,
+    "instanceMapping" : {
+      "@class" : "domain.config.FieldSourceMapping",
+      "sourceQid" : "",
+      "sourceLabel" : "",
+      "propertyPid" : "",
+      "propertyLabel" : "",
+      "qualifierPid" : "",
+      "qualifierLabel" : "",
+      "subjectField" : "",
+      "matchValueField" : "",
+      "matchRoleField" : "",
+      "inverseField" : "",
+      "direction" : "ITEM_TO_ROOT",
+      "requireLabel" : true,
+      "labelLanguage" : "en",
+      "valueLanguage" : "",
+      "requireSitelink" : false,
+      "limit" : 200,
+      "rankBy" : "",
+      "rankDescending" : true,
+      "productionKind" : "AUTO",
+      "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
+      "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+      "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+      "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+      "sourceType" : "SPARQL"
+    },
+    "membership" : {
+      "kind" : "UNBOUNDED",
+      "qids" : [ "java.util.ImmutableCollections$ListN", [ ] ],
+      "relationPid" : "",
+      "selectionName" : "",
+      "selectionId" : "",
+      "includeDescendants" : false
+    },
+    "fields" : [ "java.util.ArrayList", [ ] ],
+    "seedQids" : [ "java.util.ArrayList", [ ] ],
+    "populationMode" : "GENERATED",
     "canonical" : {
       "@class" : "domain.config.CanonicalSpec",
       "keyFields" : [ "java.util.ArrayList", [ ] ],

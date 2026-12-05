@@ -20,13 +20,18 @@ import domain.datasource.schema.FieldType;
  */
 public record GroupClassSpec(String membersField,
                              @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean directInstancesOnly,
-                             @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean includeChildGroupMembers) {
+                             @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean includeChildGroupMembers,
+                             @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean includeMemberBranches) {
     public GroupClassSpec(String membersField) {
         this(membersField, false, false);
     }
 
     public GroupClassSpec(String membersField, boolean directInstancesOnly) {
         this(membersField, directInstancesOnly, false);
+    }
+
+    public GroupClassSpec(String membersField, boolean directInstancesOnly, boolean includeChildGroupMembers) {
+        this(membersField, directInstancesOnly, includeChildGroupMembers, false);
     }
 
     /** Whether a group class with this member class can have child groups. */

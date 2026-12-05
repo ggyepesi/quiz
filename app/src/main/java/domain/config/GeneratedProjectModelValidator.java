@@ -52,6 +52,7 @@ public final class GeneratedProjectModelValidator {
         validateTextSources(project, problems);
         validateTransformations(project, problems);
         validateTransformationBuildSteps(project, problems);
+        validateImportedGraphInputs(project, problems);
         validateDependencyCycles(project, problems);
         FieldSourceBindings.datasourceConfigurationProblems(project).forEach(problem ->
                 problems.add(Problem.error(problem.location(), problem.message())));
@@ -98,6 +99,27 @@ public final class GeneratedProjectModelValidator {
         return new ValidationResult(problems);
     }
 
+    private static void validateImportedGraphInputs(GeneratedProjectModel project, List<Problem> problems) {
+        Set<String> graphs = new HashSet<>();
+        for (var input : project.importedGraphInputs()) {
+            var graph = project.findClassById(input.graphId());
+            if (graph == null || !graph.isImported() || graph.graphSource() == null) {
+                problems.add(Problem.error("Graph inputs", "Local inputs must name an imported graph."));
+                continue;
+            }
+            if (!graphs.add(input.graphId())) {
+                problems.add(Problem.error(graph.className(), "Set its local graph inputs only once."));
+            }
+            if (input.start() == null) {
+                problems.add(Problem.error(graph.className(), "Choose a local starting class or population."));
+            }
+            if (input.stopAt() != null && !graph.graphSource().acceptsStopInput()) {
+                problems.add(Problem.error(graph.className(),
+                        "A local stopping value requires exactly one stopping condition in the imported graph."));
+            }
+        }
+    }
+
     private static void validateGroupClass(
             GeneratedProjectModel project,
             GeneratedClassModel clazz,
@@ -127,6 +149,12 @@ public final class GeneratedProjectModelValidator {
             problems.add(Problem.error(clazz.className(),
                     "Group members field '" + spec.membersField()
                             + "' must be a list of instances of a configured class."));
+        }
+        if (spec.includeMemberBranches() && (!spec.directInstancesOnly()
+                || !GroupClassSpec.nestsChildGroups(clazz.className(), members.entityClassName()))) {
+            problems.add(Problem.error(clazz.className(),
+                    "Member branches require a group members field of this class's type "
+                            + "and ‘Only this class forms groups’ enabled."));
         }
     }
 

@@ -134,13 +134,24 @@ with their divider controls. The member pane initially shows the root group's in
 then follows group selection without a separate Show instances action. Its heading names
 the displayed group and the member class when the caller has a declared class.
 **Focus on group** makes the selected group the outline's root and remembers it for
-that project's group section. **Show full outline** temporarily restores the whole
-tree; **Clear focus** also forgets the saved choice.
+that project's group section. **Focus on common group** finds the lowest shared
+group for the selected instances. With no instance selection, it uses members
+of the current group and all its descendants. It uses every parent in the full
+outline and offers a choice when several lowest groups qualify. Enabling focus makes the
+host's cards selectable, several at once, since the window shares one selection.
+Selected instances that are not members in the outline are ignored, and the status
+says how many. **Open parent group**
+widens the outline by one level. **Show full outline** temporarily restores the
+whole tree, and **Clear focus** forgets the saved choice. Each keeps the selected
+group visible.
 Other multi-section hosts stay side by side unless they opt in.
 A modeled group whose member field targets its own class takes its child groups from
 that field. References to instances that form groups appear as children in the outline.
-The remaining references are direct members. The shared right pane shows these as two
-tabs with independent Search, Sort and View settings. The third tab, **Group fields**,
+The remaining references are direct members. A self-referencing group configured to
+use only direct class instances as groups may also show members with children as
+branches. A branch and its instance remain independently navigable. The shared right
+pane shows children and members as tabs with independent Search, Sort and View settings.
+The third tab, **Group fields**,
 hosts the selected group's ordinary card and stays selected while browsing the outline.
 A child caption opens that tab for the child group. A member caption opens its main
 instance card. The group still uses two panel slots.

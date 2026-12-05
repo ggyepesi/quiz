@@ -1,6 +1,8 @@
 package domain.config;
 
+import domain.datasource.EntityRef;
 import domain.datasource.graph.GraphDiscoveryConfiguration;
+import domain.datasource.graph.constraint.GraphRelationReaches;
 
 import java.util.List;
 
@@ -33,6 +35,8 @@ public final class GraphClassSource {
 
     @com.fasterxml.jackson.annotation.JsonIgnore
     private Value value = new Value(null, List.of());
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private Value bound;
 
     public GraphClassSource() {}
 
@@ -47,19 +51,43 @@ public final class GraphClassSource {
     }
 
     @com.fasterxml.jackson.annotation.JsonProperty("startNode")
-    public GraphDiscoveryConfiguration.StartNode startNode() { return value.startNode(); }
+    GraphDiscoveryConfiguration.StartNode authoredStart() { return value.startNode(); }
+    public GraphDiscoveryConfiguration.StartNode startNode() { return current().startNode(); }
     @com.fasterxml.jackson.annotation.JsonProperty("startNode")
     public void startNode(GraphDiscoveryConfiguration.StartNode startNode) {
         value = new Value(startNode, value.nextNodes());
     }
 
     @com.fasterxml.jackson.annotation.JsonProperty("nextNodes")
-    public List<GraphDiscoveryConfiguration.NextNode> nextNodes() {
-        return value.nextNodes();
-    }
+    private List<GraphDiscoveryConfiguration.NextNode> authoredNodes() { return value.nextNodes(); }
+    public List<GraphDiscoveryConfiguration.NextNode> nextNodes() { return current().nextNodes(); }
     @com.fasterxml.jackson.annotation.JsonProperty("nextNodes")
     public void nextNodes(List<GraphDiscoveryConfiguration.NextNode> nextNodes) {
         value = new Value(value.startNode(), nextNodes);
+    }
+
+    private Value current() { return bound == null ? value : bound; }
+
+    public boolean acceptsStopInput() {
+        return value.nextNodes().stream().filter(node -> node.repeatStop() != null).count() == 1;
+    }
+
+    void bindInputs(GraphDiscoveryConfiguration.StartNode start, EntityRef stopAt) {
+        bound = null;
+        if (start == null) return;
+        if (stopAt != null && !acceptsStopInput()) {
+            throw new IllegalArgumentException("The imported graph needs exactly one stopping condition.");
+        }
+        List<GraphDiscoveryConfiguration.NextNode> nodes = value.nextNodes().stream().map(node -> {
+            var stop = node.repeatStop();
+            if (stop == null || stopAt == null) return node;
+            return new GraphDiscoveryConfiguration.NextNode(node.property(), node.directionFromPrevious(),
+                    node.use(), node.populationClass(), node.evidenceCondition(), node.alternativeEdges(),
+                    node.populationOperation(), node.repeatUntilStable(), node.admissionPopulationSelection(),
+                    node.admissionPopulationSelectionId(), new GraphRelationReaches(
+                            stop.relation(), stop.direction(), stopAt));
+        }).toList();
+        bound = new Value(start, nodes);
     }
 
     /**
@@ -88,7 +116,9 @@ public final class GraphClassSource {
     }
 
     public GraphClassSource copy() {
-        return new GraphClassSource(value);
+        var copy = new GraphClassSource(value);
+        copy.bound = bound;
+        return copy;
     }
 
     @Override public boolean equals(Object other) {

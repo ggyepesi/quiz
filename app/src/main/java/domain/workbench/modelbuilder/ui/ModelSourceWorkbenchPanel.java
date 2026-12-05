@@ -742,6 +742,9 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
                     && selected instanceof GeneratedClassModel clazz
                     && clazz.classKind() == domain.config.ClassKind.GRAPH);
         }
+        graphConstraintsPanel.setImportedInputsEditable(editingEnabled
+                && configurationAccess != ConfigurationAccess.INSPECT
+                && selected == graphConstraintsPanel.editing());
         if (editable && classDraft != null) {
             switch (((GeneratedClassModel) selected).classKind()) {
                 case OWNED -> ownedClassPanel.refreshDraftControlAvailability();

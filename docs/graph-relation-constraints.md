@@ -632,6 +632,14 @@ parent links to list their loaded direct children. A `Tree` can appear as a memb
 group, with its own rank on its instance card. Other domains can choose their own start class,
 traversed relation and stop condition.
 
+Taxonomy also declares **TaxonDescendantDiscovery**. It follows incoming `parent taxon`
+links and stops each branch when its taxon rank reaches the chosen value. A project that
+imports it can set its starting class or saved population and stopping rank in **Start →
+Edit local graph inputs**. Cats, Canidae and Mammals each start from their own `MammalSpecies`
+and stop at subspecies. The graph adds `Taxon` instances. The shared Taxon outline can
+show a species with descendants as a branch while keeping its species card in its parent
+group's members. Trees continues to use its existing ancestor graph.
+
 Incoming Wikidata adjacency uses R18 keyset paging over the statement IRI, through the shared
 `WikidataKeysetPages`. Each bounded target partition keeps reading ordered pages even when a page
 is shorter than the requested limit; an empty page is confirmed with a separate one-row probe

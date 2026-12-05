@@ -114,6 +114,7 @@ public final class ConfiguredGroups {
         @Override public String identityTypeName() { return source.identityTypeName(); }
         @Override public Role getRole() { return source.getRole(); }
         @Override public Viewable getKeyRef() { return source.getKeyRef(); }
+        @Override public Viewable groupCardTarget() { return source.groupCardTarget(); }
         @Override public boolean initiallyExpanded() { return source.initiallyExpanded(); }
         @Override public boolean inferParentsFromMembers() { return source.inferParentsFromMembers(); }
         @Override public ScopedGroup getParent() { return parent; }
@@ -148,12 +149,13 @@ public final class ConfiguredGroups {
                 boolean formsGroup = spec.directInstancesOnly()
                         ? instance.directClassNames().contains(groupClass.className())
                         : isInstanceOf(model, instance, groupClass.className());
-                if (!formsGroup) {
-                    continue;
-                }
+                boolean memberBranch = !formsGroup && spec.includeMemberBranches()
+                        && isInstanceOf(model, instance, groupClass.className());
+                if (!formsGroup && !memberBranch) continue;
                 ConfiguredViewableGroup group =
                         new ConfiguredViewableGroup(instance, groupClass.className(), memberField,
-                                category);
+                                category, memberBranch);
+                if (memberBranch && group.configuredMembers().isEmpty()) continue;
                 groups.putIfAbsent(NodeKey.of(instance), group);
             }
             if (groups.isEmpty()) continue;
@@ -188,8 +190,8 @@ public final class ConfiguredGroups {
             var children = new LinkedHashSet<ConfiguredViewableGroup>();
             for (Viewable value : group.configuredMembers()) {
                 ConfiguredViewableGroup child = groups.get(NodeKey.of(value));
-                if (child == null) members.add(value);
-                else children.add(child);
+                if (child == null || child.memberBranch) members.add(value);
+                if (child != null) children.add(child);
             }
             group.directMembers = List.copyOf(members);
             group.children.addAll(children);
@@ -384,6 +386,7 @@ public final class ConfiguredGroups {
         private final GeneratedFieldModel memberField;
         private final String membersField;
         private final LinkedTextSequence groupSource;
+        private final boolean memberBranch;
         private final List<ConfiguredViewableGroup> children = new ArrayList<>();
         private ConfiguredViewableGroup parent;
         private List<Viewable> directMembers;
@@ -393,25 +396,27 @@ public final class ConfiguredGroups {
         private String memberSources;
 
         private ConfiguredViewableGroup(Viewable entity, String groupClass,
-                GeneratedFieldModel memberField, String category) {
+                GeneratedFieldModel memberField, String category, boolean memberBranch) {
             this.entity = entity;
             this.groupClass = groupClass;
             this.memberField = memberField;
             this.membersField = memberField.name();
             this.groupSource = groupSource(entity, category);
+            this.memberBranch = memberBranch;
         }
 
         @Override public String getIdentifier() { return entity.getIdentifier(); }
         @Override public String getDisplayName() { return entity.getDisplayName(); }
         @Override public String getReferenceLabel() { return entity.getReferenceLabel(); }
         @Override public String typeName() { return entity.typeName(); }
-        @Override public String identityTypeName() { return entity.identityTypeName(); }
+        @Override public String identityTypeName() { return memberBranch ? groupClass : entity.identityTypeName(); }
         @Override public java.util.Set<String> directClassNames() {
             return entity.directClassNames();
         }
         @Override public boolean isPart() { return entity.isPart(); }
         @Override public Role getRole() { return Role.BUCKET; }
         @Override public Viewable getKeyRef() { return entity; }
+        @Override public Viewable groupCardTarget() { return memberBranch ? this : ViewableGroup.super.groupCardTarget(); }
         @Override public Collection<? extends ViewableGroup<Viewable>> getChildren() {
             return List.copyOf(children);
         }

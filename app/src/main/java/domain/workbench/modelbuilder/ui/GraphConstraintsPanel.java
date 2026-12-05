@@ -11,6 +11,7 @@ import domain.datasource.graph.GraphTraversalDirection;
 import domain.datasource.graph.constraint.*;
 import domain.datasource.graph.execution.GraphDiscoveryExecutor;
 import objectview.Viewable;
+import process.swing.Dialogs;
 import process.swing.SwingProcessRunner;
 import process.swing.workflow.ProcessWorkflowResults;
 import process.swing.workflow.SwingProcessWorkflow;
@@ -101,6 +102,7 @@ final class GraphConstraintsPanel extends JPanel {
         }
     }
     private final JComboBox<StartInput> startInputBox = new JComboBox<>();
+    private final JButton editImportedInputs = new JButton("Edit local graph inputs…");
     private final JComboBox<GraphDiscoveryConfiguration.NodeUse> startUseBox = useBox();
     private final JLabel startQids = new JLabel();
     private final JTextField edgePidField = new JTextField(8);
@@ -612,7 +614,47 @@ final class GraphConstraintsPanel extends JPanel {
         addLine(panel, "Usable Wikidata QIDs:", startQids);
         addLine(panel, "Use these entities as:", startUseBox);
         panel.add(new JLabel("A saved population selection is an exact reusable QID set."));
+        editImportedInputs.setVisible(false);
+        editImportedInputs.addActionListener(event -> editImportedInputs());
+        panel.add(editImportedInputs);
         return panel;
+    }
+
+    void setImportedInputsEditable(boolean editable) {
+        boolean available = clazz != null && clazz.isImported() && clazz.graphSource() != null
+                && clazz.graphSource().acceptsStopInput();
+        editImportedInputs.setVisible(available);
+        editImportedInputs.setEnabled(available && editable);
+    }
+
+    private void editImportedInputs() {
+        if (!editImportedInputs.isEnabled()) return;
+        var source = clazz.graphSource();
+        var stop = source.nextNodes().stream().map(GraphDiscoveryConfiguration.NextNode::repeatStop)
+                .filter(java.util.Objects::nonNull).findFirst().orElseThrow();
+        var choices = new JComboBox<StartInput>();
+        for (int i = 0; i < startInputBox.getItemCount(); i++) choices.addItem(startInputBox.getItemAt(i));
+        choices.setSelectedItem(selectedStart());
+        var stopQid = new JTextField(stop.entity().id(), 12);
+        var editor = nodePanel("Inputs for this project");
+        addLine(editor, "Start with:", choices);
+        addLine(editor, "Stop when " + labelledPid(stop.relation().relationId()) + " reaches:",
+                WikidataIdLines.qid(stopQid));
+        if (Dialogs.choose(this, "Local graph inputs", editor, new String[]{"Apply", "Cancel"}, 1) != 0) return;
+        StartInput start = (StartInput) choices.getSelectedItem();
+        String qid = cleanQid(stopQid.getText());
+        if (start == null || !WikidataIds.isQid(qid)) {
+            status("Choose a starting population and enter a valid stopping QID.", true);
+            return;
+        }
+        var startClass = start.population() ? null : model.findClass(start.className());
+        var inputs = new ImportedGraphInputs(clazz.declarationId(), startNode(start, source.startNode().use()),
+                startClass == null ? "" : startClass.declarationId(), EntityRef.wikidata(qid));
+        if (inputs.equals(model.importedGraphInputs(clazz.declarationId()))) return;
+        model.bindImportedGraphInputs(inputs);
+        clearCompletedPopulation();
+        refresh();
+        afterChange.accept(null);
     }
 
     private JPanel edgePanel() {
@@ -762,10 +804,13 @@ final class GraphConstraintsPanel extends JPanel {
 
     private GraphDiscoveryConfiguration.StartNode draftStart() {
         StartInput start = selectedStart();
-        if (start == null) return null;
+        return start == null ? null : startNode(start, use(startUseBox));
+    }
+
+    private GraphDiscoveryConfiguration.StartNode startNode(StartInput start, GraphDiscoveryConfiguration.NodeUse use) {
         return new GraphDiscoveryConfiguration.StartNode(
                 start.population() ? "" : start.className(), start.populationName(),
-                use(startUseBox), selectionId(start.populationName()));
+                use, selectionId(start.populationName()));
     }
 
     private void configurationSelected(ConfigurationNode node) {

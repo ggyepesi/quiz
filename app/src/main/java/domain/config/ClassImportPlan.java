@@ -71,6 +71,7 @@ public final class ClassImportPlan {
                 addClassDependency(source, pending,
                         clazz.statementSource().sourceClassName());
             }
+            graphDependencies(source, clazz).forEach(name -> addClassDependency(source, pending, name));
             collectFieldClassDependencies(source, pending, clazz.fields());
             source.entityRepresentationRules().stream()
                     .filter(rule -> rule != null
@@ -242,6 +243,7 @@ public final class ClassImportPlan {
                         + "already has that name. Rename or remove it explicitly first.");
             }
             GeneratedClassModel copy = sourceClass.copy();
+            if (copy.graphSource() != null) copy.graphSource().bindInputs(null, null);
             // An import is owned by the model it names, and that ownership survives
             // being passed along: importing a class the source had itself imported
             // still points at the model that owns it, not at the relay. A copy claims
@@ -432,7 +434,16 @@ public final class ClassImportPlan {
                 .map(EntityRepresentationRule::representationClassName)
                 .forEach(names::add);
         collectFieldClassNames(source, names, clazz.fields());
+        names.addAll(graphDependencies(source, clazz));
         return names;
+    }
+
+    private static List<String> graphDependencies(GeneratedProjectModel source, GeneratedClassModel clazz) {
+        var graph = clazz.graphSource();
+        if (graph == null) return List.of();
+        var start = graph.authoredStart();
+        return java.util.stream.Stream.of(start == null ? "" : start.qidSourceClass(), graph.outputClassName())
+                .filter(name -> source.findClass(name) != null).distinct().toList();
     }
 
     private static void addClassDependency(

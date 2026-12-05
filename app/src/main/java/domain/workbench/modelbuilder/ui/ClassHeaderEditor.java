@@ -44,6 +44,7 @@ final class ClassHeaderEditor extends JPanel {
     private final JComboBox<String> groupMembersField = new JComboBox<>();
     private final JCheckBox directGroupInstances = new JCheckBox("Only this class forms groups");
     private final JCheckBox childGroupMembers = new JCheckBox("Groups include their child groups’ members");
+    private final JCheckBox memberBranches = new JCheckBox("Show members with children as branches");
     private final JCheckBox excludeFromQuiz = new JCheckBox("Hide as quiz input");
 
     private final Supplier<GeneratedProjectModel> project;
@@ -78,8 +79,7 @@ final class ClassHeaderEditor extends JPanel {
         GridBagUtils.labeledRow(this, c, 1, "Alias:", alias);
         baseClass.setToolTipText("<html>Extend another class: this class inherits its "
                 + "fields and adds its own.</html>");
-        baseClass.addActionListener(event ->
-                baseSelectionChanged.accept(hasSelectedBase()));
+        baseClass.addActionListener(event -> baseSelectionChanged.accept(hasSelectedBase()));
         GridBagUtils.labeledRow(this, c, 2, ClassConfigurationProjection.SUPERCLASS_LABEL + ":", baseClass);
 
         groupMembersField.setName("class.groupMembersField");
@@ -90,6 +90,7 @@ final class ClassHeaderEditor extends JPanel {
 
         directGroupInstances.setName("class.directGroupInstances");
         directGroupInstances.setToolTipText("Use this class’s own instances as groups. Subclass instances can still be members.");
+        directGroupInstances.addItemListener(event -> refreshGroupScope());
         GridBagUtils.labeledRow(this, c, 4, "", directGroupInstances);
 
         childGroupMembers.setName("class.childGroupMembers");
@@ -97,9 +98,13 @@ final class ClassHeaderEditor extends JPanel {
                 + "groups, at any depth. When off, a group has only the members it lists itself.");
         GridBagUtils.labeledRow(this, c, 5, "", childGroupMembers);
 
+        memberBranches.setName("class.memberBranches");
+        memberBranches.setToolTipText("Members with children also appear as branches of this outline.");
+        GridBagUtils.labeledRow(this, c, 6, "", memberBranches);
+
         excludeFromQuiz.setName("class.excludeFromQuiz");
         excludeFromQuiz.setToolTipText("Hide this class in desktop QuizApp. Its instances, fields and groups stay available elsewhere.");
-        GridBagUtils.labeledRow(this, c, 6, "QuizApp:", excludeFromQuiz);
+        GridBagUtils.labeledRow(this, c, 7, "QuizApp:", excludeFromQuiz);
     }
 
     void onBaseSelectionChanged(Consumer<Boolean> listener) {
@@ -147,6 +152,8 @@ final class ClassHeaderEditor extends JPanel {
                 && value.groupSpec().directInstancesOnly());
         childGroupMembers.setSelected(value != null && value.groupSpec() != null
                 && value.groupSpec().includeChildGroupMembers());
+        memberBranches.setSelected(value != null && value.groupSpec() != null
+                && value.groupSpec().includeMemberBranches());
         refreshGroupScope();
         boolean graph = value != null && value.classKind().identityFromClassifiedCandidate();
         excludeFromQuiz.setSelected(graph || value != null && value.excludeFromQuiz());
@@ -171,6 +178,8 @@ final class ClassHeaderEditor extends JPanel {
         childGroupMembers.setVisible(directGroupInstances.isVisible()
                 && (nests || childGroupMembers.isSelected()));
         childGroupMembers.setEnabled(clazz != null && !clazz.isImported());
+        memberBranches.setVisible(nests && directGroupInstances.isSelected());
+        memberBranches.setEnabled(clazz != null && !clazz.isImported());
     }
 
     /**
@@ -195,7 +204,7 @@ final class ClassHeaderEditor extends JPanel {
         String members = (String) groupMembersField.getSelectedItem();
         clazz.groupSpec(members == null || NOT_A_GROUP.equals(members)
                 ? null : new GroupClassSpec(members, directGroupInstances.isSelected(),
-                        childGroupMembers.isSelected()));
+                        childGroupMembers.isSelected(), memberBranches.isVisible() && memberBranches.isSelected()));
         if (!clazz.classKind().identityFromClassifiedCandidate()) {
             clazz.excludeFromQuiz(excludeFromQuiz.isSelected());
         }

@@ -40,6 +40,9 @@ public class GeneratedProjectModel {
     private final List<EntityKindRule> entityKindRules = new ArrayList<>();
     private final List<EntityRepresentationRule> entityRepresentationRules = new ArrayList<>();
     private final List<ModelImport> imports = new ArrayList<>();
+    @com.fasterxml.jackson.annotation.JsonInclude(
+            com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+    private final List<ImportedGraphInputs> importedGraphInputs = new ArrayList<>();
     /** How the project is built, in order. Configuration of the run, never of what is
      *  generated, so it stays out of the model signature. */
     private final List<BuildOperation> buildOperations = new ArrayList<>();
@@ -416,6 +419,10 @@ public class GeneratedProjectModel {
     }
 
     public void removeImportedClass(String modelName, String className) {
+        GeneratedClassModel removed = findClass(className);
+        if (removed != null && modelName.equalsIgnoreCase(removed.importedFrom())) {
+            importedGraphInputs.removeIf(inputs -> removed.declarationId().equals(inputs.graphId()));
+        }
         for (int i = imports.size() - 1; i >= 0; i--) {
             ModelImport item = imports.get(i);
             if (!item.modelName().equalsIgnoreCase(modelName)) continue;
@@ -424,6 +431,23 @@ public class GeneratedProjectModel {
             kept.removeIf(name -> name.equalsIgnoreCase(className));
             if (kept.isEmpty()) imports.remove(i); else item.classNames(kept);
         }
+    }
+
+    public List<ImportedGraphInputs> importedGraphInputs() { return List.copyOf(importedGraphInputs); }
+
+    public ImportedGraphInputs importedGraphInputs(String graphId) {
+        return importedGraphInputs.stream().filter(inputs -> inputs.graphId().equals(graphId))
+                .findFirst().orElse(null);
+    }
+
+    public void bindImportedGraphInputs(ImportedGraphInputs inputs) {
+        GeneratedClassModel graph = findClassById(inputs.graphId());
+        if (graph == null || !graph.isImported() || graph.graphSource() == null) {
+            throw new IllegalArgumentException("Choose an imported graph.");
+        }
+        graph.graphSource().bindInputs(inputs.resolvedStart(this), inputs.stopAt());
+        importedGraphInputs.removeIf(previous -> previous.graphId().equals(inputs.graphId()));
+        importedGraphInputs.add(inputs);
     }
 
     /** Replaces this model's contents (name + classes) with another's, in
@@ -449,6 +473,8 @@ public class GeneratedProjectModel {
                 .forEach(this.entityRepresentationRules::add);
         this.imports.clear();
         other.imports.stream().map(ModelImport::copy).forEach(this.imports::add);
+        this.importedGraphInputs.clear();
+        this.importedGraphInputs.addAll(other.importedGraphInputs);
         this.buildOperations(other.buildOperations);
 
         // Serialization has no object identity, so the root is written both as
@@ -870,6 +896,13 @@ public class GeneratedProjectModel {
         }
         for (GeneratedClassModel graphClass : graphClasses()) {
             GraphClassSource graph = graphClass.graphSource();
+            ImportedGraphInputs inputs = importedGraphInputs(graphClass.declarationId());
+            if (graph != null && inputs != null && graphClass.isImported()) {
+                if (inputs.stopAt() == null || graph.acceptsStopInput()) {
+                    graph.bindInputs(inputs.resolvedStart(this), inputs.stopAt());
+                }
+                continue;
+            }
             if (graph == null || graph.startNode() == null) continue;
             GraphDiscoveryConfiguration.StartNode start = graph.startNode();
             if (!start.populationSelection().isBlank()) {
@@ -1033,6 +1066,7 @@ public class GeneratedProjectModel {
         for (ModelImport dependency : imports) {
             if (dependency != null) c.imports.add(dependency.copy());
         }
+        c.importedGraphInputs.addAll(importedGraphInputs);
         c.buildOperations(buildOperations);
 
         return c;

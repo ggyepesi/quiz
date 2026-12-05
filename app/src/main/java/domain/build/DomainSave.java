@@ -82,7 +82,7 @@ public final class DomainSave {
             "selectionId", "roleClassId", "representationClassId",
             // A graph keeps its start population and each node's admission population
             // by id beside the name, for the same reason a statement bound does.
-            "populationSelectionId", "admissionPopulationSelectionId",
+            "populationSelectionId", "admissionPopulationSelectionId", "startClassId",
             // A build step names the graph class it acts on. Build operations are left
             // out of the fingerprint whole (see signature); the name is listed so the
             // guard holds the list complete.
@@ -97,7 +97,8 @@ public final class DomainSave {
      * build would have regenerated the whole project from Wikidata to answer it.
      */
     private static final java.util.Set<String> OUTSIDE_GENERATION =
-            java.util.Set.of("graphSource", "transformationSource", "buildOperations", "excludeFromQuiz");
+            java.util.Set.of("graphSource", "importedGraphInputs", "transformationSource", "buildOperations",
+                    "excludeFromQuiz", "includeMemberBranches");
 
     /**
      * Values used while mapping raw snapshot data, but not while acquiring or storing it.

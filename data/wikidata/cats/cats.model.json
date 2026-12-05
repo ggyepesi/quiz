@@ -1114,13 +1114,27 @@
   } ] ],
   "imports" : [ "java.util.ArrayList", [ {
     "modelName" : "Taxonomy",
-    "classNames" : [ "java.util.ArrayList", [ "Taxon" ] ]
+    "classNames" : [ "java.util.ArrayList", [ "Taxon", "TaxonDescendantDiscovery" ] ]
   }, {
     "modelName" : "Discovery",
     "classNames" : [ "java.util.ArrayList", [ "Discovery", "Discoverer", "Owner" ] ]
   }, {
     "modelName" : "Person",
     "classNames" : [ "java.util.ArrayList", [ "Person", "Name" ] ]
+  } ] ],
+  "importedGraphInputs" : [ "java.util.ArrayList", [ {
+    "graphId" : "decl:34bca9e5-0e04-439c-bd6e-7f8590764b98",
+    "start" : {
+      "qidSourceClass" : "MammalSpecies",
+      "populationSelection" : "",
+      "use" : "INTERMEDIATE_ONLY",
+      "populationSelectionId" : ""
+    },
+    "startClassId" : "decl:1c998ccc-1104-4d40-b7fd-688cfcbd1916",
+    "stopAt" : {
+      "namespace" : "wikidata",
+      "id" : "Q68947"
+    }
   } ] ],
   "buildOperations" : [ "java.util.ArrayList", [ {
     "declarationId" : "decl:5981fad8-39d4-4cec-bb7a-aac490e870de",
@@ -1133,6 +1147,14 @@
     "declarationId" : "decl:14e8b781-c9f2-4aeb-9048-6ae5d4813073",
     "kind" : "APPLY_GRAPH_DECISIONS",
     "targetDeclarationId" : "decl:a9e80dbb-f100-432a-a668-994c3c1be6d8"
+  }, {
+    "declarationId" : "decl:2b098ba9-4d9d-44eb-a4f6-5a970c343d25",
+    "kind" : "RUN_GRAPH_CONSTRAINT",
+    "targetDeclarationId" : "decl:34bca9e5-0e04-439c-bd6e-7f8590764b98"
+  }, {
+    "declarationId" : "decl:29766313-d2e8-4a27-886d-3a4af0e9a260",
+    "kind" : "APPLY_GRAPH_DECISIONS",
+    "targetDeclarationId" : "decl:34bca9e5-0e04-439c-bd6e-7f8590764b98"
   }, {
     "declarationId" : "decl:c75528be-ccb5-4197-8289-1d178d9e9b5c",
     "kind" : "GENERATE_PROJECT"

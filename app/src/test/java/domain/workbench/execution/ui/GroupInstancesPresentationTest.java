@@ -3,6 +3,7 @@ package domain.workbench.execution.ui;
 import dataset.DomainStorage;
 import domain.DomainModel;
 import domain.build.GenerationPipeline;
+import domain.compile.transform.ModelInverts;
 import domain.compile.transform.ProductCompiler;
 import domain.config.FieldCardinality;
 import domain.config.GeneratedClassModel;
@@ -66,6 +67,41 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 class GroupInstancesPresentationTest {
+    @Test void aSpeciesCanOpenItsSubspeciesBranchAndRemainAnOrdinarySpeciesMember(@TempDir File directory)
+            throws Exception {
+        var storage = DomainStorage.in(new File("../data/wikidata"));
+        var model = new GeneratedProjectModelStore().load(storage.modelFileOf("Canidae"));
+        var genus = instance("Q12061410", "Taxon", "Lycaon");
+        var species = instance("Q173651", "MammalSpecies", "African wild dog");
+        var subspecies = instance("Q20907543", "Taxon", "Cape wild dog");
+        species.put("parentTaxa", List.of(genus));
+        subspecies.put("parentTaxa", List.of(species));
+        var pool = List.of(genus, species, subspecies);
+        ModelInverts.apply(model, pool, null);
+        var domain = ProductCompiler.compile(model, pool);
+        assertEquals(List.of("Q173651"), domain.instancesOf("MammalSpecies").stream()
+                .map(Viewable::getIdentifier).toList());
+
+        var window = projectInstances(model, domain, new File(directory, "canidae.model.json"));
+        SwingUtilities.invokeAndWait(() -> {
+            var outline = taxonGroup(window);
+            var genusGroup = outline.getRootGroup().getChildren().iterator().next();
+            assertEquals("Lycaon", genusGroup.getDisplayName());
+            var speciesGroup = genusGroup.getChildren().iterator().next();
+            var speciesMember = genusGroup.getMembers().iterator().next();
+            assertEquals("African wild dog", speciesGroup.getDisplayName());
+            assertSame(speciesMember, speciesGroup.getKeyRef());
+            assertEquals(List.of("Cape wild dog"), speciesGroup.getChildren().stream()
+                    .map(Viewable::getDisplayName).toList());
+            var context = window.view().activeRenderContext();
+            assertTrue(context.focusTopLevel(speciesGroup));
+            assertSame(speciesGroup, outline.selectedGroup());
+            assertSame(speciesGroup, speciesGroup.groupCardTarget());
+            assertEquals("MammalSpecies", speciesMember.identityTypeName());
+            assertEquals("Taxon", speciesGroup.identityTypeName());
+        });
+    }
+
     @Test void showInstancesRemembersTheFocusedTaxonOnlyForItsProject(@TempDir File directory)
             throws Exception {
         var storage = DomainStorage.in(new File("../data/wikidata"));
