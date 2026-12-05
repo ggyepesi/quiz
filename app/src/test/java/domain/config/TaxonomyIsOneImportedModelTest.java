@@ -21,8 +21,10 @@ import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -103,12 +105,18 @@ class TaxonomyIsOneImportedModelTest {
         var species = EntityRef.wikidata("Q173651");
         var subspecies = EntityRef.wikidata("Q20907543");
         var lower = EntityRef.wikidata("Q999");
+        var directlyBelow = EntityRef.wikidata("Q998");
+        var unranked = EntityRef.wikidata("Q997");
         var parent = new GraphRelation("wikidata", "P171");
         var rank = new GraphRelation("wikidata", "P105");
         var edges = List.of(new GraphEdge(subspecies, parent, species, ""),
                 new GraphEdge(lower, parent, subspecies, ""),
+                new GraphEdge(directlyBelow, parent, species, ""),
+                new GraphEdge(lower, parent, directlyBelow, ""),
+                new GraphEdge(unranked, parent, species, ""),
                 new GraphEdge(species, rank, EntityRef.wikidata("Q7432"), ""),
-                new GraphEdge(subspecies, rank, EntityRef.wikidata("Q68947"), ""));
+                new GraphEdge(subspecies, rank, EntityRef.wikidata("Q68947"), ""),
+                new GraphEdge(directlyBelow, rank, EntityRef.wikidata("Q767728"), ""));
         try (var store = new InMemoryGraphStore()) {
             var result = GraphDiscoveryExecutor.execute(store, graph, List.of(species), (local, demand) -> {
                 var matching = edges.stream().filter(edge -> edge.relation().equals(demand.relation()))
@@ -119,7 +127,9 @@ class TaxonomyIsOneImportedModelTest {
                 local.commitAdjacency(demand, matching, GraphAdjacencyCoverage.COMPLETE);
             });
             assertEquals(List.of(subspecies), result.nodes().getFirst().accepted());
-            assertEquals(List.of(subspecies), result.nodes().getFirst().reached());
+            assertEquals(List.of(directlyBelow, unranked), result.nodes().getFirst().rejected());
+            assertFalse(result.nodes().getFirst().reached().contains(lower));
+            assertTrue(result.nodes().getFirst().incomplete().isEmpty());
         }
     }
 
@@ -136,6 +146,10 @@ class TaxonomyIsOneImportedModelTest {
                 local.startClassId(), speciesRank));
         assertEquals(generation, DomainSave.signature(model), "a graph input edit does not rerun base generation");
         assertNotEquals(graphSignature, GraphResults.configurationSignature(model, graph));
+        assertThrows(IllegalArgumentException.class, () -> model.bindImportedGraphInputs(
+                new ImportedGraphInputs(graph.declarationId(), local.start(),
+                        local.startClassId(), EntityRef.wikidata("Q5"))));
+        assertEquals(speciesRank, graph.graphSource().nextNodes().getFirst().repeatStop().entity());
 
         var selection = new PopulationSelection("Selected species");
         selection.className("MammalSpecies");

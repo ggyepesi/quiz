@@ -308,6 +308,7 @@ public final class GraphResults {
                 + ", admissionPopulationSelection=" + node.admissionPopulationSelection()
                 + ", admissionPopulationSelectionId=" + node.admissionPopulationSelectionId()
                 + (node.repeatStop() == null ? "" : ", repeatStop=" + node.repeatStop())
+                + (node.repeatValueOrder().isEmpty() ? "" : ", repeatValueOrder=" + node.repeatValueOrder())
                 // Earlier repeating runs could cache a result after dropping an unread branch.
                 + (node.repeatUntilStable() ? ", requireCompleteCoverage=true" : "") + "]";
     }

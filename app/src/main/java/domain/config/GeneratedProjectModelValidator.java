@@ -113,9 +113,9 @@ public final class GeneratedProjectModelValidator {
             if (input.start() == null) {
                 problems.add(Problem.error(graph.className(), "Choose a local starting class or population."));
             }
-            if (input.stopAt() != null && !graph.graphSource().acceptsStopInput()) {
+            if (!graph.graphSource().acceptsStopInput(input.stopAt())) {
                 problems.add(Problem.error(graph.className(),
-                        "A local stopping value requires exactly one stopping condition in the imported graph."));
+                        "Choose a stopping value allowed by the imported graph."));
             }
         }
     }

@@ -794,6 +794,7 @@ class GraphConstraintsPanelTest {
         named(panel, "graph.repeat", JCheckBox.class).doClick();
         text(panel, "graph.repeatStopProperty").setText("P105");
         text(panel, "graph.repeatStopEntity").setText("Q36602");
+        text(panel, "graph.repeatValueOrder").setText("Q37517 Q36602 Q35409");
         button(panel, "Apply graph").doClick();
 
         var boundary = graph(model).nextNodes().getFirst().repeatStop();
@@ -809,6 +810,7 @@ class GraphConstraintsPanelTest {
         assertTrue(named(reopenedPanel, "graph.repeat", JCheckBox.class).isSelected());
         assertEquals("P105", text(reopenedPanel, "graph.repeatStopProperty").getText());
         assertEquals("Q36602", text(reopenedPanel, "graph.repeatStopEntity").getText());
+        assertEquals("Q37517 Q36602 Q35409", text(reopenedPanel, "graph.repeatValueOrder").getText());
     }
 
     @Test void theEditorAuthorsPositionHolderPositionHolderAsTwoGraphSteps() {

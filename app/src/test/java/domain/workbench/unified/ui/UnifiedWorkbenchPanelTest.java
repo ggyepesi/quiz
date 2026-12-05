@@ -23,6 +23,9 @@ import domain.config.GeneratedClassModel;
 import domain.config.GeneratedFieldModel;
 import domain.config.GeneratedProjectModel;
 import domain.config.GeneratedProjectModelStore;
+import domain.config.ImportedGraphInputs;
+import domain.config.ModelImport;
+import domain.config.ModelImportResolver;
 import domain.config.PopulationSelection;
 import domain.config.TransformationClassSource;
 import domain.config.TransformationStep;
@@ -32,10 +35,12 @@ import domain.curation.Curatable;
 import domain.curation.IdentityLinks;
 import domain.curation.ManualCuration;
 import domain.datasource.schema.FieldType;
+import domain.datasource.EntityRef;
 import domain.datasource.graph.GraphDiscoveryState;
 import domain.datasource.graph.GraphDiscoveryConfiguration;
 import domain.datasource.graph.GraphRelation;
 import domain.datasource.graph.GraphTraversalDirection;
+import domain.datasource.graph.constraint.GraphRelationReaches;
 import domain.persistence.DatasetRegistry;
 import domain.runtime.SnapshotDomain;
 import domain.runtime.WikidataDynamicObject;
@@ -326,11 +331,99 @@ class UnifiedWorkbenchPanelTest {
         return model;
     }
 
-    @Test void reviewSavesGraphDecisionsAndTheNextBuildAppliesThemInTheSameWindow() throws Exception {
+    private static GeneratedProjectModel projectImportingGraph(DomainStorage storage,
+            GeneratedProjectModel shared) throws Exception {
+        shared.name("Shared Graph");
+        shared.projectKind(GeneratedProjectModel.ProjectKind.MODEL);
+        new GeneratedProjectModelStore().save(shared, storage.modelFile(shared.name()));
+        var project = new GeneratedProjectModel();
+        project.name("Offices");
+        project.rootClass().className("ProjectScope");
+        project.addImport(new ModelImport(shared.name(), List.of("PositionGraph")));
+        return ModelImportResolver.resolve(project, name -> shared);
+    }
+
+    @Test void applyingLocalGraphInputsInvalidatesThePlanAndSavesTheInputs() throws Exception {
         var storage = DomainStorage.in(root.toFile());
-        var model = positionGraphProject();
-        var positions = model.rootClass();
+        var shared = positionGraphProject();
+        var graph = shared.findClass("PositionGraph");
+        var old = graph.graphSource().nextNodes().getFirst();
+        var rank = new GraphRelation("wikidata", "P105");
+        var species = EntityRef.wikidata("Q7432");
+        var subspecies = EntityRef.wikidata("Q68947");
+        graph.graphSource().nextNodes(List.of(new GraphDiscoveryConfiguration.NextNode(
+                old.property(), old.directionFromPrevious(), old.use(), old.populationClass(), null,
+                List.of(), old.populationOperation(), true, "", "",
+                new GraphRelationReaches(rank, GraphTraversalDirection.OUTGOING, subspecies),
+                List.of(species, subspecies))));
+        var model = projectImportingGraph(storage, shared);
+        var initial = new ImportedGraphInputs(graph.declarationId(), graph.graphSource().startNode(),
+                model.findClass("Position").declarationId(), subspecies);
+        model.bindImportedGraphInputs(initial);
+        model.buildOperations(List.of(new BuildOperation(BuildOperation.Kind.RUN_GRAPH_CONSTRAINT,
+                graph.declarationId()), new BuildOperation(BuildOperation.Kind.SAVE_PROJECT_RESULT, "")));
+        var modelFile = storage.modelFile(model.name());
+        var store = new GeneratedProjectModelStore();
+        store.save(model, modelFile);
+
+        var open = DomainCatalog.runBacked(storage).stream()
+                .filter(entry -> model.name().equals(entry.name())).findFirst().orElseThrow().opener();
+        var domain = open.open();
+        var backing = domain.capability(ProjectBacking.class);
+        var panel = new AtomicReference<UnifiedWorkbenchPanel>();
+        try {
+            SwingUtilities.invokeAndWait(() -> {
+                var workbench = new UnifiedWorkbenchPanel(domain);
+                panel.set(workbench);
+                workbench.showSaveSuccess(false);
+                workbench.persistenceConfirmation(message -> true);
+                selectAction(workbench, "Build project");
+                find(workbench, JButton.class, b -> "Plan build".equals(b.getText())).doClick();
+                find(workbench, JButton.class, b -> "Execute".equals(b.getText()));
+                find(workbench, SingleRootClassModelPanel.class, unused -> true)
+                        .selectClass(backing.projectModel().findClass(graph.className()));
+                var settings = find(workbench, ConfigurationTreePanel.class,
+                        tree -> "modelbuilder.graph.configuration.tree".equals(tree.tree().getName()));
+                selectGraphSection(settings, "start");
+                assertTrue(find(settings, JButton.class, b -> "Edit local graph inputs…".equals(b.getText()))
+                        .isEnabled());
+                var editor = descendants(workbench)
+                        .filter(c -> c.getClass().getSimpleName().equals("GraphConstraintsPanel"))
+                        .findFirst().orElseThrow();
+                try {
+                    // This is the Apply handler after the modal input form returns.
+                    var apply = editor.getClass().getDeclaredMethod("applyImportedInputs", ImportedGraphInputs.class);
+                    apply.setAccessible(true);
+                    apply.invoke(editor, new ImportedGraphInputs(graph.declarationId(),
+                            initial.start(), initial.startClassId(), species));
+                } catch (ReflectiveOperationException e) {
+                    throw new AssertionError(e);
+                }
+                assertEquals(List.of("Local graph inputs for PositionGraph"), backing.unsavedModelChanges());
+                assertFalse(hasButton(workbench, "Execute"), "the open plan used the old inputs");
+                find(workbench, JButton.class, b -> "Save domain…".equals(b.getText())).doClick();
+            });
+            awaitSaved(panel.get());
+            var reopened = open.open().capability(ProjectBacking.class).projectModel();
+            assertEquals(species, reopened.findClass(graph.className())
+                    .graphSource().nextNodes().getFirst().repeatStop().entity());
+            var source = store.load(storage.modelFile(shared.name()));
+            assertEquals(subspecies, source.findClass(graph.className())
+                    .graphSource().nextNodes().getFirst().repeatStop().entity());
+        } finally {
+            if (panel.get() != null) SwingUtilities.invokeAndWait(panel.get()::close);
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = { false, true })
+    void reviewSavesGraphDecisionsAndTheNextBuildAppliesThemInTheSameWindow(boolean imported) throws Exception {
+        var storage = DomainStorage.in(root.toFile());
+        var model = imported ? projectImportingGraph(storage, positionGraphProject()) : positionGraphProject();
+        var positions = model.findClass("Position");
         var graph = model.findClass("PositionGraph");
+        assertEquals(imported, graph.isImported());
+        var sourceGraphFile = GraphDiscoveryResultStore.destination(storage, "Shared Graph", graph.className());
         model.buildOperations(List.of(new BuildOperation(BuildOperation.Kind.APPLY_GRAPH_DECISIONS,
                 graph.declarationId()), new BuildOperation(BuildOperation.Kind.SAVE_PROJECT_RESULT, "")));
         var members = List.of("Q1", "Q2").stream().map(qid -> {
@@ -357,7 +450,8 @@ class UnifiedWorkbenchPanelTest {
         var graphFile = graphs.destination(graph).toPath();
         var before = Files.readString(snapshot);
         var beforeDecisions = Files.readString(graphFile);
-        var open = DomainCatalog.modelBacked(storage).getFirst().opener();
+        var open = DomainCatalog.modelBacked(storage).stream()
+                .filter(entry -> model.name().equals(entry.name())).findFirst().orElseThrow().opener();
         var opened = open.open();
         var backing = opened.capability(ProjectBacking.class);
         var panel = new AtomicReference<UnifiedWorkbenchPanel>();
@@ -432,6 +526,7 @@ class UnifiedWorkbenchPanelTest {
                     "the build did not publish the accepted instance");
             assertEquals(List.of("Q1"), open.open().instancesOf("Position").stream()
                     .map(objectview.Viewable::getIdentifier).toList());
+            if (imported) assertFalse(sourceGraphFile.exists(), "decisions belong to the importing project");
         } finally {
             SwingUtilities.invokeAndWait(panel.get()::close);
         }

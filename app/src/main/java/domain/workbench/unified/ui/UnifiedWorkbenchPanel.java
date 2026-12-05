@@ -670,8 +670,11 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
     static final int ACTIONS_MINIMUM_HEIGHT = 200;
 
     private boolean canRunGraph() {
-        return project.saveGuard() != null && GraphRunWorkflow.hasTraversal(selectedClass)
-                && !selectedClass.isImported();
+        if (project.saveGuard() == null || !GraphRunWorkflow.hasTraversal(selectedClass)) return false;
+        var model = project.projectModel();
+        return !selectedClass.isImported() || model.importedGraphInputs(selectedClass.declarationId()) != null
+                || model.buildOperations().stream().anyMatch(step ->
+                        step.kind() == BuildOperation.Kind.RUN_GRAPH_CONSTRAINT && step.target(model) == selectedClass);
     }
 
     private void resetGraphRun(String message) {

@@ -149,8 +149,13 @@ public final class ConfiguredGraphDiscoveryQuery
             var node = configuration.nextNodes().get(index);
             if (node.repeatStop() != null) {
                 var stop = node.repeatStop();
-                parameters.put("node" + (index + 1) + "StopWhen", stop.relation().relationId()
+                String prefix = "node" + (index + 1);
+                parameters.put(prefix + "StopWhen", stop.relation().relationId()
                         + " " + stop.direction() + " reaches " + stop.entity().id());
+                if (!node.repeatValueOrder().isEmpty()) {
+                    parameters.put(prefix + "OrderedValues",
+                            node.repeatValueOrder().stream().map(EntityRef::id).toList().toString());
+                }
             }
             if (!node.admissionPopulationSelection().isBlank()) {
                 Set<EntityRef> admitted = admissionPopulations.get(index + 1);

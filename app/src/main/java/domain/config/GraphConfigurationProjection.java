@@ -199,7 +199,8 @@ public final class GraphConfigurationProjection {
             if (value.repeatStop() != null) {
                 children.add(node(owner, prefix + "/repeat/stop",
                         ConfigurationNode.Kind.STORED_CONFIGURATION,
-                        "Stop a branch when " + evidenceTestCaption(value.repeatStop(),
+                        (value.repeatValueOrder().isEmpty() ? "Stop a branch when " : "Cutoff for ordered values when ")
+                                + evidenceTestCaption(value.repeatStop(),
                                 Function.identity(), Function.identity()), NODE, List.of()));
             }
         }

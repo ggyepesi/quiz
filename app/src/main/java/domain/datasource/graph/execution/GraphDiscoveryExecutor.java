@@ -16,6 +16,7 @@ import domain.datasource.graph.store.GraphEdge;
 import domain.datasource.graph.store.LocalGraphStore;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -109,12 +110,13 @@ public final class GraphDiscoveryExecutor {
             LinkedHashSet<GraphEdge> edgesAll = new LinkedHashSet<>();
             LinkedHashSet<EntityRef> incompleteAll = new LinkedHashSet<>();
             LinkedHashSet<EntityRef> unavailableAll = new LinkedHashSet<>();
+            Map<EntityRef, String> excludedByStop = new LinkedHashMap<>();
             LinkedHashSet<EntityRef> seen = new LinkedHashSet<>(frontier);
             List<EntityRef> waveFrontier = frontier;
             while (!waveFrontier.isEmpty()) {
                 if (node.repeatStop() != null) {
-                    waveFrontier = beforeStop(store, acquirer, waveFrontier, node.repeatStop(),
-                            incompleteAll, unavailableAll);
+                    waveFrontier = beforeStop(store, acquirer, waveFrontier, node,
+                            excludedByStop, incompleteAll, unavailableAll);
                     if (waveFrontier.isEmpty()) break;
                 }
                 LinkedHashSet<EntityRef> reachedWave = new LinkedHashSet<>();
@@ -143,21 +145,25 @@ public final class GraphDiscoveryExecutor {
             List<EntityRef> review = new ArrayList<>();
             List<GraphEvidenceConditionResult> classifications = new ArrayList<>();
             GraphEvidenceCondition condition = node.evidenceCondition();
-            List<EntityRef> eligible = new ArrayList<>(reachedAll);
-            if (admitted != null) {
-                eligible.clear();
-                for (EntityRef reached : reachedAll) {
-                    if (admitted.contains(reached)) {
-                        eligible.add(reached);
-                    } else {
-                        rejected.add(reached);
-                        classifications.add(populationClassification(reached, admissionName,
-                                GraphEvidenceConditionResult.Decision.REJECTED));
-                    }
+            List<EntityRef> eligible = new ArrayList<>();
+            for (EntityRef reached : reachedAll) {
+                var exclusion = excludedByStop.get(reached);
+                if (exclusion != null) {
+                    rejected.add(reached);
+                    classifications.add(new GraphEvidenceConditionResult(
+                            GraphEvidenceConditionResult.Decision.REJECTED, reached,
+                            "Ordered stopping values", GraphEvidenceCondition.ReviewDisposition.EXCLUDE_AND_REPORT,
+                            List.of(), List.of(), List.of(), List.of(), exclusion));
+                } else if (admitted != null && !admitted.contains(reached)) {
+                    rejected.add(reached);
+                    classifications.add(populationClassification(reached, admissionName,
+                            GraphEvidenceConditionResult.Decision.REJECTED));
+                } else {
+                    eligible.add(reached);
                 }
             }
             if (condition == null && admitted == null) {
-                accepted.addAll(reachedAll);
+                accepted.addAll(eligible);
             } else if (condition == null) {
                 for (EntityRef reached : eligible) {
                     accepted.add(reached);
@@ -190,29 +196,50 @@ public final class GraphDiscoveryExecutor {
 
     /**
      * The frontier entities a repeating node may still expand. A boundary keeps the entity
-     * it was reached as but is not expanded; an entity whose boundary cannot be read is not
-     * expanded either and is reported like any other unread adjacency.
+     * it was reached as but is not expanded. An ordered boundary also excludes out-of-range
+     * entities from the result. Unread boundary relations still make the run incomplete.
      */
     private static List<EntityRef> beforeStop(LocalGraphStore store, GraphAdjacencyAcquirer acquirer,
-            List<EntityRef> frontier, GraphRelationReaches stop,
-            Set<EntityRef> incomplete, Set<EntityRef> unavailable) throws Exception {
+            List<EntityRef> frontier, GraphDiscoveryConfiguration.NextNode node,
+            Map<EntityRef, String> excluded, Set<EntityRef> incomplete, Set<EntityRef> unavailable) throws Exception {
+        var stop = node.repeatStop();
         GraphAdjacencyDemand demand = new GraphAdjacencyDemand(frontier, stop.relation(), stop.direction());
         acquireMissing(store, acquirer, demand);
         var opposite = stop.direction() == GraphTraversalDirection.OUTGOING
                 ? GraphTraversalDirection.INCOMING : GraphTraversalDirection.OUTGOING;
         Set<EntityRef> boundaries = new LinkedHashSet<>();
-        store.adjacent(demand).edges().stream().filter(stop::matches)
-                .map(edge -> edge.entityEndpoint(opposite)).forEach(boundaries::add);
+        var order = node.repeatValueOrder();
+        Set<EntityRef> allowed = order.isEmpty() ? Set.of()
+                : Set.copyOf(order.subList(0, order.indexOf(stop.entity()) + 1));
+        Set<EntityRef> withAllowedValue = new LinkedHashSet<>();
+        Set<EntityRef> withOutsideValue = new LinkedHashSet<>();
+        for (var edge : store.adjacent(demand).edges()) {
+            var entity = edge.entityEndpoint(opposite);
+            if (entity == null) continue;
+            if (stop.matches(edge)) boundaries.add(entity);
+            if (!allowed.isEmpty()) {
+                var target = edge.entityEndpoint(stop.direction());
+                if (target != null && allowed.contains(target)) withAllowedValue.add(entity);
+                else withOutsideValue.add(entity);
+            }
+        }
         List<EntityRef> expandable = new ArrayList<>();
         for (EntityRef entity : frontier) {
-            if (boundaries.contains(entity)) continue;
+            if (allowed.isEmpty() && boundaries.contains(entity)) continue;
             GraphAdjacencyCoverage known = store.adjacencyKnowledge(entity, demand);
             if (known == GraphAdjacencyCoverage.COMPLETE) {
-                expandable.add(entity);
+                if (!allowed.isEmpty() && (!withAllowedValue.contains(entity) || withOutsideValue.contains(entity))) {
+                    excluded.put(entity, "Its value is missing or outside the configured range.");
+                } else if (!boundaries.contains(entity)) {
+                    expandable.add(entity);
+                }
             } else if (known == GraphAdjacencyCoverage.UNAVAILABLE) {
                 unavailable.add(entity);
             } else {
                 incomplete.add(entity);
+            }
+            if (!allowed.isEmpty() && known != GraphAdjacencyCoverage.COMPLETE) {
+                excluded.put(entity, "The stopping relation could not be read.");
             }
         }
         return expandable;

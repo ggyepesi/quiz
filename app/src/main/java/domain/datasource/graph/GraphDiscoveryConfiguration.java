@@ -1,8 +1,10 @@
 package domain.datasource.graph;
 
+import domain.datasource.EntityRef;
 import domain.datasource.graph.constraint.GraphEvidenceCondition;
 import domain.datasource.graph.constraint.GraphRelationReaches;
 
+import java.util.HashSet;
 import java.util.List;
 
 /**
@@ -66,7 +68,8 @@ public record GraphDiscoveryConfiguration(String name, StartNode startNode, List
             boolean repeatUntilStable,
             String admissionPopulationSelection,
             String admissionPopulationSelectionId,
-            GraphRelationReaches repeatStop) {
+            GraphRelationReaches repeatStop,
+            List<EntityRef> repeatValueOrder) {
         public NextNode(GraphRelation property, GraphTraversalDirection directionFromPrevious,
                 NodeUse use, String populationClass, GraphEvidenceCondition evidenceCondition) {
             this(property, directionFromPrevious, use, populationClass, evidenceCondition,
@@ -96,23 +99,47 @@ public record GraphDiscoveryConfiguration(String name, StartNode startNode, List
                     alternativeEdges, populationOperation, repeatUntilStable,
                     admissionPopulationSelection, admissionPopulationSelectionId, null);
         }
+        public NextNode(GraphRelation property, GraphTraversalDirection directionFromPrevious,
+                NodeUse use, String populationClass, GraphEvidenceCondition evidenceCondition,
+                List<Edge> alternativeEdges, PopulationOperation populationOperation,
+                boolean repeatUntilStable, String admissionPopulationSelection,
+                String admissionPopulationSelectionId, GraphRelationReaches repeatStop) {
+            this(property, directionFromPrevious, use, populationClass, evidenceCondition,
+                    alternativeEdges, populationOperation, repeatUntilStable,
+                    admissionPopulationSelection, admissionPopulationSelectionId, repeatStop, List.of());
+        }
+        public NextNode withRepeatStop(EntityRef value) {
+            return new NextNode(property, directionFromPrevious, use, populationClass,
+                    evidenceCondition, alternativeEdges, populationOperation, repeatUntilStable,
+                    admissionPopulationSelection, admissionPopulationSelectionId,
+                    new GraphRelationReaches(repeatStop.relation(), repeatStop.direction(), value),
+                    repeatValueOrder);
+        }
         /** The same node, admitting the population by its current id and name. */
         public NextNode withAdmission(String id, String name) {
             return new NextNode(property, directionFromPrevious, use, populationClass,
                     evidenceCondition, alternativeEdges, populationOperation,
-                    repeatUntilStable, name, id, repeatStop);
+                    repeatUntilStable, name, id, repeatStop, repeatValueOrder);
         }
         /** The same node, producing its output into {@code className}. */
         public NextNode withPopulationClass(String className) {
             return new NextNode(property, directionFromPrevious, use, className,
                     evidenceCondition, alternativeEdges, populationOperation,
                     repeatUntilStable, admissionPopulationSelection,
-                    admissionPopulationSelectionId, repeatStop);
+                    admissionPopulationSelectionId, repeatStop, repeatValueOrder);
         }
         public NextNode {
             if (property == null) throw new IllegalArgumentException("Edge property is required");
             if (repeatStop != null && !repeatUntilStable) {
                 throw new IllegalArgumentException("A stop condition requires a repeating edge");
+            }
+            repeatValueOrder = repeatValueOrder == null ? List.of() : List.copyOf(repeatValueOrder);
+            if (!repeatValueOrder.isEmpty() && (repeatStop == null
+                    || !repeatValueOrder.contains(repeatStop.entity()))) {
+                throw new IllegalArgumentException("The ordered values must include the stopping value.");
+            }
+            if (new HashSet<>(repeatValueOrder).size() != repeatValueOrder.size()) {
+                throw new IllegalArgumentException("Enter each ordered value only once.");
             }
             if (directionFromPrevious == null) {
                 throw new IllegalArgumentException("Edge property direction is required");

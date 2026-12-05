@@ -10,6 +10,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
+import domain.datasource.EntityRef;
 import domain.datasource.graph.GraphDiscoveryConfiguration;
 import domain.datasource.graph.constraint.GraphNodeCondition;
 import domain.datasource.graph.constraint.GraphRelationAbsent;
@@ -18,6 +19,7 @@ import domain.datasource.graph.constraint.GraphRelationReaches;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.List;
 
 /**
  * Persists a {@link GeneratedProjectModel} (the editable class/field config) to
@@ -65,6 +67,9 @@ public final class GeneratedProjectModelStore {
     private abstract static class GraphNextNodeJson {
         @JsonInclude(JsonInclude.Include.NON_NULL)
         GraphRelationReaches repeatStop;
+
+        @JsonInclude(JsonInclude.Include.NON_EMPTY)
+        List<EntityRef> repeatValueOrder;
     }
 
     @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "kind")

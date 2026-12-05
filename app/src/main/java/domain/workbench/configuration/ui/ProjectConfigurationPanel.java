@@ -84,6 +84,10 @@ public final class ProjectConfigurationPanel extends JPanel implements AutoClose
             details.afterChange(ignored -> {
                 if (details.selected() instanceof GeneratedFieldModel field) {
                     fieldApplied.accept(field);
+                } else if (details.selected() instanceof GeneratedClassModel graph
+                        && graph.isImported() && graph.graphSource() != null) {
+                    project.recordModelChange("Local graph inputs for " + graph.className());
+                    classApplied.accept(graph, true);
                 } else if (details.selected() instanceof domain.config.TextSource text) {
                     project.recordModelChange("Text source " + text.name());
                     configurationChanged.run();

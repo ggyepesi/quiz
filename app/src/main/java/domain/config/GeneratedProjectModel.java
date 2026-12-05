@@ -445,6 +445,9 @@ public class GeneratedProjectModel {
         if (graph == null || !graph.isImported() || graph.graphSource() == null) {
             throw new IllegalArgumentException("Choose an imported graph.");
         }
+        if (!graph.graphSource().acceptsStopInput(inputs.stopAt())) {
+            throw new IllegalArgumentException("Choose a stopping value allowed by the imported graph.");
+        }
         graph.graphSource().bindInputs(inputs.resolvedStart(this), inputs.stopAt());
         importedGraphInputs.removeIf(previous -> previous.graphId().equals(inputs.graphId()));
         importedGraphInputs.add(inputs);
@@ -898,7 +901,7 @@ public class GeneratedProjectModel {
             GraphClassSource graph = graphClass.graphSource();
             ImportedGraphInputs inputs = importedGraphInputs(graphClass.declarationId());
             if (graph != null && inputs != null && graphClass.isImported()) {
-                if (inputs.stopAt() == null || graph.acceptsStopInput()) {
+                if (graph.acceptsStopInput(inputs.stopAt())) {
                     graph.bindInputs(inputs.resolvedStart(this), inputs.stopAt());
                 }
                 continue;

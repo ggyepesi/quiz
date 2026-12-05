@@ -2,7 +2,6 @@ package domain.config;
 
 import domain.datasource.EntityRef;
 import domain.datasource.graph.GraphDiscoveryConfiguration;
-import domain.datasource.graph.constraint.GraphRelationReaches;
 
 import java.util.List;
 
@@ -72,20 +71,20 @@ public final class GraphClassSource {
         return value.nextNodes().stream().filter(node -> node.repeatStop() != null).count() == 1;
     }
 
+    public boolean acceptsStopInput(EntityRef stopAt) {
+        return stopAt == null || acceptsStopInput() && value.nextNodes().stream()
+                .filter(node -> node.repeatStop() != null)
+                .allMatch(node -> node.repeatValueOrder().isEmpty() || node.repeatValueOrder().contains(stopAt));
+    }
+
     void bindInputs(GraphDiscoveryConfiguration.StartNode start, EntityRef stopAt) {
-        bound = null;
-        if (start == null) return;
-        if (stopAt != null && !acceptsStopInput()) {
-            throw new IllegalArgumentException("The imported graph needs exactly one stopping condition.");
+        if (start == null) {
+            bound = null;
+            return;
         }
         List<GraphDiscoveryConfiguration.NextNode> nodes = value.nextNodes().stream().map(node -> {
-            var stop = node.repeatStop();
-            if (stop == null || stopAt == null) return node;
-            return new GraphDiscoveryConfiguration.NextNode(node.property(), node.directionFromPrevious(),
-                    node.use(), node.populationClass(), node.evidenceCondition(), node.alternativeEdges(),
-                    node.populationOperation(), node.repeatUntilStable(), node.admissionPopulationSelection(),
-                    node.admissionPopulationSelectionId(), new GraphRelationReaches(
-                            stop.relation(), stop.direction(), stopAt));
+            if (node.repeatStop() == null || stopAt == null) return node;
+            return node.withRepeatStop(stopAt);
         }).toList();
         bound = new Value(start, nodes);
     }

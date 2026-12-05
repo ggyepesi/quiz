@@ -633,7 +633,11 @@ group, with its own rank on its instance card. Other domains can choose their ow
 traversed relation and stop condition.
 
 Taxonomy also declares **TaxonDescendantDiscovery**. It follows incoming `parent taxon`
-links and stops each branch when its taxon rank reaches the chosen value. A project that
+links. The shared model lists taxonomic ranks from broader to narrower. The selected cutoff
+keeps taxa at that rank and stops before visiting their children. When a branch skips the
+cutoff rank, taxa below it are excluded and their children are left unexplored. A taxon with
+no comparable rank is also excluded once its rank claims have been read. Unread claims still
+make the run incomplete. A project that
 imports it can set its starting class or saved population and stopping rank in **Start →
 Edit local graph inputs**. Cats, Canidae and Mammals each start from their own `MammalSpecies`
 and stop at subspecies. The graph adds `Taxon` instances. The shared Taxon outline can

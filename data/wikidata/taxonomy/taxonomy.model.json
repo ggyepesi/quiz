@@ -1044,7 +1044,21 @@
             "namespace" : "wikidata",
             "id" : "Q68947"
           }
-        }
+        },
+        "repeatValueOrder" : [ "java.util.ImmutableCollections$ListN", [
+          { "namespace" : "wikidata", "id" : "Q37517" },
+          { "namespace" : "wikidata", "id" : "Q36602" },
+          { "namespace" : "wikidata", "id" : "Q35409" },
+          { "namespace" : "wikidata", "id" : "Q164280" },
+          { "namespace" : "wikidata", "id" : "Q227936" },
+          { "namespace" : "wikidata", "id" : "Q3965313" },
+          { "namespace" : "wikidata", "id" : "Q34740" },
+          { "namespace" : "wikidata", "id" : "Q3238261" },
+          { "namespace" : "wikidata", "id" : "Q7432" },
+          { "namespace" : "wikidata", "id" : "Q68947" },
+          { "namespace" : "wikidata", "id" : "Q767728" },
+          { "namespace" : "wikidata", "id" : "Q279749" }
+        ] ]
       } ] ]
     },
     "generationDepth" : 1,

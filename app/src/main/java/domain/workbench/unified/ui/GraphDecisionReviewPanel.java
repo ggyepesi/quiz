@@ -78,7 +78,7 @@ final class GraphDecisionReviewPanel extends JPanel {
     }
 
     void select(GeneratedClassModel graph) {
-        selected = graph != null && !graph.isImported() && graph.graphSource() != null ? graph : null;
+        selected = graph != null && graph.graphSource() != null ? graph : null;
         refresh();
     }
 
@@ -143,7 +143,7 @@ final class GraphDecisionReviewPanel extends JPanel {
                     if (graph != selected || graphResults != results) {
                         refresh();
                     } else if (artifact == null) {
-                        status.setText("No graph annotations in " + path + ". Use Run graph first.");
+                        status.setText("No graph annotations in " + path + ". Run the graph for this project first.");
                     } else {
                         showResult(graph, artifact);
                     }
