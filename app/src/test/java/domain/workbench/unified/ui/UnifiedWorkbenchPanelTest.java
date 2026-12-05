@@ -1,7 +1,6 @@
 package domain.workbench.unified.ui;
 
 import dataset.DomainStorage;
-import domain.build.GenerationStepOutputStore;
 import domain.build.GraphDiscoveryResultStore;
 import domain.build.GraphResults;
 import domain.build.ProjectLoad;
@@ -19,6 +18,7 @@ import objectview.viewconfig.ViewConfigEditor;
 import domain.config.FieldCardinality;
 import domain.config.FieldConfigurationProjection;
 import domain.config.FieldSourceType;
+import domain.config.FieldSourceBindings;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedFieldModel;
 import domain.config.GeneratedProjectModel;
@@ -35,6 +35,10 @@ import domain.curation.Curatable;
 import domain.curation.IdentityLinks;
 import domain.curation.ManualCuration;
 import domain.datasource.schema.FieldType;
+import domain.datasource.api.SourceBinding;
+import domain.datasource.api.SourceBindingSlot;
+import domain.datasource.api.SourceBindingTarget;
+import domain.datasource.api.SourceRecipe;
 import domain.datasource.EntityRef;
 import domain.datasource.graph.GraphDiscoveryState;
 import domain.datasource.graph.GraphDiscoveryConfiguration;
@@ -44,6 +48,7 @@ import domain.datasource.graph.constraint.GraphRelationReaches;
 import domain.persistence.DatasetRegistry;
 import domain.runtime.SnapshotDomain;
 import domain.runtime.WikidataDynamicObject;
+import domain.runtime.WikidataDynamicObjectJsonStore;
 import domain.transform.FilterOperator;
 import domain.transform.app.DomainCatalog;
 import domain.transform.pipeline.ui.TransformationConfigurationEditor;
@@ -58,7 +63,9 @@ import domain.workbench.ui.WorkbenchResultViews;
 import objectview.view.SearchableView;
 import process.swing.DetachablePanel;
 import wikidata.FakeWikidataSparqlClient;
+import wikidata.api.FakeWikidataApiClient;
 import wikidata.api.WikidataApiClient;
+import wikidata.query.core.Datasource;
 import wikidata.query.core.WikidataAccess;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -737,7 +744,7 @@ class UnifiedWorkbenchPanelTest {
         model.name("Positions");
         var input = new GeneratedClassModel("Position");
         input.seedQids().addAll(List.of("Q1", "Q2"));
-        input.addField("holderCount", FieldType.NUMBER, FieldCardinality.SINGLE);
+        configurePositionCount(input, "holderCount", "P39");
         model.rootClass(input);
         var first = new WikidataDynamicObject("Q1", "Held position");
         first.type(input.className());
@@ -755,9 +762,9 @@ class UnifiedWorkbenchPanelTest {
         var domain = DomainCatalog.modelBacked(storage).getFirst().opener().open();
         var working = domain.capability(ProjectBacking.class).projectModel();
         var panel = new AtomicReference<UnifiedWorkbenchPanel>();
-        try {
+        try (var session = positionBuildSession(Map.of("Q1", 5, "Q2", 0))) {
             SwingUtilities.invokeAndWait(() -> {
-                var workbench = new UnifiedWorkbenchPanel(domain);
+                var workbench = new UnifiedWorkbenchPanel(domain, session);
                 panel.set(workbench);
                 selectAction(workbench, "Groups");
                 var filters = find(workbench.transformView(), FilterGroupsPanel.class, unused -> true);
@@ -828,13 +835,6 @@ class UnifiedWorkbenchPanelTest {
                     .filter(group -> "Has holders".equals(group.getDisplayName())).findFirst().orElseThrow();
             assertEquals(List.of("Q1"), savedGroup.getMembers().stream()
                     .map(objectview.Viewable::getIdentifier).toList());
-            // The test supplies the upstream acquisition output for this saved model;
-            // the actual build still runs transformation, publication and project save.
-            var savedBeforeBuild = new GeneratedProjectModelStore().load(modelFile.toFile());
-            var generate = savedBeforeBuild.buildOperations().getFirst();
-            GenerationStepOutputStore.of(storage, savedBeforeBuild.name(), generate.declarationId())
-                    .save(savedBeforeBuild, List.of(first, second), List.of(), SelfReferenceLedger.EMPTY,
-                            GraphDiscoveryState.EMPTY, Map.of());
             SwingUtilities.invokeAndWait(() -> {
                 find(workbench, JButton.class, button -> "Plan build".equals(button.getText())).doClick();
                 find(workbench, JButton.class, button -> "Execute".equals(button.getText())).doClick();
@@ -862,8 +862,8 @@ class UnifiedWorkbenchPanelTest {
         model.name("Positions");
         var input = new GeneratedClassModel("Position");
         input.seedQids().addAll(List.of("Q1", "Q2", "Q3"));
-        input.addField("holderCount", FieldType.NUMBER, FieldCardinality.SINGLE);
-        input.addField("siteCount", FieldType.NUMBER, FieldCardinality.SINGLE);
+        configurePositionCount(input, "holderCount", "P39");
+        configurePositionCount(input, "siteCount", "P518");
         model.rootClass(input);
         var output = new GeneratedClassModel("SelectedPosition");
         output.baseClassName(input.className());
@@ -877,8 +877,7 @@ class UnifiedWorkbenchPanelTest {
         var population = new PopulationSelection("Positions to publish");
         population.className(output.className());
         model.addSelection(population);
-        var generate = new BuildOperation(BuildOperation.Kind.GENERATE_PROJECT, "");
-        model.buildOperations(List.of(generate,
+        model.buildOperations(List.of(new BuildOperation(BuildOperation.Kind.GENERATE_PROJECT, ""),
                 new BuildOperation(BuildOperation.Kind.RUN_TRANSFORMATION, output.declarationId()),
                 new BuildOperation(BuildOperation.Kind.PUBLISH_POPULATION, population.declarationId()),
                 new BuildOperation(BuildOperation.Kind.SAVE_PROJECT_RESULT, "")));
@@ -895,13 +894,6 @@ class UnifiedWorkbenchPanelTest {
         third.put("holderCount", 0);
         var run = new ProjectSave.Run(List.of(first, second, third), List.of(), null, model);
         ProjectSave.plan(new ProjectSave.Input(model, run, null, List.of()), storage).write();
-        var baseFirst = first.copyWithoutFields();
-        baseFirst.removeClass(output.className());
-        baseFirst.type(input.className());
-        baseFirst.dynamicFields().putAll(first.dynamicFields());
-        GenerationStepOutputStore.of(storage, model.name(), generate.declarationId())
-                .save(model, List.of(baseFirst, second, third), List.of(), SelfReferenceLedger.EMPTY,
-                        GraphDiscoveryState.EMPTY, Map.of());
         Path modelFile = storage.modelFile(model.name()).toPath();
         Path snapshot = storage.snapshotFile(model.name()).toPath();
         String savedRecipe = Files.readString(modelFile);
@@ -911,8 +903,9 @@ class UnifiedWorkbenchPanelTest {
         var working = domain.capability(ProjectBacking.class).projectModel().findClass(output.className());
         var panel = new AtomicReference<UnifiedWorkbenchPanel>();
         var results = new AtomicReference<WorkbenchResultViews>();
+        var session = positionBuildSession(Map.of("Q1", 5, "Q2", 8, "Q3", 0));
         SwingUtilities.invokeAndWait(() -> {
-            var workbench = new UnifiedWorkbenchPanel(domain);
+            var workbench = new UnifiedWorkbenchPanel(domain, session);
             panel.set(workbench);
             var constructs = find(workbench, SingleRootClassModelPanel.class, unused -> true);
             constructs.selectClass(working);
@@ -939,7 +932,7 @@ class UnifiedWorkbenchPanelTest {
             assertFalse(preview.isEnabled());
             assertFalse(workbench.hasUnappliedEdits());
         });
-        try {
+        try (session) {
             var workbench = panel.get();
             await(() -> results.get().getTabCount() == 1
                     && find(workbench, JButton.class, button -> "Save domain…".equals(button.getText()))
@@ -1019,6 +1012,26 @@ class UnifiedWorkbenchPanelTest {
         } finally {
             SwingUtilities.invokeAndWait(panel.get()::close);
         }
+    }
+
+    private static void configurePositionCount(GeneratedClassModel position, String name, String property) {
+        var field = position.addField(name, FieldType.NUMBER, FieldCardinality.SINGLE);
+        FieldSourceBindings.put(field, new SourceBinding(SourceBindingTarget.fieldValue(
+                position.className(), field.name(), SourceBindingSlot.PRIMARY_FIELD_VALUE),
+                new SourceRecipe("wikidata", "incoming-relation-count", Map.of("property", property))));
+    }
+
+    private static SwingQuerySession positionBuildSession(Map<String, Integer> counts) {
+        var sparql = new FakeWikidataSparqlClient();
+        var api = new FakeWikidataApiClient();
+        counts.keySet().stream().sorted().forEach(qid -> {
+            String uri = "http://www.wikidata.org/entity/" + qid;
+            String label = "Position " + qid;
+            sparql.row(Map.of("value", uri, "valueLabel", label, "entity", uri,
+                    "count", counts.get(qid).toString()));
+            api.entity(qid, label);
+        });
+        return new SwingQuerySession(WikidataAccess.of(sparql, api).with(Datasource.DBPEDIA, sparql).bind());
     }
 
     /**
@@ -1188,6 +1201,54 @@ class UnifiedWorkbenchPanelTest {
             await(() -> loadStatus(workbench).startsWith("1 saved instances loaded"), "load did not recover after restoring the model");
         } finally {
             SwingUtilities.invokeAndWait(panel.get()::close);
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = { false, true })
+    void loadingWithoutSavedInstancesReportsWhyAndKeepsTheViewerClosed(boolean hasSnapshot)
+            throws Exception {
+        var storage = DomainStorage.in(root.toFile());
+        var model = new GeneratedProjectModel();
+        model.name("Positions");
+        model.rootClass().className("Position");
+        var snapshot = storage.snapshotFile(model.name());
+        new GeneratedProjectModelStore().save(model, storage.modelFile(model.name()));
+        if (hasSnapshot) new WikidataDynamicObjectJsonStore().save(List.of(), snapshot);
+        var domain = DomainCatalog.runBacked(storage).getFirst().opener().open();
+        var panel = new AtomicReference<UnifiedWorkbenchPanel>();
+        var reveals = new AtomicInteger();
+        String message = hasSnapshot ? "No instances to load from the saved snapshot."
+                : "No saved instances to load.";
+        try {
+            SwingUtilities.invokeAndWait(() -> {
+                var workbench = new UnifiedWorkbenchPanel(domain);
+                panel.set(workbench);
+                workbench.onInstancesShown(instances -> {
+                    if (instances.reveal()) reveals.incrementAndGet();
+                });
+                workbench.setSize(1000, 750);
+                startLoadingInstances(workbench);
+            });
+            await(() -> loadStatus(panel.get()).startsWith(message), "the empty load did not report its outcome");
+            SwingUtilities.invokeAndWait(() -> {
+                var workbench = panel.get();
+                layoutTree(workbench);
+                var status = find(workbench, JTextArea.class,
+                        area -> "load.instances.status".equals(area.getName()));
+                assertTrue(status.getText().contains(snapshot.getPath()));
+                try {
+                    var end = status.modelToView2D(status.getDocument().getLength() - 1);
+                    assertTrue(end != null && end.getMaxY() <= status.getHeight(), "the load report is clipped");
+                } catch (javax.swing.text.BadLocationException e) {
+                    throw new AssertionError(e);
+                }
+                assertEquals(0, reveals.get());
+                assertFalse(find(workbench, JButton.class, b -> "Show instances".equals(b.getText())).isEnabled());
+                assertTrue(find(workbench, JButton.class, b -> "Load instances".equals(b.getText())).isEnabled());
+            });
+        } finally {
+            if (panel.get() != null) SwingUtilities.invokeAndWait(panel.get()::close);
         }
     }
 
@@ -1394,6 +1455,24 @@ class UnifiedWorkbenchPanelTest {
         });
     }
 
+    @Test void projectTreeDividerStartsWideAndMovesThePanelsWhileDragging() throws Exception {
+        var opened = open();
+        SwingUtilities.invokeAndWait(() -> {
+            try (var workbench = new UnifiedWorkbenchPanel(opened.domain())) {
+                workbench.setSize(1050, 720);
+                layoutTree(workbench);
+                var split = find(workbench, JSplitPane.class,
+                        pane -> "project.configuration.split".equals(pane.getName()));
+                assertTrue(split.getLeftComponent().getWidth() >= 320);
+                assertTrue(split.isContinuousLayout());
+                assertTrue(split.getMaximumDividerLocation() >= 450);
+                split.setDividerLocation(450);
+                layoutTree(workbench);
+                assertTrue(split.getLeftComponent().getWidth() >= 445);
+            }
+        });
+    }
+
     @Test void narrowingTheWorkbenchKeepsEveryWrappedFooterButtonInsideItsBounds() throws Exception {
         var opened = open();
         opened.domain().capability(ProjectBacking.class).recordModelChange("Build steps");
@@ -1497,8 +1576,7 @@ class UnifiedWorkbenchPanelTest {
         place.seedQids().add("Q1");
         model.rootClass(place);
         place.addField("description", FieldType.TEXT, FieldCardinality.SINGLE);
-        var generate = new BuildOperation(BuildOperation.Kind.GENERATE_PROJECT, "");
-        model.buildOperations(List.of(generate, new BuildOperation(BuildOperation.Kind.SAVE_PROJECT_RESULT, "")));
+        model.buildOperations(List.of(new BuildOperation(BuildOperation.Kind.SAVE_PROJECT_RESULT, "")));
         var known = new WikidataDynamicObject("Q1", "Known place");
         known.type("Place");
         known.put("description", "Acquired description");
@@ -1507,8 +1585,6 @@ class UnifiedWorkbenchPanelTest {
         var raw = List.of(known, local);
         var run = new ProjectSave.Run(raw, List.of(), null, model);
         ProjectSave.plan(new ProjectSave.Input(model, run, null, List.of()), storage).write();
-        GenerationStepOutputStore.of(storage, model.name(), generate.declarationId())
-                .save(model, raw, List.of(), SelfReferenceLedger.EMPTY, GraphDiscoveryState.EMPTY, Map.of());
         var snapshot = storage.snapshotFile(model.name());
         var curationFile = ManualCuration.fileForSnapshot(snapshot);
         var opener = DomainCatalog.runBacked(storage).getFirst().opener();
@@ -1634,8 +1710,7 @@ class UnifiedWorkbenchPanelTest {
         place.seedQids().add("Q1");
         model.rootClass(place);
         place.addField("description", FieldType.TEXT, FieldCardinality.SINGLE);
-        var generate = new BuildOperation(BuildOperation.Kind.GENERATE_PROJECT, "");
-        model.buildOperations(List.of(generate, new BuildOperation(BuildOperation.Kind.SAVE_PROJECT_RESULT, "")));
+        model.buildOperations(List.of(new BuildOperation(BuildOperation.Kind.SAVE_PROJECT_RESULT, "")));
         var primary = new WikidataDynamicObject("local:avenue", "Test avenue");
         primary.type("Place");
         var duplicate = new WikidataDynamicObject("local:duplicate", "Avenue duplicate");
@@ -1644,8 +1719,6 @@ class UnifiedWorkbenchPanelTest {
         var raw = List.of(primary, duplicate);
         var run = new ProjectSave.Run(raw, List.of(), null, model);
         ProjectSave.plan(new ProjectSave.Input(model, run, null, List.of()), storage).write();
-        GenerationStepOutputStore.of(storage, model.name(), generate.declarationId())
-                .save(model, raw, List.of(), SelfReferenceLedger.EMPTY, GraphDiscoveryState.EMPTY, Map.of());
         var curation = ManualCuration.forSnapshot(storage.snapshotFile(model.name()));
         curation.putIdentityLink(new domain.curation.IdentityLink("Place", "local:duplicate",
                 "Wikidata", "Q424242", "https://www.wikidata.org/wiki/Q424242", "Test avenue", "test"));

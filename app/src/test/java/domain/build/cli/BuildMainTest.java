@@ -40,8 +40,8 @@ class BuildMainTest {
         assertEquals(0, code);
         assertTrue(printed.contains("Reading model " + storage.modelFile(model.name()).getPath()),
                 printed);
-        assertTrue(printed.contains("Generate project: MISSING"), printed);
-        assertTrue(printed.contains("Save project: STALE — because Generate project runs"), printed);
+        assertTrue(printed.contains("Generate project: READY"), printed);
+        assertTrue(printed.contains("Save project: READY"), printed);
     }
 
     @Test void aProjectWithNoBuildSaysWhereToAuthorIt() throws Exception {

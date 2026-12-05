@@ -77,14 +77,15 @@ public final class GraphClassSource {
                 .allMatch(node -> node.repeatValueOrder().isEmpty() || node.repeatValueOrder().contains(stopAt));
     }
 
-    void bindInputs(GraphDiscoveryConfiguration.StartNode start, EntityRef stopAt) {
+    void bindInputs(GraphDiscoveryConfiguration.StartNode start, EntityRef stopAt, String outputClass) {
         if (start == null) {
             bound = null;
             return;
         }
         List<GraphDiscoveryConfiguration.NextNode> nodes = value.nextNodes().stream().map(node -> {
-            if (node.repeatStop() == null || stopAt == null) return node;
-            return node.withRepeatStop(stopAt);
+            var boundNode = node.repeatStop() == null || stopAt == null ? node : node.withRepeatStop(stopAt);
+            return outputClass.isEmpty() || node.use() != GraphDiscoveryConfiguration.NodeUse.CLASS_POPULATION
+                    ? boundNode : boundNode.withPopulationClass(outputClass);
         }).toList();
         bound = new Value(start, nodes);
     }
@@ -97,7 +98,15 @@ public final class GraphClassSource {
      * with it is a second discovery path.
      */
     public String outputClassName() {
-        return nextNodes().stream()
+        return outputClassName(nextNodes());
+    }
+
+    public String authoredOutputClassName() {
+        return outputClassName(value.nextNodes());
+    }
+
+    private static String outputClassName(List<GraphDiscoveryConfiguration.NextNode> nodes) {
+        return nodes.stream()
                 .filter(node -> node.use() == GraphDiscoveryConfiguration.NodeUse.CLASS_POPULATION)
                 .map(GraphDiscoveryConfiguration.NextNode::populationClass)
                 .reduce((first, second) -> second)

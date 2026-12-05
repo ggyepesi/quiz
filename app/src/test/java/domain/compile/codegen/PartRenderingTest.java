@@ -1,35 +1,50 @@
 package domain.compile.codegen;
 
 import aux.FlexibleDate;
+import domain.build.DomainFinalization;
+import domain.build.GenerationQualityTracker;
+import domain.build.SemanticConvergence;
 import domain.compile.transform.ProductCompiler;
+import domain.datasource.Datasources;
 import domain.datasource.schema.FieldType;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import objectview.Viewable;
 import objectview.field.FieldPath;
 import objectview.field.FieldSet;
 import objectview.render.Card;
+import objectview.render.ReferenceRow;
 import objectview.render.RenderContext;
 import objectview.render.TextBlock;
 import objectview.render.TextRow;
 import objectview.view.SearchableView;
 import objectview.viewconfig.ViewConfig;
 import domain.runtime.WikidataDynamicObject;
+import domain.runtime.WikidataDynamicObjectJsonStore;
 import domain.config.*;
 import domain.compile.transform.OwnedComponents;
+import domain.compile.transform.ReferentKindClassifier;
+import domain.compile.transform.SnapshotEntityKindClassifier;
+import domain.compile.ProjectModelCompiler;
+import wikidata.api.FakeWikidataApiClient;
 
 import javax.swing.SwingUtilities;
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.Point;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -109,7 +124,7 @@ class PartRenderingTest {
         var project = new GeneratedProjectModelStore().load(
                 new File("../data/wikidata/mammals/mammals.model.json"));
         var lion = new WikidataDynamicObject("Q140", "Lion");
-        lion.type("MammalSpecies");
+        lion.type("Mammal");
         var linnaeus = new WikidataDynamicObject("Q1043", "Carl Linnaeus");
         linnaeus.type("Person");
         var coauthor = new WikidataDynamicObject("Q1", "Another author");
@@ -131,8 +146,8 @@ class PartRenderingTest {
             var context = new RenderContext(List.of(lion, linnaeus, coauthor));
             context.setSchemas(domain::fieldSchema);
             var view = SearchableView.builder(List.of(lion))
-                    .sample(domain.configSample("MammalSpecies"))
-                    .fieldTypes(domain.fieldTypes("MammalSpecies"))
+                    .sample(domain.configSample("Mammal"))
+                    .fieldTypes(domain.fieldTypes("Mammal"))
                     .renderContext(context).build();
             try {
                 var config = view.configState().view().getFieldConfig("discovery");
@@ -141,6 +156,82 @@ class PartRenderingTest {
                 assertFalse(config.hasField(FieldSet.of(discovery).displayField().name()));
                 var card = (Card) view.cardList().getVirtualList().buildIfNeeded(lion);
                 assertDiscoveryCard(card);
+            } finally {
+                view.dispose();
+            }
+        });
+    }
+
+    @Test void mammalDiscovererInheritsPersonFieldsAndLinksToTheDiscoveredMammal(@TempDir File directory)
+            throws Exception {
+        var project = new GeneratedProjectModelStore().load(new File(
+                "../data/wikidata/mammals/mammals.model.json"));
+        var discovered = new WikidataDynamicObject("Q173651", "African wild dog");
+        discovered.type("Mammal");
+        var person = new WikidataDynamicObject("Q31621", "Coenraad Jacob Temminck");
+        person.type("Discoverer");
+        var pool = new ArrayList<>(List.of(discovered));
+        OwnedComponents.apply(project, pool, null, null).addTo(pool);
+        var part = (WikidataDynamicObject) discovered.get("discovery");
+        part.put("discoverers", List.of(person));
+
+        var source = new FakeWikidataApiClient()
+                .entity(person.qid(), person.getDisplayName(),
+                        Map.of("P31", List.of("Q5"), "P734", List.of("Q1")))
+                .entity("Q1", "Temminck");
+        assertEquals(1, ReferentKindClassifier.apply(project, pool, source, null).classified());
+        assertEquals("MammalDiscoverer", person.typeName());
+        assertEquals(0, SnapshotEntityKindClassifier.apply(project, pool, pool, null).classified());
+        var compiled = ProjectModelCompiler.compile(project);
+        SemanticConvergence.apply(project, pool, source, null, List.of(), new GenerationQualityTracker(),
+                ModelSourceExecutionPlan.compileStored(project, Datasources.standard()));
+        assertEquals("MammalDiscoverer", person.typeName(),
+                "the Person admission reached through the structured name keeps the narrower representation");
+        assertEquals("MammalDiscoverer", person.typeKey());
+        DomainFinalization.apply(project, compiled, pool, List.of(), source, null);
+        assertTrue(pool.stream().anyMatch(value -> value == person), "the discoverer has a top-level card");
+        assertSame(discovered, ((List<?>) person.get("discoveries")).getFirst());
+
+        var snapshot = new File(directory, "mammals.snapshot.json");
+        var store = new WikidataDynamicObjectJsonStore();
+        store.saveWithFieldGraph(pool, snapshot, project);
+        var saved = store.loadAll(snapshot);
+        var savedPerson = saved.stream().filter(value -> value.typeName().equals("MammalDiscoverer"))
+                .findFirst().orElseThrow();
+        var savedMammal = saved.stream().filter(value -> value.typeName().equals("Mammal"))
+                .findFirst().orElseThrow();
+        assertSame(savedMammal, ((List<?>) savedPerson.get("discoveries")).getFirst());
+
+        var domain = ProductCompiler.compile(project, saved);
+        assertTrue(domain.isInstanceOf(savedPerson, "Person"));
+        assertTrue(domain.fieldTypes("MammalDiscoverer").fieldNames().contains("structuredName"));
+        assertFalse(domain.fieldTypes("Person").fieldNames().contains("discoveries"));
+        var focused = new AtomicReference<Object>();
+        SwingUtilities.invokeAndWait(() -> {
+            var context = new RenderContext(List.of(savedMammal, savedPerson)) {
+                @Override public boolean focusTopLevel(Object target, Component source) {
+                    focused.set(target);
+                    return true;
+                }
+            };
+            context.setSchemas(domain::fieldSchema);
+            var view = SearchableView.builder(List.of(savedPerson))
+                    .sample(domain.configSample("MammalDiscoverer"))
+                    .fieldTypes(domain.fieldTypes("MammalDiscoverer"))
+                    .renderContext(context).build();
+            try {
+                var card = view.cardList().getVirtualList().buildIfNeeded(savedPerson);
+                var row = components(card).filter(ReferenceRow.class::isInstance)
+                        .map(ReferenceRow.class::cast)
+                        .filter(link -> link.represents(FieldPath.of("discoveries")))
+                        .findFirst().orElseThrow();
+                assertTrue(row.matchesRenderedText(List.of("African wild dog"), true));
+                assertTrue(row.getToolTipText().contains("jump to its card"));
+                row.setSize(400, 40);
+                var click = new Point(150, 12);
+                row.beginSelection(click);
+                row.endSelection(click);
+                assertSame(savedMammal, focused.get());
             } finally {
                 view.dispose();
             }

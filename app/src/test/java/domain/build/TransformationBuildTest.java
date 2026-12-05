@@ -23,6 +23,7 @@ import domain.config.TransformationStep;
 import domain.compile.transform.MaterializedPopulationStore;
 import work.QueryContext;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
@@ -32,7 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class TransformationBuildTest {
     @TempDir Path root;
 
-    @Test void headlessBuildMaterializesThenPublishesWithoutRegenerating() throws Exception {
+    @Test void aBuildTransformsAndPublishesItsSavedInstanceInput() throws Exception {
         DomainStorage storage = DomainStorage.in(root.toFile());
         GeneratedProjectModel model = model();
         WikidataDynamicObject one = position("Q1", 2);
@@ -40,14 +41,12 @@ class TransformationBuildTest {
         ProjectSave.plan(new ProjectSave.Input(model,
                 new ProjectSave.Run(List.of(one, two), List.of(), null, model.copy()),
                 null, List.of()), storage).write();
-        generated(model, storage, one, two);
 
         ProjectBuild.Report report = ProjectBuild.run(
                 model, storage, new QueryContext(), null);
 
         assertEquals(ProjectBuild.State.CURRENT, report.outcome());
-        assertEquals(List.of(ProjectBuild.Action.REUSED, ProjectBuild.Action.RAN,
-                        ProjectBuild.Action.RAN, ProjectBuild.Action.RAN),
+        assertEquals(List.of(ProjectBuild.Action.RAN, ProjectBuild.Action.RAN, ProjectBuild.Action.RAN),
                 report.steps().stream().map(ProjectBuild.Done::action).toList());
         PopulationSelection published = (PopulationSelection)
                 model.findSelection("PositionWithHoldersPopulation");
@@ -64,11 +63,7 @@ class TransformationBuildTest {
         assertEquals(storage.savedSnapshotSignature(model.name()),
                 domain.build.DomainSave.signature(saved),
                 "the publication output must not invalidate its producer snapshot");
-        List<ProjectBuild.Step> secondPlan = ProjectBuild.plan(saved, storage);
-        assertEquals(List.of(ProjectBuild.State.CURRENT, ProjectBuild.State.CURRENT,
-                        ProjectBuild.State.CURRENT, ProjectBuild.State.CURRENT),
-                secondPlan.stream().map(ProjectBuild.Step::state).toList(),
-                secondPlan.stream().map(ProjectBuild.Step::explain).toList().toString());
+        assertTrue(ProjectBuild.plan(saved, storage).stream().allMatch(ProjectBuild.Step::runs));
     }
 
     @Test void dependencyBuildRefreshesTheOwningModelBeforeTheConsumer() throws Exception {
@@ -77,7 +72,6 @@ class TransformationBuildTest {
         ProjectSave.plan(new ProjectSave.Input(owner,
                 new ProjectSave.Run(List.of(position("Q1", 2), position("Q2", 0)), List.of(), null,
                         owner.copy()), null, List.of()), storage).write();
-        generated(owner, storage, position("Q1", 2), position("Q2", 0));
         ProjectBuild.run(owner, storage, new QueryContext(), null);
 
         GeneratedProjectModel changed = new GeneratedProjectModelStore().load(
@@ -115,7 +109,6 @@ class TransformationBuildTest {
         ProjectSave.plan(new ProjectSave.Input(model,
                 new ProjectSave.Run(List.of(position("Q1", 2), position("Q2", 0)),
                         List.of(), null, model.copy()), null, List.of()), storage).write();
-        generated(model, storage, position("Q1", 2), position("Q2", 0));
         assertEquals(ProjectBuild.State.CURRENT, ProjectBuild.run(
                 model, storage, new QueryContext(), null).outcome());
         PopulationSelection population = (PopulationSelection)
@@ -166,29 +159,20 @@ class TransformationBuildTest {
                 "the saved selection still describes the last complete publication");
     }
 
-    /** Damaged metadata used to read as "no materialized population", sending the user to
-     *  rebuild an output that is present. It now fails naming the file it cannot read. */
-    @Test void unreadableMetadataIsReportedAsUnreadableNotMissing() throws Exception {
-        DomainStorage storage = DomainStorage.in(root.toFile());
-        GeneratedProjectModel model = model();
+    @Test void previousTransformationMetadataDoesNotBlockAFreshBuild() throws Exception {
+        var storage = DomainStorage.in(root.toFile());
+        var model = model();
         ProjectSave.plan(new ProjectSave.Input(model,
-                new ProjectSave.Run(List.of(position("Q1", 2)), List.of(), null, model.copy()),
+                new ProjectSave.Run(List.of(position("Q1", 2), position("Q2", 0)), List.of(), null, model.copy()),
                 null, List.of()), storage).write();
-        generated(model, storage, position("Q1", 2));
-        GeneratedClassModel output = model.findClass("PositionWithHolders");
-        MaterializedPopulationStore.save(model, output, List.of(position("Q1", 2)), storage,
-                storage.savedSnapshotSignature(model.name()));
-        java.io.File metadata = storage.materializedPopulationMetadataFile(
-                model.name(), output.declarationId());
-        java.nio.file.Files.writeString(metadata.toPath(), "{ not json");
+        var output = model.findClass("PositionWithHolders");
+        var metadata = storage.materializedPopulationMetadataFile(model.name(), output.declarationId());
+        Files.writeString(metadata.toPath(), "{ not json");
 
-        ProjectBuild.Step transform = ProjectBuild.plan(model, storage).stream()
-                .filter(step -> step.operation().kind() == BuildOperation.Kind.RUN_TRANSFORMATION)
-                .findFirst().orElseThrow();
-
-        assertEquals(ProjectBuild.State.FAILED, transform.state(), transform.explain());
-        assertTrue(transform.explain().contains("Cannot read population metadata "
-                + metadata.getPath()), transform.explain());
+        var report = ProjectBuild.run(model, storage, new QueryContext(), null);
+        assertEquals(ProjectBuild.State.CURRENT, report.outcome(), report.toString());
+        assertEquals(List.of("Q1"), MaterializedPopulationStore.load(model, output, storage).stream()
+                .map(WikidataDynamicObject::getIdentifier).toList());
     }
 
     @Test void aPopulationIsWrittenWithoutLeavingTemporaryFiles() throws Exception {
@@ -205,95 +189,6 @@ class TransformationBuildTest {
                 .inputSnapshotSignature());
         for (String path : written) {
             assertTrue(!new java.io.File(path + ".tmp").exists(), path + ".tmp is left behind");
-        }
-    }
-
-    /**
-     * #432: Historical Positions reused a Generate, narrowing Apply and transformation,
-     * then reran only the final additive Apply. Reuse treated the two state changes as
-     * no-ops, so Save replaced 961 PositionWithHolders with the graph's 71 identities.
-     * A missing transformation member makes the last transformation stale, and rebuilding
-     * it replays every current state mutation after the Generate checkpoint.
-     */
-    @Test void aLaterRepairReplaysCurrentMutationsAfterTheReusedGenerate() throws Exception {
-        DomainStorage storage = DomainStorage.in(root.toFile());
-        GeneratedProjectModel model = model();
-        GeneratedClassModel output = model.findClass("PositionWithHolders");
-        GeneratedClassModel graph = model.getOrCreateClass("PositionGraph");
-        graph.classKind(ClassKind.GRAPH);
-        graph.graphSource(new GraphClassSource(
-                new domain.datasource.graph.GraphDiscoveryConfiguration.StartNode(
-                        "Position", "",
-                        domain.datasource.graph.GraphDiscoveryConfiguration.NodeUse.INTERMEDIATE_ONLY),
-                List.of(new domain.datasource.graph.GraphDiscoveryConfiguration.NextNode(
-                        new domain.datasource.graph.GraphRelation("wikidata", "P31"),
-                        domain.datasource.graph.GraphTraversalDirection.OUTGOING,
-                        domain.datasource.graph.GraphDiscoveryConfiguration.NodeUse.CLASS_POPULATION,
-                        "Position", null))));
-        BuildOperation generate = model.buildOperations().getFirst();
-        BuildOperation apply = new BuildOperation(
-                BuildOperation.Kind.APPLY_GRAPH_DECISIONS, graph.declarationId());
-        BuildOperation transform = new BuildOperation(
-                BuildOperation.Kind.RUN_TRANSFORMATION, output.declarationId());
-        model.buildOperations(List.of(generate, apply, transform,
-                new BuildOperation(BuildOperation.Kind.SAVE_PROJECT_RESULT, "")));
-
-        WikidataDynamicObject accepted = position("Q1", 2);
-        WikidataDynamicObject rejected = position("Q2", 2);
-        GraphResults results = appliedNarrowing(model, storage, graph, accepted, rejected);
-        WikidataDynamicObject incompleteSavedOutput = position("Q3", 2);
-        incompleteSavedOutput.assignSubclass(output.className(), "Position");
-        ProjectSave.plan(new ProjectSave.Input(model,
-                new ProjectSave.Run(List.of(incompleteSavedOutput), List.of(), null, model.copy()),
-                null, results.all()), storage).write();
-        generated(model, storage, accepted, rejected);
-        WikidataDynamicObject materialized = position("Q1", 2);
-        materialized.assignSubclass(output.className(), "Position");
-        MaterializedPopulationStore.save(model, output, List.of(materialized), storage,
-                storage.savedSnapshotSignature(model.name()));
-
-        List<ProjectBuild.Step> plan = ProjectBuild.plan(model, storage);
-
-        assertEquals(List.of(ProjectBuild.State.CURRENT, ProjectBuild.State.STALE,
-                        ProjectBuild.State.STALE, ProjectBuild.State.STALE),
-                plan.stream().map(ProjectBuild.Step::state).toList(),
-                plan.stream().map(ProjectBuild.Step::explain).toList().toString());
-        assertTrue(plan.get(1).because().getFirst().contains(
-                domain.build.GenerationStepOutputStore.of(
-                        storage, model.name(), generate.declarationId())
-                        .snapshotFile().getPath()), plan.get(1).explain());
-        assertTrue(plan.get(2).because().stream().anyMatch(reason -> reason.contains(
-                "1 materialized PositionWithHolders identity is not a member")),
-                plan.get(2).explain());
-
-        ProjectBuild.Report repaired = ProjectBuild.run(
-                model, storage, new QueryContext(), null);
-
-        assertEquals(ProjectBuild.State.CURRENT, repaired.outcome(),
-                repaired.steps().toString());
-        assertEquals(List.of(ProjectBuild.Action.REUSED, ProjectBuild.Action.RAN,
-                        ProjectBuild.Action.RAN, ProjectBuild.Action.RAN),
-                repaired.steps().stream().map(ProjectBuild.Done::action).toList());
-        List<WikidataDynamicObject> saved = new WikidataDynamicObjectJsonStore().load(
-                storage.snapshotFile(model.name()));
-        assertTrue(saved.stream().anyMatch(value -> "Q1".equals(value.getIdentifier())
-                && value.directClassNames().contains("PositionWithHolders")));
-        assertTrue(saved.stream().noneMatch(value -> "Q2".equals(value.getIdentifier())
-                && value.directClassNames().contains("PositionWithHolders")),
-                "the replayed narrowing, not the unfiltered Generate output, feeds the transform");
-    }
-
-    /** Records the build's Generate step as having produced {@code objects} for the current
-     *  model, so the build reuses it instead of reaching Wikidata. */
-    private static void generated(GeneratedProjectModel model, DomainStorage storage,
-                                  WikidataDynamicObject... objects) throws Exception {
-        for (BuildOperation operation : model.buildOperations()) {
-            if (operation.kind() != BuildOperation.Kind.GENERATE_PROJECT) continue;
-            domain.build.GenerationStepOutputStore.of(
-                            storage, model.name(), operation.declarationId())
-                    .save(model, List.of(objects), List.of(),
-                            domain.compile.transform.SelfReferenceLedger.EMPTY,
-                            domain.datasource.graph.GraphDiscoveryState.EMPTY, java.util.Map.of());
         }
     }
 
@@ -316,7 +211,6 @@ class TransformationBuildTest {
         population.className(output.className());
         model.addSelection(population);
         model.buildOperations(List.of(
-                new BuildOperation(BuildOperation.Kind.GENERATE_PROJECT, ""),
                 new BuildOperation(BuildOperation.Kind.RUN_TRANSFORMATION,
                         output.declarationId()),
                 new BuildOperation(BuildOperation.Kind.PUBLISH_POPULATION,

@@ -151,9 +151,8 @@ public final class SnapshotEntityKindClassifier {
                         if (copy.directClassNames().contains(role)) changed = true;
                         copy.removeClass(role);
                     }
-                    String carrier = EntityRepresentations.preferredClass(
-                            model, matchedClasses);
-                    if (carrier == null) carrier = carrier(copy.directClassNames(), model);
+                    String carrier = EntityRepresentations.classificationCarrier(
+                            model, matchedClasses, copy.directClassNames());
                     if (carrier != null) {
                         if (!carrier.equals(copy.typeName())
                                 || !carrier.equals(copy.typeKey())) changed = true;
@@ -201,12 +200,13 @@ public final class SnapshotEntityKindClassifier {
         boolean changed = false;
         Set<String> roles = EntityRepresentations.replacedRoleClasses(
                 model, representedClasses);
-        String carrier = EntityRepresentations.preferredClass(model, representedClasses);
         for (WikidataDynamicObject copy : copies) {
             for (String role : roles) {
                 if (copy.directClassNames().contains(role)) changed = true;
                 copy.removeClass(role);
             }
+            String carrier = EntityRepresentations.preferredClass(
+                    model, representedClasses, copy.directClassNames());
             if (carrier != null && (!carrier.equals(copy.typeName())
                     || !carrier.equals(copy.typeKey()))) {
                 copy.type(carrier);
@@ -271,25 +271,4 @@ public final class SnapshotEntityKindClassifier {
         }
     }
 
-    private static String carrier(Set<String> classes, GeneratedProjectModel model) {
-        String best = null;
-        int bestDepth = -1;
-        for (String candidate : classes) {
-            if (WikidataDynamicObject.isInternalClassName(candidate)) continue;
-            int depth = 0;
-            Set<String> seen = new java.util.HashSet<>();
-            String current = candidate;
-            while (current != null && seen.add(current)) {
-                depth++;
-                GeneratedClassModel cls = model.findClass(current);
-                current = cls == null || !cls.hasBase() ? null : cls.baseClassName();
-            }
-            if (depth > bestDepth || (depth == bestDepth
-                    && (best == null || candidate.compareTo(best) < 0))) {
-                best = candidate;
-                bestDepth = depth;
-            }
-        }
-        return best;
-    }
 }

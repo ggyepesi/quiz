@@ -204,6 +204,15 @@ class DomainSaveTest {
                 DomainSave.typesDropped(List.of(object("Q9", "Hero")), onDisk));
     }
 
+    @Test void retainingAMembershipUnderADifferentPrimaryTypeDoesNotDropTheClass() {
+        var saved = object("Q1", "Discoverer");
+        saved.assignClass("__subject_Discovery");
+        var refreshed = object("Q1", "Person");
+        refreshed.assignClass("Discoverer");
+
+        assertEquals(List.of(), DomainSave.typesDropped(List.of(refreshed), List.of(saved)));
+    }
+
     // ---- fixtures --------------------------------------------------------------------
 
     private static GeneratedProjectModel movies(String locationPid) {

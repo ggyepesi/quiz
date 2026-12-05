@@ -380,6 +380,12 @@ public class ModelGraphPanel extends JPanel {
                     + condition.qualifierPid() + " = "
                     + String.join(", ", condition.allowedQids());
         }
+        if (membership.relationPid().isBlank()) {
+            // A named selection or explicit list has no relation triple to show. An
+            // inherited one does not even bound this class's query (its seeds do), so
+            // say what the population pattern says rather than "WD: ← ?".
+            return "members: " + domain.config.MembershipPattern.describe(clazz, project);
+        }
         String target = membership.qids().isEmpty()
                 ? "?" : String.join(", ", membership.qids());
         String direction = mapping.direction()

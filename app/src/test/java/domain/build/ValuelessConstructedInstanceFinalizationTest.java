@@ -18,6 +18,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ValuelessConstructedInstanceFinalizationTest {
 
@@ -73,8 +74,11 @@ class ValuelessConstructedInstanceFinalizationTest {
         assertEquals(List.of(discovery, orphan), person.get("allDiscoveries"));
 
         pool.remove(removedStar);
+        // A field loader can admit the discoverer without adding it to the root list.
+        pool.remove(person);
         var finalization = DomainFinalization.apply(project, compiled, pool, List.of(), null, null);
         assertEquals(1, finalization.ownerlessParts());
+        assertTrue(pool.contains(person), "an admitted discoverer is a top-level person");
         assertEquals(List.of(discovery), person.get("discoveries"));
         assertEquals(List.of(discovery), person.get("allDiscoveries"));
     }

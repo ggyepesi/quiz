@@ -1,6 +1,7 @@
 package domain.config;
 
 import domain.build.DomainSave;
+import domain.build.GraphDiscoveryResultStore;
 import domain.build.GraphResults;
 import domain.datasource.EntityRef;
 import domain.datasource.graph.GraphDiscoveryConfiguration.StartNode;
@@ -14,11 +15,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import wikidata.explore.query.logical.ConfiguredGraphDiscoveryQuery;
 
 import java.io.File;
-import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -63,11 +66,8 @@ class TaxonomyIsOneImportedModelTest {
         var store = new GeneratedProjectModelStore();
         var cats = store.load(new File(DATA, "cats/cats.model.json"));
         var canidae = store.load(new File(DATA, "canidae/canidae.model.json"));
-        var mammals = store.load(new File(DATA, "mammals/mammals.model.json"));
-
         var catsSeeds = Set.copyOf(cats.rootClass().seedQids());
         var canidaeSeeds = Set.copyOf(canidae.rootClass().seedQids());
-        var mammalsSeeds = Set.copyOf(mammals.rootClass().seedQids());
         assertEquals(46, catsSeeds.size());
         assertEquals(46, cats.rootClass().instanceMapping().limit());
         assertTrue(catsSeeds.contains("Q140"), "Cats includes the lion");
@@ -75,27 +75,38 @@ class TaxonomyIsOneImportedModelTest {
         assertEquals(40, canidae.rootClass().instanceMapping().limit());
         assertTrue(canidaeSeeds.containsAll(Set.of("Q8332", "Q18498", "Q20717272")),
                 "Canidae includes red fox, wolf and domestic dog");
-        assertEquals(86, mammalsSeeds.size());
-        assertEquals(86, mammals.rootClass().instanceMapping().limit());
-        var combined = new HashSet<>(catsSeeds);
-        combined.addAll(canidaeSeeds);
-        assertEquals(mammalsSeeds, combined);
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"cats", "canidae", "mammals"})
-    void buildAdmitsLinkedSubspeciesToTaxonOnly(String key) throws Exception {
+    @ValueSource(strings = {"cats", "canidae", "taxonomy"})
+    void buildAdmitsLinkedSubspeciesToTheConfiguredOutputClass(String key) throws Exception {
         var model = new GeneratedProjectModelStore().load(new File(DATA, key + "/" + key + ".model.json"));
         assertTrue(model.findClass("Taxon").groupSpec().includeMemberBranches());
         var declaration = model.findClass("TaxonDescendantDiscovery");
-        assertEquals("Taxonomy", declaration.importedFrom());
+        boolean owner = "taxonomy".equals(key);
+        assertEquals(owner ? "" : "Taxonomy", declaration.importedFrom());
         var graph = declaration.graphSource().configurationFor(declaration.className());
-        assertEquals("MammalSpecies", graph.startNode().qidSourceClass());
-        assertEquals("Taxon", graph.nextNodes().getFirst().populationClass());
-        assertEquals(List.of(BuildOperation.Kind.GENERATE_PROJECT, BuildOperation.Kind.RUN_GRAPH_CONSTRAINT,
+        var root = model.rootClass();
+        assertEquals(owner ? "Taxon" : "MammalSpecies", root.className());
+        if (owner) {
+            assertEquals("Felidae and Canidae starting taxa", graph.startNode().populationSelection());
+            var ancestorStart = model.findClass("AncestorTaxonDiscovery").graphSource().startNode();
+            assertEquals(root.membership().selectionId(), graph.startNode().populationSelectionId());
+            assertEquals(graph.startNode(), ancestorStart);
+        } else {
+            assertEquals(root.className(), graph.startNode().qidSourceClass());
+        }
+        String output = "Taxon";
+        assertEquals(output, graph.nextNodes().getFirst().populationClass());
+        assertTrue(GeneratedProjectModelValidator.validate(model).valid(),
+                GeneratedProjectModelValidator.validate(model).format());
+        var steps = new java.util.ArrayList<>(List.of(BuildOperation.Kind.GENERATE_PROJECT,
+                        BuildOperation.Kind.RUN_GRAPH_CONSTRAINT,
                         BuildOperation.Kind.APPLY_GRAPH_DECISIONS, BuildOperation.Kind.RUN_GRAPH_CONSTRAINT,
-                        BuildOperation.Kind.APPLY_GRAPH_DECISIONS, BuildOperation.Kind.GENERATE_PROJECT,
-                        BuildOperation.Kind.SAVE_PROJECT_RESULT),
+                        BuildOperation.Kind.APPLY_GRAPH_DECISIONS, BuildOperation.Kind.GENERATE_PROJECT));
+        if (owner) steps.add(BuildOperation.Kind.PUBLISH_POPULATION);
+        steps.add(BuildOperation.Kind.SAVE_PROJECT_RESULT);
+        assertEquals(steps,
                 model.buildOperations().stream().map(BuildOperation::kind).toList());
         assertEquals(List.of(BuildOperation.Kind.RUN_GRAPH_CONSTRAINT, BuildOperation.Kind.APPLY_GRAPH_DECISIONS),
                 model.buildOperations().stream().filter(operation ->
@@ -107,18 +118,50 @@ class TaxonomyIsOneImportedModelTest {
         var lower = EntityRef.wikidata("Q999");
         var directlyBelow = EntityRef.wikidata("Q998");
         var unranked = EntityRef.wikidata("Q997");
+        var canidae = EntityRef.wikidata("Q25324");
+        var felidae = EntityRef.wikidata("Q25265");
+        var lycaon = EntityRef.wikidata("Q12061410");
+        var pantherinae = EntityRef.wikidata("Q230177");
+        var panthera = EntityRef.wikidata("Q127960");
+        var lion = EntityRef.wikidata("Q140");
+        var carnivora = EntityRef.wikidata("Q25306");
+        var outside = EntityRef.wikidata("Q996");
         var parent = new GraphRelation("wikidata", "P171");
         var rank = new GraphRelation("wikidata", "P105");
-        var edges = List.of(new GraphEdge(subspecies, parent, species, ""),
+        var familyRank = EntityRef.wikidata("Q35409");
+        var genusRank = EntityRef.wikidata("Q34740");
+        var speciesRank = EntityRef.wikidata("Q7432");
+        var edges = List.of(new GraphEdge(canidae, parent, carnivora, ""),
+                new GraphEdge(outside, parent, carnivora, ""),
+                new GraphEdge(lycaon, parent, canidae, ""),
+                new GraphEdge(species, parent, lycaon, ""),
+                new GraphEdge(pantherinae, parent, felidae, ""),
+                new GraphEdge(panthera, parent, pantherinae, ""),
+                new GraphEdge(lion, parent, panthera, ""),
+                new GraphEdge(subspecies, parent, species, ""),
                 new GraphEdge(lower, parent, subspecies, ""),
                 new GraphEdge(directlyBelow, parent, species, ""),
                 new GraphEdge(lower, parent, directlyBelow, ""),
                 new GraphEdge(unranked, parent, species, ""),
-                new GraphEdge(species, rank, EntityRef.wikidata("Q7432"), ""),
+                new GraphEdge(felidae, rank, familyRank, ""),
+                new GraphEdge(canidae, rank, familyRank, ""),
+                new GraphEdge(lycaon, rank, genusRank, ""),
+                new GraphEdge(pantherinae, rank, EntityRef.wikidata("Q164280"), ""),
+                new GraphEdge(panthera, rank, genusRank, ""),
+                new GraphEdge(species, rank, speciesRank, ""),
+                new GraphEdge(lion, rank, speciesRank, ""),
                 new GraphEdge(subspecies, rank, EntityRef.wikidata("Q68947"), ""),
                 new GraphEdge(directlyBelow, rank, EntityRef.wikidata("Q767728"), ""));
+        var start = List.of(species);
+        if (owner) {
+            var selection = (PopulationSelection) model.resolveSelection(
+                    graph.startNode().populationSelectionId(), graph.startNode().populationSelection());
+            start = selection.instanceQids().stream().map(EntityRef::wikidata).toList();
+            assertEquals(Set.of(canidae, felidae), Set.copyOf(start));
+        }
+        var accepted = owner ? Set.of(pantherinae, panthera, lion, lycaon, species, subspecies) : Set.of(subspecies);
         try (var store = new InMemoryGraphStore()) {
-            var result = GraphDiscoveryExecutor.execute(store, graph, List.of(species), (local, demand) -> {
+            var result = GraphDiscoveryExecutor.execute(store, graph, start, (local, demand) -> {
                 var matching = edges.stream().filter(edge -> edge.relation().equals(demand.relation()))
                         .filter(edge -> demand.nodes().contains(edge.entityEndpoint(
                                 demand.direction() == GraphTraversalDirection.INCOMING
@@ -126,11 +169,43 @@ class TaxonomyIsOneImportedModelTest {
                         .toList();
                 local.commitAdjacency(demand, matching, GraphAdjacencyCoverage.COMPLETE);
             });
-            assertEquals(List.of(subspecies), result.nodes().getFirst().accepted());
+            assertEquals(accepted, Set.copyOf(result.nodes().getFirst().accepted()));
             assertEquals(List.of(directlyBelow, unranked), result.nodes().getFirst().rejected());
             assertFalse(result.nodes().getFirst().reached().contains(lower));
+            assertFalse(result.nodes().getFirst().reached().contains(outside));
             assertTrue(result.nodes().getFirst().incomplete().isEmpty());
+            var artifact = GraphDiscoveryResultStore.artifact(model.name(), declaration.className(),
+                    new ConfiguredGraphDiscoveryQuery.Result(result, Map.of(), 0));
+            var pending = GraphResults.pendingPopulationAcquisitions(
+                    model, List.of(GraphDiscoveryResultStore.applied(artifact)), List.of());
+            assertEquals(Set.of(output), pending.keySet());
+            assertEquals(accepted.stream().map(EntityRef::id).collect(Collectors.toSet()),
+                    Set.copyOf(pending.get(output)));
         }
+    }
+
+    @Test
+    void aLocalOutputBindingFollowsTheClassThroughRenameAndReopen(@TempDir File directory) throws Exception {
+        var store = new GeneratedProjectModelStore();
+        var model = store.load(new File(DATA, "canidae/canidae.model.json"));
+        var graph = model.findClass("TaxonDescendantDiscovery");
+        var shared = store.loadRaw(new File(DATA, "taxonomy/taxonomy.model.json"));
+        var local = model.importedGraphInputs(graph.declarationId());
+        model.bindImportedGraphInputs(new ImportedGraphInputs(graph.declarationId(), local.start(),
+                local.startClassId(), local.stopAt(), model.rootClass().declarationId()));
+        assertTrue(model.renameClass("MammalSpecies", "MammalCard"));
+        assertEquals("MammalCard", graph.graphSource().outputClassName());
+        assertThrows(IllegalArgumentException.class, () -> model.bindImportedGraphInputs(
+                new ImportedGraphInputs(graph.declarationId(), local.start(), local.startClassId(),
+                        local.stopAt(), graph.declarationId())));
+        assertEquals("MammalCard", graph.graphSource().outputClassName());
+        var file = new File(directory, "mammals.model.json");
+        store.save(model, file);
+        var reopened = ModelImportResolver.resolve(store.loadRaw(file),
+                name -> store.loadRaw(new File(DATA, name.toLowerCase(java.util.Locale.ROOT) + "/"
+                        + name.toLowerCase(java.util.Locale.ROOT) + ".model.json")));
+        assertEquals("MammalCard", reopened.findClass(graph.className()).graphSource().outputClassName());
+        assertEquals("Taxon", shared.findClass(graph.className()).graphSource().outputClassName());
     }
 
     @Test

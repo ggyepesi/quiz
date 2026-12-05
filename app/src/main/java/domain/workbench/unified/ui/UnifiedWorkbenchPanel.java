@@ -296,7 +296,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         buildActions.addAction(projectActions, "membership-review", "Membership review", membershipDetail, null);
         inspectMembership.addActionListener(event -> reviewSavedMembership());
         inspectTableMembership.addActionListener(event -> reviewTableMembership());
-        var loadInstancesTools = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        var loadInstancesTools = new JPanel(new WrapLayout(FlowLayout.LEFT, 5, 5));
         loadInstancesTools.add(loadInstances);
         loadInstancesTools.add(cancelLoadInstances);
         showLoadedInstances.setName("load.instances.show");
@@ -310,10 +310,8 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         loadInstancesStatus.setOpaque(false);
         loadInstancesStatus.setLineWrap(true);
         loadInstancesStatus.setWrapStyleWord(true);
-        var loadInstancesHeader = new JPanel(new BorderLayout());
-        loadInstancesHeader.add(loadInstancesTools, BorderLayout.NORTH);
-        loadInstancesHeader.add(loadInstancesStatus, BorderLayout.CENTER);
-        loadInstancesDetail.add(loadInstancesHeader, BorderLayout.NORTH);
+        loadInstancesDetail.add(loadInstancesTools, BorderLayout.NORTH);
+        loadInstancesDetail.add(loadInstancesStatus, BorderLayout.CENTER);
         SwingCancellationConfirmation.wire(cancelLoadInstances, this,
                 () -> loadingInstances && queries.runner().isRunning(), queries.runner()::cancel);
         loadInstancesAction = buildActions.addAction(projectActions, "load-instances", "Load instances",
@@ -857,15 +855,30 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
     private void showLoadInstancesReadiness() {
         File model = project.modelFile();
         File snapshot = project.snapshotFile();
-        String loaded = shownInstances == null ? ""
-                : shownInstances.memberRoots().size() + " saved instances loaded from "
-                        + snapshot.getPath() + ". Show instances opens them; Load instances "
-                        + "reads them again.\n";
-        loadInstancesStatus.setText(loaded + (hasPendingCuration() || !project.unsavedModelChanges().isEmpty()
+        String loaded = shownInstances == null ? "" : loadedInstancesMessage(shownInstances, snapshot)
+                + (hasInstancesToShow(shownInstances) ? " Show instances opens them; Load instances "
+                        + "reads them again.\n" : "\n");
+        loadInstancesStatus.setText(!snapshot.isFile() ? missingInstancesMessage(snapshot)
+                : loaded + (hasPendingCuration() || !project.unsavedModelChanges().isEmpty()
                 ? "Use " + saveVerb + " to write " + savePaths() + " before loading instances."
-                : !snapshot.isFile() ? "No saved instances in " + snapshot.getPath() + ". Build the project first."
                 : !model.isFile() ? "No saved model at " + model.getPath() + "."
                 : "Reads " + loadInstancePaths(model, snapshot) + "."));
+    }
+
+    private static String missingInstancesMessage(File snapshot) {
+        return "No saved instances to load.\nExpected file: " + snapshot.getPath();
+    }
+
+    private boolean hasInstancesToShow(DomainModel instances) {
+        return !instances.memberRoots().isEmpty()
+                || graphReview.annotations().stream().anyMatch(graph -> !graph.instances().isEmpty());
+    }
+
+    private String loadedInstancesMessage(DomainModel instances, File snapshot) {
+        int count = instances.memberRoots().size();
+        if (count > 0) return count + " saved instances loaded from " + snapshot.getPath() + ".";
+        if (hasInstancesToShow(instances)) return "Loaded saved graph annotations.\n" + snapshot.getPath();
+        return "No instances to load from the saved snapshot.\nFile: " + snapshot.getPath();
     }
 
     private static String loadInstancePaths(File model, File snapshot) {
@@ -880,17 +893,22 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
      * build. A field added and saved since the last build becomes usable this way.
      */
     private void loadSavedInstances() {
-        if (busy() || !configuration.resolveUnappliedEdits("loading instances")) return;
-        if (runState.hasUnsavedInstances()
-                && choice.ask("Load instances", "Loading replaces the unsaved accepted instances.",
-                        new String[] {"Load saved instances", "Stay"}, 1) != 0) return;
+        if (busy()) return;
         File model = project.modelFile();
         File snapshot = project.snapshotFile();
+        if (!snapshot.isFile()) {
+            loadInstancesStatus.setText(missingInstancesMessage(snapshot));
+            return;
+        }
+        if (!configuration.resolveUnappliedEdits("loading instances")) return;
         if (hasPendingCuration() || !project.unsavedModelChanges().isEmpty()
-                || !snapshot.isFile() || !model.isFile()) {
+                || !model.isFile()) {
             showLoadInstancesReadiness();
             return;
         }
+        if (runState.hasUnsavedInstances()
+                && choice.ask("Load instances", "Loading replaces the unsaved accepted instances.",
+                        new String[] {"Load saved instances", "Stay"}, 1) != 0) return;
         var storage = project.saveGuard() == null ? null : project.saveGuard().storage();
         if (storage == null) {
             loadInstancesStatus.setText("Open a saved project to load its instances.");
@@ -904,9 +922,8 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
                     installLoadedDomain(result);
                     var loaded = result.domain();
                     if (buildPlanOpen) resetBuild("Saved instances reloaded. Plan the build again.");
-                    loadInstancesStatus.setText(loaded.memberRoots().size()
-                            + " saved instances loaded from " + snapshot.getPath() + ".");
-                    updateInstances(loaded, true);
+                    loadInstancesStatus.setText(loadedInstancesMessage(loaded, snapshot));
+                    updateInstances(loaded, hasInstancesToShow(loaded));
                     finishLoadingInstances();
                 },
                 failure -> {
@@ -939,7 +956,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
 
     private void setInstanceDomain(DomainModel instances) {
         shownInstances = instances;
-        showLoadedInstances.setEnabled(true);
+        showLoadedInstances.setEnabled(hasInstancesToShow(instances));
         instancesWindow.instanceDomain(instances);
         instancesReady = false;
     }
@@ -959,6 +976,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         // An already-built view reads the very same held annotations as graph review.
         // Leave a not-yet-shown view deferred until Show instances.
         if (instancesReady) refreshInstancesView();
+        if (shownInstances != null) showLoadedInstances.setEnabled(hasInstancesToShow(shownInstances));
         updateSave();
     }
 

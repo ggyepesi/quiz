@@ -25,9 +25,6 @@ public final class ModelImportResolver {
                 "A model repository is required for imports");
 
         GeneratedProjectModel effective = authored.copy();
-        // An added field may refer to a type from a different import. Bind it
-        // after resolving the complete set of imports.
-        effective.unbindDomainFields();
         for (ModelImport reference : authored.imports()) {
             if (reference == null || !reference.complete()) {
                 throw new IllegalStateException("Incomplete model import");
@@ -78,7 +75,6 @@ public final class ModelImportResolver {
                 }
             }
         }
-        effective.restoreDomainFields(authored);
         return effective;
     }
 }

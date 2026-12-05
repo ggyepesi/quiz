@@ -142,8 +142,7 @@ final class DomainOverviewPanel extends JPanel {
         for (var selection : project.selections()) {
             if (!(selection instanceof domain.config.PopulationSelection population)
                     || population.isImported()) continue;
-            GeneratedClassModel outputClass = project.findClass(population.className());
-            if (outputClass == null || !outputClass.materializedByTransformation()) continue;
+            if (!population.publishesInstances(project)) continue;
             steps.add(new BuildOperation(BuildOperation.Kind.PUBLISH_POPULATION,
                     population.declarationId()));
         }

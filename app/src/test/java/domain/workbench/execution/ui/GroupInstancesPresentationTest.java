@@ -67,23 +67,28 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 class GroupInstancesPresentationTest {
-    @Test void aSpeciesCanOpenItsSubspeciesBranchAndRemainAnOrdinarySpeciesMember(@TempDir File directory)
+    @ParameterizedTest
+    @ValueSource(strings = {"Canidae", "Mammals"})
+    void aSpeciesCanOpenItsSubspeciesBranchAndRemainAnOrdinaryMember(String project, @TempDir File directory)
             throws Exception {
         var storage = DomainStorage.in(new File("../data/wikidata"));
-        var model = new GeneratedProjectModelStore().load(storage.modelFileOf("Canidae"));
+        var model = new GeneratedProjectModelStore().load(storage.modelFileOf(project));
+        boolean combined = "Mammals".equals(project);
+        String cards = model.rootClass().className();
         var genus = instance("Q12061410", "Taxon", "Lycaon");
-        var species = instance("Q173651", "MammalSpecies", "African wild dog");
-        var subspecies = instance("Q20907543", "Taxon", "Cape wild dog");
+        var species = instance("Q173651", cards, "African wild dog");
+        var subspecies = instance("Q20907543", combined ? cards : "Taxon", "Cape wild dog");
         species.put("parentTaxa", List.of(genus));
         subspecies.put("parentTaxa", List.of(species));
         var pool = List.of(genus, species, subspecies);
         ModelInverts.apply(model, pool, null);
         var domain = ProductCompiler.compile(model, pool);
-        assertEquals(List.of("Q173651"), domain.instancesOf("MammalSpecies").stream()
+        assertEquals(combined ? List.of("Q173651", "Q20907543") : List.of("Q173651"), domain.instancesOf(cards).stream()
                 .map(Viewable::getIdentifier).toList());
 
-        var window = projectInstances(model, domain, new File(directory, "canidae.model.json"));
+        var window = projectInstances(model, domain, new File(directory, project + ".model.json"));
         SwingUtilities.invokeAndWait(() -> {
+            assertEquals(combined ? 2 : 1, window.view().displayedObjectsByType().get(cards).size());
             var outline = taxonGroup(window);
             var genusGroup = outline.getRootGroup().getChildren().iterator().next();
             assertEquals("Lycaon", genusGroup.getDisplayName());
@@ -91,14 +96,36 @@ class GroupInstancesPresentationTest {
             var speciesMember = genusGroup.getMembers().iterator().next();
             assertEquals("African wild dog", speciesGroup.getDisplayName());
             assertSame(speciesMember, speciesGroup.getKeyRef());
-            assertEquals(List.of("Cape wild dog"), speciesGroup.getChildren().stream()
+            var groupItems = combined ? speciesGroup.getMembers() : speciesGroup.getChildren();
+            assertEquals(List.of("Cape wild dog"), groupItems.stream()
                     .map(Viewable::getDisplayName).toList());
             var context = window.view().activeRenderContext();
             assertTrue(context.focusTopLevel(speciesGroup));
             assertSame(speciesGroup, outline.selectedGroup());
             assertSame(speciesGroup, speciesGroup.groupCardTarget());
-            assertEquals("MammalSpecies", speciesMember.identityTypeName());
+            assertEquals(cards, speciesMember.identityTypeName());
             assertEquals("Taxon", speciesGroup.identityTypeName());
+
+            var groupTabs = find(outline, JTabbedPane.class, tabs -> "objectview.group.tabs".equals(tabs.getName()));
+            assertNotNull(groupTabs);
+            assertTrue(context.focusTopLevel(genusGroup));
+            var childView = (SearchableView) groupTabs.getComponentAt(0);
+            assertEquals(List.of("Q173651"), childView.cardList().getVirtualList().items().stream()
+                    .map(Viewable::getIdentifier).toList());
+
+            var panel = window.view();
+            panel.setSize(1200, 800);
+            find(panel, MultiView.class, value -> true).visibleSections(Set.of(cards));
+            layout(panel);
+            var ordinary = find(panel, VirtualizedCardList.class,
+                    list -> list.items().contains(speciesMember));
+            assertNotNull(ordinary);
+            var card = (Card) ordinary.ensureVisible(speciesMember);
+            assertNotNull(find(card, TextRow.class, row -> row.matchesRenderedText(List.of("Lycaon"), false)),
+                    "the species card shows its parent taxon");
+            assertNull(find(card, TextRow.class, row -> row.represents(FieldPath.of("childTaxa"))));
+            assertNull(find(card, CollectionHeader.class, header -> FieldPath.of("childTaxa")
+                    .equals(header.getClientProperty(FieldProperties.FIELD_PATH_PROPERTY))));
         });
     }
 
@@ -109,7 +136,7 @@ class GroupInstancesPresentationTest {
         var ancestor = instance("Q1", "Taxon", "Carnivora");
         var felidae = instance("Q2", "Taxon", "Felidae");
         var panthera = instance("Q3", "Taxon", "Panthera");
-        var lion = instance("Q140", "MammalSpecies", "Lion");
+        var lion = instance("Q140", "Mammal", "Lion");
         ancestor.put("childTaxa", List.of(felidae));
         felidae.put("childTaxa", List.of(panthera));
         panthera.put("childTaxa", List.of(lion));
@@ -190,7 +217,7 @@ class GroupInstancesPresentationTest {
         var modelFile = storage.modelFileOf("Mammals");
         var model = new GeneratedProjectModelStore().load(modelFile);
         var taxon = instance("Q2082668", "Taxon", "Mammaliaformes");
-        var species = instance("Q140", "MammalSpecies", "Lion");
+        var species = instance("Q140", "Mammal", "Lion");
         taxon.put("childTaxa", List.of(species));
         var snapshot = new File(directory, "mammals.snapshot.json");
         new WikidataDynamicObjectJsonStore().saveWithFieldGraph(List.of(taxon, species), snapshot, model);

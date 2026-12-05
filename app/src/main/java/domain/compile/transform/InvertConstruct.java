@@ -14,4 +14,5 @@ public record InvertConstruct(
         String refField,
         String targetType,
         String backRefField) {
+    boolean readsOwnedPath() { return refField != null && refField.contains("."); }
 }

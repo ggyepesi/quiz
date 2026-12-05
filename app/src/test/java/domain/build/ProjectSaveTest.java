@@ -297,6 +297,22 @@ class ProjectSaveTest {
         assertEquals(1, result.instancesWritten());
     }
 
+    @Test void freshlyGeneratedInstancesOfARenamedClassReplaceTheOldSnapshot() throws Exception {
+        var storage = DomainStorage.in(root.toFile());
+        var model = domain();
+        ProjectSave.plan(new ProjectSave.Input(model, run(model, member("Q1")), null, List.of()), storage).write();
+
+        model.renameClass("Star", "CelestialBody");
+        var generated = new WikidataDynamicObject("Q2", "A newly generated body");
+        generated.type("CelestialBody");
+        var save = ProjectSave.plan(new ProjectSave.Input(model, run(model, generated), null, List.of()), storage);
+
+        assertTrue(save.warnings().isEmpty(), save.warnings().toString());
+        assertEquals(1, save.write().instancesWritten());
+        assertEquals(List.of("Q2"), ProjectLoad.read(storage.snapshotFile(model.name())).memberRoots()
+                .stream().map(WikidataDynamicObject::getIdentifier).toList());
+    }
+
     /** What the desktop asks about is data a headless caller can decide on. */
     @Test void staleInstancesAndDroppedTypesAreWarningsNotDialogs() throws Exception {
         DomainStorage storage = DomainStorage.in(root.toFile());

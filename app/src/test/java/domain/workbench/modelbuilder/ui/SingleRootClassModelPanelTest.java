@@ -27,6 +27,25 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SingleRootClassModelPanelTest {
 
+    @Test void mammalDiscovererDeclaresItsEditableMammalLinksInTheClassTree() throws Exception {
+        var project = new GeneratedProjectModelStore().load(new File(
+                "../data/wikidata/mammals/mammals.model.json"));
+        SwingUtilities.invokeAndWait(() -> {
+            var panel = new SingleRootClassModelPanel(project);
+            var tree = find(panel, JTree.class);
+            var root = (DefaultMutableTreeNode) tree.getModel().getRoot();
+            var discoverer = project.findClass("MammalDiscoverer");
+            assertEquals("Person", discoverer.baseClassName());
+            var field = discoverer.fields().stream().filter(f -> f.name().equals("discoveries"))
+                    .findFirst().orElseThrow();
+            assertSame(nodeFor(root, discoverer), nodeFor(root, field).getParent());
+            assertTrue(renderedTextOf(panel, field).contains("List<Mammal> discoveries"));
+            panel.selectField(field);
+            assertSame(field, panel.selectedUserObject());
+            assertTrue(button(panel, "Rename field").isEnabled());
+        });
+    }
+
     @Test void norseMythologyKeepsImportedSuperclassesUnderUsesAndExtensionsLocal() throws Exception {
         var project = new GeneratedProjectModelStore().load(
                 new File("../data/wikidata/norsemythology/norsemythology.model.json"));
@@ -57,7 +76,7 @@ class SingleRootClassModelPanelTest {
             assertTrue(renderedTextOf(panel, work).contains("Superclass: MythologicalWork"));
             panel.selectClass(base);
             assertFalse(button(panel, "Rename class").isEnabled());
-            assertTrue(button(panel, "Add domain field").isEnabled());
+            assertFalse(button(panel, "Add field").isEnabled());
             panel.selectClass(jotunn);
             assertSame(jotunn, panel.selectedUserObject());
             assertTrue(button(panel, "Rename class").isEnabled());
@@ -346,10 +365,7 @@ class SingleRootClassModelPanelTest {
         }
     }
 
-    /**
-     * Imported declarations stay read-only. Fields the domain adds belong to the domain.
-     */
-    @Test void importsKeepTheirFieldsReadOnlyAndAcceptDomainFields() {
+    @Test void importedClassesAndTheirFieldsStayReadOnly() {
         GeneratedProjectModel project = new GeneratedProjectModel();
         project.name("Nobel");
         project.rootClass(new GeneratedClassModel("Prize"));
@@ -370,20 +386,11 @@ class SingleRootClassModelPanelTest {
         JButton remove = button(panel, "Remove");
 
         panel.selectClass(imported);
-        assertTrue(addField.isEnabled());
-        assertEquals("Add domain field", addField.getText());
+        assertFalse(addField.isEnabled());
         assertTrue(remove.isEnabled(), "but the import itself can be dropped");
 
         panel.selectField(importedField);
         assertFalse(remove.isEnabled(), "cannot remove an imported class's field");
-
-        panel.selectClass(imported);
-        panel.addFieldNamed(imported, "localNote");
-        var local = project.domainFields().getFirst().field();
-        assertSame(local, panel.selectedUserObject());
-        assertTrue(remove.isEnabled());
-        panel.removeField(local);
-        assertTrue(project.domainFields().isEmpty());
 
         panel.selectClass(mine);
         assertTrue(addField.isEnabled(), "a class this project wrote is unaffected");
@@ -452,9 +459,9 @@ class SingleRootClassModelPanelTest {
                 new File("../data/wikidata/mammals/mammals.model.json"));
         SwingUtilities.invokeAndWait(() -> {
             var panel = new SingleRootClassModelPanel(project);
-            String caption = renderedTextOf(panel, project.findClass("MammalSpecies"));
+            String caption = renderedTextOf(panel, project.findClass("Mammal"));
             assertTrue(caption.startsWith(
-                    "MammalSpecies   Superclass: Taxon   · Mammal species (Felidae, Canidae)"), caption);
+                    "Mammal   Superclass: Taxon   · Species and subspecies (Felidae, Canidae)"), caption);
         });
     }
 

@@ -3,6 +3,7 @@ package domain.build;
 import domain.runtime
         .WikidataDynamicObject;
 import domain.config.GeneratedProjectModel;
+import domain.config.EntityBound;
 import domain.config.GeneratedProjectModelStore;
 import domain.config.PopulationSelection;
 import domain.config.VocabularySelection;
@@ -14,6 +15,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -83,7 +85,7 @@ public final class DomainSave {
             "selectionId", "roleClassId", "representationClassId",
             // A graph keeps its start population and each node's admission population
             // by id beside the name, for the same reason a statement bound does.
-            "populationSelectionId", "admissionPopulationSelectionId", "startClassId",
+            "populationSelectionId", "admissionPopulationSelectionId", "startClassId", "outputClassId",
             // A build step names the graph class it acts on. Build operations are left
             // out of the fingerprint whole (see signature); the name is listed so the
             // guard holds the list complete.
@@ -126,13 +128,6 @@ public final class DomainSave {
                         .map(PopulationSelection.class::cast)
                         .map(PopulationSelection::name)
                         .distinct().sorted().toList();
-            }
-            if (!model.domainFields().isEmpty()) {
-                // Additions store the owner by declaration ID. The fingerprint still
-                // needs the semantic owner after stripping declaration identities.
-                json += "\nDomain field owners " + model.domainFields().stream()
-                        .map(addition -> model.findClassById(addition.classDeclarationId()).className())
-                        .toList();
             }
             byte[] hash = MessageDigest.getInstance("SHA-256")
                     .digest(json.getBytes(StandardCharsets.UTF_8));
@@ -213,20 +208,16 @@ public final class DomainSave {
     }
 
     /**
-     * The classes actually carried by a pool, in the order they first appear.
-     *
-     * <p>Asked with {@code hasTypeStamp()}, because {@code typeName()} falls back to the
-     * carrier's Java class name when an object has no stamp — so the obvious null-and-blank
-     * guard can never be false, and an unstamped object would be reported as a class called
-     * "WikidataDynamicObject", which the overwrite dialog would then offer to drop.
+     * The pool's direct class memberships, in the order they first appear.
      */
     public static Set<String> stampedTypes(Collection<WikidataDynamicObject> objects) {
         Set<String> types = new LinkedHashSet<>();
         if (objects == null) return types;
         for (WikidataDynamicObject object : objects) {
-            if (object != null && object.hasTypeStamp()) {
-                types.add(object.typeName());
-            }
+            if (object == null) continue;
+            object.directClassNames().stream()
+                    .filter(name -> !WikidataDynamicObject.isInternalClassName(name))
+                    .forEach(types::add);
         }
         return types;
     }
@@ -238,7 +229,15 @@ public final class DomainSave {
      */
     public static List<String> typesDropped(
             Collection<WikidataDynamicObject> run, Collection<WikidataDynamicObject> onDisk) {
-        Set<String> dropped = new LinkedHashSet<>(stampedTypes(onDisk));
+        return typesDropped(run, onDisk, Map.of());
+    }
+
+    static List<String> typesDropped(Collection<WikidataDynamicObject> run,
+            Collection<WikidataDynamicObject> onDisk, Map<String, String> savedClassRenames) {
+        Set<String> dropped = new LinkedHashSet<>();
+        for (String savedType : stampedTypes(onDisk)) {
+            dropped.add(savedClassRenames.getOrDefault(savedType, savedType));
+        }
         dropped.removeAll(stampedTypes(run));
         return List.copyOf(dropped);
     }

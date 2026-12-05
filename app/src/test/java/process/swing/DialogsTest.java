@@ -4,13 +4,18 @@ import org.junit.jupiter.api.Test;
 
 import java.awt.Dialog;
 import java.awt.Dimension;
+import java.awt.datatransfer.Clipboard;
+import java.awt.datatransfer.DataFlavor;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import javax.swing.JTextArea;
+import javax.swing.TransferHandler;
 
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class DialogsTest {
@@ -62,6 +67,22 @@ class DialogsTest {
         assertTrue(area.getWrapStyleWord());
         assertEquals(64, area.getColumns());
         assertTrue(area.getRows() >= 2);
+    }
+
+    @Test void errorDetailsCanBeCopiedInFullIncludingTextBeyondTheVisibleArea() throws Exception {
+        String details = "Build stopped before saving.\n\n"
+                + "The run produced incomplete results.\n".repeat(30)
+                + "Previously saved instances: data/wikidata/mammals/mammals.snapshot.json";
+        var scroll = Dialogs.scrollableMessage(details);
+        var text = (JTextArea) scroll.getViewport().getView();
+        assertFalse(text.isEditable());
+        assertTrue(text.isFocusable());
+        assertTrue(text.getRows() < text.getLineCount());
+
+        var clipboard = new Clipboard("error details");
+        text.selectAll();
+        text.getTransferHandler().exportToClipboard(text, clipboard, TransferHandler.COPY);
+        assertEquals(details, clipboard.getData(DataFlavor.stringFlavor));
     }
 
     @Test void aReviewBlocksOnlyTheWorkbenchThatOwnsIt() {

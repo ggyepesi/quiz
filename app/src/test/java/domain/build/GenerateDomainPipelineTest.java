@@ -114,7 +114,7 @@ class GenerateDomainPipelineTest {
         var step = new domain.config.BuildOperation(
                 domain.config.BuildOperation.Kind.GENERATE_PROJECT, "");
         var build = BuildSources.of(compiled.request().model(), List.of(
-                new ProjectBuild.Step(step, "Generate project", ProjectBuild.State.MISSING, List.of())));
+                new ProjectBuild.Step(step, "Generate project", ProjectBuild.State.READY, List.of())));
         assertEquals(2, BuildSourcesTest.mappings(build)
                 .filter(entry -> entry.target().startsWith("Discovery.date")).count());
 

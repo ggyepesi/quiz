@@ -4,3 +4,9 @@
 2026-12-04T08:12:16	total=146	Taxon=100	MammalSpecies=46
 2026-12-04T09:43:35	total=262	Taxon=100	MammalSpecies=46	Discovery=44	Name=25	Person=25	CountryOfCitizenship=22
 2026-12-04T18:07:30	total=405	Taxon=123	MammalSpecies=86	Discovery=83	Name=43	Person=43	CountryOfCitizenship=27
+2026-12-05T05:12:04	total=944	Taxon=662	MammalSpecies=86	Discovery=83	Name=43	Person=43	CountryOfCitizenship=27
+2026-12-05T06:42:48	total=1566	Mammal=603	Discovery=516	Name=162	Person=162	Taxon=123
+2026-12-05T14:05:18	total=1621	Mammal=625	Discovery=537	Name=168	Person=168	Taxon=123
+2026-12-05T14:42	total=1678	Mammal=625	Discovery=537	Person=168	Name=167	Taxon=123	CountryOfCitizenship=58
+2026-12-05T15:40:18	total=1624	Mammal=603	Discovery=518	MammalDiscoverer=162	Name=161	Taxon=123	StartingSpecies=64	CountryOfCitizenship=57
+2026-12-05T17:11:45	total=2893	Mammal=1280	Discovery=823	Taxon=272	MammalDiscoverer=227	Name=224	CountryOfCitizenship=66	Discoverer=1

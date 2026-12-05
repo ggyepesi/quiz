@@ -3,7 +3,6 @@ package domain.build;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dataset.DomainStorage;
-import domain.compile.transform.SelfReferenceLedger;
 import domain.config.BuildOperation;
 import domain.config.FieldCardinality;
 import domain.config.FieldSourceBindings;
@@ -21,7 +20,6 @@ import domain.datasource.api.SourceRecipe;
 import domain.datasource.evidence.InfoboxParameters;
 import domain.datasource.evidence.WikipediaArticle;
 import domain.datasource.evidence.WikipediaFragment;
-import domain.datasource.graph.GraphDiscoveryState;
 import domain.datasource.graph.GraphTraversalDirection;
 import domain.datasource.graph.RelationRoute;
 import domain.datasource.schema.FieldType;
@@ -122,18 +120,18 @@ class CorroboratedMembershipAcceptanceTest {
         fixture.checkWebMembers();
     }
 
-    @Test void savedMembershipCanStillBeReviewedWhenBuildHasNothingToDo() throws Exception {
+    @Test void savedMembershipCanStillBeReviewedAfterAnotherBuild() throws Exception {
         var fixture = fixture(false, FOUR);
         assertEquals(ProjectBuild.State.CURRENT, fixture.build().outcome());
         var next = fixture.build();
         assertEquals(ProjectBuild.State.CURRENT, next.outcome());
-        assertTrue(next.steps().stream().allMatch(step -> step.action() == ProjectBuild.Action.REUSED));
+        assertTrue(next.steps().stream().allMatch(step -> step.action() == ProjectBuild.Action.RAN));
         var review = fixture.preview();
         assertEquals(FOUR, ids(review.decision()));
         assertEquals(2, review.evidence().size());
     }
 
-    @Test void confirmingAnExistingIdentityKeepsBuildCurrent() throws Exception {
+    @Test void confirmingAnExistingIdentitySurvivesAnotherBuild() throws Exception {
         var fixture = fixture(false, FOUR);
         var curation = ManualCuration.forSnapshot(fixture.snapshot());
         curation.save();
@@ -148,10 +146,10 @@ class CorroboratedMembershipAcceptanceTest {
         curation.confirmMembershipIdentity(decision);
 
         var plan = ProjectBuild.plan(model, fixture.storage());
-        assertTrue(plan.stream().allMatch(step -> step.state() == ProjectBuild.State.CURRENT), plan::toString);
+        assertTrue(plan.stream().allMatch(step -> step.runs()), plan::toString);
         var repeated = fixture.build();
         assertEquals(ProjectBuild.State.CURRENT, repeated.outcome());
-        assertTrue(repeated.steps().stream().allMatch(step -> step.action() == ProjectBuild.Action.REUSED));
+        assertTrue(repeated.steps().stream().allMatch(step -> step.action() == ProjectBuild.Action.RAN));
         assertEquals(FOUR, members(fixture.savedOwner()));
 
         curation.put("DeityGroup", OWNER, "members", "Q49012", Correction.MANUAL,
@@ -159,7 +157,7 @@ class CorroboratedMembershipAcceptanceTest {
         curation.save();
         var edited = ProjectBuild.plan(model, fixture.storage());
         assertTrue(edited.stream().anyMatch(step -> step.operation().kind() == BuildOperation.Kind.SAVE_PROJECT_RESULT
-                && step.state() == ProjectBuild.State.STALE), edited::toString);
+                && step.runs()), edited::toString);
     }
 
     @Test void recordedSharedOriginCountsOnceEvenWhenTheFourMembersDoNotChange() throws Exception {
@@ -180,7 +178,7 @@ class CorroboratedMembershipAcceptanceTest {
                 "DeityGroup", "members", "listed-members", "Listed members",
                 new WikidataSource("Q9999", "Unloaded candidate"),
                 WikidataRelationRouteMatch.Status.MATCHED, List.of()));
-        fixture.checkpoint();
+        fixture.saveInput();
         var assessment = fixture.preview();
         assertEquals(FOUR, ids(assessment.decision()));
         assertEquals(List.of("Unloaded candidate (Q9999)", "Duat"), assessment.evidence().stream()
@@ -213,9 +211,10 @@ class CorroboratedMembershipAcceptanceTest {
         assertEquals(reopened.decision(), fixture.savedOwner().membershipDecisions().get("members"));
         assertEquals(FOUR, members(fixture.savedOwner()));
 
-        // Change the retained upstream evidence, not the last published snapshot.
+        // Change the retained evidence while keeping the reviewed members.
+        fixture.pool().getFirst().put("members", fixture.pool().subList(1, 5));
         fixture.retainRow(FOUR.subList(0, 2));
-        fixture.checkpoint();
+        fixture.saveInput();
         byte[] published = Files.readAllBytes(fixture.snapshot().toPath());
         assertEquals(ProjectBuild.State.AWAITING_DECISION, fixture.build().outcome());
         assertArrayEquals(published, Files.readAllBytes(fixture.snapshot().toPath()));
@@ -233,7 +232,7 @@ class CorroboratedMembershipAcceptanceTest {
                 "Reviewed article", Correction.REFERENCE, CorrectionPolicy.ADD_TO_COLLECTION,
                 null, "EgyptianDeity"));
         curation.save();
-        fixture.checkpoint();
+        fixture.saveInput();
 
         assertEquals(CorroboratedMembership.Rule.CURATED, fixture.preview().decision().rule());
         byte[] before = Files.readAllBytes(curation.file().toPath());
@@ -255,7 +254,7 @@ class CorroboratedMembershipAcceptanceTest {
         fixture.pool().set(0, owner);
         var article = sentenceArticle(3, "1387857680");
         owner.wikipediaArticleEvidence(article, true);
-        fixture.checkpoint();
+        fixture.saveInput();
         assertEquals(CorroboratedMembership.Rule.NO_CLAIMS, fixture.preview().decision().rule(),
                 "an unselected sentence is never treated as membership");
 
@@ -276,16 +275,8 @@ class CorroboratedMembershipAcceptanceTest {
         assertEquals(ProjectBuild.State.CURRENT, fixture.build().outcome());
         assertEquals(reviewed, fixture.savedOwner().membershipDecisions().get("members"));
 
-        var next = entity(OWNER, "Four sons of Horus", "DeityGroup");
-        next.infoboxEvidence(null, true, true);
-        fixture.pool().set(0, next);
-        fixture.checkpoint();
-        assertEquals(ids(reviewed), ids(fixture.preview().decision()), "an unread checkpoint reuses the saved article");
-        assertEquals(ProjectBuild.State.CURRENT, fixture.build().outcome());
-        assertNotNull(fixture.savedOwner().wikipediaArticle());
-
-        next.wikipediaArticleEvidence(sentenceArticle(2, "1387857681"), true);
-        fixture.checkpoint();
+        owner.wikipediaArticleEvidence(sentenceArticle(2, "1387857681"), true);
+        fixture.saveInput();
         byte[] before = Files.readAllBytes(fixture.snapshot().toPath());
         var stopped = fixture.build();
         assertEquals(ProjectBuild.State.INCOMPLETE, stopped.outcome());
@@ -293,7 +284,7 @@ class CorroboratedMembershipAcceptanceTest {
         assertArrayEquals(before, Files.readAllBytes(fixture.snapshot().toPath()));
     }
 
-    @Test void buildFetchesOnlyTheSelectedArticleWhenNeitherCheckpointNorSnapshotHasIt() throws Exception {
+    @Test void buildFetchesOnlyTheSelectedArticleWhenTheSavedSnapshotLacksIt() throws Exception {
         var fixture = fixture(false, FOUR);
         var owner = entity(OWNER, "Four sons of Horus", "DeityGroup");
         owner.infoboxEvidence(null, true, true);
@@ -301,7 +292,7 @@ class CorroboratedMembershipAcceptanceTest {
         var other = entity("Q2", "No article selected for this group", "DeityGroup");
         other.infoboxEvidence(null, true, true);
         fixture.pool().add(other);
-        fixture.checkpoint();
+        fixture.saveInput();
         String response = """
                 {"parse":{"title":"Four sons of Horus","revid":1387857680,"text":
                 "<h2>Members</h2><p>The group consisted of <a href='/wiki/Imsety'>Imsety</a>, <a href='/wiki/Hapy'>Hapy</a>, and <a href='/wiki/Duamutef'>Duamutef</a>.</p>"}}
@@ -371,8 +362,7 @@ class CorroboratedMembershipAcceptanceTest {
                 group.className(), field.name(), SourceBindingSlot.CANDIDATE_EVIDENCE),
                 new SourceRecipe(WikipediaDatasourceProvider.ID, WikipediaDatasourceProvider.INFOBOX_ROW_LINKS,
                         Map.of("property", "Rendered.Members", WikipediaDatasourceProvider.MEMBERSHIP_CLAIM_KIND, "GROUP_LIST"))));
-        var generate = new BuildOperation(BuildOperation.Kind.GENERATE_PROJECT, "");
-        model.buildOperations(List.of(generate, new BuildOperation(BuildOperation.Kind.SAVE_PROJECT_RESULT, "")));
+        model.buildOperations(List.of(new BuildOperation(BuildOperation.Kind.SAVE_PROJECT_RESULT, "")));
         var owner = entity(OWNER, "Four sons of Horus", "DeityGroup");
         var pool = new ArrayList<>(List.of(owner));
         for (int i = 0; i < FOUR.size(); i++) {
@@ -389,16 +379,13 @@ class CorroboratedMembershipAcceptanceTest {
         }
         pool.add(entity("Q49012", "Not a member of this group", "EgyptianDeity"));
         owner.put("members", List.of(pool.get(1)));
-        var fixture = new Fixture(model, storage, generate, pool);
+        var fixture = new Fixture(model, storage, pool);
         fixture.retainRow(wiki);
-        ProjectSave.plan(new ProjectSave.Input(model, new ProjectSave.Run(pool, List.of(), null, model.copy()),
-                null, List.of()), storage).write();
-        fixture.checkpoint();
+        fixture.saveInput();
         return fixture;
     }
 
-    private record Fixture(GeneratedProjectModel model, DomainStorage storage, BuildOperation generate,
-                           List<WikidataDynamicObject> pool) {
+    private record Fixture(GeneratedProjectModel model, DomainStorage storage, List<WikidataDynamicObject> pool) {
         java.io.File snapshot() { return storage.snapshotFile(model.name()); }
         java.io.File modelFile() { return storage.modelFileOf(model.name()); }
 
@@ -424,9 +411,9 @@ class CorroboratedMembershipAcceptanceTest {
                     "Four sons of Horus", "1387857680"), true, true);
         }
 
-        void checkpoint() throws Exception {
-            GenerationStepOutputStore.of(storage, model.name(), generate.declarationId()).save(model,
-                    pool, List.of(), SelfReferenceLedger.EMPTY, GraphDiscoveryState.EMPTY, Map.of());
+        void saveInput() throws Exception {
+            ProjectSave.plan(new ProjectSave.Input(model,
+                    new ProjectSave.Run(pool, List.of(), null, model.copy()), null, List.of()), storage).write();
         }
 
         CorroboratedMembership.Assessment preview() throws Exception {

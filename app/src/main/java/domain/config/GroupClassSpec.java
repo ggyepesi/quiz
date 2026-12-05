@@ -39,6 +39,14 @@ public record GroupClassSpec(String membersField,
         return groupClass != null && !groupClass.isBlank() && groupClass.equals(memberClass);
     }
 
+    /** A self-referencing membership supplies the outline and Children tab, including on inherited cards. */
+    public static boolean isChildOutlineField(GeneratedProjectModel project, GeneratedFieldModel field) {
+        GeneratedClassModel owner = project.declaringClass(field);
+        return owner != null && owner.groupSpec() != null
+                && owner.groupSpec().membersField().equals(field.name())
+                && nestsChildGroups(owner.className(), field.entityClassName());
+    }
+
     public GroupClassSpec {
         membersField = clean(membersField);
         if (membersField.isBlank()) {

@@ -287,18 +287,9 @@ public final class ModelStatementReifications {
         if (bound == null || bound.kind() != EntityBound.Kind.VOCABULARY) {
             return bound == null ? EntityBound.unbounded() : bound;
         }
-        domain.config.Selection selection = project == null ? null
-                : project.findSelection(bound.selectionName()).orElse(null);
-        if (selection instanceof domain.config.VocabularySelection vocabulary) {
-            return bound.resolved(vocabulary.valueQids(), vocabulary.valueTypeQid());
-        }
-        if (selection instanceof domain.config.PopulationSelection population) {
-            return bound.resolved(population.instanceQids(), "");
-        }
-        // Nothing answers to that name. The bound stays the reference the author wrote,
-        // so the loaders refuse it by name; resolving it to "no bound at all" would run
-        // the widest query the model can express on the strength of a typo.
-        return bound;
+        if (project == null) return bound;
+        return bound.resolved(project.findSelectionById(bound.selectionId())
+                .or(() -> project.findSelection(bound.selectionName())).orElse(null));
     }
 
     private static List<ReifyConstruct.Role> fallbackRoles(

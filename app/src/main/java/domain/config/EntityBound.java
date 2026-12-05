@@ -195,6 +195,17 @@ public record EntityBound(
         return type.isEmpty() ? this : instancesOf(type);
     }
 
+    /** Resolves the values of the Selection identified by the owning model. */
+    public EntityBound resolved(Selection selection) {
+        if (selection instanceof VocabularySelection vocabulary) {
+            return resolved(vocabulary.valueQids(), vocabulary.valueTypeQid());
+        }
+        if (selection instanceof PopulationSelection population) {
+            return resolved(population.instanceQids(), "");
+        }
+        return this;
+    }
+
     /** The same bound, rebound to a selection that has been renamed. */
     public EntityBound rebound(String id, String name) {
         return kind == Kind.VOCABULARY ? vocabulary(name, id) : this;

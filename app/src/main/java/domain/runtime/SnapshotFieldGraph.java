@@ -11,6 +11,7 @@ import domain.DomainModel;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedFieldModel;
 import domain.config.GeneratedProjectModel;
+import domain.config.GroupClassSpec;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -338,6 +339,9 @@ public final class SnapshotFieldGraph {
                     }
                     FieldRef declared = domain.transform.ui.FieldDefinitions.toFieldRef(
                             generatedField.definition());
+                    if (GroupClassSpec.isChildOutlineField(model, generatedField)) {
+                        declared = FieldRef.withStructural(declared, true);
+                    }
                     FieldShape shape = type.fields.computeIfAbsent(
                             generatedField.name(), FieldShape::new);
                     shape.declare(declared);

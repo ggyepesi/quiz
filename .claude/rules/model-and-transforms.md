@@ -104,9 +104,11 @@ The pipeline's order encodes real dependencies. Changing it means checking these
    source identity and admission are evidence of existence, and statements keep their stricter
    declared-end rule. `ConstructedInstanceContent` states the rule generally; another constructed
    kind joins it only when something forces it.
-7. Owned-part inverses refer to the exact part and target an already typed member of the
-   current project pool. After pruning, refresh the inverses and replay the dependent
-   unions and projections against the surviving parts.
+7. An inverse returns the instance whose configured forward field or path is read. An inverse
+   of a field on an owned part returns that part. An explicitly chosen path through an owned
+   field, such as `Mammal.discovery.discoverers`, returns the producing Mammal. Both link to
+   already typed members of the current pool. After pruning, refresh these inverses and replay
+   the dependent unions and projections against the surviving parts.
 
 An owned class is produced per owning instance on the OWNER's QID; being owned is a property of
 the CLASS, where it is produced is a property of the FIELD (the production site is part of the

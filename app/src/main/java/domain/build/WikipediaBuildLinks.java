@@ -87,15 +87,15 @@ public final class WikipediaBuildLinks {
     }
 
     static Result apply(GeneratedProjectModel model, List<SourceBinding> bindings,
-            List<WikidataDynamicObject> pool, List<WikidataDynamicObject> savedOwners,
+            List<WikidataDynamicObject> pool,
             ManualCuration curation, QueryContext context, Consumer<String> log,
             Consumer<String> written) throws Exception {
         log.accept("Apply configured Wikipedia links to loaded compatible instances.");
         var infoboxBindings = bindings.stream()
                 .filter(WikipediaDatasourceProvider::applyInfoboxLinksDuringBuild).toList();
         GenerationLog sink = GenerationLog.of(log);
-        // A reused Build checkpoint may predate the rendered evidence, or a later step
-        // may have introduced an owner. Use the same acquisition, never a second reader.
+        // A generated or explicitly loaded run may lack the rendered evidence. Use the
+        // same acquisition when a configured owner still needs it.
         if (infoboxBindings.stream().anyMatch(binding -> pool.stream().anyMatch(object ->
                 WikidataIds.isQid(object.qid()) && !object.renderedInfoboxAnswered()
                         && applies(model, object, binding)))) {
@@ -115,7 +115,7 @@ public final class WikipediaBuildLinks {
         }
         var articleOwners = WikipediaArticleAcquisition.targets(model, pool, bindings);
         if (!articleOwners.isEmpty()) {
-            var retained = WikipediaArticleAcquisition.retain(articleOwners, savedOwners, context);
+            var retained = WikipediaArticleAcquisition.retain(articleOwners, pool, context);
             log.accept(retained.summary());
             if (!retained.complete()) return new Result(ProjectBuild.State.INCOMPLETE, retained.problem());
         }

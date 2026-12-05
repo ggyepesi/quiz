@@ -191,6 +191,7 @@ public class QualifierLoader {
                                     + firstRequestPids.size() + " properties)")) {
                         details = api().getEntities(newQids,
                                 new ArrayList<>(firstRequestPids), firstRequestMetadata,
+                                FactDemand.labelLanguages(factDemands.subjectDemands()),
                                 acquisition.batchSink());
                     }
                     if (log != null && (roleBinding.claimPairs() > 0

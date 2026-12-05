@@ -39,10 +39,8 @@ public final class ImportedPopulationInputs {
             }
         }
         for (GeneratedClassModel clazz : project.classes()) {
-            if (clazz == null) continue;
-            addFieldSelections(project, referencedSelections, clazz.fields().stream()
-                    .filter(field -> project.ownsField(clazz, field)).toList());
-            if (clazz.isImported()) continue;
+            if (clazz == null || clazz.isImported()) continue;
+            addFieldSelections(project, referencedSelections, clazz.fields());
             addBound(referencedSelections, clazz.membership());
             StatementClassSource statement = clazz.statementSource();
             if (statement != null) {

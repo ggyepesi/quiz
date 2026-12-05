@@ -14,6 +14,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -310,6 +311,7 @@ public class WikidataDynamicObjectJsonStore {
         snapshot.graphDiscovery = pendingGraphDiscovery;
         snapshot.selfReferences = pendingSelfReferences;
         snapshot.fieldGraph = fieldGraph.build();
+        Set<String> rootKeys = new LinkedHashSet<>();
         for (WikidataDynamicObject o : memberRoots) {
             String k = poolKey(o);
             // Roots are MEMBERS — entities stamped with a modeled class. An unstamped
@@ -317,8 +319,9 @@ public class WikidataDynamicObjectJsonStore {
             // class values like "film"/"human", pulled into the shared registry): it
             // stays in `entities` via the collect() reachability above, but must NOT
             // become a top-level member/root.
-            if (k != null && o.hasTypeStamp()) snapshot.roots.add(k);
+            if (k != null && o.hasTypeStamp()) rootKeys.add(k);
         }
+        snapshot.roots.addAll(rootKeys);
         for (GroupRootBinding binding : groupRootBindings) {
             WikidataDynamicObject o = binding.root();
             String k = poolKey(o);

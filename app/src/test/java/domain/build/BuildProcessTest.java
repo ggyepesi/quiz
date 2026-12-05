@@ -36,7 +36,7 @@ class BuildProcessTest {
         assertEquals(ProjectBuild.State.CURRENT, outcome.result().outcome());
         assertEquals(ProcessWorkflowPipeline.Status.COMPLETED,
                 process.pipeline().snapshot().getFirst().status());
-        assertEquals("REUSED — current",
+        assertEquals("RAN — 0 instances saved",
                 process.pipeline().snapshot().getFirst().summary());
     }
 

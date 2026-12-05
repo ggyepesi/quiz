@@ -7,6 +7,7 @@ import domain.datasource.api.ConfigurationElement;
 import domain.datasource.api.SourceBinding;
 import domain.datasource.api.SourceBindingSlot;
 import domain.datasource.schema.FieldType;
+import domain.config.InverseFieldResolution;
 import domain.datasource.wikipedia.WikipediaDatasourceProvider;
 
 import wikidata.WikidataIds;
@@ -599,16 +600,10 @@ public class FieldSourcePanel extends JPanel {
         refreshImportedSourceEditability();
     }
 
-    /** Without a project, only an imported class marks a field as read-only. */
-    private boolean ownsField(GeneratedClassModel owner, GeneratedFieldModel candidate) {
-        return projectModel == null ? owner == null || !owner.isImported()
-                : projectModel.ownsField(owner, candidate);
-    }
-
     boolean canEditImportedSource() {
         var owner = ownerClass();
         var site = selectedSourceSite();
-        if (!allowsImportedSourceOverrides || projectModel == null || ownsField(owner, field)
+        if (!allowsImportedSourceOverrides || owner == null || !owner.isImported()
                 || site == null || OwnedClassSemantics.isOwnerReferenceField(owner, field)) return false;
         var producer = projectModel.findClass(site.ownerClass());
         return producer != null && !producer.isImported();
@@ -616,7 +611,7 @@ public class FieldSourcePanel extends JPanel {
 
     private void refreshImportedSourceEditability() {
         var owner = ownerClass();
-        if (projectModel == null || ownsField(owner, field)) return;
+        if (owner == null || !owner.isImported()) return;
         boolean localSite = canEditImportedSource();
         EditableComponents.setEditable(acquisitionForm, localSite);
         refreshStatementFieldControls();
@@ -1035,7 +1030,7 @@ public class FieldSourcePanel extends JPanel {
         if (field == null) return "Select an entity-list field first.";
         GeneratedClassModel owner = ownerClass();
         if (owner == null) return "The selected field does not belong to this project.";
-        if (!ownsField(owner, field)) {
+        if (owner.isImported()) {
             return "This field is imported; add the route in " + owner.importedFrom() + ".";
         }
         if (field.type() != FieldType.ENTITY
@@ -1190,8 +1185,8 @@ public class FieldSourcePanel extends JPanel {
 
     private void clearSourceOverride() {
         OwnedComponentSite site = selectedSourceSite();
-        if (site == null || projectModel == null
-                || !ownsField(ownerClass(), field) && !canEditImportedSource()) return;
+        if (site == null || projectModel == null || ownerClass() != null
+                && ownerClass().isImported() && !canEditImportedSource()) return;
         GeneratedFieldModel ownership = OwnedFieldSources.ownershipField(projectModel, site);
         OwnedFieldSources.removeOverride(ownership, componentFieldPath());
         FieldSourceBindings.synchronizeForSave(projectModel);
@@ -1884,17 +1879,14 @@ public class FieldSourcePanel extends JPanel {
         inverseFieldBox.removeAllItems();
         inverseFieldBox.addItem("");
         GeneratedClassModel owner = ownerClass();
-        GeneratedClassModel forwardOwner = field == null || projectModel == null
-                ? null : projectModel.findClass(field.entityClassName());
-        if (owner != null && forwardOwner != null) {
-            for (GeneratedFieldModel candidate : forwardOwner.fields()) {
-                if (domain.config.InverseFieldResolution.referencesOwner(
-                        projectModel, candidate, owner.className())) {
-                    inverseFieldBox.addItem(candidate.name());
-                }
+        if (owner != null && projectModel != null) {
+            var choices = InverseFieldResolution.forwardFields(
+                    projectModel, selectedEntityClass(), owner.className());
+            choices.forEach(candidate -> inverseFieldBox.addItem(candidate.path()));
+            if (choices.stream().anyMatch(candidate -> candidate.path().equals(selected))) {
+                inverseFieldBox.setSelectedItem(selected);
             }
         }
-        if (!selected.isBlank()) inverseFieldBox.setSelectedItem(selected);
         boolean invert = productionBox.getSelectedItem() == FieldProductionKind.INVERT;
         applicable(inverseFieldRow, invert);
     }
@@ -2592,7 +2584,7 @@ public class FieldSourcePanel extends JPanel {
 
     private boolean apply(boolean announce) {
         GeneratedClassModel owner = ownerClass();
-        if (inspectingSavedField || field == null || (!ownsField(owner, field) && !canEditImportedSource())
+        if (inspectingSavedField || field == null || (owner != null && owner.isImported() && !canEditImportedSource())
                 || OwnedClassSemantics.isOwnerReferenceField(owner, field)) {
             return false;
         }
@@ -2696,7 +2688,7 @@ public class FieldSourcePanel extends JPanel {
                 }
             }
         }
-        if (!ownsField(owner, field)) {
+        if (owner != null && owner.isImported()) {
             FieldSourceBindings.synchronizeForSave(projectModel);
             return new WriteResult(null, source == null
                     ? displayedSource.propertyLabel() : source.propertyLabel(), false);
@@ -2858,7 +2850,7 @@ public class FieldSourcePanel extends JPanel {
     private EditedField editedField() {
         if (field == null || projectModel == null) return null;
         GeneratedClassModel owner = ownerClass();
-        if (owner == null || !ownsField(owner, field) && !canEditImportedSource()
+        if (owner == null || owner.isImported() && !canEditImportedSource()
                 || OwnedClassSemantics.isOwnerReferenceField(owner, field)) return null;
         String path = domain.config.OwnedFieldSources.declaredFieldPath(owner, field);
         GeneratedProjectModel copy = projectModel.copy();
@@ -3031,7 +3023,8 @@ public class FieldSourcePanel extends JPanel {
                     + "identity.<br><i>Example:</i> laureates = P166 subject + P1706 "
                     + "values.</html>";
             case INVERT -> "<html><b>Invert</b> — <b>derived</b>, not fetched: the "
-                    + "reverse of a forward reference on the referenced class, built "
+                    + "reverse of a forward reference on the referenced class, including "
+                    + "a path through its owned fields. Built "
                     + "in memory from data already generated (no query, no depth, no "
                     + "cycle).<br><i>Example:</i> Category.nominees = the reverse of "
                     + "Oscarnominations.categories.</html>";
@@ -3483,7 +3476,7 @@ public class FieldSourcePanel extends JPanel {
                 && owner.groupSpec().membersField().equals(field.name())
                 && GroupClassSpec.acceptsMembersDefinition(fieldDefinitionPanel.definition());
         applicable(corroboratedMembershipRow, groupMembers || corroboratedMembership.isSelected());
-        corroboratedMembership.setEnabled(owner != null && ownsField(owner, field)
+        corroboratedMembership.setEnabled(owner != null && !owner.isImported()
                 && (groupMembers || corroboratedMembership.isSelected()));
     }
 

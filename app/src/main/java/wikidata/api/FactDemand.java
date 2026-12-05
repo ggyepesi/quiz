@@ -19,6 +19,7 @@ public record FactDemand(
         String targetClass,
         Set<String> propertyPids,
         Set<EntityMetadata> metadata,
+        Set<String> labelLanguages,
         String reason) {
 
     public enum EntityMetadata { LABEL, ALIASES, SITELINKS }
@@ -40,6 +41,12 @@ public record FactDemand(
         propertyPids = Collections.unmodifiableSet(clean);
         metadata = metadata == null ? Set.of()
                 : Collections.unmodifiableSet(new LinkedHashSet<>(metadata));
+        labelLanguages = labelLanguages == null ? Set.of() : Set.copyOf(labelLanguages);
+    }
+
+    public FactDemand(String consumer, String targetClass, Set<String> propertyPids,
+            Set<EntityMetadata> metadata, String reason) {
+        this(consumer, targetClass, propertyPids, metadata, Set.of(), reason);
     }
 
     public static FactDemand of(
@@ -55,5 +62,18 @@ public record FactDemand(
             String reason) {
         return new FactDemand(consumer, targetClass, Set.of(),
                 metadata == null ? Set.of() : new LinkedHashSet<>(metadata), reason);
+    }
+
+    public static FactDemand labels(String targetClass, Set<String> languages) {
+        return new FactDemand("configured label fields", targetClass, Set.of(),
+                Set.of(), languages, "read exact labels in " + languages);
+    }
+
+    public static Set<String> labelLanguages(Collection<FactDemand> demands) {
+        Set<String> languages = new LinkedHashSet<>();
+        for (FactDemand demand : demands) {
+            if (demand != null) languages.addAll(demand.labelLanguages());
+        }
+        return languages;
     }
 }

@@ -10,6 +10,7 @@ import batch.WorkUnit;
 import objectview.utils.RetryAfter;
 import wikidata.WikidataIds;
 import wikidata.WikidataBatchFailureClassifier;
+import wikidata.WikidataLanguageDefaults;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -22,6 +23,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -67,8 +69,33 @@ public class WikidataApiClient {
      * toward LESS data, so a new caller wanting aliases gets none and no error —
      * state the projection rather than adding to this list.
      */
-    private final ThreadLocal<Set<FactDemand.EntityMetadata>> entityProjection =
-            ThreadLocal.withInitial(() -> Set.of(FactDemand.EntityMetadata.LABEL));
+    private final ThreadLocal<EntityProjection> entityProjection = ThreadLocal.withInitial(() ->
+            new EntityProjection(Set.of(FactDemand.EntityMetadata.LABEL), Set.of()));
+
+    private record EntityProjection(Set<FactDemand.EntityMetadata> metadata, Set<String> labelLanguages) {
+        private EntityProjection {
+            metadata = metadata == null ? Set.of() : Set.copyOf(metadata);
+            labelLanguages = labelLanguages == null ? Set.of() : Set.copyOf(labelLanguages);
+            labelLanguages.forEach(wikidata.query.LabelService::requireLanguageCode);
+            if (!labelLanguages.isEmpty() && !metadata.contains(FactDemand.EntityMetadata.LABEL)) {
+                var withLabels = new LinkedHashSet<>(metadata);
+                withLabels.add(FactDemand.EntityMetadata.LABEL);
+                metadata = Set.copyOf(withLabels);
+            }
+        }
+
+        Set<String> requestLanguages() {
+            Set<String> languages = new LinkedHashSet<>(List.of(WikidataLanguageDefaults.apiLanguages().split("\\|")));
+            labelLanguages.stream().sorted().forEach(languages::add);
+            return languages;
+        }
+
+        String languagesParameter() {
+            // Omitting the filter returns all languages if the configured list exceeds the API limit.
+            Set<String> languages = requestLanguages();
+            return languages.size() > 50 ? "" : String.join("|", languages);
+        }
+    }
 
     /**
      * The whole exchange, not one read.
@@ -543,7 +570,8 @@ public class WikidataApiClient {
             boolean aliasesAnswered,
             Map<String, List<String>> claimValues,
             String enwikiTitle,
-            Map<String, List<ApiClaimValue>> claimDetails) {
+            Map<String, List<ApiClaimValue>> claimDetails,
+            Map<String, String> exactLabels) {
 
         /** One non-deprecated claim: its value (null when it states none), the
          *  qualifiers that constrain it, and its rank. */
@@ -597,12 +625,21 @@ public class WikidataApiClient {
                     claimEntityQids, "", Map.of());
         }
 
+        public ApiEntity(String qid, String label, Map<String, List<String>> claimEntityQids,
+                boolean missing, Map<String, String> valuelessClaims, List<String> aliases,
+                boolean aliasesAnswered, Map<String, List<String>> claimValues,
+                String enwikiTitle, Map<String, List<ApiClaimValue>> claimDetails) {
+            this(qid, label, claimEntityQids, missing, valuelessClaims, aliases, aliasesAnswered,
+                    claimValues, enwikiTitle, claimDetails, null);
+        }
+
         public ApiEntity {
             valuelessClaims = valuelessClaims == null ? Map.of()
                     : Map.copyOf(valuelessClaims);
             aliases = aliases == null ? List.of() : List.copyOf(aliases);
             claimValues = claimValues == null ? Map.of() : Map.copyOf(claimValues);
             claimDetails = claimDetails == null ? Map.of() : Map.copyOf(claimDetails);
+            if (exactLabels != null) exactLabels = Map.copyOf(exactLabels);
         }
 
         /**
@@ -769,8 +806,7 @@ public class WikidataApiClient {
         Map<String, ApiEntity> out = new LinkedHashMap<>();
         if (qids == null) return out;
         List<String> pids = claimPids == null ? List.of() : claimPids;
-        Set<FactDemand.EntityMetadata> projection = entityProjection.get();
-        List<WorkUnit<Map<String, ApiEntity>>> roots = entityUnits(qids, pids, projection);
+        List<WorkUnit<Map<String, ApiEntity>>> roots = entityUnits(qids, pids, entityProjection.get());
         entityExecutor(batchLog).run(roots,
                 (descriptor, entities) -> out.putAll(entities));
         return out;
@@ -780,7 +816,14 @@ public class WikidataApiClient {
             List<String> qids, List<String> claimPids,
             Collection<FactDemand.EntityMetadata> metadata, BatchLog batchLog)
             throws Exception {
-        return withEntityProjection(metadata, () -> getEntities(qids, claimPids, batchLog));
+        return withEntityProjection(metadata, Set.of(), () -> getEntities(qids, claimPids, batchLog));
+    }
+
+    public Map<String, ApiEntity> getEntities(List<String> qids, List<String> claimPids,
+            Collection<FactDemand.EntityMetadata> metadata, Set<String> labelLanguages, BatchLog batchLog)
+            throws Exception {
+        if (labelLanguages.isEmpty()) return getEntities(qids, claimPids, metadata, batchLog);
+        return withEntityProjection(metadata, labelLanguages, () -> getEntities(qids, claimPids, batchLog));
     }
 
     /** What a best-effort resolve came back with, and how many adaptively narrowed
@@ -818,9 +861,8 @@ public class WikidataApiClient {
         Map<String, ApiEntity> out = new LinkedHashMap<>();
         if (qids == null) return new PartialEntities(out, 0);
         List<String> pids = claimPids == null ? List.of() : claimPids;
-        Set<FactDemand.EntityMetadata> projection = entityProjection.get();
         List<WorkDescriptor> failed = entityExecutor(batchLog).runBestEffort(
-                entityUnits(qids, pids, projection),
+                entityUnits(qids, pids, entityProjection.get()),
                 (descriptor, entities) -> out.putAll(entities));
         return new PartialEntities(out, failed.size(), unavailableQids(failed));
     }
@@ -829,8 +871,15 @@ public class WikidataApiClient {
             List<String> qids, List<String> claimPids,
             Collection<FactDemand.EntityMetadata> metadata, BatchLog batchLog)
             throws Exception {
-        return withEntityProjection(metadata,
+        return withEntityProjection(metadata, Set.of(),
                 () -> getEntitiesBestEffort(qids, claimPids, batchLog));
+    }
+
+    /** Batch exact-language label reads, retaining both values and answered empty labels. */
+    public PartialEntities getEntityLabelsPartial(List<String> qids, Set<String> languages,
+            BatchLog batchLog) throws Exception {
+        return withEntityProjection(Set.of(FactDemand.EntityMetadata.LABEL), languages,
+                () -> getEntitiesBestEffort(qids, List.of(), batchLog));
     }
 
     /** Partial CLAIM lookup for callers that preserve the previous state of every
@@ -843,8 +892,7 @@ public class WikidataApiClient {
         Map<String, ApiEntity> out = new LinkedHashMap<>();
         if (qids == null) return new PartialEntities(out, 0);
         List<String> pids = claimPids == null ? List.of() : claimPids;
-        Set<FactDemand.EntityMetadata> projection = entityProjection.get();
-        List<WorkUnit<Map<String, ApiEntity>>> roots = entityUnits(qids, pids, projection);
+        List<WorkUnit<Map<String, ApiEntity>>> roots = entityUnits(qids, pids, entityProjection.get());
         BatchExecutor<Map<String, ApiEntity>> executor = entityExecutor(batchLog);
         List<WorkDescriptor> failed = executor.runBestEffort(roots,
                 (descriptor, entities) -> out.putAll(entities));
@@ -855,14 +903,20 @@ public class WikidataApiClient {
             List<String> qids, List<String> claimPids,
             Collection<FactDemand.EntityMetadata> metadata, BatchLog batchLog)
             throws Exception {
-        return withEntityProjection(metadata,
+        return withEntityProjection(metadata, Set.of(),
                 () -> getEntityClaimsPartial(qids, claimPids, batchLog));
     }
 
     private <T> T withEntityProjection(Collection<FactDemand.EntityMetadata> metadata,
-            java.util.concurrent.Callable<T> action) throws Exception {
-        Set<FactDemand.EntityMetadata> previous = entityProjection.get();
-        entityProjection.set(metadata == null ? Set.of() : Set.copyOf(metadata));
+            Set<String> labelLanguages, java.util.concurrent.Callable<T> action) throws Exception {
+        return withEntityProjection(new EntityProjection(metadata == null ? Set.of() : Set.copyOf(metadata),
+                labelLanguages), action);
+    }
+
+    private <T> T withEntityProjection(EntityProjection projection, java.util.concurrent.Callable<T> action)
+            throws Exception {
+        EntityProjection previous = entityProjection.get();
+        entityProjection.set(projection);
         try {
             return action.call();
         } finally {
@@ -872,13 +926,13 @@ public class WikidataApiClient {
 
     private List<WorkUnit<Map<String, ApiEntity>>> entityUnits(
             List<String> qids, List<String> pids,
-            Set<FactDemand.EntityMetadata> metadata) {
+            EntityProjection projection) {
         List<String> clean = qids.stream()
                 .filter(q -> q != null && WikidataIds.isQid(q)).distinct().toList();
         List<WorkUnit<Map<String, ApiEntity>>> roots = new ArrayList<>();
         for (int i = 0; i < clean.size(); i += ENTITY_BATCH_SIZE) {
             roots.add(entityUnit(List.copyOf(clean.subList(i,
-                    Math.min(i + ENTITY_BATCH_SIZE, clean.size()))), pids, metadata));
+                    Math.min(i + ENTITY_BATCH_SIZE, clean.size()))), pids, projection));
         }
         return roots;
     }
@@ -978,7 +1032,7 @@ public class WikidataApiClient {
 
     private WorkUnit<Map<String, ApiEntity>> entityUnit(
             List<String> qids, List<String> pids,
-            Set<FactDemand.EntityMetadata> metadata) {
+            EntityProjection projection) {
         boolean withClaims = !pids.isEmpty();
         return new WorkUnit<>() {
             @Override public WorkDescriptor descriptor() {
@@ -988,17 +1042,19 @@ public class WikidataApiClient {
                         "wbgetentities " + qids.size() + " entities",
                         Map.of("ids", ids, "claims", String.join(",", pids)));
             }
-            @Override public String request() { return entitiesUrl(qids, withClaims, metadata); }
+            @Override public String request() { return entitiesUrl(qids, withClaims, projection); }
             @Override public Map<String, ApiEntity> execute() throws Exception {
                 Map<String, ApiEntity> result = new LinkedHashMap<>();
-                parseEntities(getEntitiesBatchWithRetry(qids, withClaims, pids, metadata), pids, result);
+                JsonNode entities = withEntityProjection(projection,
+                        () -> getEntitiesBatchWithRetry(qids, withClaims, pids));
+                parseEntities(entities, pids, result, !projection.labelLanguages().isEmpty());
                 return result;
             }
             @Override public List<? extends WorkUnit<Map<String, ApiEntity>>> split() {
                 if (qids.size() < 2) return List.of();
                 int middle = qids.size() / 2;
-                return List.of(entityUnit(qids.subList(0, middle), pids, metadata),
-                        entityUnit(qids.subList(middle, qids.size()), pids, metadata));
+                return List.of(entityUnit(qids.subList(0, middle), pids, projection),
+                        entityUnit(qids.subList(middle, qids.size()), pids, projection));
             }
         };
     }
@@ -1293,11 +1349,16 @@ public class WikidataApiClient {
 
     private static String entitiesUrl(List<String> qids, boolean withClaims,
             Collection<FactDemand.EntityMetadata> metadata) {
+        return entitiesUrl(qids, withClaims, new EntityProjection(Set.copyOf(metadata), Set.of()));
+    }
+
+    private static String entitiesUrl(List<String> qids, boolean withClaims, EntityProjection projection) {
+        String languages = projection.languagesParameter();
         return WIKIDATA_API + "?action=wbgetentities&ids=" + String.join("|", qids)
-                + "&props=" + entityProps(withClaims, metadata)
-                + (metadata != null && metadata.contains(FactDemand.EntityMetadata.SITELINKS)
+                + "&props=" + entityProps(withClaims, projection.metadata())
+                + (projection.metadata().contains(FactDemand.EntityMetadata.SITELINKS)
                         ? "&sitefilter=" + SITE_FILTER : "")
-                + "&languages=" + wikidata.WikidataLanguageDefaults.apiLanguages()
+                + (languages.isEmpty() ? "" : "&languages=" + languages)
                 + "&format=json";
     }
 
@@ -1359,44 +1420,35 @@ public class WikidataApiClient {
     protected JsonNode getEntitiesBatchWithRetry(
             List<String> qids, boolean withClaims, List<String> pids,
             Collection<FactDemand.EntityMetadata> metadata) throws Exception {
-        return withEntityProjection(metadata,
+        return withEntityProjection(metadata, Set.of(),
                 () -> getEntitiesBatchWithRetry(qids, withClaims, pids));
     }
 
     private JsonNode getEntitiesBatchWithRetryProjected(
             List<String> qids, boolean withClaims, List<String> pids,
-            Collection<FactDemand.EntityMetadata> metadata) throws Exception {
-        Set<FactDemand.EntityMetadata> projection = metadata == null
-                ? Set.of() : Set.copyOf(metadata);
-        JsonNode cached = facts.response(qids, withClaims, pids, projection, mapper);
+            EntityProjection projection) throws Exception {
+        Set<FactDemand.EntityMetadata> metadata = projection.metadata();
+        Set<String> labelLanguages = projection.labelLanguages();
+        JsonNode cached = facts.response(qids, withClaims, pids, metadata, labelLanguages, mapper);
         if (cached != null) {
             facts.recordHits(qids == null ? 0 : qids.size(), pids);
             return cached;
         }
-        List<String> missing = facts.missing(qids, withClaims, pids, projection);
+        List<String> missing = facts.missing(qids, withClaims, pids, metadata, labelLanguages);
         facts.recordHits((qids == null ? 0 : qids.size()) - missing.size(), pids);
         Exception last = null;
         for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
             try {
-                Set<FactDemand.EntityMetadata> previousProjection = entityProjection.get();
-                JsonNode fetched;
-                entityProjection.set(projection);
-                try {
-                    // Keep the established two-argument override as the transport seam:
-                    // adaptive-batch tests and alternate transports override it. The
-                    // per-worker projection is read by the default implementation.
-                    fetched = getEntitiesBatch(missing, withClaims);
-                } finally {
-                    entityProjection.set(previousProjection);
-                }
+                // The worker already has the projection, including the languages it requested.
+                JsonNode fetched = getEntitiesBatch(missing, withClaims);
                 // The answer is what was true when it was asked for: the entities this
                 // fetch carried, plus the ones the store already held. Assemble it
                 // BEFORE retaining anything, because retaining enforces the budget and
                 // may evict the very documents the cached half is made of — asking the
                 // store again afterwards would hand back whatever eviction had left.
                 JsonNode answer = facts.merged(fetched, qids, withClaims, pids,
-                        projection, mapper);
-                facts.accept(fetched, withClaims, pids, projection);
+                        metadata, labelLanguages, mapper);
+                facts.accept(fetched, withClaims, pids, metadata, projection.requestLanguages());
                 return answer;
             } catch (Exception e) {
                 last = e;
@@ -1453,7 +1505,7 @@ public class WikidataApiClient {
 
     protected JsonNode getEntitiesBatch(
             List<String> qids, boolean withClaims) throws Exception {
-        return getEntitiesBatch(qids, withClaims, entityProjection.get());
+        return getEntitiesBatch(qids, withClaims, entityProjection.get().metadata());
     }
 
     protected JsonNode getEntitiesBatch(
@@ -1468,8 +1520,8 @@ public class WikidataApiClient {
         // en + mul (the language-agnostic label) so an item without an English label
         // still resolves to a name instead of staying a QID — matches the SPARQL
         // The same default-language + mul preference used by LabelService.
-        params.put("languages", encodePipes(
-                wikidata.WikidataLanguageDefaults.apiLanguages()));
+        String languages = entityProjection.get().languagesParameter();
+        if (!languages.isEmpty()) params.put("languages", encodePipes(languages));
         params.put("format",    "json");
         return get(WIKIDATA_API, params);
     }
@@ -1503,6 +1555,11 @@ public class WikidataApiClient {
     // as a per-batch count when batches run in parallel).
     static int parseEntities(
             JsonNode root, List<String> claimPids, Map<String, ApiEntity> out) {
+        return parseEntities(root, claimPids, out, false);
+    }
+
+    private static int parseEntities(JsonNode root, List<String> claimPids,
+            Map<String, ApiEntity> out, boolean keepExactLabels) {
         int[] parsed = {0};
         root.path("entities").fields().forEachRemaining(entry -> {
             JsonNode entity = entry.getValue();
@@ -1561,10 +1618,19 @@ public class WikidataApiClient {
                 String snakType = onlySnakType(statements);
                 if (snakType != null) valueless.put(pid, snakType);
             }
+            Map<String, String> exactLabels = null;
+            if (keepExactLabels && WikidataFactStore.hasLabelData(entity)) {
+                Map<String, String> labels = new LinkedHashMap<>();
+                entity.path("labels").fields().forEachRemaining(entryByLanguage -> {
+                    String value = entryByLanguage.getValue().path("value").asText("");
+                    if (!value.isBlank()) labels.put(entryByLanguage.getKey(), value);
+                });
+                exactLabels = labels;
+            }
             out.put(qid, new ApiEntity(
                     qid, label, claims, false, valueless, aliases, aliasesAnswered,
                     values, entity.path("sitelinks").path(SITE_FILTER)
-                            .path("title").asText(""), details));
+                            .path("title").asText(""), details, exactLabels));
             parsed[0]++;
         });
         return parsed[0];

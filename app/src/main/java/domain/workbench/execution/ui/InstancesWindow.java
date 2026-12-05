@@ -33,10 +33,10 @@ import java.awt.Component;
 import java.awt.FlowLayout;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
-import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -54,6 +54,8 @@ import java.util.stream.Collectors;
  * This viewer never loads or saves a project.
  */
 public final class InstancesWindow implements AutoCloseable {
+    // Both workbenches read the same choices from this location.
+    private static final String CLASS_VISIBILITY_NODE = "/domain/workbench/modelbuilder/ui/instance-class-visibility";
     private final Component dialogParent;
     private GeneratedProjectModel model;
     private final GenerationRunState runState;
@@ -85,6 +87,11 @@ public final class InstancesWindow implements AutoCloseable {
         this.applyGraphResult = applyGraphResult;
         this.modelFile = modelFile;
         this.populationCreated = populationCreated;
+        instances.hiddenClassSections(rememberedClassVisibility());
+        instances.onHiddenClassSectionsChanged(hidden -> {
+            rememberClassVisibility();
+            refreshTitle();
+        });
 
         nameCollisionsButton.setToolTipText(
                 "Names shared by several distinct entities (ambiguous quiz "
@@ -185,27 +192,51 @@ public final class InstancesWindow implements AutoCloseable {
         if (runState.current() == null && instanceDomain != null) {
             title = "Instances (" + instanceDomain.memberRoots().size() + ") — " + model.name();
         }
+        Set<String> hidden = instances.hiddenClassSections();
         String annotations = (graphResults == null ? List.<GraphDiscoveryResultStore.Artifact>of()
                 : graphResults.all()).stream()
+                .filter(result -> !hidden.contains(result.type()))
                 .map(result -> result.type() + " " + result.instances().size())
                 .collect(Collectors.joining(", "));
         window.setTitle(annotations.isBlank() ? title : title + " · graph annotations: " + annotations);
     }
 
-    public void onHiddenClassSectionsChanged(Consumer<Set<String>> listener) {
-        instances.onHiddenClassSectionsChanged(listener);
+    private Set<String> rememberedClassVisibility() {
+        try {
+            Preferences node = classVisibilityPreferences(modelFile.get());
+            if (node == null) return Set.of();
+            return node.get("hiddenClasses", "").lines()
+                    .map(String::strip).filter(name -> !name.isEmpty())
+                    .collect(Collectors.toCollection(LinkedHashSet::new));
+        } catch (RuntimeException unavailable) {
+            return Set.of();
+        }
     }
 
-    public Set<String> hiddenClassSections() {
-        return instances.hiddenClassSections();
+    public void rememberClassVisibility() {
+        try {
+            Preferences node = classVisibilityPreferences(modelFile.get());
+            if (node != null) node.put("hiddenClasses", String.join("\n", instances.hiddenClassSections()));
+        } catch (RuntimeException unavailable) {
+            // Presentation preferences must not block work on the project.
+        }
     }
 
-    /** Called after the host replaces the project and restores its view preferences. */
-    public void reset(Collection<String> hiddenClasses) {
+    /** Keyed by the project's model file, as group focus is, so another workspace or a test
+     *  project with the same name never reads or replaces these choices. */
+    static Preferences classVisibilityPreferences(File projectFile) {
+        if (projectFile == null) return null;
+        String scope = projectFile.toPath().toAbsolutePath().normalize().toString();
+        String id = UUID.nameUUIDFromBytes(scope.getBytes(StandardCharsets.UTF_8)).toString();
+        return Preferences.userRoot().node(CLASS_VISIBILITY_NODE).node(id);
+    }
+
+    /** Called after the host replaces the open project. */
+    public void reset() {
         instanceDomain = null;
         nameCollisionsChanged();
         instances.clear();
-        instances.hiddenClassSections(hiddenClasses);
+        instances.hiddenClassSections(rememberedClassVisibility());
     }
 
     @Override public void close() {

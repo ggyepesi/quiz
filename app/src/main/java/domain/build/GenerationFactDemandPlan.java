@@ -6,9 +6,13 @@ import domain.config.GeneratedProjectModel;
 import domain.compile.transform.DisambiguationPrune;
 import domain.compile.transform.ModelStatementReifications;
 import domain.compile.transform.ReferentFieldLoad;
+import domain.datasource.api.BindingScope;
+import domain.datasource.wikidata.WikidataDatasourceProvider.ComputedFieldSpec;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 
 /**
  * Compiles the prospective fact needs that can be known before discovery.
@@ -61,6 +65,18 @@ public final class GenerationFactDemandPlan {
                                 model, sourcePlan);
         for (var clazz : model.classes()) {
             if (clazz == null) continue;
+            if (sourcePlan != null) {
+                Set<String> languages = new TreeSet<>();
+                for (var step : sourcePlan.steps(BindingScope.FIELD_VALUE)) {
+                    var spec = step.prepared().configuration(ComputedFieldSpec.class);
+                    if (spec != null && spec.kind() == ComputedFieldSpec.Kind.ENTITY_LABEL
+                            && !step.target().fieldPath().contains(".")
+                            && model.isSameOrSubclass(clazz.className(), step.target().className())) {
+                        languages.add(spec.language());
+                    }
+                }
+                if (!languages.isEmpty()) planned.add(FactDemand.labels(clazz.className(), languages));
+            }
             if (articleClasses.contains(clazz.className())) {
                 planned.add(FactDemand.metadata(
                         "wikipedia article evidence", clazz.className(),

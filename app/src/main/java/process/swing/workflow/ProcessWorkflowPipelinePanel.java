@@ -88,6 +88,7 @@ public final class ProcessWorkflowPipelinePanel extends JPanel {
         ProcessWorkflowPipeline.PhaseState active = snapshot.stream()
                 .filter(s -> s.status() == ProcessWorkflowPipeline.Status.RUNNING)
                 .findFirst().orElse(null);
+        String previousSelection = selectedId;
         if (!selectedByReader && active != null) {
             selectedId = active.phase().id();
         } else if (selectedId == null && !snapshot.isEmpty()) {
@@ -107,6 +108,9 @@ public final class ProcessWorkflowPipelinePanel extends JPanel {
         ProcessWorkflowPipeline.PhaseState selected = snapshot.stream()
                 .filter(s -> s.phase().id().equals(selectedId)).findFirst().orElse(null);
         if (selected != null) showExplanation(selected);
+        if (!selectedByReader && active != null && !active.phase().id().equals(previousSelection)) {
+            graph.scrollRectToVisible(blocks.get(active.phase().id()).getBounds());
+        }
         graph.revalidate();
         graph.repaint();
     }

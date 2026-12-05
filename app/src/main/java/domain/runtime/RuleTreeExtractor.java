@@ -1024,7 +1024,8 @@ public class RuleTreeExtractor {
         // "Q312674" after their Person owners had labels (#115). Correctness does not need it, since
         // hydration still covers every class whose binding declares labels; the run
         // reads better for it, and fewer derived names are built from a placeholder.
-        boolean retainsMetadata = factDemands.stream()
+        Set<String> labelLanguages = FactDemand.labelLanguages(factDemands);
+        boolean retainsMetadata = !labelLanguages.isEmpty() || factDemands.stream()
                 .anyMatch(demand -> !demand.metadata().isEmpty());
         if (pids.isEmpty() && !retainsMetadata) return;
 
@@ -1037,10 +1038,11 @@ public class RuleTreeExtractor {
 
         String names = fieldList(outgoingFields);
         String propagated = factDemands.isEmpty() ? "" : factDemands.stream()
-                .filter(d -> !d.propertyPids().isEmpty() || !d.metadata().isEmpty())
+                .filter(d -> !d.propertyPids().isEmpty() || !d.metadata().isEmpty() || !d.labelLanguages().isEmpty())
                 .map(d -> d.consumer() + " needs "
                         + (d.propertyPids().isEmpty() ? "" : d.propertyPids())
-                        + (d.metadata().isEmpty() ? "" : d.metadata()))
+                        + (d.metadata().isEmpty() ? "" : d.metadata())
+                        + (d.labelLanguages().isEmpty() ? "" : " labels " + d.labelLanguages()))
                 .distinct().collect(java.util.stream.Collectors.joining("; "));
         int batches = (memberQids.size() + 49) / 50;
         try (GenerationLog.Group g = progress.group(
@@ -1053,6 +1055,7 @@ public class RuleTreeExtractor {
                     api().getEntities(memberQids, new ArrayList<>(pids),
                             factDemands.stream().flatMap(d -> d.metadata().stream())
                                     .collect(java.util.stream.Collectors.toSet()),
+                            labelLanguages,
                             g.batchSink());
             boolean retainAliases = factDemands.stream().anyMatch(demand ->
                     demand.metadata().contains(FactDemand.EntityMetadata.ALIASES));

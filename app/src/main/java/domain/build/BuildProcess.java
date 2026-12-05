@@ -28,6 +28,7 @@ public final class BuildProcess implements Process<ProjectBuild.Report> {
     private final ProjectSaveGuard saveGuard;
     private final WikipediaBuildLinks.Review wikipediaReview;
     private final MembershipBuild.Review membershipReview;
+    private final ProjectBuild.SaveReview saveReview;
     private final ProcessWorkflowPipeline pipeline;
 
     /**
@@ -74,12 +75,20 @@ public final class BuildProcess implements Process<ProjectBuild.Report> {
     public BuildProcess(GeneratedProjectModel model, DomainStorage storage,
                         ProjectSaveGuard saveGuard, Completion completion,
                         WikipediaBuildLinks.Review wikipediaReview, MembershipBuild.Review membershipReview) {
+        this(model, storage, saveGuard, completion, wikipediaReview, membershipReview, null);
+    }
+
+    public BuildProcess(GeneratedProjectModel model, DomainStorage storage,
+                        ProjectSaveGuard saveGuard, Completion completion,
+                        WikipediaBuildLinks.Review wikipediaReview, MembershipBuild.Review membershipReview,
+                        ProjectBuild.SaveReview saveReview) {
         this.model = Objects.requireNonNull(model, "model");
         this.storage = Objects.requireNonNull(storage, "storage");
         this.completion = completion;
         this.saveGuard = saveGuard;
         this.wikipediaReview = wikipediaReview;
         this.membershipReview = membershipReview;
+        this.saveReview = saveReview;
         this.pipeline = configuredPipeline(model, completion);
     }
 
@@ -89,7 +98,7 @@ public final class BuildProcess implements Process<ProjectBuild.Report> {
     @Override public ProcessPlan plan() {
         return new ProcessPlan("Build " + model.name(),
                 "Run the saved build of " + model.name() + ": "
-                        + model.buildOperations().size() + " step(s), reusing every current output.",
+                        + model.buildOperations().size() + " step(s) in order.",
                 Map.of("project", model.name(),
                         "manifest", storage.buildManifestFile(model.name()).getPath()));
     }
@@ -102,6 +111,9 @@ public final class BuildProcess implements Process<ProjectBuild.Report> {
         if (membershipReview != null) queries = queries.with(MembershipBuild.Review.class,
                 (source, inspection) -> pipeline.awaitDecision("Awaiting membership decision",
                         () -> membershipReview.decide(source, inspection)));
+        if (saveReview != null) queries = queries.with(ProjectBuild.SaveReview.class,
+                (project, warnings) -> pipeline.awaitDecision("Awaiting save decision",
+                        () -> saveReview.saveResult(project, warnings)));
         ProjectBuild.Report report = ProjectBuild.run(model, storage, queries,
                 context::message,
                 new PipelineObserver(model.name(), pipeline), saveGuard);
@@ -205,7 +217,7 @@ public final class BuildProcess implements Process<ProjectBuild.Report> {
             String id = step.planned().operation().declarationId();
             String summary = step.action() + detail(step.detail());
             switch (step.action()) {
-                case RAN, REUSED -> pipeline.complete(id, summary);
+                case RAN -> pipeline.complete(id, summary);
                 case STOPPED -> {
                     if (projectState == ProjectBuild.State.FAILED) {
                         pipeline.fail(id, summary);

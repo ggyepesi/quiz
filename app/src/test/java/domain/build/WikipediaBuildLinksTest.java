@@ -1,7 +1,6 @@
 package domain.build;
 
 import dataset.DomainStorage;
-import domain.compile.transform.SelfReferenceLedger;
 import domain.config.BuildOperation;
 import domain.config.FieldCardinality;
 import domain.config.FieldSourceBindings;
@@ -17,7 +16,6 @@ import domain.datasource.api.SourceRecipe;
 import domain.datasource.evidence.InfoboxParameters;
 import domain.datasource.evidence.WikipediaArticle;
 import domain.datasource.evidence.WikipediaFragment;
-import domain.datasource.graph.GraphDiscoveryState;
 import domain.datasource.schema.FieldType;
 import domain.datasource.wikipedia.WikipediaDatasourceProvider;
 import domain.runtime.WikidataDynamicObject;
@@ -55,19 +53,20 @@ class WikipediaBuildLinksTest {
         assertEquals(List.of("Q169040", "Q29409", "Q170569"), savedMembers(fixture));
         assertTrue(logs.stream().anyMatch(line -> line.contains("added 1")
                 && line.contains("1 links with no loaded compatible target")), logs.toString());
-        assertEquals(ProjectBuild.Action.REUSED,
+        assertEquals(ProjectBuild.Action.RAN,
                 ProjectBuild.run(fixture.model(), fixture.storage(), context, null)
-                        .steps().getLast().action(), "a current build does not rerun the recipe");
+                        .steps().getLast().action(), "the save step runs on every build");
     }
 
     @Test void buildConflictStopsWithoutChangingSnapshotAndAnExplicitChoiceResumesTheBuild()
             throws Exception {
         var fixture = fixture(true);
-        var before = Files.readString(fixture.storage().snapshotFile(fixture.model().name()).toPath());
+        var snapshot = fixture.storage().snapshotFile(fixture.model().name()).toPath();
+        var before = Files.readString(snapshot);
         var stopped = ProjectBuild.run(fixture.model(), fixture.storage(), new QueryContext(), null);
         assertEquals(ProjectBuild.State.AWAITING_DECISION, stopped.outcome());
         assertTrue(stopped.steps().getLast().detail().contains("Q170569"));
-        assertEquals(before, Files.readString(fixture.storage().snapshotFile(fixture.model().name()).toPath()));
+        assertEquals(before, Files.readString(snapshot));
         var asked = new AtomicInteger();
         var context = new QueryContext().with(WikipediaBuildLinks.Review.class, conflict -> {
             asked.incrementAndGet();
@@ -88,17 +87,22 @@ class WikipediaBuildLinksTest {
                 fixture.model().findClass("DeityRole").declarationId(), "Q170569"), decision.target());
         assertTrue(completed.files().contains(curation(fixture).file().getPath()));
         assertTrue(curation(fixture).corrections().isEmpty(), "a choice is not a field correction");
-        assertEquals(ProjectBuild.Action.REUSED,
+        assertEquals(ProjectBuild.Action.RAN,
                 ProjectBuild.run(fixture.model(), fixture.storage(), new QueryContext(), null)
                         .steps().getLast().action());
+        assertEquals(List.of("DeityRole:Q170569", "EgyptianDeity:Q169040", "EgyptianDeity:Q29409"),
+                members(fixture).stream().map(member -> member.typeName() + ":" + member.getIdentifier())
+                        .sorted().toList());
 
+        // Start again from the original members to prove Build applies the saved decision.
+        Files.writeString(snapshot, before);
         changeUnrelatedCuration(fixture);
         var replay = ProjectBuild.run(fixture.model(), fixture.storage(), noReview(), null);
         assertEquals(ProjectBuild.State.CURRENT, replay.outcome(), replay::toString);
-        assertEquals(ProjectBuild.Action.REUSED, replay.steps().getFirst().action());
+        assertEquals(ProjectBuild.Action.RAN, replay.steps().getFirst().action());
         assertEquals(ProjectBuild.Action.RAN, replay.steps().getLast().action());
         assertEquals("DeityRole", members(fixture).getLast().typeName(),
-                "the Generate checkpoint has neither Atum; replay restores the selected representation");
+                "the saved choice keeps the selected representation");
         assertEquals(decisions, curation(fixture).infoboxLinkDecisions());
     }
 
@@ -130,18 +134,14 @@ class WikipediaBuildLinksTest {
                 .with(WikipediaBuildLinks.Review.class, conflict -> WikipediaBuildLinks.Review.SKIP), null);
         assertEquals(ProjectBuild.State.CURRENT, reviewed.outcome());
         var path = fixture.storage().snapshotFile(fixture.model().name()).toPath();
-        var before = Files.readAllBytes(path);
-
-        var checkpoint = checkpoint(fixture);
-        var pool = new domain.runtime.WikidataDynamicObjectJsonStore().loadAll(checkpoint.snapshotFile());
+        var pool = new domain.runtime.WikidataDynamicObjectJsonStore().loadAll(path.toFile());
         var owner = pool.stream().filter(value -> value.qid().equals("Q233458")).findFirst().orElseThrow();
         var row = owner.infoboxParameters().renderedFragment(InfoboxParameters.Key.parse("Rendered.Members"));
         // Same owner, row key, link target, set of choices and revision; it is the changed
         // retained row that must invalidate the decision.
         retainRow(owner, new WikipediaFragment(row.text() + " (revised)", row.links(), row.media()));
-        checkpoint.save(fixture.model(), pool, List.of(),
-                SelfReferenceLedger.EMPTY, GraphDiscoveryState.EMPTY, Map.of());
-        changeUnrelatedCuration(fixture); // make Save run rather than reuse the prior complete Build
+        saveInput(fixture, pool);
+        var before = Files.readAllBytes(path);
         var decisions = curation(fixture).infoboxLinkDecisions();
 
         var stopped = ProjectBuild.run(fixture.model(), fixture.storage(), new QueryContext(), null);
@@ -163,15 +163,13 @@ class WikipediaBuildLinksTest {
 
     @Test void stoppingAtTheNextConflictKeepsTheEarlierExplicitSkip() throws Exception {
         var fixture = fixture(true);
-        var checkpoint = checkpoint(fixture);
-        var pool = new ArrayList<>(
-                new domain.runtime.WikidataDynamicObjectJsonStore().loadAll(checkpoint.snapshotFile()));
+        var pool = new ArrayList<>(new domain.runtime.WikidataDynamicObjectJsonStore().loadAll(
+                fixture.storage().snapshotFile(fixture.model().name())));
         var ogdoad = entity("Q265177", "Ogdoad", "DeityGroup");
         retainRow(ogdoad, new WikipediaFragment("Atum",
                 List.of(new WikipediaArticle.ArticleLink("Atum", "Atum", 0, 4)), List.of()));
         pool.add(ogdoad);
-        checkpoint.save(fixture.model(), pool, List.of(),
-                SelfReferenceLedger.EMPTY, GraphDiscoveryState.EMPTY, Map.of());
+        saveInput(fixture, pool);
         var snapshot = fixture.storage().snapshotFile(fixture.model().name()).toPath();
         var before = Files.readAllBytes(snapshot);
 
@@ -224,9 +222,11 @@ class WikipediaBuildLinksTest {
         curation.save();
     }
 
-    private static GenerationStepOutputStore checkpoint(Fixture fixture) {
-        return GenerationStepOutputStore.of(fixture.storage(), fixture.model().name(),
-                fixture.model().buildOperations().getFirst().declarationId());
+    private static void saveInput(Fixture fixture, List<WikidataDynamicObject> pool) throws Exception {
+        var model = fixture.model();
+        ProjectSave.plan(new ProjectSave.Input(model,
+                new ProjectSave.Run(pool, List.of(), null, model.copy()), null, List.of()),
+                fixture.storage()).write();
     }
 
     @Test void aSavedReplacementThatExcludesTheLinkRequiresReviewRatherThanReplacingMembers()
@@ -277,13 +277,13 @@ class WikipediaBuildLinksTest {
         assertEquals("1353673520", savedOwner(fixture, "Q2984900").wikipediaArticle().document().revision());
         assertTrue(members(fixture, "Q1518117").isEmpty(), "keep an untargeted group with no members");
         assertEquals(1, reads.get());
-        assertEquals(ProjectBuild.Action.REUSED,
+        assertEquals(ProjectBuild.Action.RAN,
                 ProjectBuild.run(fixture.model(), fixture.storage(), context, null)
                         .steps().getLast().action());
-        assertEquals(1, reads.get(), "reusing a current build does not fetch the article");
+        assertEquals(1, reads.get(), "the recipe reads the retained article on the next build");
     }
 
-    @Test void aReusedGenerateCanReadAnArticleRetainedOnlyInTheSavedSnapshot() throws Exception {
+    @Test void aBuildOnSavedInstancesUsesTheirRetainedArticle() throws Exception {
         var fixture = sentenceFixture(false);
         var pool = new domain.runtime.WikidataDynamicObjectJsonStore().loadAll(
                 fixture.storage().snapshotFile(fixture.model().name()));
@@ -299,7 +299,7 @@ class WikipediaBuildLinksTest {
                     throw new AssertionError("Use the saved revision, not a new parse: " + uri);
                 }), null);
         assertEquals(ProjectBuild.State.CURRENT, report.outcome(), report::toString);
-        assertEquals(ProjectBuild.Action.REUSED, report.steps().getFirst().action());
+        assertEquals(ProjectBuild.Action.RAN, report.steps().getFirst().action());
         assertEquals(List.of("Q58373", "Q29409", "Q190521"),
                 members(fixture, "Q2984900").stream().map(Viewable::getIdentifier).toList());
     }
@@ -386,12 +386,9 @@ class WikipediaBuildLinksTest {
                 entity("Q29409", "Mut", "EgyptianDeity"), entity("Q190521", "Khonsu", "EgyptianDeity"),
                 entity("Q170569", "Atum", "EgyptianDeity")));
         if (ambiguous) pool.add(entity("Q58373", "Amun", "DeityRole"));
-        var generate = new BuildOperation(BuildOperation.Kind.GENERATE_PROJECT, "");
-        model.buildOperations(List.of(generate, new BuildOperation(BuildOperation.Kind.SAVE_PROJECT_RESULT, "")));
+        model.buildOperations(List.of(new BuildOperation(BuildOperation.Kind.SAVE_PROJECT_RESULT, "")));
         ProjectSave.plan(new ProjectSave.Input(model,
                 new ProjectSave.Run(pool, List.of(), null, model.copy()), null, List.of()), storage).write();
-        GenerationStepOutputStore.of(storage, model.name(), generate.declarationId()).save(model,
-                pool, List.of(), SelfReferenceLedger.EMPTY, GraphDiscoveryState.EMPTY, Map.of());
         return new Fixture(model, storage);
     }
 
@@ -426,8 +423,7 @@ class WikipediaBuildLinksTest {
                 group.className(), field.name(), SourceBindingSlot.CANDIDATE_EVIDENCE),
                 new SourceRecipe(WikipediaDatasourceProvider.ID, WikipediaDatasourceProvider.INFOBOX_ROW_LINKS,
                         parameters)));
-        var generate = new BuildOperation(BuildOperation.Kind.GENERATE_PROJECT, "");
-        model.buildOperations(List.of(generate, new BuildOperation(BuildOperation.Kind.SAVE_PROJECT_RESULT, "")));
+        model.buildOperations(List.of(new BuildOperation(BuildOperation.Kind.SAVE_PROJECT_RESULT, "")));
         var ennead = entity("Q233458", "Ennead", "DeityGroup");
         var nephthys = entity("Q169040", "Nephthys", "EgyptianDeity");
         var mut = entity("Q29409", "Mut", "EgyptianDeity");
@@ -451,8 +447,6 @@ class WikipediaBuildLinksTest {
         if (ambiguous) pool.add(entity("Q170569", "Atum", "DeityRole"));
         ProjectSave.plan(new ProjectSave.Input(model,
                 new ProjectSave.Run(pool, List.of(), null, model.copy()), null, List.of()), storage).write();
-        GenerationStepOutputStore.of(storage, model.name(), generate.declarationId()).save(model,
-                pool, List.of(), SelfReferenceLedger.EMPTY, GraphDiscoveryState.EMPTY, Map.of());
         return new Fixture(model, storage);
     }
 

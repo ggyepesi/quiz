@@ -1,5 +1,6 @@
 package domain.build;
 
+import batch.BatchExecutor.BatchFailedException;
 import domain.datasource.api.BindingScope;
 import domain.datasource.api.SourceExecutionPlan;
 import domain.datasource.wikidata.WikidataDatasourceProvider;
@@ -7,46 +8,53 @@ import wikidata.WikidataBinding;
 import wikidata.WikidataIds;
 import wikidata.WikidataSparqlClient;
 import domain.runtime.GenerationLog;
+import domain.runtime.AcquiredFieldSource;
 import domain.runtime.WikidataDynamicObject;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedFieldModel;
 import domain.config.GeneratedProjectModel;
+import wikidata.api.WikidataApiClient;
+import work.CancellationToken;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
-/** Loads scalar values from WDQS for already identified model instances. */
+/** Loads exact labels and Wikidata counts for already identified model instances. */
 public final class WikidataComputedFieldAcquisition {
     private static final int BATCH = 50;
 
     private WikidataComputedFieldAcquisition() { }
 
-    public static Result apply(GeneratedProjectModel model,
+    static Result apply(GeneratedProjectModel model,
             List<WikidataDynamicObject> pool, SourceExecutionPlan plan,
             WikidataSparqlClient client, GenerationLog log) throws Exception {
-        return apply(model, pool, plan, client, log, new work.CancellationToken());
-    }
-
-    public static Result apply(GeneratedProjectModel model,
-            List<WikidataDynamicObject> pool, SourceExecutionPlan plan,
-            WikidataSparqlClient client, GenerationLog log,
-            work.CancellationToken cancellation) throws Exception {
-        return apply(model, pool, plan, client, log, cancellation, pool);
+        return apply(model, pool, plan, client, log, new CancellationToken());
     }
 
     static Result apply(GeneratedProjectModel model,
             List<WikidataDynamicObject> pool, SourceExecutionPlan plan,
-            WikidataSparqlClient client, GenerationLog log, work.CancellationToken cancellation,
+            WikidataSparqlClient client, GenerationLog log,
+            work.CancellationToken cancellation) throws Exception {
+        return apply(model, pool, plan, client, null, log, cancellation, pool);
+    }
+
+    static Result apply(GeneratedProjectModel model,
+            List<WikidataDynamicObject> pool, SourceExecutionPlan plan,
+            WikidataSparqlClient client, WikidataApiClient api, GenerationLog log, CancellationToken cancellation,
             List<WikidataDynamicObject> dependencies) throws Exception {
-        if (model == null || pool == null || pool.isEmpty() || plan == null || client == null) {
+        if (model == null || pool == null || pool.isEmpty() || plan == null) {
             return new Result(0, 0);
         }
         GenerationLog sink = log == null ? GenerationLog.NOOP : log;
         int fields = 0;
         int values = 0;
         List<Exception> failures = new ArrayList<>();
+        List<LabelField> labels = new ArrayList<>();
         for (GeneratedClassModel owner : model.classes()) {
             for (SourceExecutionPlan.Step step : plan.steps(BindingScope.FIELD_VALUE)) {
                 if (!owner.className().equals(step.target().className())) continue;
@@ -61,6 +69,15 @@ public final class WikidataComputedFieldAcquisition {
                                 && step.target().fieldPath().equals(candidate.name()))
                         .findFirst().orElse(null);
                 if (field == null || field.isNameField()) continue;
+                if (spec.kind() == WikidataDatasourceProvider.ComputedFieldSpec.Kind.ENTITY_LABEL) {
+                    labels.add(new LabelField(field.name(), spec, targets));
+                    continue;
+                }
+                if (client == null) {
+                    sink.message("Skipped " + owner.className() + "." + field.name()
+                            + ": no Wikidata SPARQL client.\n");
+                    continue;
+                }
                 fields++;
                 try {
                     int merged = spec.kind() == WikidataDatasourceProvider
@@ -87,12 +104,82 @@ public final class WikidataComputedFieldAcquisition {
                 }
             }
         }
+        if (!labels.isEmpty()) {
+            fields += labels.size();
+            values += loadLabels(labels, api, sink, failures);
+        }
         if (!failures.isEmpty()) {
-            throw new java.io.IOException(failures.size()
-                    + " Wikidata computed field(s) did not finish; later fields were "
-                    + "still attempted", failures.getFirst());
+            throw new IOException("Wikidata field acquisition incomplete: " + failures.stream()
+                    .map(Exception::getMessage).collect(java.util.stream.Collectors.joining("; ")),
+                    failures.getFirst());
         }
         return new Result(fields, values);
+    }
+
+    private record LabelField(String name, WikidataDatasourceProvider.ComputedFieldSpec source,
+            Map<String, WikidataDynamicObject> targets) { }
+
+    private static int loadLabels(List<LabelField> fields, WikidataApiClient api, GenerationLog log,
+            List<Exception> failures) throws Exception {
+        if (api == null) {
+            failures.add(new IOException("Configured labels require the Wikidata entity API"));
+            return 0;
+        }
+        Map<String, Set<String>> languagesByQid = new LinkedHashMap<>();
+        for (LabelField field : fields) {
+            for (String qid : field.targets().keySet()) {
+                languagesByQid.computeIfAbsent(qid, ignored -> new LinkedHashSet<>()).add(field.source().language());
+            }
+        }
+        Map<Set<String>, List<String>> batches = new LinkedHashMap<>();
+        languagesByQid.forEach((qid, languages) ->
+                batches.computeIfAbsent(languages, ignored -> new ArrayList<>()).add(qid));
+        Map<String, WikidataApiClient.ApiEntity> answers = new LinkedHashMap<>();
+        BatchFailedException firstFailure = null;
+        for (var batch : batches.entrySet()) {
+            try (GenerationLog.Group group = log.group("Read exact Wikidata labels in " + batch.getKey()
+                    + " for " + batch.getValue().size() + " entities")) {
+                var result = api.getEntityLabelsPartial(batch.getValue(), batch.getKey(), group.batchSink());
+                answers.putAll(result.entities());
+            } catch (BatchFailedException failure) {
+                if (firstFailure == null) firstFailure = failure;
+            }
+        }
+        List<String> unanswered = languagesByQid.keySet().stream()
+                .filter(qid -> !labelsAnswered(answers.get(qid))).toList();
+        if (!unanswered.isEmpty()) {
+            String reason = firstFailure == null ? "" : ": " + firstFailure.getMessage();
+            failures.add(new IOException("Wikidata could not supply labels for "
+                    + String.join(", ", unanswered) + reason, firstFailure));
+        }
+        int values = 0;
+        for (LabelField field : fields) {
+            for (var target : field.targets().entrySet()) {
+                var answer = answers.get(target.getKey());
+                if (!labelsAnswered(answer)) continue;
+                String label = answer.missing() ? null : answer.exactLabels().get(field.source().language());
+                if (mergeValue(target.getValue(), field.name(), field.source(), label)) values++;
+            }
+        }
+        return values;
+    }
+
+    private static boolean labelsAnswered(WikidataApiClient.ApiEntity answer) {
+        return answer != null && (answer.missing() || answer.exactLabels() != null);
+    }
+
+    private static boolean mergeValue(WikidataDynamicObject target, String field,
+            WikidataDatasourceProvider.ComputedFieldSpec source, Object value) {
+        target.recordFieldAnswer(field, true);
+        if (value == null) {
+            target.remove(field);
+            target.recordFieldSource(field, null);
+            return false;
+        }
+        target.put(field, value);
+        AcquiredFieldSource.wikidata(target, field,
+                source.propertyPid(), source.kind().name(), source.language());
+        return true;
     }
 
     private static int load(Map<String, WikidataDynamicObject> targets,
@@ -120,17 +207,7 @@ public final class WikidataComputedFieldAcquisition {
                     batch.BatchCheckpointStore.NONE, client.maxParallelRequests())
                     .runBestEffort(units, (descriptor, values) -> values.forEach((qid, value) -> {
                         WikidataDynamicObject target = targets.get(qid);
-                        if (target == null) return;
-                        target.recordFieldAnswer(field.name(), true);
-                        if (value == null) {
-                            target.remove(field.name());
-                            target.recordFieldSource(field.name(), null);
-                            return;
-                        }
-                        target.put(field.name(), value);
-                        domain.runtime.AcquiredFieldSource.wikidata(target, field.name(),
-                                spec.propertyPid(), spec.kind().name(), spec.language());
-                        merged.incrementAndGet();
+                        if (target != null && mergeValue(target, field.name(), spec, value)) merged.incrementAndGet();
                     }));
             if (!failed.isEmpty()) {
                 throw new java.io.IOException(field.name() + " left " + failed.size()
@@ -291,21 +368,15 @@ public final class WikidataComputedFieldAcquisition {
             }
 
             @Override public Map<String, Object> execute() throws Exception {
-                boolean labels = spec.kind() == WikidataDatasourceProvider.ComputedFieldSpec.Kind.ENTITY_LABEL;
                 Map<String, Object> result = new LinkedHashMap<>();
                 for (WikidataBinding row : client.query(query(qids, spec))) {
                     String qid = qidFromUri(row.value("entity"));
                     if (qid == null) continue;
-                    if (labels) {
-                        String label = row.value("label");
-                        result.put(qid, label == null || label.isBlank() ? null : label);
-                    } else {
-                        String count = row.value("count");
-                        if (count == null || count.isBlank()) continue;
-                        try {
-                            result.put(qid, Long.parseLong(count));
-                        } catch (NumberFormatException ignored) { }
-                    }
+                    String count = row.value("count");
+                    if (count == null || count.isBlank()) continue;
+                    try {
+                        result.put(qid, Long.parseLong(count));
+                    } catch (NumberFormatException ignored) { }
                 }
                 return result;
             }
@@ -325,11 +396,6 @@ public final class WikidataComputedFieldAcquisition {
             WikidataDatasourceProvider.ComputedFieldSpec spec) {
         String values = qids.stream().filter(WikidataIds::isQid)
                 .map(qid -> "wd:" + qid).collect(java.util.stream.Collectors.joining(" "));
-        if (spec.kind() == WikidataDatasourceProvider.ComputedFieldSpec.Kind.ENTITY_LABEL) {
-            return "SELECT ?entity ?label WHERE { VALUES ?entity { " + values
-                    + " } OPTIONAL { ?entity rdfs:label ?label . "
-                    + wikidata.query.LabelService.exactLabelFilter("label", spec.language()) + " } }";
-        }
         if (spec.kind() == WikidataDatasourceProvider.ComputedFieldSpec.Kind.SITELINKS) {
             return "SELECT ?entity ?count WHERE { VALUES ?entity { " + values
                     + " } OPTIONAL { ?entity wikibase:sitelinks ?sitelinks . } "

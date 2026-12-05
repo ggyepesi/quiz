@@ -44,7 +44,7 @@ public final class RunSection extends JPanel {
             new JButton("Generate domain");
 
     // Runs the project's saved build (the project overview's Build list) — the same
-    // coordinator the command line runs, reusing every current output.
+    // coordinator the command line runs.
     private final JButton buildProjectButton =
             new JButton("Build project");
 
@@ -92,8 +92,7 @@ public final class RunSection extends JPanel {
         JPanel runRow1 = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
         runRow1.add(generateButton);
         runRow1.add(generateDomainButton);
-        buildProjectButton.setToolTipText("Run the saved build from the project overview: "
-                + "reuse every current output, run the rest, save, and say why each step ran.");
+        buildProjectButton.setToolTipText("Run every configured build step in order from the project overview.");
         if (actions.buildProject() != null) runRow1.add(buildProjectButton);
         runRow1.add(depthLabel);
         runRow1.add(depthSpinner);

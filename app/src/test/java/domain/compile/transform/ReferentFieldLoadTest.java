@@ -77,7 +77,7 @@ class ReferentFieldLoadTest {
         assertEquals("P575", discovery.fields().stream().filter(field -> "date".equals(field.name()))
                 .findFirst().orElseThrow().mapping().propertyPid());
         var lion = new WikidataDynamicObject("Q140", "Lion");
-        lion.type("MammalSpecies");
+        lion.type("Mammal");
         var earlier = Map.of("P574", List.of("+1800-00-00T00:00:00Z"), "P405", List.of("Q1"));
         var authority = Map.of("P574", List.of("+1758-00-00T00:00:00Z"), "P405", List.of("Q1043"));
         var otherName = new WikidataApiClient.ApiEntity.ApiClaimValue("Other name", earlier, "normal");

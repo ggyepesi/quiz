@@ -1,6 +1,14 @@
 package domain.config;
 
+import domain.compile.CompiledProjectModel;
+import domain.datasource.schema.FieldType;
+
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.function.Predicate;
 
 /**
  * Which forward field an INVERT reads, decided once.
@@ -10,33 +18,72 @@ import java.util.List;
  * validation counted only class references and reported the same model ambiguous. A
  * model that generated correctly failed to validate.
  *
- * <p>The candidates are supplied by the caller because they come from two different
- * shapes — a compiled class and an authored one — but the DECISION is here, so
- * "validation accepts exactly what generation can resolve" is true by construction
- * rather than by two implementations agreeing.
+ * <p>Validation, the editor, and generation use the same path traversal and selection
+ * rules for authored and compiled models.
  */
 public final class InverseFieldResolution {
 
     private InverseFieldResolution() { }
 
-    /**
-     * Whether {@code field} is a forward reference an inverse on {@code ownerClassName}
-     * may read: an ENTITY field declared as that class, or as a role that may be
-     * contextually represented as it (History's OfficeHolding.source is declared as the
-     * role PositionHolder and holds Persons).
-     *
-     * <p>The candidate list is part of the decision, so it is asked here too. The editor
-     * once listed exact class matches only; a stated inverse through a role was then not
-     * among its choices, and the flush every Save performs wrote the choice back blank.
-     */
-    public static boolean referencesOwner(GeneratedProjectModel project,
-                                          GeneratedFieldModel field,
-                                          String ownerClassName) {
-        if (field == null || ownerClassName == null
-                || field.type() != domain.datasource.schema.FieldType.ENTITY) return false;
-        return ownerClassName.equals(field.entityClassName())
-                || EntityRepresentations.mayRepresent(project,
-                        field.entityClassName(), ownerClassName);
+    public record ForwardField(String path, String property) { }
+
+    private record Reference(String name, String target, String property, boolean owned) { }
+
+    public static List<ForwardField> forwardFields(GeneratedProjectModel project,
+            String sourceClass, String inverseOwner) {
+        return forwardFields(sourceClass, target -> target.equals(inverseOwner)
+                        || EntityRepresentations.mayRepresent(project, target, inverseOwner),
+                type -> {
+                    var owner = project.findClass(type);
+                    if (owner == null) return List.of();
+                    return owner.effectiveFields(project).stream()
+                            .filter(field -> field.type() == FieldType.ENTITY)
+                            .map(field -> new Reference(field.name(), field.entityClassName(),
+                                    field.mapping().propertyPid(), field.mapping().productionKind()
+                                            == FieldProductionKind.OWNED_COMPONENT)).toList();
+                });
+    }
+
+    public static List<ForwardField> forwardFields(CompiledProjectModel project,
+            String sourceClass, String inverseOwner) {
+        return forwardFields(sourceClass, target -> target.equals(inverseOwner)
+                        || project.mayRepresent(target, inverseOwner),
+                type -> project.findClass(type).stream().flatMap(owner -> owner.effectiveFields().stream())
+                        .filter(field -> field.type() == FieldType.ENTITY)
+                        .map(field -> new Reference(field.name(), field.entityClassName(),
+                                field.source().propertyPid(), field.source().productionKind()
+                                        == FieldProductionKind.OWNED_COMPONENT)).toList());
+    }
+
+    private static List<ForwardField> forwardFields(String sourceClass, Predicate<String> matches,
+            Function<String, List<Reference>> fields) {
+        List<ForwardField> paths = new ArrayList<>();
+        collect(sourceClass, "", matches, fields, new HashSet<>(), paths);
+        return List.copyOf(paths);
+    }
+
+    /** A nested forward path stays inside the producing instance's owned fields. */
+    private static void collect(String type, String prefix, Predicate<String> matches,
+            Function<String, List<Reference>> fields, Set<String> ancestors, List<ForwardField> paths) {
+        if (!ancestors.add(type)) return;
+        for (var field : fields.apply(type)) {
+            if (field.target().isBlank()) continue;
+            String path = prefix + field.name();
+            if (matches.test(field.target())) paths.add(new ForwardField(path, field.property()));
+            if (field.owned()) collect(field.target(), path + ".", matches, fields, ancestors, paths);
+        }
+        ancestors.remove(type);
+    }
+
+    public static String resolve(String explicitField, String property, List<ForwardField> fields) {
+        // Nested paths are explicit. Adding an owned field must not change existing
+        // inverses that rely on the unique direct reference or property match.
+        List<ForwardField> candidates = explicitField.isBlank() ? fields.stream()
+                .filter(field -> !field.path().contains(".")).toList() : fields;
+        return resolve(explicitField, candidates.stream().map(ForwardField::path).toList(),
+                property.isBlank() ? List.of() : candidates.stream()
+                        .filter(field -> property.equals(field.property()))
+                        .map(ForwardField::path).toList());
     }
 
     /**
@@ -50,7 +97,7 @@ public final class InverseFieldResolution {
      * @param alsoMatchingPid  the subset of those that also carry the inverse's property
      * @return the forward field name, or null when the question has no single answer
      */
-    public static String resolve(String explicitField,
+    private static String resolve(String explicitField,
                                  List<String> referencingOwner,
                                  List<String> alsoMatchingPid) {
         String explicit = explicitField == null ? "" : explicitField.trim();

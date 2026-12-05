@@ -29,8 +29,11 @@ class PeriodicTableSavedModelTest {
                 .filter(field -> field.name().equals("partOf"))
                 .findFirst().orElseThrow();
 
-        assertEquals(List.of("Element", "ElementFamily"),
-                model.classes().stream().map(GeneratedClassModel::className).toList());
+        assertEquals(List.of("Element", "ElementFamily"), model.classes().stream()
+                .filter(clazz -> !clazz.isImported()).map(GeneratedClassModel::className).toList());
+        // Discovery records and their people come from the shared models, not local copies.
+        assertEquals(List.of("Discovery", "Person"),
+                model.imports().stream().map(ModelImport::modelName).toList());
         assertNotNull(family);
         assertEquals(EntityBound.Kind.UNBOUNDED, family.membership().kind());
         assertTrue(family.fields().isEmpty());

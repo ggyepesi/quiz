@@ -504,7 +504,7 @@ public final class GraphDiscoveryResultStore {
         }
     }
 
-    /** A changed decision must be applied again before the build can reuse this result. */
+    /** A changed decision must be applied again to take effect. */
     public static boolean review(Artifact artifact,
             Collection<WikidataDynamicObject> annotations, String decision) {
         boolean changed = false;

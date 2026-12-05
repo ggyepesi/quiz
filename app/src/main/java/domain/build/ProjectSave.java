@@ -234,7 +234,8 @@ public final class ProjectSave {
             List<String> dropped = List.of();
             try {
                 var saved = ProjectLoad.read(snapshot);
-                dropped = DomainSave.typesDropped(run.pool(), saved.memberRoots()).stream()
+                var savedClassRenames = inventory.renamesSince(storage.savedInventory(model.name()));
+                dropped = DomainSave.typesDropped(roots, saved.memberRoots(), savedClassRenames).stream()
                         .filter(type -> !domain.config.MembershipPattern.schemaOnlyBase(
                                 model.findClass(type), model))
                         .toList();
@@ -246,11 +247,9 @@ public final class ProjectSave {
             }
             if (!dropped.isEmpty()) {
                 warnings.add(new Warning(Warning.Kind.TYPES_DROPPED,
-                        "This run produced only " + String.join(", ",
-                                DomainSave.stampedTypes(run.pool()))
-                                + ". Saving overwrites " + snapshot.getPath()
-                                + " and drops these existing types: "
-                                + String.join(", ", dropped) + "."));
+                        "The new result for " + snapshot.getPath()
+                                + " has no top-level instances of " + String.join(", ", dropped)
+                                + ". The previous snapshot included those classes."));
             }
         }
         return new ProjectSave(input, storage, guard, roots,

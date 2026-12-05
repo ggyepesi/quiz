@@ -25,6 +25,7 @@ import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.GraphicsEnvironment;
 import java.awt.Window;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
@@ -307,8 +308,8 @@ public final class SwingProcessWorkflow {
             runner.run(action.process(), this::completed, error -> {
                         if (pipeline != null) pipeline.finish(ProcessStatus.FAILED,
                                 failureMessage(error));
-                        JOptionPane.showMessageDialog(owner,
-                                "Process failed: " + failureMessage(error));
+                        Dialogs.showMessage(dialogParent(), failureMessage(error),
+                                "Process failed", JOptionPane.ERROR_MESSAGE);
                         dismiss();
                     });
         }
@@ -325,12 +326,19 @@ public final class SwingProcessWorkflow {
                 if (outcome != null && outcome.result() != null) {
                     outcome = ProcessOutcome.partial(outcome.result(), synchronizationFailure, message);
                 } else {
-                    JOptionPane.showMessageDialog(dialogParent(), message,
+                    Dialogs.showMessage(dialogParent(), message,
                             "Could not open completed result", JOptionPane.ERROR_MESSAGE);
                 }
             }
             state.results();
             presentResults(outcome);
+            if (outcome != null && outcome.result() != null && !GraphicsEnvironment.isHeadless()) {
+                var error = action.completionError(outcome);
+                if (error != null) {
+                    Dialogs.showMessage(dialogParent(), error.message(), error.title(),
+                            JOptionPane.ERROR_MESSAGE);
+                }
+            }
         }
 
         /** Review state produced by an earlier operation, without a pretend Execute. */
@@ -355,7 +363,7 @@ public final class SwingProcessWorkflow {
                     install(action.plan().title(), panel);
                     return;
                 }
-                JOptionPane.showMessageDialog(dialogParent(), message,
+                Dialogs.showMessage(dialogParent(), message,
                         failed ? "Process failed" : "No result",
                         failed ? JOptionPane.ERROR_MESSAGE : JOptionPane.WARNING_MESSAGE);
                 dismiss();
@@ -407,8 +415,9 @@ public final class SwingProcessWorkflow {
         void showResults(ProcessWorkflowResults<D> results, ProcessStatus status) {
             applyVerb = results.applyVerb();
             boolean applicationAllowed = action.applyAllowed(status);
+            boolean hasDecision = results.resultDecision() != null || results.tabs().stream().anyMatch(this::actionable);
             JPanel panel = page(reviewingPrepared ? "Review" : "3 · Results", results.summary()
-                    + (status == ProcessStatus.PARTIAL
+                    + (status == ProcessStatus.PARTIAL && hasDecision
                     ? applicationAllowed ? " (partial result)"
                     : " (partial result — applying is disabled by execution settings)"
                     : ""));
@@ -612,8 +621,8 @@ public final class SwingProcessWorkflow {
                 dismiss();
             } catch (Exception error) {
                 state.retryApply();
-                JOptionPane.showMessageDialog(owner,
-                        "Apply failed: " + failureMessage(error));
+                Dialogs.showMessage(dialogParent(), failureMessage(error),
+                        "Apply failed", JOptionPane.ERROR_MESSAGE);
                 return;
             }
             // A continuation that opens another workflow must run after this window
@@ -621,9 +630,8 @@ public final class SwingProcessWorkflow {
             try {
                 action.afterApply();
             } catch (RuntimeException continuationFailure) {
-                JOptionPane.showMessageDialog(owner,
-                        "Applied, but the next window could not be opened: "
-                                + failureMessage(continuationFailure));
+                Dialogs.showMessage(owner, failureMessage(continuationFailure),
+                        "Applied, but the next window could not be opened", JOptionPane.ERROR_MESSAGE);
             }
         }
 
@@ -665,7 +673,15 @@ public final class SwingProcessWorkflow {
 
         private void refreshRunningHeading() {
             String wait = pipeline == null ? "" : pipeline.decisionWait();
-            runningHeading.setText(heading("2 · " + (wait.isBlank() ? "Running" : wait), runningDescription));
+            String stage = "Running";
+            if (!wait.isBlank()) {
+                stage = wait;
+            } else if (pipeline != null) {
+                stage = pipeline.snapshot().stream()
+                        .filter(phase -> phase.status() == ProcessWorkflowPipeline.Status.RUNNING)
+                        .findFirst().map(phase -> "Running — " + phase.phase().title()).orElse(stage);
+            }
+            runningHeading.setText(heading("2 · " + stage, runningDescription));
         }
 
         private static String heading(String stage, String description) {

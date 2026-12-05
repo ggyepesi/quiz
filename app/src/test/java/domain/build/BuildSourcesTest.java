@@ -11,8 +11,7 @@ import java.io.File;
 import java.util.List;
 
 import static domain.build.ProjectBuild.State.AWAITING_DECISION;
-import static domain.build.ProjectBuild.State.CURRENT;
-import static domain.build.ProjectBuild.State.STALE;
+import static domain.build.ProjectBuild.State.READY;
 import static domain.config.BuildOperation.Kind.APPLY_GRAPH_DECISIONS;
 import static domain.config.BuildOperation.Kind.GENERATE_PROJECT;
 import static domain.config.BuildOperation.Kind.PUBLISH_POPULATION;
@@ -24,31 +23,27 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class BuildSourcesTest {
-    @Test void anUpToDateBuildStillExplainsTheSameConfiguredContributions() throws Exception {
+    @Test void readyBuildStepsExplainTheConfiguredContributions() throws Exception {
         var model = egyptianGods();
-        var current = model.buildOperations().stream().map(operation -> new ProjectBuild.Step(
-                operation, operation.describe(model), CURRENT, List.of())).toList();
-        var stale = current.stream().map(planned -> new ProjectBuild.Step(
-                planned.operation(), planned.description(), STALE, List.of())).toList();
+        var plan = model.buildOperations().stream().map(operation -> new ProjectBuild.Step(
+                operation, operation.describe(model), READY, List.of())).toList();
+        var sources = BuildSources.of(model, plan);
 
-        var upToDate = BuildSources.of(model, current);
-        var next = BuildSources.of(model, stale);
-        assertEquals(overview(next), overview(upToDate), "the overview describes configuration, not this run");
-        assertFalse(upToDate.stream().anyMatch(BuildSources.Source::scheduled));
-        assertTrue(next.stream().anyMatch(BuildSources.Source::scheduled));
-        assertTrue(mappings(upToDate).anyMatch(m -> m.buildPlacement().equals("Enrich retains evidence; changes need review")));
-        assertTrue(mappings(upToDate).anyMatch(m -> m.buildPlacement().contains("(reused)")));
+        assertTrue(sources.stream().anyMatch(BuildSources.Source::scheduled));
+        assertTrue(mappings(sources).anyMatch(m ->
+                m.buildPlacement().equals("Enrich retains evidence; changes need review")));
+        assertTrue(mappings(sources).anyMatch(m -> m.buildPlacement().contains("Generate project")));
     }
 
     @Test void applyingTheRuleAtSaveDoesNotAppearAsAnotherDatasourceRead() throws Exception {
         var model = egyptianGods();
-        var plan = List.of(step(GENERATE_PROJECT, CURRENT), step(SAVE_PROJECT_RESULT, CURRENT),
-                step(PUBLISH_POPULATION, STALE), step(SAVE_PROJECT_RESULT, STALE),
-                step(RUN_TRANSFORMATION, STALE), step(SAVE_PROJECT_RESULT, STALE),
-                step(APPLY_GRAPH_DECISIONS, AWAITING_DECISION), step(SAVE_PROJECT_RESULT, STALE));
-        assertEquals(List.of(plan.get(2), plan.get(5)), ProjectBuild.wikipediaLinkSteps(model, plan));
+        var plan = List.of(step(GENERATE_PROJECT, READY), step(SAVE_PROJECT_RESULT, READY),
+                step(PUBLISH_POPULATION, READY), step(SAVE_PROJECT_RESULT, READY),
+                step(RUN_TRANSFORMATION, READY), step(SAVE_PROJECT_RESULT, READY),
+                step(APPLY_GRAPH_DECISIONS, AWAITING_DECISION), step(SAVE_PROJECT_RESULT, READY));
+        assertEquals(List.of(plan.get(1), plan.get(5)), ProjectBuild.wikipediaLinkSteps(model, plan));
         var sources = BuildSources.of(model, plan);
-        assertFalse(sources.stream().anyMatch(BuildSources.Source::scheduled));
+        assertTrue(sources.stream().anyMatch(BuildSources.Source::scheduled));
         assertTrue(mappings(sources).filter(m -> m.target().equals("DeityGroup.members"))
                 .flatMap(m -> m.placements().stream())
                 .noneMatch(p -> p.stage() == SourceEffect.Stage.BUILD));
@@ -57,7 +52,7 @@ class BuildSourcesTest {
     @Test void discoveryStatementFieldsAndArticleEvidenceExplainDifferentRolesAndMethods() throws Exception {
         var model = egyptianGods();
         var plan = model.buildOperations().stream().map(operation -> new ProjectBuild.Step(
-                operation, operation.describe(model), STALE, List.of())).toList();
+                operation, operation.describe(model), READY, List.of())).toList();
         var sources = BuildSources.of(model, plan);
         var wikidata = source(sources, "Wikidata");
         var wikipedia = source(sources, "Wikipedia");

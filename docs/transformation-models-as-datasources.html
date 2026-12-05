@@ -253,20 +253,10 @@ History generation
 </code></pre>
 <p>A build coordinator, not either desktop application, resolves this graph. It performs a
 topological build and rejects cycles with the complete dependency path.</p>
-<p>For each node it may:</p>
-<ol>
-<li>reuse a compatible saved output;</li>
-<li>run missing external acquisition/generation;</li>
-<li>run the compiled transformation;</li>
-<li>save the materialized output atomically; and</li>
-<li>continue downstream.</li>
-</ol>
-<p>An initial implementation may require an already saved upstream snapshot and stop when it is
-missing. The target architecture, however, includes automatic upstream generation: a delivered
-configuration is complete only when the coordinator can build its final servable output from
-the declared external inputs and persisted curation data without opening ModelBuilder or
-TransformApp.</p>
-<h2 id="project-build-as-a-domain-specific-makefile">Project build as a domain-specific Makefile</h2>
+<p>Each Build runs the saved steps in order, including configured dependency builds. Generation
+starts from declared external inputs and persisted curation. A plan that begins with a
+transformation or graph operation uses the project's saved instances as its input.</p>
+<h2 id="project-build-steps">Project build steps</h2>
 <p>The saved build is a Makefile-style artifact dependency graph. Its common presentation may be
 an ordered operation list, but the stored meaning includes named inputs, outputs, prerequisites,
 and signatures so one output may feed several consumers and several inputs may converge on one
@@ -290,7 +280,7 @@ APPLY_GRAPH_DECISIONS    apply saved/default decisions to a named class populati
 RUN_TRANSFORMATION       execute one compiled transformation output
 PUBLISH_POPULATION       publish an exact identity set from named class instances
 SAVE_PROJECT_RESULT      atomically persist model, instances, annotations, and lineage
-BUILD_DEPENDENCY         consume another owning project's compatible named output
+BUILD_DEPENDENCY         run the owning project's saved build
 </code></pre>
 <p>Every elementary operation:</p>
 <ol>
@@ -302,26 +292,9 @@ BUILD_DEPENDENCY         consume another owning project's compatible named outpu
 <li>is deterministic apart from declared external datasource state; and</li>
 <li>can be tested and invoked independently of the coordinator.</li>
 </ol>
-<p>The coordinator is intentionally thin. It validates the graph, compares input/configuration
-signatures with saved output signatures, topologically executes missing or stale operations,
-reuses current outputs, and atomically publishes the requested target. It does not contain
-generation, graph, transformation, or curation semantics.</p>
-<h3 id="build-states">Build states</h3>
-<p>Each output has one visible state:</p>
-<pre><code class="language-text">MISSING
-CURRENT
-STALE
-RUNNING
-AWAITING_DECISION
-FAILED
-INCOMPLETE
-</code></pre>
-<p>Staleness is explained as a dependency path, not as a generic dirty flag. For example:</p>
-<pre><code class="language-text">History servable output is stale
-  because PositionWithHoldersPopulation is stale
-  because the PositionWithHolders transformation used holderCount from Position snapshot abc…
-  and the current Position snapshot is def…
-</code></pre>
+<p>The coordinator validates the declared inputs and order, executes every step, and publishes
+the result through Save project. Each step is ready or blocked in the plan. During execution,
+the workflow reports progress, completion, failures, and decisions that need review.</p>
 <h3 id="curation-without-a-ui-dependency">Curation without a UI dependency</h3>
 <p>Review is data, not a UI operation. <code>RUN_GRAPH_CONSTRAINT</code> produces immutable candidate
 annotations. <code>APPLY_GRAPH_DECISIONS</code> consumes:</p>
@@ -423,13 +396,6 @@ continue only when a later Generate step will acquire that graph result; otherwi
 <code>INCOMPLETE</code> before publication and Save. The coordinator
 refuses, before running anything, a build in which a later step would read a membership such a
 step discarded (<code>ProjectBuild.orderProblems</code>, held by <code>BuildOrderTest</code>).</p>
-<p><code>CURRENT</code> means that an operation's durable result can be reused; it does not mean that the
-operation's mutation of the run can be omitted. If any later operation must run from a saved
-Generate checkpoint, the coordinator replays every intervening Apply and transformation in
-order before it. The last transformation of a class is also current only when every identity in
-its materialized population is a member of that class in the final project snapshot. These two
-checks prevent a repair from loading a Generate artifact, skipping the current narrowing and
-transformation, and saving only a later additive graph's members (#432).</p>
 <p>A Generate acquires the pending identities only of graph results that are current at its
 place in the build: results of graphs that ran and were applied earlier in this build, or
 saved results of graphs the build does not run again. A saved result whose graph runs again
@@ -439,14 +405,9 @@ output would depend on the previous build. In the build above, the first Generat
 acquires only the configured population, and <code>acquire-position-predecessors</code> acquires what the
 predecessor expansion accepted in this build (<code>ProjectBuild.resultsAcquiredBy</code>, held by
 <code>ProjectBuildTest</code>).</p>
-<p>Each Generate step keeps its own output, keyed by the step's declaration id
-(<code>&lt;step&gt;.generation.snapshot.json</code> with its metadata, <code>GenerationStepOutputStore</code>). The project
-snapshot is Save project's output, already narrowed, transformed and expanded by the steps after
-Generate. So a reused Generate hands the next step what it produced itself, never that
-snapshot. Its output is current while the model signature and the exact supplemental identities
-it requested match its metadata. The request is every accepted identity of the results it
-acquires, by acquiring class, with nothing subtracted for an earlier pool, because a Generate
-replaces the run.</p>
+<p>Each Generate step supplies its fresh in-memory result to the steps after it. Save writes
+the final population after the configured transformations and graph decisions. Standalone
+generation recovery remains a separate explicit workflow.</p>
 <p>The checked-in first implementation uses list order as the authority inside one project and an
 explicit <code>BUILD_DEPENDENCY</code> across projects. The named requirements above are the next stored
 form when the coordinator gains arbitrary same-project dependency edges. Even the ordered form
@@ -491,7 +452,7 @@ One explicit Save model/domain operation states and writes every affected file.<
 <p>The project result additionally contains a build manifest recording:</p>
 <ul>
 <li>build-configuration signature and requested target;</li>
-<li>every executed or reused operation and its input/output signatures;</li>
+<li>each configured operation and its outcome;</li>
 <li>external datasource/cache identity where available;</li>
 <li>saved curation policy and decision-set signatures;</li>
 <li>exact produced filenames; and</li>
@@ -562,10 +523,9 @@ transformed, and the user places or removes it in ModelBuilder's Build list;</li
 <ul>
 <li>loads and validates the saved project build graph;</li>
 <li>compiles every referenced declaration before starting expensive work;</li>
-<li>explains what will run, what will be reused, and every filename read or written;</li>
+<li>explains the configured steps and their input and output files;</li>
 <li>executes operations headlessly in dependency order;</li>
 <li>stops safely at an unresolved curation gate;</li>
-<li>resumes from compatible completed outputs; and</li>
 <li>publishes the final servable result only when all required outputs are complete.</li>
 </ul>
 <h2 id="user-visible-workflow">User-visible workflow</h2>
@@ -584,7 +544,7 @@ incoming <code>P1366</code>, save its application policy/decisions, and publish 
 <li>Save the project build with final target <code>Historical Positions servable result</code>.</li>
 <li>In History, reference the owner-controlled transformed class and declare the Historical
 Positions result as a build dependency.</li>
-<li>Request <code>History servable result</code>. The coordinator builds or reuses Historical Positions,
+<li>Request <code>History servable result</code>. The coordinator builds Historical Positions,
 loads the expanded materialized position population, and then performs P39 discovery.</li>
 </ol>
 <p>After authoring, a command-line entry point, service process, or <strong>Build final result</strong> action
@@ -654,11 +614,10 @@ back to inherited membership.</li>
 <li>A failed/cancelled build leaves the previous complete servable project result intact.</li>
 <li>A graph requiring unresolved decisions stops as <code>AWAITING_DECISION</code>; a graph with complete
 saved decisions or a non-interactive policy applies identically with and without a UI.</li>
-<li>A current operation is reused, while changing one used input reruns it and only its downstream
-dependants.</li>
+<li>Executing the same Build twice runs every configured step both times.</li>
 <li>A complete Historical Positions → History configuration builds the final servable History
 output from a headless entry point without loading desktop application classes.</li>
-<li>The build manifest names every operation executed/reused and every file produced.</li>
+<li>The build manifest names every step outcome and every file produced.</li>
 <li>History discovers P39 subjects from exactly the final published transformed-plus-predecessor
 population, never from all 1,317 inherited <code>Position</code> members or only the 357 unexpanded seeds.</li>
 <li>Saving a working domain opened from a saved project writes that project's own files and

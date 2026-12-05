@@ -7,7 +7,6 @@ import domain.config.ConstructInventory;
 import domain.datasource.api.SourceBinding;
 import domain.datasource.api.SourceBindingTarget;
 import domain.datasource.api.SourceBindingSlot;
-import domain.datasource.evidence.ContentDigest;
 import domain.persistence.ProjectSaveGuard;
 import domain.membership.CorroboratedMembership;
 
@@ -286,15 +285,6 @@ public final class ManualCuration implements CorrectionSource {
             writeDoc(doc);
             return null;
         });
-    }
-
-    /** Include every curation input to Build, omitting confirmations of existing identities. */
-    public static String buildInputsDigest(File snapshot) throws IOException {
-        var file = fileForSnapshot(snapshot);
-        if (!file.isFile()) return "";
-        var doc = MAPPER.readValue(file, Doc.class);
-        doc.membershipIdentityReviews = List.of();
-        return ContentDigest.sha256(MAPPER.writerWithDefaultPrettyPrinter().writeValueAsString(doc)).encoded();
     }
 
     /**

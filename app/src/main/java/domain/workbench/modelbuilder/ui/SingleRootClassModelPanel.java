@@ -391,9 +391,7 @@ public class SingleRootClassModelPanel extends JPanel {
         GeneratedClassModel owningClass = selected instanceof GeneratedClassModel c
                 ? c
                 : selected instanceof GeneratedFieldModel f ? owningClassOf(f) : null;
-        boolean imported = selected instanceof GeneratedFieldModel field
-                ? !projectModel.ownsField(owningClass, field)
-                : owningClass != null && owningClass.isImported();
+        boolean imported = owningClass != null && owningClass.isImported();
         boolean derivedOwner = selected instanceof GeneratedFieldModel field
                 && domain.config.OwnedClassSemantics
                         .isOwnerReferenceField(owningClass, field);
@@ -415,9 +413,7 @@ public class SingleRootClassModelPanel extends JPanel {
         copyClassButton.setEnabled(editingEnabled && classContext);
         pasteClassButton.setEnabled(editingEnabled && pasteAvailable.getAsBoolean());
         importClassButton.setEnabled(editingEnabled);
-        addFieldButton.setText(owningClass != null && owningClass.isImported()
-                ? "Add domain field" : "Add field");
-        addFieldButton.setEnabled(editingEnabled && classContext && projectModel.canAddField(owningClass));
+        addFieldButton.setEnabled(editingEnabled && classContext && !imported);
         removeButton.setEnabled(editingEnabled
                 && (classContext || selectionContext || textSource)
                 && !derivedOwner
@@ -747,7 +743,7 @@ public class SingleRootClassModelPanel extends JPanel {
     void renameFieldTo(GeneratedFieldModel field, String requested) {
         var owner = owningClassOf(field);
         String name = requested.trim();
-        if (owner == null || !projectModel.ownsField(owner, field)
+        if (owner == null || owner.isImported()
                 || domain.config.OwnedClassSemantics.isOwnerReferenceField(owner, field)) {
             throw new IllegalArgumentException("Only a locally declared field can be renamed.");
         }
@@ -850,7 +846,7 @@ public class SingleRootClassModelPanel extends JPanel {
     }
 
     void addFieldNamed(GeneratedClassModel cls, String name) {
-        GeneratedFieldModel field = projectModel.addField(cls, name, FieldType.AUTO, FieldCardinality.SINGLE);
+        GeneratedFieldModel field = cls.addField(name, FieldType.AUTO, FieldCardinality.SINGLE);
         refresh();
         selectField(field);
         modelChanged.run();
@@ -960,7 +956,7 @@ public class SingleRootClassModelPanel extends JPanel {
 
     void removeField(GeneratedFieldModel field) {
         var owner = owningClassOf(field);
-        if (!projectModel.removeField(owner, field)) return;
+        if (owner == null || owner.isImported() || !owner.fields().remove(field)) return;
         refresh();
         selectClass(owner);
         modelChanged.run();

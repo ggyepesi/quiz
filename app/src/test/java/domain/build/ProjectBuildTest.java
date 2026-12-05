@@ -5,7 +5,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import domain.runtime.SnapshotDomain;
 import domain.runtime.WikidataDynamicObject;
-import domain.build.GenerationStepOutputStore;
 import domain.build.GraphDiscoveryResultStore;
 import domain.build.GraphResults;
 import domain.build.ProjectSave;
@@ -14,11 +13,13 @@ import domain.config.ClassKind;
 import domain.config.EntityBound;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedProjectModel;
+import domain.config.GeneratedProjectModelStore;
 import domain.config.GraphClassSource;
 import domain.datasource.EntityRef;
 import domain.datasource.graph.GraphDiscoveryConfiguration;
 import domain.datasource.graph.GraphDiscoveryConfiguration.NodeUse;
 import domain.datasource.graph.GraphDiscoveryConfiguration.PopulationOperation;
+import domain.datasource.graph.GraphDiscoveryState;
 import domain.datasource.graph.GraphRelation;
 import domain.datasource.graph.GraphTraversalDirection;
 import domain.datasource.graph.constraint.GraphRelationReaches;
@@ -27,7 +28,6 @@ import domain.curation.ReviewedAdmission;
 import domain.curation.ValueSource;
 import domain.membership.CorroboratedMembership.Identity;
 import domain.membership.CorroboratedMembership.Site;
-import domain.compile.transform.SelfReferenceLedger;
 import wikidata.WikidataBinding;
 import wikidata.WikidataSparqlClient;
 import wikidata.api.WikidataApiClient;
@@ -47,46 +47,20 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * A saved build runs without a window, reusing what is current and saying why each step
- * runs (directive 23). These cases reach no network: every output a step would fetch is
- * either current, so it is reused, or the build stops before reaching it.
+ * A build runs its configured steps without a window. Acquisition cases use a fake source.
  */
 class ProjectBuildTest {
 
     @TempDir Path root;
 
-    /** Nothing saved: generation runs, and every later step runs because it does. */
-    @Test void withNothingSavedEveryStepRunsAndSaysWhy() throws Exception {
-        DomainStorage storage = DomainStorage.in(root.toFile());
-        GeneratedProjectModel model = project();
+    @Test void allConfiguredStepsAreReadyOnEveryPlan() throws Exception {
+        var storage = DomainStorage.in(root.toFile());
+        var model = project();
+        assertTrue(ProjectBuild.plan(model, storage).stream().allMatch(ProjectBuild.Step::runs));
 
-        List<ProjectBuild.Step> plan = ProjectBuild.plan(model, storage);
-
-        assertEquals(List.of(ProjectBuild.State.MISSING, ProjectBuild.State.STALE,
-                        ProjectBuild.State.STALE, ProjectBuild.State.STALE),
-                plan.stream().map(ProjectBuild.Step::state).toList());
-        assertEquals("Run graph PositionGraph: STALE — because Generate project runs",
-                plan.get(1).explain());
-    }
-
-    /** A saved snapshot and result made from the current model are reused; changing the
-     *  model makes generation, and so everything after it, run. */
-    @Test void currentOutputsAreReusedAndAModelChangeMakesThemStale() throws Exception {
-        DomainStorage storage = DomainStorage.in(root.toFile());
-        GeneratedProjectModel model = project();
         saveWithResult(model, storage, "Accepted", null);
-
-        List<ProjectBuild.Step> current = ProjectBuild.plan(model, storage);
-        assertEquals(List.of(ProjectBuild.State.CURRENT, ProjectBuild.State.CURRENT,
-                        ProjectBuild.State.MISSING, ProjectBuild.State.STALE),
-                current.stream().map(ProjectBuild.Step::state).toList(),
-                "the saved result is current but was never applied");
-
-        model.rootClass().generationDepth(model.rootClass().generationDepth() + 1);
-        ProjectBuild.Step generate = ProjectBuild.plan(model, storage).getFirst();
-        assertEquals(ProjectBuild.State.STALE, generate.state());
-        assertEquals(List.of("the model changed since this step generated"),
-                generate.because());
+        assertTrue(ProjectBuild.plan(model, storage).stream().allMatch(ProjectBuild.Step::runs),
+                "saved outputs do not skip any configured step");
     }
 
     @Test void anUnavailableStartingTreeStopsBuildAndIsRetriedOnTheNextBuild() throws Exception {
@@ -103,13 +77,11 @@ class ProjectBuildTest {
                         new GraphRelationReaches(new GraphRelation("wikidata", "P105"),
                                 GraphTraversalDirection.OUTGOING, EntityRef.wikidata("Q37517"))))));
         var operations = model.buildOperations();
-        model.buildOperations(List.of(operations.get(0), operations.get(1), operations.get(2),
-                operations.get(0).repeat(), operations.getLast()));
+        model.buildOperations(List.of(operations.get(1), operations.get(2), operations.get(0), operations.getLast()));
         var tree = new WikidataDynamicObject("Q1", "Test tree");
         tree.type("Tree");
         ProjectSave.plan(new ProjectSave.Input(model,
                 new ProjectSave.Run(List.of(tree), List.of(), null, model.copy()), null, List.of()), storage).write();
-        saveGenerateOutputs(model, storage, List.of(tree));
         var snapshot = storage.snapshotFile(model.name()).toPath();
         String lastComplete = Files.readString(snapshot);
         var graphFile = GraphDiscoveryResultStore.destination(storage, model.name(), graph.className()).toPath();
@@ -131,12 +103,11 @@ class ProjectBuildTest {
             for (int attempt = 0; attempt < 2; attempt++) {
                 var report = ProjectBuild.run(model, storage, WikidataAccess.of(sparql, api).bind(), null);
                 assertEquals(ProjectBuild.State.INCOMPLETE, report.outcome());
-                assertEquals(ProjectBuild.Action.STOPPED, report.steps().get(1).action());
-                assertTrue(report.steps().get(1).detail().contains("Test tree (Q1)"), report.toString());
+                assertEquals(ProjectBuild.Action.STOPPED, report.steps().getFirst().action());
+                assertTrue(report.steps().getFirst().detail().contains("Test tree (Q1)"), report.toString());
                 assertEquals(ProjectBuild.Action.NOT_REACHED, report.steps().getLast().action());
                 assertFalse(Files.exists(graphFile));
                 assertEquals(lastComplete, Files.readString(snapshot));
-                assertEquals(ProjectBuild.State.MISSING, ProjectBuild.plan(model, storage).get(1).state());
             }
         }
         assertEquals(List.of(List.of("Q1"), List.of("Q1")), requests);
@@ -148,37 +119,52 @@ class ProjectBuildTest {
                 GraphResults.configurationSignature(model, model.findClass("PositionGraph")));
     }
 
-    @Test void aNewGenerateCheckpointMustBeSavedEvenWithTheSameConfiguration() throws Exception {
+    @Test void unchangedBuildsAcquireFreshValuesAndSaveThem() throws Exception {
         var storage = DomainStorage.in(root.toFile());
+        var upstream = new GeneratedProjectModel();
+        upstream.name("Taxonomy source");
+        upstream.rootClass().className("Taxon");
+        upstream.rootClass().seedQids().add("Q2");
+        upstream.buildOperations(List.of(new BuildOperation(BuildOperation.Kind.GENERATE_PROJECT, ""),
+                new BuildOperation(BuildOperation.Kind.SAVE_PROJECT_RESULT, "")));
+        var upstreamFile = storage.modelFile(upstream.name());
+        Files.createDirectories(upstreamFile.getParentFile().toPath());
+        new GeneratedProjectModelStore().save(upstream, upstreamFile);
+
         var model = new GeneratedProjectModel();
         model.name("Offices");
         model.rootClass().className("Position");
-        var generate = new BuildOperation(BuildOperation.Kind.GENERATE_PROJECT, "");
-        model.buildOperations(List.of(generate, new BuildOperation(BuildOperation.Kind.SAVE_PROJECT_RESULT, "")));
-        saveGenerateOutputs(model, storage, List.of(position("Q1")));
-        assertEquals(ProjectBuild.State.CURRENT,
-                ProjectBuild.run(model, storage, new QueryContext(), null).outcome());
+        model.rootClass().seedQids().add("Q1");
+        model.buildOperations(List.of(BuildOperation.dependency(upstream.name()),
+                new BuildOperation(BuildOperation.Kind.GENERATE_PROJECT, ""),
+                new BuildOperation(BuildOperation.Kind.SAVE_PROJECT_RESULT, "")));
 
-        // Generation completed again, but the process exited before saving or reporting.
-        saveGenerateOutputs(model, storage, List.of(position("Q2")));
-        var plan = ProjectBuild.plan(model, storage);
-        assertEquals(List.of(ProjectBuild.State.CURRENT, ProjectBuild.State.STALE),
-                plan.stream().map(ProjectBuild.Step::state).toList());
-        assertTrue(plan.getLast().explain().contains("latest Generate result"));
-
-        var retry = ProjectBuild.run(model, storage, new QueryContext(), null);
-        assertEquals(List.of(ProjectBuild.Action.REUSED, ProjectBuild.Action.RAN),
-                retry.steps().stream().map(ProjectBuild.Done::action).toList());
-        var persisted = ProjectLoad.read(storage.snapshotFile(model.name())).memberRoots();
-        assertEquals(List.of("Q2"), persisted.stream().map(WikidataDynamicObject::getIdentifier).toList());
-        for (int i = 0; i < 2; i++) {
-            var next = ProjectBuild.run(model, storage, new QueryContext(), null);
-            assertEquals(List.of(ProjectBuild.Action.REUSED, ProjectBuild.Action.REUSED),
-                    next.steps().stream().map(ProjectBuild.Done::action).toList());
+        var version = new java.util.concurrent.atomic.AtomicInteger();
+        try (var source = new WikidataSparqlClient("test") {
+            @Override public List<WikidataBinding> query(String sparql) {
+                assertTrue(sparql.contains("wd:Q1") || sparql.contains("wd:Q2"), sparql);
+                String qid = sparql.contains("wd:Q2") ? "Q2" : "Q1";
+                return List.of(new WikidataBinding(Map.of(
+                        "value", "http://www.wikidata.org/entity/" + qid,
+                        "valueLabel", qid + " version " + version.get())));
+            }
+        }) {
+            var context = WikidataAccess.of(source, null).with(Datasource.DBPEDIA, source).bind();
+            for (int attempt = 1; attempt <= 2; attempt++) {
+                version.set(attempt);
+                var result = ProjectBuild.run(model, storage, context, null);
+                assertEquals(ProjectBuild.State.CURRENT, result.outcome(), result.toString());
+                assertEquals(List.of(ProjectBuild.Action.RAN, ProjectBuild.Action.RAN, ProjectBuild.Action.RAN),
+                        result.steps().stream().map(ProjectBuild.Done::action).toList());
+                var member = ProjectLoad.read(storage.snapshotFile(model.name())).memberRoots().getFirst();
+                assertEquals("Q1 version " + attempt, member.getDisplayName());
+                var taxon = ProjectLoad.read(storage.snapshotFile(upstream.name())).memberRoots().getFirst();
+                assertEquals("Q2 version " + attempt, taxon.getDisplayName());
+            }
         }
     }
 
-    @Test void reviewedAdmissionsAreVisibleOnlyOnFinalGenerationAndInvalidateItsSavedOutput()
+    @Test void reviewedAdmissionsAreVisibleOnlyOnFinalGeneration()
             throws Exception {
         var storage = DomainStorage.in(root.toFile());
         var model = project();
@@ -198,41 +184,25 @@ class ProjectBuildTest {
         assertEquals(admission.source().recordUrl(), curation.reviewedAdmissions().getFirst().source().recordUrl());
 
         var clean = ProjectBuild.plan(model, storage);
-        assertEquals(ProjectBuild.State.MISSING, clean.getFirst().state());
+        assertEquals(ProjectBuild.State.READY, clean.getFirst().state());
         assertTrue(clean.getFirst().reviewedAdmissions().isEmpty());
         var expected = Map.of(target.className(), List.of("Q2"));
         assertEquals(expected, clean.get(1).reviewedAdmissions());
         assertTrue(BuildSourcesTest.mappings(BuildSources.of(model, clean)).anyMatch(mapping ->
                 mapping.buildPlacement().startsWith("2 · ") && mapping.reviewed() != null));
 
-        for (var operation : List.of(first, last)) {
-            GenerationStepOutputStore.of(storage, model.name(), operation.declarationId()).save(
-                    model, List.of(), List.of(), SelfReferenceLedger.EMPTY,
-                    domain.datasource.graph.GraphDiscoveryState.EMPTY, Map.of());
-        }
-        var stale = ProjectBuild.plan(model, storage);
-        assertEquals(ProjectBuild.State.CURRENT, stale.getFirst().state(),
-                "the first Generate must not acquire an identity being reviewed later");
-        assertEquals(ProjectBuild.State.STALE, stale.get(1).state());
-        assertTrue(stale.get(1).explain().contains("Reviewed admissions"));
-        GenerationStepOutputStore.of(storage, model.name(), last.declarationId()).save(
-                model, List.of(), List.of(), SelfReferenceLedger.EMPTY,
-                domain.datasource.graph.GraphDiscoveryState.EMPTY, expected);
-        var reused = ProjectBuild.plan(model, storage);
-        assertEquals(ProjectBuild.State.CURRENT, reused.get(1).state());
-        var curationInput = BuildSources.of(model, reused).stream()
+        var curationInput = BuildSources.of(model, clean).stream()
                 .filter(source -> source.name().equals(BuildSources.SAVED_CURATION)).findFirst().orElseThrow();
-        var admissionContribution = curationInput.contributions().getFirst();
-        assertEquals(BuildSources.Role.ADMISSION, admissionContribution.role());
-        assertEquals(target.className(), admissionContribution.className());
+        var contribution = curationInput.contributions().getFirst();
+        assertEquals(BuildSources.Role.ADMISSION, contribution.role());
+        assertEquals(target.className(), contribution.className());
         assertNull(curationInput.provider());
-        var reusedInput = admissionContribution.mappings().getFirst();
-        assertEquals(BuildSources.Use.REUSED, reusedInput.placements().getFirst().use());
-        assertEquals("2 · Generate project (reused)", reusedInput.buildPlacement());
+        assertEquals("2 · Generate project", contribution.mappings().getFirst().buildPlacement());
 
         curation.saveReviewedAdmission(new ReviewedAdmission(admission.site(),
                 new Identity(target.declarationId(), "Q3"), admission.source()));
-        assertEquals(ProjectBuild.State.STALE, ProjectBuild.plan(model, storage).get(1).state());
+        assertEquals(Map.of(target.className(), List.of("Q2", "Q3")),
+                ProjectBuild.plan(model, storage).get(1).reviewedAdmissions());
     }
 
     @Test void aCleanBuildAcquiresReviewedMembersThroughOrdinaryGeneration() throws Exception {
@@ -265,8 +235,6 @@ class ProjectBuildTest {
             }
         }) {
             assertFalse(storage.snapshotFile(model.name()).isFile());
-            assertFalse(GenerationStepOutputStore.of(storage, model.name(), generate.declarationId())
-                    .snapshotFile().isFile());
             var report = ProjectBuild.run(model, storage, WikidataAccess.of(source, null)
                     .with(Datasource.DBPEDIA, source).bind(), null);
             assertEquals(ProjectBuild.State.CURRENT, report.outcome(), report.steps().toString());
@@ -290,7 +258,7 @@ class ProjectBuildTest {
         assertTrue(ProjectBuild.missingReviewedAdmissions(reviewed, List.of(candidate)).isEmpty());
     }
 
-    @Test void aChangedGraphConfigurationMakesItsResultStale() throws Exception {
+    @Test void aChangedGraphConfigurationRequiresARerunBeforeApplying() throws Exception {
         DomainStorage storage = DomainStorage.in(root.toFile());
         GeneratedProjectModel model = project();
         saveWithResult(model, storage, "Accepted", null);
@@ -299,9 +267,10 @@ class ProjectBuildTest {
         graph.graphSource(new GraphClassSource(graph.graphSource().startNode(),
                 List.of(node("P279"))));
 
-        ProjectBuild.Step run = ProjectBuild.plan(model, storage).get(1);
-        assertEquals(ProjectBuild.State.STALE, run.state());
-        assertEquals(List.of("the configuration of PositionGraph changed"), run.because());
+        useSavedGraphInput(model);
+        ProjectBuild.Step apply = ProjectBuild.plan(model, storage).getFirst();
+        assertEquals(ProjectBuild.State.FAILED, apply.state());
+        assertTrue(apply.explain().contains("no matching saved result of PositionGraph"));
     }
 
     /** An undecided Review entry stops the build at Apply; Save is not reached, so the last
@@ -310,15 +279,15 @@ class ProjectBuildTest {
         DomainStorage storage = DomainStorage.in(root.toFile());
         GeneratedProjectModel model = project();
         saveWithResult(model, storage, "Review", GraphDiscoveryResultStore.AWAIT_DECISION);
+        useSavedGraphInput(model);
         String before = Files.readString(storage.snapshotFile(model.name()).toPath());
 
         ProjectBuild.Report report = ProjectBuild.run(model, storage, new QueryContext(), null);
 
         assertEquals(ProjectBuild.State.AWAITING_DECISION, report.outcome());
-        assertEquals(List.of(ProjectBuild.Action.REUSED, ProjectBuild.Action.REUSED,
-                        ProjectBuild.Action.STOPPED, ProjectBuild.Action.NOT_REACHED),
+        assertEquals(List.of(ProjectBuild.Action.STOPPED, ProjectBuild.Action.NOT_REACHED),
                 report.steps().stream().map(ProjectBuild.Done::action).toList());
-        assertTrue(report.steps().get(2).detail().contains("Position Q2 (Q2)"));
+        assertTrue(report.steps().getFirst().detail().contains("Position Q2 (Q2)"));
         assertEquals(before, Files.readString(storage.snapshotFile(model.name()).toPath()));
         assertTrue(Files.readString(report.manifest().toPath()).contains("AWAITING_DECISION"));
     }
@@ -328,19 +297,16 @@ class ProjectBuildTest {
         DomainStorage storage = DomainStorage.in(root.toFile());
         GeneratedProjectModel model = project();
         saveWithResult(model, storage, "Accepted", null);
+        useSavedGraphInput(model);
 
         ProjectBuild.Report report = ProjectBuild.run(model, storage, new QueryContext(), null);
 
         assertEquals(ProjectBuild.State.CURRENT, report.outcome());
-        assertEquals(List.of(ProjectBuild.Action.REUSED, ProjectBuild.Action.REUSED,
-                        ProjectBuild.Action.RAN, ProjectBuild.Action.RAN),
+        assertEquals(List.of(ProjectBuild.Action.RAN, ProjectBuild.Action.RAN),
                 report.steps().stream().map(ProjectBuild.Done::action).toList());
         assertTrue(report.files().stream().anyMatch(line ->
                 line.contains(storage.snapshotFile(model.name()).getPath())));
-        assertEquals(List.of(ProjectBuild.State.CURRENT, ProjectBuild.State.CURRENT,
-                        ProjectBuild.State.CURRENT, ProjectBuild.State.CURRENT),
-                ProjectBuild.plan(model, storage).stream().map(ProjectBuild.Step::state).toList(),
-                "a second build has nothing to do");
+        assertTrue(ProjectBuild.plan(model, storage).stream().allMatch(ProjectBuild.Step::runs));
     }
 
     @Test void theSavedReviewSupersedesOlderAppliedAnnotationsInTheInstancePool() throws Exception {
@@ -382,9 +348,7 @@ class ProjectBuildTest {
         String before = Files.readString(storage.snapshotFile(model.name()).toPath());
 
         List<ProjectBuild.Step> plan = ProjectBuild.plan(model, storage);
-        assertEquals(ProjectBuild.State.STALE, plan.getFirst().state());
-        assertEquals(List.of("1 accepted PositionGraph identity is not a member of Position"),
-                plan.getFirst().because());
+        assertTrue(plan.getFirst().runs());
 
         ProjectBuild.Report report = ProjectBuild.run(model, storage, new QueryContext(), null);
 
@@ -397,31 +361,6 @@ class ProjectBuildTest {
         assertEquals(before, Files.readString(storage.snapshotFile(model.name()).toPath()),
                 "the last complete snapshot is not replaced");
         assertTrue(Files.readString(report.manifest().toPath()).contains("INCOMPLETE"));
-    }
-
-    /**
-     * #423: a reused Generate hands on what IT produced. The project snapshot is what Save
-     * project wrote after later steps reshaped that output: here it holds only Q1, while
-     * the Generate step produced Q1, Q2 and Q3. Reading the snapshot is how Historical
-     * Positions' replacement chain started from the previous build's expansion.
-     */
-    @Test void aReusedGenerateSuppliesItsOwnOutputNotTheReshapedSnapshot() throws Exception {
-        DomainStorage storage = DomainStorage.in(root.toFile());
-        GeneratedProjectModel model = project();
-        saveWithResult(model, storage, "Accepted", null);
-        ProjectSave.plan(new ProjectSave.Input(model,
-                new ProjectSave.Run(List.of(position("Q1")), List.of(), null, model.copy()),
-                null, new GraphResults(model, storage).all()), storage).write();
-        saveGenerateOutputs(model, storage,
-                List.of(position("Q1"), position("Q2"), position("Q3")));
-
-        ProjectBuild.Report report = ProjectBuild.run(model, storage, new QueryContext(), null);
-
-        assertEquals(ProjectBuild.State.CURRENT, report.outcome());
-        assertEquals(ProjectBuild.Action.REUSED, report.steps().getFirst().action());
-        assertTrue(report.steps().get(2).detail().contains(
-                        "kept 2 accepted Position instance(s) from 3 existing instance(s)"),
-                report.steps().get(2).detail());
     }
 
     /**
@@ -439,12 +378,7 @@ class ProjectBuildTest {
 
         List<ProjectBuild.Step> plan = ProjectBuild.plan(model, storage);
 
-        assertEquals(List.of(ProjectBuild.State.CURRENT, ProjectBuild.State.CURRENT,
-                        ProjectBuild.State.CURRENT, ProjectBuild.State.STALE,
-                        ProjectBuild.State.STALE),
-                plan.stream().map(ProjectBuild.Step::state).toList());
-        assertEquals(List.of("the accepted population input changed: it now requests 2 supplemental identities, "
-                        + "its output acquired 0"), plan.get(3).because());
+        assertTrue(plan.stream().allMatch(ProjectBuild.Step::runs));
         GraphResults saved = new GraphResults(model, storage);
         saved.restore(List.of(), ignored -> { });
         assertTrue(ProjectBuild.acquisitionsOf(model, saved,
@@ -462,11 +396,10 @@ class ProjectBuildTest {
         GeneratedProjectModel model = additiveProject(false);
         saveAppliedAdditiveResult(model, storage);
 
-        ProjectBuild.Step generate = ProjectBuild.plan(model, storage).getFirst();
-
-        assertEquals(ProjectBuild.State.STALE, generate.state());
-        assertEquals(List.of("the accepted population input changed: it now requests 2 supplemental identities, "
-                        + "its output acquired 0"), generate.because());
+        var results = new GraphResults(model, storage);
+        results.restore(List.of(), ignored -> { });
+        var generate = model.buildOperations().getFirst();
+        assertEquals(Map.of("Position", List.of("Q1", "Q3")), ProjectBuild.acquisitionsOf(model, results, generate));
     }
 
     @Test void aSavedGraphResultFromAnOlderConfigurationCannotSupplyInstances()
@@ -550,20 +483,13 @@ class ProjectBuildTest {
         ProjectSave.plan(new ProjectSave.Input(model,
                 new ProjectSave.Run(List.of(position("Q1")), List.of(), null, model.copy()),
                 null, results.all()), storage).write();
-        saveGenerateOutputs(model, storage, List.of(position("Q1")));
     }
 
-    /** Records every Generate step of the build as having produced {@code objects} for the
-     *  current model, acquiring nothing extra. */
-    private static void saveGenerateOutputs(GeneratedProjectModel model, DomainStorage storage,
-                                            List<WikidataDynamicObject> objects)
-            throws Exception {
-        for (BuildOperation operation : model.buildOperations()) {
-            if (operation.kind() != BuildOperation.Kind.GENERATE_PROJECT) continue;
-            GenerationStepOutputStore.of(storage, model.name(), operation.declarationId())
-                    .save(model, objects, List.of(), SelfReferenceLedger.EMPTY,
-                            domain.datasource.graph.GraphDiscoveryState.EMPTY, java.util.Map.of());
-        }
+    private static void useSavedGraphInput(GeneratedProjectModel model) {
+        model.buildOperations(model.buildOperations().stream()
+                .filter(operation -> operation.kind() == BuildOperation.Kind.APPLY_GRAPH_DECISIONS
+                        || operation.kind() == BuildOperation.Kind.SAVE_PROJECT_RESULT)
+                .toList());
     }
 
     /** Saves generated Positions Q1 and Q2 and a PositionGraph result in which Q1 is
@@ -577,7 +503,6 @@ class ProjectBuildTest {
         ProjectSave.plan(new ProjectSave.Input(model,
                 new ProjectSave.Run(List.of(position("Q1"), position("Q2")), List.of(), null,
                         model.copy()), null, results.all()), storage).write();
-        saveGenerateOutputs(model, storage, List.of(position("Q1"), position("Q2")));
     }
 
     private static GeneratedProjectModel project() {

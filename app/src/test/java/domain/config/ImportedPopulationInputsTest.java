@@ -58,7 +58,7 @@ class ImportedPopulationInputsTest {
         assertTrue(ImportedPopulationInputs.of(history).qidsFor("Position").isEmpty());
     }
 
-    @Test void aDomainFieldOnAnImportedClassCanConsumeAPopulation() {
+    @Test void aLocalSubclassCanConsumeAPopulationThroughItsOwnField() {
         var project = new GeneratedProjectModel();
         var person = project.getOrCreateClass("Person");
         person.importedFrom("People");
@@ -74,8 +74,10 @@ class ImportedPopulationInputsTest {
 
         person.addField("modelPositions", FieldType.ENTITY, FieldCardinality.COLLECTION)
                 .entityClassName(unused.name());
-        var domainField = project.addField(person, "domainPositions", FieldType.ENTITY, FieldCardinality.COLLECTION);
-        domainField.entityClassName(used.name());
+        var holder = project.getOrCreateClass("PositionHolder");
+        holder.baseClassName(person.className());
+        holder.addField("positions", FieldType.ENTITY, FieldCardinality.COLLECTION)
+                .entityClassName(used.name());
 
         var inputs = ImportedPopulationInputs.of(project.copy());
         assertEquals(List.of("Q2"), inputs.qidsFor("Position"));

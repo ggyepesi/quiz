@@ -4,6 +4,8 @@ import org.junit.jupiter.api.Test;
 import process.ProcessWorkflowPipeline;
 
 import javax.swing.JButton;
+import javax.swing.JScrollPane;
+import javax.swing.JSplitPane;
 import javax.swing.SwingUtilities;
 import java.awt.Component;
 import java.awt.Container;
@@ -58,6 +60,42 @@ class ProcessWorkflowPipelinePanelTest {
         assertEquals("12s", ProcessWorkflowPipelinePanel.formatElapsed(12_345));
         assertEquals("2m 05s", ProcessWorkflowPipelinePanel.formatElapsed(125_000));
         assertEquals("1h 02m 03s", ProcessWorkflowPipelinePanel.formatElapsed(3_723_000));
+    }
+
+    @Test void aNarrowViewFollowsGenerationAfterTheDependencyTurnsGreen() throws Exception {
+        var pipeline = new ProcessWorkflowPipeline(List.of(
+                new ProcessWorkflowPipeline.Phase("tax", "Build dependency Taxonomy", "", List.of()),
+                new ProcessWorkflowPipeline.Phase("generate", "Generate project", "", List.of()),
+                new ProcessWorkflowPipeline.Phase("save", "Save project", "", List.of())));
+        var view = new AtomicReference<JScrollPane>();
+        SwingUtilities.invokeAndWait(() -> {
+            var panel = new ProcessWorkflowPipelinePanel(pipeline);
+            panel.setSize(520, 360);
+            panel.doLayout();
+            var split = (JSplitPane) panel.getComponent(0);
+            split.setDividerLocation(230);
+            split.doLayout();
+            var scroll = (JScrollPane) split.getLeftComponent();
+            scroll.doLayout();
+            var viewport = scroll.getViewport();
+            viewport.doLayout();
+            ((Container) viewport.getView()).doLayout();
+            view.set(scroll);
+        });
+
+        pipeline.start("tax", "Building Taxonomy");
+        pipeline.complete("tax", "Taxonomy saved");
+        pipeline.start("generate", "Generating Mammals");
+
+        SwingUtilities.invokeAndWait(() -> {
+            var viewport = view.get().getViewport();
+            var graph = (Container) viewport.getView();
+            var dependency = (JButton) graph.getComponent(0);
+            var generation = (JButton) graph.getComponent(2);
+            assertTrue(dependency.getText().contains("COMPLETED"), dependency.getText());
+            assertTrue(generation.getText().contains("RUNNING"), generation.getText());
+            assertTrue(viewport.getViewRect().contains(generation.getBounds()), viewport.getViewRect().toString());
+        });
     }
 
     @Test void phaseBlocksHaveRoomForTitleStatusAndRunSummary() throws Exception {

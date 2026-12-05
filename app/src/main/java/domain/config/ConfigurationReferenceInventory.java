@@ -450,7 +450,7 @@ public final class ConfigurationReferenceInventory {
         addLocalField(entries, project, owner, source, mapping.matchRoleField(),
                 Relation.COMPANION_ROLE_FIELD, "companion role field");
         if (!mapping.inverseField().isBlank() && !field.entityClassName().isBlank()) {
-            addField(entries, source, fieldTarget(project, field.entityClassName(),
+            addField(entries, source, fieldPathTarget(project, project.findClass(field.entityClassName()),
                             mapping.inverseField()), Relation.INVERSE_FIELD,
                     "forward field", true, null);
         }
@@ -592,19 +592,22 @@ public final class ConfigurationReferenceInventory {
             GeneratedClassModel clazz, List<Entry> entries) {
         GraphClassSource graph = clazz.graphSource();
         if (graph == null || graph.startNode() == null) return;
+        var local = project.importedGraphInputs(clazz.declarationId());
         Site source = classSite(clazz);
         GraphDiscoveryConfiguration.StartNode start = graph.startNode();
         if (!start.qidSourceClass().isBlank()) {
             add(entries, source, classTarget(project, "", start.qidSourceClass()),
                     Relation.GRAPH_START_CLASS, "graph start class", true,
-                    (id, name) -> graph.startNode(new GraphDiscoveryConfiguration.StartNode(
+                    local != null ? (id, name) -> project.applyGraphInputs(graph, local)
+                    : (id, name) -> graph.startNode(new GraphDiscoveryConfiguration.StartNode(
                             name, start.populationSelection(), start.use(),
                             start.populationSelectionId())));
         } else if (!start.populationSelection().isBlank()) {
             add(entries, source, selectionTarget(project, start.populationSelectionId(),
                             start.populationSelection()), Relation.GRAPH_START_POPULATION,
                     "graph start population", true,
-                    (id, name) -> graph.startNode(start.withPopulation(id, name)));
+                            local != null ? (id, name) -> project.applyGraphInputs(graph, local)
+                            : (id, name) -> graph.startNode(start.withPopulation(id, name)));
         }
         List<GraphDiscoveryConfiguration.NextNode> nodes = graph.nextNodes();
         for (int index = 0; index < nodes.size(); index++) {
@@ -614,7 +617,8 @@ public final class ConfigurationReferenceInventory {
                 int at = index;
                 add(entries, nodeSite, classTarget(project, "", node.populationClass()),
                         Relation.GRAPH_OUTPUT_CLASS, "output class", true,
-                        (id, name) -> replaceGraphNode(graph, at,
+                        local != null ? (id, name) -> project.applyGraphInputs(graph, local)
+                        : (id, name) -> replaceGraphNode(graph, at,
                                 graph.nextNodes().get(at).withPopulationClass(name)));
             }
             if (!node.admissionPopulationSelection().isBlank()) {

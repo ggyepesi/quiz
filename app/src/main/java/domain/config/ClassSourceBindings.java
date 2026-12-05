@@ -143,6 +143,12 @@ public final class ClassSourceBindings {
                 }
                 result.add(binding);
             }
+            // A named population stays a reference on disk. Only the executable plan
+            // expands the selected values into the ordinary Wikidata population operation.
+            if (binding(clazz, SourceBindingSlot.CLASS_POPULATION) == null) {
+                var named = population(clazz.className(), PopulationSourceBindings.fromNamedSelection(clazz, project));
+                if (named != null) result.add(named);
+            }
         }
         return List.copyOf(result);
     }

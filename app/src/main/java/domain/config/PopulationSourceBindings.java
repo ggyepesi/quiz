@@ -132,6 +132,20 @@ final class PopulationSourceBindings {
                 || clazz.ownedClass() || clazz.reifiesStatements()) return null;
         EntityBound membership = project == null
                 ? clazz.membership() : clazz.effectiveMembership(project);
+        return recipe(clazz, membership);
+    }
+
+    static SourceRecipe fromNamedSelection(GeneratedClassModel clazz, GeneratedProjectModel project) {
+        if (clazz.isImported() || MembershipPattern.of(clazz, project).classifiedLocally()) return null;
+        // The class that names the population acquires it. Its subclasses can be
+        // classified from those instances without querying the same selection as their own.
+        EntityBound bound = clazz.membership();
+        if (bound.kind() != EntityBound.Kind.VOCABULARY) return null;
+        EntityBound resolved = bound.resolved(project.resolveSelection(bound.selectionId(), bound.selectionName()));
+        return resolved == bound ? null : recipe(clazz, resolved);
+    }
+
+    private static SourceRecipe recipe(GeneratedClassModel clazz, EntityBound membership) {
         String pid = clean(membership.relationPid()).toUpperCase();
         List<String> targets = new ArrayList<>();
         membership.qids().forEach(value -> addQid(targets, value));

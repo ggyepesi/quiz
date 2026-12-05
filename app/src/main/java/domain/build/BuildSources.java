@@ -54,8 +54,6 @@ public final class BuildSources {
         Role(String verb) { this.verb = verb; }
     }
 
-    public enum Use { SCHEDULED, REUSED }
-
     /** One line of the compact view. It keeps the contributions, not just their captions. */
     public record Row(String source, String className, String role, List<Contribution> contributions) {
         public Row { contributions = List.copyOf(contributions); }
@@ -175,8 +173,8 @@ public final class BuildSources {
         }
     }
 
-    public record Placement(String step, SourceEffect.Stage stage, Use use) {
-        public String description() { return use == Use.REUSED ? step + " (reused)" : step; }
+    public record Placement(String step, SourceEffect.Stage stage) {
+        public String description() { return step; }
     }
 
     /** A mapping retains its authored site, or the compiled binding for derived declarations. */
@@ -272,7 +270,7 @@ public final class BuildSources {
 
         public boolean scheduled() {
             return contributions.stream().flatMap(c -> c.mappings().stream())
-                    .flatMap(m -> m.placements().stream()).anyMatch(p -> p.use() == Use.SCHEDULED);
+                    .anyMatch(m -> !m.placements().isEmpty());
         }
     }
 
@@ -437,12 +435,12 @@ public final class BuildSources {
         List<Placement> result = new ArrayList<>();
         for (int index = 0; index < plan.size(); index++) {
             var step = plan.get(index);
-            if (step.state() != ProjectBuild.State.CURRENT && !step.runs()) break;
+            if (!step.runs()) break;
             String name = stepName(index, step);
             if (step.operation().kind() == BuildOperation.Kind.GENERATE_PROJECT) {
-                result.add(new Placement(name, SourceEffect.Stage.GENERATE, step.runs() ? Use.SCHEDULED : Use.REUSED));
+                result.add(new Placement(name, SourceEffect.Stage.GENERATE));
             }
-            if (linkSteps.contains(step)) result.add(new Placement(name, SourceEffect.Stage.BUILD, Use.SCHEDULED));
+            if (linkSteps.contains(step)) result.add(new Placement(name, SourceEffect.Stage.BUILD));
         }
         return result;
     }

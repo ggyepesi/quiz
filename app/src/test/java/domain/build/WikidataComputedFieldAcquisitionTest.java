@@ -1,5 +1,7 @@
 package domain.build;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import domain.config.FieldCardinality;
 import domain.config.FieldSourceBindings;
 import domain.config.GeneratedClassModel;
@@ -18,11 +20,17 @@ import domain.runtime.WikidataDynamicObject;
 import org.junit.jupiter.api.Test;
 import wikidata.WikidataBinding;
 import wikidata.WikidataSparqlClient;
+import wikidata.api.ApiHttpException;
+import wikidata.api.FactDemand;
+import wikidata.api.WikidataApiClient;
+import work.CancellationToken;
 
 import java.io.IOException;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -33,7 +41,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class WikidataComputedFieldAcquisitionTest {
 
-    @Test void localizedNamesApplyToTaxaAndTreesWithoutLanguageFallback() throws Exception {
+    @Test void localizedNamesOnAnInheritedFieldReuseTheRootEntityBatch() throws Exception {
         var taxon = new GeneratedClassModel("Taxon");
         var tree = new GeneratedClassModel("Tree");
         tree.baseClassName("Taxon");
@@ -54,27 +62,33 @@ class WikidataComputedFieldAcquisitionTest {
         var family = new WikidataDynamicObject("Q2", "Beech family");
         family.type("Taxon");
 
-        try (var client = new WikidataSparqlClient("test") {
-            @Override public List<WikidataBinding> query(String sparql) {
-                assertTrue(sparql.contains("VALUES ?entity { wd:Q1 wd:Q2 }"), sparql);
-                if (sparql.contains("FILTER(LANG(?label) = \"hu\")")) {
-                    return List.of(
-                            new WikidataBinding(Map.of("entity", "http://www.wikidata.org/entity/Q1",
-                                    "label", "bükk")),
-                            new WikidataBinding(Map.of("entity", "http://www.wikidata.org/entity/Q2")));
-                }
-                assertTrue(sparql.contains("FILTER(LANG(?label) = \"en\")"), sparql);
-                return List.of(
-                        new WikidataBinding(Map.of("entity", "http://www.wikidata.org/entity/Q1",
-                                "label", "European beech")),
-                        new WikidataBinding(Map.of("entity", "http://www.wikidata.org/entity/Q2",
-                                "label", "Beech family")));
+        AtomicInteger requests = new AtomicInteger();
+        var api = new WikidataApiClient("test") {
+            @Override protected JsonNode getEntitiesBatch(List<String> qids, boolean withClaims)
+                    throws IOException {
+                assertEquals(List.of("Q1", "Q2"), qids);
+                assertTrue(withClaims, "the labels should ride the existing claims request");
+                requests.incrementAndGet();
+                return new ObjectMapper().readTree("""
+                        {"entities":{
+                          "Q1":{"id":"Q1","claims":{},"labels":{
+                            "en":{"value":"European beech"},"hu":{"value":"bükk"}}},
+                          "Q2":{"id":"Q2","claims":{},"labels":{
+                            "en":{"value":"Beech family"},"mul":{"value":"Fagaceae"}}}}}
+                        """);
             }
-        }) {
-            WikidataComputedFieldAcquisition.apply(model, List.of(beech, family), plan, client,
-                    GenerationLog.NOOP);
-        }
+        };
+        var demand = GenerationFactDemandPlan.compile(model, plan).forClass("Tree");
+        assertEquals(Set.of("en", "hu"), FactDemand.labelLanguages(demand));
+        api.getEntities(List.of("Q1", "Q2"), List.of("P105"), Set.of(FactDemand.EntityMetadata.LABEL),
+                FactDemand.labelLanguages(demand), (title, url, summary) ->
+                        assertTrue(url.contains("languages=en|mul|hu"), url));
+        var result = ExternalSourceAcquisition.applySelected(model, List.of(beech, family),
+                List.of(beech, family), plan, StandardExternalSourceFamilies.services(null, api),
+                GenerationLog.NOOP, new CancellationToken());
 
+        assertTrue(result.complete(), result.summary());
+        assertEquals(1, requests.get());
         assertEquals("European beech", beech.get("englishName"));
         assertEquals("bükk", beech.get("hungarianName"));
         assertEquals("Beech family", family.get("englishName"));
@@ -101,22 +115,25 @@ class WikidataComputedFieldAcquisitionTest {
         assertNotNull(previousSource);
 
         var unavailable = new AtomicBoolean(true);
-        try (var client = new WikidataSparqlClient("test") {
-            @Override public List<WikidataBinding> query(String sparql) {
-                if (unavailable.get()) throw new IllegalStateException("Wikidata unavailable");
-                return List.of(new WikidataBinding(Map.of("entity", "http://www.wikidata.org/entity/Q1")));
+        var client = new WikidataApiClient("test") {
+            @Override protected JsonNode getEntitiesBatch(List<String> qids, boolean withClaims)
+                    throws Exception {
+                if (unavailable.get()) throw new ApiHttpException(403, -1, "Wikidata unavailable", null);
+                return new ObjectMapper().readTree("""
+                        {"entities":{"Q1":{"id":"Q1","labels":{"en":{"value":"Fallback"}}}}}
+                        """);
             }
-        }) {
-            assertThrows(IOException.class, () -> WikidataComputedFieldAcquisition.apply(
-                    model, List.of(member), plan, client, GenerationLog.NOOP));
-            assertEquals("Previously saved name", member.get(field.name()));
-            assertEquals(previousSource, member.capturedFieldSource());
-            assertFalse(member.capturedFieldAnswered());
+        };
+        var failure = assertThrows(IOException.class, () -> WikidataComputedFieldAcquisition.apply(
+                model, List.of(member), plan, null, client, GenerationLog.NOOP, new CancellationToken(), List.of(member)));
+        assertTrue(failure.getMessage().contains("Q1"), failure.getMessage());
+        assertEquals("Previously saved name", member.get(field.name()));
+        assertEquals(previousSource, member.capturedFieldSource());
+        assertFalse(member.capturedFieldAnswered());
 
-            unavailable.set(false);
-            WikidataComputedFieldAcquisition.apply(model, List.of(member), plan, client,
-                    GenerationLog.NOOP);
-        }
+        unavailable.set(false);
+        WikidataComputedFieldAcquisition.apply(model, List.of(member), plan, null, client,
+                GenerationLog.NOOP, new CancellationToken(), List.of(member));
 
         assertNull(member.get(field.name()));
         assertNull(member.capturedFieldSource());

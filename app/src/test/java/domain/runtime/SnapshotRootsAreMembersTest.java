@@ -57,6 +57,20 @@ class SnapshotRootsAreMembersTest {
                 names(roundTrip(dir, List.of(movie, star))));
     }
 
+    @Test void typedCopiesMergeIntoOneRootAndKeepTheirFields(@TempDir Path dir) throws Exception {
+        var person = stamped("Q31621", "Temminck", "Person");
+        person.put("birthName", "Coenraad Jacob Temminck");
+        var copy = stamped("Q31621", "Temminck", "Person");
+        copy.put("discoveries", List.of(stamped("Q173651", "African wild dog", "Discovery")));
+        var otherType = stamped("Q31621", "Name of Temminck", "Name");
+
+        var roots = roundTrip(dir, List.of(person, copy, otherType));
+
+        assertEquals(List.of("Person", "Name"), roots.stream().map(WikidataDynamicObject::typeName).toList());
+        assertEquals("Coenraad Jacob Temminck", roots.getFirst().get("birthName"));
+        assertEquals(1, ((List<?>) roots.getFirst().get("discoveries")).size());
+    }
+
     /** Different classes, one unstamped value each — the periodictable/mythology shape. */
     @Test void aMultiClassDomainKeepsEveryMemberAndNoClassValue(@TempDir Path dir)
             throws Exception {

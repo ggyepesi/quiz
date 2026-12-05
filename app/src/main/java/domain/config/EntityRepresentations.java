@@ -1,6 +1,9 @@
 package domain.config;
 
+import domain.runtime.WikidataDynamicObject;
+
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
@@ -142,15 +145,41 @@ public final class EntityRepresentations {
         return java.util.Collections.unmodifiableSet(names);
     }
 
-    /** The first explicitly configured representation whose admission matched. */
-    public static String preferredClass(GeneratedProjectModel model,
-                                        Set<String> matchedClasses) {
+    public static String classificationCarrier(GeneratedProjectModel model,
+            Set<String> matchedClasses, Collection<String> configuredClasses) {
+        String preferred = preferredClass(model, matchedClasses, configuredClasses);
+        return preferred == null ? mostSpecific(model, configuredClasses) : preferred;
+    }
+
+    /** Selects the first matching representation, retaining any established specialization of it. */
+    public static String preferredClass(GeneratedProjectModel model, Set<String> matchedClasses,
+            Collection<String> configuredClasses) {
         if (model == null || matchedClasses == null) return null;
-        return model.entityRepresentationRules().stream()
+        String preferred = model.entityRepresentationRules().stream()
                 .filter(java.util.Objects::nonNull)
                 .map(EntityRepresentationRule::representationClassName)
                 .filter(matchedClasses::contains)
                 .findFirst().orElse(null);
+        if (preferred == null) return null;
+        var specializations = configuredClasses.stream()
+                .filter(name -> model.isSameOrSubclass(name, preferred)).toList();
+        String specialization = mostSpecific(model, specializations);
+        return specialization == null ? preferred : specialization;
+    }
+
+    private static String mostSpecific(GeneratedProjectModel model, Collection<String> classNames) {
+        return classNames.stream().filter(name -> !WikidataDynamicObject.isInternalClassName(name))
+                .min(Comparator.<String>comparingInt(name -> depth(model, name)).reversed()
+                        .thenComparing(Comparator.naturalOrder())).orElse(null);
+    }
+
+    private static int depth(GeneratedProjectModel model, String name) {
+        Set<String> seen = new LinkedHashSet<>();
+        for (String current = name; current != null && seen.add(current); ) {
+            var cls = model.findClass(current);
+            current = cls == null || !cls.hasBase() ? null : cls.baseClassName();
+        }
+        return seen.size();
     }
 
     /** Compatibility role stamps replaced by the matching representations. */

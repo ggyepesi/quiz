@@ -2,6 +2,7 @@ package wikidata.explore.query.logical;
 
 import org.junit.jupiter.api.Test;
 
+import java.io.File;
 import java.util.List;
 import java.util.Set;
 
@@ -9,8 +10,14 @@ import domain.build.GenerationPipeline;
 import domain.build.PopulationSourceExecution;
 import domain.runtime.WikidataDynamicObject;
 import domain.config.GeneratedProjectModel;
+import domain.config.GeneratedProjectModelStore;
+import domain.config.ModelSourceExecutionPlan;
+import domain.config.PopulationSelection;
+import domain.datasource.Datasources;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class GenerateDomainKindQualityTest {
 
@@ -70,5 +77,39 @@ class GenerateDomainKindQualityTest {
         assertEquals(Set.of("Q42", "Q1"), plans.getLast().includedQids(),
                 "the applied graph identities use a second exact-QID query");
         assertEquals("", plans.getLast().propertyPid());
+    }
+
+    @Test void taxonomyAcquiresItsNamedStartingTaxaAlongsideGraphResults() throws Exception {
+        var store = new GeneratedProjectModelStore();
+        var model = store.load(new File("../data/wikidata/taxonomy/taxonomy.model.json"));
+        var taxon = model.rootClass();
+        var selection = (PopulationSelection) model.resolveSelection(
+                taxon.membership().selectionId(), taxon.membership().selectionName());
+        var sourcePlan = ModelSourceExecutionPlan.compileStored(model, Datasources.standard());
+        var configured = PopulationSourceExecution.resolve(model, taxon, sourcePlan);
+        assertTrue(configured.requiresRootQuery());
+
+        var pipeline = new GenerationPipeline();
+        var graphQids = List.of("Q2896244", "Q2898113", "Q20907554");
+        var plans = GenerateDomainQuery.populationPlans(pipeline.plan(model), pipeline.plan(model),
+                configured, graphQids);
+
+        assertEquals(2, plans.size());
+        assertEquals(Set.copyOf(selection.instanceQids()), plans.getFirst().includedQids());
+        assertEquals(Set.of("Q25265", "Q25324"), plans.getFirst().includedQids(),
+                "Generate fetches the two family roots directly");
+        assertEquals(Set.copyOf(graphQids), plans.getLast().includedQids());
+        assertTrue(plans.stream().allMatch(plan -> plan.sourceQid().isEmpty()
+                && plan.additionalSourceQids().isEmpty()));
+        assertTrue(plans.getFirst().includedFields().stream()
+                .anyMatch(field -> "P171".equals(field.propertyPid())),
+                "the named-population query must acquire the parent field");
+        assertFalse(store.toJson(model.copy()).contains("seed-list"),
+                "the class saves its selection reference without a duplicate QID list");
+
+        selection.instanceQids(List.of());
+        assertFalse(PopulationSourceExecution.resolve(model, taxon,
+                ModelSourceExecutionPlan.compileStored(model, Datasources.standard())).requiresRootQuery(),
+                "an empty selection must never turn into an unrestricted query");
     }
 }

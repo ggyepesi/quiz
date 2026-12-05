@@ -638,11 +638,18 @@ keeps taxa at that rank and stops before visiting their children. When a branch 
 cutoff rank, taxa below it are excluded and their children are left unexplored. A taxon with
 no comparable rank is also excluded once its rank claims have been read. Unread claims still
 make the run incomplete. A project that
-imports it can set its starting class or saved population and stopping rank in **Start →
-Edit local graph inputs**. Cats, Canidae and Mammals each start from their own `MammalSpecies`
-and stop at subspecies. The graph adds `Taxon` instances. The shared Taxon outline can
-show a species with descendants as a branch while keeping its species card in its parent
-group's members. Trees continues to use its existing ancestor graph.
+imports it can set its starting class or saved population, stopping rank and output class
+in **Start → Edit local graph inputs**. Cats and Canidae start from their own
+`MammalSpecies` and add subspecies to `Taxon`. Trees uses its own ancestor graph.
+
+The shared **Taxonomy** model builds the **Felidae and Canidae taxonomy** publication.
+Its **Felidae and Canidae starting taxa** population contains the two families. Both are
+generated as `Taxon`. The ancestor graph follows parent taxon upwards from the two families
+to connect their ancestry. The descendant graph starts from the same two families and follows
+incoming parent taxon links through subspecies. Build adds both graphs' results to `Taxon` and
+publishes that population for Mammals. Mammals builds Taxonomy as a dependency and uses the
+saved ranks to represent species and subspecies as `Mammal`. The parent links place each
+subspecies under its species in the Taxon outline.
 
 Incoming Wikidata adjacency uses R18 keyset paging over the statement IRI, through the shared
 `WikidataKeysetPages`. Each bounded target partition keeps reading ordered pages even when a page

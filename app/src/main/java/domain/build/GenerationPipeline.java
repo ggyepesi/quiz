@@ -5,6 +5,7 @@ import wikidata.WikidataIds;
 import domain.compile.codegen.GeneratedViewableRuntimeBuilder;
 import domain.compile.codegen.GeneratedViewableRuntime;
 import domain.compile.codegen.GeneratedViewableMapper;
+import domain.compile.transform.ModelInverts;
 import domain.runtime.WikidataDynamicObject;
 import domain.runtime.RuleTreeExtractor;
 import domain.runtime.GenerationLog;
@@ -489,6 +490,7 @@ public class GenerationPipeline {
             // A class preview can compose parts when an entity-valued source replays
             // semantics. Apply the same content rule before showing those parts.
             domain.compile.transform.EntityFieldTypeConstraints.apply(snapshot, dynamicObjects, log);
+            ModelInverts.includeOwnedTargets(snapshot, compiled, dynamicObjects);
             domain.compile.transform.OwnedComponents.pruneValuelessParts(snapshot, dynamicObjects);
             domain.compile.transform.StatementTransforms.refreshOwnedInverses(compiled, dynamicObjects, log);
         }

@@ -41,7 +41,7 @@ public final class OwnedClassSemantics {
                     OWNER_FIELD, FieldType.ENTITY, FieldCardinality.SINGLE);
             owner.mapping().productionKind(FieldProductionKind.OWNER_REFERENCE);
             // Structural facts come first in the class and in its cards.
-            clazz.declaredFields().add(0, owner);
+            clazz.fields().add(0, owner);
         }
         owner.unclassedEntity(false);
         if (owner.entityClassName().isBlank()) owner.entityClassName(OWNER_ROLE);
@@ -71,7 +71,7 @@ public final class OwnedClassSemantics {
     /** Remove the system-declared reference when a class stops being owned. */
     public static void removeOwnerReference(GeneratedClassModel clazz) {
         if (clazz == null) return;
-        clazz.declaredFields().removeIf(OwnedClassSemantics::isOwnerReference);
+        clazz.fields().removeIf(OwnedClassSemantics::isOwnerReference);
     }
 
     public static boolean isOwnerQidField(

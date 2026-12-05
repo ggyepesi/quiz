@@ -6,7 +6,6 @@ import domain.datasource.wikipedia.WikipediaDatasourceProvider;
 
 import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -47,7 +46,6 @@ public final class GeneratedProjectModelValidator {
 
         validateUniqueClassNames(project, problems);
         validateUniqueDeclarationIds(project, problems);
-        validateDomainFields(project, problems);
         ConfigurationReferenceInventory references =
                 ConfigurationReferenceInventory.of(project);
         validateSelectionsAndKindRules(project, problems);
@@ -121,10 +119,8 @@ public final class GeneratedProjectModelValidator {
             if (input.start() == null) {
                 problems.add(Problem.error(graph.className(), "Choose a local starting class or population."));
             }
-            if (!graph.graphSource().acceptsStopInput(input.stopAt())) {
-                problems.add(Problem.error(graph.className(),
-                        "Choose a stopping value allowed by the imported graph."));
-            }
+            String problem = project.importedGraphInputProblem(graph.graphSource(), input);
+            if (problem != null) problems.add(Problem.error(graph.className(), problem));
         }
     }
 
@@ -980,35 +976,25 @@ public final class GeneratedProjectModelValidator {
             GeneratedClassModel forwardOwner =
                     project.findClass(inverse.entityClassName());
             if (forwardOwner == null) continue; // ordinary reference validation owns it
-            List<GeneratedFieldModel> candidates = forwardOwner.fields().stream()
-                    .filter(field -> InverseFieldResolution.referencesOwner(
-                            project, field, owner.className()))
-                    .toList();
+            var candidates = InverseFieldResolution.forwardFields(
+                    project, forwardOwner.className(), owner.className());
             String selected = clean(inverse.mapping().inverseField());
             // Ask the question generation asks, not a stricter one: a property match
             // resolves two class references to a single answer, and reporting that as
             // ambiguous would fail a model that inverts correctly.
             String pid = clean(inverse.mapping().propertyPid());
-            List<String> referencingOwner =
-                    candidates.stream().map(GeneratedFieldModel::name).toList();
-            List<String> alsoMatchingPid = pid.isBlank() ? List.of()
-                    : candidates.stream()
-                            .filter(field -> pid.equals(clean(field.mapping().propertyPid())))
-                            .map(GeneratedFieldModel::name).toList();
-            if (InverseFieldResolution.resolve(
-                    selected, referencingOwner, alsoMatchingPid) != null) {
+            if (InverseFieldResolution.resolve(selected, pid, candidates) != null) {
                 continue;
             }
             problems.add(Problem.error(path(owner, inverse),
                     !selected.isBlank()
                             ? "Inverse field '" + forwardOwner.className() + "."
                               + selected + "' does not reference " + owner.className() + "."
-                            : referencingOwner.isEmpty()
+                            : candidates.isEmpty()
                             ? "No field on " + forwardOwner.className()
                               + " references " + owner.className() + "."
-                            : "Several fields on " + forwardOwner.className()
-                              + " reference " + owner.className()
-                              + "; choose the exact inverse field."));
+                            : "To resolve references from " + forwardOwner.className()
+                              + ", choose the exact inverse field."));
         }
     }
 
@@ -1342,28 +1328,6 @@ public final class GeneratedProjectModelValidator {
                 problems.add(Problem.error("Entity representations",
                         "Duplicate representation " + rule.roleClassName() + " -> "
                                 + rule.representationClassName() + "."));
-            }
-        }
-    }
-
-    private static void validateDomainFields(
-            GeneratedProjectModel project, List<Problem> problems) {
-        var namesByClass = new LinkedHashMap<String, Set<String>>();
-        for (var addition : project.domainFields()) {
-            var owner = project.findClassById(addition.classDeclarationId());
-            String name = addition.field().name();
-            if (project.isModel() || owner == null || !owner.isImported()) {
-                problems.add(Problem.error(name, "A domain field must belong to an imported class."));
-                continue;
-            }
-            var names = namesByClass.computeIfAbsent(owner.declarationId(), ignored -> new HashSet<>());
-            var base = project.resolveClass(owner.baseClassId(), owner.baseClassName());
-            if (!names.add(name) || owner.declaredFields().stream()
-                        .anyMatch(field -> field != null && field.name().equals(name))
-                    || base != null && base.effectiveFields(project).stream()
-                            .anyMatch(field -> field.name().equals(name))) {
-                problems.add(Problem.error(owner.className() + "." + name,
-                        "A domain field must have a different name from the class's other fields."));
             }
         }
     }

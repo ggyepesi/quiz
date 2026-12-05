@@ -583,78 +583,13 @@
       "fields" : [ "java.util.ArrayList", [ ] ]
     }, {
       "@class" : "domain.config.GeneratedFieldModel",
-      "name" : "discoveryDate",
-      "type" : "DATE",
-      "entityClassName" : "",
-      "unclassedEntity" : false,
-      "cardinality" : "SINGLE",
-      "renderMode" : "INLINE",
-      "required" : false,
-      "filterOperator" : null,
-      "filterValue" : null,
-      "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
-      "unit" : "",
-      "mapping" : {
-        "@class" : "domain.config.FieldSourceMapping",
-        "sourceQid" : "",
-        "sourceLabel" : "",
-        "propertyPid" : "P575",
-        "propertyLabel" : "time of discovery or invention",
-        "qualifierPid" : "",
-        "qualifierLabel" : "",
-        "subjectField" : "",
-        "matchValueField" : "",
-        "matchRoleField" : "",
-        "inverseField" : "",
-        "direction" : "ROOT_TO_ITEM",
-        "requireLabel" : true,
-        "labelLanguage" : "en",
-        "valueLanguage" : "",
-        "requireSitelink" : false,
-        "limit" : 200,
-        "rankBy" : "",
-        "rankDescending" : true,
-        "productionKind" : "AUTO",
-        "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
-        "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
-        "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
-        "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
-        "sourceType" : "SPARQL"
-      },
-      "sourceBindings" : [ "java.util.ArrayList", [ {
-        "target" : {
-          "scope" : "FIELD_VALUE",
-          "className" : "Element",
-          "fieldPath" : "discoveryDate",
-          "slot" : "PRIMARY_FIELD_VALUE",
-          "classDeclarationId" : "decl:7eedd85d-a5fb-347b-9331-12d3de9445b9",
-          "contextClassName" : "",
-          "contextFieldPath" : "",
-          "contextClassDeclarationId" : ""
-        },
-        "recipe" : {
-          "providerId" : "wikidata",
-          "operationId" : "property-value",
-          "parameters" : {
-            "@class" : "java.util.ImmutableCollections$MapN",
-            "label" : "time of discovery or invention",
-            "property" : "P575",
-            "sourceType" : "SPARQL",
-            "valueLanguage" : ""
-          }
-        }
-      } ] ],
-      "fields" : [ "java.util.ArrayList", [ ] ]
-    }, {
-      "@class" : "domain.config.GeneratedFieldModel",
-      "name" : "discoverer",
+      "name" : "discovery",
       "type" : "ENTITY",
-      "entityClassName" : "",
+      "entityClassName" : "Discovery",
+      "entityDeclarationId" : "decl:960e0600-84cc-4d45-879b-9e4c3462385d",
       "unclassedEntity" : false,
       "cardinality" : "SINGLE",
-      "renderMode" : "REFERENCE",
+      "renderMode" : "INLINE_DETAILS",
       "required" : false,
       "filterOperator" : null,
       "filterValue" : null,
@@ -666,8 +601,8 @@
         "@class" : "domain.config.FieldSourceMapping",
         "sourceQid" : "",
         "sourceLabel" : "",
-        "propertyPid" : "P61",
-        "propertyLabel" : "discoverer or inventor",
+        "propertyPid" : "",
+        "propertyLabel" : "",
         "qualifierPid" : "",
         "qualifierLabel" : "",
         "subjectField" : "",
@@ -682,36 +617,13 @@
         "limit" : 200,
         "rankBy" : "",
         "rankDescending" : true,
-        "productionKind" : "AUTO",
+        "productionKind" : "OWNED_COMPONENT",
         "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
         "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
         "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
         "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
         "sourceType" : "SPARQL"
       },
-      "sourceBindings" : [ "java.util.ArrayList", [ {
-        "target" : {
-          "scope" : "FIELD_VALUE",
-          "className" : "Element",
-          "fieldPath" : "discoverer",
-          "slot" : "PRIMARY_FIELD_VALUE",
-          "classDeclarationId" : "decl:7eedd85d-a5fb-347b-9331-12d3de9445b9",
-          "contextClassName" : "",
-          "contextFieldPath" : "",
-          "contextClassDeclarationId" : ""
-        },
-        "recipe" : {
-          "providerId" : "wikidata",
-          "operationId" : "property-value",
-          "parameters" : {
-            "@class" : "java.util.ImmutableCollections$MapN",
-            "label" : "discoverer or inventor",
-            "property" : "P61",
-            "sourceType" : "SPARQL",
-            "valueLanguage" : ""
-          }
-        }
-      } ] ],
       "fields" : [ "java.util.ArrayList", [ ] ]
     }, {
       "@class" : "domain.config.GeneratedFieldModel",
@@ -1947,78 +1859,13 @@
       "fields" : [ "java.util.ArrayList", [ ] ]
     }, {
       "@class" : "domain.config.GeneratedFieldModel",
-      "name" : "discoveryDate",
-      "type" : "DATE",
-      "entityClassName" : "",
-      "unclassedEntity" : false,
-      "cardinality" : "SINGLE",
-      "renderMode" : "INLINE",
-      "required" : false,
-      "filterOperator" : null,
-      "filterValue" : null,
-      "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
-      "unit" : "",
-      "mapping" : {
-        "@class" : "domain.config.FieldSourceMapping",
-        "sourceQid" : "",
-        "sourceLabel" : "",
-        "propertyPid" : "P575",
-        "propertyLabel" : "time of discovery or invention",
-        "qualifierPid" : "",
-        "qualifierLabel" : "",
-        "subjectField" : "",
-        "matchValueField" : "",
-        "matchRoleField" : "",
-        "inverseField" : "",
-        "direction" : "ROOT_TO_ITEM",
-        "requireLabel" : true,
-        "labelLanguage" : "en",
-        "valueLanguage" : "",
-        "requireSitelink" : false,
-        "limit" : 200,
-        "rankBy" : "",
-        "rankDescending" : true,
-        "productionKind" : "AUTO",
-        "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
-        "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
-        "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
-        "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
-        "sourceType" : "SPARQL"
-      },
-      "sourceBindings" : [ "java.util.ArrayList", [ {
-        "target" : {
-          "scope" : "FIELD_VALUE",
-          "className" : "Element",
-          "fieldPath" : "discoveryDate",
-          "slot" : "PRIMARY_FIELD_VALUE",
-          "classDeclarationId" : "decl:7eedd85d-a5fb-347b-9331-12d3de9445b9",
-          "contextClassName" : "",
-          "contextFieldPath" : "",
-          "contextClassDeclarationId" : ""
-        },
-        "recipe" : {
-          "providerId" : "wikidata",
-          "operationId" : "property-value",
-          "parameters" : {
-            "@class" : "java.util.ImmutableCollections$MapN",
-            "label" : "time of discovery or invention",
-            "property" : "P575",
-            "sourceType" : "SPARQL",
-            "valueLanguage" : ""
-          }
-        }
-      } ] ],
-      "fields" : [ "java.util.ArrayList", [ ] ]
-    }, {
-      "@class" : "domain.config.GeneratedFieldModel",
-      "name" : "discoverer",
+      "name" : "discovery",
       "type" : "ENTITY",
-      "entityClassName" : "",
+      "entityClassName" : "Discovery",
+      "entityDeclarationId" : "decl:960e0600-84cc-4d45-879b-9e4c3462385d",
       "unclassedEntity" : false,
       "cardinality" : "SINGLE",
-      "renderMode" : "REFERENCE",
+      "renderMode" : "INLINE_DETAILS",
       "required" : false,
       "filterOperator" : null,
       "filterValue" : null,
@@ -2030,8 +1877,8 @@
         "@class" : "domain.config.FieldSourceMapping",
         "sourceQid" : "",
         "sourceLabel" : "",
-        "propertyPid" : "P61",
-        "propertyLabel" : "discoverer or inventor",
+        "propertyPid" : "",
+        "propertyLabel" : "",
         "qualifierPid" : "",
         "qualifierLabel" : "",
         "subjectField" : "",
@@ -2046,36 +1893,13 @@
         "limit" : 200,
         "rankBy" : "",
         "rankDescending" : true,
-        "productionKind" : "AUTO",
+        "productionKind" : "OWNED_COMPONENT",
         "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
         "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
         "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
         "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
         "sourceType" : "SPARQL"
       },
-      "sourceBindings" : [ "java.util.ArrayList", [ {
-        "target" : {
-          "scope" : "FIELD_VALUE",
-          "className" : "Element",
-          "fieldPath" : "discoverer",
-          "slot" : "PRIMARY_FIELD_VALUE",
-          "classDeclarationId" : "decl:7eedd85d-a5fb-347b-9331-12d3de9445b9",
-          "contextClassName" : "",
-          "contextFieldPath" : "",
-          "contextClassDeclarationId" : ""
-        },
-        "recipe" : {
-          "providerId" : "wikidata",
-          "operationId" : "property-value",
-          "parameters" : {
-            "@class" : "java.util.ImmutableCollections$MapN",
-            "label" : "discoverer or inventor",
-            "property" : "P61",
-            "sourceType" : "SPARQL",
-            "valueLanguage" : ""
-          }
-        }
-      } ] ],
       "fields" : [ "java.util.ArrayList", [ ] ]
     }, {
       "@class" : "domain.config.GeneratedFieldModel",
@@ -2854,7 +2678,24 @@
   } ] ],
   "selections" : [ "java.util.ArrayList", [ ] ],
   "entityKindRules" : [ "java.util.ArrayList", [ ] ],
-  "entityRepresentationRules" : [ "java.util.ArrayList", [ ] ],
-  "imports" : [ "java.util.ArrayList", [ ] ],
-  "buildOperations" : [ "java.util.ArrayList", [ ] ]
+  "entityRepresentationRules" : [ "java.util.ArrayList", [ {
+    "roleClassName" : "Owner",
+    "roleClassId" : "decl:403f9ae2-4696-3cac-9507-9b962b5bc3cd",
+    "representationClassName" : "Element",
+    "representationClassId" : "decl:7eedd85d-a5fb-347b-9331-12d3de9445b9"
+  } ] ],
+  "imports" : [ "java.util.ArrayList", [ {
+    "modelName" : "Discovery",
+    "classNames" : [ "java.util.ArrayList", [ "Discovery", "Owner", "Discoverer" ] ]
+  }, {
+    "modelName" : "Person",
+    "classNames" : [ "java.util.ArrayList", [ "Person", "Name" ] ]
+  } ] ],
+  "buildOperations" : [ "java.util.ArrayList", [ {
+    "declarationId" : "decl:86e1d9a1-4a05-4e16-826c-85729e10ba8f",
+    "kind" : "GENERATE_PROJECT"
+  }, {
+    "declarationId" : "decl:9d1c3167-5081-46c5-b805-7672321c91e0",
+    "kind" : "SAVE_PROJECT_RESULT"
+  } ] ]
 }

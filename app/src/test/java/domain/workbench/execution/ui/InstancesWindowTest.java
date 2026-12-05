@@ -13,6 +13,7 @@ import domain.runtime.WikidataDynamicObject;
 import domain.transform.DynamicViewable;
 import domain.workbench.execution.GenerationRunState;
 import objectview.Viewable;
+import objectview.demo.MultiView;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -29,6 +30,8 @@ import java.awt.event.WindowEvent;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -139,6 +142,53 @@ class InstancesWindowTest {
             });
         } finally {
             SwingUtilities.invokeAndWait(window::close);
+        }
+    }
+
+    @Test void hidingGraphTabsSurvivesReopeningOnlyThatProject() throws Exception {
+        var storage = DomainStorage.in(directory.toFile());
+        var model = model();
+        model.name("Positions " + UUID.randomUUID());
+        var graph = model.getOrCreateClass("PositionGraph");
+        graph.classKind(ClassKind.GRAPH);
+        var candidate = position("Q1");
+        var annotations = List.of(annotation(candidate, "Accepted"));
+        var state = new GenerationRunState();
+        state.accept(run(model, List.of(candidate)), true);
+        var graphs = new GraphResults(model, storage);
+        graphs.keep(graph, new GraphDiscoveryResultStore.Artifact(model.name(), graph.className(),
+                "Position", annotations, List.of(candidate), new SnapshotDomain(annotations,
+                        GraphDiscoveryResultStore.fieldGraph(graph.className(), "Position", annotations))));
+        var other = model.copy();
+        other.name(model.name() + " copy");
+        try {
+            var first = instances(model, state, storage, graphs, ignored -> { });
+            SwingUtilities.invokeAndWait(first::refreshRun);
+            SwingUtilities.invokeAndWait(() -> {
+                var view = first.view();
+                assertEquals(Set.of("Position", "PositionGraph"), view.displayedObjectsByType().keySet());
+                descendants(view, MultiView.class).findFirst().orElseThrow().visibleSections(Set.of("Position"));
+                assertEquals(Set.of("Position"), view.displayedObjectsByType().keySet());
+                first.close();
+            });
+
+            var reopened = instances(model, state, storage, graphs, ignored -> { });
+            var separate = instances(other, state, storage, graphs, ignored -> { });
+            SwingUtilities.invokeAndWait(() -> {
+                reopened.refreshRun();
+                separate.refreshRun();
+            });
+            SwingUtilities.invokeAndWait(() -> {
+                assertEquals(Set.of("Position"), reopened.view().displayedObjectsByType().keySet());
+                assertEquals(Set.of("Position", "PositionGraph"),
+                        separate.view().displayedObjectsByType().keySet());
+                assertEquals(Set.of("Q1"), graphs.of(graph).acceptedIdentities());
+                reopened.close();
+                separate.close();
+            });
+        } finally {
+            InstancesWindow.classVisibilityPreferences(storage.modelFile(model.name())).removeNode();
+            InstancesWindow.classVisibilityPreferences(storage.modelFile(other.name())).removeNode();
         }
     }
 

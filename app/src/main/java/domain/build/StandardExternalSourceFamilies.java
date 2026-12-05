@@ -105,14 +105,12 @@ public final class StandardExternalSourceFamilies {
             wikidata.WikidataSparqlClient client = context.services().find(
                     domain.datasource.wikidata.WikidataDatasourceProvider.ID,
                     wikidata.WikidataSparqlClient.class).orElse(null);
-            if (client == null) {
-                context.log().message("Wikidata computed-field acquisition skipped: no "
-                        + "process-bound Wikidata SPARQL client.\n");
-                return empty();
-            }
+            wikidata.api.WikidataApiClient api = context.services().find(
+                    domain.datasource.wikidata.WikidataDatasourceProvider.ID,
+                    wikidata.api.WikidataApiClient.class).orElse(null);
             WikidataComputedFieldAcquisition.Result result =
                     WikidataComputedFieldAcquisition.apply(context.model(), context.pool(),
-                            context.plan(), client, context.log(), context.cancellation(),
+                            context.plan(), client, api, context.log(), context.cancellation(),
                             context.dependencies());
             return new Outcome(id(), result.values(),
                     result.values() + " Wikidata computed value(s)", summaryOrder());

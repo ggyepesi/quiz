@@ -477,7 +477,10 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
         }
         @Override public PreparedSourceOperation prepare(domain.datasource.api.SourceBinding binding) {
             String language = binding.recipe().parameter("language").trim();
-            if (ENTITY_LABEL_FIELD.equals(id)) wikidata.query.LabelService.requireLanguageCode(language);
+            if (ENTITY_LABEL_FIELD.equals(id)) {
+                wikidata.query.LabelService.requireLanguageCode(language);
+                language = language.toLowerCase(java.util.Locale.ROOT);
+            }
             String property = binding.recipe().parameter("property").trim().toUpperCase();
             if ((INCOMING_RELATION_COUNT.equals(id)
                     || INHERITED_INCOMING_RELATION_COUNT.equals(id))

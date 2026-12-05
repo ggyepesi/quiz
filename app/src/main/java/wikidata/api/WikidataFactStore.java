@@ -41,19 +41,23 @@ public final class WikidataFactStore {
      * re-fetch, while dropping a whole claims body legitimately does. */
     private static final class EvictedCapabilities {
         final Set<FactDemand.EntityMetadata> metadata = new LinkedHashSet<>();
+        final Set<String> labelLanguages = new LinkedHashSet<>();
         boolean wholeClaims;
         final Set<String> claimPids = new LinkedHashSet<>();
 
         void add(Document document) {
             metadata.addAll(document.metadata());
+            labelLanguages.addAll(document.labelLanguages());
             if (!document.claims()) return;
             if (document.pids() == null) wholeClaims = true;
             else claimPids.addAll(document.pids());
         }
 
         boolean answered(boolean requireClaims, Collection<String> pids,
-                Collection<FactDemand.EntityMetadata> requiredMetadata) {
+                Collection<FactDemand.EntityMetadata> requiredMetadata,
+                Set<String> requiredLanguages) {
             if (requiredMetadata != null && !metadata.containsAll(requiredMetadata)) return false;
+            if (!labelLanguages.containsAll(requiredLanguages)) return false;
             if (!requireClaims) return true;
             if (wholeClaims) return true;
             return pids != null && claimPids.containsAll(pids);
@@ -104,7 +108,8 @@ public final class WikidataFactStore {
      */
     private record Document(
             JsonNode json, boolean claims, Set<String> pids,
-            Set<FactDemand.EntityMetadata> metadata, long estimatedBytes) { }
+            Set<FactDemand.EntityMetadata> metadata, Set<String> labelLanguages,
+            long estimatedBytes) { }
 
     private final Map<String, Document> documents =
             new LinkedHashMap<>(256, 0.75f, true);
@@ -167,14 +172,20 @@ public final class WikidataFactStore {
     public synchronized List<String> missing(
             Collection<String> qids, boolean requireClaims, Collection<String> pids,
             Collection<FactDemand.EntityMetadata> metadata) {
+        return missing(qids, requireClaims, pids, metadata, Set.of());
+    }
+
+    synchronized List<String> missing(Collection<String> qids, boolean requireClaims,
+            Collection<String> pids, Collection<FactDemand.EntityMetadata> metadata,
+            Set<String> labelLanguages) {
         List<String> out = new ArrayList<>();
         if (qids == null) return out;
         for (String qid : qids) {
             Document document = documents.get(qid);
-            if (!answers(document, requireClaims, pids, metadata)) {
+            if (!answers(document, requireClaims, pids, metadata, labelLanguages)) {
                 out.add(qid);
                 EvictedCapabilities evicted = evictedCapabilities.get(qid);
-                if (evicted != null && evicted.answered(requireClaims, pids, metadata)) {
+                if (evicted != null && evicted.answered(requireClaims, pids, metadata, labelLanguages)) {
                     evictedRefetches++;
                     if (pids != null) pids.forEach(pid ->
                             evictedRefetchesByProperty.merge(pid, 1L, Long::sum));
@@ -190,9 +201,10 @@ public final class WikidataFactStore {
      *  between a cache miss and a false "this entity has no date of birth". */
     private static boolean answers(
             Document document, boolean requireClaims, Collection<String> pids,
-            Collection<FactDemand.EntityMetadata> metadata) {
+            Collection<FactDemand.EntityMetadata> metadata, Set<String> labelLanguages) {
         if (document == null) return false;
         if (metadata != null && !document.metadata().containsAll(metadata)) return false;
+        if (!document.labelLanguages().containsAll(labelLanguages)) return false;
         if (!requireClaims) return true;
         if (!document.claims()) return false;
         if (pids == null) return document.pids() == null;   // the whole body was wanted
@@ -230,6 +242,11 @@ public final class WikidataFactStore {
     public synchronized void accept(
             JsonNode response, boolean claims, Collection<String> pids,
             Collection<FactDemand.EntityMetadata> requestedMetadata) {
+        accept(response, claims, pids, requestedMetadata, Set.of());
+    }
+
+    synchronized void accept(JsonNode response, boolean claims, Collection<String> pids,
+            Collection<FactDemand.EntityMetadata> requestedMetadata, Set<String> requestedLanguages) {
         if (response == null) return;
         Set<String> retain = pids == null ? null : Set.copyOf(pids);
         response.path("entities").fields().forEachRemaining(entry -> {
@@ -238,7 +255,13 @@ public final class WikidataFactStore {
             Document previous = documents.get(entry.getKey());
             Set<FactDemand.EntityMetadata> keptMetadata = answeredMetadata(copy,
                     requestedMetadata);
+            Set<String> keptLanguages = new LinkedHashSet<>();
+            if (keptMetadata.contains(FactDemand.EntityMetadata.LABEL)) {
+                keptLanguages.addAll(requestedLanguages);
+            }
             if (previous != null) {
+                mergeLabels(copy, previous.json(), keptLanguages);
+                keptLanguages.addAll(previous.labelLanguages());
                 keptMetadata.addAll(previous.metadata());
                 mergeMetadata(copy, previous.json(), previous.metadata());
             }
@@ -281,7 +304,7 @@ public final class WikidataFactStore {
             }
             if (previous != null) estimatedBytes -= previous.estimatedBytes();
             documents.put(entry.getKey(), new Document(copy, keptClaims, kept,
-                    Set.copyOf(keptMetadata), weight));
+                    Set.copyOf(keptMetadata), Set.copyOf(keptLanguages), weight));
             estimatedBytes += weight;
         });
         evictOldest();
@@ -301,12 +324,18 @@ public final class WikidataFactStore {
     public synchronized JsonNode response(
             Collection<String> qids, boolean requireClaims, Collection<String> pids,
             Collection<FactDemand.EntityMetadata> metadata, ObjectMapper mapper) {
+        return response(qids, requireClaims, pids, metadata, Set.of(), mapper);
+    }
+
+    synchronized JsonNode response(Collection<String> qids, boolean requireClaims,
+            Collection<String> pids, Collection<FactDemand.EntityMetadata> metadata,
+            Set<String> labelLanguages, ObjectMapper mapper) {
         ObjectNode root = mapper.createObjectNode();
         ObjectNode entities = root.putObject("entities");
         if (qids == null) return root;
         for (String qid : qids) {
             Document document = documents.get(qid);
-            if (!answers(document, requireClaims, pids, metadata)) return null;
+            if (!answers(document, requireClaims, pids, metadata, labelLanguages)) return null;
             entities.set(qid, document.json().deepCopy());
         }
         return root;
@@ -329,6 +358,12 @@ public final class WikidataFactStore {
             JsonNode fetched, Collection<String> qids, boolean requireClaims,
             Collection<String> pids, Collection<FactDemand.EntityMetadata> metadata,
             ObjectMapper mapper) {
+        return merged(fetched, qids, requireClaims, pids, metadata, Set.of(), mapper);
+    }
+
+    synchronized JsonNode merged(JsonNode fetched, Collection<String> qids, boolean requireClaims,
+            Collection<String> pids, Collection<FactDemand.EntityMetadata> metadata,
+            Set<String> labelLanguages, ObjectMapper mapper) {
         ObjectNode root = mapper.createObjectNode();
         ObjectNode entities = root.putObject("entities");
         JsonNode answered = fetched == null ? null : fetched.path("entities");
@@ -340,7 +375,7 @@ public final class WikidataFactStore {
             for (String qid : qids) {
                 if (entities.has(qid)) continue;
                 Document document = documents.get(qid);
-                if (answers(document, requireClaims, pids, metadata)) {
+                if (answers(document, requireClaims, pids, metadata, labelLanguages)) {
                     entities.set(qid, document.json().deepCopy());
                 }
             }
@@ -382,15 +417,35 @@ public final class WikidataFactStore {
                 case ALIASES -> "aliases";
                 case SITELINKS -> "sitelinks";
             };
-            if (!target.has(field) && from.has(field)) target.set(field, from.get(field).deepCopy());
+            if (item != FactDemand.EntityMetadata.LABEL && !target.has(field) && from.has(field)) {
+                target.set(field, from.get(field).deepCopy());
+            }
         }
+    }
+
+    /** Keep previously acquired languages outside this response's scope, including empty answers. */
+    private static void mergeLabels(JsonNode into, JsonNode from, Set<String> answeredLanguages) {
+        if (!(into instanceof ObjectNode target) || into.has("missing") || !hasLabelData(from)) return;
+        ObjectNode labels = into.path("labels") instanceof ObjectNode object
+                ? object : target.putObject("labels");
+        from.path("labels").fields().forEachRemaining(entry -> {
+            if (!answeredLanguages.contains(entry.getKey()) && !labels.has(entry.getKey())) {
+                labels.set(entry.getKey(), entry.getValue().deepCopy());
+            }
+        });
+    }
+
+    static boolean hasLabelData(JsonNode entity) {
+        JsonNode labels = entity.path("labels");
+        return labels.isObject() || labels.isArray() && labels.isEmpty();
     }
 
     private static Set<FactDemand.EntityMetadata> answeredMetadata(JsonNode entity,
             Collection<FactDemand.EntityMetadata> requested) {
         LinkedHashSet<FactDemand.EntityMetadata> answered = new LinkedHashSet<>();
         if (entity == null || requested == null) return answered;
-        if (requested.contains(FactDemand.EntityMetadata.LABEL) && entity.has("labels"))
+        if (requested.contains(FactDemand.EntityMetadata.LABEL)
+                && (entity.has("missing") || hasLabelData(entity)))
             answered.add(FactDemand.EntityMetadata.LABEL);
         if (requested.contains(FactDemand.EntityMetadata.ALIASES) && entity.has("aliases"))
             answered.add(FactDemand.EntityMetadata.ALIASES);

@@ -2,6 +2,7 @@ package process.swing;
 
 import javax.swing.JDialog;
 import javax.swing.JOptionPane;
+import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
 import javax.swing.JTextArea;
 import javax.swing.JComponent;
@@ -61,9 +62,13 @@ public final class Dialogs {
      */
     public static void showRaisedMessage(
             Component parent, JComponent content, String title, int messageType) {
-        Window dialogOwner = owner(parent);
         JOptionPane pane = new JOptionPane(content, messageType,
                 JOptionPane.DEFAULT_OPTION);
+        showRaisedPane(parent, title, pane);
+    }
+
+    private static void showRaisedPane(Component parent, String title, JOptionPane pane) {
+        Window dialogOwner = owner(parent);
         JDialog dialog = pane.createDialog(dialogOwner, title);
         raiseOnOpen(dialog);
         dialog.setLocationRelativeTo(dialogOwner);
@@ -74,12 +79,22 @@ public final class Dialogs {
         }
     }
 
-    /** Show a short message above the currently active dialog belonging to this
+    /** Show a selectable message above the currently active dialog belonging to this
      * workbench. Use this from a review callback: a JOptionPane owned by the main frame
      * sits behind the document-modal review and looks like no action happened. */
     public static void showMessage(
             Component parent, String message, String title, int messageType) {
-        showRaisedMessage(parent, wrapped(message), title, messageType);
+        JComponent body = messageType == JOptionPane.ERROR_MESSAGE
+                ? scrollableMessage(message) : wrapped(message);
+        showRaisedMessage(parent, body, title, messageType);
+    }
+
+    static JScrollPane scrollableMessage(String message) {
+        JScrollPane body = new JScrollPane(wrapped(message));
+        body.setBorder(null);
+        body.setOpaque(false);
+        body.getViewport().setOpaque(false);
+        return body;
     }
 
     static String persistenceSuccessMessage(
@@ -149,20 +164,23 @@ public final class Dialogs {
     /** One decision among named, complete actions; closing the dialog chooses the default. */
     public static int choose(Component parent, String title, String message,
             String[] options, int defaultOption) {
-        return choose(parent, title, wrapped(message), options, defaultOption);
+        return choose(parent, title, scrollableMessage(message), options, defaultOption);
     }
 
     public static int choose(Component parent, String title, JComponent content,
             String[] options, int defaultOption) {
-        int answer = JOptionPane.showOptionDialog(owner(parent), content, title,
-                JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE, null, options,
+        JOptionPane pane = new JOptionPane(content, JOptionPane.WARNING_MESSAGE,
+                JOptionPane.DEFAULT_OPTION, null, options,
                 options[defaultOption]);
+        showRaisedPane(parent, title, pane);
+        int answer = Arrays.asList(options).indexOf(pane.getValue());
         return answer < 0 ? defaultOption : answer;
     }
 
     /** Consistent readable body for dialogs containing explanations or exact file paths. */
     public static JComponent wrapped(String text) {
         JTextArea area = new JTextArea(text == null ? "" : text);
+        area.setCaretPosition(0);
         area.setEditable(false);
         area.setOpaque(false);
         area.setFocusable(true); // paths remain selectable/copyable
@@ -182,7 +200,8 @@ public final class Dialogs {
      * requested window. A modal prompt owned by the main frame while such a child
      * remains above it is an invisible input blocker on macOS. */
     public static Window owner(Component parent) {
-        Window requested = parent == null ? null : SwingUtilities.getWindowAncestor(parent);
+        Window requested = parent instanceof Window window ? window
+                : parent == null ? null : SwingUtilities.getWindowAncestor(parent);
         Window active = KeyboardFocusManager.getCurrentKeyboardFocusManager().getActiveWindow();
         return owner(requested, active, Window::isVisible);
     }

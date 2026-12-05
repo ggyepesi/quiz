@@ -40,6 +40,27 @@ class WikidataFactStoreTest {
                 "an empty-but-answered alias augmentation keeps the earlier label and claims");
     }
 
+    @Test void aMissingLabelOnlyAnswersLanguagesTheRequestIncluded() throws Exception {
+        var mapper = new ObjectMapper();
+        var store = new WikidataFactStore();
+        List<String> qids = List.of("Q1");
+        var labelMetadata = Set.of(FactDemand.EntityMetadata.LABEL);
+        store.accept(mapper.readTree("""
+                {"entities":{"Q1":{"labels":{"en":{"value":"One"},"de":{"value":"Eins"}}}}}
+                """), false, List.of(), labelMetadata, Set.of("en", "de"));
+        assertEquals(qids, store.missing(qids, false, List.of(), labelMetadata, Set.of("hu")));
+
+        store.accept(mapper.readTree("""
+                {"entities":{"Q1":{"labels":{}}}}
+                """), false, List.of(), labelMetadata, Set.of("en", "hu"));
+        JsonNode answer = store.response(qids, false, List.of(), labelMetadata,
+                Set.of("en", "de", "hu"), mapper);
+        JsonNode labels = answer.path("entities").path("Q1").path("labels");
+        assertFalse(labels.has("en"), "an exact empty answer supersedes an earlier value");
+        assertFalse(labels.has("hu"));
+        assertEquals("Eins", labels.path("de").path("value").asText());
+    }
+
     @Test void aRetainedSitelinkAnswersTheLaterArticleLookup() throws Exception {
         ObjectMapper mapper = new ObjectMapper();
         WikidataFactStore store = new WikidataFactStore();

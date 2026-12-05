@@ -2,9 +2,7 @@ package domain.build;
 
 import domain.persistence.ProjectSaveGuard;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.MissingNode;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import dataset.DomainStorage;
 import domain.datasource.graph.GraphDiscoveryState;
@@ -16,7 +14,6 @@ import domain.build.DomainSave;
 import domain.build.GenerateDomainProcess;
 import domain.build.GenerationExecutionSettings;
 import domain.build.GenerationRun;
-import domain.build.GenerationStepOutputStore;
 import domain.build.GenerationRuns;
 import domain.build.GraphApplication;
 import domain.build.GraphDiscoveryResultStore;
@@ -54,25 +51,19 @@ import java.util.stream.Stream;
  * the elementary operations. It holds no generation, graph or persistence semantics of its
  * own; each step is the same operation the desktop runs.
  *
- * <p>{@link #plan} says, before anything runs, what each step will do and why — a step is
- * reused when its saved output is current, and otherwise runs, and the build's steps are an
- * ordered list, so every step after one that runs runs too, because its input changed.
- * {@link #run} carries the plan out. It stops without saving at a graph result awaiting a
- * decision, at an incomplete or failed generation, and at any warning a save raises: an
- * unattended build never replaces the last complete output on doubt. A graph run's
- * annotations are saved as soon as they exist, beside the snapshot, so a stop leaves them
- * to be decided. Every build writes a manifest naming each step's state, what was done,
- * and every file written.
+ * <p>Every build executes the configured steps in order, including configured dependency
+ * builds. Previous snapshots remain available as explicit inputs to builds without an
+ * earlier Generate, and as saved evidence for reviews and save guards.
  */
 public final class ProjectBuild {
 
     private ProjectBuild() { }
 
     /** One output's state, as the design names them. RUNNING is never stored. */
-    public enum State { MISSING, CURRENT, STALE, AWAITING_DECISION, FAILED, INCOMPLETE }
+    public enum State { READY, CURRENT, AWAITING_DECISION, FAILED, INCOMPLETE }
 
     /** What became of a step in a run. */
-    public enum Action { RAN, REUSED, STOPPED, NOT_REACHED }
+    public enum Action { RAN, STOPPED, NOT_REACHED }
 
     /** A saved admission resolved against the class it will populate in this Build. */
     public record ReviewedInput(String className, String memberName, String ownerName, ReviewedAdmission admission) { }
@@ -93,7 +84,7 @@ public final class ProjectBuild {
             return acquisitionIdentities(reviewedInputs);
         }
 
-        public boolean runs() { return state == State.MISSING || state == State.STALE; }
+        public boolean runs() { return state == State.READY; }
 
         public String explain() {
             var reviewedAdmissions = reviewedAdmissions();
@@ -107,11 +98,25 @@ public final class ProjectBuild {
     }
 
     /** A step as a run left it. */
-    public record Done(Step planned, Action action, String detail) { }
+    public record Done(Step planned, Action action, String detail,
+                       List<ProjectSave.Warning> saveWarnings) {
+        public Done {
+            saveWarnings = List.copyOf(saveWarnings);
+        }
+
+        public Done(Step planned, Action action, String detail) {
+            this(planned, action, detail, List.of());
+        }
+    }
 
     /** What a build did: each step, the build's outcome, the files written, and where its
      *  manifest is. */
     public record Report(List<Done> steps, State outcome, List<String> files, File manifest) { }
+
+    @FunctionalInterface
+    public interface SaveReview {
+        boolean saveResult(String projectName, List<ProjectSave.Warning> warnings) throws Exception;
+    }
 
     /** Structured build progress shared by the desktop pipeline and any later headless
      * observer. The coordinator emits these events from the same steps it records in the
@@ -134,43 +139,20 @@ public final class ProjectBuild {
         return plan(model, storage, saved);
     }
 
-    /** Inspect precisely the retained input a pending membership step can reuse. */
+    /** Inspect retained evidence in the saved project. A fresh Build evaluates its own inputs. */
     public static List<MembershipBuild.Inspection> inspectMembership(GeneratedProjectModel model,
-            DomainStorage storage, domain.curation.ManualCuration curation, QueryContext context)
-            throws Exception {
-        Saved saved = Saved.read(model, storage, ignored -> { });
-        var planned = plan(model, storage, saved);
-        var placements = wikipediaLinkSteps(model, planned);
-        var objects = saved.objects();
-        if (!placements.isEmpty()) {
-            Step checkpoint = null;
-            boolean needsWork = false;
-            for (Step step : planned) {
-                if (step.equals(placements.getFirst())) break;
-                var op = step.operation();
-                if (op.kind() == BuildOperation.Kind.GENERATE_PROJECT) {
-                    checkpoint = step;
-                    needsWork = step.runs();
-                } else if (step.runs() && mutatesRun(op)) {
-                    needsWork = true;
-                }
-            }
-            if (needsWork) throw new java.io.IOException(
-                    "Build must prepare the input first. It will stop for review if the new evidence conflicts.");
-            if (checkpoint != null) {
-                var artifact = GenerationStepOutputStore.of(storage, model.name(),
-                        checkpoint.operation().declarationId());
-                objects = ProjectLoad.project(model, storage, artifact.snapshotFile()).objects();
-            }
-        }
+            DomainStorage storage, ManualCuration curation, QueryContext context) throws Exception {
+        File snapshot = storage.snapshotFile(model.name());
+        if (!snapshot.isFile()) return List.of();
+        var objects = ProjectLoad.project(model, storage, snapshot).objects();
         curation.projectClasses(domain.config.ConstructInventory.of(model), storage.savedInventory(model.name()));
-        return MembershipBuild.inspect(model, objects, saved.objects(), curation, context);
+        return MembershipBuild.inspect(model, objects, objects, curation, context);
     }
 
     /** The saved state a build starts from: the snapshot read onto the current model, and
      *  the graph results restored beside it. */
     private record Saved(ProjectLoad.Projection projection, GraphResults results,
-                         String finalGenerateId, List<ReviewedInput> admissions, JsonNode manifest) {
+                         String finalGenerateId, List<ReviewedInput> admissions) {
         static Saved read(GeneratedProjectModel model, DomainStorage storage,
                           Consumer<String> say) throws Exception {
             File snapshot = storage.snapshotFile(model.name());
@@ -187,36 +169,11 @@ public final class ProjectBuild {
             if (!admissions.isEmpty() && finalGenerateId.isBlank()) {
                 throw new IllegalArgumentException("Reviewed admissions need a Generate project step in Build.");
             }
-            JsonNode manifest = MissingNode.getInstance();
-            File manifestFile = storage.buildManifestFile(model.name());
-            if (manifestFile.isFile()) {
-                try {
-                    manifest = new ObjectMapper().readTree(manifestFile);
-                } catch (java.io.IOException unreadable) {
-                    // Without a report, no checkpoint has a recorded Save.
-                }
-            }
-            return new Saved(projection, results, finalGenerateId, admissions, manifest);
+            return new Saved(projection, results, finalGenerateId, admissions);
         }
 
         List<ReviewedInput> admissionsFor(BuildOperation operation) {
             return operation.declarationId().equals(finalGenerateId) ? admissions : List.of();
-        }
-
-        JsonNode step(BuildOperation operation) {
-            for (JsonNode step : manifest.path("steps")) {
-                if (operation.declarationId().equals(step.path("operation").asText())) return step;
-            }
-            return MissingNode.getInstance();
-        }
-
-        Map<String, String> savedCheckpoints() {
-            Map<String, String> revisions = new LinkedHashMap<>();
-            for (JsonNode step : manifest.path("steps")) {
-                String revision = step.path("savedCheckpoint").asText();
-                if (!revision.isEmpty()) revisions.put(step.path("operation").asText(), revision);
-            }
-            return revisions;
         }
 
         List<domain.runtime.WikidataDynamicObject> objects() {
@@ -233,86 +190,29 @@ public final class ProjectBuild {
                                    Saved saved, java.util.Set<String> planning) {
         Objects.requireNonNull(model, "model");
         planning.add(model.name());
-        List<Step> steps = new ArrayList<>();
-        String upstream = null;
-        Map<String, String> misordered = orderProblems(model);
-        for (BuildOperation operation : model.buildOperations()) {
-            String description = operation.describe(model);
-            String problem = misordered.get(operation.declarationId());
-            Step step = problem != null
-                    ? new Step(operation, description, State.FAILED, List.of(problem))
-                    : upstream == null
-                    ? own(operation, description, model, storage, saved, planning)
-                    : new Step(operation, description, State.STALE,
-                            List.of(upstream + " runs"));
-            if (upstream == null && step.runs()) upstream = description;
-            steps.add(step);
-        }
-        replayCurrentMutations(model, storage, steps, misordered);
-        planning.remove(model.name());
-        return steps.stream().map(step -> new Step(step.operation(), step.description(), step.state(),
-                step.because(), saved.admissionsFor(step.operation()))).toList();
-    }
-
-    /**
-     * A current Generate artifact is a checkpoint, but a current Apply or transformation
-     * after it is not: those operations changed the in-memory run and their separate
-     * artifacts do not replace that run. If a later operation has to run, replay every
-     * intervening mutation from the Generate output before it. Skipping those mutations
-     * made Historical Positions load its second Generate output, bypass a narrowing and a
-     * 953-member transformation, then save only the final graph's 71 members (#432).
-     */
-    private static void replayCurrentMutations(
-            GeneratedProjectModel model, DomainStorage storage, List<Step> steps,
-            Map<String, String> misordered) {
-        int firstRun = firstRunnable(steps);
-        if (firstRun < 0) return;
-        // A Generate replaces the run; no state before it contributes to its input.
-        if (steps.get(firstRun).operation().kind()
-                == BuildOperation.Kind.GENERATE_PROJECT) return;
-
-        int checkpoint = -1;
-        for (int i = firstRun - 1; i >= 0; i--) {
-            if (steps.get(i).operation().kind() == BuildOperation.Kind.GENERATE_PROJECT) {
-                checkpoint = i;
-                break;
+        try {
+            List<Step> steps = new ArrayList<>();
+            var graphsRun = new java.util.HashSet<String>();
+            Map<String, String> misordered = orderProblems(model);
+            boolean hasInstances = saved.projection() != null;
+            for (BuildOperation operation : model.buildOperations()) {
+                String description = operation.describe(model);
+                String problem = misordered.get(operation.declarationId());
+                Step step = problem == null
+                        ? planStep(operation, description, model, storage, saved, planning,
+                                graphsRun, hasInstances)
+                        : new Step(operation, description, State.FAILED, List.of(problem));
+                steps.add(new Step(operation, description, step.state(), step.because(),
+                        saved.admissionsFor(operation)));
+                if (operation.kind() == BuildOperation.Kind.GENERATE_PROJECT) hasInstances = true;
+                if (operation.kind() == BuildOperation.Kind.RUN_GRAPH_CONSTRAINT) {
+                    graphsRun.add(operation.targetDeclarationId());
+                }
             }
+            return List.copyOf(steps);
+        } finally {
+            planning.remove(model.name());
         }
-        if (checkpoint < 0 || steps.get(checkpoint).state() != State.CURRENT) return;
-
-        String neededBy = steps.get(firstRun).description();
-        File checkpointFile = GenerationStepOutputStore.of(
-                storage, model.name(), steps.get(checkpoint).operation().declarationId())
-                .snapshotFile();
-        for (int i = checkpoint + 1; i < firstRun; i++) {
-            Step current = steps.get(i);
-            if (current.state() != State.CURRENT || !mutatesRun(current.operation())) continue;
-            steps.set(i, new Step(current.operation(), current.description(), State.STALE,
-                    List.of("this state change must be replayed after loading "
-                            + checkpointFile.getPath() + " before " + neededBy)));
-        }
-
-        int replay = firstRunnable(steps);
-        if (replay < 0 || replay == firstRun) return;
-        String upstream = steps.get(replay).description();
-        for (int i = replay + 1; i < steps.size(); i++) {
-            Step step = steps.get(i);
-            String problem = misordered.get(step.operation().declarationId());
-            if (problem != null) {
-                steps.set(i, new Step(step.operation(), step.description(), State.FAILED,
-                        List.of(problem)));
-                continue;
-            }
-            List<String> reasons = new ArrayList<>();
-            reasons.add(upstream + " runs");
-            if (i == firstRun) reasons.addAll(step.because());
-            steps.set(i, new Step(step.operation(), step.description(), State.STALE, reasons));
-        }
-    }
-
-    private static int firstRunnable(List<Step> steps) {
-        for (int i = 0; i < steps.size(); i++) if (steps.get(i).runs()) return i;
-        return -1;
     }
 
     private static boolean mutatesRun(BuildOperation operation) {
@@ -320,15 +220,13 @@ public final class ProjectBuild {
                 || operation.kind() == BuildOperation.Kind.RUN_TRANSFORMATION;
     }
 
-    /** Place link work before the first running Save or Publish of each working run.
-     *  Reused steps do not change that run. Known stops make later work unreachable. */
+    /** Place link work before the first Save or Publish of each working run. */
     static List<Step> wikipediaLinkSteps(GeneratedProjectModel model, List<Step> plan) {
         if (!orderProblems(model).isEmpty()) return List.of();
         var placements = new ArrayList<Step>();
         boolean pending = true;
         for (Step step : plan) {
-            if (step.state() != State.CURRENT && !step.runs()) break;
-            if (!step.runs()) continue;
+            if (!step.runs()) break;
             BuildOperation operation = step.operation();
             if (operation.kind() == BuildOperation.Kind.GENERATE_PROJECT || mutatesRun(operation)) {
                 pending = true;
@@ -441,305 +339,58 @@ public final class ProjectBuild {
         return problems;
     }
 
-    /** A step's state from its own saved output, as if nothing before it ran. */
-    private static Step own(BuildOperation operation, String description,
-                            GeneratedProjectModel model, DomainStorage storage, Saved saved,
-                            java.util.Set<String> planning) {
-        GraphResults results = saved.results();
-        List<String> because = new ArrayList<>();
-        State state;
-        switch (operation.kind()) {
-            case BUILD_DEPENDENCY -> {
-                if (planning.contains(operation.targetProjectName())) {
-                    state = State.FAILED;
-                    because.add("build dependency cycle: " + String.join(" -> ", planning)
-                            + " -> " + operation.targetProjectName());
-                    break;
-                }
-                File dependency = storage.modelFileOf(operation.targetProjectName());
-                if (!dependency.isFile()) {
-                    state = State.FAILED;
-                    because.add("model file is missing: " + dependency.getPath());
-                    break;
-                }
-                try {
-                    GeneratedProjectModel upstream =
-                            new GeneratedProjectModelStore().load(dependency);
-                    Saved upstreamSaved = Saved.read(upstream, storage, ignored -> { });
-                    List<Step> upstreamPlan = plan(
-                            upstream, storage, upstreamSaved, planning);
-                    Step blocked = upstreamPlan.stream()
-                            .filter(item -> item.state() == State.FAILED
-                                    || item.state() == State.INCOMPLETE
-                                    || item.state() == State.AWAITING_DECISION)
-                            .findFirst().orElse(null);
-                    if (blocked != null) {
-                        state = blocked.state();
-                        because.add(upstream.name() + ": " + blocked.explain());
-                    } else if (upstreamPlan.stream().anyMatch(Step::runs)) {
-                        state = State.STALE;
-                        because.add(upstream.name() + " has missing or stale outputs");
-                    } else {
-                        state = State.CURRENT;
-                    }
-                } catch (Exception unreadable) {
-                    state = State.FAILED;
-                    because.add("cannot inspect " + operation.targetProjectName()
-                            + ": " + unreadable.getMessage());
-                }
-            }
-            case GENERATE_PROJECT -> {
-                // A Generate's output is its own artifact, never the project snapshot: the
-                // snapshot is what Save project wrote after every later step reshaped it.
-                GenerationStepOutputStore output = GenerationStepOutputStore.of(
-                        storage, model.name(), operation.declarationId());
-                GenerationStepOutputStore.Metadata recorded = output.metadata();
-                Map<String, List<String>> requested =
-                        acquisitionsOf(model, results, operation, acquisitionIdentities(saved.admissionsFor(operation)));
-                int asked = requested.values().stream().mapToInt(List::size).sum();
-                if (recorded == null) {
-                    state = State.MISSING;
-                    because.add("no saved output of this step at "
-                            + output.snapshotFile().getPath());
-                } else if (!recorded.modelSignature.equals(DomainSave.signature(model))) {
-                    state = State.STALE;
-                    because.add("the model changed since this step generated");
-                } else if (!java.util.Objects.equals(recorded.publications,
-                        ImportedMaterializedPopulationInputs.fingerprints(model, storage))) {
-                    state = State.STALE;
-                    because.add("a published population changed since this step generated");
-                } else if (!recorded.acquired(requested)) {
-                    state = State.STALE;
-                    because.add("the accepted population input changed: it now requests " + asked
-                            + " supplemental identities, its output acquired " + recorded.acquiredCount());
-                } else {
-                    state = State.CURRENT;
-                }
-            }
-            case RUN_TRANSFORMATION -> {
-                GeneratedClassModel outputClass = operation.target(model);
-                if (outputClass == null || !outputClass.materializedByTransformation()
-                        || outputClass.transformationSource() == null) {
-                    state = State.FAILED;
-                    because.add("the project no longer declares that materialized class");
-                    break;
-                }
-                File output = storage.materializedPopulationFile(
-                        model.name(), outputClass.declarationId());
-                MaterializedPopulationStore.Metadata metadata;
-                try {
-                    metadata = MaterializedPopulationStore.metadata(model, outputClass, storage);
-                } catch (IllegalStateException unreadable) {
-                    state = State.FAILED;
-                    because.add(unreadable.getMessage());
-                    break;
-                }
-                if (!output.isFile() || metadata == null) {
-                    state = State.MISSING;
-                    because.add("no materialized population at " + output.getPath());
-                } else if (!MaterializedPopulationStore.signature(outputClass)
-                        .equals(metadata.transformationSignature())) {
-                    state = State.STALE;
-                    because.add("the saved transformation changed");
-                } else if (!storage.savedSnapshotSignature(model.name())
-                        .equals(metadata.inputSnapshotSignature())) {
-                    state = State.STALE;
-                    because.add("the generated input snapshot changed");
-                } else if (lastTransformationOf(model, operation)) {
-                    try {
-                        java.util.Set<String> finalMembers = saved.objects().stream()
-                                .filter(value -> value.directClassNames().contains(
-                                        outputClass.className()))
-                                .map(domain.runtime.WikidataDynamicObject::getIdentifier)
-                                .filter(java.util.Objects::nonNull)
-                                .collect(java.util.stream.Collectors.toSet());
-                        List<String> missing = MaterializedPopulationStore
-                                .load(model, outputClass, storage).stream()
-                                .map(domain.runtime.WikidataDynamicObject::getIdentifier)
-                                .filter(java.util.Objects::nonNull)
-                                .distinct()
-                                .filter(id -> !finalMembers.contains(id))
-                                .toList();
-                        if (missing.isEmpty()) {
-                            state = State.CURRENT;
-                        } else {
-                            state = State.STALE;
-                            because.add(missing.size() + " materialized "
-                                    + outputClass.className() + " "
-                                    + (missing.size() == 1
-                                            ? "identity is not a member"
-                                            : "identities are not members")
-                                    + " of " + outputClass.className() + " in "
-                                    + storage.snapshotFile(model.name()).getPath());
-                        }
-                    } catch (Exception unreadable) {
-                        state = State.FAILED;
-                        because.add("the materialized population cannot be read: "
-                                + unreadable.getMessage());
-                    }
-                } else {
-                    state = State.CURRENT;
-                }
-            }
-            case PUBLISH_POPULATION -> {
-                if (!(operation.selectionTarget(model) instanceof PopulationSelection population)) {
-                    state = State.FAILED;
-                    because.add("the project no longer declares that population selection");
-                    break;
-                }
-                GeneratedClassModel outputClass = model.findClass(population.className());
-                if (outputClass == null || population.isImported() || !population.publishesInstances(model)) {
-                    state = State.FAILED;
-                    because.add("the population is not configured for publication");
-                    break;
-                }
-                if (hasMembershipWork(model)
-                        && !wikipediaLinksAreCurrent(model, storage)) {
-                    state = State.STALE;
-                    because.add("configured membership links must be applied before publication");
-                    break;
-                }
-                File output = storage.publishedPopulationFile(
-                        model.name(), population.declarationId());
-                MaterializedPopulationStore.Metadata metadata;
-                try {
-                    metadata = MaterializedPopulationStore.publication(model, population, storage);
-                } catch (IllegalStateException unreadable) {
-                    state = State.FAILED;
-                    because.add(unreadable.getMessage());
-                    break;
-                }
-                if (!output.isFile() || metadata == null) {
-                    state = State.MISSING;
-                    because.add("no published population at " + output.getPath());
-                } else if (!MaterializedPopulationStore.signature(outputClass)
-                        .equals(metadata.transformationSignature())) {
-                    state = State.STALE;
-                    because.add("the saved transformation changed");
-                } else if (!storage.savedSnapshotSignature(model.name())
-                        .equals(metadata.inputSnapshotSignature())) {
-                    state = State.STALE;
-                    because.add("the generated input snapshot changed");
-                } else {
-                    try {
-                        List<String> qids = MaterializedPopulationStore
-                                .loadPublished(model, population, storage).stream()
-                                .map(domain.runtime.WikidataDynamicObject::getIdentifier)
-                                .filter(java.util.Objects::nonNull).distinct().toList();
-                        if (!population.instanceQids().equals(qids)) {
-                            state = State.STALE;
-                            because.add("the selection's QID list differs from its publication");
-                        } else {
-                            state = State.CURRENT;
-                        }
-                    } catch (Exception unreadable) {
-                        state = State.FAILED;
-                        because.add("the published population cannot be read: "
-                                + unreadable.getMessage());
-                    }
-                }
-            }
-            case RUN_GRAPH_CONSTRAINT -> {
-                GeneratedClassModel graph = operation.target(model);
-                GraphDiscoveryResultStore.Artifact result = results.of(graph);
-                if (graph == null) {
-                    state = State.FAILED;
-                    because.add("the project no longer declares that graph");
-                } else if (result == null) {
-                    state = State.MISSING;
-                    because.add("no saved result for " + graph.className());
-                } else if (!GraphResults.matchesConfiguration(model, graph, result)) {
-                    state = State.STALE;
-                    because.add(result.configurationSignature().isBlank()
-                            ? "the saved result does not record its configuration"
-                            : "the configuration of " + graph.className() + " changed");
-                } else {
-                    state = State.CURRENT;
-                }
-            }
+    /** Checks inputs and declarations. A previous output never makes a step optional. */
+    private static Step planStep(BuildOperation operation, String description,
+            GeneratedProjectModel model, DomainStorage storage, Saved saved,
+            java.util.Set<String> planning, java.util.Set<String> graphsRun, boolean hasInstances) {
+        GeneratedClassModel target = operation.target(model);
+        String problem = switch (operation.kind()) {
+            case BUILD_DEPENDENCY -> dependencyProblem(operation.targetProjectName(), storage, planning);
+            case RUN_TRANSFORMATION -> target == null || !target.materializedByTransformation()
+                    || target.transformationSource() == null
+                    ? "the project no longer declares that materialized class"
+                    : requiresInstances(hasInstances);
+            case PUBLISH_POPULATION -> !(operation.selectionTarget(model) instanceof PopulationSelection population)
+                    || population.isImported() || !population.publishesInstances(model)
+                    ? "the population is not configured for publication" : requiresInstances(hasInstances);
+            case RUN_GRAPH_CONSTRAINT -> target == null || target.graphSource() == null
+                    ? "the project no longer declares that graph" : requiresInstances(hasInstances);
             case APPLY_GRAPH_DECISIONS -> {
-                GeneratedClassModel graph = operation.target(model);
-                GraphDiscoveryResultStore.Artifact result = results.of(graph);
-                if (graph == null) {
-                    state = State.FAILED;
-                    because.add("the project no longer declares that graph");
-                } else if (result == null) {
-                    state = State.MISSING;
-                    because.add("no result of " + graph.className() + " to apply");
-                } else if (!result.awaitingDecision().isEmpty()) {
-                    state = State.AWAITING_DECISION;
-                    because.add(result.awaitingDecision().size()
-                            + " Review entries of " + graph.className()
-                            + " have no manual decision");
-                } else if (!result.applied()) {
-                    state = State.MISSING;
-                    because.add("the result of " + graph.className() + " is not applied");
-                } else {
-                    List<String> pending = GraphResults.pendingPopulationAdditions(
-                                    List.of(result), saved.objects())
-                            .getOrDefault(result.outputClass(), List.of());
-                    if (pending.isEmpty()
-                            || laterGenerateAcquires(model, results, operation, graph)) {
-                        state = State.CURRENT;
-                    } else {
-                        state = State.STALE;
-                        because.add(pending.size() + " accepted " + graph.className() + " "
-                                + (pending.size() == 1 ? "identity is not a member" :
-                                        "identities are not members")
-                                + " of " + result.outputClass());
-                    }
-                }
+                if (target == null || target.graphSource() == null) yield "the project no longer declares that graph";
+                if (!hasInstances) yield requiresInstances(false);
+                if (graphsRun.contains(target.declarationId())) yield null;
+                var result = saved.results().of(target);
+                yield result != null && GraphResults.matchesConfiguration(model, target, result)
+                        ? null : "no matching saved result of " + target.className() + "; run that graph first";
             }
-            case SAVE_PROJECT_RESULT -> {
-                JsonNode lastSave = saved.step(operation);
-                BuildOperation generate = model.buildOperations().stream()
-                        .takeWhile(step -> !step.declarationId().equals(operation.declarationId()))
-                        .filter(step -> step.kind() == BuildOperation.Kind.GENERATE_PROJECT)
-                        .reduce((earlier, later) -> later).orElse(null);
-                if (Action.STOPPED.name().equals(lastSave.path("action").asText())) {
-                    state = State.STALE;
-                    because.add("the previous build stopped at this save");
-                } else if (generate != null && (saved.projection() == null || DomainSave.instancesWouldBeStale(
-                                storage.savedSnapshotSignature(model.name()), model))) {
-                    state = State.STALE;
-                    because.add("the generated instances have yet to be saved for this configuration");
-                } else if (generate != null && !savedCheckpointIsCurrent(
-                        storage, model, generate, lastSave.path("savedCheckpoint").asText())) {
-                    state = State.STALE;
-                    because.add("the latest Generate result has yet to be saved");
-                } else if (hasMembershipWork(model)
-                        && !wikipediaLinksAreCurrent(model, storage)) {
-                    state = State.STALE;
-                    because.add("configured membership links have not been applied "
-                            + "to the saved instances for this configuration and curation");
-                } else {
-                    state = State.CURRENT;
-                }
-            }
-            default -> throw new IllegalStateException("Unknown operation " + operation.kind());
-        }
-        return new Step(operation, description, state, because);
+            case GENERATE_PROJECT, SAVE_PROJECT_RESULT -> null;
+        };
+        return problem == null ? new Step(operation, description, State.READY, List.of())
+                : new Step(operation, description, State.FAILED, List.of(problem));
     }
 
-    /** Only the last transformation of a class contributes that class to the final saved
-     * run. An earlier occurrence is deliberately superseded by a later Generate and replay. */
-    private static boolean lastTransformationOf(
-            GeneratedProjectModel model, BuildOperation operation) {
-        boolean after = false;
-        for (BuildOperation candidate : model.buildOperations()) {
-            if (!after) {
-                after = candidate.declarationId().equals(operation.declarationId());
-                continue;
+    private static String requiresInstances(boolean hasInstances) {
+        return hasInstances ? null : "no saved instances are available; put Generate project before this step";
+    }
+
+    private static String dependencyProblem(String name, DomainStorage storage, java.util.Set<String> planning) {
+        File file = storage.modelFileOf(name);
+        if (!file.isFile()) return "model file is missing: " + file.getPath();
+        try {
+            var model = new GeneratedProjectModelStore().load(file);
+            if (planning.contains(model.name())) {
+                return "build dependency cycle: " + String.join(" -> ", planning) + " -> " + model.name();
             }
-            if (candidate.kind() == BuildOperation.Kind.RUN_TRANSFORMATION
-                    && candidate.targetDeclarationId().equals(
-                            operation.targetDeclarationId())) return false;
+            return plan(model, storage, Saved.read(model, storage, ignored -> { }), planning).stream()
+                    .filter(step -> step.state() == State.FAILED)
+                    .findFirst().map(step -> model.name() + ": " + step.explain()).orElse(null);
+        } catch (Exception unreadable) {
+            return "cannot inspect " + name + ": " + unreadable.getMessage();
         }
-        return true;
     }
 
     /**
-     * Builds {@code model}: plans, then runs each step that is not current, in order.
+     * Builds {@code model}: plans, then runs each configured step in order.
      * {@code context} must carry the Wikidata access generation and graph runs use;
      * {@code log} receives every step's report.
      */
@@ -791,17 +442,8 @@ public final class ProjectBuild {
         boolean membership = MembershipBuild.configured(model);
         var linkSteps = wikipediaLinks.isEmpty() && !membership ? List.<Step>of() : wikipediaLinkSteps(model, plan);
         GenerationRun run = null;
-        // The last reused Generate: a later step that runs starts from its output.
-        GenerationStepOutputStore reusedGeneration = null;
-        String generationRevision = "";
-        Map<String, String> savedCheckpoints = saved.savedCheckpoints();
-        // A misordered build is refused before any step runs: running the steps before the
-        // misordered one would spend a Wikidata generation on a result it cannot use.
-        State outcome = orderProblems(model).isEmpty() ? State.CURRENT : State.FAILED;
-        if (outcome == State.FAILED) {
-            say.accept("Refused: the build order discards an applied graph result; "
-                    + "nothing was run.");
-        }
+        // A plan with a missing input or invalid order must not start any acquisition.
+        State outcome = plan.stream().allMatch(Step::runs) ? State.CURRENT : State.FAILED;
         for (Step step : plan) {
             if (step.state() == State.FAILED) {
                 outcome = State.FAILED;
@@ -814,21 +456,11 @@ public final class ProjectBuild {
                         "the build stopped before it"), outcome, observer, model.name());
                 continue;
             }
-            if (step.state() == State.CURRENT) {
-                if (step.operation().kind() == BuildOperation.Kind.GENERATE_PROJECT) {
-                    reusedGeneration = GenerationStepOutputStore.of(
-                            storage, model.name(), step.operation().declarationId());
-                    generationRevision = reusedGeneration.revision();
-                }
-                record(done, new Done(step, Action.REUSED, "current"), outcome,
-                        observer, model.name());
-                continue;
-            }
             BuildOperation operation = step.operation();
             say.accept("Run: " + step.description());
             observer.started(model.name(), step);
             if (linkSteps.contains(step)) {
-                run = run != null ? run : loaded(model, storage, snapshot, reusedGeneration, say);
+                run = run != null ? run : loaded(model, storage, snapshot, say);
                 var curation = domain.curation.ManualCuration.forSnapshot(snapshot, guard);
                 curation.projectClasses(domain.config.ConstructInventory.of(model),
                         storage.savedInventory(model.name()));
@@ -836,7 +468,7 @@ public final class ProjectBuild {
                     WikipediaBuildLinks.Result linked;
                     try {
                         linked = WikipediaBuildLinks.apply(model, wikipediaLinks,
-                            run.dynamicObjects(), saved.objects(), curation, context, say,
+                            run.dynamicObjects(), curation, context, say,
                             file -> { if (!files.contains(file)) files.add(file); });
                     } catch (java.io.IOException | batch.BatchExecutor.BatchFailedException failure) {
                         context.cancellation().throwIfCancelled();
@@ -879,7 +511,7 @@ public final class ProjectBuild {
                         continue;
                     }
                     record(done, new Done(step, Action.RAN, upstream.name()
-                            + " is current; manifest " + built.manifest().getPath()), outcome,
+                            + " completed; manifest " + built.manifest().getPath()), outcome,
                             observer, model.name());
                 }
                 case GENERATE_PROJECT -> {
@@ -925,20 +557,12 @@ public final class ProjectBuild {
                     }
                     run = replace(run, generated.result());
                     ledger = GenerationRuns.ledgerAfter(ledger, run);
-                    GenerationStepOutputStore output = GenerationStepOutputStore.of(
-                            storage, model.name(), operation.declarationId());
-                    say.accept("Saving this step's output to "
-                            + output.snapshotFile().getPath());
-                    var written = output.save(model, run, ledger, additions, publicationsRead);
-                    generationRevision = written.revision();
-                    files.addAll(written.files());
                     record(done, new Done(step, Action.RAN,
-                            run.dynamicObjects().size() + " objects -> "
-                                    + output.snapshotFile().getPath()), outcome,
+                            run.dynamicObjects().size() + " objects generated"), outcome,
                             observer, model.name());
                 }
                 case RUN_TRANSFORMATION -> {
-                    run = run != null ? run : loaded(model, storage, snapshot, reusedGeneration, say);
+                    run = run != null ? run : loaded(model, storage, snapshot, say);
                     GeneratedClassModel outputClass = operation.target(model);
                     TransformationExecution.Result transformed =
                             TransformationExecution.apply(model, outputClass, run);
@@ -957,7 +581,7 @@ public final class ProjectBuild {
                     PopulationSelection population =
                             (PopulationSelection) operation.selectionTarget(model);
                     GeneratedClassModel outputClass = model.findClass(population.className());
-                    run = run != null ? run : loaded(model, storage, snapshot, reusedGeneration, say);
+                    run = run != null ? run : loaded(model, storage, snapshot, say);
                     List<domain.runtime.WikidataDynamicObject> published =
                             run.dynamicObjects().stream()
                                     .filter(object -> object.directClassNames().contains(
@@ -976,7 +600,7 @@ public final class ProjectBuild {
                             observer, model.name());
                 }
                 case RUN_GRAPH_CONSTRAINT -> {
-                    run = run != null ? run : loaded(model, storage, snapshot, reusedGeneration, say);
+                    run = run != null ? run : loaded(model, storage, snapshot, say);
                     GeneratedClassModel graph = operation.target(model);
                     GeneratedProjectModel copy = model.copy();
                     ConfiguredGraphDiscoveryQuery.Result result = new ConfiguredGraphDiscoveryQuery(
@@ -1004,7 +628,7 @@ public final class ProjectBuild {
                             + " accepted"), outcome, observer, model.name());
                 }
                 case APPLY_GRAPH_DECISIONS -> {
-                    run = run != null ? run : loaded(model, storage, snapshot, reusedGeneration, say);
+                    run = run != null ? run : loaded(model, storage, snapshot, say);
                     GeneratedClassModel graph = operation.target(model);
                     GraphDiscoveryResultStore.Artifact result = results.of(graph);
                     if (result == null) {
@@ -1046,31 +670,39 @@ public final class ProjectBuild {
                             observer, model.name());
                 }
                 case SAVE_PROJECT_RESULT -> {
-                    if (run == null && reusedGeneration != null) {
-                        run = loaded(model, storage, snapshot, reusedGeneration, say);
-                    }
                     ProjectSave save = ProjectSave.plan(new ProjectSave.Input(model,
                             run == null ? null : new ProjectSave.Run(run.dynamicObjects(),
                                     run.loadedDeclarations(),
                                     run.selfReferenceAudit().ledger(), run.modelSnapshot(),
                                     run.generatedFromSignature()),
                             ledger, results.all(), List.copyOf(publications.values())), storage, guard);
-                    if (!save.warnings().isEmpty()) {
-                        outcome = State.FAILED;
-                        record(done, new Done(step, Action.STOPPED, "save refused: "
-                                + save.warnings().stream().map(ProjectSave.Warning::message)
-                                        .reduce((a, b) -> a + " " + b).orElse("")), outcome,
-                                observer, model.name());
-                        continue;
+                    List<ProjectSave.Warning> warnings = save.warnings();
+                    String reasons = warnings.stream().map(ProjectSave.Warning::message)
+                            .collect(Collectors.joining(" "));
+                    if (!warnings.isEmpty()) {
+                        boolean stale = warnings.stream().anyMatch(warning ->
+                                warning.kind() == ProjectSave.Warning.Kind.STALE_INSTANCES);
+                        SaveReview review = context.optional(SaveReview.class);
+                        if (stale || review == null || !review.saveResult(model.name(), warnings)) {
+                            outcome = stale ? State.FAILED
+                                    : review == null ? State.AWAITING_DECISION : State.INCOMPLETE;
+                            String detail = switch (outcome) {
+                                case FAILED -> "Saving would use instances from an older configuration. ";
+                                case AWAITING_DECISION -> "Review which classes would lose their saved instances. ";
+                                default -> "Kept the previously saved instances. ";
+                            };
+                            record(done, new Done(step, Action.STOPPED, detail + reasons, warnings),
+                                    outcome, observer, model.name());
+                            continue;
+                        }
                     }
+                    if (context.cancellation() != null) context.cancellation().throwIfCancelled();
                     ProjectSave.Result written = save.write();
-                    if (written.instancesWritten() > 0 && !generationRevision.isEmpty()) {
-                        savedCheckpoints.put(operation.declarationId(), generationRevision);
-                    }
                     publications.clear();
                     files.addAll(written.report());
                     record(done, new Done(step, Action.RAN,
-                            written.instancesWritten() + " instances saved"), outcome,
+                            written.instancesWritten() + " instances saved"
+                                    + (reasons.isEmpty() ? "" : ". " + reasons), warnings), outcome,
                             observer, model.name());
                 }
                 default -> throw new IllegalStateException("Unknown operation " + operation.kind());
@@ -1078,7 +710,7 @@ public final class ProjectBuild {
         }
         if (run != null && run.runtime() != null) run.runtime().close();
         building.remove(model.name());
-        File manifest = writeManifest(storage, model, done, outcome, files, savedCheckpoints);
+        File manifest = writeManifest(storage, model, done, outcome, files);
         done.forEach(step -> say.accept(step.action() + ": " + step.planned().description()
                 + (step.detail().isBlank() ? "" : " — " + step.detail())));
         say.accept("Build " + outcome + "; manifest " + manifest.getPath());
@@ -1091,14 +723,12 @@ public final class ProjectBuild {
      * runs later has not given this build's answer yet. Acquiring its saved identities would
      * put the previous build's reach into that rule's input, and it would then no longer
      * reach them. Historical Positions' replacement chain reached 17 instead of 73 that
-     * way, and each build's output depended on the build before it (#423, #424). Planning
-     * and running both ask this, so a Generate is stale for exactly what it will acquire.
-     */
-    /**
+     * way, and each build's output depended on the build before it (#423, #424).
+     *
      * The supplemental identities the Generate {@code generate} requests: every accepted
      * identity of the results it acquires, keyed by the class that acquires them. Nothing
      * is subtracted for an earlier pool: Generate replaces the run, so what it produces
-     * depends only on the model and this request, which is also its output's key.
+     * depends only on the model and this request.
      */
     static Map<String, List<String>> acquisitionsOf(
             GeneratedProjectModel model, GraphResults results, BuildOperation generate) {
@@ -1111,7 +741,7 @@ public final class ProjectBuild {
         Map<String, List<String>> combined = new LinkedHashMap<>(acquisitionsOf(model, results, generate));
         reviewed.forEach((type, ids) -> combined.merge(type, ids, (graph, curated) ->
                 Stream.concat(graph.stream(), curated.stream()).distinct().toList()));
-        return GenerationStepOutputStore.normalized(combined);
+        return orderedIdentities(combined);
     }
 
     private static List<ReviewedInput> reviewedPopulation(GeneratedProjectModel model,
@@ -1149,7 +779,13 @@ public final class ProjectBuild {
         Map<String, List<String>> ids = new LinkedHashMap<>();
         inputs.forEach(input -> ids.computeIfAbsent(input.className(), ignored -> new ArrayList<>())
                 .add(input.admission().member().id()));
-        return GenerationStepOutputStore.normalized(ids);
+        return orderedIdentities(ids);
+    }
+
+    private static Map<String, List<String>> orderedIdentities(Map<String, List<String>> ids) {
+        Map<String, List<String>> ordered = new java.util.TreeMap<>();
+        ids.forEach((type, values) -> ordered.put(type, values.stream().distinct().sorted().toList()));
+        return ordered;
     }
 
     /** A successful provider response is not enough if it omits an admitted typed entity. */
@@ -1212,13 +848,7 @@ public final class ProjectBuild {
     }
 
     private static GenerationRun loaded(GeneratedProjectModel model, DomainStorage storage,
-                                        File snapshot, GenerationStepOutputStore reusedGeneration,
-                                        Consumer<String> say) throws Exception {
-        if (reusedGeneration != null) {
-            say.accept("Reading the reused Generate output "
-                    + reusedGeneration.snapshotFile().getPath());
-            return reusedGeneration.load(model, storage, say);
-        }
+                                        File snapshot, Consumer<String> say) throws Exception {
         if (!snapshot.isFile()) {
             throw new IllegalStateException("No instances to run on: " + snapshot.getPath()
                     + " does not exist. Put Generate project before this step.");
@@ -1227,15 +857,11 @@ public final class ProjectBuild {
     }
 
     private static File writeManifest(DomainStorage storage, GeneratedProjectModel model,
-                                      List<Done> done, State outcome, List<String> files,
-                                      Map<String, String> savedCheckpoints) throws Exception {
+                                      List<Done> done, State outcome, List<String> files) throws Exception {
         Map<String, Object> manifest = new LinkedHashMap<>();
         manifest.put("project", model.name());
         manifest.put("builtAt", java.time.LocalDateTime.now().withNano(0).toString());
         manifest.put("outcome", outcome.name());
-        if (outcome == State.CURRENT && hasMembershipWork(model)) {
-            manifest.put("wikipediaLinkInputs", wikipediaLinkInputs(model, storage));
-        }
         List<Map<String, Object>> steps = new ArrayList<>();
         for (Done step : done) {
             Map<String, Object> row = new LinkedHashMap<>();
@@ -1245,8 +871,6 @@ public final class ProjectBuild {
             row.put("because", step.planned().because());
             row.put("action", step.action().name());
             row.put("detail", step.detail());
-            String revision = savedCheckpoints.get(step.planned().operation().declarationId());
-            if (revision != null) row.put("savedCheckpoint", revision);
             steps.add(row);
         }
         manifest.put("steps", steps);
@@ -1257,51 +881,4 @@ public final class ProjectBuild {
         return file;
     }
 
-    private static boolean wikipediaLinksAreCurrent(GeneratedProjectModel model, DomainStorage storage) {
-        if (!storage.snapshotFile(model.name()).isFile()) return false;
-        try {
-            var saved = new ObjectMapper().readTree(storage.buildManifestFile(model.name()));
-            return State.CURRENT.name().equals(saved.path("outcome").asText())
-                    && wikipediaLinkInputs(model, storage).equals(saved.path("wikipediaLinkInputs").asText());
-        } catch (java.io.IOException unreadable) {
-            return false;
-        }
-    }
-
-    private static boolean savedCheckpointIsCurrent(DomainStorage storage,
-            GeneratedProjectModel model, BuildOperation generate, String savedRevision) {
-        if (savedRevision.isEmpty()) return false;
-        try {
-            return savedRevision.equals(GenerationStepOutputStore.of(storage, model.name(),
-                    generate.declarationId()).revision());
-        } catch (java.io.IOException unreadable) {
-            return false;
-        }
-    }
-
-    private static boolean hasMembershipWork(GeneratedProjectModel model) {
-        return MembershipBuild.configured(model) || !WikipediaBuildLinks.configured(model).isEmpty();
-    }
-
-    private static String wikipediaLinkInputs(GeneratedProjectModel model, DomainStorage storage)
-            throws java.io.IOException {
-        var snapshot = storage.snapshotFile(model.name());
-        var attributes = java.nio.file.Files.readAttributes(snapshot.toPath(),
-                java.nio.file.attribute.BasicFileAttributes.class);
-        var retained = new StringBuilder();
-        if (MembershipBuild.configured(model)) {
-            for (var operation : model.buildOperations()) {
-                if (operation.kind() != BuildOperation.Kind.GENERATE_PROJECT) continue;
-                var checkpoint = GenerationStepOutputStore.of(storage, model.name(),
-                        operation.declarationId()).snapshotFile();
-                if (!checkpoint.isFile()) continue;
-                var input = java.nio.file.Files.readAttributes(checkpoint.toPath(),
-                        java.nio.file.attribute.BasicFileAttributes.class);
-                retained.append(':').append(operation.declarationId()).append(':')
-                        .append(input.size()).append(':').append(input.lastModifiedTime());
-            }
-        }
-        return DomainSave.signature(model) + ":" + attributes.size() + ":"
-                + attributes.lastModifiedTime() + ":" + ManualCuration.buildInputsDigest(snapshot) + retained;
-    }
 }

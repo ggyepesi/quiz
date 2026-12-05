@@ -625,7 +625,7 @@ final class GraphConstraintsPanel extends JPanel {
 
     void setImportedInputsEditable(boolean editable) {
         boolean available = clazz != null && clazz.isImported() && clazz.graphSource() != null
-                && clazz.graphSource().acceptsStopInput();
+                && !clazz.graphSource().authoredOutputClassName().isEmpty();
         editImportedInputs.setVisible(available);
         editImportedInputs.setEnabled(available && editable);
     }
@@ -633,31 +633,48 @@ final class GraphConstraintsPanel extends JPanel {
     private void editImportedInputs() {
         if (!editImportedInputs.isEnabled()) return;
         var source = clazz.graphSource();
-        var node = source.nextNodes().stream().filter(n -> n.repeatStop() != null).findFirst().orElseThrow();
-        var stop = node.repeatStop();
+        var node = source.acceptsStopInput() ? source.nextNodes().stream()
+                .filter(n -> n.repeatStop() != null).findFirst().orElseThrow() : null;
+        var stop = node == null ? null : node.repeatStop();
         var choices = new JComboBox<StartInput>();
         for (int i = 0; i < startInputBox.getItemCount(); i++) choices.addItem(startInputBox.getItemAt(i));
         choices.setSelectedItem(selectedStart());
-        var stopQid = new JTextField(stop.entity().id(), 12);
+        var stopQid = new JTextField(stop == null ? "" : stop.entity().id(), 12);
         var editor = nodePanel("Inputs for this project");
         addLine(editor, "Start with:", choices);
-        addLine(editor, "Stop when " + labelledPid(stop.relation().relationId()) + " reaches:",
-                WikidataIdLines.qid(stopQid));
-        if (!node.repeatValueOrder().isEmpty()) {
-            var allowed = WikidataIdLines.text();
-            allowed.setPlainText(valueOrderText(node.repeatValueOrder()));
-            addLine(editor, "Choose one of:", allowed);
+        var outputs = new JComboBox<String>();
+        String modelOutput = "Use model's output (" + source.authoredOutputClassName() + ")";
+        outputs.addItem(modelOutput);
+        for (int i = 0; i < targetClassBox.getItemCount(); i++) {
+            outputs.addItem(targetClassBox.getItemAt(i).className());
+        }
+        var local = model.importedGraphInputs(clazz.declarationId());
+        if (local != null && !local.outputClassId().isEmpty()) {
+            var output = model.findClassById(local.outputClassId());
+            if (output != null) outputs.setSelectedItem(output.className());
+        }
+        addLine(editor, "Output class:", outputs);
+        if (stop != null) {
+            addLine(editor, "Stop when " + labelledPid(stop.relation().relationId()) + " reaches:",
+                    WikidataIdLines.qid(stopQid));
+            if (!node.repeatValueOrder().isEmpty()) {
+                var allowed = WikidataIdLines.text();
+                allowed.setPlainText(valueOrderText(node.repeatValueOrder()));
+                addLine(editor, "Choose one of:", allowed);
+            }
         }
         if (Dialogs.choose(this, "Local graph inputs", editor, new String[]{"Apply", "Cancel"}, 1) != 0) return;
         StartInput start = (StartInput) choices.getSelectedItem();
         String qid = cleanQid(stopQid.getText());
-        if (start == null || !WikidataIds.isQid(qid)) {
-            status("Choose a starting population and enter a valid stopping QID.", true);
+        if (start == null || stop != null && !WikidataIds.isQid(qid)) {
+            status(start == null ? "Choose a starting population." : "Enter a valid stopping QID.", true);
             return;
         }
         var startClass = start.population() ? null : model.findClass(start.className());
+        var output = outputs.getSelectedIndex() > 0 ? model.findClass((String) outputs.getSelectedItem()) : null;
         var inputs = new ImportedGraphInputs(clazz.declarationId(), startNode(start, source.startNode().use()),
-                startClass == null ? "" : startClass.declarationId(), EntityRef.wikidata(qid));
+                startClass == null ? "" : startClass.declarationId(), stop == null ? null : EntityRef.wikidata(qid),
+                output == null ? "" : output.declarationId());
         applyImportedInputs(inputs);
     }
 

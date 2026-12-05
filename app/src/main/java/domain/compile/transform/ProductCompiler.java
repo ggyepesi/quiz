@@ -13,6 +13,7 @@ import domain.datasource.schema.FieldType;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedFieldModel;
 import domain.config.GeneratedProjectModel;
+import domain.config.GroupClassSpec;
 import domain.config.OwnedClassSemantics;
 import domain.config.PopulationSelection;
 import domain.enrichment.TextPassageLinks;
@@ -323,7 +324,8 @@ public final class ProductCompiler {
 
         String label = label(model, type, target, reference, collection);
         String nested = reference ? target : null;
-        ProductField field = new ProductField(f.name(), label, reference, collection, nested, false,
+        boolean structural = GroupClassSpec.isChildOutlineField(model, f);
+        ProductField field = new ProductField(f.name(), label, reference, collection, nested, structural,
                 type == FieldType.ENTITY);
         return field.withDeclaration(f.renderMode().describe(field.asFieldRef(), ownerReference
                 ? objectview.field.FieldRole.OWNER : objectview.field.FieldRole.NONE));

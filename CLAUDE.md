@@ -526,20 +526,18 @@ construct per thing produced:
    acquisition or transformation runner is copied.
    Generation, graph run, graph-decision application, transformation, population publication
    and project save are elementary operations accepting compiled configuration and explicit
-   typed inputs. A thin Make-style coordinator orders them by named artifact dependencies,
-   reuses compatible outputs, explains staleness, and publishes the final servable result
-   without loading UI classes. Review remains explicit persisted data: an unattended build
+   typed inputs. A thin coordinator validates and runs every configured step in order,
+   including declared dependency builds, then publishes the final servable result without
+   loading UI classes. Review remains explicit persisted data: an unattended build
    either has complete decisions/a declared non-interactive policy or stops at
    `AWAITING_DECISION` without replacing the last complete output. A successful build has
    already written its artifacts: an editor that launched it synchronizes the complete saved
    project and snapshot as part of completion, before showing the inspection-only result;
    closing or pressing Apply is never required to make memory agree with disk. See
    `docs/transformation-models-as-datasources.md`.
-   Reusing an operation's durable artifact does not skip its contribution to the in-memory
-   run. When a later step runs from a reused Generate checkpoint, every intervening graph Apply
-   and transformation is replayed in order (or equivalently composed from its artifact) before
-   that step. Planning also verifies that the final snapshot contains the last materialized
-   transformation output; a compatible side artifact beside an incomplete snapshot is stale.
+   Saved decisions and explicitly supplied populations and snapshots remain inputs. Generate
+   starts with its configured inputs and supplies its new result to the next step. Explicit
+   generation recovery is a separate workflow.
    *(Trigger: a complete domain can only be reproduced by manually switching applications or
    by replaying UI actions.)*
 
@@ -758,6 +756,7 @@ construct per thing produced:
   opened it, is raised when opened, and blocks that workbench's mutating actions until it closes;
   unrelated applications remain usable. Inspection-only windows may be modeless. Both use the
   shared `Dialogs` lifecycle rather than choosing modality and focus locally.
+  Show error details as selectable, copyable text using `Dialogs.showMessage`.
 - **One user action completes one user intent.** Implement every command as the simplest complete
   user-visible operation named by its control. Pressing Accept/Stage in a review validates,
   updates the live domain, refreshes the existing result view and saves the accepted curation in

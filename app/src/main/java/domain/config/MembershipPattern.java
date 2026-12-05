@@ -390,6 +390,14 @@ public enum MembershipPattern {
                 if (!name.equals(clean(f.entityClassName()))) {
                     continue;
                 }
+                // An inverse or a union only links members that already exist, so it
+                // cannot be where a class's members come from (Mammal was "Derived from
+                // MammalDiscoverer.discoveries").
+                FieldProductionKind kind = f.mapping() == null
+                        ? null : f.mapping().productionKind();
+                if (kind == FieldProductionKind.INVERT || kind == FieldProductionKind.UNION) {
+                    continue;
+                }
                 int rank = derivationRank(owner, f, name);
                 if (rank >= bestRank) {
                     continue;

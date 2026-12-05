@@ -42,13 +42,14 @@ public final class FactDemandBinder {
                 claimProperties.addAll(demand.propertyPids());
             }
             metadata.addAll(demand.metadata());
-            if (!demand.propertyPids().isEmpty() || !demand.metadata().isEmpty()) {
+            if (!demand.propertyPids().isEmpty() || !demand.metadata().isEmpty()
+                    || !demand.labelLanguages().isEmpty()) {
                 consumers++;
             }
         }
         return new Binding(qids.size(),
                 (long) qids.size() * claimProperties.size(),
-                (long) qids.size() * metadata.size(), consumers);
+                (long) qids.size() * (metadata.size() + FactDemand.labelLanguages(demands).size()), consumers);
     }
 
     public static Binding bind(

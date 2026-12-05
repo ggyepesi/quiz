@@ -143,11 +143,6 @@ base's declaration id or name. An imported base is shown, marked read-only, so i
 have somewhere to sit. The outline never infers inheritance from instances. A class whose base
 is missing or part of a cycle stays at the top level, so the editor can still reach and repair it.
 
-A domain can select an imported class and use **Add domain field**. The domain owns the
-new field and edits it through the ordinary field editor. The field name must be free on
-that class, including inherited fields. Build, Show instances and serving use the domain's
-schema with those additions.
-
 ## Auxiliary windows belong to one open project
 
 Generated instances, statements, graphs, admission evidence, explorer/guide views,

@@ -10,12 +10,14 @@ import domain.config.FieldProductionKind;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedFieldModel;
 import domain.config.GeneratedProjectModel;
+import domain.config.InverseFieldResolution;
 
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Set;
 import java.util.function.BiPredicate;
 
 /**
@@ -37,7 +39,7 @@ public final class ModelInverts {
                              Collection<WikidataDynamicObject> pool,
                              GenerationLog log) {
         if (project != null) apply(derive(project).stream()
-                .filter(invert -> !project.findClass(invert.sourceType()).ownedClass()).toList(),
+                .filter(invert -> !invert.readsOwnedPath() && !project.findClass(invert.sourceType()).ownedClass()).toList(),
                 project::isSameOrSubclass, pool, log);
     }
 
@@ -56,7 +58,7 @@ public final class ModelInverts {
                                      Collection<WikidataDynamicObject> pool,
                                      GenerationLog log) {
         if (project == null) return false;
-        var inverts = derive(project).stream().filter(invert -> ownedSource(project, invert)).toList();
+        var inverts = ownedInverts(project);
         if (inverts.isEmpty()) return false;
         var members = Collections.newSetFromMap(new IdentityHashMap<WikidataDynamicObject, Boolean>());
         members.addAll(pool);
@@ -75,8 +77,38 @@ public final class ModelInverts {
         return true;
     }
 
+    /** Give already typed forward targets the same pruning and materialization as other
+     * members. Inverse links and owner references cannot bring a removed source back. */
+    public static void includeOwnedTargets(GeneratedProjectModel model, CompiledProjectModel project,
+            List<WikidataDynamicObject> pool) {
+        var inverts = ownedInverts(project);
+        if (inverts.isEmpty()) return;
+        Set<WikidataDynamicObject> present = Collections.newSetFromMap(new IdentityHashMap<>());
+        present.addAll(pool);
+        Set<WikidataDynamicObject> excluded = Collections.newSetFromMap(new IdentityHashMap<>());
+        excluded.addAll(OwnedComponents.orphanedParts(model, pool));
+        List<WikidataDynamicObject> admitted = new ArrayList<>();
+        for (var invert : inverts) {
+            for (var source : pool) {
+                if (source == null || excluded.contains(source)
+                        || !hasClass(source, invert.sourceType(), project::isSameOrSubclass)) continue;
+                for (var target : TransformEngine.forwardReferences(source, invert)) {
+                    if (!target.isPart()
+                            && hasClass(target, invert.targetType(), project::isSameOrSubclass)
+                            && present.add(target)) admitted.add(target);
+                }
+            }
+        }
+        pool.addAll(admitted);
+    }
+
+    private static List<InvertConstruct> ownedInverts(CompiledProjectModel project) {
+        return derive(project).stream().filter(invert -> ownedSource(project, invert)).toList();
+    }
+
     private static boolean ownedSource(CompiledProjectModel project, InvertConstruct invert) {
-        return project.findClass(invert.sourceType()).orElseThrow().classKind() == ClassKind.OWNED;
+        return invert.readsOwnedPath()
+                || project.findClass(invert.sourceType()).orElseThrow().classKind() == ClassKind.OWNED;
     }
 
     private static void apply(List<InvertConstruct> inverts,
@@ -122,9 +154,9 @@ public final class ModelInverts {
                 if (src == null) {
                     continue;
                 }
-                String refField = forwardField(project, src, target.className(),
+                String refField = InverseFieldResolution.resolve(clean(back.mapping().inverseField()),
                         clean(back.mapping().propertyPid()),
-                        clean(back.mapping().inverseField()));
+                        InverseFieldResolution.forwardFields(project, src.className(), target.className()));
                 if (refField == null) {
                     continue;
                 }
@@ -158,9 +190,9 @@ public final class ModelInverts {
                 if (src == null) {
                     continue;
                 }
-                String refField = forwardField(project, src, target.className(),
+                String refField = InverseFieldResolution.resolve(clean(back.source().inverseField()),
                         clean(back.source().propertyPid()),
-                        clean(back.source().inverseField()));
+                        InverseFieldResolution.forwardFields(project, src.className(), target.className()));
                 if (refField == null) {
                     continue;
                 }
@@ -169,48 +201,6 @@ public final class ModelInverts {
             }
         }
         return out;
-    }
-
-    private static String forwardField(CompiledProjectModel project,
-                                       CompiledClass src,
-                                       String targetClass, String pid,
-                                       String explicitField) {
-        List<String> byProperty = new ArrayList<>();
-        List<String> byClass = new ArrayList<>();
-        for (CompiledField f : src.ownFields()) {
-            if (!targetClass.equals(f.entityClassName())
-                    && !project.mayRepresent(f.entityClassName(), targetClass)) {
-                continue;
-            }
-            byClass.add(f.name());
-            if (!pid.isBlank() && pid.equals(clean(f.source().propertyPid()))) {
-                byProperty.add(f.name());
-            }
-        }
-        return domain.config.InverseFieldResolution.resolve(
-                explicitField, byClass, byProperty);
-    }
-
-    /** The forward field on {@code src} that references {@code targetClass} via the
-     *  same property — the field whose references we invert. */
-    private static String forwardField(GeneratedProjectModel project,
-                                       GeneratedClassModel src,
-                                       String targetClass, String pid,
-                                       String explicitField) {
-        List<String> byProperty = new ArrayList<>();
-        List<String> byClass = new ArrayList<>();
-        for (GeneratedFieldModel f : src.fields()) {
-            if (!domain.config.InverseFieldResolution.referencesOwner(
-                    project, f, targetClass)) {
-                continue;
-            }
-            byClass.add(f.name());
-            if (!pid.isBlank() && pid.equals(clean(f.mapping().propertyPid()))) {
-                byProperty.add(f.name());
-            }
-        }
-        return domain.config.InverseFieldResolution.resolve(
-                explicitField, byClass, byProperty);
     }
 
     private static String clean(String s) {

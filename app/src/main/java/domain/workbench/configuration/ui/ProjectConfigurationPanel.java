@@ -1,5 +1,6 @@
 package domain.workbench.configuration.ui;
 
+import aux.SplitPaneUtils;
 import domain.config.GeneratedProjectModel;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedFieldModel;
@@ -20,7 +21,6 @@ import process.swing.Dialogs;
 import javax.swing.JDialog;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
-import javax.swing.JSplitPane;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.event.WindowAdapter;
@@ -188,8 +188,12 @@ public final class ProjectConfigurationPanel extends JPanel implements AutoClose
             details.edit(constructs.selectedUserObject());
             selected.accept(details.selected());
         }
-        var split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, constructs, details);
-        split.setDividerLocation(230);
+        // The editors' preferred widths must not prevent the reader dragging the divider.
+        constructs.setMinimumSize(new Dimension(180, 0));
+        details.setMinimumSize(new Dimension(240, 0));
+        var split = SplitPaneUtils.horizontal(constructs, details, 0.0);
+        split.setName("project.configuration.split");
+        split.setDividerLocation(340);
         add(split, BorderLayout.CENTER);
     }
 

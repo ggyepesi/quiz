@@ -4,22 +4,30 @@ import dataset.DomainStorage;
 import domain.build.BuildSources;
 import domain.build.ConfigurationPaths;
 import domain.build.ProjectBuild;
+import domain.build.ProjectLoad;
+import domain.build.ProjectSave;
 import domain.config.BuildOperation;
 import domain.config.ClassPopulationMode;
 import domain.config.ClassSourceBindings;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedProjectModel;
+import domain.runtime.WikidataDynamicObject;
 import domain.transform.DynamicViewable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import process.ProcessOutcome;
 import process.swing.workflow.ProcessWorkflowPlan;
+import wikidata.WikidataBinding;
+import wikidata.WikidataSparqlClient;
+import wikidata.query.core.Datasource;
+import wikidata.query.core.WikidataAccess;
 
 import javax.swing.JButton;
 import javax.swing.JTree;
 import javax.swing.SwingUtilities;
 import javax.swing.tree.DefaultMutableTreeNode;
 import javax.swing.tree.TreePath;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
@@ -27,35 +35,114 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class BuildProjectWorkflowTest {
     @TempDir Path directory;
 
-    @Test void reusingAllStepsSaysNothingChangedButRunningAStepStillReportsTheSave() {
+    @Test void aMissingSavedClassRequiresAChoiceBeforeReplacingTheSnapshot() throws Exception {
+        var storage = DomainStorage.in(directory.toFile());
+        var project = new GeneratedProjectModel();
+        project.name("Mammals");
+        project.rootClass().className("Mammal");
+        project.rootClass().seedQids().add("Q1");
+        project.getOrCreateClass("Person");
+        var generate = new BuildOperation(BuildOperation.Kind.GENERATE_PROJECT, "");
+        var save = new BuildOperation(BuildOperation.Kind.SAVE_PROJECT_RESULT, "");
+        project.buildOperations(List.of(generate, save));
+        var mammal = new WikidataDynamicObject("Q1", "Mammal");
+        mammal.type("Mammal");
+        var person = new WikidataDynamicObject("Q2", "Person");
+        person.type("Person");
+        var savedRun = new ProjectSave.Run(List.of(mammal, person), List.of(), null, project);
+        ProjectSave.plan(new ProjectSave.Input(project, savedRun, null, List.of()), storage).write();
+        var snapshot = storage.snapshotFile(project.name()).toPath();
+        String original = Files.readString(snapshot);
+        try (var source = new WikidataSparqlClient("test") {
+            @Override public List<WikidataBinding> query(String sparql) {
+                assertTrue(sparql.contains("wd:Q1"), sparql);
+                return List.of(new WikidataBinding(Map.of(
+                        "value", "http://www.wikidata.org/entity/Q1", "valueLabel", "Mammal")));
+            }
+        }) {
+            var queries = WikidataAccess.of(source, null).with(Datasource.DBPEDIA, source).bind();
+            var report = ProjectBuild.run(project, storage, queries, null);
+            assertEquals(ProjectBuild.State.AWAITING_DECISION, report.outcome(), report.toString());
+            assertEquals(original, Files.readString(snapshot));
+            var stopped = report.steps().getLast();
+            assertEquals(List.of(ProjectSave.Warning.Kind.TYPES_DROPPED),
+                    stopped.saveWarnings().stream().map(ProjectSave.Warning::kind).toList());
+
+            var action = BuildProjectWorkflow.action(null, project, storage.modelFile(project.name()),
+                    storage, null, "Reload", ignored -> new BuildProjectWorkflow.Loaded<>(null, ""),
+                    ignored -> {}, "Inspect instances");
+            var outcome = ProcessOutcome.partial(report, null, "");
+            assertNull(action.completionError(outcome));
+            assertTrue(action.results(outcome).summary().contains("no top-level instances of Person"));
+
+            ProjectBuild.SaveReview keep = (name, warnings) -> {
+                assertEquals("Mammals", name);
+                assertEquals(stopped.saveWarnings(), warnings);
+                assertTrue(warnings.getFirst().message().contains(snapshot.toString()));
+                return false;
+            };
+            var kept = ProjectBuild.run(project, storage,
+                    queries.with(ProjectBuild.SaveReview.class, keep), null);
+            assertEquals(ProjectBuild.State.INCOMPLETE, kept.outcome());
+            assertTrue(kept.steps().getLast().detail().startsWith("Kept the previously saved instances."));
+            assertEquals(original, Files.readString(snapshot));
+            assertNull(action.completionError(ProcessOutcome.partial(kept, null, "")));
+
+            ProjectBuild.SaveReview replace = (name, warnings) -> {
+                assertEquals(stopped.saveWarnings(), warnings);
+                return true;
+            };
+            var saved = ProjectBuild.run(project, storage,
+                    queries.with(ProjectBuild.SaveReview.class, replace), null);
+            assertEquals(ProjectBuild.State.CURRENT, saved.outcome(), saved.toString());
+            assertEquals(List.of(ProjectBuild.Action.RAN, ProjectBuild.Action.RAN),
+                    saved.steps().stream().map(ProjectBuild.Done::action).toList());
+            assertEquals(List.of("Mammal"), ProjectLoad.read(snapshot.toFile()).memberRoots().stream()
+                    .map(WikidataDynamicObject::typeName).toList());
+            assertNull(action.completionError(ProcessOutcome.succeeded(saved, "")));
+        }
+    }
+
+    @Test void aStaleSaveStillReportsAnErrorWithCopyableDetails() {
+        var storage = DomainStorage.in(directory.toFile());
+        var project = new GeneratedProjectModel();
+        project.name("Mammals");
+        var save = new ProjectBuild.Step(new BuildOperation(BuildOperation.Kind.SAVE_PROJECT_RESULT, ""),
+                "Save project", ProjectBuild.State.READY, List.of());
+        var warning = new ProjectSave.Warning(ProjectSave.Warning.Kind.STALE_INSTANCES,
+                "The saved snapshot would not match the model.");
+        var report = new ProjectBuild.Report(
+                List.of(new ProjectBuild.Done(save, ProjectBuild.Action.STOPPED, warning.message(), List.of(warning))),
+                ProjectBuild.State.FAILED, List.of(), storage.buildManifestFile(project.name()));
+        var action = BuildProjectWorkflow.action(null, project, storage.modelFile(project.name()),
+                storage, null, "Reload", ignored -> new BuildProjectWorkflow.Loaded<>(null, ""),
+                ignored -> {}, "Inspect instances");
+        var outcome = ProcessOutcome.partial(report, null, "");
+        var error = action.completionError(outcome);
+        assertNotNull(error);
+        assertEquals("Could not save Mammals", error.title());
+        assertTrue(error.message().contains(warning.message()));
+        assertEquals(error.message(), action.results(outcome).summary());
+    }
+
+    @Test void aCompletedBuildReportsItsSave() {
         var project = new GeneratedProjectModel();
         project.name("Groups");
-        var manifest = directory.resolve("groups.build.json").toFile();
-        var save = new BuildOperation(BuildOperation.Kind.SAVE_PROJECT_RESULT, "");
-        var current = new ProjectBuild.Step(save, "Save project", ProjectBuild.State.CURRENT, List.of());
-        var reused = new ProjectBuild.Done(current, ProjectBuild.Action.REUSED, "current");
-        var report = new ProjectBuild.Report(List.of(reused), ProjectBuild.State.CURRENT, List.of(), manifest);
-        var result = BuildProjectWorkflow.results(project, ProcessOutcome.succeeded(report, ""), "Inspect instances");
-        assertTrue(result.summary().startsWith("Already up to date — nothing changed"));
-        assertEquals("Close", result.closeVerb());
+        var save = new ProjectBuild.Step(new BuildOperation(BuildOperation.Kind.SAVE_PROJECT_RESULT, ""),
+                "Save project", ProjectBuild.State.READY, List.of());
+        var report = new ProjectBuild.Report(List.of(new ProjectBuild.Done(save, ProjectBuild.Action.RAN,
+                "161 instances saved")), ProjectBuild.State.CURRENT, List.of("groups.snapshot.json"),
+                directory.resolve("groups.build.json").toFile());
 
-        var generate = new BuildOperation(BuildOperation.Kind.GENERATE_PROJECT, "");
-        var reusedGenerate = new ProjectBuild.Done(
-                new ProjectBuild.Step(generate, "Generate project", ProjectBuild.State.CURRENT, List.of()),
-                ProjectBuild.Action.REUSED, "current");
-        var saveAgain = new ProjectBuild.Step(save, "Save project", ProjectBuild.State.STALE,
-                List.of("membership evidence changed"));
-        var saved = new ProjectBuild.Done(saveAgain, ProjectBuild.Action.RAN, "161 instances saved");
-        var changed = new ProjectBuild.Report(List.of(reusedGenerate, saved), ProjectBuild.State.CURRENT,
-                List.of("groups.snapshot.json"), manifest);
-        result = BuildProjectWorkflow.results(project, ProcessOutcome.succeeded(changed, ""), "Inspect instances");
-        assertTrue(result.summary().startsWith("Build completed and saved."));
-        assertTrue(result.summary().contains("Inspect instances"));
+        var result = BuildProjectWorkflow.results(project, ProcessOutcome.succeeded(report, ""), "Inspect instances");
+
+        assertEquals("Saved Groups. Inspect instances", result.summary());
         assertEquals("Close — build already saved", result.closeVerb());
     }
 
@@ -97,7 +184,8 @@ class BuildProjectWorkflowTest {
         var plan = plan(project);
         assertEquals("Run the saved build of " + storage.modelFile(project.name()).getPath() + ".", plan.description());
         var steps = plan.tabs().stream().filter(tab -> tab.title().equals("Steps")).findFirst().orElseThrow();
-        assertTrue(steps.summary().contains("unresolved review conflict, incomplete generation, or a save warning"));
+        assertTrue(steps.summary().contains("asks before saving a result that leaves "
+                + "a previously populated class without top-level instances"));
         var files = plan.tabs().stream().filter(tab -> tab.title().equals("Files it may read or write")).findFirst().orElseThrow();
         assertTrue(files.cards().stream().map(DynamicViewable.class::cast)
                 .anyMatch(card -> storage.buildManifestFile(project.name()).getPath().equals(card.get("Path"))));

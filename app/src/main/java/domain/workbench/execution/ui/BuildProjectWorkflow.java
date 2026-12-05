@@ -5,8 +5,10 @@ import domain.build.BuildProcess;
 import domain.build.BuildSources;
 import domain.build.ConfigurationPaths;
 import domain.build.ProjectBuild;
+import domain.build.ProjectSave;
 import domain.build.WikipediaBuildLinks;
 import domain.build.MembershipBuild;
+import domain.config.BuildOperation;
 import domain.config.GeneratedFieldModel;
 import domain.config.GeneratedProjectModel;
 import domain.config.GeneratedProjectModelValidator;
@@ -27,13 +29,16 @@ import process.swing.workflow.ProcessWorkflowResults;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
 import java.awt.BorderLayout;
 import java.awt.Component;
+import java.awt.GraphicsEnvironment;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
@@ -41,8 +46,6 @@ import java.util.stream.Stream;
 /** The saved build's shared plan, process and inspection-only report. */
 public final class BuildProjectWorkflow {
     private BuildProjectWorkflow() { }
-
-    private static final String BUILD_REUSED = "Already up to date — nothing changed";
 
     private static final String MODEL_BUILDER_REVIEW =
             "In ModelBuilder, load the instances, accept or reject the Review entries "
@@ -126,8 +129,10 @@ public final class BuildProjectWorkflow {
         var warnings = GeneratedProjectModelValidator.transformationBuildProblems(saved);
         List<ProcessWorkflowPlan.Tab> tabs = new ArrayList<>();
         tabs.add(new ProcessWorkflowPlan.Tab("Steps", steps).withSummary(
-                "Build reuses current outputs and runs the remaining steps in order. "
-                        + "It stops for an unresolved review conflict, incomplete generation, or a save warning."));
+                "Build runs every configured step in order, including configured dependency builds. "
+                        + "It stops for an unresolved review conflict or when generation is incomplete or stale. "
+                        + "It asks before saving a result that leaves a previously populated class "
+                        + "without top-level instances."));
         tabs.add(ProcessWorkflowPlan.Tab.component(ConfigurationGraphView.TITLE,
                 () -> sourceView(saved, storage)));
         tabs.add(ProcessWorkflowPlan.Tab.component("Saved decisions",
@@ -152,7 +157,8 @@ public final class BuildProjectWorkflow {
                     loaded.set(result);
                     return result.summary();
                 }), conflict -> reviewWikipediaConflict(owner, conflict),
-                (source, row) -> reviewMembershipConflict(owner, source, row, true, savedFieldView));
+                (source, row) -> reviewMembershipConflict(owner, source, row, true, savedFieldView),
+                (project, saveWarnings) -> reviewSave(owner, project, saveWarnings));
         return new ProcessWorkflowAction<>() {
             @Override public String id() { return "build-project"; }
             @Override public ProcessWorkflowPipeline pipeline() { return build.pipeline(); }
@@ -169,6 +175,14 @@ public final class BuildProjectWorkflow {
             @Override public ProcessWorkflowResults<ProjectBuild.Report> results(
                     ProcessOutcome<ProjectBuild.Report> outcome) {
                 return BuildProjectWorkflow.results(saved, outcome, inspection, reviewInstructions);
+            }
+            @Override public CompletionError completionError(ProcessOutcome<ProjectBuild.Report> outcome) {
+                var report = outcome.result();
+                if (report.outcome() != ProjectBuild.State.FAILED) return null;
+                return report.steps().stream().filter(step -> step.action() == ProjectBuild.Action.STOPPED
+                                && !step.saveWarnings().isEmpty())
+                        .findFirst().map(step -> new CompletionError("Could not save " + saved.name(),
+                                saveRefusalMessage(report, step))).orElse(null);
             }
             @Override public void apply(List<ProjectBuild.Report> ignored) { }
         };
@@ -387,16 +401,21 @@ public final class BuildProjectWorkflow {
         for (String line : report.files()) {
             files.add(new ProcessWorkflowResults.Card<>(card(line, line, "Written"), null, false));
         }
-        boolean reused = report.outcome() == ProjectBuild.State.CURRENT && !report.steps().isEmpty()
-                && report.steps().stream().allMatch(step -> step.action() == ProjectBuild.Action.REUSED);
+        String manifest = report.manifest().getPath();
+        var buildLog = card(manifest, "Build report", "File");
+        buildLog.put("Path", manifest);
+        files.add(new ProcessWorkflowResults.Card<>(buildLog, null, false));
+        boolean saved = report.outcome() == ProjectBuild.State.CURRENT && report.steps().stream()
+                .anyMatch(step -> step.action() == ProjectBuild.Action.RAN
+                        && step.planned().operation().kind() == BuildOperation.Kind.SAVE_PROJECT_RESULT);
         String summary = switch (report.outcome()) {
             case CURRENT -> {
-                String result = reused ? BUILD_REUSED : "Build completed and saved.";
+                String result = saved ? "Saved " + project.name() + "." : "Build completed.";
                 if (outcome.error() != null) {
-                    yield result + " Opening the " + (reused ? "saved" : "built") + " project failed: "
+                    yield result + " Opening the built project failed: "
                             + outcome.error().getMessage();
                 }
-                yield reused ? result : result + " " + inspection;
+                yield result + (inspection.isBlank() ? "" : " " + inspection);
             }
             case AWAITING_DECISION -> report.steps().stream()
                     .filter(step -> step.action() == ProjectBuild.Action.STOPPED
@@ -410,17 +429,54 @@ public final class BuildProjectWorkflow {
                             + ". " + step.detail() + " The snapshot was not replaced.")
                     .orElse("Stopped before saving an incomplete result.");
             default -> report.steps().stream().filter(step -> step.action() == ProjectBuild.Action.STOPPED)
-                    .findFirst().map(step -> "Stopped at " + step.planned().description() + ". " + step.detail())
+                    .findFirst().map(step -> failedStepSummary(project, report, step))
                     .orElse("Build stopped before completion.");
-        } + " Manifest: " + report.manifest().getPath();
+        };
         return new ProcessWorkflowResults<>(
                 "Build " + project.name() + " — " + report.outcome(), summary,
-                reused ? BUILD_REUSED : "Build already saved",
+                "Build already saved",
                 List.of(
                         new ProcessWorkflowResults.Tab<>("Steps", steps),
                         new ProcessWorkflowResults.Tab<>("Files written", files)),
-                null, report.outcome() == ProjectBuild.State.CURRENT && !reused
-                        ? "Close — build already saved" : "Close");
+                null, saved ? "Close — build already saved" : "Close");
+    }
+
+    private static String failedStepSummary(GeneratedProjectModel project,
+            ProjectBuild.Report report, ProjectBuild.Done stopped) {
+        if (stopped.planned().operation().kind() != BuildOperation.Kind.SAVE_PROJECT_RESULT) {
+            return "Stopped at " + stopped.planned().description() + ". " + stopped.detail();
+        }
+        if (!stopped.saveWarnings().isEmpty()) return saveRefusalMessage(report, stopped);
+        String generation = generatedBefore(report, stopped) ? "Generation finished. " : "";
+        return generation + "Saving " + project.name() + " failed. This step left the saved instances in place. "
+                + stopped.detail();
+    }
+
+    private static String saveRefusalMessage(ProjectBuild.Report report, ProjectBuild.Done stopped) {
+        String generation = generatedBefore(report, stopped) ? "Generation finished. " : "";
+        return generation + "Save stopped before replacing any saved instances.\n\n"
+                + saveWarnings(stopped.saveWarnings());
+    }
+
+    private static String saveWarnings(List<ProjectSave.Warning> warnings) {
+        return String.join("\n\n", warnings.stream().map(ProjectSave.Warning::message).toList());
+    }
+
+    private static boolean reviewSave(Component owner, String project, List<ProjectSave.Warning> warnings)
+            throws Exception {
+        if (GraphicsEnvironment.isHeadless()) return false;
+        var save = new AtomicBoolean();
+        Runnable prompt = () -> save.set(Dialogs.choose(owner, "Save " + project + "?",
+                saveWarnings(warnings), new String[]{"Keep saved instances", "Save new result"}, 0) == 1);
+        if (SwingUtilities.isEventDispatchThread()) prompt.run();
+        else SwingUtilities.invokeAndWait(prompt);
+        return save.get();
+    }
+
+    private static boolean generatedBefore(ProjectBuild.Report report, ProjectBuild.Done stopped) {
+        return report.steps().stream().takeWhile(step -> step != stopped)
+                .anyMatch(step -> step.planned().operation().kind() == BuildOperation.Kind.GENERATE_PROJECT
+                        && step.action() == ProjectBuild.Action.RAN);
     }
 
     private static int reviewWikipediaConflict(java.awt.Component owner,

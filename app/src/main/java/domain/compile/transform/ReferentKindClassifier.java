@@ -142,8 +142,8 @@ public final class ReferentKindClassifier {
                         changed = true;
                     }
                 }
-                String carrier = EntityRepresentations.preferredClass(model, matchedClasses);
-                if (carrier == null) carrier = carrier(candidate.directClassNames(), model);
+                String carrier = EntityRepresentations.classificationCarrier(
+                        model, matchedClasses, candidate.directClassNames());
                 if (carrier != null) {
                     if (!carrier.equals(candidate.typeName())
                             || !carrier.equals(candidate.typeKey())) changed = true;
@@ -162,28 +162,6 @@ public final class ReferentKindClassifier {
                     + summarizeQids(partial.unavailableQids()) + "\n");
         }
         return new Result(classified, unknown, unavailable, partial.unavailableQids());
-    }
-
-    /** Same carrier rule as the domain/store: deepest modeled class, then name. */
-    private static String carrier(Set<String> classes, GeneratedProjectModel model) {
-        String best = null;
-        int bestDepth = -1;
-        for (String candidate : classes) {
-            int depth = 0;
-            Set<String> seen = new java.util.HashSet<>();
-            String current = candidate;
-            while (current != null && seen.add(current)) {
-                depth++;
-                var cls = model.findClass(current);
-                current = cls == null || !cls.hasBase() ? null : cls.baseClassName();
-            }
-            if (depth > bestDepth || (depth == bestDepth
-                    && (best == null || candidate.compareTo(best) < 0))) {
-                best = candidate;
-                bestDepth = depth;
-            }
-        }
-        return best;
     }
 
     public record Result(

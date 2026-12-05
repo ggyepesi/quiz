@@ -1,14 +1,24 @@
 package domain.config;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import domain.datasource.EntityRef;
 import domain.datasource.graph.GraphDiscoveryConfiguration.StartNode;
 
 /** Local inputs to an imported graph; the traversal and stopping relation stay in its model. */
-public record ImportedGraphInputs(String graphId, StartNode start, String startClassId,
-                                  EntityRef stopAt) {
+public record ImportedGraphInputs(String graphId, StartNode start, String startClassId, EntityRef stopAt,
+                                  @JsonInclude(JsonInclude.Include.NON_EMPTY) String outputClassId) {
+    public ImportedGraphInputs(String graphId, StartNode start, String startClassId, EntityRef stopAt) {
+        this(graphId, start, startClassId, stopAt, "");
+    }
+
     public ImportedGraphInputs {
         graphId = DeclarationIds.clean(graphId);
         startClassId = DeclarationIds.clean(startClassId);
+        outputClassId = DeclarationIds.clean(outputClassId);
+    }
+
+    GeneratedClassModel resolvedOutput(GeneratedProjectModel project) {
+        return outputClassId.isEmpty() ? null : project.findClassById(outputClassId);
     }
 
     StartNode resolvedStart(GeneratedProjectModel project) {

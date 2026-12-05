@@ -1,0 +1,8 @@
+# Taxonomy — per-class counts, one row per save
+# counts every saved entity by class membership (ids include statement ids); classes overlap, so columns may exceed total
+2026-12-05T06:29:05	total=726	Taxon=726
+2026-12-05T13:34:45	total=748	Taxon=748
+2026-12-05T14:40:57	total=748	Taxon=748
+2026-12-05T15:39:22	total=748	Taxon=662	StartingSpecies=86
+2026-12-05T16:55:32	total=1552	Taxon=1552
+2026-12-05T17:10:40	total=1552	Taxon=1552

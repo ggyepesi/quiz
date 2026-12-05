@@ -4,6 +4,8 @@ import wikidata.WikidataSparqlClient;
 import domain.runtime.FieldOrigin;
 import domain.runtime.GenerationLog;
 import domain.runtime.WikidataDynamicObject;
+import objectview.field.FieldAccess;
+import objectview.field.FieldPath;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -280,7 +282,7 @@ public class TransformEngine {
 
         Map<WikidataDynamicObject, Set<WikidataDynamicObject>> ownedSources = new IdentityHashMap<>();
         for (WikidataDynamicObject src : sources) {
-            for (WikidataDynamicObject target : referencedObjects(src.get(c.refField()))) {
+            for (WikidataDynamicObject target : forwardReferences(src, c)) {
                 if (!isOfType.test(target, c.targetType())) {
                     if (!mayAssignTargetType) continue;
                     target.type(c.targetType());
@@ -296,6 +298,13 @@ public class TransformEngine {
         }
         ownedSources.forEach((target, records) ->
                 target.put(c.backRefField(), new ArrayList<>(records)));
+    }
+
+    static List<WikidataDynamicObject> forwardReferences(WikidataDynamicObject source, InvertConstruct invert) {
+        Object value = invert.readsOwnedPath()
+                ? FieldAccess.getPathValues(source, FieldPath.parse(invert.refField()))
+                : source.get(invert.refField());
+        return referencedObjects(value);
     }
 
     /**
@@ -932,7 +941,7 @@ public class TransformEngine {
                 : String.valueOf(v);
     }
 
-    private static List<WikidataDynamicObject> referencedObjects(Object value) {
+    static List<WikidataDynamicObject> referencedObjects(Object value) {
         if (value instanceof WikidataDynamicObject w) {
             return List.of(w);
         }

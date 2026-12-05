@@ -2,14 +2,14 @@
   "version" : 1,
   "constructs" : [ {
     "declarationId" : "decl:1c998ccc-1104-4d40-b7fd-688cfcbd1916",
-    "name" : "MammalSpecies",
+    "name" : "Mammal",
     "kind" : "CLASS",
     "artifact" : "mammals.snapshot.json"
   }, {
-    "declarationId" : "decl:a9e80dbb-f100-432a-a668-994c3c1be6d8",
-    "name" : "AncestorTaxonDiscovery",
-    "kind" : "GRAPH",
-    "artifact" : "ancestortaxondiscovery.graph.snapshot.json"
+    "declarationId" : "decl:b86dd8ce-5a0b-48eb-8622-477c9ed001ae",
+    "name" : "MammalDiscoverer",
+    "kind" : "CLASS",
+    "artifact" : "mammals.snapshot.json"
   }, {
     "declarationId" : "decl:e5331b48-ba5d-4611-a6e4-0d516d9222b9",
     "name" : "Taxon",
@@ -45,6 +45,16 @@
     "name" : "CountryOfCitizenship",
     "kind" : "SELECTION",
     "artifact" : "mammals.model.json"
+  }, {
+    "declarationId" : "decl:b4ebdb4f-54b3-45f1-8e29-95a67aceaae5",
+    "name" : "Felidae and Canidae starting taxa",
+    "kind" : "POPULATION",
+    "artifact" : "mammals.model.json"
+  }, {
+    "declarationId" : "decl:846bf19b-d574-43f9-be71-195a15562911",
+    "name" : "Felidae and Canidae taxonomy",
+    "kind" : "POPULATION",
+    "artifact" : "mammals.model.json"
   } ],
-  "snapshotSignature" : "model-v2:6637889a0c91c6056d454143e41a6d7672e98a9598b3d598d78ad2747e4327a3"
+  "snapshotSignature" : "model-v2:02342a17c084204c27ff9384ea15e4b4f35d2fc006d7ef0328596a83e07fa447"
 }

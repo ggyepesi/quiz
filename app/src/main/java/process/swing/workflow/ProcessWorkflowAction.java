@@ -51,6 +51,10 @@ public interface ProcessWorkflowAction<R, D> {
      * not be required to make the owning editor agree with what the process saved.
      */
     default void afterCompletion(ProcessOutcome<R> outcome) throws Exception { }
+    /** An error to show once, above the results of a completed run. */
+    default CompletionError completionError(ProcessOutcome<R> outcome) { return null; }
+    record CompletionError(String title, String message) { }
+
     void apply(List<D> decisions) throws Exception;
     /** Continuation invoked only after successful apply, confirmation, and dialog close. */
     default void afterApply() { }
