@@ -1,0 +1,50 @@
+{
+  "version" : 1,
+  "constructs" : [ {
+    "declarationId" : "decl:1e016b4c-eeab-474b-b76a-cfc6103fa74f",
+    "name" : "MammalSpecies",
+    "kind" : "CLASS",
+    "artifact" : "canidae.snapshot.json"
+  }, {
+    "declarationId" : "decl:672daf3d-cd57-4e29-ac4a-1b8b4cd37a80",
+    "name" : "AncestorTaxonDiscovery",
+    "kind" : "GRAPH",
+    "artifact" : "ancestortaxondiscovery.graph.snapshot.json"
+  }, {
+    "declarationId" : "decl:e5331b48-ba5d-4611-a6e4-0d516d9222b9",
+    "name" : "Taxon",
+    "kind" : "CLASS",
+    "artifact" : "canidae.snapshot.json"
+  }, {
+    "declarationId" : "decl:960e0600-84cc-4d45-879b-9e4c3462385d",
+    "name" : "Discovery",
+    "kind" : "CLASS",
+    "artifact" : "canidae.snapshot.json"
+  }, {
+    "declarationId" : "decl:403f9ae2-4696-3cac-9507-9b962b5bc3cd",
+    "name" : "Owner",
+    "kind" : "CLASS",
+    "artifact" : "canidae.snapshot.json"
+  }, {
+    "declarationId" : "decl:77dc6386-8693-4268-864a-2b2eb4bcbb44",
+    "name" : "Discoverer",
+    "kind" : "CLASS",
+    "artifact" : "canidae.snapshot.json"
+  }, {
+    "declarationId" : "decl:8bc9f38d-d5bf-4c60-a752-7e70331b6613",
+    "name" : "Person",
+    "kind" : "CLASS",
+    "artifact" : "canidae.snapshot.json"
+  }, {
+    "declarationId" : "decl:9bd23022-231c-30ce-b125-183ee2d31295",
+    "name" : "Name",
+    "kind" : "CLASS",
+    "artifact" : "canidae.snapshot.json"
+  }, {
+    "declarationId" : "decl:48cd7a4f-e0b0-4cf0-a957-b2980fe6376c",
+    "name" : "CountryOfCitizenship",
+    "kind" : "SELECTION",
+    "artifact" : "canidae.model.json"
+  } ],
+  "snapshotSignature" : "model-v2:8fae480d04be321198481c76379769a92d169f6c62ac7df21ccd294d6833c850"
+}

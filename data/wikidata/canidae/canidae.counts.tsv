@@ -1,0 +1,3 @@
+# Canidae — per-class counts, one row per save
+# counts every saved entity by class membership (ids include statement ids); classes overlap, so columns may exceed total
+2026-12-05T02:12:39	total=254	Taxon=101	MammalSpecies=40	Discovery=39	Name=28	Person=28	CountryOfCitizenship=18

@@ -349,14 +349,29 @@ class DesktopDemoTest {
     }
 
     private static DomainStorage prepareDemo(Path directory) throws Exception {
-        var prepare = new ProcessBuilder("bash", "../scripts/demo.sh", "prepare")
+        // A bundled snapshot must open without reading any editable project models.
+        Path distribution = directory.resolve("dist");
+        Path launcher = Files.createDirectories(distribution.resolve("scripts")).resolve("demo.sh");
+        Files.copy(Path.of("../scripts/demo.sh"), launcher);
+        Path bundledData = Files.createDirectories(distribution.resolve("demo"));
+        try (var files = Files.list(Path.of("../demo"))) {
+            for (Path file : files.filter(Files::isRegularFile).toList()) {
+                Files.copy(file, bundledData.resolve(file.getFileName()));
+            }
+        }
+        Path propertyLabels = Path.of("data/wikidata/properties.tsv");
+        Files.createDirectories(distribution.resolve(propertyLabels.getParent()));
+        Files.copy(Path.of("..").resolve(propertyLabels), distribution.resolve(propertyLabels));
+
+        Path workspace = directory.resolve("workspace");
+        var prepare = new ProcessBuilder("bash", launcher.toString(), "prepare")
                 .redirectErrorStream(true);
-        prepare.environment().put("QUIZ_DEMO_DIR", directory.toString());
+        prepare.environment().put("QUIZ_DEMO_DIR", workspace.toString());
         var setup = prepare.start();
         assertTrue(setup.waitFor(10, TimeUnit.SECONDS), "Preparing the local demo should finish quickly");
         assertEquals(0, setup.exitValue(), new String(setup.getInputStream().readAllBytes()));
 
-        return DomainStorage.in(directory.resolve("data/wikidata").toFile());
+        return DomainStorage.in(workspace.resolve("data/wikidata").toFile());
     }
 
     private static void showSavedInstances(DomainModel project, AtomicReference<UnifiedWorkbenchPanel> workbench,

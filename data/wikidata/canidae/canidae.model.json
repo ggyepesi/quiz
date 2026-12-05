@@ -1,0 +1,1143 @@
+{
+  "@class" : "domain.config.GeneratedProjectModel",
+  "name" : "Canidae",
+  "projectKind" : "DOMAIN",
+  "rootClass" : {
+    "@class" : "domain.config.GeneratedClassModel",
+    "declarationId" : "decl:1e016b4c-eeab-474b-b76a-cfc6103fa74f",
+    "className" : "MammalSpecies",
+    "baseClassName" : "Taxon",
+    "baseClassId" : "decl:e5331b48-ba5d-4611-a6e4-0d516d9222b9",
+    "discriminatorPid" : "P105",
+    "discriminatorQid" : "Q7432",
+    "subclassCondition" : {
+      "kind" : "PROPERTY_VALUE",
+      "propertyPid" : "P105",
+      "qid" : "Q7432",
+      "includeDescendants" : false
+    },
+    "alias" : "Mammal species (Canidae)",
+    "importedFrom" : "",
+    "classKind" : "SOURCE",
+    "graphSource" : null,
+    "generationDepth" : 1,
+    "instanceMapping" : {
+      "@class" : "domain.config.FieldSourceMapping",
+      "sourceQid" : "",
+      "sourceLabel" : "",
+      "propertyPid" : "",
+      "propertyLabel" : "",
+      "qualifierPid" : "",
+      "qualifierLabel" : "",
+      "subjectField" : "",
+      "matchValueField" : "",
+      "matchRoleField" : "",
+      "inverseField" : "",
+      "direction" : "ITEM_TO_ROOT",
+      "requireLabel" : false,
+      "labelLanguage" : "en",
+      "valueLanguage" : "",
+      "requireSitelink" : false,
+      "limit" : 40,
+      "rankBy" : "",
+      "rankDescending" : true,
+      "productionKind" : "AUTO",
+      "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
+      "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+      "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+      "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+      "sourceType" : "SPARQL"
+    },
+    "membership" : {
+      "kind" : "UNBOUNDED",
+      "qids" : [ "java.util.ImmutableCollections$ListN", [ ] ],
+      "relationPid" : "",
+      "selectionName" : "",
+      "selectionId" : "",
+      "includeDescendants" : false
+    },
+    "fields" : [ "java.util.ArrayList", [ {
+      "@class" : "domain.config.GeneratedFieldModel",
+      "name" : "image",
+      "type" : "IMAGE",
+      "entityClassName" : "",
+      "unclassedEntity" : false,
+      "cardinality" : "COLLECTION",
+      "renderMode" : "AUTO",
+      "required" : false,
+      "filterOperator" : null,
+      "filterValue" : null,
+      "edgeMembership" : "INHERIT",
+      "sortFieldName" : "",
+      "sortDescending" : false,
+      "unit" : "",
+      "mapping" : {
+        "@class" : "domain.config.FieldSourceMapping",
+        "sourceQid" : "",
+        "sourceLabel" : "",
+        "propertyPid" : "P18",
+        "propertyLabel" : "image",
+        "qualifierPid" : "",
+        "qualifierLabel" : "",
+        "subjectField" : "",
+        "matchValueField" : "",
+        "matchRoleField" : "",
+        "inverseField" : "",
+        "direction" : "ROOT_TO_ITEM",
+        "requireLabel" : true,
+        "labelLanguage" : "en",
+        "valueLanguage" : "",
+        "requireSitelink" : false,
+        "limit" : 200,
+        "rankBy" : "",
+        "rankDescending" : true,
+        "productionKind" : "AUTO",
+        "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "sourceType" : "SPARQL"
+      },
+      "sourceBindings" : [ "java.util.ArrayList", [ {
+        "target" : {
+          "scope" : "FIELD_VALUE",
+          "className" : "MammalSpecies",
+          "fieldPath" : "image",
+          "slot" : "PRIMARY_FIELD_VALUE",
+          "classDeclarationId" : "decl:1e016b4c-eeab-474b-b76a-cfc6103fa74f",
+          "contextClassName" : "",
+          "contextFieldPath" : "",
+          "contextClassDeclarationId" : ""
+        },
+        "recipe" : {
+          "providerId" : "wikidata",
+          "operationId" : "property-value",
+          "parameters" : {
+            "@class" : "java.util.ImmutableCollections$MapN",
+            "label" : "image",
+            "property" : "P18",
+            "sourceType" : "SPARQL",
+            "valueLanguage" : ""
+          }
+        }
+      } ] ],
+      "fields" : [ "java.util.ArrayList", [ ] ]
+    }, {
+      "@class" : "domain.config.GeneratedFieldModel",
+      "name" : "discovery",
+      "type" : "ENTITY",
+      "entityClassName" : "Discovery",
+      "entityDeclarationId" : "decl:960e0600-84cc-4d45-879b-9e4c3462385d",
+      "unclassedEntity" : false,
+      "cardinality" : "SINGLE",
+      "renderMode" : "INLINE_DETAILS",
+      "required" : false,
+      "filterOperator" : null,
+      "filterValue" : null,
+      "edgeMembership" : "INHERIT",
+      "sortFieldName" : "",
+      "sortDescending" : false,
+      "unit" : "",
+      "mapping" : {
+        "@class" : "domain.config.FieldSourceMapping",
+        "sourceQid" : "",
+        "sourceLabel" : "",
+        "propertyPid" : "",
+        "propertyLabel" : "",
+        "qualifierPid" : "",
+        "qualifierLabel" : "",
+        "subjectField" : "",
+        "matchValueField" : "",
+        "matchRoleField" : "",
+        "inverseField" : "",
+        "direction" : "ROOT_TO_ITEM",
+        "requireLabel" : true,
+        "labelLanguage" : "en",
+        "valueLanguage" : "",
+        "requireSitelink" : false,
+        "limit" : 200,
+        "rankBy" : "",
+        "rankDescending" : true,
+        "productionKind" : "OWNED_COMPONENT",
+        "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "sourceType" : "SPARQL"
+      },
+      "ownedFieldSources" : [ "java.util.ArrayList", [ {
+        "fieldPath" : "date",
+        "mapping" : {
+          "@class" : "domain.config.FieldSourceMapping",
+          "sourceQid" : "",
+          "sourceLabel" : "",
+          "propertyPid" : "P225",
+          "propertyLabel" : "taxon name",
+          "qualifierPid" : "P574",
+          "qualifierLabel" : "year of publication of scientific name for taxon",
+          "subjectField" : "",
+          "matchValueField" : "",
+          "matchRoleField" : "",
+          "inverseField" : "",
+          "direction" : "ROOT_TO_ITEM",
+          "requireLabel" : true,
+          "labelLanguage" : "en",
+          "valueLanguage" : "",
+          "requireSitelink" : false,
+          "limit" : 200,
+          "rankBy" : "",
+          "rankDescending" : true,
+          "productionKind" : "AUTO",
+          "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
+          "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+          "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+          "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+          "sourceType" : "SPARQL"
+        },
+        "sourceBindings" : [ "java.util.ArrayList", [ {
+          "target" : {
+            "scope" : "FIELD_VALUE",
+            "className" : "Discovery",
+            "fieldPath" : "date",
+            "slot" : "PRIMARY_FIELD_VALUE",
+            "classDeclarationId" : "",
+            "contextClassName" : "MammalSpecies",
+            "contextFieldPath" : "discovery",
+            "contextClassDeclarationId" : "decl:1e016b4c-eeab-474b-b76a-cfc6103fa74f"
+          },
+          "recipe" : {
+            "providerId" : "wikidata",
+            "operationId" : "property-value",
+            "parameters" : {
+              "@class" : "java.util.ImmutableCollections$MapN",
+              "label" : "taxon name",
+              "property" : "P225",
+              "sourceType" : "SPARQL",
+              "valueLanguage" : "",
+              "valueQualifier" : "P574"
+            }
+          }
+        } ] ]
+      }, {
+        "fieldPath" : "discoverers",
+        "mapping" : {
+          "@class" : "domain.config.FieldSourceMapping",
+          "sourceQid" : "",
+          "sourceLabel" : "",
+          "propertyPid" : "P225",
+          "propertyLabel" : "taxon name",
+          "qualifierPid" : "P405",
+          "qualifierLabel" : "taxon author",
+          "subjectField" : "",
+          "matchValueField" : "",
+          "matchRoleField" : "",
+          "inverseField" : "",
+          "direction" : "ROOT_TO_ITEM",
+          "requireLabel" : true,
+          "labelLanguage" : "en",
+          "valueLanguage" : "",
+          "requireSitelink" : false,
+          "limit" : 200,
+          "rankBy" : "",
+          "rankDescending" : true,
+          "productionKind" : "AUTO",
+          "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
+          "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+          "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+          "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+          "sourceType" : "SPARQL"
+        },
+        "sourceBindings" : [ "java.util.ArrayList", [ {
+          "target" : {
+            "scope" : "FIELD_VALUE",
+            "className" : "Discovery",
+            "fieldPath" : "discoverers",
+            "slot" : "PRIMARY_FIELD_VALUE",
+            "classDeclarationId" : "",
+            "contextClassName" : "MammalSpecies",
+            "contextFieldPath" : "discovery",
+            "contextClassDeclarationId" : "decl:1e016b4c-eeab-474b-b76a-cfc6103fa74f"
+          },
+          "recipe" : {
+            "providerId" : "wikidata",
+            "operationId" : "property-value",
+            "parameters" : {
+              "@class" : "java.util.ImmutableCollections$MapN",
+              "label" : "taxon name",
+              "property" : "P225",
+              "sourceType" : "SPARQL",
+              "valueLanguage" : "",
+              "valueQualifier" : "P405"
+            }
+          }
+        } ] ]
+      } ] ],
+      "fields" : [ "java.util.ArrayList", [ ] ]
+    }, {
+      "@class" : "domain.config.GeneratedFieldModel",
+      "name" : "rangeMaps",
+      "type" : "IMAGE",
+      "entityClassName" : "",
+      "unclassedEntity" : false,
+      "cardinality" : "COLLECTION",
+      "renderMode" : "AUTO",
+      "required" : false,
+      "filterOperator" : null,
+      "filterValue" : null,
+      "edgeMembership" : "INHERIT",
+      "sortFieldName" : "",
+      "sortDescending" : false,
+      "unit" : "",
+      "mapping" : {
+        "@class" : "domain.config.FieldSourceMapping",
+        "sourceQid" : "",
+        "sourceLabel" : "",
+        "propertyPid" : "P181",
+        "propertyLabel" : "taxon range map image",
+        "qualifierPid" : "",
+        "qualifierLabel" : "",
+        "subjectField" : "",
+        "matchValueField" : "",
+        "matchRoleField" : "",
+        "inverseField" : "",
+        "direction" : "ROOT_TO_ITEM",
+        "requireLabel" : true,
+        "labelLanguage" : "en",
+        "valueLanguage" : "",
+        "requireSitelink" : false,
+        "limit" : 200,
+        "rankBy" : "",
+        "rankDescending" : true,
+        "productionKind" : "AUTO",
+        "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "sourceType" : "SPARQL"
+      },
+      "sourceBindings" : [ "java.util.ArrayList", [ {
+        "target" : {
+          "scope" : "FIELD_VALUE",
+          "className" : "MammalSpecies",
+          "fieldPath" : "rangeMaps",
+          "slot" : "PRIMARY_FIELD_VALUE",
+          "classDeclarationId" : "decl:1e016b4c-eeab-474b-b76a-cfc6103fa74f",
+          "contextClassName" : "",
+          "contextFieldPath" : "",
+          "contextClassDeclarationId" : ""
+        },
+        "recipe" : {
+          "providerId" : "wikidata",
+          "operationId" : "property-value",
+          "parameters" : {
+            "@class" : "java.util.ImmutableCollections$MapN",
+            "label" : "taxon range map image",
+            "property" : "P181",
+            "sourceType" : "SPARQL",
+            "valueLanguage" : ""
+          }
+        }
+      } ] ],
+      "fields" : [ "java.util.ArrayList", [ ] ]
+    }, {
+      "@class" : "domain.config.GeneratedFieldModel",
+      "name" : "conservationStatus",
+      "type" : "ENTITY",
+      "entityClassName" : "",
+      "unclassedEntity" : true,
+      "cardinality" : "COLLECTION",
+      "renderMode" : "AUTO",
+      "required" : false,
+      "filterOperator" : null,
+      "filterValue" : null,
+      "edgeMembership" : "INHERIT",
+      "sortFieldName" : "",
+      "sortDescending" : false,
+      "unit" : "",
+      "mapping" : {
+        "@class" : "domain.config.FieldSourceMapping",
+        "sourceQid" : "",
+        "sourceLabel" : "",
+        "propertyPid" : "P141",
+        "propertyLabel" : "IUCN conservation status",
+        "qualifierPid" : "",
+        "qualifierLabel" : "",
+        "subjectField" : "",
+        "matchValueField" : "",
+        "matchRoleField" : "",
+        "inverseField" : "",
+        "direction" : "ROOT_TO_ITEM",
+        "requireLabel" : true,
+        "labelLanguage" : "en",
+        "valueLanguage" : "",
+        "requireSitelink" : false,
+        "limit" : 200,
+        "rankBy" : "",
+        "rankDescending" : true,
+        "productionKind" : "AUTO",
+        "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "sourceType" : "SPARQL"
+      },
+      "sourceBindings" : [ "java.util.ArrayList", [ {
+        "target" : {
+          "scope" : "FIELD_VALUE",
+          "className" : "MammalSpecies",
+          "fieldPath" : "conservationStatus",
+          "slot" : "PRIMARY_FIELD_VALUE",
+          "classDeclarationId" : "decl:1e016b4c-eeab-474b-b76a-cfc6103fa74f",
+          "contextClassName" : "",
+          "contextFieldPath" : "",
+          "contextClassDeclarationId" : ""
+        },
+        "recipe" : {
+          "providerId" : "wikidata",
+          "operationId" : "property-value",
+          "parameters" : {
+            "@class" : "java.util.ImmutableCollections$MapN",
+            "label" : "IUCN conservation status",
+            "property" : "P141",
+            "sourceType" : "SPARQL",
+            "valueLanguage" : ""
+          }
+        }
+      } ] ],
+      "fields" : [ "java.util.ArrayList", [ ] ]
+    } ] ],
+    "seedQids" : [ "java.util.ArrayList", [ "Q8332", "Q18498", "Q44299", "Q82738", "Q128098", "Q131564", "Q132585", "Q133189", "Q173651", "Q184389", "Q187024", "Q188957", "Q191737", "Q200400", "Q205935", "Q214835", "Q215250", "Q217291", "Q257432", "Q263706", "Q272933", "Q295994", "Q319070", "Q321376", "Q331850", "Q373558", "Q601913", "Q631167", "Q722180", "Q739525", "Q745751", "Q832036", "Q842467", "Q20717272", "Q28196316", "Q55693842", "Q105272263", "Q122835073", "Q125814326", "Q125815593" ] ],
+    "populationSource" : {
+      "providerId" : "wikidata",
+      "operationId" : "seed-list",
+      "parameters" : {
+        "@class" : "java.util.ImmutableCollections$Map1",
+        "ids" : "Q8332,Q18498,Q44299,Q82738,Q128098,Q131564,Q132585,Q133189,Q173651,Q184389,Q187024,Q188957,Q191737,Q200400,Q205935,Q214835,Q215250,Q217291,Q257432,Q263706,Q272933,Q295994,Q319070,Q321376,Q331850,Q373558,Q601913,Q631167,Q722180,Q739525,Q745751,Q832036,Q842467,Q20717272,Q28196316,Q55693842,Q105272263,Q122835073,Q125814326,Q125815593"
+      }
+    },
+    "populationMode" : "GENERATED",
+    "sourceBindings" : [ "java.util.ArrayList", [ {
+      "target" : {
+        "scope" : "CLASS_POPULATION",
+        "className" : "MammalSpecies",
+        "fieldPath" : "",
+        "slot" : "CLASS_POPULATION",
+        "classDeclarationId" : "decl:1e016b4c-eeab-474b-b76a-cfc6103fa74f",
+        "contextClassName" : "",
+        "contextFieldPath" : "",
+        "contextClassDeclarationId" : ""
+      },
+      "recipe" : {
+        "providerId" : "wikidata",
+        "operationId" : "seed-list",
+        "parameters" : {
+          "@class" : "java.util.ImmutableCollections$Map1",
+          "ids" : "Q8332,Q18498,Q44299,Q82738,Q128098,Q131564,Q132585,Q133189,Q173651,Q184389,Q187024,Q188957,Q191737,Q200400,Q205935,Q214835,Q215250,Q217291,Q257432,Q263706,Q272933,Q295994,Q319070,Q321376,Q331850,Q373558,Q601913,Q631167,Q722180,Q739525,Q745751,Q832036,Q842467,Q20717272,Q28196316,Q55693842,Q105272263,Q122835073,Q125814326,Q125815593"
+        }
+      }
+    }, {
+      "target" : {
+        "scope" : "CLASS_IDENTITY",
+        "className" : "MammalSpecies",
+        "fieldPath" : "",
+        "slot" : "CLASS_IDENTITY",
+        "classDeclarationId" : "decl:1e016b4c-eeab-474b-b76a-cfc6103fa74f",
+        "contextClassName" : "",
+        "contextFieldPath" : "",
+        "contextClassDeclarationId" : ""
+      },
+      "recipe" : {
+        "providerId" : "wikidata",
+        "operationId" : "identifier",
+        "parameters" : {
+          "@class" : "java.util.ImmutableCollections$MapN"
+        }
+      }
+    }, {
+      "target" : {
+        "scope" : "CLASS_NAMES",
+        "className" : "MammalSpecies",
+        "fieldPath" : "",
+        "slot" : "CLASS_LABEL",
+        "classDeclarationId" : "decl:1e016b4c-eeab-474b-b76a-cfc6103fa74f",
+        "contextClassName" : "",
+        "contextFieldPath" : "",
+        "contextClassDeclarationId" : ""
+      },
+      "recipe" : {
+        "providerId" : "wikidata",
+        "operationId" : "label",
+        "parameters" : {
+          "@class" : "java.util.ImmutableCollections$MapN"
+        }
+      }
+    }, {
+      "target" : {
+        "scope" : "CLASS_NAMES",
+        "className" : "MammalSpecies",
+        "fieldPath" : "",
+        "slot" : "CLASS_ALIASES",
+        "classDeclarationId" : "decl:1e016b4c-eeab-474b-b76a-cfc6103fa74f",
+        "contextClassName" : "",
+        "contextFieldPath" : "",
+        "contextClassDeclarationId" : ""
+      },
+      "recipe" : {
+        "providerId" : "wikidata",
+        "operationId" : "aliases",
+        "parameters" : {
+          "@class" : "java.util.ImmutableCollections$MapN"
+        }
+      }
+    } ] ],
+    "canonical" : {
+      "@class" : "domain.config.CanonicalSpec",
+      "keyFields" : [ "java.util.ArrayList", [ ] ],
+      "reductions" : {
+        "@class" : "java.util.LinkedHashMap"
+      },
+      "missingKeyPolicy" : "INCOMPLETE_GROUP",
+      "duplicatePolicy" : [ "domain.config.CanonicalSpec$DuplicatePolicy", "KEEP_ONE" ],
+      "displayNameMode" : "LABEL",
+      "displayNameField" : "",
+      "displayNameTemplate" : "",
+      "labelLanguage" : "en",
+      "primaryListField" : ""
+    }
+  },
+  "generationDepth" : 1,
+  "classes" : [ "java.util.ArrayList", [ {
+    "@class" : "domain.config.GeneratedClassModel",
+    "declarationId" : "decl:1e016b4c-eeab-474b-b76a-cfc6103fa74f",
+    "className" : "MammalSpecies",
+    "baseClassName" : "Taxon",
+    "baseClassId" : "decl:e5331b48-ba5d-4611-a6e4-0d516d9222b9",
+    "discriminatorPid" : "P105",
+    "discriminatorQid" : "Q7432",
+    "subclassCondition" : {
+      "kind" : "PROPERTY_VALUE",
+      "propertyPid" : "P105",
+      "qid" : "Q7432",
+      "includeDescendants" : false
+    },
+    "alias" : "Mammal species (Canidae)",
+    "importedFrom" : "",
+    "classKind" : "SOURCE",
+    "graphSource" : null,
+    "generationDepth" : 1,
+    "instanceMapping" : {
+      "@class" : "domain.config.FieldSourceMapping",
+      "sourceQid" : "",
+      "sourceLabel" : "",
+      "propertyPid" : "",
+      "propertyLabel" : "",
+      "qualifierPid" : "",
+      "qualifierLabel" : "",
+      "subjectField" : "",
+      "matchValueField" : "",
+      "matchRoleField" : "",
+      "inverseField" : "",
+      "direction" : "ITEM_TO_ROOT",
+      "requireLabel" : false,
+      "labelLanguage" : "en",
+      "valueLanguage" : "",
+      "requireSitelink" : false,
+      "limit" : 40,
+      "rankBy" : "",
+      "rankDescending" : true,
+      "productionKind" : "AUTO",
+      "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
+      "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+      "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+      "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+      "sourceType" : "SPARQL"
+    },
+    "membership" : {
+      "kind" : "UNBOUNDED",
+      "qids" : [ "java.util.ImmutableCollections$ListN", [ ] ],
+      "relationPid" : "",
+      "selectionName" : "",
+      "selectionId" : "",
+      "includeDescendants" : false
+    },
+    "fields" : [ "java.util.ArrayList", [ {
+      "@class" : "domain.config.GeneratedFieldModel",
+      "name" : "image",
+      "type" : "IMAGE",
+      "entityClassName" : "",
+      "unclassedEntity" : false,
+      "cardinality" : "COLLECTION",
+      "renderMode" : "AUTO",
+      "required" : false,
+      "filterOperator" : null,
+      "filterValue" : null,
+      "edgeMembership" : "INHERIT",
+      "sortFieldName" : "",
+      "sortDescending" : false,
+      "unit" : "",
+      "mapping" : {
+        "@class" : "domain.config.FieldSourceMapping",
+        "sourceQid" : "",
+        "sourceLabel" : "",
+        "propertyPid" : "P18",
+        "propertyLabel" : "image",
+        "qualifierPid" : "",
+        "qualifierLabel" : "",
+        "subjectField" : "",
+        "matchValueField" : "",
+        "matchRoleField" : "",
+        "inverseField" : "",
+        "direction" : "ROOT_TO_ITEM",
+        "requireLabel" : true,
+        "labelLanguage" : "en",
+        "valueLanguage" : "",
+        "requireSitelink" : false,
+        "limit" : 200,
+        "rankBy" : "",
+        "rankDescending" : true,
+        "productionKind" : "AUTO",
+        "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "sourceType" : "SPARQL"
+      },
+      "sourceBindings" : [ "java.util.ArrayList", [ {
+        "target" : {
+          "scope" : "FIELD_VALUE",
+          "className" : "MammalSpecies",
+          "fieldPath" : "image",
+          "slot" : "PRIMARY_FIELD_VALUE",
+          "classDeclarationId" : "decl:1e016b4c-eeab-474b-b76a-cfc6103fa74f",
+          "contextClassName" : "",
+          "contextFieldPath" : "",
+          "contextClassDeclarationId" : ""
+        },
+        "recipe" : {
+          "providerId" : "wikidata",
+          "operationId" : "property-value",
+          "parameters" : {
+            "@class" : "java.util.ImmutableCollections$MapN",
+            "label" : "image",
+            "property" : "P18",
+            "sourceType" : "SPARQL",
+            "valueLanguage" : ""
+          }
+        }
+      } ] ],
+      "fields" : [ "java.util.ArrayList", [ ] ]
+    }, {
+      "@class" : "domain.config.GeneratedFieldModel",
+      "name" : "discovery",
+      "type" : "ENTITY",
+      "entityClassName" : "Discovery",
+      "entityDeclarationId" : "decl:960e0600-84cc-4d45-879b-9e4c3462385d",
+      "unclassedEntity" : false,
+      "cardinality" : "SINGLE",
+      "renderMode" : "INLINE_DETAILS",
+      "required" : false,
+      "filterOperator" : null,
+      "filterValue" : null,
+      "edgeMembership" : "INHERIT",
+      "sortFieldName" : "",
+      "sortDescending" : false,
+      "unit" : "",
+      "mapping" : {
+        "@class" : "domain.config.FieldSourceMapping",
+        "sourceQid" : "",
+        "sourceLabel" : "",
+        "propertyPid" : "",
+        "propertyLabel" : "",
+        "qualifierPid" : "",
+        "qualifierLabel" : "",
+        "subjectField" : "",
+        "matchValueField" : "",
+        "matchRoleField" : "",
+        "inverseField" : "",
+        "direction" : "ROOT_TO_ITEM",
+        "requireLabel" : true,
+        "labelLanguage" : "en",
+        "valueLanguage" : "",
+        "requireSitelink" : false,
+        "limit" : 200,
+        "rankBy" : "",
+        "rankDescending" : true,
+        "productionKind" : "OWNED_COMPONENT",
+        "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "sourceType" : "SPARQL"
+      },
+      "ownedFieldSources" : [ "java.util.ArrayList", [ {
+        "fieldPath" : "date",
+        "mapping" : {
+          "@class" : "domain.config.FieldSourceMapping",
+          "sourceQid" : "",
+          "sourceLabel" : "",
+          "propertyPid" : "P225",
+          "propertyLabel" : "taxon name",
+          "qualifierPid" : "P574",
+          "qualifierLabel" : "year of publication of scientific name for taxon",
+          "subjectField" : "",
+          "matchValueField" : "",
+          "matchRoleField" : "",
+          "inverseField" : "",
+          "direction" : "ROOT_TO_ITEM",
+          "requireLabel" : true,
+          "labelLanguage" : "en",
+          "valueLanguage" : "",
+          "requireSitelink" : false,
+          "limit" : 200,
+          "rankBy" : "",
+          "rankDescending" : true,
+          "productionKind" : "AUTO",
+          "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
+          "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+          "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+          "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+          "sourceType" : "SPARQL"
+        },
+        "sourceBindings" : [ "java.util.ArrayList", [ {
+          "target" : {
+            "scope" : "FIELD_VALUE",
+            "className" : "Discovery",
+            "fieldPath" : "date",
+            "slot" : "PRIMARY_FIELD_VALUE",
+            "classDeclarationId" : "",
+            "contextClassName" : "MammalSpecies",
+            "contextFieldPath" : "discovery",
+            "contextClassDeclarationId" : "decl:1e016b4c-eeab-474b-b76a-cfc6103fa74f"
+          },
+          "recipe" : {
+            "providerId" : "wikidata",
+            "operationId" : "property-value",
+            "parameters" : {
+              "@class" : "java.util.ImmutableCollections$MapN",
+              "label" : "taxon name",
+              "property" : "P225",
+              "sourceType" : "SPARQL",
+              "valueLanguage" : "",
+              "valueQualifier" : "P574"
+            }
+          }
+        } ] ]
+      }, {
+        "fieldPath" : "discoverers",
+        "mapping" : {
+          "@class" : "domain.config.FieldSourceMapping",
+          "sourceQid" : "",
+          "sourceLabel" : "",
+          "propertyPid" : "P225",
+          "propertyLabel" : "taxon name",
+          "qualifierPid" : "P405",
+          "qualifierLabel" : "taxon author",
+          "subjectField" : "",
+          "matchValueField" : "",
+          "matchRoleField" : "",
+          "inverseField" : "",
+          "direction" : "ROOT_TO_ITEM",
+          "requireLabel" : true,
+          "labelLanguage" : "en",
+          "valueLanguage" : "",
+          "requireSitelink" : false,
+          "limit" : 200,
+          "rankBy" : "",
+          "rankDescending" : true,
+          "productionKind" : "AUTO",
+          "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
+          "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+          "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+          "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+          "sourceType" : "SPARQL"
+        },
+        "sourceBindings" : [ "java.util.ArrayList", [ {
+          "target" : {
+            "scope" : "FIELD_VALUE",
+            "className" : "Discovery",
+            "fieldPath" : "discoverers",
+            "slot" : "PRIMARY_FIELD_VALUE",
+            "classDeclarationId" : "",
+            "contextClassName" : "MammalSpecies",
+            "contextFieldPath" : "discovery",
+            "contextClassDeclarationId" : "decl:1e016b4c-eeab-474b-b76a-cfc6103fa74f"
+          },
+          "recipe" : {
+            "providerId" : "wikidata",
+            "operationId" : "property-value",
+            "parameters" : {
+              "@class" : "java.util.ImmutableCollections$MapN",
+              "label" : "taxon name",
+              "property" : "P225",
+              "sourceType" : "SPARQL",
+              "valueLanguage" : "",
+              "valueQualifier" : "P405"
+            }
+          }
+        } ] ]
+      } ] ],
+      "fields" : [ "java.util.ArrayList", [ ] ]
+    }, {
+      "@class" : "domain.config.GeneratedFieldModel",
+      "name" : "rangeMaps",
+      "type" : "IMAGE",
+      "entityClassName" : "",
+      "unclassedEntity" : false,
+      "cardinality" : "COLLECTION",
+      "renderMode" : "AUTO",
+      "required" : false,
+      "filterOperator" : null,
+      "filterValue" : null,
+      "edgeMembership" : "INHERIT",
+      "sortFieldName" : "",
+      "sortDescending" : false,
+      "unit" : "",
+      "mapping" : {
+        "@class" : "domain.config.FieldSourceMapping",
+        "sourceQid" : "",
+        "sourceLabel" : "",
+        "propertyPid" : "P181",
+        "propertyLabel" : "taxon range map image",
+        "qualifierPid" : "",
+        "qualifierLabel" : "",
+        "subjectField" : "",
+        "matchValueField" : "",
+        "matchRoleField" : "",
+        "inverseField" : "",
+        "direction" : "ROOT_TO_ITEM",
+        "requireLabel" : true,
+        "labelLanguage" : "en",
+        "valueLanguage" : "",
+        "requireSitelink" : false,
+        "limit" : 200,
+        "rankBy" : "",
+        "rankDescending" : true,
+        "productionKind" : "AUTO",
+        "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "sourceType" : "SPARQL"
+      },
+      "sourceBindings" : [ "java.util.ArrayList", [ {
+        "target" : {
+          "scope" : "FIELD_VALUE",
+          "className" : "MammalSpecies",
+          "fieldPath" : "rangeMaps",
+          "slot" : "PRIMARY_FIELD_VALUE",
+          "classDeclarationId" : "decl:1e016b4c-eeab-474b-b76a-cfc6103fa74f",
+          "contextClassName" : "",
+          "contextFieldPath" : "",
+          "contextClassDeclarationId" : ""
+        },
+        "recipe" : {
+          "providerId" : "wikidata",
+          "operationId" : "property-value",
+          "parameters" : {
+            "@class" : "java.util.ImmutableCollections$MapN",
+            "label" : "taxon range map image",
+            "property" : "P181",
+            "sourceType" : "SPARQL",
+            "valueLanguage" : ""
+          }
+        }
+      } ] ],
+      "fields" : [ "java.util.ArrayList", [ ] ]
+    }, {
+      "@class" : "domain.config.GeneratedFieldModel",
+      "name" : "conservationStatus",
+      "type" : "ENTITY",
+      "entityClassName" : "",
+      "unclassedEntity" : true,
+      "cardinality" : "COLLECTION",
+      "renderMode" : "AUTO",
+      "required" : false,
+      "filterOperator" : null,
+      "filterValue" : null,
+      "edgeMembership" : "INHERIT",
+      "sortFieldName" : "",
+      "sortDescending" : false,
+      "unit" : "",
+      "mapping" : {
+        "@class" : "domain.config.FieldSourceMapping",
+        "sourceQid" : "",
+        "sourceLabel" : "",
+        "propertyPid" : "P141",
+        "propertyLabel" : "IUCN conservation status",
+        "qualifierPid" : "",
+        "qualifierLabel" : "",
+        "subjectField" : "",
+        "matchValueField" : "",
+        "matchRoleField" : "",
+        "inverseField" : "",
+        "direction" : "ROOT_TO_ITEM",
+        "requireLabel" : true,
+        "labelLanguage" : "en",
+        "valueLanguage" : "",
+        "requireSitelink" : false,
+        "limit" : 200,
+        "rankBy" : "",
+        "rankDescending" : true,
+        "productionKind" : "AUTO",
+        "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "sourceType" : "SPARQL"
+      },
+      "sourceBindings" : [ "java.util.ArrayList", [ {
+        "target" : {
+          "scope" : "FIELD_VALUE",
+          "className" : "MammalSpecies",
+          "fieldPath" : "conservationStatus",
+          "slot" : "PRIMARY_FIELD_VALUE",
+          "classDeclarationId" : "decl:1e016b4c-eeab-474b-b76a-cfc6103fa74f",
+          "contextClassName" : "",
+          "contextFieldPath" : "",
+          "contextClassDeclarationId" : ""
+        },
+        "recipe" : {
+          "providerId" : "wikidata",
+          "operationId" : "property-value",
+          "parameters" : {
+            "@class" : "java.util.ImmutableCollections$MapN",
+            "label" : "IUCN conservation status",
+            "property" : "P141",
+            "sourceType" : "SPARQL",
+            "valueLanguage" : ""
+          }
+        }
+      } ] ],
+      "fields" : [ "java.util.ArrayList", [ ] ]
+    } ] ],
+    "seedQids" : [ "java.util.ArrayList", [ "Q8332", "Q18498", "Q44299", "Q82738", "Q128098", "Q131564", "Q132585", "Q133189", "Q173651", "Q184389", "Q187024", "Q188957", "Q191737", "Q200400", "Q205935", "Q214835", "Q215250", "Q217291", "Q257432", "Q263706", "Q272933", "Q295994", "Q319070", "Q321376", "Q331850", "Q373558", "Q601913", "Q631167", "Q722180", "Q739525", "Q745751", "Q832036", "Q842467", "Q20717272", "Q28196316", "Q55693842", "Q105272263", "Q122835073", "Q125814326", "Q125815593" ] ],
+    "populationSource" : {
+      "providerId" : "wikidata",
+      "operationId" : "seed-list",
+      "parameters" : {
+        "@class" : "java.util.ImmutableCollections$Map1",
+        "ids" : "Q8332,Q18498,Q44299,Q82738,Q128098,Q131564,Q132585,Q133189,Q173651,Q184389,Q187024,Q188957,Q191737,Q200400,Q205935,Q214835,Q215250,Q217291,Q257432,Q263706,Q272933,Q295994,Q319070,Q321376,Q331850,Q373558,Q601913,Q631167,Q722180,Q739525,Q745751,Q832036,Q842467,Q20717272,Q28196316,Q55693842,Q105272263,Q122835073,Q125814326,Q125815593"
+      }
+    },
+    "populationMode" : "GENERATED",
+    "sourceBindings" : [ "java.util.ArrayList", [ {
+      "target" : {
+        "scope" : "CLASS_POPULATION",
+        "className" : "MammalSpecies",
+        "fieldPath" : "",
+        "slot" : "CLASS_POPULATION",
+        "classDeclarationId" : "decl:1e016b4c-eeab-474b-b76a-cfc6103fa74f",
+        "contextClassName" : "",
+        "contextFieldPath" : "",
+        "contextClassDeclarationId" : ""
+      },
+      "recipe" : {
+        "providerId" : "wikidata",
+        "operationId" : "seed-list",
+        "parameters" : {
+          "@class" : "java.util.ImmutableCollections$Map1",
+          "ids" : "Q8332,Q18498,Q44299,Q82738,Q128098,Q131564,Q132585,Q133189,Q173651,Q184389,Q187024,Q188957,Q191737,Q200400,Q205935,Q214835,Q215250,Q217291,Q257432,Q263706,Q272933,Q295994,Q319070,Q321376,Q331850,Q373558,Q601913,Q631167,Q722180,Q739525,Q745751,Q832036,Q842467,Q20717272,Q28196316,Q55693842,Q105272263,Q122835073,Q125814326,Q125815593"
+        }
+      }
+    }, {
+      "target" : {
+        "scope" : "CLASS_IDENTITY",
+        "className" : "MammalSpecies",
+        "fieldPath" : "",
+        "slot" : "CLASS_IDENTITY",
+        "classDeclarationId" : "decl:1e016b4c-eeab-474b-b76a-cfc6103fa74f",
+        "contextClassName" : "",
+        "contextFieldPath" : "",
+        "contextClassDeclarationId" : ""
+      },
+      "recipe" : {
+        "providerId" : "wikidata",
+        "operationId" : "identifier",
+        "parameters" : {
+          "@class" : "java.util.ImmutableCollections$MapN"
+        }
+      }
+    }, {
+      "target" : {
+        "scope" : "CLASS_NAMES",
+        "className" : "MammalSpecies",
+        "fieldPath" : "",
+        "slot" : "CLASS_LABEL",
+        "classDeclarationId" : "decl:1e016b4c-eeab-474b-b76a-cfc6103fa74f",
+        "contextClassName" : "",
+        "contextFieldPath" : "",
+        "contextClassDeclarationId" : ""
+      },
+      "recipe" : {
+        "providerId" : "wikidata",
+        "operationId" : "label",
+        "parameters" : {
+          "@class" : "java.util.ImmutableCollections$MapN"
+        }
+      }
+    }, {
+      "target" : {
+        "scope" : "CLASS_NAMES",
+        "className" : "MammalSpecies",
+        "fieldPath" : "",
+        "slot" : "CLASS_ALIASES",
+        "classDeclarationId" : "decl:1e016b4c-eeab-474b-b76a-cfc6103fa74f",
+        "contextClassName" : "",
+        "contextFieldPath" : "",
+        "contextClassDeclarationId" : ""
+      },
+      "recipe" : {
+        "providerId" : "wikidata",
+        "operationId" : "aliases",
+        "parameters" : {
+          "@class" : "java.util.ImmutableCollections$MapN"
+        }
+      }
+    } ] ],
+    "canonical" : {
+      "@class" : "domain.config.CanonicalSpec",
+      "keyFields" : [ "java.util.ArrayList", [ ] ],
+      "reductions" : {
+        "@class" : "java.util.LinkedHashMap"
+      },
+      "missingKeyPolicy" : "INCOMPLETE_GROUP",
+      "duplicatePolicy" : [ "domain.config.CanonicalSpec$DuplicatePolicy", "KEEP_ONE" ],
+      "displayNameMode" : "LABEL",
+      "displayNameField" : "",
+      "displayNameTemplate" : "",
+      "labelLanguage" : "en",
+      "primaryListField" : ""
+    }
+  }, {
+    "@class" : "domain.config.GeneratedClassModel",
+    "declarationId" : "decl:672daf3d-cd57-4e29-ac4a-1b8b4cd37a80",
+    "className" : "AncestorTaxonDiscovery",
+    "baseClassName" : "",
+    "discriminatorPid" : "",
+    "discriminatorQid" : "",
+    "subclassCondition" : {
+      "kind" : "NONE",
+      "includeDescendants" : false
+    },
+    "alias" : "",
+    "importedFrom" : "",
+    "classKind" : "GRAPH",
+    "graphSource" : {
+      "startNode" : {
+        "qidSourceClass" : "MammalSpecies",
+        "populationSelection" : "",
+        "use" : "INTERMEDIATE_ONLY",
+        "populationSelectionId" : ""
+      },
+      "nextNodes" : [ "java.util.ImmutableCollections$ListN", [ {
+        "property" : {
+          "providerId" : "wikidata",
+          "relationId" : "P171"
+        },
+        "directionFromPrevious" : "OUTGOING",
+        "use" : "CLASS_POPULATION",
+        "populationClass" : "Taxon",
+        "evidenceCondition" : null,
+        "alternativeEdges" : [ "java.util.ImmutableCollections$ListN", [ ] ],
+        "populationOperation" : "ADD",
+        "repeatUntilStable" : true,
+        "admissionPopulationSelection" : "",
+        "admissionPopulationSelectionId" : ""
+      } ] ]
+    },
+    "generationDepth" : 1,
+    "instanceMapping" : {
+      "@class" : "domain.config.FieldSourceMapping",
+      "sourceQid" : "",
+      "sourceLabel" : "",
+      "propertyPid" : "",
+      "propertyLabel" : "",
+      "qualifierPid" : "",
+      "qualifierLabel" : "",
+      "subjectField" : "",
+      "matchValueField" : "",
+      "matchRoleField" : "",
+      "inverseField" : "",
+      "direction" : "ITEM_TO_ROOT",
+      "requireLabel" : true,
+      "labelLanguage" : "en",
+      "valueLanguage" : "",
+      "requireSitelink" : false,
+      "limit" : 200,
+      "rankBy" : "",
+      "rankDescending" : true,
+      "productionKind" : "AUTO",
+      "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
+      "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+      "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+      "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+      "sourceType" : "SPARQL"
+    },
+    "membership" : {
+      "kind" : "UNBOUNDED",
+      "qids" : [ "java.util.ImmutableCollections$ListN", [ ] ],
+      "relationPid" : "",
+      "selectionName" : "",
+      "selectionId" : "",
+      "includeDescendants" : false
+    },
+    "fields" : [ "java.util.ArrayList", [ ] ],
+    "seedQids" : [ "java.util.ArrayList", [ ] ],
+    "populationMode" : "GENERATED",
+    "canonical" : {
+      "@class" : "domain.config.CanonicalSpec",
+      "keyFields" : [ "java.util.ArrayList", [ ] ],
+      "reductions" : {
+        "@class" : "java.util.LinkedHashMap"
+      },
+      "missingKeyPolicy" : "INCOMPLETE_GROUP",
+      "duplicatePolicy" : [ "domain.config.CanonicalSpec$DuplicatePolicy", "KEEP_ONE" ],
+      "displayNameMode" : "LABEL",
+      "displayNameField" : "",
+      "displayNameTemplate" : "",
+      "labelLanguage" : "en",
+      "primaryListField" : ""
+    }
+  } ] ],
+  "selections" : [ "java.util.ArrayList", [ {
+    "@class" : "domain.config.VocabularySelection",
+    "name" : "CountryOfCitizenship",
+    "declarationId" : "decl:48cd7a4f-e0b0-4cf0-a957-b2980fe6376c",
+    "kind" : "VOCABULARY"
+  } ] ],
+  "entityKindRules" : [ "java.util.ArrayList", [ ] ],
+  "entityRepresentationRules" : [ "java.util.ArrayList", [ {
+    "roleClassName" : "Owner",
+    "roleClassId" : "decl:403f9ae2-4696-3cac-9507-9b962b5bc3cd",
+    "representationClassName" : "MammalSpecies",
+    "representationClassId" : "decl:1e016b4c-eeab-474b-b76a-cfc6103fa74f"
+  } ] ],
+  "imports" : [ "java.util.ArrayList", [ {
+    "modelName" : "Taxonomy",
+    "classNames" : [ "java.util.ArrayList", [ "Taxon" ] ]
+  }, {
+    "modelName" : "Discovery",
+    "classNames" : [ "java.util.ArrayList", [ "Discovery", "Discoverer", "Owner" ] ]
+  }, {
+    "modelName" : "Person",
+    "classNames" : [ "java.util.ArrayList", [ "Person", "Name" ] ]
+  } ] ],
+  "buildOperations" : [ "java.util.ArrayList", [ {
+    "declarationId" : "decl:6bc31cf3-2f6e-47f6-8ff1-e0f31ebf2636",
+    "kind" : "GENERATE_PROJECT"
+  }, {
+    "declarationId" : "decl:8f17d178-8aed-4fd9-9b60-d456cfc13bf0",
+    "kind" : "RUN_GRAPH_CONSTRAINT",
+    "targetDeclarationId" : "decl:672daf3d-cd57-4e29-ac4a-1b8b4cd37a80"
+  }, {
+    "declarationId" : "decl:d1d5c599-2c34-46f7-a7d2-06a064eca741",
+    "kind" : "APPLY_GRAPH_DECISIONS",
+    "targetDeclarationId" : "decl:672daf3d-cd57-4e29-ac4a-1b8b4cd37a80"
+  }, {
+    "declarationId" : "decl:810f7314-4a59-40dd-9da6-94dad6d7e410",
+    "kind" : "GENERATE_PROJECT"
+  }, {
+    "declarationId" : "decl:510bc585-ee81-4da9-91f2-c57946e8d97d",
+    "kind" : "SAVE_PROJECT_RESULT"
+  } ] ]
+}

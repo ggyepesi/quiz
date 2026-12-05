@@ -53,10 +53,10 @@ done
 for file in cats.model.json cats.ruletree.json cats.snapshot.json cats.constructs.json cats-credits.md; do
   copy_missing "$repo_dir/demo/$file" "$cats/$file"
 done
-# The Cats model resolves its imports from the workspace like any other project.
+# Install the versions of the imports used to build the Cats snapshot.
 for model in taxonomy discovery person; do
   mkdir -p "$store/$model"
-  copy_missing "$repo_dir/data/wikidata/$model/$model.model.json" "$store/$model/$model.model.json"
+  copy_missing "$repo_dir/demo/$model.model.json" "$store/$model/$model.model.json"
 done
 for file in egyptiangods.model.json egyptiangods.ruletree.json egyptiangods.curation.json \
     egyptiangods.snapshot.json egyptiangods.constructs.json egyptiangods-credits.md; do
