@@ -105,6 +105,45 @@ class SameQidDifferentModeledTypesMappingTest {
         }
     }
 
+    @Test void cyclicReferencesPopulateEachModeledRepresentationOnce() throws Exception {
+        var project = new GeneratedProjectModel();
+        var mammal = new GeneratedClassModel("Mammal");
+        mammal.addField("synonyms", FieldType.ENTITY, FieldCardinality.COLLECTION)
+                .entityClassName("TaxonSynonym");
+        mammal.addField("relatedMammals", FieldType.ENTITY, FieldCardinality.COLLECTION)
+                .entityClassName("Mammal");
+        project.rootClass(mammal);
+        project.addClass(new GeneratedClassModel("TaxonSynonym"));
+
+        var shared = new WikidataDynamicObject("Q1", "Example taxon") {
+            private int reads;
+
+            @Override public Object get(String fieldName) {
+                if (fieldName.equals("relatedMammals")) {
+                    // Fail deterministically if the cycle keeps scheduling the same
+                    // merge, without leaving an unbounded worker behind in the test.
+                    assertTrue(++reads <= 8, "The Mammal representation was populated repeatedly");
+                }
+                return super.get(fieldName);
+            }
+        };
+        shared.type("Mammal");
+        shared.assignClass("TaxonSynonym");
+        shared.put("synonyms", List.of(shared));
+        shared.put("relatedMammals", List.of(shared));
+
+        try (var runtime = new GeneratedViewableRuntimeBuilder().build(project)) {
+            var mapped = new GeneratedViewableMapper(runtime).mapRoots(List.of(shared)).getFirst();
+            var synonyms = (List<?>) mapped.getClass().getDeclaredField("synonyms").get(mapped);
+            var related = (List<?>) mapped.getClass().getDeclaredField("relatedMammals").get(mapped);
+            assertEquals(1, synonyms.size());
+            assertEquals("TaxonSynonym", synonyms.getFirst().getClass().getSimpleName());
+            assertNotSame(mapped, synonyms.getFirst());
+            assertEquals(1, related.size());
+            assertSame(mapped, related.getFirst());
+        }
+    }
+
     @Test void anUnrelatedTypedEntityCannotPopulateAFieldMerelyBecauseItsQidExists()
             throws Exception {
         GeneratedProjectModel project = new GeneratedProjectModel();

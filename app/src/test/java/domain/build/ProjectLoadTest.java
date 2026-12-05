@@ -1,17 +1,23 @@
 package domain.build;
 
 import dataset.DomainStorage;
+import domain.config.FieldCardinality;
+import domain.config.GeneratedClassModel;
+import domain.config.GeneratedProjectModel;
+import domain.datasource.schema.FieldType;
+import objectview.Viewable;
+import objectview.field.FieldSet;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import domain.runtime.LoadedDeclaration;
 import domain.runtime.WikidataDynamicObject;
-import domain.config.GeneratedProjectModel;
 
 import java.nio.file.Path;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -40,6 +46,42 @@ class ProjectLoadTest {
                 .map(LoadedDeclaration::key).toList());
         assertFalse(loaded.stale(), "loaded through the model that saved it");
         loaded.run().runtime().close();
+    }
+
+    @Test void aSavedBareReferenceUsesTheOnlyCompatibleInstanceOfItsQid() throws Exception {
+        DomainStorage storage = DomainStorage.in(root.toFile());
+        GeneratedProjectModel model = domain();
+        model.rootClass().addField("parent", FieldType.ENTITY, FieldCardinality.SINGLE)
+                .entityClassName("Star");
+        model.rootClass().addField("related", FieldType.ENTITY, FieldCardinality.COLLECTION)
+                .entityClassName("Star");
+        GeneratedClassModel binaryStar = new GeneratedClassModel("BinaryStar");
+        binaryStar.baseClassName("Star");
+        model.addClass(binaryStar);
+        model.addClass(new GeneratedClassModel("Observation"));
+
+        WikidataDynamicObject child = member("Q1");
+        WikidataDynamicObject parent = member("Q2");
+        parent.type("BinaryStar");
+        WikidataDynamicObject observation = new WikidataDynamicObject("Q2", "Observation");
+        observation.type("Observation");
+        WikidataDynamicObject bare = new WikidataDynamicObject("Q2", "Parent reference");
+        WikidataDynamicObject missing = new WikidataDynamicObject("Q3", "Missing reference");
+        WikidataDynamicObject ambiguous = new WikidataDynamicObject("Q4", "Ambiguous reference");
+        WikidataDynamicObject firstMatch = member("Q4");
+        WikidataDynamicObject secondMatch = new WikidataDynamicObject("Q4", "Other star");
+        secondMatch.type("BinaryStar");
+        child.put("parent", bare);
+        child.put("related", List.of(bare, missing, ambiguous, observation, parent));
+        save(model, storage, List.of(), child, parent, observation, firstMatch, secondMatch);
+
+        var loaded = ProjectLoad.load(model, storage, storage.snapshotFile(model.name()), null).run();
+        try (var runtime = loaded.runtime()) {
+            Viewable childCard = instance(loaded, "Star", "Q1");
+            Viewable parentCard = instance(loaded, "BinaryStar", "Q2");
+            assertSame(parentCard, FieldSet.of(childCard).read("parent"));
+            assertEquals(List.of(parentCard), FieldSet.of(childCard).read("related"));
+        }
     }
 
     /** A class renamed since the Save is the same class: its members and its fetched
@@ -147,6 +189,11 @@ class ProjectLoadTest {
         ProjectSave.plan(new ProjectSave.Input(model,
                 new ProjectSave.Run(List.of(members), declarations, null, model.copy()),
                 null, List.of()), storage).write();
+    }
+
+    private static Viewable instance(GenerationRun run, String type, String id) {
+        return run.instances().stream().filter(value -> type.equals(value.typeName())
+                && id.equals(value.getIdentifier())).findFirst().orElseThrow();
     }
 
     private static GeneratedProjectModel domain() {

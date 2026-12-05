@@ -72,7 +72,7 @@ class EntityFieldTypeConstraintsTest {
         assertSame(represented, record.get("nominee"));
     }
 
-    @Test void anUnstampedQidAndANonEntityValueAreRemovedFromAnEntityField() {
+    @Test void bareQidsLinkExistingMembersAndUnresolvedValuesAreRemoved() {
         GeneratedProjectModel project = new GeneratedProjectModel();
         GeneratedClassModel nomination = new GeneratedClassModel("Nomination");
         nomination.addField("presenters", FieldType.ENTITY, FieldCardinality.COLLECTION)
@@ -81,14 +81,17 @@ class EntityFieldTypeConstraintsTest {
         project.addClass(new GeneratedClassModel("Person"));
 
         WikidataDynamicObject unstamped = new WikidataDynamicObject("Q900", "A Presenter");
+        WikidataDynamicObject known = new WikidataDynamicObject("Q41", "A known presenter");
+        WikidataDynamicObject knownPerson = object("Q41", "Person");
         WikidataDynamicObject person = object("Q42", "Person");
         WikidataDynamicObject record = object("Q1$nomination", "Nomination");
         record.put("presenters", new java.util.ArrayList<>(
-                List.of(unstamped, "unknown value", person)));
+                List.of(unstamped, "unknown value", known, person)));
 
         assertEquals(2, EntityFieldTypeConstraints.apply(
-                project, List.of(record, unstamped, person), null));
-        assertEquals(List.of(person), record.get("presenters"));
+                project, List.of(record, unstamped, knownPerson, person), null));
+        assertEquals(List.of(knownPerson, person), record.get("presenters"));
+        assertSame(knownPerson, ((List<?>) record.get("presenters")).getFirst());
     }
 
     /**

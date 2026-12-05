@@ -15,6 +15,7 @@ import domain.config.ConstructInventory;
 import domain.config.GeneratedProjectModel;
 import domain.compile.transform.Canonicalization;
 import domain.compile.transform.DescriptiveVocabularyBuild;
+import domain.compile.transform.EntityFieldTypeConstraints;
 import domain.compile.transform.PoolCopy;
 import domain.compile.transform.SelfReferenceLedger;
 import domain.transform.SavedGroupRoots;
@@ -87,7 +88,9 @@ public final class ProjectLoad {
         Map<String, String> renames = inventory.renamesSince(savedInventory);
         List<WikidataDynamicObject> objects = SavedGroupRoots.ordinaryObjects(saved.objects(), saved.groupRoots());
         GenerationRuns.renameClasses(objects, renames);
-        return new Projection(snapshot, inventory.retractRemovedClaims(objects),
+        objects = inventory.retractRemovedClaims(objects);
+        EntityFieldTypeConstraints.resolveReferences(model, objects);
+        return new Projection(snapshot, objects,
                 GenerationRuns.renamedDeclarations(saved.loadedDeclarations(), renames),
                 saved.graphDiscovery(), saved.selfReferences(), savedInventory,
                 SavedGroupRoots.projectClasses(saved.groupRootBindings(), renames));

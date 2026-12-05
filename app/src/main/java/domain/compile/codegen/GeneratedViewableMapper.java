@@ -24,8 +24,10 @@ import java.util.Map;
 public class GeneratedViewableMapper {
     private final GeneratedViewableRuntime runtime;
     private final domain.datasource.api.DatasourceRegistry datasourceRegistry;
-    private final Map<WikidataDynamicObject, Object> generatedByDynamic =
-            new IdentityHashMap<>();
+    // The same source can carry several modeled classes. Keep each representation so
+    // visiting a different role cannot evict it and schedule its fields again on a cycle.
+    private final Map<String, Map<WikidataDynamicObject, Object>> generatedBySourceByType =
+            new java.util.HashMap<>();
     // Real entities (Q\d+) are identified by modeled type + QID: copies of one
     // Position map to ONE Position, while the same QID deliberately represented as a
     // PositionDiscoveryStart remains a separate typed instance. A bare-QID cache handed
@@ -236,12 +238,9 @@ public class GeneratedViewableMapper {
         boolean typedRequested = preferredType != null && !preferredType.isBlank()
                 && runtime.forType(preferredType) != null;
 
-        // Resolve the final carrier BEFORE consulting the instance cache. A field can
-        // declare a base class while the object has a modeled subclass. Testing the
-        // cached subclass against the base's independent (flattened) Java class misses
-        // the cache on every reference and queues the same merge again; History grew
-        // more than 25 million pending populations that way. The cache must answer for
-        // the carrier we will actually use.
+        // Resolve the final carrier before consulting the instance cache. A base
+        // reference can use the object's modeled subclass. Explicitly recorded roles
+        // can also give the same source several distinct representations.
         String sourceType = source.typeName();
         boolean finalModeledType = typedRequested
                 && sourceType != null && !sourceType.isBlank()
@@ -252,38 +251,20 @@ public class GeneratedViewableMapper {
                 : typedRequested ? preferredType : sourceType;
         GeneratedViewableRuntime.ClassRuntime selectedRuntime = runtime.forType(type);
 
-        Object existing = generatedByDynamic.get(source);
-        boolean existingFitsRequestedType = selectedRuntime == null || existing == null
-                || selectedRuntime.generatedClass().isInstance(existing);
-        if (existing != null && existingFitsRequestedType
-                && (!typedRequested || !(existing instanceof WikidataDynamicObject))) {
-            return existing;
-        }
-        // If we reach here with a cached entry, it's a RAW bare-reference object
-        // (the source's own type has no generated class, so an earlier untyped map
-        // — e.g. a root pass — cached it raw), but now a typed reference needs the
-        // declared class. Re-map to that class and replace the cache, so the typed
-        // field gets a typed instance instead of dropping it on the type-mismatch
-        // (this is what made P2453-only nominees like a co-writer never render).
+        var generatedBySource = generatedBySourceByType.computeIfAbsent(type,
+                ignored -> new IdentityHashMap<>());
+        Object existing = generatedBySource.get(source);
+        if (existing != null) return existing;
 
-        // Choose the target class: prefer the referencing field's declared class
-        // (its "Of class") over the object's stamped typeName, so a reference
-        // whose target wasn't stamped (typeName "WikidataDynamicObject") still
-        // maps to the typed class the field declares — keeping cross-references
-        // typed instead of raw. Falls back to the stamped type for roots.
-        // A declared field target such as Nominee can be a ROLE carrier. Once
-        // evidence classification has assigned a genuine modeled kind (Person),
-        // use that kind; retain the declared role only for unknown entities.
         // The normalized source object is only a candidate. Canonicalization may map
-        // several projections to one carrier; follow that decision before consulting
-        // mapper caches, so QID-based materialization cannot become a second reducer.
+        // several projections to one carrier; use the same type when looking it up.
         WikidataDynamicObject originalSource = source;
         source = canonicalSourceByType.getOrDefault(type, Map.of())
                 .getOrDefault(source, source);
         if (source != originalSource) {
-            Object canonicalExisting = generatedByDynamic.get(source);
+            Object canonicalExisting = generatedBySource.get(source);
             if (canonicalExisting != null) {
-                generatedByDynamic.put(originalSource, canonicalExisting);
+                generatedBySource.put(originalSource, canonicalExisting);
                 return canonicalExisting;
             }
         }
@@ -293,7 +274,7 @@ public class GeneratedViewableMapper {
         // bare leaf reference) is kept as-is (renders as a link).
         GeneratedViewableRuntime.ClassRuntime cr = selectedRuntime;
         if (cr == null) {
-            generatedByDynamic.put(source, source);
+            generatedBySource.put(source, source);
             return source;
         }
 
@@ -308,7 +289,8 @@ public class GeneratedViewableMapper {
         if (realEntity) {
             Object byQid = generatedByQid.get(entityKey);
             if (byQid != null && !(byQid instanceof WikidataDynamicObject)) {
-                generatedByDynamic.put(source, byQid);
+                generatedBySource.put(source, byQid);
+                if (source != originalSource) generatedBySource.put(originalSource, byQid);
                 // Merge later on the same iterative worklist. Doing it here recursively
                 // follows arbitrarily long entity-reference chains on the JVM stack.
                 pendingPopulation.addLast(new Population(cr, byQid, source, true));
@@ -317,8 +299,8 @@ public class GeneratedViewableMapper {
         }
 
         Object target = cr.generatedClass().getDeclaredConstructor().newInstance();
-        generatedByDynamic.put(source, target);
-        if (source != originalSource) generatedByDynamic.put(originalSource, target);
+        generatedBySource.put(source, target);
+        if (source != originalSource) generatedBySource.put(originalSource, target);
         if (realEntity) {
             generatedByQid.put(entityKey, target);
         }
