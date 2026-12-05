@@ -50,14 +50,14 @@ public final class ModelInverts {
                 project::isSameOrSubclass, pool, log);
     }
 
-    /** Owned sources have acquired their fields and survived owner pruning by this point.
-     * Rebuild the inverse from the current pool, after contextual target types have settled. */
-    public static void applyOwnedSources(CompiledProjectModel project,
-                                         Collection<WikidataDynamicObject> pool,
-                                         GenerationLog log) {
-        if (project == null) return;
+    /** Rebuild links from the current owned records to already typed targets.
+     * Returns whether owned-source inverses are configured for this project. */
+    static boolean applyOwnedSources(CompiledProjectModel project,
+                                     Collection<WikidataDynamicObject> pool,
+                                     GenerationLog log) {
+        if (project == null) return false;
         var inverts = derive(project).stream().filter(invert -> ownedSource(project, invert)).toList();
-        if (inverts.isEmpty()) return;
+        if (inverts.isEmpty()) return false;
         var members = Collections.newSetFromMap(new IdentityHashMap<WikidataDynamicObject, Boolean>());
         members.addAll(pool);
         BiPredicate<WikidataDynamicObject, String> matches = (object, expected) -> members.contains(object)
@@ -72,6 +72,7 @@ public final class ModelInverts {
             engine.applyInvert(pool, invert, matches, false);
             logInvert(invert, log);
         }
+        return true;
     }
 
     private static boolean ownedSource(CompiledProjectModel project, InvertConstruct invert) {

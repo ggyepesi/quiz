@@ -148,6 +148,36 @@ class ProjectBuildTest {
                 GraphResults.configurationSignature(model, model.findClass("PositionGraph")));
     }
 
+    @Test void aNewGenerateCheckpointMustBeSavedEvenWithTheSameConfiguration() throws Exception {
+        var storage = DomainStorage.in(root.toFile());
+        var model = new GeneratedProjectModel();
+        model.name("Offices");
+        model.rootClass().className("Position");
+        var generate = new BuildOperation(BuildOperation.Kind.GENERATE_PROJECT, "");
+        model.buildOperations(List.of(generate, new BuildOperation(BuildOperation.Kind.SAVE_PROJECT_RESULT, "")));
+        saveGenerateOutputs(model, storage, List.of(position("Q1")));
+        assertEquals(ProjectBuild.State.CURRENT,
+                ProjectBuild.run(model, storage, new QueryContext(), null).outcome());
+
+        // Generation completed again, but the process exited before saving or reporting.
+        saveGenerateOutputs(model, storage, List.of(position("Q2")));
+        var plan = ProjectBuild.plan(model, storage);
+        assertEquals(List.of(ProjectBuild.State.CURRENT, ProjectBuild.State.STALE),
+                plan.stream().map(ProjectBuild.Step::state).toList());
+        assertTrue(plan.getLast().explain().contains("latest Generate result"));
+
+        var retry = ProjectBuild.run(model, storage, new QueryContext(), null);
+        assertEquals(List.of(ProjectBuild.Action.REUSED, ProjectBuild.Action.RAN),
+                retry.steps().stream().map(ProjectBuild.Done::action).toList());
+        var persisted = ProjectLoad.read(storage.snapshotFile(model.name())).memberRoots();
+        assertEquals(List.of("Q2"), persisted.stream().map(WikidataDynamicObject::getIdentifier).toList());
+        for (int i = 0; i < 2; i++) {
+            var next = ProjectBuild.run(model, storage, new QueryContext(), null);
+            assertEquals(List.of(ProjectBuild.Action.REUSED, ProjectBuild.Action.REUSED),
+                    next.steps().stream().map(ProjectBuild.Done::action).toList());
+        }
+    }
+
     @Test void reviewedAdmissionsAreVisibleOnlyOnFinalGenerationAndInvalidateItsSavedOutput()
             throws Exception {
         var storage = DomainStorage.in(root.toFile());

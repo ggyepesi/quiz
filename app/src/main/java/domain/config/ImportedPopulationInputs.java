@@ -39,7 +39,10 @@ public final class ImportedPopulationInputs {
             }
         }
         for (GeneratedClassModel clazz : project.classes()) {
-            if (clazz == null || clazz.isImported()) continue;
+            if (clazz == null) continue;
+            addFieldSelections(project, referencedSelections, clazz.fields().stream()
+                    .filter(field -> project.ownsField(clazz, field)).toList());
+            if (clazz.isImported()) continue;
             addBound(referencedSelections, clazz.membership());
             StatementClassSource statement = clazz.statementSource();
             if (statement != null) {
@@ -51,7 +54,6 @@ public final class ImportedPopulationInputs {
             if (subclass.populationBased() && !subclass.selectionName().isBlank()) {
                 referencedSelections.add(subclass.selectionName());
             }
-            addFieldSelections(project, referencedSelections, clazz.fields());
             GraphClassSource graph = clazz.graphSource();
             if (graph != null && graph.startNode() != null
                     && !graph.startNode().populationSelection().isBlank()) {

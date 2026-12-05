@@ -3,6 +3,7 @@ package domain.build;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dataset.DomainStorage;
 import domain.datasource.graph.GraphDiscoveryState;
+import domain.persistence.ProjectSaveGuard;
 import domain.runtime.LoadedDeclaration;
 import domain.runtime.WikidataDynamicObject;
 import domain.runtime.WikidataDynamicObjectJsonStore;
@@ -17,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.TreeMap;
+import java.util.UUID;
 import java.util.function.Consumer;
 
 /**
@@ -64,8 +66,19 @@ public final class GenerationStepOutputStore {
         }
     }
 
-    /** Writes {@code run} as this step's output; returns the files written. */
-    public List<String> save(GeneratedProjectModel model, GenerationRun run,
+    /** Identifies this output even when a refresh used exactly the same configuration. */
+    String revision() throws IOException {
+        Metadata recorded = metadata();
+        if (recorded == null) throw new IOException("No readable Generate step output at " + snapshot.getPath());
+        return recorded.revision.isEmpty()
+                ? ProjectSaveGuard.fingerprint(snapshot.toPath())
+                : recorded.revision;
+    }
+
+    record WrittenOutput(String revision, List<String> files) { }
+
+    /** Writes {@code run} as this step's output, with its identity for the following Save. */
+    WrittenOutput save(GeneratedProjectModel model, GenerationRun run,
                              GraphDiscoveryState graphDiscovery,
                              Map<String, List<String>> acquisitions,
                              Map<String, String> publications) throws IOException {
@@ -78,14 +91,16 @@ public final class GenerationStepOutputStore {
                              SelfReferenceLedger selfReferences,
                              GraphDiscoveryState graphDiscovery,
                              Map<String, List<String>> acquisitions) throws IOException {
-        return save(model, objects, loadedDeclarations, selfReferences, graphDiscovery, acquisitions, Map.of());
+        return save(model, objects, loadedDeclarations, selfReferences, graphDiscovery, acquisitions, Map.of())
+                .files();
     }
 
-    private List<String> save(GeneratedProjectModel model, List<WikidataDynamicObject> objects,
+    private WrittenOutput save(GeneratedProjectModel model, List<WikidataDynamicObject> objects,
                               List<LoadedDeclaration> loadedDeclarations, SelfReferenceLedger selfReferences,
                               GraphDiscoveryState graphDiscovery, Map<String, List<String>> acquisitions,
                               Map<String, String> publications) throws IOException {
         Objects.requireNonNull(model, "model");
+        String revision = UUID.randomUUID().toString();
         File directory = snapshot.getParentFile();
         if (directory != null) Files.createDirectories(directory.toPath());
         File snapshotTemp = new File(snapshot.getPath() + ".tmp");
@@ -94,7 +109,7 @@ public final class GenerationStepOutputStore {
             new WikidataDynamicObjectJsonStore().saveWithFieldGraph(objects, snapshotTemp,
                     model, loadedDeclarations, graphDiscovery, selfReferences);
             JSON.writerWithDefaultPrettyPrinter().writeValue(metadataTemp,
-                    new Metadata(DomainSave.signature(model), acquisitions, publications));
+                    new Metadata(DomainSave.signature(model), acquisitions, publications, revision));
             Files.deleteIfExists(metadata.toPath());
             DomainStorage.replaceAtomically(snapshotTemp, snapshot);
             DomainStorage.replaceAtomically(metadataTemp, metadata);
@@ -102,7 +117,7 @@ public final class GenerationStepOutputStore {
             Files.deleteIfExists(snapshotTemp.toPath());
             Files.deleteIfExists(metadataTemp.toPath());
         }
-        return List.of(snapshot.getPath(), metadata.getPath());
+        return new WrittenOutput(revision, List.of(snapshot.getPath(), metadata.getPath()));
     }
 
     /** This step's output as a run of {@code model}, recorded as generated from the model
@@ -120,6 +135,7 @@ public final class GenerationStepOutputStore {
     /** The key a Generate step's output is current for. */
     public static final class Metadata {
         public String modelSignature;
+        public String revision = "";
         /** Supplemental identities requested, by the class that acquired them. */
         public Map<String, List<String>> acquisitions = Map.of();
         @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
@@ -127,8 +143,10 @@ public final class GenerationStepOutputStore {
 
         public Metadata() { }
 
-        Metadata(String modelSignature, Map<String, List<String>> acquisitions, Map<String, String> publications) {
+        Metadata(String modelSignature, Map<String, List<String>> acquisitions, Map<String, String> publications,
+                 String revision) {
             this.modelSignature = modelSignature;
+            this.revision = revision;
             this.acquisitions = normalized(acquisitions);
             this.publications = Map.copyOf(publications);
         }

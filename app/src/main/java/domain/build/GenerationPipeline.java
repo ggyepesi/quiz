@@ -490,6 +490,7 @@ public class GenerationPipeline {
             // semantics. Apply the same content rule before showing those parts.
             domain.compile.transform.EntityFieldTypeConstraints.apply(snapshot, dynamicObjects, log);
             domain.compile.transform.OwnedComponents.pruneValuelessParts(snapshot, dynamicObjects);
+            domain.compile.transform.StatementTransforms.refreshOwnedInverses(compiled, dynamicObjects, log);
         }
 
         // Resolve units BEFORE building the runtime. The mapper reads

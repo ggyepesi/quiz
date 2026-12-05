@@ -64,7 +64,10 @@ public final class StatementTransforms {
                     FieldValueRestrictions.apply(model, pool); return 0; }),
         INVERTS("inverts",
                 (model, pool, log, filled) -> {
-                    ModelInverts.apply(model, pool, log); return 0; }),
+                    ModelInverts.apply(model, pool, log);
+                    ModelInverts.applyOwnedSources(model, pool, log);
+                    return 0;
+                }),
         FIELD_UNIONS("field unions",
                 ModelFieldUnions::apply),
         // Stages that fill derived values report WHICH records they touched through
@@ -209,9 +212,23 @@ public final class StatementTransforms {
             GenerationLog log,
             List<WikidataDynamicObject> projectionChangedOut) {
 
+        return replayFrom(Stage.AGGREGATES, compiled, pool, log, projectionChangedOut);
+    }
+
+    /** Owned composition and pruning can change inverse inputs after the transform pass. */
+    public static void refreshOwnedInverses(CompiledProjectModel compiled,
+            List<WikidataDynamicObject> pool, GenerationLog log) {
+        if (ModelInverts.applyOwnedSources(compiled, pool, log)) {
+            replayFrom(Stage.FIELD_UNIONS, compiled, pool, log, null);
+        }
+    }
+
+    private static int replayFrom(Stage first, CompiledProjectModel compiled,
+            List<WikidataDynamicObject> pool, GenerationLog log,
+            List<WikidataDynamicObject> projectionChangedOut) {
         int filled = 0;
         for (Stage stage : Stage.values()) {
-            if (stage.snapshotReplayable()) {
+            if (stage.ordinal() >= first.ordinal() && stage.snapshotReplayable()) {
                 filled += stage.compiled.run(compiled, pool, log, projectionChangedOut);
             }
         }

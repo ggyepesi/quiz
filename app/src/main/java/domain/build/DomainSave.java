@@ -4,6 +4,7 @@ import domain.runtime
         .WikidataDynamicObject;
 import domain.config.GeneratedProjectModel;
 import domain.config.GeneratedProjectModelStore;
+import domain.config.PopulationSelection;
 import domain.config.VocabularySelection;
 import domain.compile.transform.DescriptiveVocabularyBuild;
 
@@ -117,6 +118,15 @@ public final class DomainSave {
         try {
             String json = withoutDeclarationIdentities(
                     new GeneratedProjectModelStore().toJson(persistedModel(model)));
+            if (!model.populationInputIds().isEmpty()) {
+                // A selection's declaration ID is bookkeeping. Its resolved name
+                // identifies the publication the project chose to acquire.
+                json += "\nPublished population inputs " + model.populationInputIds().stream()
+                        .map(model::findSelectionById)
+                        .map(PopulationSelection.class::cast)
+                        .map(PopulationSelection::name)
+                        .distinct().sorted().toList();
+            }
             if (!model.domainFields().isEmpty()) {
                 // Additions store the owner by declaration ID. The fingerprint still
                 // needs the semantic owner after stripping declaration identities.

@@ -2,7 +2,9 @@ package domain.build;
 
 import domain.persistence.ProjectSaveGuard;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.MissingNode;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import dataset.DomainStorage;
 import domain.datasource.graph.GraphDiscoveryState;
@@ -168,7 +170,7 @@ public final class ProjectBuild {
     /** The saved state a build starts from: the snapshot read onto the current model, and
      *  the graph results restored beside it. */
     private record Saved(ProjectLoad.Projection projection, GraphResults results,
-                         String finalGenerateId, List<ReviewedInput> admissions) {
+                         String finalGenerateId, List<ReviewedInput> admissions, JsonNode manifest) {
         static Saved read(GeneratedProjectModel model, DomainStorage storage,
                           Consumer<String> say) throws Exception {
             File snapshot = storage.snapshotFile(model.name());
@@ -185,11 +187,36 @@ public final class ProjectBuild {
             if (!admissions.isEmpty() && finalGenerateId.isBlank()) {
                 throw new IllegalArgumentException("Reviewed admissions need a Generate project step in Build.");
             }
-            return new Saved(projection, results, finalGenerateId, admissions);
+            JsonNode manifest = MissingNode.getInstance();
+            File manifestFile = storage.buildManifestFile(model.name());
+            if (manifestFile.isFile()) {
+                try {
+                    manifest = new ObjectMapper().readTree(manifestFile);
+                } catch (java.io.IOException unreadable) {
+                    // Without a report, no checkpoint has a recorded Save.
+                }
+            }
+            return new Saved(projection, results, finalGenerateId, admissions, manifest);
         }
 
         List<ReviewedInput> admissionsFor(BuildOperation operation) {
             return operation.declarationId().equals(finalGenerateId) ? admissions : List.of();
+        }
+
+        JsonNode step(BuildOperation operation) {
+            for (JsonNode step : manifest.path("steps")) {
+                if (operation.declarationId().equals(step.path("operation").asText())) return step;
+            }
+            return MissingNode.getInstance();
+        }
+
+        Map<String, String> savedCheckpoints() {
+            Map<String, String> revisions = new LinkedHashMap<>();
+            for (JsonNode step : manifest.path("steps")) {
+                String revision = step.path("savedCheckpoint").asText();
+                if (!revision.isEmpty()) revisions.put(step.path("operation").asText(), revision);
+            }
+            return revisions;
         }
 
         List<domain.runtime.WikidataDynamicObject> objects() {
@@ -664,7 +691,23 @@ public final class ProjectBuild {
                 }
             }
             case SAVE_PROJECT_RESULT -> {
-                if (hasMembershipWork(model)
+                JsonNode lastSave = saved.step(operation);
+                BuildOperation generate = model.buildOperations().stream()
+                        .takeWhile(step -> !step.declarationId().equals(operation.declarationId()))
+                        .filter(step -> step.kind() == BuildOperation.Kind.GENERATE_PROJECT)
+                        .reduce((earlier, later) -> later).orElse(null);
+                if (Action.STOPPED.name().equals(lastSave.path("action").asText())) {
+                    state = State.STALE;
+                    because.add("the previous build stopped at this save");
+                } else if (generate != null && (saved.projection() == null || DomainSave.instancesWouldBeStale(
+                                storage.savedSnapshotSignature(model.name()), model))) {
+                    state = State.STALE;
+                    because.add("the generated instances have yet to be saved for this configuration");
+                } else if (generate != null && !savedCheckpointIsCurrent(
+                        storage, model, generate, lastSave.path("savedCheckpoint").asText())) {
+                    state = State.STALE;
+                    because.add("the latest Generate result has yet to be saved");
+                } else if (hasMembershipWork(model)
                         && !wikipediaLinksAreCurrent(model, storage)) {
                     state = State.STALE;
                     because.add("configured membership links have not been applied "
@@ -750,6 +793,8 @@ public final class ProjectBuild {
         GenerationRun run = null;
         // The last reused Generate: a later step that runs starts from its output.
         GenerationStepOutputStore reusedGeneration = null;
+        String generationRevision = "";
+        Map<String, String> savedCheckpoints = saved.savedCheckpoints();
         // A misordered build is refused before any step runs: running the steps before the
         // misordered one would spend a Wikidata generation on a result it cannot use.
         State outcome = orderProblems(model).isEmpty() ? State.CURRENT : State.FAILED;
@@ -773,6 +818,7 @@ public final class ProjectBuild {
                 if (step.operation().kind() == BuildOperation.Kind.GENERATE_PROJECT) {
                     reusedGeneration = GenerationStepOutputStore.of(
                             storage, model.name(), step.operation().declarationId());
+                    generationRevision = reusedGeneration.revision();
                 }
                 record(done, new Done(step, Action.REUSED, "current"), outcome,
                         observer, model.name());
@@ -883,7 +929,9 @@ public final class ProjectBuild {
                             storage, model.name(), operation.declarationId());
                     say.accept("Saving this step's output to "
                             + output.snapshotFile().getPath());
-                    files.addAll(output.save(model, run, ledger, additions, publicationsRead));
+                    var written = output.save(model, run, ledger, additions, publicationsRead);
+                    generationRevision = written.revision();
+                    files.addAll(written.files());
                     record(done, new Done(step, Action.RAN,
                             run.dynamicObjects().size() + " objects -> "
                                     + output.snapshotFile().getPath()), outcome,
@@ -1016,6 +1064,9 @@ public final class ProjectBuild {
                         continue;
                     }
                     ProjectSave.Result written = save.write();
+                    if (written.instancesWritten() > 0 && !generationRevision.isEmpty()) {
+                        savedCheckpoints.put(operation.declarationId(), generationRevision);
+                    }
                     publications.clear();
                     files.addAll(written.report());
                     record(done, new Done(step, Action.RAN,
@@ -1027,7 +1078,7 @@ public final class ProjectBuild {
         }
         if (run != null && run.runtime() != null) run.runtime().close();
         building.remove(model.name());
-        File manifest = writeManifest(storage, model, done, outcome, files);
+        File manifest = writeManifest(storage, model, done, outcome, files, savedCheckpoints);
         done.forEach(step -> say.accept(step.action() + ": " + step.planned().description()
                 + (step.detail().isBlank() ? "" : " — " + step.detail())));
         say.accept("Build " + outcome + "; manifest " + manifest.getPath());
@@ -1176,8 +1227,8 @@ public final class ProjectBuild {
     }
 
     private static File writeManifest(DomainStorage storage, GeneratedProjectModel model,
-                                      List<Done> done, State outcome, List<String> files)
-            throws Exception {
+                                      List<Done> done, State outcome, List<String> files,
+                                      Map<String, String> savedCheckpoints) throws Exception {
         Map<String, Object> manifest = new LinkedHashMap<>();
         manifest.put("project", model.name());
         manifest.put("builtAt", java.time.LocalDateTime.now().withNano(0).toString());
@@ -1194,6 +1245,8 @@ public final class ProjectBuild {
             row.put("because", step.planned().because());
             row.put("action", step.action().name());
             row.put("detail", step.detail());
+            String revision = savedCheckpoints.get(step.planned().operation().declarationId());
+            if (revision != null) row.put("savedCheckpoint", revision);
             steps.add(row);
         }
         manifest.put("steps", steps);
@@ -1210,6 +1263,17 @@ public final class ProjectBuild {
             var saved = new ObjectMapper().readTree(storage.buildManifestFile(model.name()));
             return State.CURRENT.name().equals(saved.path("outcome").asText())
                     && wikipediaLinkInputs(model, storage).equals(saved.path("wikipediaLinkInputs").asText());
+        } catch (java.io.IOException unreadable) {
+            return false;
+        }
+    }
+
+    private static boolean savedCheckpointIsCurrent(DomainStorage storage,
+            GeneratedProjectModel model, BuildOperation generate, String savedRevision) {
+        if (savedRevision.isEmpty()) return false;
+        try {
+            return savedRevision.equals(GenerationStepOutputStore.of(storage, model.name(),
+                    generate.declarationId()).revision());
         } catch (java.io.IOException unreadable) {
             return false;
         }

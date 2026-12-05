@@ -11,6 +11,7 @@ import domain.config.GeneratedClassModel;
 import domain.config.GeneratedFieldModel;
 import domain.config.GeneratedProjectModel;
 import domain.compile.transform.OwnedComponents;
+import domain.compile.transform.StatementTransforms;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -37,6 +38,45 @@ class ValuelessConstructedInstanceFinalizationTest {
         assertEquals(1, result.valuelessParts());
         assertNull(star.get("discovery"));
         assertEquals(List.of(star), pool);
+    }
+
+    @Test void aUnionFollowsTheInverseOfSurvivingOwnedParts() throws Exception {
+        var project = project();
+        var personClass = project.getOrCreateClass("Person");
+        var discoveryClass = project.findClass("Discovery");
+        discoveryClass.addField("discoverers", FieldType.ENTITY, FieldCardinality.COLLECTION)
+                .entityClassName("Person");
+        var discoveries = personClass.addField("discoveries", FieldType.ENTITY, FieldCardinality.COLLECTION);
+        discoveries.entityClassName("Discovery");
+        discoveries.mapping().productionKind(FieldProductionKind.INVERT);
+        discoveries.mapping().inverseField("discoverers");
+        var union = personClass.addField("allDiscoveries", FieldType.ENTITY, FieldCardinality.COLLECTION);
+        union.entityClassName("Discovery");
+        union.mapping().productionKind(FieldProductionKind.UNION);
+        union.mapping().unionSourcePaths().add("discoveries");
+
+        var person = new WikidataDynamicObject("Q42", "Discoverer");
+        person.type("Person");
+        var star = new WikidataDynamicObject("Q2734961", "Gamma Scuti");
+        star.type("Star");
+        var removedStar = new WikidataDynamicObject("Q55", "Removed star");
+        removedStar.type("Star");
+        var pool = new ArrayList<>(List.of(star, removedStar, person));
+        OwnedComponents.apply(project, pool, null, null).addTo(pool);
+        var discovery = (WikidataDynamicObject) star.get("discovery");
+        var orphan = (WikidataDynamicObject) removedStar.get("discovery");
+        discovery.put("discoverers", List.of(person));
+        orphan.put("discoverers", List.of(person));
+        var compiled = ProjectModelCompiler.compile(project);
+
+        StatementTransforms.applyIdempotent(compiled, pool, null);
+        assertEquals(List.of(discovery, orphan), person.get("allDiscoveries"));
+
+        pool.remove(removedStar);
+        var finalization = DomainFinalization.apply(project, compiled, pool, List.of(), null, null);
+        assertEquals(1, finalization.ownerlessParts());
+        assertEquals(List.of(discovery), person.get("discoveries"));
+        assertEquals(List.of(discovery), person.get("allDiscoveries"));
     }
 
     private static GeneratedProjectModel project() {

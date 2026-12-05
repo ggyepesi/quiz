@@ -3,6 +3,7 @@ package domain.config;
 import domain.datasource.graph.GraphDiscoveryConfiguration;
 import domain.datasource.graph.GraphRelation;
 import domain.datasource.graph.GraphTraversalDirection;
+import domain.datasource.schema.FieldType;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -55,6 +56,30 @@ class ImportedPopulationInputsTest {
         history.addSelection(population);
 
         assertTrue(ImportedPopulationInputs.of(history).qidsFor("Position").isEmpty());
+    }
+
+    @Test void aDomainFieldOnAnImportedClassCanConsumeAPopulation() {
+        var project = new GeneratedProjectModel();
+        var person = project.getOrCreateClass("Person");
+        person.importedFrom("People");
+        var positions = project.getOrCreateClass("Position");
+        positions.importedFrom("Historical Positions");
+        var used = population("PublishedPositions", "Position", "Q2");
+        used.importedFrom("Historical Positions");
+        used.publishInstances(true);
+        project.addSelection(used);
+        var unused = population("OtherPositions", "Position", "Q3");
+        unused.importedFrom("Historical Positions");
+        project.addSelection(unused);
+
+        person.addField("modelPositions", FieldType.ENTITY, FieldCardinality.COLLECTION)
+                .entityClassName(unused.name());
+        var domainField = project.addField(person, "domainPositions", FieldType.ENTITY, FieldCardinality.COLLECTION);
+        domainField.entityClassName(used.name());
+
+        var inputs = ImportedPopulationInputs.of(project.copy());
+        assertEquals(List.of("Q2"), inputs.qidsFor("Position"));
+        assertEquals(List.of(used.name()), inputs.selectionNamesFor("Position"));
     }
 
     @Test void severalReferencedPopulationsOfOneClassContributeTheirUnion() {
