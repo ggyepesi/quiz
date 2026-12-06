@@ -28,7 +28,6 @@ public final class WikipediaStructureAnalysis {
 
         Map<String, SectionAccumulator> sections = new LinkedHashMap<>();
         Map<String, CategoryAccumulator> categories = new LinkedHashMap<>();
-        Map<String, InfoboxAccumulator> infoboxes = new LinkedHashMap<>();
         Map<String, LinkAccumulator> links = new LinkedHashMap<>();
         Map<String, BlockKindAccumulator> blockKinds = new LinkedHashMap<>();
         Map<String, TableHeaderAccumulator> tableHeaders = new LinkedHashMap<>();
@@ -52,7 +51,6 @@ public final class WikipediaStructureAnalysis {
                         ignored -> new CategoryAccumulator(category))
                         .add(source.instance(), source.title());
             }
-            collectInfobox(source.instance(), source.title(), source.infobox(), infoboxes);
             if (blockKindsAvailable) {
                 for (wikipedia.ArticleElementInventory.ElementKind kind : source.elements()) {
                     blockKinds.computeIfAbsent(kind.element() + '\0' + kind.retainedAs(),
@@ -81,9 +79,7 @@ public final class WikipediaStructureAnalysis {
                 ranked(tableHeaders.values().stream()
                                 .map(value -> value.row(selectedCount)).toList(),
                         TableHeaderPattern::articles, TableHeaderPattern::header),
-                ranked(infoboxes.values().stream()
-                        .map(value -> value.row(selectedCount)).toList(),
-                        InfoboxPattern::articles, InfoboxPattern::key),
+                infoboxPatterns(available, selectedCount),
                 ranked(categories.values().stream()
                         .map(value -> value.row(selectedCount)).toList(),
                         CategoryPattern::articles, CategoryPattern::category),
@@ -161,6 +157,17 @@ public final class WikipediaStructureAnalysis {
                         nested, nested.items(), depth + 1, content, into);
             }
         }
+    }
+
+    /** The same observed keys for the article analysis and field configuration. */
+    public static List<InfoboxPattern> infoboxPatterns(List<WikipediaDiscoveryQuery.Article> articles,
+            int selectedCount) {
+        Map<String, InfoboxAccumulator> values = new LinkedHashMap<>();
+        for (var article : articles) {
+            collectInfobox(article.instance(), article.title(), article.infobox(), values);
+        }
+        return ranked(values.values().stream().map(value -> value.row(selectedCount)).toList(),
+                InfoboxPattern::articles, InfoboxPattern::key);
     }
 
     private static void collectInfobox(WikidataDynamicObject instance, String article,

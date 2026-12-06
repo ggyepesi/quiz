@@ -15,12 +15,15 @@ import wikidata.api.WikidataApiClient;
 import wikipedia.WikipediaArticleClient;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 
-/** Fill text fields from configured headings in the shared, retained article. */
+/** Fill text fields from configured headings, reusing article evidence when available. */
 record WikipediaArticleSectionAcquisition() implements ExternalSourceFamily {
     @Override public String id() { return WikipediaDatasourceProvider.FAMILY_ARTICLE_SECTION_FIELD; }
-    @Override public String displayName() { return "Wikipedia article section text"; }
+    @Override public String displayName() {
+        return "Wikipedia — " + WikipediaDatasourceProvider.ARTICLE_SECTION_TEXT_LABEL;
+    }
     @Override public int summaryOrder() { return 16; }
 
     @Override public boolean configured(SourceExecutionPlan plan) {
@@ -51,8 +54,25 @@ record WikipediaArticleSectionAcquisition() implements ExternalSourceFamily {
         var fetcher = context.services().find(WikipediaDatasourceProvider.ID,
                 WikipediaArticleClient.Fetcher.class);
         var articles = fetcher.map(WikipediaArticleClient::new).orElseGet(WikipediaArticleClient::new);
-        var retained = WikipediaArticleAcquisition.retain(reads.stream().map(Read::object).toList(),
-                context.dependencies(), api, articles, context.log(), context.cancellation());
+        // Existing article evidence is already the owner's input. For unread owners,
+        // new article evidence belongs to this read, while the title and field value
+        // belong to the actual instance.
+        var articleInputs = new LinkedHashMap<WikidataDynamicObject, WikidataDynamicObject>();
+        for (var read : reads) {
+            articleInputs.computeIfAbsent(read.object(), owner -> {
+                if (!WikipediaArticleAcquisition.unread(owner)) return owner;
+                var input = new WikidataDynamicObject(owner.getIdentifier(), owner.getDisplayName());
+                input.enwikiTitle(WikipediaCorrespondence.title(owner));
+                return input;
+            });
+        }
+        var acquired = WikipediaArticleAcquisition.retain(articleInputs.values(), context.dependencies(),
+                api, articles, context.log(), context.cancellation());
+        articleInputs.forEach((owner, input) -> {
+            if (owner.enwikiTitle().isBlank() && !input.enwikiTitle().isBlank()) {
+                owner.enwikiTitle(input.enwikiTitle());
+            }
+        });
 
         int filled = 0;
         int empty = 0;
@@ -63,26 +83,28 @@ record WikipediaArticleSectionAcquisition() implements ExternalSourceFamily {
             var declaration = read.declaration();
             var field = declaration.field();
             if (object.get(field) != null) continue;
-            if (!object.wikipediaArticleAnswered() && object.wikipediaArticle() == null) {
+            var input = articleInputs.get(object);
+            if (WikipediaArticleAcquisition.unread(input)) {
                 object.recordFieldAnswer(field, false);
                 failed++;
                 continue;
             }
             object.recordFieldAnswer(field, true);
-            if (fill(object, declaration)) filled++;
+            if (fill(object, declaration, input)) filled++;
             else empty++;
         }
-        var warnings = retained.complete() ? List.<String>of() : List.of(retained.problem());
+        var warnings = acquired.complete() ? List.<String>of() : List.of(acquired.problem());
         return new Outcome(id(), filled, filled + " article section value(s), "
                 + empty + " examined empty, " + failed + " failed", summaryOrder(), warnings);
     }
 
-    private static boolean fill(WikidataDynamicObject object, Declaration declaration) {
-        var article = object.wikipediaArticle();
+    private static boolean fill(WikidataDynamicObject object, Declaration declaration,
+            WikidataDynamicObject input) {
+        var article = input.wikipediaArticle();
         // A redirect to a broader article can describe a different instance, such as a
         // species article reached from one subspecies. Require the configured article itself.
         if (article == null || !article.document().title().equalsIgnoreCase(
-                WikipediaCorrespondence.title(object).replace('_', ' ').strip())) return false;
+                WikipediaCorrespondence.title(input).replace('_', ' ').strip())) return false;
         var passage = declaration.spec().select(article).orElse(null);
         if (passage == null) return false;
         object.put(declaration.field(), passage.text());

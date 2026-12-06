@@ -7,7 +7,7 @@ import domain.datasource.api.SourceExecutionPlan;
 import domain.datasource.api.SourceRuntimeServices;
 import domain.datasource.evidence.ExtractedClaim;
 import domain.datasource.evidence.SourceDocument;
-import domain.datasource.evidence.WikipediaArticle;
+import domain.datasource.wikipedia.WikipediaDatasourceProvider;
 import domain.datasource.wikidata.WikidataDatasourceProvider;
 import domain.runtime.GenerationLog;
 import domain.runtime.WikidataDynamicObject;
@@ -15,9 +15,7 @@ import wikidata.api.WikidataApiClient;
 import work.CancellationToken;
 
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.CancellationException;
 
 /** Runs Enrich's field loaders on a detached set of write targets. Existing instances
@@ -25,34 +23,31 @@ import java.util.concurrent.CancellationException;
 public final class SelectedFieldAcquisition {
     private SelectedFieldAcquisition() { }
 
+    /** Wikipedia section text runs during Generate or Enrich, outside this review. */
+    public static String unavailableReason(SourceExecutionPlan plan) {
+        return plan != null && plan.acquires(WikipediaDatasourceProvider.FAMILY_ARTICLE_SECTION_FIELD)
+                ? "Generate or Enrich fills fields configured with “"
+                        + WikipediaDatasourceProvider.ARTICLE_SECTION_TEXT_LABEL + "”." : "";
+    }
+
     public static boolean hasWork(GeneratedProjectModel model, SourceExecutionPlan plan) {
-        return ReferentFieldLoad.hasSelectedClaims(model, plan)
-                || StandardExternalSourceFamilies.create().families().stream()
-                        .anyMatch(family -> family.configured(plan));
+        return unavailableReason(plan).isEmpty()
+                && (ReferentFieldLoad.hasSelectedClaims(model, plan)
+                    || StandardExternalSourceFamilies.create().families().stream()
+                            .anyMatch(family -> family.configured(plan)));
     }
 
     public record Read(WikidataDynamicObject member, Object value, SourceRef source,
             SourceDocument document, List<ExtractedClaim> claims, boolean answered, boolean failed) { }
 
-    /** A successful response, including an examined owner without an English article. */
-    public record ArticleAnswer(String sitelink, WikipediaArticle article) {
-        public boolean retainOn(WikidataDynamicObject owner) {
-            if (owner.wikipediaArticle() != null || article == null && owner.wikipediaArticleAnswered()) {
-                return false;
-            }
-            if (!sitelink.isBlank()) owner.enwikiTitle(sitelink);
-            owner.wikipediaArticleEvidence(article, true);
-            return true;
-        }
-    }
-
-    public record Result(List<Read> reads, List<String> failures, boolean cancelled,
-                         Map<WikidataDynamicObject, ArticleAnswer> articles) { }
+    public record Result(List<Read> reads, List<String> failures, boolean cancelled) { }
 
     public static Result load(GeneratedProjectModel model, SourceExecutionPlan plan, String field,
             List<WikidataDynamicObject> members, List<WikidataDynamicObject> dependencies,
             SourceRuntimeServices services, GenerationLog log, CancellationToken cancellation)
             throws Exception {
+        String unavailable = unavailableReason(plan);
+        if (!unavailable.isEmpty()) throw new IllegalArgumentException(unavailable);
         // The field starts empty on each staged copy: the read answers "what does the
         // source give now", and review compares that with the current value. Enrich's
         // loaders are additive and leave a populated field alone, so carrying the current
@@ -86,7 +81,6 @@ public final class SelectedFieldAcquisition {
             cancelled = true;
         }
         List<Read> reads = new ArrayList<>(members.size());
-        Map<WikidataDynamicObject, ArticleAnswer> articles = new LinkedHashMap<>();
         cancelled |= cancellation.isCancelled();
         for (int i = 0; i < members.size(); i++) {
             var member = members.get(i);
@@ -102,12 +96,8 @@ public final class SelectedFieldAcquisition {
             }
             reads.add(new Read(member, value, source, copy.capturedFieldDocument(),
                     copy.capturedFieldClaims(), copy.capturedFieldAnswered(), copy.capturedFieldFailed()));
-            if (!cancelled && copy.wikipediaArticleAnswered() && !member.wikipediaArticleAnswered()) {
-                articles.put(member, new ArticleAnswer(copy.enwikiTitle(), copy.wikipediaArticle()));
-            }
         }
         cancelled |= cancellation.isCancelled();
-        return new Result(List.copyOf(reads), List.copyOf(failures), cancelled,
-                cancelled ? Map.of() : Map.copyOf(articles));
+        return new Result(List.copyOf(reads), List.copyOf(failures), cancelled);
     }
 }

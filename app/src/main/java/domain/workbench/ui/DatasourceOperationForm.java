@@ -10,7 +10,6 @@ import domain.datasource.api.SourceBindingSlot;
 import domain.datasource.api.SourceBindingTarget;
 import domain.datasource.api.SourceRecipe;
 import domain.runtime.WikidataDynamicObject;
-import domain.workbench.execution.ui.SwingQueryRunner;
 
 import java.util.function.Supplier;
 
@@ -42,6 +41,9 @@ public final class DatasourceOperationForm extends JPanel {
     private final JComboBox<Choice> operations = new JComboBox<>();
     private final JPanel parameters = new JPanel(new GridBagLayout());
     private final JLabel help = new JLabel(" ");
+    private final JLabel settingsSummary = new JLabel();
+    private final JButton openAdvanced = new JButton("Advanced settings…");
+    private final JPanel summaryRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
     private final JPanel advancedDetail = new JPanel(new BorderLayout(4, 4));
     private final JPanel advancedParameters = new JPanel(new GridBagLayout());
     private final JLabel advancedHelp = new JLabel(" ");
@@ -51,7 +53,6 @@ public final class DatasourceOperationForm extends JPanel {
     private boolean separateAdvanced;
     private Runnable changed = () -> { };
     private Supplier<List<WikidataDynamicObject>> sectionInstances = List::of;
-    private Supplier<SwingQueryRunner> sectionQueryRunner = () -> null;
 
     /**
      * @param offered which field-value operations this host may bind; the rest of the
@@ -97,7 +98,16 @@ public final class DatasourceOperationForm extends JPanel {
         });
         add(operations, BorderLayout.NORTH);
         add(parameters, BorderLayout.CENTER);
-        add(help, BorderLayout.SOUTH);
+        settingsSummary.setName("domain.datasource.settings-summary");
+        openAdvanced.setName("domain.datasource.open-advanced");
+        summaryRow.add(settingsSummary);
+        summaryRow.add(openAdvanced);
+        openAdvanced.setVisible(false);
+        summaryRow.setVisible(false);
+        JPanel footer = new JPanel(new BorderLayout());
+        footer.add(summaryRow, BorderLayout.NORTH);
+        footer.add(help, BorderLayout.SOUTH);
+        add(footer, BorderLayout.SOUTH);
         advancedDetail.add(advancedParameters, BorderLayout.CENTER);
         advancedDetail.add(advancedHelp, BorderLayout.SOUTH);
     }
@@ -106,10 +116,8 @@ public final class DatasourceOperationForm extends JPanel {
         this.changed = changed == null ? () -> { } : changed;
     }
 
-    public void wikipediaSectionSamples(Supplier<List<WikidataDynamicObject>> instances,
-            Supplier<SwingQueryRunner> runner) {
+    public void wikipediaSectionInstances(Supplier<List<WikidataDynamicObject>> instances) {
         sectionInstances = instances;
-        sectionQueryRunner = runner;
     }
 
     public boolean hasOperations() { return operations.getItemCount() > 0; }
@@ -126,6 +134,11 @@ public final class DatasourceOperationForm extends JPanel {
     /** Hides this form's own operation list when the host's chooser already decides it. */
     public void operationChooserVisible(boolean visible) {
         operations.setVisible(visible);
+    }
+
+    /** Lets a form whose settings are all advanced open the host's existing editor. */
+    public void onOpenAdvanced(Runnable action) {
+        openAdvanced.addActionListener(event -> action.run());
     }
 
     /** Hosts the same inputs in a second detail card of the configuration tree. */
@@ -227,10 +240,30 @@ public final class DatasourceOperationForm extends JPanel {
         }
         help.setText(helpText(helpLines));
         advancedHelp.setText(helpText(advancedHelpLines));
+        refreshSettingsSummary();
         parameters.revalidate();
         parameters.repaint();
         advancedParameters.revalidate();
         advancedParameters.repaint();
+    }
+
+    private void refreshSettingsSummary() {
+        var choice = (Choice) operations.getSelectedItem();
+        if (choice == null || parameters.getComponentCount() > 0) {
+            summaryRow.setVisible(false);
+            return;
+        }
+        var settings = choice.operation().parameters();
+        settingsSummary.setText(settings.isEmpty() ? "No settings to choose."
+                : String.join(", ", settings.stream()
+                        .map(parameter -> parameter.label() + ": " + value(inputs.get(parameter.key()))).toList()));
+        openAdvanced.setVisible(!settings.isEmpty() && openAdvanced.getActionListeners().length > 0);
+        summaryRow.setVisible(true);
+    }
+
+    private void parameterChanged() {
+        refreshSettingsSummary();
+        changed.run();
     }
 
     private static String helpText(List<String> lines) {
@@ -244,31 +277,31 @@ public final class DatasourceOperationForm extends JPanel {
             case BOOLEAN -> {
                 JCheckBox box = new JCheckBox();
                 box.setSelected(Boolean.parseBoolean(value));
-                box.addActionListener(event -> changed.run());
+                box.addActionListener(event -> parameterChanged());
                 yield box;
             }
             case CHOICE -> {
                 JComboBox<String> box = new JComboBox<>(
                         parameter.options().toArray(String[]::new));
                 box.setSelectedItem(value.isBlank() ? null : value);
-                box.addActionListener(event -> changed.run());
+                box.addActionListener(event -> parameterChanged());
                 yield box;
             }
             case SECTION_PATHS -> new WikipediaSectionPathsInput(
-                    value, sectionInstances, sectionQueryRunner, changed);
+                    value, sectionInstances, changed);
             case RELATION_ROUTES -> new RelationRoutesInput(
-                    providerId, value, changed);
+                    providerId, value, this::parameterChanged);
             default -> {
                 JTextField field = new JTextField(value, 16);
                 field.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
                     @Override public void insertUpdate(javax.swing.event.DocumentEvent e) {
-                        changed.run();
+                        parameterChanged();
                     }
                     @Override public void removeUpdate(javax.swing.event.DocumentEvent e) {
-                        changed.run();
+                        parameterChanged();
                     }
                     @Override public void changedUpdate(javax.swing.event.DocumentEvent e) {
-                        changed.run();
+                        parameterChanged();
                     }
                 });
                 yield field;

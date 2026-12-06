@@ -23,7 +23,6 @@ import wikidata.explore.query.logical.StepGenerationLog;
 import wikidata.api.WikidataFactStore;
 import wikidata.query.core.Datasource;
 import wikidata.query.core.WikidataAccess;
-import wikipedia.WikipediaArticleClient;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -41,8 +40,7 @@ public record LoadFieldValuesProcess(DomainModel domain, GeneratedProjectModel m
         members = List.copyOf(members);
     }
 
-    public record Result(List<EnrichmentProposal> proposals, List<String> notices,
-                         Map<WikidataDynamicObject, SelectedFieldAcquisition.ArticleAnswer> articles) { }
+    public record Result(List<EnrichmentProposal> proposals, List<String> notices) { }
 
     @Override public ProcessPlan plan() {
         return new ProcessPlan("Load " + type + "." + field,
@@ -66,8 +64,7 @@ public record LoadFieldValuesProcess(DomainModel domain, GeneratedProjectModel m
                         return SelectedFieldAcquisition.load(model, sources, field, stagedMembers,
                                 pool, StandardExternalSourceFamilies.services(
                                         endpoints.sparqlIfBound(Datasource.WIKIDATA),
-                                        endpoints.sparqlIfBound(Datasource.DBPEDIA), api,
-                                        queries.optional(WikipediaArticleClient.Fetcher.class)), log,
+                                        endpoints.sparqlIfBound(Datasource.DBPEDIA), api), log,
                                 context.cancellation());
                     } finally {
                         api.log(null);
@@ -131,7 +128,7 @@ public record LoadFieldValuesProcess(DomainModel domain, GeneratedProjectModel m
                 + sourceUpdates + " source update(s), " + unchanged + " unchanged, "
                 + empty + " examined empty, " + unchecked + " not read";
         notices.addFirst(summary);
-        var result = new Result(List.copyOf(proposals), List.copyOf(notices), acquired.articles());
+        var result = new Result(List.copyOf(proposals), List.copyOf(notices));
         if (acquired.cancelled()) return ProcessOutcome.cancelled(result, summary);
         return acquired.failures().isEmpty() ? ProcessOutcome.succeeded(result, summary)
                 : ProcessOutcome.partial(result, null,

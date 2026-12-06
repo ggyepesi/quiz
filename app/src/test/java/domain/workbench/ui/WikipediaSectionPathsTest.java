@@ -1,9 +1,11 @@
 package domain.workbench.ui;
 
+import domain.datasource.evidence.InfoboxParameters;
 import domain.datasource.evidence.SourceDocument;
 import domain.datasource.evidence.WikipediaArticle;
 import domain.datasource.wikipedia.WikipediaDatasourceProvider.ArticleSectionSpec;
 import domain.datasource.wikipedia.discovery.WikipediaDiscoveryQuery;
+import domain.datasource.wikipedia.discovery.WikipediaStructureAnalysis;
 import domain.runtime.WikidataDynamicObject;
 import org.junit.jupiter.api.Test;
 
@@ -16,6 +18,7 @@ import java.awt.Component;
 import java.awt.Container;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -44,11 +47,9 @@ class WikipediaSectionPathsTest {
         assertEquals("First tree", bark.exampleArticle());
         assertEquals(ArticleSectionSpec.parse(bark.path()).select(first.wikipediaArticle()).orElseThrow().text(),
                 bark.exampleText());
-        assertEquals(List.of(noArticle), WikipediaSectionPicker.unreadMembers(
-                List.of(first, sameArticle, second, unrelated, noArticle)));
     }
 
-    @Test void coverageIncludesEveryRetainedArticleWhileNewFetchesAreBounded() {
+    @Test void coverageIncludesEveryRetainedArticle() {
         int retainedCount = WikipediaDiscoveryQuery.MAX_ARTICLES + 10;
         var members = new ArrayList<>(IntStream.rangeClosed(1, retainedCount)
                 .mapToObj(index -> article("Q" + index, "Tree " + index,
@@ -68,26 +69,35 @@ class WikipediaSectionPathsTest {
         assertEquals(retainedCount, choices.getFirst().articles());
         assertEquals(retainedCount, choices.getLast().total());
         assertEquals(1, choices.getLast().articles());
-        assertEquals(8, WikipediaSectionPicker.unreadMembers(members).size());
     }
 
-    @Test void typingFiltersFullPathsAndKeepsTheFilterWhenNewArticlesArrive() throws Exception {
+    @Test void retainedInfoboxKeysCanBeChosenWithoutRetainingTheFullArticle() {
+        var instance = new WikidataDynamicObject("Q1", "Tree");
+        instance.infoboxParameters(InfoboxParameters.fromEnglishWikipedia("Infobox taxon",
+                Map.of("name", "Tree"), Map.of("Conservation", "Least concern"), "Tree", "42"));
+        var retained = WikipediaDiscoveryQuery.retained(List.of(instance));
+        assertEquals(List.of("Infobox taxon.name", "Rendered.Conservation"),
+                WikipediaStructureAnalysis.infoboxPatterns(retained, retained.size()).stream()
+                        .map(pattern -> pattern.key()).toList());
+    }
+
+    @Test void typingFiltersFullHeadingPaths() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             var tree = article("Q1", "First tree", section("Description", "Entire description",
                     section("Bark", "Description bark.")),
                     section("Uses", "Uses of the tree.", section("Bark", "Uses of bark.")));
             var sample = article("Q2", "Second tree", section("Description", "", section("Leaves", "Leaf text.")));
             var picker = new WikipediaSectionPicker(List.of());
-            picker.showArticles(WikipediaSectionPicker.retainedArticles(List.of(tree)), "");
+            picker.showArticles(WikipediaSectionPicker.retainedArticles(List.of(tree)));
             var search = descendants(picker, JTextField.class).getFirst();
             var headings = descendants(picker, JList.class).getFirst();
             var preview = descendants(picker, JTextArea.class).getFirst();
             var use = descendants(picker, JButton.class).stream()
-                    .filter(button -> "Use section".equals(button.getText())).findFirst().orElseThrow();
+                    .filter(button -> "Use selected".equals(button.getText())).findFirst().orElseThrow();
 
             search.setText("DESCRIPTION>bar");
             assertEquals(1, headings.getModel().getSize());
-            assertEquals("Description > Bark", ((WikipediaSectionPicker.SectionChoice) headings.getSelectedValue()).path());
+            assertEquals("Description > Bark", ((SourceChoicePicker.Choice<?>) headings.getSelectedValue()).value());
             assertTrue(preview.getText().contains("Description bark."));
             assertTrue(use.isEnabled());
 
@@ -96,7 +106,7 @@ class WikipediaSectionPathsTest {
             assertEquals("", preview.getText());
             assertFalse(use.isEnabled());
 
-            picker.showArticles(WikipediaSectionPicker.retainedArticles(List.of(tree, sample)), "");
+            picker.showArticles(WikipediaSectionPicker.retainedArticles(List.of(tree, sample)));
             assertEquals("leaves", search.getText());
             assertEquals(1, headings.getModel().getSize());
             assertTrue(preview.getText().contains("Leaf text."));
@@ -108,7 +118,7 @@ class WikipediaSectionPathsTest {
     @Test void movingPathsChangesTheFallbackOrderAndReopensInThatOrder() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             String stored = "Description > Bark | Appearance";
-            WikipediaSectionPathsInput editor = new WikipediaSectionPathsInput(stored, List::of, () -> null, () -> {});
+            WikipediaSectionPathsInput editor = new WikipediaSectionPathsInput(stored, List::of, () -> {});
             assertEquals(stored, editor.value(), "opening legacy paths leaves the recipe untouched");
             var list = descendants(editor, JList.class).getFirst();
             list.setSelectedIndex(1);
@@ -116,7 +126,7 @@ class WikipediaSectionPathsTest {
                     .findFirst().orElseThrow().doClick();
 
             assertEquals("Appearance|Description > Bark", editor.value());
-            var reopened = new WikipediaSectionPathsInput(editor.value(), List::of, () -> null, () -> {});
+            var reopened = new WikipediaSectionPathsInput(editor.value(), List::of, () -> {});
             assertEquals(editor.value(), reopened.value());
             var first = article("Q1", "Tree", section("Description", "Description",
                     section("Bark", "Bark text.")), section("Appearance", "Appearance text."));

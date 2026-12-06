@@ -826,6 +826,18 @@ public class GenerationPipeline {
                 "Acquire " + StandardExternalSourceFamilies.describe(sourcePlan)
                         + (articleOwners.isEmpty() ? "" : "; retain structured Wikipedia articles for "
                                 + articleOwners.size() + " eligible owner(s)"));
+        // A section field can project the same revision that an evidence recipe retains.
+        String articleFailure = "";
+        if (!articleOwners.isEmpty()) {
+            sink.message("Enrich: read and retain missing structured Wikipedia articles for "
+                    + articleOwners.size() + " eligible owner(s).");
+            var articles = WikipediaArticleAcquisition.retain(articleOwners, pool, entityApi,
+                    new wikipedia.WikipediaArticleClient(), sink, cancellation == null
+                            ? new work.CancellationToken() : cancellation);
+            sink.message("Enrich: " + articles.summary());
+            if (!articles.complete()) articleFailure = articles.problem();
+        }
+
         ExternalSourceAcquisition.Applied acquired =
                 ExternalSourceAcquisition.applyWithSemanticReplay(
                 snapshot, pool, sourcePlan,
@@ -838,15 +850,7 @@ public class GenerationPipeline {
         convergence = SemanticConvergence.combine(convergence, acquired.semantic());
         loaded = convergence.loadedFields();
 
-        if (!articleOwners.isEmpty()) {
-            sink.message("Enrich: read and retain missing structured Wikipedia articles for "
-                    + articleOwners.size() + " eligible owner(s).");
-            var articles = WikipediaArticleAcquisition.retain(articleOwners, pool, entityApi,
-                    new wikipedia.WikipediaArticleClient(), sink, cancellation == null
-                            ? new work.CancellationToken() : cancellation);
-            sink.message("Enrich: " + articles.summary());
-            if (!articles.complete()) external = external.withFailure(articles.problem());
-        }
+        if (!articleFailure.isEmpty()) external = external.withFailure(articleFailure);
 
         // Finalization is deliberately after semantic convergence: names, expectations
         // and vocabularies describe the final classes/fields rather than iteration one.

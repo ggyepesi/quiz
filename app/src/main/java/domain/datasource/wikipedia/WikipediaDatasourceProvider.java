@@ -70,10 +70,12 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
     public static final String TABLE_ROW_REFERENCES_FIELD = "rowReferencesField";
     /** The article's lead text, without later sections. */
     public static final String ARTICLE_INTRODUCTION = "article-introduction";
+    public static final String ARTICLE_INTRODUCTION_LABEL = "Article introduction";
     public static final String ARTICLE_TEXT_PROJECTION = "projection";
     public static final String FAMILY_ARTICLE_INTRODUCTION_FIELD =
             "wikipedia-article-introduction-field";
     public static final String ARTICLE_SECTION_TEXT = "article-section-text";
+    public static final String ARTICLE_SECTION_TEXT_LABEL = "Text from a selected section";
     public static final String ARTICLE_SECTION_PATHS = "sectionPaths";
     public static final String FAMILY_ARTICLE_SECTION_FIELD = "wikipedia-article-section-field";
     /** Exact mentions in a retained introduction proposed for review as references. */
@@ -580,11 +582,11 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
             return articleTextProjection(binding).displayName();
         }
         @Override public String id() { return ARTICLE_INTRODUCTION; }
-        @Override public String displayName() { return "Article introduction"; }
+        @Override public String displayName() { return ARTICLE_INTRODUCTION_LABEL; }
         @Override public BindingScope scope() { return BindingScope.FIELD_VALUE; }
         @Override public List<ParameterDescriptor> parameters() {
             return List.of(new ParameterDescriptor(ARTICLE_TEXT_PROJECTION,
-                    "Article text", ParameterDescriptor.Kind.CHOICE, false,
+                    "Part of the introduction", ParameterDescriptor.Kind.CHOICE, false,
                     ArticleTextProjection.INTRODUCTION.name(),
                     java.util.Arrays.stream(ArticleTextProjection.values())
                             .map(Enum::name).toList(),
@@ -597,7 +599,7 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
         @Override public PreparedSourceOperation prepare(SourceBinding binding) {
             ArticleTextProjection projection = articleTextProjection(binding);
             return new PreparedSourceOperation(FAMILY_ARTICLE_INTRODUCTION_FIELD,
-                    "Wikipedia article text",
+                    "Wikipedia — " + displayName(),
                     PreparedSourceOperation.Execution.ACQUIRE,
                     binding.target().className() + "." + binding.target().fieldPath()
                             + " — English Wikipedia " + projection.displayName(),
@@ -611,7 +613,7 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
 
     private record ArticleSectionText() implements DatasourceOperation {
         @Override public String id() { return ARTICLE_SECTION_TEXT; }
-        @Override public String displayName() { return "Article section text"; }
+        @Override public String displayName() { return ARTICLE_SECTION_TEXT_LABEL; }
         @Override public BindingScope scope() { return BindingScope.FIELD_VALUE; }
         @Override public ContributionMethod contributionMethod() { return ARTICLE_VALUES; }
         @Override public List<ParameterDescriptor> parameters() {
@@ -625,7 +627,6 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
         @Override public SourceEffect effect(SourceBinding binding) {
             return SourceEffect.of(reads(binding),
                     List.of(SourceEffect.Stage.GENERATE, SourceEffect.Stage.ENRICH),
-                    SourceEffect.change(SourceEffect.Kind.RETAIN),
                     SourceEffect.change(SourceEffect.Kind.FILL));
         }
         @Override public PreparedSourceOperation prepare(SourceBinding binding) {
@@ -1224,9 +1225,8 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
         if (binding == null || !ID.equals(binding.recipe().providerId())) return List.of();
         String operation = binding.recipe().operationId();
         if (WikipediaTablePopulationOperation.ID.equals(operation)) return declaredInstanceFields();
-        // Only bindings that retain category evidence offer it: the category field acquires
-        // memberships and an article binding retains the article's categories. A category
-        // population reads members of one category and retains none.
+        // Section fields can still display category evidence already present on a saved
+        // article. A category population reads members of one category and retains none.
         if (WikipediaCategoryDiscoveryOperation.ID.equals(operation)
                 || ARTICLE_SECTION_TEXT.equals(operation)
                 || structuredArticleScope(binding).isPresent()) return List.of(CATEGORIES);

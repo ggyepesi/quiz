@@ -580,8 +580,7 @@ class UnifiedWorkbenchPanelTest {
                             node -> FieldConfigurationProjection.PRIMARY.equals(node.detailKey())));
             assertSharedSourceDescription(tree, plan, "Rendered.Symbol");
             assertTrue(tree.selectDetail(FieldConfigurationProjection.PRIMARY));
-            find(workbench, JTextField.class, input -> "field.source.property".equals(input.getName()))
-                    .setText("Rendered.Consort");
+            FieldReadingMenus.infoboxKeys(workbench).append("Rendered.Consort");
             assertTrue(plan.getText().contains("Rendered.Symbol"), plan.getText());
             assertTrue(workbench.hasUnappliedEdits());
             var apply = find(workbench, JButton.class, button -> "Apply field source".equals(button.getText()));
@@ -1929,8 +1928,7 @@ class UnifiedWorkbenchPanelTest {
             assertSame(field, constructs.selectedUserObject());
             assertEquals("Rendered.Parents", property(workbench));
             assertTrue(workbench.hasUnappliedEdits());
-            find(workbench, JTextField.class, input -> "field.source.property".equals(input.getName()))
-                    .setText("Rendered.Symbol");
+            FieldReadingMenus.infoboxKeys(workbench).append("Rendered.Symbol");
             var build = find(workbench, JPanel.class, candidate -> "project.build".equals(candidate.getName()));
             var buildTab = navigatorIn(actionTabs(workbench), "Build");
             assertTrue(visibleWithin(build, buildTab));
@@ -2055,16 +2053,14 @@ class UnifiedWorkbenchPanelTest {
                 .findFirst().orElseThrow();
     }
 
-    /** Selects the field and types a new property into its primary source. */
+    /** Selects the field and chooses a new infobox key. */
     private static void edit(UnifiedWorkbenchPanel workbench, GeneratedFieldModel field, String pid) {
         find(workbench, SingleRootClassModelPanel.class, unused -> true).selectField(field);
-        find(workbench, JTextField.class, input -> "field.source.property".equals(input.getName()))
-                .setText(pid);
+        FieldReadingMenus.infoboxKeys(workbench).append(pid);
     }
 
     private static String property(UnifiedWorkbenchPanel workbench) {
-        return find(workbench, JTextField.class,
-                input -> "field.source.property".equals(input.getName())).getText();
+        return FieldReadingMenus.infoboxKeys(workbench).chosen().stream().findFirst().orElse("");
     }
 
     @Test void leavingAFieldWithUnappliedEditsAsksApplyDiscardOrStay() throws Exception {
@@ -2292,8 +2288,8 @@ class UnifiedWorkbenchPanelTest {
         SwingUtilities.invokeAndWait(() -> {
             try (var workbench = new UnifiedWorkbenchPanel(opened.domain())) {
                 find(workbench, SingleRootClassModelPanel.class, unused -> true).selectField(symbol);
-                // Article section text requires at least one path.
-                var from = FieldReadingMenus.select(workbench, "Wikipedia", "Article section text");
+                // Text from a selected section requires at least one path.
+                var from = FieldReadingMenus.select(workbench, "Wikipedia", "Text from a selected section");
                 String draft = from.getText();
                 assertTrue(workbench.hasUnappliedEdits());
                 boolean[] closed = {false};

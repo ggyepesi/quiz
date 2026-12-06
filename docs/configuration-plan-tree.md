@@ -450,9 +450,11 @@ same but whose accepted source no longer matches is offered as a source update; 
 the source still gives is counted as unchanged and writes nothing to curation. It reports examined-empty and failed acquisitions separately. When DBpedia
 supplies a collection from several records, review and saved curation retain which record
 supplied each value. Accepting results updates the cards and writes the project's `.curation.json`.
-Structured Wikipedia articles fetched by this action stay with the loaded instances, even
-when the configured section is absent. **Save domain** keeps the article revisions and their
-categories in the snapshot. The run uses only the selected field's acquisition plan.
+The run uses only the selected field's acquisition plan. Fields configured with **Text from a selected section** are filled
+during Generate or Enrich. The **Choose…** picker browses headings from articles already
+retained for the field's owners and accepts manually entered paths. Generate and Enrich use
+the first matching section from the retained revision when available. They fetch a temporary
+copy if the article has yet to be read. The snapshot keeps the selected text and the article link.
 **Save model** or **Save domain** writes the applied configuration to `.model.json` through the
 shared save guard. Reopening shows the saved recipe and the accepted values with their provenance.
 

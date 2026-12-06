@@ -1,5 +1,9 @@
 package domain.workbench.ui;
 
+import domain.datasource.evidence.InfoboxParameters;
+import domain.datasource.wikipedia.discovery.WikipediaDiscoveryQuery;
+import domain.datasource.wikipedia.discovery.WikipediaStructureAnalysis;
+import domain.runtime.WikidataDynamicObject;
 import wikidata.explore.query.logical.DiscoverWikipediaInfoboxQuery;
 import wikidata.explore.query.result.TableQueryResult;
 import domain.workbench.execution.ui.SwingQueryRunner;
@@ -25,6 +29,28 @@ public final class WikipediaInfoboxPicker {
                     });
 
     private WikipediaInfoboxPicker() { }
+
+    /** Field configuration uses evidence already available in the project. */
+    public static void chooseRetained(Component parent, List<WikidataDynamicObject> members,
+            String current, Consumer<String> selected) {
+        var retained = WikipediaDiscoveryQuery.retained(members).stream()
+                .filter(article -> article.infobox() != null).toList();
+        var choices = WikipediaStructureAnalysis.infoboxPatterns(retained, retained.size()).stream()
+                .map(pattern -> {
+                    var example = pattern.examples().getFirst();
+                    return new SourceChoicePicker.Choice<>(pattern.key(), pattern.key(),
+                            pattern.articles() + " articles", example.title() + "\n\n" + example.value().text());
+                }).toList();
+        SourceChoicePicker.choose(parent, "Choose an infobox value", "Search infobox keys", choices,
+                retained.isEmpty() ? "No retained infoboxes for this field. You can enter a key."
+                        : "Keys from retained infoboxes", current,
+                new SourceChoicePicker.Manual<>("Enter a key such as Rendered.Symbol or Infobox deity.symbol.",
+                        entered -> {
+                            var key = InfoboxParameters.Key.parse(entered);
+                            if (key == null) throw new IllegalArgumentException("Enter a template or row and its key.");
+                            return key.toString();
+                        }), selected);
+    }
 
     public static void findForEntities(Component parent, SwingQueryRunner runner,
             List<String> qids, Consumer<String> selected) {

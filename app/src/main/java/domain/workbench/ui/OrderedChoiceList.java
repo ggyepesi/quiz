@@ -206,6 +206,14 @@ public final class OrderedChoiceList<T> extends JPanel {
         mode(mode);
     }
 
+    /** Displays one value. A choice replaces it. */
+    public void chooseOneUsing(Runnable picker) {
+        mode(Mode.REPLACED_BY_ADDING);
+        chooseUsing(SourceChoicePicker.CHOOSE, picker);
+        chosen.setVisibleRowCount(1);
+        remove.setVisible(false);
+    }
+
     /** Adds the value returned by a picker. */
     public void append(T candidate) {
         if (candidate == null || alreadyChosen(candidate)) return;

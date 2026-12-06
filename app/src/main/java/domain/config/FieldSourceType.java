@@ -41,11 +41,6 @@ public enum FieldSourceType {
         return !wikipediaArticleText() && this != DATASOURCE && this != MANUAL;
     }
 
-    /** Whether the field editor can inspect samples and offer property choices. */
-    public boolean supportsPropertyDiscovery() {
-        return this == DBPEDIA || this == WIKIPEDIA_INFOBOX;
-    }
-
     /** These are three projections of one retained article lead, not three fetchers. */
     public boolean wikipediaArticleText() {
         return this == WIKIPEDIA_ARTICLE_INTRODUCTION

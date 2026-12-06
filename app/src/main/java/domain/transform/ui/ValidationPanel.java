@@ -99,7 +99,6 @@ import domain.config.GeneratedProjectModel;
 import domain.datasource.api.SourceExecutionPlan;
 import domain.enrichment.LoadFieldValuesProcess;
 import domain.build.SelectedFieldAcquisition;
-import domain.runtime.WikidataDynamicObject;
 import domain.DomainField;
 import domain.DomainModel;
 import domain.DomainSchemas;
@@ -221,7 +220,6 @@ public final class ValidationPanel extends JPanel {
     private SourceExecutionPlan configuredValues;
     private GeneratedProjectModel configuredValueModel;
     private String configuredValueDescription;
-    private Function<Map<WikidataDynamicObject, SelectedFieldAcquisition.ArticleAnswer>, String> retainArticles;
     private JPanel fixedTargetSummary;
     private BooleanSupplier beforeLoad = () -> true;
     private java.util.function.Consumer<Boolean> onAcquisition = running -> { };
@@ -482,14 +480,12 @@ public final class ValidationPanel extends JPanel {
     /** The field editor already owns source configuration. This action reviews values only. */
     public void useConfiguredValueTarget(String type, String field,
             GeneratedProjectModel model, SourceExecutionPlan plan, String description,
-            BooleanSupplier beforeLoad, java.util.function.Consumer<Boolean> running,
-            Function<Map<WikidataDynamicObject, SelectedFieldAcquisition.ArticleAnswer>, String> retainArticles) {
+            BooleanSupplier beforeLoad, java.util.function.Consumer<Boolean> running) {
         boolean sameTarget = configuredValues != null && type.equals(selectedFieldType)
                 && field.equals(selectedFieldPath);
         configuredValueModel = model;
         configuredValues = plan;
         configuredValueDescription = description;
-        this.retainArticles = retainArticles;
         cancelProcessButton.setText("Cancel load");
         this.beforeLoad = beforeLoad;
         onAcquisition = running;
@@ -1271,16 +1267,11 @@ public final class ValidationPanel extends JPanel {
                 + "</b><br>Members: <b>" + members.size() + "</b> " + selection
                 + "<br><br>" + description
                 + "<br><br>Read this field even where it already has a value. "
-                + "Accept a proposal to apply a replacement or update its source. "
-                + "Any Wikipedia article read for the field is kept with the loaded instances.</html>")) return;
+                + "Accept a proposal to apply a replacement or update its source.</html>")) return;
         var process = new LoadFieldValuesProcess(domain, configuredValueModel, selectedFieldType,
                 selectedFieldPath, configuredValues, members);
-        runReview(process, result -> {
-                    var notices = new ArrayList<>(result.notices());
-                    if (!result.articles().isEmpty()) notices.add(retainArticles.apply(result.articles()));
-                    return new ReviewResults(result.proposals(),
-                            List.of(SourceYieldCards.summary("Field acquisition", notices)));
-                },
+        runReview(process, result -> new ReviewResults(result.proposals(),
+                        List.of(SourceYieldCards.summary("Field acquisition", result.notices()))),
                 "Review acquired values — " + selectedFieldPath,
                 "Review the values supplied by the field acquisition plan.", "Load field values failed");
     }

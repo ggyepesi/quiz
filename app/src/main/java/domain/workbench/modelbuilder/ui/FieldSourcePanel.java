@@ -9,6 +9,10 @@ import domain.datasource.wikipedia.WikipediaDatasourceProvider;
 import domain.datasource.wikipedia.WikipediaDatasourceProvider.ArticleTextProjection;
 import domain.runtime.WikidataDynamicObject;
 import domain.workbench.ui.GroupedChoiceButton;
+import domain.workbench.ui.SourceChoicePicker;
+import domain.provenance.WikidataStatementSource;
+import domain.datasource.wikidata.WikidataDatasourceProvider;
+import wikidata.ui.WikidataLabels;
 import domain.workbench.ui.OrderedChoiceList;
 import objectview.Viewable;
 import domain.config.ModelSourceExecutionPlan;
@@ -65,7 +69,6 @@ public class FieldSourcePanel extends JPanel {
             java.util.List::of;
     private SwingQueryRunner queryRunner;
     private Supplier<? extends Collection<? extends Viewable>> sourceInstances = List::of;
-    private SwingQueryRunner sectionSampleRunner;
 
     private final JButton discoverExternalButton = new JButton("Discover properties");
     // Optional Wikipedia (DBpedia) fallback for this field — used per instance only when the
@@ -315,9 +318,12 @@ public class FieldSourcePanel extends JPanel {
     private record ReadingChoice(FieldSourceType type, String provider, String operation) { }
 
     private final GroupedChoiceButton<ReadingChoice> readsFrom = new GroupedChoiceButton<>();
-    private final JComboBox<ArticleTextProjection> introductionProjection =
-            new JComboBox<>(ArticleTextProjection.values());
+    private final OrderedChoiceList<ArticleTextProjection> introductionProjection = new OrderedChoiceList<>(false);
+    private final OrderedChoiceList<String> infoboxKey = new OrderedChoiceList<>(false);
+    private final JButton chooseSourceProperty = new JButton(SourceChoicePicker.CHOOSE);
     private FormRow introductionProjectionRow;
+    private FormRow infoboxKeyRow;
+    private FormRow manualSourceRow;
     private final JComboBox<SourceContext> sourceContextBox = new JComboBox<>();
     private final JLabel sourceContextLabel = new JLabel();
     private final JLabel chooseProductionSite = new JLabel("Select a production site in the tree to configure an override.");
@@ -560,7 +566,9 @@ public class FieldSourcePanel extends JPanel {
         applicable(qualifierConditionRow, acquired
                 && (owningClass == null || !owningClass.reifiesStatements()));
         readsFrom.setEnabled(acquired);
-        introductionProjection.setEnabled(acquired);
+        introductionProjection.setEditingEnabled(acquired);
+        infoboxKey.setEditingEnabled(acquired);
+        chooseSourceProperty.setEnabled(acquired);
         directionBox.setEnabled(acquired);
         requiredBox.setEnabled(acquired);
         onlyRelatedOfTypeBox.setEnabled(acquired);
@@ -731,26 +739,44 @@ public class FieldSourcePanel extends JPanel {
         reloadFieldButton.setVisible(false);
     }
 
-    /** Discover the PRIMARY source's property, from whichever structure it names. The
-     *  fallback path already offered both; a primary source could only ever discover a
-     *  DBpedia property, so choosing the native infobox left the field to be typed by
-     *  hand — with no way to see which parameters the articles actually carry. */
+    /** DBpedia discovery is an explicit request through its existing picker. */
     private void discoverExternalProperty() {
         String typeQid = classTypeQid();
         if (typeQid == null) return;
-        if (selectedSourceType() == FieldSourceType.WIKIPEDIA_INFOBOX) {
-            WikipediaInfoboxPicker.findByType(this, queryRunner, typeQid, 8,
-                    key -> {
-                        if (key == null || key.isBlank()) return;
-                        propertyPidField.setText(key);
-                        propertyLabel.setText("(native Wikipedia infobox value)");
-                    });
-            return;
-        }
         DbpediaPropertyPicker.findPropertyByType(this, queryRunner, typeQid, 8,
                 (property, example) -> {
                     propertyPidField.setText(property);
                     propertyLabel.setText("(DBpedia infobox property)");
+                });
+    }
+
+    private void chooseSourceProperty() {
+        if (selectedSourceType() == FieldSourceType.DBPEDIA) {
+            SourceChoicePicker.choose(this, "Choose a DBpedia property", "Search properties",
+                    List.<SourceChoicePicker.Choice<String>>of(), "Enter the property this field should read.", null,
+                    new SourceChoicePicker.Manual<>("Enter a DBpedia property such as country.", String::strip),
+                    propertyPidField::setText);
+            return;
+        }
+        var choices = sourceMembers().stream().flatMap(member -> member.wikidataStatementSources().stream())
+                .map(WikidataStatementSource::property).filter(WikidataIds::isPid).distinct()
+                .map(pid -> {
+                    String label = WikidataLabels.label(pid);
+                    return new SourceChoicePicker.Choice<>(pid,
+                            label == null || label.isBlank() ? pid : label + " (" + pid + ")");
+                }).sorted(java.util.Comparator.comparing(SourceChoicePicker.Choice::label,
+                        String.CASE_INSENSITIVE_ORDER)).toList();
+        SourceChoicePicker.choose(this, "Choose a Wikidata property", "Search properties", choices,
+                choices.isEmpty() ? "No retained statement properties. You can enter a property ID."
+                        : "Properties from retained statements", propertyPidField.getText(),
+                new SourceChoicePicker.Manual<>("Enter a Wikidata property ID such as P31.", entered -> {
+                    String pid = RuleNode.cleanPid(entered);
+                    if (!WikidataIds.isPid(pid)) throw new IllegalArgumentException("Enter a property ID such as P31.");
+                    return pid;
+                }), pid -> {
+                    propertyPidField.setText(pid);
+                    String label = WikidataLabels.label(pid);
+                    propertyLabel.setText(label == null || label.isBlank() ? pid : label);
                 });
     }
 
@@ -1169,11 +1195,7 @@ public class FieldSourcePanel extends JPanel {
         sourceInstances = instances;
     }
 
-    void sectionSampleRunner(SwingQueryRunner runner) {
-        sectionSampleRunner = runner;
-    }
-
-    private List<WikidataDynamicObject> sectionMembers() {
+    private List<WikidataDynamicObject> sourceMembers() {
         GeneratedClassModel owner = ownerClass();
         if (owner == null || field == null) return List.of();
         SourceBindingTarget target = primaryFieldTarget(owner);
@@ -1205,8 +1227,7 @@ public class FieldSourcePanel extends JPanel {
         ReadingChoice choice = readsFrom.getSelectedItem();
         if (choice == null) return FieldSourceType.DATASOURCE;
         if (choice.type() == FieldSourceType.WIKIPEDIA_ARTICLE_INTRODUCTION) {
-            return FieldSourceBindings.articleTextSourceType(
-                    (ArticleTextProjection) introductionProjection.getSelectedItem());
+            return FieldSourceBindings.articleTextSourceType(selectedIntroduction());
         }
         return choice.type();
     }
@@ -1214,7 +1235,8 @@ public class FieldSourcePanel extends JPanel {
     private void configureReadingChoices() {
         readsFrom.setName("field.source.reads-from");
         datasourceOperationForm.operationChooserVisible(false);
-        datasourceOperationForm.wikipediaSectionSamples(this::sectionMembers, () -> sectionSampleRunner);
+        datasourceOperationForm.wikipediaSectionInstances(this::sourceMembers);
+        datasourceOperationForm.onOpenAdvanced(() -> configurationTree().selectDetail(FieldConfigurationProjection.ADVANCED));
         var legacyOperations = FieldSourceBindings.sourceTypeCoverage();
         var registeredOperations = datasourceOperationForm.choices();
         for (var provider : datasources.providers()) {
@@ -1234,24 +1256,42 @@ public class FieldSourcePanel extends JPanel {
         }
         readsFrom.addChoice("", readingChoice(FieldSourceType.MANUAL, null), "Manual");
         introductionProjection.setName("field.source.introduction-projection");
-        introductionProjection.setRenderer(new DefaultListCellRenderer() {
-            @Override
-            public Component getListCellRendererComponent(JList<?> list, Object value,
-                    int index, boolean selected, boolean focused) {
-                super.getListCellRendererComponent(list, value, index, selected, focused);
-                if (value instanceof ArticleTextProjection projection) {
-                    String label = projection.displayName();
-                    setText(Character.toUpperCase(label.charAt(0)) + label.substring(1));
-                }
-                return this;
-            }
+        introductionProjection.describe(FieldSourcePanel::introductionLabel);
+        introductionProjection.chooseOneUsing(() -> {
+            var choices = java.util.Arrays.stream(ArticleTextProjection.values())
+                    .map(part -> new SourceChoicePicker.Choice<>(part, introductionLabel(part))).toList();
+            SourceChoicePicker.choose(this, "Choose part of the introduction", "Search introduction parts",
+                    choices, "Which part should this field read?", selectedIntroduction(), null,
+                    introductionProjection::append);
         });
+        introductionProjection.onChange(this::refreshReadingControls);
+
+        infoboxKey.setName("field.source.infobox-key");
+        infoboxKey.chooseOneUsing(() -> WikipediaInfoboxPicker.chooseRetained(this, sourceMembers(),
+                infoboxKey.chosen().stream().findFirst().orElse(""), infoboxKey::append));
+        infoboxKey.onChange(this::refreshReadingControls);
+    }
+
+    private static String introductionLabel(ArticleTextProjection projection) {
+        String label = projection.displayName();
+        return Character.toUpperCase(label.charAt(0)) + label.substring(1);
+    }
+
+    private ArticleTextProjection selectedIntroduction() {
+        return introductionProjection.chosen().stream().findFirst().orElse(ArticleTextProjection.INTRODUCTION);
+    }
+
+    private String selectedProperty() {
+        return selectedSourceType() == FieldSourceType.WIKIPEDIA_INFOBOX
+                ? infoboxKey.chosen().stream().findFirst().orElse("") : propertyPidField.getText();
     }
 
     private void refreshReadingRows() {
         ReadingChoice choice = readsFrom.getSelectedItem();
         applicable(introductionProjectionRow, choice != null
                 && choice.type() == FieldSourceType.WIKIPEDIA_ARTICLE_INTRODUCTION);
+        applicable(infoboxKeyRow, selectedSourceType() == FieldSourceType.WIKIPEDIA_INFOBOX);
+        applicable(manualSourceRow, selectedSourceType() == FieldSourceType.MANUAL);
         applicable(datasourceOperationRow, selectedSourceType() == FieldSourceType.DATASOURCE);
     }
 
@@ -1270,11 +1310,14 @@ public class FieldSourcePanel extends JPanel {
         sourceContextLabel.setText(sourceContext().label());
         SourceRecipe recipe = storedDatasourceRecipe();
         readsFrom.setSelectedItem(readingChoice(mapping.sourceType(), recipe));
-        introductionProjection.setSelectedItem(FieldSourceBindings.articleTextProjection(mapping.sourceType()));
+        introductionProjection.show(List.of(FieldSourceBindings.articleTextProjection(mapping.sourceType())), List.of());
+        boolean infobox = mapping.sourceType() == FieldSourceType.WIKIPEDIA_INFOBOX;
+        infoboxKey.show(infobox && !mapping.propertyPid().isBlank()
+                ? List.of(mapping.propertyPid()) : List.of(), List.of());
         datasourceOperationForm.show(recipe);
         refreshReadingRows();
         directionBox.setSelectedItem(mapping.direction());
-        propertyPidField.setText(mapping.propertyPid());
+        propertyPidField.setText(infobox ? "" : mapping.propertyPid());
         qualifierPidField.setText(mapping.qualifierPid());
         valueLanguageField.setText(mapping.valueLanguage());
         wikidata.QualifierCondition condition = mapping.qualifierCondition();
@@ -1889,7 +1932,7 @@ public class FieldSourcePanel extends JPanel {
                 || selectedSourceType() == FieldSourceType.DATASOURCE
                         && !java.util.Objects.equals(storedDatasourceRecipe(),
                                 datasourceOperationForm.recipe())
-                || !mapping.propertyPid().equals(propertyPidField.getText().trim())
+                || !mapping.propertyPid().equals(selectedProperty().trim())
                 || !mapping.qualifierPid().equals(
                         RuleNode.cleanPid(qualifierPidField.getText()))
                 || !mapping.valueLanguage().equals(valueLanguageField.getText().trim())
@@ -2064,7 +2107,9 @@ public class FieldSourcePanel extends JPanel {
         GridBagUtils.wideRow(form, y++, sectionLabel("Reads"));
         configureReadingChoices();
         GridBagUtils.labeledRow(form, c, y++, "From:", readsFrom);
-        introductionProjectionRow = FormRow.add(form, c, y++, "Read:", introductionProjection);
+        introductionProjectionRow = FormRow.add(form, c, y++, "Part of the introduction:", introductionProjection);
+        infoboxKeyRow = FormRow.add(form, c, y++, "Infobox key:", infoboxKey);
+        manualSourceRow = FormRow.add(form, c, y++, "", new JLabel("Enter values on individual instances through curation."));
         datasourceOperationRow = FormRow.add(
                 form, c, y++, "Settings:", datasourceOperationForm);
         refreshReadingRows();
@@ -2080,6 +2125,8 @@ public class FieldSourcePanel extends JPanel {
         wikidata.ui.WikidataLinks.linkify(propertyLabel,
                 () -> RuleNode.cleanPid(propertyPidField.getText()));
         propRow.add(propertyLabel);
+        chooseSourceProperty.addActionListener(event -> chooseSourceProperty());
+        propRow.add(chooseSourceProperty);
         discoverExternalButton.setVisible(false);
         propRow.add(discoverExternalButton);
         directPropertyRow = FormRow.add(form, c, y++, "Property:", propRow);
@@ -2343,7 +2390,6 @@ public class FieldSourcePanel extends JPanel {
                     ? new SourceRecipe(choice.provider(), choice.operation(), Map.of()) : null);
             refreshReadingControls();
         });
-        introductionProjection.addActionListener(e -> refreshReadingControls());
         sourceContextBox.addActionListener(e -> {
             if (updatingSourceContext) return;
             int wanted = sourceContextBox.getSelectedIndex();
@@ -2774,7 +2820,7 @@ public class FieldSourcePanel extends JPanel {
             source.sourceType(selectedSource);
             source.propertyPid(selectedSource != null
                     && !selectedSource.usesPropertyInput()
-                    ? "" : propertyPidField.getText());
+                    ? "" : selectedProperty());
             source.qualifierPid(RuleNode.cleanPid(qualifierPidField.getText()));
             source.valueLanguage(valueLanguageField.getText());
             source.qualifierCondition(editedQualifierCondition());
@@ -3421,8 +3467,14 @@ public class FieldSourcePanel extends JPanel {
                 && selectedSourceType() == FieldSourceType.SPARQL
                 && WikidataIds.isPid(RuleNode.cleanPid(qualifierPidField.getText()))
                 && propertyPidField.getText().isBlank();
-        applicable(directPropertyRow, !qualifierOnly);
-        applicable(propertyDirectionRow, !qualifierOnly);
+        FieldSourceType source = selectedSourceType();
+        var operation = readsFrom.getSelectedItem();
+        boolean ordinaryProperty = !qualifierOnly && source.usesPropertyInput()
+                && source != FieldSourceType.WIKIPEDIA_INFOBOX && source != FieldSourceType.WIKIDATA_SITELINK_COUNT;
+        applicable(directPropertyRow, ordinaryProperty);
+        applicable(propertyDirectionRow, ordinaryProperty);
+        chooseSourceProperty.setVisible(ordinaryProperty && (source == FieldSourceType.DBPEDIA
+                || operation != null && WikidataDatasourceProvider.ID.equals(operation.provider())));
     }
 
     private void updateRecommendation() {
@@ -3433,8 +3485,7 @@ public class FieldSourcePanel extends JPanel {
         FieldSourceType sourceType = selectedSourceType();
 
         discoverExternalButton.setVisible(
-                sourceType != null && sourceType.supportsPropertyDiscovery()
-                        && queryRunner != null);
+                sourceType == FieldSourceType.DBPEDIA && queryRunner != null);
         propertyPidField.setEnabled(acquiredFromOwnProperty()
                 && (sourceType == null || sourceType.usesPropertyInput()));
 
@@ -3462,9 +3513,7 @@ public class FieldSourcePanel extends JPanel {
 
         if (sourceType == FieldSourceType.WIKIPEDIA_INFOBOX) {
             recommendationLabel.setText(
-                    "Wikipedia infobox: 'Property' = Template.parameter "
-                            + "(e.g. Infobox film.country). Read from the entity's English "
-                            + "Wikipedia article, after extraction.");
+                    "Read the chosen infobox key from the linked English Wikipedia article.");
             return;
         }
 
@@ -3475,10 +3524,7 @@ public class FieldSourcePanel extends JPanel {
                     ? "the first paragraph of the article introduction"
                     : "the complete article introduction";
             recommendationLabel.setText(
-                    "Wikipedia article text: fills this field with " + projection
-                            + " from the entity's linked English Wikipedia article. All "
-                            + "three choices reuse the same retained introduction. The "
-                            + "Property field is not used.");
+                    "Read " + projection + " from the linked English Wikipedia article.");
             return;
         }
 

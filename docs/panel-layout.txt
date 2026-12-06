@@ -603,6 +603,7 @@ subjects from Person
   label: Property:
   text: [P569]
   label: date of birth
+  button: Choose…
   label: Value language:
   text: []
   label: Only statements where:
@@ -657,6 +658,7 @@ subjects from Person
   label: Property:
   text: [P569]
   label: date of birth
+  button: Choose…
   label: Value language:
   text: []
   label: Only statements where:
@@ -828,8 +830,6 @@ Members of group (Member-side claim): Related record → P463 → this record
     text: []
     button: Set  (disabled)
     button: Cancel  (disabled)
-  label: Property:
-  text: []  (disabled)
   label: Value language:
   text: []
   label: Only statements where:
@@ -845,8 +845,6 @@ Members of group (Member-side claim): Related record → P463 → this record
     list
     button: Remove  (disabled)
     button: Open  (disabled)
-  label: Found on:
-  combo: 2 item(s)
   button: Examples…
   button: Re-fetch on next enrich
   button: Apply field source
@@ -1283,6 +1281,7 @@ Members of group (Member-side claim): Related record → P463 → this record
     button: Cancel  (disabled)
   label: Property:
   text: []
+  button: Choose…  (disabled)
   label: Value language:
   text: []
   label: Only statements where:
@@ -1356,6 +1355,7 @@ Members of group (Member-side claim): Related record → P463 → this record
     button: Cancel  (disabled)
   label: Property:
   text: []
+  button: Choose…  (disabled)
   label: Value language:
   text: []
   label: Only statements where:
@@ -1414,6 +1414,7 @@ Members of group (Member-side claim): Related record → P463 → this record
     button: Cancel  (disabled)
   label: Property:
   text: [P1082]
+  button: Choose…
   label: Value language:
   text: []
   label: Only statements where:
@@ -1478,6 +1479,7 @@ Members of group (Member-side claim): Related record → P463 → this record
     button: Cancel  (disabled)
   label: Property:
   text: [P1082]
+  button: Choose…
   label: Value language:
   text: []
   label: Only statements where:

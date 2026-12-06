@@ -1,7 +1,6 @@
 package domain.build;
 
 import domain.datasource.wikipedia.WikipediaDatasourceProvider;
-import wikipedia.WikipediaArticleClient;
 
 import java.util.List;
 
@@ -20,14 +19,6 @@ public final class StandardExternalSourceFamilies {
             wikidata.WikidataSparqlClient wikidataSparql,
             wikidata.WikidataSparqlClient dbpedia,
             wikidata.api.WikidataApiClient wikidata) {
-        return services(wikidataSparql, dbpedia, wikidata, null);
-    }
-
-    public static domain.datasource.api.SourceRuntimeServices services(
-            wikidata.WikidataSparqlClient wikidataSparql,
-            wikidata.WikidataSparqlClient dbpedia,
-            wikidata.api.WikidataApiClient wikidata,
-            WikipediaArticleClient.Fetcher articles) {
         return domain.datasource.api.SourceRuntimeServices.builder()
                 .put(domain.datasource.wikidata.WikidataDatasourceProvider.ID,
                         wikidata.WikidataSparqlClient.class, wikidataSparql)
@@ -35,7 +26,6 @@ public final class StandardExternalSourceFamilies {
                         wikidata.WikidataSparqlClient.class, dbpedia)
                 .put(domain.datasource.wikidata.WikidataDatasourceProvider.ID,
                         wikidata.api.WikidataApiClient.class, wikidata)
-                .put(WikipediaDatasourceProvider.ID, WikipediaArticleClient.Fetcher.class, articles)
                 .build();
     }
 
@@ -236,13 +226,15 @@ public final class StandardExternalSourceFamilies {
             return domain.datasource.wikipedia.WikipediaDatasourceProvider
                     .FAMILY_ARTICLE_INTRODUCTION_FIELD;
         }
-        @Override public String displayName() { return "Wikipedia article text"; }
+        @Override public String displayName() {
+            return "Wikipedia — " + WikipediaDatasourceProvider.ARTICLE_INTRODUCTION_LABEL;
+        }
         @Override public int summaryOrder() { return 15; }
         @Override public boolean configured(domain.datasource.api.SourceExecutionPlan plan) {
             return plan != null && plan.acquires(id());
         }
         @Override public Outcome empty() {
-            return new Outcome(id(), 0, "0 article text value(s)", summaryOrder());
+            return new Outcome(id(), 0, "0 introduction value(s)", summaryOrder());
         }
         @Override public Outcome acquire(Context context) throws Exception {
             wikidata.api.WikidataApiClient client = context.services().find(
@@ -260,7 +252,7 @@ public final class StandardExternalSourceFamilies {
                             context.model(), context.pool(), context.log(),
                             context.cancellation(), client, context.plan(), fetcher);
             return new Outcome(id(), result.values(),
-                    result.values() + " article text value(s)", summaryOrder());
+                    result.values() + " introduction value(s)", summaryOrder());
         }
     }
 

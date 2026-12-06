@@ -31,7 +31,6 @@ import domain.enrichment.EnrichmentDecision;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import domain.runtime.WikidataDynamicObject;
-import domain.runtime.WikidataDynamicObjectJsonStore;
 import domain.transform.app.DomainCatalog;
 import domain.workbench.configuration.ui.ProjectConfigurationPanel;
 import domain.workbench.execution.ui.SwingQuerySession;
@@ -61,6 +60,7 @@ import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JCheckBox;
 import javax.swing.JTabbedPane;
+import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import javax.swing.tree.DefaultMutableTreeNode;
@@ -84,6 +84,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The unified action runs the shared value lookup and review on its live field mapping. */
@@ -644,7 +645,7 @@ class UnifiedFieldAcquisitionTest {
         SwingUtilities.invokeAndWait(() -> {
             try (var panel = new UnifiedWorkbenchPanel(opened)) {
                 var values = openLoadAction(panel, backing);
-                var source = FieldReadingMenus.select(panel, "Wikipedia", "Article section text");
+                var source = FieldReadingMenus.select(panel, "Wikipedia", "Text from a selected section");
                 find(panel, ProjectConfigurationPanel.class, item -> true)
                         .unappliedDecision((construct, action) -> UnappliedEdits.APPLY);
                 values.acquisitionConfirmation((title, plan) -> {
@@ -652,7 +653,7 @@ class UnifiedFieldAcquisitionTest {
                 });
                 loadButton(values).doClick();
 
-                assertTrue(source.getText().startsWith("Wikipedia — Article section text"));
+                assertTrue(source.getText().startsWith("Wikipedia — Text from a selected section"));
                 assertEquals(FieldSourceType.SPARQL, field.mapping().sourceType());
                 assertEquals("P1559", field.mapping().propertyPid());
                 assertTrue(backing.unsavedModelChanges().isEmpty());
@@ -825,7 +826,7 @@ class UnifiedFieldAcquisitionTest {
         return FieldAccess.getPath(domain.instances().iterator().next(), "givenLabel");
     }
 
-    @Test void selectedTreeFieldKeepsArticleCategoriesWithoutLoadingSynonyms() throws Exception {
+    @Test void wikipediaSectionTextStaysInThePlanAndOffersNoInteractiveFieldLoad() throws Exception {
         var storage = DomainStorage.in(directory.toFile());
         var source = DomainStorage.in(Path.of("../data/wikidata").toFile());
         Files.createDirectories(storage.directory("Taxonomy").toPath());
@@ -850,75 +851,24 @@ class UnifiedFieldAcquisitionTest {
         var opened = DomainCatalog.runBacked(storage).stream().filter(entry -> entry.name().equals("Trees"))
                 .findFirst().orElseThrow().opener().open();
         var backing = opened.capability(ProjectBacking.class);
-        var run = opened.capability(DomainCatalog.SavedRun.class).loaded().run();
-        var reads = new AtomicInteger();
-        var reviewed = new CountDownLatch(1);
-        var failure = new AtomicReference<Throwable>();
-        var workbench = new AtomicReference<UnifiedWorkbenchPanel>();
-        var queries = WikidataAccess.of(null, new WikidataApiClient("test") {
-            @Override protected JsonNode getEntitiesBatchWithRetry(
-                    List<String> qids, boolean claims, List<String> pids) {
-                throw new AssertionError("Loading a selected Wikipedia section must not request Wikidata claims");
-            }
-        }).bind().with(WikipediaArticleClient.Fetcher.class, uri -> {
-            reads.incrementAndGet();
-            assertTrue(uri.getQuery().contains("page=Araucaria bidwillii"), uri.toString());
-            return new ObjectMapper().writeValueAsString(Map.of("parse", Map.of(
-                    "title", "Araucaria bidwillii", "revid", 77,
-                    "text", "<h2>Distribution</h2><p>Queensland.</p>",
-                    "categories", List.of(Map.of("category", "Trees_of_Australia")))));
-        });
-        try {
-            SwingUtilities.invokeAndWait(() -> {
-                var panel = new UnifiedWorkbenchPanel(opened, new SwingQuerySession(queries));
-                workbench.set(panel);
+        SwingUtilities.invokeAndWait(() -> {
+            try (var panel = new UnifiedWorkbenchPanel(opened)) {
                 var selectedField = backing.projectModel().findClass("Tree").fields().stream()
                         .filter(field -> "description".equals(field.name())).findFirst().orElseThrow();
                 find(panel, SingleRootClassModelPanel.class, item -> true).selectField(selectedField);
                 var actions = openDatasourceTab(panel);
+                selectAction(actions, "Field acquisition plan");
+                var plan = find(actions, JTextArea.class,
+                        item -> "field.acquisition.plan".equals(item.getName())).getText();
+                assertTrue(plan.contains("Tree.description"), plan);
+                assertTrue(plan.contains("Text from a selected section"), plan);
                 selectAction(actions, "Field values");
-                var values = find(actions, ValidationPanel.class, item -> true);
-                values.acquisitionConfirmation((title, plan) -> {
-                    assertTrue(plan.contains("Tree.description"), plan);
-                    assertFalse(plan.contains("synonyms"), plan);
-                    return true;
-                });
-                values.acquisitionReview((title, prompt, proposals, report, accept) -> {
-                    try {
-                        assertTrue(proposals.isEmpty(), "The article has no Description section");
-                        assertEquals(List.of("Trees of Australia"), FieldAccess.getPath(
-                                opened.instancesOf("Tree").getFirst(), WikipediaDatasourceProvider.CATEGORIES_FIELD));
-                    } catch (Throwable error) {
-                        failure.set(error);
-                    } finally {
-                        reviewed.countDown();
-                    }
-                });
-                loadButton(values).doClick();
-            });
-            assertTrue(reviewed.await(10, TimeUnit.SECONDS), "the scoped read reached its result");
-            assertNull(failure.get(), () -> String.valueOf(failure.get()));
-            assertEquals(1, reads.get());
-            var raw = run.dynamicObjects().stream().filter(value -> bunya.qid().equals(value.qid()))
-                    .findFirst().orElseThrow();
-            assertEquals("77", raw.wikipediaArticle().document().revision());
-            assertEquals(List.of("Trees of Australia"), raw.wikipediaArticle().categories());
-            assertEquals(List.of("Q1"), ((List<?>) raw.get("synonyms")).stream().map(Viewable.class::cast)
-                    .map(Viewable::getIdentifier).toList());
-            assertNull(raw.get("description"));
-            var snapshot = storage.snapshotFile("Trees");
-            var store = new WikidataDynamicObjectJsonStore();
-            assertNull(store.loadAll(snapshot).stream().filter(value -> bunya.qid().equals(value.qid()))
-                    .findFirst().orElseThrow().wikipediaArticle());
-            ProjectSave.plan(new ProjectSave.Input(model, new ProjectSave.Run(run.dynamicObjects(),
-                    run.loadedDeclarations(), run.selfReferenceAudit().ledger(), run.modelSnapshot()),
-                    null, List.of()), storage).write();
-            var reopened = DomainCatalog.open(snapshot, storage.modelFile("Trees"), storage);
-            assertEquals(List.of("Trees of Australia"), FieldAccess.getPath(
-                    reopened.instancesOf("Tree").getFirst(), WikipediaDatasourceProvider.CATEGORIES_FIELD));
-        } finally {
-            if (workbench.get() != null) SwingUtilities.invokeAndWait(workbench.get()::close);
-        }
+                find(actions, JLabel.class,
+                        item -> "Generate or Enrich fills fields configured with “Text from a selected section”.".equals(item.getText()));
+                assertThrows(AssertionError.class, () -> find(actions, JButton.class,
+                        item -> "Load values ↗".equals(item.getText())));
+            }
+        });
     }
 
     private static ValidationPanel openLoadAction(UnifiedWorkbenchPanel panel, ProjectBacking backing) {

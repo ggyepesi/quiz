@@ -26,6 +26,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import process.swing.Dialogs.UnappliedEdits;
 
+import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
@@ -349,6 +350,11 @@ class FieldUnappliedEditsTest {
             var months = (JTextField) named(panel, "domain.datasource.parameter.months");
             assertEquals("12", months.getText());
             assertFalse(visibleIn(months, panel));
+            var summary = (JLabel) named(panel, "domain.datasource.settings-summary");
+            assertTrue(visibleIn(summary, panel));
+            assertEquals("Complete months: 12", summary.getText());
+            ((JButton) named(panel, "domain.datasource.open-advanced")).doClick();
+            assertTrue(visibleIn(months, panel));
             assertTrue(views.sourceBindings().isEmpty());
             assertTrue(panel.hasUnappliedEdits());
             assertTrue(panel.applyUnappliedEdits(), status(panel));

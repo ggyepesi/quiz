@@ -1,6 +1,8 @@
 package domain.workbench.modelbuilder.ui;
 
 import domain.workbench.ui.FieldReadingMenus;
+import domain.workbench.ui.SourceChoicePicker;
+import domain.datasource.wikipedia.WikipediaDatasourceProvider.ArticleTextProjection;
 
 import org.junit.jupiter.api.Test;
 import domain.config.FieldCardinality;
@@ -761,18 +763,29 @@ class FieldSourcePanelRowsTest {
         assertTrue(FieldReadingMenus.items(from, "Wikipedia").stream()
                 .anyMatch(item -> item.getText().equals("Infobox value")));
         assertTrue(FieldReadingMenus.items(from, "Wikipedia").stream()
-                .anyMatch(item -> item.getText().equals("Article section text")));
+                .anyMatch(item -> item.getText().equals("Text from a selected section")));
         assertTrue(from.getText().startsWith("Wikipedia — Article introduction"));
 
-        var projection = domain.datasource.wikipedia.WikipediaDatasourceProvider.ArticleTextProjection.LEAD_SENTENCE;
-        var choices = comboContaining(panel, projection);
-        assertEquals(projection, choices.getSelectedItem());
-        selectLabel(choices, "LEAD_PARAGRAPH");
+        var choices = FieldReadingMenus.<ArticleTextProjection>choices(panel, "field.source.introduction-projection");
+        assertTrue(button(choices, SourceChoicePicker.CHOOSE).isEnabled());
+        assertEquals(List.of(ArticleTextProjection.LEAD_SENTENCE), choices.chosen());
+        choices.append(ArticleTextProjection.LEAD_PARAGRAPH);
         assertEquals(FieldSourceType.WIKIPEDIA_ARTICLE_LEAD_SENTENCE, description.mapping().sourceType());
         button(panel, "Apply field source").doClick();
         assertEquals(FieldSourceType.WIKIPEDIA_ARTICLE_LEAD_PARAGRAPH, description.mapping().sourceType());
-        assertEquals("LEAD_PARAGRAPH", comboContaining(editing(description), projection)
-                .getSelectedItem().toString());
+        assertEquals(List.of(ArticleTextProjection.LEAD_PARAGRAPH),
+                FieldReadingMenus.<ArticleTextProjection>choices(editing(description),
+                        "field.source.introduction-projection").chosen());
+
+        FieldReadingMenus.select(panel, "Wikipedia", "Infobox value");
+        var keys = FieldReadingMenus.infoboxKeys(panel);
+        assertTrue(button(keys, SourceChoicePicker.CHOOSE).isEnabled());
+        keys.append("Rendered.Description");
+        keys.append("Rendered.Summary");
+        assertEquals(List.of("Rendered.Summary"), keys.chosen());
+        button(panel, "Apply field source").doClick();
+        assertEquals("Rendered.Summary", description.mapping().propertyPid());
+        assertEquals(List.of("Rendered.Summary"), FieldReadingMenus.infoboxKeys(editing(description)).chosen());
     }
 
     private static GeneratedFieldModel field(

@@ -125,8 +125,12 @@ construct per thing produced:
    and tables retain their authored caption, rows, header/data cells, links and spans;
    discovery views project those structures and never reparse their flattened text. Wikipedia
    article fields select generic projections of the introduction (the complete introduction,
-   lead paragraph or lead sentence) or of the retained article (the prose directly under
-   the first matching configured heading path). The target field assigns their domain meaning.
+   lead paragraph or lead sentence) or of the article (the prose directly under the first
+   matching configured heading path). The target field assigns their domain meaning. A section
+   field's picker inspects previously retained headings without fetching or writing data.
+   Generate and Enrich reuse a retained revision when available and fetch a temporary article
+   for an unread owner. The field stores the selected text and the instance keeps the article link.
+   Full article retention belongs to explicitly configured evidence workflows.
    Parsed Wikipedia HTML uses one fragment
    interpretation for article content and rendered infobox values. Article projections consume
    its normalized text and links; rendered infobox rows retain its text, linked article targets

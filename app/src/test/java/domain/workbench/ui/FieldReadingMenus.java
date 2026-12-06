@@ -25,6 +25,30 @@ public final class FieldReadingMenus {
         return Arrays.stream(group.getMenuComponents()).map(JMenuItem.class::cast).toList();
     }
 
+    public static OrderedChoiceList<String> infoboxKeys(Container root) {
+        return choices(root, "field.source.infobox-key");
+    }
+
+    @SuppressWarnings("unchecked")
+    public static <T> OrderedChoiceList<T> choices(Container root, String name) {
+        Container editor = namedChoices(root, name);
+        if (editor == null) throw new AssertionError("Missing source choice editor " + name);
+        return (OrderedChoiceList<T>) editor;
+    }
+
+    private static Container namedChoices(Container root, String name) {
+        for (Component component : root.getComponents()) {
+            if (component instanceof OrderedChoiceList<?> list && name.equals(list.getName())) {
+                return list;
+            }
+            if (component instanceof Container child) {
+                Container found = namedChoices(child, name);
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
     public static JButton readsFrom(Container root) {
         for (Component component : root.getComponents()) {
             if (component instanceof JButton button && "field.source.reads-from".equals(button.getName())) {

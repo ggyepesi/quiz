@@ -166,7 +166,7 @@ public final class WikipediaArticleAcquisition {
         }
     }
 
-    private static boolean unread(WikidataDynamicObject owner) {
+    static boolean unread(WikidataDynamicObject owner) {
         return owner.wikipediaArticle() == null && !owner.wikipediaArticleAnswered();
     }
 
