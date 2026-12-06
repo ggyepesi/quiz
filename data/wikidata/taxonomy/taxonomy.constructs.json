@@ -16,6 +16,11 @@
     "kind" : "GRAPH",
     "artifact" : "ancestortaxondiscovery.graph.snapshot.json"
   }, {
+    "declarationId" : "decl:5b6b082f-15d1-47c5-a710-133af3fef3bc",
+    "name" : "TaxonSynonym",
+    "kind" : "CLASS",
+    "artifact" : "taxonomy.snapshot.json"
+  }, {
     "declarationId" : "decl:b4ebdb4f-54b3-45f1-8e29-95a67aceaae5",
     "name" : "Felidae and Canidae starting taxa",
     "kind" : "POPULATION",
@@ -26,5 +31,5 @@
     "kind" : "POPULATION",
     "artifact" : "decl846bf19bd57443f9be71195a15562911.publication.snapshot.json"
   } ],
-  "snapshotSignature" : "model-v2:7bf6bef6a7dcebe91857d56bfd8c549353da6eb31132dd8318ab7060fb43e5c6"
+  "snapshotSignature" : "model-v2:a959a8aae4141de607f4b56dab5a2180f7b1ba560dbf0a5ee37facf507b0a58d"
 }

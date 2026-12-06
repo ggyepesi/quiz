@@ -57,7 +57,7 @@ public final class ConfiguredInstanceFields {
             case ENTITY_REFERENCE -> objectview.field.FieldKind.REFERENCE;
             case QUANTITY, DATE_TIME -> objectview.field.FieldKind.ORDERED;
             case MEDIA -> objectview.field.FieldKind.MEDIA;
-            case TEXT, LANGUAGE_TEXT, URL, MODEL_VALUE, DOCUMENT, UNKNOWN
+            case TEXT, LONG_TEXT, LANGUAGE_TEXT, URL, MODEL_VALUE, DOCUMENT, UNKNOWN
                     -> objectview.field.FieldKind.TEXT;
         };
         objectview.field.FieldKind kind = schema.collection()

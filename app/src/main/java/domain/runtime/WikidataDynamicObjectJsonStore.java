@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
 import domain.DomainModel;
+import domain.config.GeneratedProjectModel;
 import domain.provenance.InstanceSources;
 import objectview.field.FieldSchema;
 
@@ -250,6 +251,20 @@ public class WikidataDynamicObjectJsonStore {
     /** A written entity's identity and claimed classes, for counting what was saved. */
     public record PersistedMember(String typeKey, String id, List<String> classNames) { }
 
+    /** The direct classes the snapshot will assign to its roots after pooling copies. */
+    public static Set<String> rootClassNames(List<WikidataDynamicObject> memberRoots,
+                                             List<GroupRootBinding> groupRootBindings,
+                                             GeneratedProjectModel schema) {
+        var records = snapshotRecords(memberRoots, groupRootBindings, builder -> builder.declare(schema));
+        Set<String> classes = new LinkedHashSet<>();
+        records.byQid().forEach((qid, instances) -> entityGroups(instances).forEach((type, copies) -> {
+            if (records.roots().contains(compositeKey(type, qid))) {
+                classes.addAll(mergedClasses(copies, records.fieldGraph()));
+            }
+        }));
+        return classes;
+    }
+
     public SnapshotFieldGraph saveWithGroupRootBindings(
             List<WikidataDynamicObject> memberRoots,
             List<GroupRootBinding> groupRootBindings,
@@ -278,50 +293,14 @@ public class WikidataDynamicObjectJsonStore {
             parent.mkdirs();
         }
 
-        // Group EVERY reachable instance by qid (following object-valued fields
-        // through cycles). A qid can have several instances — a rich carrier plus
-        // field-poor reference copies made outside the registry — so we MERGE their
-        // fields (union) into one entity, keeping the richest data. Otherwise a poor
-        // copy reached first would overwrite the carrier, dropping e.g. its `type`.
-        LinkedHashMap<String, List<WikidataDynamicObject>> byQid =
-                new LinkedHashMap<>();
-        SnapshotFieldGraph.Builder fieldGraph = SnapshotFieldGraph.builder();
-        java.util.Set<Object> visited =
-                java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
-        for (WikidataDynamicObject o : memberRoots) {
-            collect(o, byQid, visited, fieldGraph);
-        }
-        for (GroupRootBinding binding : groupRootBindings) {
-            if (binding == null || binding.root() == null
-                    || binding.memberType() == null
-                    || binding.memberType().isBlank()) {
-                throw new IllegalArgumentException(
-                        "Every group root requires an explicit member type");
-            }
-            collect(binding.root(), byQid, visited, fieldGraph);
-        }
-        if (declareSchema != null) {
-            declareSchema.accept(fieldGraph);
-        }
-        fieldGraph.markMembers(memberRoots);
-
+        var records = snapshotRecords(memberRoots, groupRootBindings, declareSchema);
         FlatSnapshot snapshot = new FlatSnapshot();
         snapshot.version = FORMAT_VERSION;
         snapshot.loadedDeclarations = new ArrayList<>(pendingDeclarations);
         snapshot.graphDiscovery = pendingGraphDiscovery;
         snapshot.selfReferences = pendingSelfReferences;
-        snapshot.fieldGraph = fieldGraph.build();
-        Set<String> rootKeys = new LinkedHashSet<>();
-        for (WikidataDynamicObject o : memberRoots) {
-            String k = poolKey(o);
-            // Roots are MEMBERS — entities stamped with a modeled class. An unstamped
-            // pool entity is a reference target only (e.g. an INLINE `type`/P31 field's
-            // class values like "film"/"human", pulled into the shared registry): it
-            // stays in `entities` via the collect() reachability above, but must NOT
-            // become a top-level member/root.
-            if (k != null && o.hasTypeStamp()) rootKeys.add(k);
-        }
-        snapshot.roots.addAll(rootKeys);
+        snapshot.fieldGraph = records.fieldGraph();
+        snapshot.roots.addAll(records.roots());
         for (GroupRootBinding binding : groupRootBindings) {
             WikidataDynamicObject o = binding.root();
             String k = poolKey(o);
@@ -350,8 +329,10 @@ public class WikidataDynamicObjectJsonStore {
         // One qid can now yield SEVERAL entities — one per distinct real type — so a State
         // "France" and a ViewableGroup "France" stay separate ⟨type, qid⟩ objects instead
         // of merging. An untyped reference copy is absorbed into the single stamped entity.
-        for (List<WikidataDynamicObject> instances : byQid.values()) {
-            snapshot.entities.addAll(toEntities(instances, snapshot.fieldGraph));
+        for (List<WikidataDynamicObject> instances : records.byQid().values()) {
+            for (var group : entityGroups(instances).entrySet()) {
+                snapshot.entities.add(toEntity(group.getValue(), group.getKey(), snapshot.fieldGraph));
+            }
         }
         List<PersistedMember> members = new ArrayList<>();
         for (Entity entity : snapshot.entities) {
@@ -364,6 +345,51 @@ public class WikidataDynamicObjectJsonStore {
         return snapshot.fieldGraph;
     }
 
+    private record SnapshotRecords(Map<String, List<WikidataDynamicObject>> byQid,
+                                   Set<String> roots, SnapshotFieldGraph fieldGraph) { }
+
+    private static SnapshotRecords snapshotRecords(
+            List<WikidataDynamicObject> memberRoots, List<GroupRootBinding> groupRootBindings,
+            java.util.function.Consumer<SnapshotFieldGraph.Builder> declareSchema) {
+        // Group EVERY reachable instance by qid (following object-valued fields
+        // through cycles). A qid can have several instances — a rich carrier plus
+        // field-poor reference copies made outside the registry — so we MERGE their
+        // fields (union) into one entity, keeping the richest data. Otherwise a poor
+        // copy reached first would overwrite the carrier, dropping e.g. its `type`.
+        LinkedHashMap<String, List<WikidataDynamicObject>> byQid =
+                new LinkedHashMap<>();
+        SnapshotFieldGraph.Builder fieldGraph = SnapshotFieldGraph.builder();
+        java.util.Set<Object> visited =
+                java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        for (WikidataDynamicObject o : memberRoots) {
+            collect(o, byQid, visited, fieldGraph);
+        }
+        for (GroupRootBinding binding : groupRootBindings) {
+            if (binding == null || binding.root() == null
+                    || binding.memberType() == null
+                    || binding.memberType().isBlank()) {
+                throw new IllegalArgumentException(
+                        "Every group root requires an explicit member type");
+            }
+            collect(binding.root(), byQid, visited, fieldGraph);
+        }
+        if (declareSchema != null) {
+            declareSchema.accept(fieldGraph);
+        }
+        fieldGraph.markMembers(memberRoots);
+        Set<String> rootKeys = new LinkedHashSet<>();
+        for (WikidataDynamicObject o : memberRoots) {
+            String k = poolKey(o);
+            // Roots are MEMBERS — entities stamped with a modeled class. An unstamped
+            // pool entity is a reference target only (e.g. an INLINE `type`/P31 field's
+            // class values like "film"/"human", pulled into the shared registry): it
+            // stays in `entities` via the collect() reachability above, but must NOT
+            // become a top-level member/root.
+            if (k != null && o.hasTypeStamp()) rootKeys.add(k);
+        }
+        return new SnapshotRecords(byQid, rootKeys, fieldGraph.build());
+    }
+
     private static Map<String, List<objectview.Viewable>> selectionMap(DomainModel domain) {
         if (domain == null) return Map.of();
         LinkedHashMap<String, List<objectview.Viewable>> result = new LinkedHashMap<>();
@@ -373,7 +399,7 @@ public class WikidataDynamicObjectJsonStore {
         return result;
     }
 
-    private void collect(
+    private static void collect(
             WikidataDynamicObject o,
             Map<String, List<WikidataDynamicObject>> byQid,
             java.util.Set<Object> visited,
@@ -419,8 +445,8 @@ public class WikidataDynamicObjectJsonStore {
      *  different types sharing a name stay distinct. Instances with NO real type (bare
      *  reference copies) are absorbed into the single stamped entity; only when there are
      *  genuinely 2+ real types do they split, with any untyped remainder kept on its own. */
-    private List<Entity> toEntities(List<WikidataDynamicObject> instances,
-                                    SnapshotFieldGraph graph) throws IOException {
+    private static Map<String, List<WikidataDynamicObject>> entityGroups(
+            List<WikidataDynamicObject> instances) {
         LinkedHashMap<String, List<WikidataDynamicObject>> byType = new LinkedHashMap<>();
         List<WikidataDynamicObject> untyped = new ArrayList<>();
         for (WikidataDynamicObject o : instances) {
@@ -433,19 +459,12 @@ public class WikidataDynamicObjectJsonStore {
                 untyped.add(o);
             }
         }
-        List<Entity> out = new ArrayList<>();
         if (byType.size() <= 1) {
             String type = byType.isEmpty() ? null : byType.keySet().iterator().next();
-            out.add(toEntity(instances, type, graph));   // merge everything (untyped absorbed)
-        } else {
-            for (Map.Entry<String, List<WikidataDynamicObject>> t : byType.entrySet()) {
-                out.add(toEntity(t.getValue(), t.getKey(), graph));
-            }
-            if (!untyped.isEmpty()) {
-                out.add(toEntity(untyped, null, graph));
-            }
+            return java.util.Collections.singletonMap(type, instances);
         }
-        return out;
+        if (!untyped.isEmpty()) byType.put(null, untyped);
+        return byType;
     }
 
     // One entity DTO per ⟨typeKey, qid⟩, MERGING its instances: a resolved label
@@ -527,18 +546,7 @@ public class WikidataDynamicObjectJsonStore {
             }
         }
 
-        java.util.LinkedHashSet<String> classes = new java.util.LinkedHashSet<>();
-        for (WikidataDynamicObject o : instances) {
-            if (o.hasTypeStamp()) classes.addAll(o.directClassNames());
-        }
-        // Internal load types (a reify's "__subject_X") are plumbing, never a model class.
-        // The generation un-stamps them, but a saved pool is the wrong place to find out
-        // that some path missed one — so the boundary drops them unconditionally.
-        classes.removeIf(WikidataDynamicObject::isInternalClassName);
-        // A duplicate reference copy can still carry the old base stamp beside the
-        // richer subtype carrier. Base membership is inherited, not a second direct claim.
-        classes.removeIf(base -> classes.stream().anyMatch(candidate ->
-                !candidate.equals(base) && isSubclassOf(candidate, base, graph)));
+        Set<String> classes = mergedClasses(instances, graph);
         for (WikidataDynamicObject o : instances) {
             o.fieldStatuses().forEach((field, status) ->
                     e.fieldStatus.putIfAbsent(field, status.stored()));
@@ -567,6 +575,23 @@ public class WikidataDynamicObjectJsonStore {
             e.fields.put(f.getKey(), encode(f.getValue()));
         }
         return e;
+    }
+
+    private static Set<String> mergedClasses(List<WikidataDynamicObject> instances,
+                                             SnapshotFieldGraph graph) {
+        java.util.LinkedHashSet<String> classes = new java.util.LinkedHashSet<>();
+        for (WikidataDynamicObject o : instances) {
+            if (o.hasTypeStamp()) classes.addAll(o.directClassNames());
+        }
+        // Internal load types (a reify's "__subject_X") are plumbing, never a model class.
+        // The generation un-stamps them, but a saved pool is the wrong place to find out
+        // that some path missed one — so the boundary drops them unconditionally.
+        classes.removeIf(WikidataDynamicObject::isInternalClassName);
+        // A duplicate reference copy can still carry the old base stamp beside the
+        // richer subtype carrier. Base membership is inherited, not a second direct claim.
+        classes.removeIf(base -> classes.stream().anyMatch(candidate ->
+                !candidate.equals(base) && isSubclassOf(candidate, base, graph)));
+        return classes;
     }
 
     /** Union two values of one field across duplicate instances: flatten to a

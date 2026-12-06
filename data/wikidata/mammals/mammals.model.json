@@ -339,6 +339,69 @@
       "fields" : [ "java.util.ArrayList", [ ] ]
     }, {
       "@class" : "domain.config.GeneratedFieldModel",
+      "name" : "range",
+      "type" : "TEXT",
+      "entityClassName" : "",
+      "unclassedEntity" : false,
+      "cardinality" : "SINGLE",
+      "renderMode" : "AUTO",
+      "required" : false,
+      "filterOperator" : null,
+      "filterValue" : null,
+      "edgeMembership" : "INHERIT",
+      "sortFieldName" : "",
+      "sortDescending" : false,
+      "unit" : "",
+      "mapping" : {
+        "@class" : "domain.config.FieldSourceMapping",
+        "sourceQid" : "",
+        "sourceLabel" : "",
+        "propertyPid" : "",
+        "propertyLabel" : "",
+        "qualifierPid" : "",
+        "qualifierLabel" : "",
+        "subjectField" : "",
+        "matchValueField" : "",
+        "matchRoleField" : "",
+        "inverseField" : "",
+        "direction" : "ITEM_TO_ROOT",
+        "requireLabel" : true,
+        "labelLanguage" : "en",
+        "valueLanguage" : "",
+        "requireSitelink" : false,
+        "limit" : 200,
+        "rankBy" : "",
+        "rankDescending" : true,
+        "productionKind" : "AUTO",
+        "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "sourceType" : "DATASOURCE"
+      },
+      "sourceBindings" : [ "java.util.ArrayList", [ {
+        "target" : {
+          "scope" : "FIELD_VALUE",
+          "className" : "Mammal",
+          "fieldPath" : "range",
+          "slot" : "PRIMARY_FIELD_VALUE",
+          "classDeclarationId" : "decl:1c998ccc-1104-4d40-b7fd-688cfcbd1916",
+          "contextClassName" : "",
+          "contextFieldPath" : "",
+          "contextClassDeclarationId" : ""
+        },
+        "recipe" : {
+          "providerId" : "wikipedia",
+          "operationId" : "article-section-text",
+          "parameters" : {
+            "@class" : "java.util.ImmutableCollections$Map1",
+            "sectionPaths" : "Distribution and habitat | Habitat and distribution | Geographic range | Distribution | Range and habitat | Range"
+          }
+        }
+      } ] ],
+      "fields" : [ "java.util.ArrayList", [ ] ]
+    }, {
+      "@class" : "domain.config.GeneratedFieldModel",
       "name" : "conservationStatus",
       "type" : "ENTITY",
       "entityClassName" : "",
@@ -814,6 +877,69 @@
       "fields" : [ "java.util.ArrayList", [ ] ]
     }, {
       "@class" : "domain.config.GeneratedFieldModel",
+      "name" : "range",
+      "type" : "TEXT",
+      "entityClassName" : "",
+      "unclassedEntity" : false,
+      "cardinality" : "SINGLE",
+      "renderMode" : "AUTO",
+      "required" : false,
+      "filterOperator" : null,
+      "filterValue" : null,
+      "edgeMembership" : "INHERIT",
+      "sortFieldName" : "",
+      "sortDescending" : false,
+      "unit" : "",
+      "mapping" : {
+        "@class" : "domain.config.FieldSourceMapping",
+        "sourceQid" : "",
+        "sourceLabel" : "",
+        "propertyPid" : "",
+        "propertyLabel" : "",
+        "qualifierPid" : "",
+        "qualifierLabel" : "",
+        "subjectField" : "",
+        "matchValueField" : "",
+        "matchRoleField" : "",
+        "inverseField" : "",
+        "direction" : "ITEM_TO_ROOT",
+        "requireLabel" : true,
+        "labelLanguage" : "en",
+        "valueLanguage" : "",
+        "requireSitelink" : false,
+        "limit" : 200,
+        "rankBy" : "",
+        "rankDescending" : true,
+        "productionKind" : "AUTO",
+        "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "sourceType" : "DATASOURCE"
+      },
+      "sourceBindings" : [ "java.util.ArrayList", [ {
+        "target" : {
+          "scope" : "FIELD_VALUE",
+          "className" : "Mammal",
+          "fieldPath" : "range",
+          "slot" : "PRIMARY_FIELD_VALUE",
+          "classDeclarationId" : "decl:1c998ccc-1104-4d40-b7fd-688cfcbd1916",
+          "contextClassName" : "",
+          "contextFieldPath" : "",
+          "contextClassDeclarationId" : ""
+        },
+        "recipe" : {
+          "providerId" : "wikipedia",
+          "operationId" : "article-section-text",
+          "parameters" : {
+            "@class" : "java.util.ImmutableCollections$Map1",
+            "sectionPaths" : "Distribution and habitat | Habitat and distribution | Geographic range | Distribution | Range and habitat | Range"
+          }
+        }
+      } ] ],
+      "fields" : [ "java.util.ArrayList", [ ] ]
+    }, {
+      "@class" : "domain.config.GeneratedFieldModel",
       "name" : "conservationStatus",
       "type" : "ENTITY",
       "entityClassName" : "",
@@ -1149,7 +1275,7 @@
   } ] ],
   "imports" : [ "java.util.ArrayList", [ {
     "modelName" : "Taxonomy",
-    "classNames" : [ "java.util.ArrayList", [ "Taxon" ] ]
+    "classNames" : [ "java.util.ArrayList", [ "Taxon", "TaxonSynonym" ] ]
   }, {
     "modelName" : "Discovery",
     "classNames" : [ "java.util.ArrayList", [ "Discovery", "Discoverer", "Owner" ] ]

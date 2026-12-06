@@ -15,7 +15,6 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 /**
@@ -229,16 +228,12 @@ public final class DomainSave {
      */
     public static List<String> typesDropped(
             Collection<WikidataDynamicObject> run, Collection<WikidataDynamicObject> onDisk) {
-        return typesDropped(run, onDisk, Map.of());
+        return droppedClasses(stampedTypes(run), stampedTypes(onDisk));
     }
 
-    static List<String> typesDropped(Collection<WikidataDynamicObject> run,
-            Collection<WikidataDynamicObject> onDisk, Map<String, String> savedClassRenames) {
-        Set<String> dropped = new LinkedHashSet<>();
-        for (String savedType : stampedTypes(onDisk)) {
-            dropped.add(savedClassRenames.getOrDefault(savedType, savedType));
-        }
-        dropped.removeAll(stampedTypes(run));
+    static List<String> droppedClasses(Set<String> newTypes, Set<String> savedTypes) {
+        Set<String> dropped = new LinkedHashSet<>(savedTypes);
+        dropped.removeAll(newTypes);
         return List.copyOf(dropped);
     }
 }

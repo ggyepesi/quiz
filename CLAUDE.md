@@ -124,9 +124,10 @@ construct per thing produced:
    lists are retained as ordered/unordered containers with their nested item hierarchy,
    and tables retain their authored caption, rows, header/data cells, links and spans;
    discovery views project those structures and never reparse their flattened text. Wikipedia
-   article fields select generic projections of the introduction
-   (the complete introduction, lead paragraph or lead sentence); the target field assigns
-   their domain meaning, never the projection code. Parsed Wikipedia HTML uses one fragment
+   article fields select generic projections of the introduction (the complete introduction,
+   lead paragraph or lead sentence) or of the retained article (the prose directly under
+   the first matching configured heading path). The target field assigns their domain meaning.
+   Parsed Wikipedia HTML uses one fragment
    interpretation for article content and rendered infobox values. Article projections consume
    its normalized text and links; rendered infobox rows retain its text, linked article targets
    and media together. A scalar field may project that row artifact's text, but acquisition and
@@ -378,6 +379,10 @@ construct per thing produced:
    saved construct rather than owning another QID list. Statement subject/object bounds also
    consume it through the same named-selection reference used by vocabularies; they do not
    require the same QIDs to be copied into a second `VocabularySelection`.
+   A publication may omit members named by one declared reference field on its own members.
+   The referenced entity stays on its owner's card with its source identity. Publication only
+   omits an in-scope member with one direct owner that is itself retained. Chains, cycles and
+   multiple owners stay in the published population and are reported.
 
    A **transformed class is not a population selection and not an ordinary subclass**.
    Its saved `TransformationClassSource` is stored on that class, as the population-source

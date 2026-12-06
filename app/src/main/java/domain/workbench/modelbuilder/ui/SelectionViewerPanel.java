@@ -40,6 +40,9 @@ public class SelectionViewerPanel extends JPanel {
     private boolean editingEnabled = true;
     private final JButton addPopulationMembers = new JButton("Add selected instances");
     private final JCheckBox publishInstances = new JCheckBox("Publish instances during Build");
+    private final JComboBox<String> omitMembers = new JComboBox<>();
+    private final JPanel publicationFilter = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 3));
+    private boolean updatingPublicationFilter;
     private final JCheckBox usePublishedInstances = new JCheckBox("Use published instances in this project");
     // Labels this panel has been told, by QID. A vocabulary stores QIDs only, so
     // without this the six prizes just picked BY LABEL redraw as six bare QIDs.
@@ -78,7 +81,12 @@ public class SelectionViewerPanel extends JPanel {
         entityActions.add(publishInstances);
         entityActions.add(usePublishedInstances);
         JPanel south = new JPanel(new BorderLayout());
+        publicationFilter.add(new JLabel("Omit members listed in"));
+        publicationFilter.add(omitMembers);
+        omitMembers.setToolTipText("Omit a member listed by a single retained member. "
+                + "Keep members involved in conflicting or chained links.");
         south.add(entityActions, BorderLayout.NORTH);
+        south.add(publicationFilter, BorderLayout.CENTER);
         south.add(status, BorderLayout.SOUTH);
 
         add(chooser, BorderLayout.NORTH);
@@ -95,6 +103,15 @@ public class SelectionViewerPanel extends JPanel {
                 afterChange.accept(population);
                 updateActions();
             }
+        });
+        omitMembers.addActionListener(e -> {
+            if (updatingPublicationFilter || !(chosenSelection() instanceof PopulationSelection population)) {
+                return;
+            }
+            String field = omitMembers.getSelectedIndex() > 0
+                    ? (String) omitMembers.getSelectedItem() : "";
+            population.omitMembersListedIn(field);
+            afterChange.accept(population);
         });
         usePublishedInstances.addActionListener(e -> {
             if (chosenSelection() instanceof PopulationSelection population) {
@@ -346,6 +363,28 @@ public class SelectionViewerPanel extends JPanel {
         afterChange.accept(population);
     }
 
+    private void updatePublicationFilter(PopulationSelection population, boolean localGenerated) {
+        boolean authorsPublication = addQids.isVisible() && localGenerated && population.publishInstances();
+        boolean configured = population != null && !population.omitMembersListedIn().isBlank();
+        publicationFilter.setVisible(authorsPublication || configured);
+        omitMembers.setEnabled(authorsPublication && editingEnabled);
+        if (!publicationFilter.isVisible()) return;
+
+        updatingPublicationFilter = true;
+        try {
+            omitMembers.removeAllItems();
+            omitMembers.addItem("Keep all members");
+            var fields = population.memberReferenceFields(project);
+            fields.forEach(omitMembers::addItem);
+            if (configured && !fields.contains(population.omitMembersListedIn())) {
+                omitMembers.addItem(population.omitMembersListedIn());
+            }
+            if (configured) omitMembers.setSelectedItem(population.omitMembersListedIn());
+        } finally {
+            updatingPublicationFilter = false;
+        }
+    }
+
     void updateActions() {
         Selection selection = chosenSelection();
         var selectedPopulation = selection instanceof PopulationSelection population ? population : null;
@@ -355,6 +394,7 @@ public class SelectionViewerPanel extends JPanel {
         publishInstances.setVisible(addQids.isVisible() && localGenerated);
         publishInstances.setEnabled(editingEnabled);
         publishInstances.setSelected(localGenerated && selectedPopulation.publishInstances());
+        updatePublicationFilter(selectedPopulation, localGenerated);
         boolean importedPublication = selectedPopulation != null && selectedPopulation.isImported()
                 && selectedPopulation.publishesInstances(project);
         usePublishedInstances.setVisible(addQids.isVisible() && importedPublication);

@@ -335,6 +335,38 @@ class ProjectSaveTest {
         assertTrue(save.warnings().get(1).message().contains("Galaxy"));
     }
 
+    @Test void theSaveWarningMatchesTopLevelClassesAfterMergingReferenceCopies() throws Exception {
+        var storage = DomainStorage.in(root.toFile());
+        var model = domain();
+        model.getOrCreateClass("NamedStar");
+        model.getOrCreateClass("Galaxy");
+        var previous = member("Q1");
+        previous.assignClass("NamedStar");
+        var galaxy = new WikidataDynamicObject("Q1", "A galaxy");
+        galaxy.type("Galaxy");
+        ProjectSave.plan(new ProjectSave.Input(model, run(model, previous, galaxy),
+                null, List.of()), storage).write();
+
+        var primary = member("Q1");
+        var referenceCopy = member("Q1");
+        referenceCopy.assignClass("NamedStar");
+        primary.put("related", List.of(referenceCopy, galaxy));
+
+        var save = ProjectSave.plan(new ProjectSave.Input(model, run(model, primary),
+                null, List.of()), storage);
+        assertEquals(List.of(ProjectSave.Warning.Kind.TYPES_DROPPED),
+                save.warnings().stream().map(ProjectSave.Warning::kind).toList());
+        String warning = save.warnings().getFirst().message();
+        assertTrue(warning.contains("Galaxy"), warning);
+        assertFalse(warning.contains("NamedStar"), warning);
+
+        save.write();
+        var saved = ProjectLoad.read(storage.snapshotFile(model.name()));
+        assertEquals(java.util.Set.of("Star", "NamedStar"),
+                DomainSave.stampedTypes(saved.memberRoots()));
+        assertTrue(DomainSave.stampedTypes(saved.objects()).contains("Galaxy"));
+    }
+
     @Test void replacingAnOldBaseStampWithItsConcreteSubclassIsNotATypeDrop()
             throws Exception {
         DomainStorage storage = DomainStorage.in(root.toFile());

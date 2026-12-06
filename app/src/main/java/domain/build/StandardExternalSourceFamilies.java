@@ -39,7 +39,8 @@ public final class StandardExternalSourceFamilies {
     public static ExternalSourceFamilyRegistry create() {
         return new ExternalSourceFamilyRegistry(List.of(
                 new WikidataRelationRoutes(), new WikidataComputed(), new Dbpedia(), new Categories(),
-                new ArticleIntroductions(), new Infobox(), new Pageviews()));
+                new ArticleIntroductions(), new WikipediaArticleSectionAcquisition(),
+                new Infobox(), new Pageviews()));
     }
 
     /** One instance lives for one orchestration call, so replay rounds share its graph

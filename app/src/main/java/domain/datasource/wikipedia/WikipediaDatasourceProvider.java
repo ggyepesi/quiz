@@ -4,6 +4,8 @@ import domain.datasource.api.ConfigurationElement;
 import domain.datasource.api.DatasourceOperation;
 import domain.datasource.api.DatasourceOperation.ContributionMethod;
 import domain.datasource.evidence.InfoboxParameters;
+import domain.datasource.evidence.TextPassages;
+import domain.datasource.evidence.WikipediaArticle;
 import domain.datasource.api.DatasourceProvider;
 
 import domain.datasource.api.BindingScope;
@@ -21,6 +23,7 @@ import domain.datasource.api.ModelConfigurationReference;
 import domain.membership.CorroboratedMembership.Kind;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -67,6 +70,9 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
     public static final String ARTICLE_TEXT_PROJECTION = "projection";
     public static final String FAMILY_ARTICLE_INTRODUCTION_FIELD =
             "wikipedia-article-introduction-field";
+    public static final String ARTICLE_SECTION_TEXT = "article-section-text";
+    public static final String ARTICLE_SECTION_PATHS = "sectionPaths";
+    public static final String FAMILY_ARTICLE_SECTION_FIELD = "wikipedia-article-section-field";
     /** Exact mentions in a retained introduction proposed for review as references. */
     public static final String ARTICLE_INTRODUCTION_MENTIONS =
             "article-introduction-mentions";
@@ -94,6 +100,7 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
             new ArticleTableColumnLinks(),
             new ArticleTableRowInstances(),
             new ArticleIntroduction(),
+            new ArticleSectionText(),
             new ArticleIntroductionMentions(),
             new ArticlePassages(),
             new ArticlePassageInstances(),
@@ -595,6 +602,52 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
                             "operation", "Read the " + projection.displayName(),
                             "output", "Fill the configured text field"),
                     projection, articleCorrespondence());
+        }
+    }
+
+    private record ArticleSectionText() implements DatasourceOperation {
+        @Override public String id() { return ARTICLE_SECTION_TEXT; }
+        @Override public String displayName() { return "Article section text"; }
+        @Override public BindingScope scope() { return BindingScope.FIELD_VALUE; }
+        @Override public ContributionMethod contributionMethod() { return ARTICLE_VALUES; }
+        @Override public List<ParameterDescriptor> parameters() {
+            return List.of(new ParameterDescriptor(ARTICLE_SECTION_PATHS, "Section paths",
+                    ParameterDescriptor.Kind.TEXT, true, "", List.of(),
+                    "Separate alternative heading paths with | in order of preference. "
+                            + "Use > within a path to name a subsection."));
+        }
+        @Override public SourceValueSchema outputSchema() {
+            return new SourceValueSchema(SourceValueKind.LONG_TEXT, false, "");
+        }
+        @Override public SourceEffect effect(SourceBinding binding) {
+            return SourceEffect.of(reads(binding),
+                    List.of(SourceEffect.Stage.GENERATE, SourceEffect.Stage.ENRICH),
+                    SourceEffect.change(SourceEffect.Kind.RETAIN),
+                    SourceEffect.change(SourceEffect.Kind.FILL));
+        }
+        @Override public PreparedSourceOperation prepare(SourceBinding binding) {
+            var spec = new ArticleSectionSpec(Arrays.stream(
+                            binding.recipe().parameter(ARTICLE_SECTION_PATHS).split("\\|"))
+                    .map(String::strip).filter(path -> !path.isEmpty()).distinct().toList());
+            if (spec.paths().isEmpty()) {
+                throw new IllegalArgumentException("Enter at least one Wikipedia section path.");
+            }
+            return new PreparedSourceOperation(FAMILY_ARTICLE_SECTION_FIELD, displayName(),
+                    PreparedSourceOperation.Execution.ACQUIRE, reads(binding), Map.of(
+                            "input", "The linked English Wikipedia article",
+                            "operation", "Read the first matching section: " + String.join(" | ", spec.paths()),
+                            "output", "Fill the text field with the section's own prose"),
+                    spec, articleCorrespondence());
+        }
+    }
+
+    public record ArticleSectionSpec(List<String> paths) {
+        public ArticleSectionSpec { paths = List.copyOf(paths); }
+
+        public java.util.Optional<TextPassages.Passage> select(WikipediaArticle article) {
+            var passages = TextPassages.divide(article, TextPassages.Division.SECTIONS);
+            return paths.stream().flatMap(path -> passages.stream()
+                    .filter(passage -> passage.label().equalsIgnoreCase(path))).findFirst();
         }
     }
 

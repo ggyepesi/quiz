@@ -5,6 +5,7 @@ import domain.compile.CompiledClass;
 import domain.compile.CompiledProjectModel;
 import domain.runtime.GenerationLog;
 import domain.runtime.WikidataDynamicObject;
+import domain.runtime.WikidataObjectGraph;
 import domain.config.CanonicalSpec;
 import domain.config.Canonicalizer;
 import domain.config.GeneratedClassModel;
@@ -17,7 +18,8 @@ import java.util.Collection;
  * class's {@link CanonicalSpec}, so the SNAPSHOT (the raw WDO pool) stores the
  * configured name — e.g. a reified {@code Nomination} shows its {@code nominee}
  * rather than the reify "{forWork} — {category}" heuristic. Runs on the pool
- * before it's materialized/serialized, so web + desktop, typed + raw, all agree.
+ * and its reachable references before it's materialized/serialized, so web +
+ * desktop, typed + raw, all agree.
  *
  * <p>Only an explicit FIELD/TEMPLATE displayName changes anything; identity kind
  * is independent, so a source-identified class may compose its display name too.
@@ -35,10 +37,7 @@ public final class Canonicalization {
         }
         int scanned = 0, withModel = 0, withSpec = 0, derived = 0, changed = 0;
         String sample = null;
-        for (WikidataDynamicObject o : pool) {
-            if (o == null) {
-                continue;
-            }
+        for (WikidataDynamicObject o : WikidataObjectGraph.reachable(pool)) {
             scanned++;
             GeneratedClassModel model = project.findClass(o.typeName());
             if (model == null) {
@@ -77,10 +76,7 @@ public final class Canonicalization {
         }
         int scanned = 0, withModel = 0, withSpec = 0, derived = 0, changed = 0;
         String sample = null;
-        for (WikidataDynamicObject o : pool) {
-            if (o == null) {
-                continue;
-            }
+        for (WikidataDynamicObject o : WikidataObjectGraph.reachable(pool)) {
             scanned++;
             CompiledClass model = project.findClass(o.typeName()).orElse(null);
             if (model == null) {

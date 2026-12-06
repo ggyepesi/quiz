@@ -71,11 +71,8 @@ public class EnrichInstancesQuery implements Query<GenerationRun> {
 
     @Override
     public GenerationRun execute(QueryContext context) throws Exception {
-        // The plan is the single resolved inventory. Consumers still migrate one
-        // operation family at a time at their existing batching/cache boundary.
-        domain.datasource.api.SourceExecutionPlan sourcePlan =
-                domain.config.ModelSourceExecutionPlan.synchronizeAndCompile(
-                        projectModel, domain.datasource.Datasources.standard());
+        if (compiledRun.blocked()) throw new IllegalStateException(compiledRun.explain());
+        var sourcePlan = compiledRun.domainSources();
         context.message(domain.config.ModelSourceExecutionPlan.enrichMessage(
                 sourcePlan));
         // A STEP, not a bare message: the log window renders the tree, so a run that only

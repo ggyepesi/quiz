@@ -62,6 +62,7 @@ public final class ConfigurationReferenceInventory {
         ROLE_OWNER,
         ROLE_FIELD,
         POPULATION_CLASS,
+        POPULATION_MEMBER_EXCLUSION,
         ENTITY_KIND_CLASS,
         REPRESENTATION_ROLE,
         REPRESENTATION_CLASS,
@@ -527,6 +528,13 @@ public final class ConfigurationReferenceInventory {
                 add(entries, source, classTarget(project, "", population.className()),
                         Relation.POPULATION_CLASS, "population class", true,
                         (id, name) -> population.className(name));
+                if (!population.omitMembersListedIn().isBlank()) {
+                    addField(entries, source, fieldPathTarget(project,
+                                    project.findClass(population.className()),
+                                    population.omitMembersListedIn()),
+                            Relation.POPULATION_MEMBER_EXCLUSION, "reference field for omitted members",
+                            true, null);
+                }
             }
         }
     }

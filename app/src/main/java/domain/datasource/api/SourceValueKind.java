@@ -16,6 +16,7 @@ import domain.datasource.schema.FieldType;
 public enum SourceValueKind {
 
     TEXT(FieldType.STRING),
+    LONG_TEXT(FieldType.TEXT),
     /** Text carrying the language it is in — a Wikidata label. The model keeps no
      *  language on a value, so the language is lost when this becomes a field. */
     LANGUAGE_TEXT(FieldType.STRING),

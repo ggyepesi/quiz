@@ -60,7 +60,7 @@ public final class GenerateDomainPipeline {
                             run.explain().lines().filter(line -> !line.isBlank()).toList())));
         }
         var compiled = run.model();
-        var external = externalSources(run.domainSources());
+        var external = externalSources(run.domainSources(), SourceEffect.Stage.GENERATE);
         return new ProcessWorkflowPipeline(List.of(
                 phase(PLAN, "Validate & plan",
                         "Freeze the model, compile it and derive required operations.",
@@ -127,6 +127,11 @@ public final class GenerateDomainPipeline {
 
     /** The additive network recipe over an existing population. */
     public static ProcessWorkflowPipeline configuredEnrich(List<String> details) {
+        return configuredEnrich(details, List.of());
+    }
+
+    private static ProcessWorkflowPipeline configuredEnrich(
+            List<String> details, List<ExternalSource> external) {
         return new ProcessWorkflowPipeline(List.of(
                 phase(PLAN, "Prepare enrich",
                         "Freeze and compile the model, then stage a copy of the saved graph.",
@@ -135,8 +140,8 @@ public final class GenerateDomainPipeline {
                         "Load declared properties, settle kinds and compose owned parts.",
                         List.of()),
                 phase(EXTERNAL_EVIDENCE, "External evidence",
-                        "Acquire Wikipedia category memberships and native infobox values.",
-                        List.of()),
+                        "Acquire the field sources scheduled for Enrich.",
+                        externalDetails(external), externalExplanation(external)),
                 phase(CONSTRUCT, "Construct",
                         "Replay the transforms safe for an already-reified pool.", List.of()),
                 phase(LABELS, "Labels",
@@ -155,7 +160,7 @@ public final class GenerateDomainPipeline {
         requirePlanned(run, PipelinePhase.RESOLVE_SEMANTIC_WORKLIST);
         requirePlanned(run, PipelinePhase.ACQUIRE_EXTERNAL_EVIDENCE);
         requirePlanned(run, PipelinePhase.REFRESH_DERIVED_VALUES);
-        return configuredEnrich(details);
+        return configuredEnrich(details, externalSources(run.domainSources(), SourceEffect.Stage.ENRICH));
     }
 
     private static void requirePlanned(CompiledPipelineRun run, PipelinePhase phase) {
@@ -353,14 +358,14 @@ public final class GenerateDomainPipeline {
 
     private record ExternalSource(SourceExecutionPlan.Step step, SourceEffect effect) { }
 
-    private static List<ExternalSource> externalSources(SourceExecutionPlan plan) {
+    private static List<ExternalSource> externalSources(SourceExecutionPlan plan, SourceEffect.Stage stage) {
         if (plan == null) return List.of();
         var families = StandardExternalSourceFamilies.create().families().stream()
                 .map(ExternalSourceFamily::id).collect(java.util.stream.Collectors.toSet());
         return plan.steps(BindingScope.FIELD_VALUE).stream()
                 .filter(step -> step.mode() == SourceExecutionPlan.Mode.ACQUISITION
                         && families.contains(step.prepared().familyId()))
-                .flatMap(step -> step.effect().at(SourceEffect.Stage.GENERATE).stream()
+                .flatMap(step -> step.effect().at(stage).stream()
                         .map(effect -> new ExternalSource(step, effect)))
                 .toList();
     }
@@ -390,7 +395,7 @@ public final class GenerateDomainPipeline {
                     List.of(source.effect().changesText()), fields));
         }
         return new PhaseExplanation(
-                "Acquire the configured field values and source evidence needed during Generate.",
+                "Acquire the configured field values and source evidence for this run.",
                 List.of("Entities and owned components produced so far", "Resolved field source bindings"),
                 List.of("Read the configured source using its acquisition family"),
                 List.of("Field values or retained evidence, as listed below"),

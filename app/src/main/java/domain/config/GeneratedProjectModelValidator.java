@@ -414,6 +414,11 @@ public final class GeneratedProjectModelValidator {
         for (Selection selection : project.selections()) {
             if (!(selection instanceof PopulationSelection population)
                     || population.isImported()) continue;
+            if (!population.omitMembersListedIn().isBlank()
+                    && !population.memberReferenceFields(project).contains(population.omitMembersListedIn())) {
+                problems.add(Problem.error(population.name(),
+                        "Choose a declared entity reference field for omitting published members."));
+            }
             if (!population.publishesInstances(project)) continue;
             if (!has.test(BuildOperation.Kind.PUBLISH_POPULATION, population.declarationId())) {
                 problems.add(Problem.warning(population.name(), "The build has no step "

@@ -459,6 +459,8 @@ public class GenerationPipeline {
                                         .FAMILY_INFOBOX_FIELD,
                                 domain.datasource.wikipedia.WikipediaDatasourceProvider
                                         .FAMILY_ARTICLE_INTRODUCTION_FIELD,
+                                domain.datasource.wikipedia.WikipediaDatasourceProvider
+                                        .FAMILY_ARTICLE_SECTION_FIELD,
                                 domain.datasource.pageviews.PageviewsDatasourceProvider
                                         .FAMILY_FIELD));
         ExternalSourceAcquisition.Result external = externalApplied.sources();
@@ -770,9 +772,8 @@ public class GenerationPipeline {
         // pass in silence, so the run looked hung until the first fetch batch.
         GenerationLog sink = log == null ? GenerationLog.NOOP : log;
         sink.message("Enrich: compiling the model's classes...\n");
-        domain.datasource.api.SourceExecutionPlan sourcePlan = announcedPlan != null ? announcedPlan
-                : domain.config.ModelSourceExecutionPlan.synchronizeAndCompile(
-                        snapshot, domain.datasource.Datasources.standard());
+        domain.datasource.api.SourceExecutionPlan sourcePlan = announcedPlan != null
+                ? announcedPlan : run.domainSources();
         // Compile the domain before ANY acquisition. Source-plan validation alone is
         // not enough: a broken class/field model must fail while this is still a plan,
         // not after semantic and external providers have spent minutes fetching data.

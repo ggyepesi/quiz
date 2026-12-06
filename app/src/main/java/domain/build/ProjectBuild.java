@@ -26,6 +26,7 @@ import domain.config.ClassKind;
 import domain.curation.ManualCuration;
 import domain.curation.ReviewedAdmission;
 import domain.runtime.WikidataDynamicObject;
+import domain.runtime.GenerationLog;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedProjectModel;
 import domain.config.GeneratedProjectModelStore;
@@ -583,10 +584,8 @@ public final class ProjectBuild {
                     GeneratedClassModel outputClass = model.findClass(population.className());
                     run = run != null ? run : loaded(model, storage, snapshot, say);
                     List<domain.runtime.WikidataDynamicObject> published =
-                            run.dynamicObjects().stream()
-                                    .filter(object -> object.directClassNames().contains(
-                                            population.className()))
-                                    .toList();
+                            PublishedPopulationMembers.select(model, population, run.dynamicObjects(),
+                                    GenerationLog.of(say));
                     List<String> qids = published.stream()
                             .map(domain.runtime.WikidataDynamicObject::getIdentifier)
                             .filter(java.util.Objects::nonNull).distinct().toList();

@@ -16,6 +16,11 @@
     "kind" : "CLASS",
     "artifact" : "mammals.snapshot.json"
   }, {
+    "declarationId" : "decl:5b6b082f-15d1-47c5-a710-133af3fef3bc",
+    "name" : "TaxonSynonym",
+    "kind" : "CLASS",
+    "artifact" : "mammals.snapshot.json"
+  }, {
     "declarationId" : "decl:960e0600-84cc-4d45-879b-9e4c3462385d",
     "name" : "Discovery",
     "kind" : "CLASS",
@@ -56,5 +61,5 @@
     "kind" : "POPULATION",
     "artifact" : "mammals.model.json"
   } ],
-  "snapshotSignature" : "model-v2:02342a17c084204c27ff9384ea15e4b4f35d2fc006d7ef0328596a83e07fa447"
+  "snapshotSignature" : "model-v2:808aea07e10f6c3b15b4867272ec4a751ceb4445ca6321ff511af0bfe940605e"
 }

@@ -15,6 +15,7 @@ import domain.config.ConstructInventory;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedProjectModel;
 import domain.config.GeneratedProjectModelStore;
+import domain.config.MembershipPattern;
 import domain.config.PopulationSelection;
 import domain.compile.rule.RuleTreeCompiler;
 import domain.compile.rule.RuleTreeSerializer;
@@ -26,9 +27,11 @@ import java.io.File;
 import java.io.FileWriter;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Saving a project, as an operation that runs without a UI (directive 23, the design's
@@ -144,7 +147,7 @@ public final class ProjectSave {
                         List<WikidataDynamicObject> roots,
                         List<LoadedDeclaration> loadedDeclarations,
                         GraphDiscoveryState graphDiscovery, SelfReferenceLedger selfReferences,
-                        List<Warning> warnings, List<LoadedGroupRoot> savedGroups) {
+                        Set<String> savedRootTypes, List<LoadedGroupRoot> savedGroups) {
         this.input = input;
         this.guard = guard;
         this.storage = storage;
@@ -180,6 +183,27 @@ public final class ProjectSave {
         this.loadedDeclarations = loadedDeclarations;
         this.graphDiscovery = graphDiscovery;
         this.selfReferences = selfReferences;
+        List<Warning> warnings = new ArrayList<>();
+        if (!roots.isEmpty() && input.run() != null
+                && DomainSave.instancesWouldBeStale(input.run().modelSignature(), input.model())) {
+            warnings.add(new Warning(Warning.Kind.STALE_INSTANCES,
+                    "The model has changed since these instances were generated, so the "
+                            + "saved snapshot " + snapshot.getPath()
+                            + " will not match the saved model."));
+        }
+        if (!savedRootTypes.isEmpty()) {
+            Set<String> writtenTypes = WikidataDynamicObjectJsonStore
+                    .rootClassNames(this.roots, this.groups, input.model());
+            List<String> dropped = DomainSave.droppedClasses(writtenTypes, savedRootTypes).stream()
+                    .filter(type -> !MembershipPattern.schemaOnlyBase(input.model().findClass(type), input.model()))
+                    .toList();
+            if (!dropped.isEmpty()) {
+                warnings.add(new Warning(Warning.Kind.TYPES_DROPPED,
+                        "The new result for " + snapshot.getPath()
+                                + " has no top-level instances of " + String.join(", ", dropped)
+                                + ". The previous snapshot included those classes."));
+            }
+        }
         this.warnings = List.copyOf(warnings);
         this.removals = storage.obsoleteConstructSnapshots(name(), inventory);
     }
@@ -205,7 +229,7 @@ public final class ProjectSave {
         Run run = input.run();
         if (run == null && !snapshot.isFile()) {
             return new ProjectSave(input, storage, guard, List.of(), List.of(),
-                    input.graphDiscovery(), SelfReferenceLedger.EMPTY, List.of(), List.of());
+                    input.graphDiscovery(), SelfReferenceLedger.EMPTY, Set.of(), List.of());
         }
         if (run == null) {
             // Read the way Load reads it, so a class renamed since that Save keeps its
@@ -213,7 +237,7 @@ public final class ProjectSave {
             ProjectLoad.Projection saved = ProjectLoad.project(model, storage, snapshot);
             return new ProjectSave(input, storage, guard, inventory.memberRoots(saved.objects()),
                     saved.loadedDeclarations(), saved.graphDiscovery(), saved.selfReferences(),
-                    List.of(), saved.groups());
+                    Set.of(), saved.groups());
         }
         // A class renamed since the run is the same class under its new name; one removed
         // since stops being claimed by the objects it produced.
@@ -222,39 +246,25 @@ public final class ProjectSave {
         GenerationRuns.renameClasses(run.pool(), renames);
         List<WikidataDynamicObject> roots =
                 inventory.memberRoots(inventory.retractRemovedClaims(run.pool()));
-        List<Warning> warnings = new ArrayList<>();
-        if (!roots.isEmpty() && DomainSave.instancesWouldBeStale(run.modelSignature(), model)) {
-            warnings.add(new Warning(Warning.Kind.STALE_INSTANCES,
-                    "The model has changed since these instances were generated, so the "
-                            + "saved snapshot " + snapshot.getPath()
-                            + " will not match the saved model."));
-        }
         List<LoadedGroupRoot> groups = List.of();
+        Set<String> savedRootTypes = new LinkedHashSet<>();
         if (!roots.isEmpty() && snapshot.isFile()) {
-            List<String> dropped = List.of();
             try {
                 var saved = ProjectLoad.read(snapshot);
                 var savedClassRenames = inventory.renamesSince(storage.savedInventory(model.name()));
-                dropped = DomainSave.typesDropped(roots, saved.memberRoots(), savedClassRenames).stream()
-                        .filter(type -> !domain.config.MembershipPattern.schemaOnlyBase(
-                                model.findClass(type), model))
-                        .toList();
+                for (String type : DomainSave.stampedTypes(saved.memberRoots())) {
+                    savedRootTypes.add(savedClassRenames.getOrDefault(type, type));
+                }
                 if (!saved.groupRootBindings().isEmpty()) {
                     groups = ProjectLoad.project(model, storage, snapshot, saved).groups();
                 }
             } catch (java.io.IOException unreadable) {
                 // An unreadable previous snapshot has no counts or group rules to keep.
             }
-            if (!dropped.isEmpty()) {
-                warnings.add(new Warning(Warning.Kind.TYPES_DROPPED,
-                        "The new result for " + snapshot.getPath()
-                                + " has no top-level instances of " + String.join(", ", dropped)
-                                + ". The previous snapshot included those classes."));
-            }
         }
         return new ProjectSave(input, storage, guard, roots,
                 GenerationRuns.renamedDeclarations(run.loadedDeclarations(), renames),
-                input.graphDiscovery(), run.selfReferences(), warnings, groups);
+                input.graphDiscovery(), run.selfReferences(), savedRootTypes, groups);
     }
 
     public List<Warning> warnings() { return warnings; }

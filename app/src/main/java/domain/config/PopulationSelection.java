@@ -1,5 +1,7 @@
 package domain.config;
 
+import domain.datasource.schema.FieldType;
+
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 
@@ -16,6 +18,7 @@ public class PopulationSelection extends Selection {
     private final List<String> instanceQids = new ArrayList<>();
     @JsonInclude(JsonInclude.Include.NON_DEFAULT)
     private boolean publishInstances;
+    private String omitMembersListedIn = "";
 
     public PopulationSelection() {
         super();
@@ -47,6 +50,20 @@ public class PopulationSelection extends Selection {
 
     public void publishInstances(boolean value) { publishInstances = value; }
 
+    public String omitMembersListedIn() { return omitMembersListedIn; }
+
+    public void omitMembersListedIn(String field) {
+        omitMembersListedIn = field == null ? "" : field.trim();
+    }
+
+    public List<String> memberReferenceFields(GeneratedProjectModel project) {
+        var type = project.findClass(className());
+        return type == null ? List.of() : type.effectiveFields(project).stream()
+                .filter(field -> field.type() == FieldType.ENTITY
+                        && !field.entityClassName().isBlank())
+                .map(GeneratedFieldModel::name).toList();
+    }
+
     public boolean publishesInstances(GeneratedProjectModel project) {
         var clazz = project.findClass(className());
         return clazz != null && (publishInstances || clazz.materializedByTransformation());
@@ -65,6 +82,7 @@ public class PopulationSelection extends Selection {
         c.className = className;
         c.instanceQids.addAll(instanceQids);
         c.publishInstances = publishInstances;
+        c.omitMembersListedIn = omitMembersListedIn;
         return c;
     }
 }

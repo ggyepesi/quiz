@@ -77,7 +77,8 @@ public record CompiledPipelineRun(
                     throw new ProjectModelCompiler.ModelCompilationException(executable);
                 }
             }
-            if (request.scope().kind() == PipelineScope.Kind.WHOLE_DOMAIN && request.mayAcquire()) {
+            if (request.scope().kind() != PipelineScope.Kind.CLASS_PRODUCTION_CHAIN
+                    && request.mayAcquire()) {
                 domainSources = ModelSourceExecutionPlan.synchronizeAndCompile(
                         compilation.snapshot(), Datasources.standard());
             }

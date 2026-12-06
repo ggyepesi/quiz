@@ -31,6 +31,7 @@ class FieldLoadersRecordTheirSourceTest {
             "Categories", "",   // retains category memberships as evidence; writes no field
             "Infobox", "domain/build/WikipediaInfoboxAcquisition.java",
             "ArticleIntroductions", "domain/build/WikipediaArticleIntroductionAcquisition.java",
+            "WikipediaArticleSectionAcquisition", "domain/build/WikipediaArticleSectionAcquisition.java",
             "Pageviews", "domain/build/PageviewsFieldAcquisition.java");
 
     @Test void everyRegisteredFamilyNamesTheLoaderThatWritesItsValues() {
