@@ -56,7 +56,7 @@
     },
     "fields" : [ "java.util.ArrayList", [ ] ],
     "seedQids" : [ "java.util.ArrayList", [ ] ],
-    "populationAncestorQids" : [ "java.util.ImmutableCollections$List12", [ "Q27133" ] ],
+    "populationAncestorQids" : [ "java.util.ArrayList", [ "Q27133" ] ],
     "populationSource" : {
       "providerId" : "wikidata",
       "operationId" : "statement-membership",
@@ -141,6 +141,26 @@
         "operationId" : "aliases",
         "parameters" : {
           "@class" : "java.util.ImmutableCollections$MapN"
+        }
+      }
+    }, {
+      "target" : {
+        "scope" : "CLASS_POPULATION",
+        "className" : "Tree",
+        "fieldPath" : "",
+        "slot" : "ADDITIONAL_CLASS_POPULATION",
+        "classDeclarationId" : "decl:e74919b9-141f-4036-afee-bbd6d6ec1fbc",
+        "contextClassName" : "",
+        "contextFieldPath" : "",
+        "contextClassDeclarationId" : ""
+      },
+      "recipe" : {
+        "providerId" : "wikipedia",
+        "operationId" : "table-column-population",
+        "parameters" : {
+          "@class" : "java.util.ImmutableCollections$MapN",
+          "article" : "List of trees and shrubs by taxonomic family",
+          "column" : "Scientific name"
         }
       }
     } ] ],
@@ -214,7 +234,7 @@
     },
     "fields" : [ "java.util.ArrayList", [ ] ],
     "seedQids" : [ "java.util.ArrayList", [ ] ],
-    "populationAncestorQids" : [ "java.util.ImmutableCollections$List12", [ "Q27133" ] ],
+    "populationAncestorQids" : [ "java.util.ArrayList", [ "Q27133" ] ],
     "populationSource" : {
       "providerId" : "wikidata",
       "operationId" : "statement-membership",
@@ -301,6 +321,26 @@
           "@class" : "java.util.ImmutableCollections$MapN"
         }
       }
+    }, {
+      "target" : {
+        "scope" : "CLASS_POPULATION",
+        "className" : "Tree",
+        "fieldPath" : "",
+        "slot" : "ADDITIONAL_CLASS_POPULATION",
+        "classDeclarationId" : "decl:e74919b9-141f-4036-afee-bbd6d6ec1fbc",
+        "contextClassName" : "",
+        "contextFieldPath" : "",
+        "contextClassDeclarationId" : ""
+      },
+      "recipe" : {
+        "providerId" : "wikipedia",
+        "operationId" : "table-column-population",
+        "parameters" : {
+          "@class" : "java.util.ImmutableCollections$MapN",
+          "article" : "List of trees and shrubs by taxonomic family",
+          "column" : "Scientific name"
+        }
+      }
     } ] ],
     "canonical" : {
       "@class" : "domain.config.CanonicalSpec",
@@ -364,7 +404,8 @@
     "targetDeclarationId" : "decl:a9e80dbb-f100-432a-a668-994c3c1be6d8"
   }, {
     "declarationId" : "decl:36604604-3aee-4c1d-b38b-8271da516796",
-    "kind" : "GENERATE_PROJECT"
+    "kind" : "LOAD_GRAPH_ADDITIONS",
+    "targetDeclarationId" : "decl:a9e80dbb-f100-432a-a668-994c3c1be6d8"
   }, {
     "declarationId" : "decl:076535da-1f25-4863-898c-517392d41f5e",
     "kind" : "RUN_GRAPH_CONSTRAINT",

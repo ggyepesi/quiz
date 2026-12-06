@@ -545,12 +545,27 @@ public final class ModelStatementReifications {
             boolean deferLabels,
             wikidata.api.FactDemandPlan demandPlan,
             work.CancellationToken cancellation) {
+        return enrichWithReport(project, derive(project), pool, client, log, entityApi,
+                deferLabels, demandPlan, cancellation);
+    }
+
+    /** Acquire the statement recipes selected by the run's population scope. */
+    public static AcquisitionReport enrichWithReport(
+            CompiledProjectModel project,
+            List<Reification> recipes,
+            List<WikidataDynamicObject> pool,
+            WikidataSparqlClient client,
+            GenerationLog log,
+            wikidata.api.WikidataApiClient entityApi,
+            boolean deferLabels,
+            wikidata.api.FactDemandPlan demandPlan,
+            work.CancellationToken cancellation) {
         if (client == null) return new AcquisitionReport(List.of());
         QualifierLoader loader = new QualifierLoader().api(entityApi)
                 .deferLabels(deferLabels)
                 .cancellation(cancellation);
         List<AcquiredStatementClass> acquired = new ArrayList<>();
-        for (Reification reification : derive(project)) {
+        for (Reification reification : recipes) {
             loader.factDemands(StatementFactDemands.compile(
                     project, reification, demandPlan));
             QualifierLoadConfig cfg = reification.load();

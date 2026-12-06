@@ -2,6 +2,7 @@ package work;
 
 import objectview.annotations.Hidden;
 import objectview.annotations.Inline;
+import objectview.annotations.Label;
 import objectview.annotations.Link;
 import objectview.ViewableAdapter;
 
@@ -63,7 +64,9 @@ public class LogNode extends ViewableAdapter {
     @Link
     private String link;
 
-    private String summary;
+    @Hidden
+    private volatile String progress;
+    private volatile String summary;
     private String error;
 
     // Rendered as a formatted string ("570 ms"); the raw millis stay
@@ -74,6 +77,7 @@ public class LogNode extends ViewableAdapter {
     private long timeMs;
 
     @Inline
+    @Label("Log entries")
     private final Collection<LogNode> steps =
             new CopyOnWriteArrayList<>();
 
@@ -91,10 +95,18 @@ public class LogNode extends ViewableAdapter {
 
     void start() {
         status = LogStatus.RUNNING;
+        progress = null;
         summary = LogStatus.RUNNING.defaultSummary();
         error = null;
         startedAtMs = System.currentTimeMillis();
     }
+
+    void progress(String text) {
+        summary = null;
+        progress = text;
+    }
+
+    String currentProgress() { return progress; }
 
     void complete(LogStatus status, String summary, String error) {
         this.status = status == null ? LogStatus.OK : status;
@@ -107,6 +119,8 @@ public class LogNode extends ViewableAdapter {
         } else {
             this.summary = this.status.defaultSummary();
         }
+
+        progress = null;
 
         if (startedAtMs > 0) {
             timeMs = System.currentTimeMillis() - startedAtMs;
@@ -209,7 +223,8 @@ public class LogNode extends ViewableAdapter {
         String s = status == null || status == LogStatus.PENDING
                 ? ""
                 : " · " + status;
-        return t + s;
+        String current = progress;
+        return t + s + (current == null ? "" : " · " + current);
     }
 
     // --- shared formatting helpers ---
@@ -284,7 +299,10 @@ public class LogNode extends ViewableAdapter {
     public List<String> messages() { return messages; }
     public String link() { return link; }
     public LogStatus status() { return status; }
-    public String summary() { return summary; }
+    public String summary() {
+        String current = progress;
+        return current == null ? summary : current;
+    }
     public String error() { return error; }
     public long timeMs() { return timeMs; }
     public String time() { return time; }

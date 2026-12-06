@@ -3,6 +3,11 @@ package domain.build;
 import domain.datasource.graph.GraphDiscoveryConfiguration.PopulationOperation;
 import objectview.Viewable;
 import domain.compile.codegen.GeneratedViewableRuntime;
+import domain.compile.ProjectModelCompiler;
+import domain.compile.transform.EntityFieldTypeConstraints;
+import domain.compile.transform.PoolCopy;
+import domain.compile.transform.StatementTransforms;
+import domain.runtime.GenerationLog;
 import domain.runtime.WikidataDynamicObject;
 import domain.config.GeneratedProjectModel;
 import domain.compile.rule.RuleTreeCompiler;
@@ -76,6 +81,13 @@ public final class GraphApplication {
     public static Outcome apply(GraphDiscoveryResultStore.Artifact result,
                                 GeneratedProjectModel model, GenerationRun current)
             throws Exception {
+        return apply(result, model, current, null, null);
+    }
+
+    /** Join a bounded acquisition to this build, then finish the same graph application. */
+    static Outcome apply(GraphDiscoveryResultStore.Artifact result,
+            GeneratedProjectModel model, GenerationRun current, GenerationRun acquired,
+            GenerationLog log) throws Exception {
         Objects.requireNonNull(result, "result");
         Objects.requireNonNull(model, "model");
         if (result.outputClass().isBlank()) {
@@ -86,21 +98,32 @@ public final class GraphApplication {
         if (!undecided.isEmpty()) return new AwaitingDecision(result.type(), undecided);
 
         String outputClass = result.outputClass();
-        List<WikidataDynamicObject> previousPool =
-                current == null ? List.of() : current.dynamicObjects();
+        List<WikidataDynamicObject> previousPool = current == null ? List.of() : current.dynamicObjects();
         Set<String> previousMembers = membersOf(previousPool, outputClass);
+        List<WikidataDynamicObject> combined = acquired == null ? previousPool
+                : PoolCopy.appending(previousPool, acquired.dynamicObjects());
         String carrier = carrier(model, outputClass);
         GenerationRuns.NarrowedPool narrowed = result.populationOperation() == PopulationOperation.ADD
-                ? GenerationRuns.addedTo(previousPool, outputClass,
+                ? GenerationRuns.addedTo(combined, outputClass,
                         type -> model.isSameOrSubclass(type, carrier),
                         result.acceptedIdentities())
-                : GenerationRuns.narrowedTo(previousPool, outputClass, result.acceptedIdentities());
+                : GenerationRuns.narrowedTo(combined, outputClass, result.acceptedIdentities());
         List<WikidataDynamicObject> pool = new ArrayList<>(narrowed.pool());
 
         GeneratedProjectModel snapshot = model.copy();
+        if (acquired != null) {
+            EntityFieldTypeConstraints.resolveReferences(snapshot, pool);
+            StatementTransforms.applyIdempotent(ProjectModelCompiler.compile(snapshot), pool, log);
+        }
         GenerationPipeline pipeline = new GenerationPipeline();
         GeneratedViewableRuntime runtime = pipeline.buildRuntime(snapshot);
-        List<Viewable> instances = pipeline.materialize(runtime, pool);
+        List<Viewable> instances;
+        try {
+            instances = pipeline.materialize(runtime, pool);
+        } catch (Exception | Error failed) {
+            runtime.close();
+            throw failed;
+        }
         GenerationRun run = new GenerationRun(snapshot, 0,
                 RuleTreeCompiler.compileProject(snapshot), pool, runtime, instances, null,
                 current == null ? List.of() : current.loadedDeclarations(),

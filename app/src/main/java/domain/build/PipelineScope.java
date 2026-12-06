@@ -21,6 +21,8 @@ public record PipelineScope(Kind kind, String className) {
         WHOLE_DOMAIN,
         /** One class and the production chain that makes it. */
         CLASS_PRODUCTION_CHAIN,
+        /** Materialize only the identities supplied with the request. */
+        EXPLICIT_POPULATION,
         /** Whatever is already in the input graph — no discovery. */
         EXISTING_POPULATION
     }
@@ -45,6 +47,10 @@ public record PipelineScope(Kind kind, String className) {
         return new PipelineScope(Kind.CLASS_PRODUCTION_CHAIN, className);
     }
 
+    public static PipelineScope explicitPopulation() {
+        return new PipelineScope(Kind.EXPLICIT_POPULATION, "");
+    }
+
     public static PipelineScope existingPopulation() {
         return new PipelineScope(Kind.EXISTING_POPULATION, "");
     }
@@ -55,9 +61,11 @@ public record PipelineScope(Kind kind, String className) {
     }
 
     @Override public String toString() {
-        return kind == Kind.CLASS_PRODUCTION_CHAIN
-                ? "the production chain of " + className
-                : kind == Kind.WHOLE_DOMAIN ? "the whole domain"
-                        : "the existing population";
+        return switch (kind) {
+            case WHOLE_DOMAIN -> "the whole domain";
+            case CLASS_PRODUCTION_CHAIN -> "the production chain of " + className;
+            case EXPLICIT_POPULATION -> "the supplied identities";
+            case EXISTING_POPULATION -> "the existing population";
+        };
     }
 }

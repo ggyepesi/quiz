@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import dataset.DomainStorage;
 import domain.datasource.graph.GraphDiscoveryState;
+import domain.datasource.graph.GraphDiscoveryConfiguration.PopulationOperation;
 import process.ProcessContext;
 import process.ProcessOutcome;
 import process.ProcessStatus;
@@ -126,7 +127,7 @@ public final class ProjectBuild {
         Observer NONE = new Observer() { };
 
         default void planned(String projectName, List<Step> steps) { }
-        default void started(String projectName, Step step) { }
+        default void started(String projectName, Step step, String progress) { }
         default void finished(String projectName, Done step, State projectState) { }
     }
 
@@ -194,20 +195,28 @@ public final class ProjectBuild {
         try {
             List<Step> steps = new ArrayList<>();
             var graphsRun = new java.util.HashSet<String>();
+            var graphsApplied = new java.util.HashSet<String>();
             Map<String, String> misordered = orderProblems(model);
             boolean hasInstances = saved.projection() != null;
+            boolean generated = false;
             for (BuildOperation operation : model.buildOperations()) {
                 String description = operation.describe(model);
                 String problem = misordered.get(operation.declarationId());
                 Step step = problem == null
                         ? planStep(operation, description, model, storage, saved, planning,
-                                graphsRun, hasInstances)
+                                graphsRun, hasInstances, generated, graphsApplied)
                         : new Step(operation, description, State.FAILED, List.of(problem));
                 steps.add(new Step(operation, description, step.state(), step.because(),
                         saved.admissionsFor(operation)));
-                if (operation.kind() == BuildOperation.Kind.GENERATE_PROJECT) hasInstances = true;
-                if (operation.kind() == BuildOperation.Kind.RUN_GRAPH_CONSTRAINT) {
+                if (operation.kind() == BuildOperation.Kind.GENERATE_PROJECT) {
+                    hasInstances = true;
+                    generated = true;
+                    graphsApplied.clear();
+                } else if (operation.kind() == BuildOperation.Kind.RUN_GRAPH_CONSTRAINT) {
                     graphsRun.add(operation.targetDeclarationId());
+                    graphsApplied.remove(operation.targetDeclarationId());
+                } else if (operation.kind() == BuildOperation.Kind.APPLY_GRAPH_DECISIONS) {
+                    graphsApplied.add(operation.targetDeclarationId());
                 }
             }
             return List.copyOf(steps);
@@ -218,6 +227,7 @@ public final class ProjectBuild {
 
     private static boolean mutatesRun(BuildOperation operation) {
         return operation.kind() == BuildOperation.Kind.APPLY_GRAPH_DECISIONS
+                || operation.kind() == BuildOperation.Kind.LOAD_GRAPH_ADDITIONS
                 || operation.kind() == BuildOperation.Kind.RUN_TRANSFORMATION;
     }
 
@@ -343,7 +353,8 @@ public final class ProjectBuild {
     /** Checks inputs and declarations. A previous output never makes a step optional. */
     private static Step planStep(BuildOperation operation, String description,
             GeneratedProjectModel model, DomainStorage storage, Saved saved,
-            java.util.Set<String> planning, java.util.Set<String> graphsRun, boolean hasInstances) {
+            java.util.Set<String> planning, java.util.Set<String> graphsRun, boolean hasInstances,
+            boolean generated, java.util.Set<String> graphsApplied) {
         GeneratedClassModel target = operation.target(model);
         String problem = switch (operation.kind()) {
             case BUILD_DEPENDENCY -> dependencyProblem(operation.targetProjectName(), storage, planning);
@@ -356,6 +367,16 @@ public final class ProjectBuild {
                     ? "the population is not configured for publication" : requiresInstances(hasInstances);
             case RUN_GRAPH_CONSTRAINT -> target == null || target.graphSource() == null
                     ? "the project no longer declares that graph" : requiresInstances(hasInstances);
+            case LOAD_GRAPH_ADDITIONS -> {
+                if (target == null || GraphResults.populationOperation(target.graphSource()) != PopulationOperation.ADD) {
+                    yield "choose a graph configured to add instances";
+                }
+                if (!generated || !graphsApplied.contains(target.declarationId())) {
+                    yield "put Generate project and Apply graph decisions for " + target.className()
+                            + " before this step";
+                }
+                yield null;
+            }
             case APPLY_GRAPH_DECISIONS -> {
                 if (target == null || target.graphSource() == null) yield "the project no longer declares that graph";
                 if (!hasInstances) yield requiresInstances(false);
@@ -443,9 +464,11 @@ public final class ProjectBuild {
         boolean membership = MembershipBuild.configured(model);
         var linkSteps = wikipediaLinks.isEmpty() && !membership ? List.<Step>of() : wikipediaLinkSteps(model, plan);
         GenerationRun run = null;
+        var buildCandidates = new PopulationSourceExecution.BuildCandidates();
         // A plan with a missing input or invalid order must not start any acquisition.
         State outcome = plan.stream().allMatch(Step::runs) ? State.CURRENT : State.FAILED;
-        for (Step step : plan) {
+        for (int index = 0; index < plan.size(); index++) {
+            Step step = plan.get(index);
             if (step.state() == State.FAILED) {
                 outcome = State.FAILED;
                 record(done, new Done(step, Action.STOPPED,
@@ -458,8 +481,9 @@ public final class ProjectBuild {
                 continue;
             }
             BuildOperation operation = step.operation();
-            say.accept("Run: " + step.description());
-            observer.started(model.name(), step);
+            String progress = "Step " + (index + 1) + " of " + plan.size() + " — " + step.description();
+            say.accept(progress);
+            observer.started(model.name(), step, progress);
             if (linkSteps.contains(step)) {
                 run = run != null ? run : loaded(model, storage, snapshot, say);
                 var curation = domain.curation.ManualCuration.forSnapshot(snapshot, guard);
@@ -519,15 +543,9 @@ public final class ProjectBuild {
                     Map<String, List<String>> additions =
                             acquisitionsOf(model, results, operation, step.reviewedAdmissions());
                     var publicationsRead = ImportedMaterializedPopulationInputs.fingerprints(model, storage);
-                    ProcessOutcome<GenerationRun> generated = new GenerateDomainProcess(
-                            CompiledPipelineRun.compile(PipelineRequest.generateDomain(
-                                    model.copy(), additions)),
-                            null, new GenerationExecutionSettings(), null)
-                            .execute(new ProcessContext(
-                                    context.with(DomainStorage.class, storage), null, null,
-                                    context.cancellation() == null
-                                            ? new CancellationToken() : context.cancellation(),
-                                    null));
+                    var generated = generate(PipelineRequest.generateDomain(model.copy(), additions),
+                            context.with(DomainStorage.class, storage)
+                                    .with(PopulationSourceExecution.BuildCandidates.class, buildCandidates));
                     if (generated.status() != ProcessStatus.SUCCEEDED
                             || generated.result() == null) {
                         outcome = generated.status() == ProcessStatus.PARTIAL
@@ -651,12 +669,12 @@ public final class ProjectBuild {
                                     == domain.datasource.graph.GraphDiscoveryConfiguration
                                             .PopulationOperation.ADD
                             && success.ungenerated() > 0
-                            && !laterGenerateAcquires(model, results, operation, graph)) {
+                            && !laterStepAcquires(model, results, operation, graph)) {
                         outcome = State.INCOMPLETE;
                         record(done, new Done(step, Action.STOPPED,
                                 success.message(model.isModel())
-                                        + " Build stopped INCOMPLETE: no later Generate project "
-                                        + "step will acquire the " + success.ungenerated()
+                                        + " Build stopped INCOMPLETE: no later Generate project or "
+                                        + "Load missing graph instances step will acquire the " + success.ungenerated()
                                         + " missing accepted "
                                         + (success.ungenerated() == 1 ? "identity" : "identities")
                                         + "; Publish population and Save "
@@ -667,6 +685,47 @@ public final class ProjectBuild {
                     record(done, new Done(step, Action.RAN,
                             success.message(model.isModel())), outcome,
                             observer, model.name());
+                }
+                case LOAD_GRAPH_ADDITIONS -> {
+                    GeneratedClassModel graph = operation.target(model);
+                    var applied = results.of(graph);
+                    Map<String, List<String>> missing = GraphResults.pendingPopulationAcquisitions(
+                            model, List.of(applied), run.dynamicObjects());
+                    if (missing.isEmpty()) {
+                        record(done, new Done(step, Action.RAN,
+                                "All accepted instances are already loaded"), outcome, observer, model.name());
+                        continue;
+                    }
+                    var acquired = generate(PipelineRequest.loadIdentities(model.copy(), missing),
+                            context.with(DomainStorage.class, storage));
+                    try {
+                        if (acquired.status() != ProcessStatus.SUCCEEDED || acquired.result() == null) {
+                            outcome = acquired.status() == ProcessStatus.PARTIAL
+                                    ? State.INCOMPLETE : State.FAILED;
+                            String detail = acquired.error() == null
+                                    ? acquired.summary() : acquired.error().getMessage();
+                            record(done, new Done(step, Action.STOPPED, detail),
+                                    outcome, observer, model.name());
+                            continue;
+                        }
+                        var finished = (GraphApplication.Applied) GraphApplication.apply(
+                                applied, model, run, acquired.result(), GenerationLog.of(say));
+                        if (finished.ungenerated() > 0) {
+                            finished.run().runtime().close();
+                            outcome = State.INCOMPLETE;
+                            record(done, new Done(step, Action.STOPPED, finished.ungenerated()
+                                    + " accepted instances could not be loaded. Build stopped before saving."),
+                                    outcome, observer, model.name());
+                            continue;
+                        }
+                        run = replace(run, finished.run());
+                        ledger = GenerationRuns.ledgerAfter(ledger, run);
+                        record(done, new Done(step, Action.RAN,
+                                finished.addedMembers() + " missing " + finished.outputClass() + " instances loaded"),
+                                outcome, observer, model.name());
+                    } finally {
+                        if (acquired.result() != null) acquired.result().runtime().close();
+                    }
                 }
                 case SAVE_PROJECT_RESULT -> {
                     ProjectSave save = ProjectSave.plan(new ProjectSave.Input(model,
@@ -796,18 +855,21 @@ public final class ProjectBuild {
                 .map(id -> entry.getKey() + " " + id)).sorted().toList();
     }
 
-    /** Whether a later Generate step will acquire this just-applied graph result under the
-     * same rule {@link #acquisitionsOf} uses. A graph that runs again after that Generate is
-     * deliberately excluded: the later run, not its old result, owns those identities. */
-    static boolean laterGenerateAcquires(
+    /** Whether a later step will acquire this just-applied graph result. */
+    static boolean laterStepAcquires(
             GeneratedProjectModel model, GraphResults results,
             BuildOperation apply, GeneratedClassModel graph) {
         if (model == null || results == null || apply == null || graph == null) return false;
         boolean afterApply = false;
+        boolean runsAgain = false;
         for (BuildOperation operation : model.buildOperations()) {
             if (!afterApply) {
                 afterApply = operation.declarationId().equals(apply.declarationId());
                 continue;
+            }
+            if (operation.targetDeclarationId().equals(graph.declarationId())) {
+                if (operation.kind() == BuildOperation.Kind.RUN_GRAPH_CONSTRAINT) runsAgain = true;
+                if (operation.kind() == BuildOperation.Kind.LOAD_GRAPH_ADDITIONS && !runsAgain) return true;
             }
             if (operation.kind() != BuildOperation.Kind.GENERATE_PROJECT) continue;
             boolean acquired = resultsAcquiredBy(model, results, operation).stream()
@@ -815,6 +877,13 @@ public final class ProjectBuild {
             if (acquired) return true;
         }
         return false;
+    }
+
+    private static ProcessOutcome<GenerationRun> generate(PipelineRequest request, QueryContext context) {
+        CancellationToken token = context.cancellation() == null ? new CancellationToken() : context.cancellation();
+        return new GenerateDomainProcess(CompiledPipelineRun.compile(request),
+                null, new GenerationExecutionSettings(), null)
+                .execute(new ProcessContext(context, null, null, token, null));
     }
 
     static List<GraphDiscoveryResultStore.Artifact> resultsAcquiredBy(

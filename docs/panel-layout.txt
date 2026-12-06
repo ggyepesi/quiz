@@ -43,7 +43,7 @@
     check: Hide as quiz input
   label: How do we find instances of this class?
   label: Population source:
-  combo: 2 item(s)
+  combo: 3 item(s)
   piece: TripleEditor  [Triple — subject · property · object]
     label: ✓ Ready — property P31 points to Q5
     label: Instances produced: Person
@@ -83,6 +83,7 @@
       label: Bounding the object restricts WHICH entities become instances of this class.
     button: Find related objects…  (disabled)
     label: Matching subjects become instances of this class.
+  check: Add candidates from another source
 
 == Source class / Population limits and filters ==
   box: Class settings
@@ -1143,7 +1144,7 @@ Members of group (Member-side claim): Related record → P463 → this record
     check: Hide as quiz input
   label: How do we find instances of this class?
   label: Population source:
-  combo: 2 item(s)
+  combo: 3 item(s)
   piece: TripleEditor  [Triple — subject · property · object]
     label: ✓ Ready — property P279 points to Q10884 or their subclasses
     label: Instances produced: Tree
@@ -1191,6 +1192,13 @@ Members of group (Member-side claim): Related record → P463 → this record
     list
     button: Remove  (disabled)
     button: Open  (disabled)
+  check: Add candidates from another source
+  combo: 2 item(s)
+  label: Wikipedia article *:
+  text: [List of trees and shrubs by taxonomic family]
+  label: Table column *:
+  text: [Scientific name]
+  label: Wikipedia article: The English Wikipedia article title. Table column: Use the same column heading in every matching table.
 
 == Trees hierarchy inputs ==
   box: Hierarchy relationship
@@ -1627,21 +1635,21 @@ Members of group (Member-side claim): Related record → P463 → this record
   label: not saved yet
   label: Current generated objects:
   label: 0
-  piece: OrderedChoiceList  [Build]
-    list
-    button: Add  (disabled)
-    button: Remove  (disabled)
-    button: Up  (disabled)
-    button: Down  (disabled)
-    label: Available:
-    combo: 4 item(s)
   label: Select a class, field, or vocabulary below the domain to configure it.
   tabs: [Discovery, Build, Datasource, Transform] (selected: Build)
     box: Actions and results
     button: ⇱ To window
     button: Plan build
-    button: Edit build steps
+    button: Hide build steps
     label: Plan the saved build of positions.model.json
+    piece: OrderedChoiceList  [Build]
+      list
+      button: Add  (disabled)
+      button: Remove  (disabled)
+      button: Up  (disabled)
+      button: Down  (disabled)
+      label: Available:
+      combo: 4 item(s)
   button: Query logs…
   button: Open saved query log…
   button: Save domain…
@@ -1678,14 +1686,6 @@ Members of group (Member-side claim): Related record → P463 → this record
   label: not saved yet
   label: Current generated objects:
   label: 0
-  piece: OrderedChoiceList  [Build]
-    list
-    button: Add  (disabled)
-    button: Remove  (disabled)
-    button: Up  (disabled)
-    button: Down  (disabled)
-    label: Available:
-    combo: 4 item(s)
   label: Select a class, field, or vocabulary below the domain to configure it.
   tabs: [Discovery, Build, Datasource, Transform] (selected: Build)
     box: Actions and results
@@ -1735,14 +1735,6 @@ Members of group (Member-side claim): Related record → P463 → this record
   label: not saved yet
   label: Current generated objects:
   label: 0
-  piece: OrderedChoiceList  [Build]
-    list
-    button: Add  (disabled)
-    button: Remove  (disabled)
-    button: Up  (disabled)
-    button: Down  (disabled)
-    label: Available:
-    combo: 4 item(s)
   label: Select a class, field, or vocabulary below the domain to configure it.
   tabs: [Discovery, Build, Datasource, Transform] (selected: Build)
     box: Actions and results
@@ -1784,14 +1776,6 @@ Members of group (Member-side claim): Related record → P463 → this record
   label: not saved yet
   label: Current generated objects:
   label: 0
-  piece: OrderedChoiceList  [Build]
-    list
-    button: Add  (disabled)
-    button: Remove  (disabled)
-    button: Up  (disabled)
-    button: Down  (disabled)
-    label: Available:
-    combo: 4 item(s)
   label: Select a class, field, or vocabulary below the domain to configure it.
   tabs: [Discovery, Build, Datasource, Transform] (selected: Build)
     box: Actions and results
@@ -1834,14 +1818,6 @@ Members of group (Member-side claim): Related record → P463 → this record
   label: not saved yet
   label: Current generated objects:
   label: 0
-  piece: OrderedChoiceList  [Build]
-    list
-    button: Add  (disabled)
-    button: Remove  (disabled)
-    button: Up  (disabled)
-    button: Down  (disabled)
-    label: Available:
-    combo: 4 item(s)
   label: Select a class, field, or vocabulary below the domain to configure it.
   tabs: [Discovery, Build, Datasource, Transform] (selected: Build)
     box: Actions and results

@@ -97,8 +97,7 @@ public final class BuildProcess implements Process<ProjectBuild.Report> {
 
     @Override public ProcessPlan plan() {
         return new ProcessPlan("Build " + model.name(),
-                "Run the saved build of " + model.name() + ": "
-                        + model.buildOperations().size() + " step(s) in order.",
+                "Run the saved build of " + model.name() + ".",
                 Map.of("project", model.name(),
                         "manifest", storage.buildManifestFile(model.name()).getPath()));
     }
@@ -116,7 +115,7 @@ public final class BuildProcess implements Process<ProjectBuild.Report> {
                         () -> saveReview.saveResult(project, warnings)));
         ProjectBuild.Report report = ProjectBuild.run(model, storage, queries,
                 context::message,
-                new PipelineObserver(model.name(), pipeline), saveGuard);
+                new PipelineObserver(model.name(), pipeline, context), saveGuard);
         String summary = "Build " + report.outcome() + "; manifest "
                 + report.manifest().getPath();
         if (report.outcome() != ProjectBuild.State.CURRENT) {
@@ -127,6 +126,7 @@ public final class BuildProcess implements Process<ProjectBuild.Report> {
             return ProcessOutcome.partial(report, null, summary);
         }
         if (completion != null) {
+            context.progress(completion.title());
             pipeline.start(COMPLETION_PHASE, "RUNNING — " + completion.title());
             try {
                 pipeline.complete(COMPLETION_PHASE,
@@ -153,20 +153,19 @@ public final class BuildProcess implements Process<ProjectBuild.Report> {
             var operation = operations.get(index);
             String description = operation.describe(model);
             phases.add(new ProcessWorkflowPipeline.Phase(
-                    operation.declarationId(), (index + 1) + " · " + description,
-                    "Saved build step " + (index + 1) + " of " + operations.size()
-                            + " for " + model.name() + ".",
+                    operation.declarationId(), description,
+                    "Configured build operation for " + model.name() + ".",
                     java.util.List.of("Project: " + model.name(),
                             "Operation: " + operation.kind().label())));
         }
         if (completion != null) {
             phases.add(new ProcessWorkflowPipeline.Phase(COMPLETION_PHASE,
-                    (operations.size() + 1) + " · " + completion.title(),
+                    completion.title(),
                     "Runs after a CURRENT build of " + model.name()
                             + ", before its result is shown.",
                     java.util.List.of("Project: " + model.name())));
         }
-        return new ProcessWorkflowPipeline(phases);
+        return new ProcessWorkflowPipeline(phases, phase -> !COMPLETION_PHASE.equals(phase.id()));
     }
 
     /** Projects the coordinator's structured events onto the root build's phases. A
@@ -175,11 +174,13 @@ public final class BuildProcess implements Process<ProjectBuild.Report> {
     private static final class PipelineObserver implements ProjectBuild.Observer {
         private final String rootProject;
         private final ProcessWorkflowPipeline pipeline;
+        private final ProcessContext context;
         private String activeDependency = "";
 
-        private PipelineObserver(String rootProject, ProcessWorkflowPipeline pipeline) {
+        private PipelineObserver(String rootProject, ProcessWorkflowPipeline pipeline, ProcessContext context) {
             this.rootProject = rootProject;
             this.pipeline = pipeline;
+            this.context = context;
         }
 
         @Override public void planned(String projectName,
@@ -194,15 +195,16 @@ public final class BuildProcess implements Process<ProjectBuild.Report> {
             }
         }
 
-        @Override public void started(String projectName, ProjectBuild.Step step) {
+        @Override public void started(String projectName, ProjectBuild.Step step, String progress) {
             if (rootProject.equals(projectName)) {
+                context.progress(progress);
                 String id = step.operation().declarationId();
                 pipeline.start(id, "RUNNING — " + step.explain());
                 activeDependency = step.operation().kind()
                         == domain.config.BuildOperation.Kind.BUILD_DEPENDENCY
                         ? id : "";
             } else {
-                dependencyProgress(projectName + " — running " + step.description());
+                dependencyProgress(projectName + " — " + progress);
             }
         }
 

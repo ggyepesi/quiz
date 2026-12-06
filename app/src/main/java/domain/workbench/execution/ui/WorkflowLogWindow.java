@@ -17,8 +17,10 @@ import javax.swing.*;
 import java.awt.*;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -27,6 +29,7 @@ public class WorkflowLogWindow implements LogListener {
 
     private final List<LogNode> workflows =
             new ArrayList<>();
+    private final Map<LogNode, String> displayedSummaries = new IdentityHashMap<>();
     private final List<RegisteredPipeline> pipelines = new ArrayList<>();
     /** The project currently open in the owning application. Ad-hoc Explorer queries
      *  have no generation pipeline, but their saved log still belongs here. */
@@ -120,9 +123,10 @@ public class WorkflowLogWindow implements LogListener {
         boolean followed = followRunning && context != null
                 && follower.follow(root, context);
 
-        // Only refresh the cards while tailing. Terminal state is still shown even
-        // while scrolled up; all intermediate mutations are already present on root.
-        if (update.added() || followed || refreshFully(root.status())) {
+        // A step change updates the root's summary, outside the inline request list.
+        String summary = root.summary();
+        boolean summaryChanged = !Objects.equals(displayedSummaries.put(root, summary), summary);
+        if (update.added() || followed || summaryChanged || refreshFully(root.status())) {
             view.upsertViewable(root);
             if (atBottom && bar != null) {
                 deferredUpdates = false;
@@ -201,6 +205,7 @@ public class WorkflowLogWindow implements LogListener {
 
         for (LogNode workflow : workflows) {
             v.addViewable(workflow);
+            displayedSummaries.put(workflow, workflow.summary());
         }
 
         v.createCardsPanel(1);
@@ -297,6 +302,7 @@ public class WorkflowLogWindow implements LogListener {
         // sees only the new project's pending roots.
         pendingUpdates.clear();
         workflows.clear();
+        displayedSummaries.clear();
         synchronized (this) {
             pipelines.clear();
             saveContext = null;

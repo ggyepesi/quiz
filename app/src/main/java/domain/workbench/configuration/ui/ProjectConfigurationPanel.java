@@ -11,6 +11,7 @@ import domain.transform.ui.TransformController;
 import domain.transform.ui.TransformWorkbenchPanel;
 import domain.transform.ui.WorkbenchPurpose;
 import domain.transform.pipeline.ui.TransformationConfigurationEditor;
+import domain.workbench.modelbuilder.ui.BuildStepsPanel;
 import domain.workbench.modelbuilder.ui.ClassTransferActions;
 import domain.workbench.modelbuilder.ui.ModelSourceWorkbenchPanel;
 import domain.workbench.modelbuilder.ui.SelectionViewerPanel;
@@ -34,6 +35,7 @@ public final class ProjectConfigurationPanel extends JPanel implements AutoClose
     private final ModelSourceWorkbenchPanel details;
     private final SingleRootClassModelPanel constructs;
     private final SelectionViewerPanel selections;
+    private BuildStepsPanel buildEditor;
 
     public ProjectConfigurationPanel(ProjectBacking project, TransformController controller,
             WorkbenchPurpose purpose, List<? extends Viewable> selectedInstances, Object initialConstruct,
@@ -91,12 +93,13 @@ public final class ProjectConfigurationPanel extends JPanel implements AutoClose
                 } else if (details.selected() instanceof domain.config.TextSource text) {
                     project.recordModelChange("Text source " + text.name());
                     configurationChanged.run();
-                } else if (details.selected() instanceof GeneratedProjectModel) {
-                    project.recordModelChange("Build steps");
-                    buildChanged.run();
                 }
             });
         }, selected);
+        panel.buildEditor = panel.details.takeBuildEditor(() -> {
+            project.recordModelChange("Build steps");
+            buildChanged.run();
+        });
         panel.constructs.onCommand((label, action) -> {
             if (!panel.editingAllowed || !panel.resolveUnappliedEdits(label)) return;
             panel.restoringSelection = true;
@@ -220,6 +223,8 @@ public final class ProjectConfigurationPanel extends JPanel implements AutoClose
     }
 
     public Object selectedConstruct() { return details.selected(); }
+
+    public BuildStepsPanel buildEditor() { return buildEditor; }
 
     public Runnable openSavedFieldConfiguration(java.awt.Component review, GeneratedProjectModel saved,
             GeneratedFieldModel field, String title) {

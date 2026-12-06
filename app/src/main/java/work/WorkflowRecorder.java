@@ -179,6 +179,12 @@ public class WorkflowRecorder {
         fire(target, false);
     }
 
+    public void progress(LogNode target, String text) {
+        if (target == null || target.status() != LogStatus.RUNNING || LogNode.blank(text)) return;
+        target.progress(text);
+        fire(target, false);
+    }
+
     /** Uses the current query step when one is open, otherwise the owning Process node. */
     public void messageUnder(LogNode processParent, String text) {
         LogNode current = stack.peek();

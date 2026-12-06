@@ -73,6 +73,7 @@ public final class StepGenerationLog {
                 return (title, request, chain) -> request(
                         step, owner, title, request, echoPrefix, chain);
             }
+            @Override public void progress(String text) { step.progress(text); }
             @Override public Group group(String title) {
                 echo(echoPrefix, title);
                 LogStep sub = step.beginGroup(title);
@@ -87,6 +88,7 @@ public final class StepGenerationLog {
                         context.message(text);
                         echo(echoPrefix, text);
                     }
+                    @Override public void progress(String text) { sub.progress(text); }
                     @Override public void subquery(String ti, String r, String s) {
                         sub.subquery(ti, r, s);
                         n.incrementAndGet();

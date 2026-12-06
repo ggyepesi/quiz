@@ -753,6 +753,8 @@ public class WikidataApiClient {
 
         default void message(String text) { }
 
+        default void progress(String text) { }
+
         /** One rendering rule for retry/adaptation detail followed by its outcome. */
         static String withDetails(List<String> details, String terminal) {
             return details == null || details.isEmpty() ? terminal
@@ -1335,6 +1337,7 @@ public class WikidataApiClient {
             }
 
             @Override public void message(String text) { batchLog.message(text); }
+            @Override public void progress(String text) { batchLog.progress(text); }
         };
     }
 

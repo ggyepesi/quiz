@@ -9,7 +9,7 @@
     "itemVar" : "tree",
     "sourceQid" : "Q10884",
     "sourceLabel" : "tree",
-    "additionalSourceQids" : [ "java.util.LinkedHashSet", [ ] ],
+    "additionalSourceQids" : [ "java.util.LinkedHashSet", [ "Q27133" ] ],
     "propertyPid" : "P279",
     "propertyLabel" : "subclass of",
     "direction" : "ITEM_TO_ROOT",

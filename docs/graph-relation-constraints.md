@@ -71,9 +71,11 @@ graph inputs…**. The editor shows the relationship and its source declaration 
 `Taxonomy → Taxon → parentTaxa` supplies Wikidata's parent taxon (P171).
 
 - **Candidate population** is the Tree class's Wikidata population rule, subclass of
-  tree (P279 to Q10884, including indirect subclasses). On **Tree → Population**, **Ancestor QIDs**
-  sets the hierarchy boundary. Trees uses Tracheophyta (Q27133). Both hierarchy passes
-  read that boundary from the population setting.
+  tree (P279 to Q10884, including indirect subclasses), plus the links in the
+  **Scientific name** column of Wikipedia's *List of trees and shrubs by taxonomic family*.
+  Wikipedia links are resolved to Wikidata QIDs before generation. On **Tree → Population**, **Ancestor
+  QIDs** sets the hierarchy boundary. Trees uses Tracheophyta (Q27133). Both hierarchy
+  passes read that boundary from the population setting.
 - **Limit nodes** can be selected by QID or by the value of a configured field. Trees uses
   species (Q7432) in `Tree.taxonomicRanks`, inherited from Taxon and sourced from P105.
   Any one of the selected values qualifies.
@@ -81,8 +83,9 @@ graph inputs…**. The editor shows the relationship and its source declaration 
   node. Trees uses two. Unlimited visits each reachable node once per walk.
 
 Build reads each candidate's parent paths up to one of the configured ancestors. It computes the limit
-and depth from those paths in memory. It acquires Taxon ancestors on the retained paths
-and applies the same scope to the final Tree population. Both passes read the generated
+and depth from those paths in memory. **Load missing graph instances** adds the selected Taxon
+ancestors that the current build has yet to load. It keeps the Tree candidates and their fetched
+values. The final pass applies the same scope to the Tree population. Both graph passes read the generated
 class memberships, including a Tree that also serves as a Taxon group. A parent path
 that was fully read and reaches none of the configured ancestors is outside the scope. Unread relationships make the
 build incomplete. The Build window shows these passes under **Apply the Trees hierarchy

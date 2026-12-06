@@ -255,6 +255,12 @@ public final class WikipediaArticle extends ViewableAdapter {
         @Inline private final List<TableRow> rows;
         @Hidden private final int start;
         @Hidden private final int end;
+        @Hidden @JsonInclude(JsonInclude.Include.NON_EMPTY) private final String anchor;
+
+        public ArticleTable(String table, String caption, List<ArticleLink> captionLinks,
+                            List<TableRow> rows, int start, int end) {
+            this(table, caption, captionLinks, rows, start, end, "");
+        }
 
         @JsonCreator
         public ArticleTable(
@@ -263,7 +269,8 @@ public final class WikipediaArticle extends ViewableAdapter {
                 @JsonProperty("captionLinks") List<ArticleLink> captionLinks,
                 @JsonProperty("rows") List<TableRow> rows,
                 @JsonProperty("start") int start,
-                @JsonProperty("end") int end) {
+                @JsonProperty("end") int end,
+                @JsonProperty("anchor") String anchor) {
             this.table = clean(table, "Table");
             this.caption = caption == null ? "" : caption.trim();
             this.captionLinks = immutable(captionLinks);
@@ -273,6 +280,7 @@ public final class WikipediaArticle extends ViewableAdapter {
             }
             this.start = start;
             this.end = end;
+            this.anchor = anchor == null ? "" : anchor.strip();
         }
 
         public String caption() { return caption; }
@@ -280,6 +288,7 @@ public final class WikipediaArticle extends ViewableAdapter {
         public List<TableRow> rows() { return rows; }
         public int start() { return start; }
         public int end() { return end; }
+        public String anchor() { return anchor; }
         @Override public String getIdentifier() { return table + '@' + start; }
         @Override public String getDisplayName() { return table; }
     }

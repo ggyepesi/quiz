@@ -1,14 +1,10 @@
 package domain.workbench.modelbuilder.ui;
 
 import objectview.utils.swing.GridBagUtils;
-import domain.config.BuildOperation;
-import domain.config.GeneratedClassModel;
 import domain.config.GeneratedProjectModel;
 
 import javax.swing.*;
 import java.awt.*;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -32,27 +28,17 @@ final class DomainOverviewPanel extends JPanel {
     private final JLabel snapshot = new JLabel();
     private final JLabel generated = new JLabel();
     private final JLabel standaloneBuild = new JLabel();
-    /** The project's build, in order: what a build run executes, step by step. */
-    private final OrderedChoiceList<BuildOperation> build = new OrderedChoiceList<>(true,
-            BuildOperation::repeat, DomainOverviewPanel::uniqueBuildChoice);
+    private final BuildStepsPanel build;
     private boolean refreshing;
-
-    private record BuildChoice(BuildOperation.Kind kind, String target) { }
-
-    private static BuildChoice uniqueBuildChoice(BuildOperation step) {
-        return switch (step.kind()) {
-            // A later Generate can acquire graph additions. Rebuilding can require applying
-            // graph decisions and running a transformation again within the same build.
-            case GENERATE_PROJECT, APPLY_GRAPH_DECISIONS, RUN_TRANSFORMATION -> null;
-            case BUILD_DEPENDENCY -> new BuildChoice(step.kind(), step.targetProjectName());
-            case RUN_GRAPH_CONSTRAINT, PUBLISH_POPULATION -> new BuildChoice(step.kind(), step.targetDeclarationId());
-            case SAVE_PROJECT_RESULT -> new BuildChoice(step.kind(), "");
-        };
-    }
 
     DomainOverviewPanel(GeneratedProjectModel project) {
         super(new GridBagLayout());
         this.project = project;
+        build = new BuildStepsPanel(project);
+        build.afterChange(() -> {
+            refreshBuildStatus();
+            afterChange.accept(null);
+        });
         projectKind.setName("project.kind");
         projectKind.addActionListener(event -> changeKind());
         setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
@@ -75,10 +61,6 @@ final class DomainOverviewPanel extends JPanel {
         GridBagUtils.labeledRow(this, c, row++, "Model:", modelFile);
         GridBagUtils.labeledRow(this, c, row++, "Snapshot:", snapshot);
         GridBagUtils.labeledRow(this, c, row++, "Current generated objects:", generated);
-        build.setName("project.build");
-        build.title("Build");
-        build.describe(operation -> operation.describe(project));
-        build.onChange(this::changeBuild);
         GridBagUtils.wideRow(this, row++, build);
         GridBagUtils.wideRow(this, row++, new JLabel(
                 "Select a class, field, or vocabulary below the domain to configure it."));
@@ -100,7 +82,7 @@ final class DomainOverviewPanel extends JPanel {
 
     void setEditingEnabled(boolean kindEditable, boolean buildEditable) {
         projectKind.setEnabled(kindEditable);
-        build.setEditingEnabled(buildEditable);
+        if (build.getParent() == this) build.setEditingEnabled(buildEditable);
     }
 
     private void changeKind() {
@@ -113,46 +95,13 @@ final class DomainOverviewPanel extends JPanel {
         afterChange.accept(null);
     }
 
-    /**
-     * Writes the listed steps as the project's build. A step still listed keeps the
-     * operation it was, declaration id and all; only a newly added one is new.
-     */
-    private void changeBuild() {
-        if (refreshing) return;
-        project.buildOperations(build.chosen());
-        refreshBuildStatus();
-        afterChange.accept(null);
-    }
-
-    /** Every step the project could take: generate, run and apply each graph, save. */
-    private List<BuildOperation> possibleSteps() {
-        List<BuildOperation> steps = new ArrayList<>();
-        for (var imported : project.imports()) {
-            if (imported != null && !imported.modelName().isBlank()) {
-                steps.add(BuildOperation.dependency(imported.modelName()));
-            }
-        }
-        steps.add(new BuildOperation(BuildOperation.Kind.GENERATE_PROJECT, ""));
-        for (var outputClass : project.classes()) {
-            if (outputClass == null || outputClass.isImported()
-                    || !outputClass.materializedByTransformation()) continue;
-            steps.add(new BuildOperation(BuildOperation.Kind.RUN_TRANSFORMATION,
-                    outputClass.declarationId()));
-        }
-        for (var selection : project.selections()) {
-            if (!(selection instanceof domain.config.PopulationSelection population)
-                    || population.isImported()) continue;
-            if (!population.publishesInstances(project)) continue;
-            steps.add(new BuildOperation(BuildOperation.Kind.PUBLISH_POPULATION,
-                    population.declarationId()));
-        }
-        for (GeneratedClassModel graph : project.graphClasses()) {
-            if (graph == null || graph.isImported()) continue;
-            steps.add(new BuildOperation(BuildOperation.Kind.RUN_GRAPH_CONSTRAINT, graph.declarationId()));
-            steps.add(new BuildOperation(BuildOperation.Kind.APPLY_GRAPH_DECISIONS, graph.declarationId()));
-        }
-        steps.add(new BuildOperation(BuildOperation.Kind.SAVE_PROJECT_RESULT, ""));
-        return steps;
+    BuildStepsPanel takeBuildEditor(Runnable changed) {
+        remove(build);
+        build.afterChange(() -> {
+            refreshBuildStatus();
+            changed.run();
+        });
+        return build;
     }
 
     private void refreshBuildStatus() {
@@ -177,7 +126,7 @@ final class DomainOverviewPanel extends JPanel {
             modelFile.setText(current.modelSaved() ? "saved" : "not saved yet");
             snapshot.setText(current.snapshotSaved() ? "saved" : "not saved yet");
             generated.setText(Integer.toString(current.generatedObjects()));
-            build.show(project.buildOperations(), possibleSteps());
+            if (build.getParent() == this) build.refresh();
         } finally {
             refreshing = false;
         }

@@ -139,7 +139,7 @@ public final class BuildProjectWorkflow {
                 "Build runs every configured step in order, including configured dependency builds. "
                         + "It stops for an unresolved review conflict or when generation is incomplete or stale. "
                         + "It asks before saving a result that leaves a previously populated class "
-                        + "without top-level instances."));
+                        + "without top-level instances. After the build steps finish, the workbench opens the saved result."));
         tabs.add(ProcessWorkflowPlan.Tab.component(ConfigurationGraphView.TITLE,
                 () -> sourceView(saved, storage)));
         tabs.add(ProcessWorkflowPlan.Tab.component("Saved decisions",
@@ -198,7 +198,7 @@ public final class BuildProjectWorkflow {
 
     /** Group only the consecutive passes which share one declared hierarchy scope. */
     private static List<PhaseGroup> hierarchyGroups(GeneratedProjectModel project, List<BuildOperation> operations) {
-        var kinds = List.of(Kind.RUN_GRAPH_CONSTRAINT, Kind.APPLY_GRAPH_DECISIONS, Kind.GENERATE_PROJECT,
+        var kinds = List.of(Kind.RUN_GRAPH_CONSTRAINT, Kind.APPLY_GRAPH_DECISIONS, Kind.LOAD_GRAPH_ADDITIONS,
                 Kind.RUN_GRAPH_CONSTRAINT, Kind.APPLY_GRAPH_DECISIONS);
         var titles = List.of("Find parent paths within the scope", "Select the ancestors to load",
                 "Load the selected ancestors", "Check the final population against the scope",
@@ -214,6 +214,7 @@ public final class BuildProjectWorkflow {
             if (ancestor == null || ancestor.hierarchy() == null
                     || filter == null || !filter.filterUsingGraphId().equals(ancestorId)
                     || !passes.get(1).targetDeclarationId().equals(ancestorId)
+                    || !passes.get(2).targetDeclarationId().equals(ancestorId)
                     || !passes.get(4).targetDeclarationId().equals(filterId)) continue;
             var groupPasses = new ArrayList<PhaseGroup.Pass>();
             for (int pass = 0; pass < passes.size(); pass++) {

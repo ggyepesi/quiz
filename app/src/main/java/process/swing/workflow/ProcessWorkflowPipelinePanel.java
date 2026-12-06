@@ -91,7 +91,8 @@ public final class ProcessWorkflowPipelinePanel extends JPanel {
     }
 
     private void refresh() {
-        var snapshot = visiblePhases(pipeline.snapshot());
+        var phases = pipeline.snapshot();
+        var snapshot = visiblePhases(phases);
         if (blocks.isEmpty()) {
             for (int i = 0; i < snapshot.size(); i++) {
                 ProcessWorkflowPipeline.Phase phase = snapshot.get(i).phase();
@@ -125,7 +126,7 @@ public final class ProcessWorkflowPipelinePanel extends JPanel {
         }
         ProcessWorkflowPipeline.PhaseState selected = snapshot.stream()
                 .filter(s -> s.phase().id().equals(selectedId)).findFirst().orElse(null);
-        if (selected != null) showExplanation(selected);
+        if (selected != null) showExplanation(selected, phases);
         if (!selectedByReader && active != null && !active.phase().id().equals(previousSelection)) {
             graph.scrollRectToVisible(blocks.get(active.phase().id()).getBounds());
         }
@@ -145,6 +146,27 @@ public final class ProcessWorkflowPipelinePanel extends JPanel {
     }
 
     private List<ProcessWorkflowPipeline.PhaseState> visiblePhases(
+            List<ProcessWorkflowPipeline.PhaseState> phases) {
+        var grouped = groupPhases(phases);
+        if (grouped.stream().noneMatch(state -> pipeline.numberDisplayedPhase(state.phase()))) return grouped;
+        var numbered = new ArrayList<ProcessWorkflowPipeline.PhaseState>();
+        int ordinal = 0;
+        for (var state : grouped) {
+            var phase = state.phase();
+            if (!pipeline.numberDisplayedPhase(phase)) {
+                numbered.add(state);
+                continue;
+            }
+            var displayed = new ProcessWorkflowPipeline.Phase(phase.id(),
+                    ++ordinal + " · " + phase.title(), phase.description(),
+                    phase.details(), phase.explanation());
+            numbered.add(new ProcessWorkflowPipeline.PhaseState(displayed, state.status(),
+                    state.summary(), state.startedAtNanos(), state.elapsedMillis()));
+        }
+        return numbered;
+    }
+
+    private List<ProcessWorkflowPipeline.PhaseState> groupPhases(
             List<ProcessWorkflowPipeline.PhaseState> phases) {
         if (groups.isEmpty()) return phases;
         var visible = new ArrayList<ProcessWorkflowPipeline.PhaseState>();
@@ -177,17 +199,13 @@ public final class ProcessWorkflowPipelinePanel extends JPanel {
                             ? ProcessWorkflowPipeline.Status.RUNNING : ProcessWorkflowPipeline.Status.PENDING;
                 });
         String summary = "";
-        var details = new ArrayList<String>();
         for (int i = 0; i < members.size(); i++) {
             var member = members.get(i);
             String title = group.passes().get(i).title();
-            String duration = isTimed(member) ? " · " + formatElapsed(member.elapsedMillis()) : "";
-            details.add(title + " — " + member.status() + duration
-                    + (member.summary().isBlank() ? "" : " · " + member.summary()));
             if (summary.isEmpty() && member.status() == status && status != ProcessWorkflowPipeline.Status.PENDING
                     && status != ProcessWorkflowPipeline.Status.COMPLETED) summary = title;
         }
-        var phase = new ProcessWorkflowPipeline.Phase(group.firstPhaseId(), group.title(), "", details);
+        var phase = new ProcessWorkflowPipeline.Phase(group.firstPhaseId(), group.title(), "", List.of());
         return new ProcessWorkflowPipeline.PhaseState(phase, status, summary,
                 members.stream().mapToLong(ProcessWorkflowPipeline.PhaseState::startedAtNanos)
                         .filter(start -> start > 0).min().orElse(0),
@@ -220,35 +238,52 @@ public final class ProcessWorkflowPipelinePanel extends JPanel {
         return state.status() == ProcessWorkflowPipeline.Status.RUNNING ? pipeline.decisionWait() : "";
     }
 
-    private void showExplanation(ProcessWorkflowPipeline.PhaseState state) {
+    private void addStatusBox(String title, ProcessWorkflowPipeline.PhaseState state) {
+        JPanel box = new JPanel();
+        box.setLayout(new BoxLayout(box, BoxLayout.Y_AXIS));
+        box.setAlignmentX(LEFT_ALIGNMENT);
+        box.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(color(state.status()).darker()),
+                BorderFactory.createEmptyBorder(6, 8, 6, 8)));
+        box.setBackground(color(state.status()));
+        if (!title.isBlank()) box.add(wrapped(title));
+        box.add(new JLabel("Status: " + statusText(state)
+                + (isTimed(state) ? " · " + formatElapsed(state.elapsedMillis()) : "")));
+        if (waiting(state).isBlank() && !state.summary().isBlank()) {
+            box.add(wrapped("Run: " + state.summary()));
+        }
+        box.setMaximumSize(new Dimension(Integer.MAX_VALUE, box.getPreferredSize().height));
+        details.add(box);
+        details.add(Box.createVerticalStrut(8));
+    }
+
+    private void showExplanation(ProcessWorkflowPipeline.PhaseState state,
+                                 List<ProcessWorkflowPipeline.PhaseState> phases) {
         details.removeAll();
         JLabel title = new JLabel("<html><h2>" + escape(state.phase().title())
                 + "</h2></html>");
         title.setAlignmentX(LEFT_ALIGNMENT);
         details.add(title);
 
-        JPanel run = new JPanel(new GridLayout(0, 1, 2, 2));
-        run.setAlignmentX(LEFT_ALIGNMENT);
-        run.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(color(state.status()).darker()),
-                BorderFactory.createEmptyBorder(6, 8, 6, 8)));
-        run.setBackground(color(state.status()));
-        run.add(new JLabel("Status: " + statusText(state)
-                + (isTimed(state) ? " · " + formatElapsed(state.elapsedMillis()) : "")));
-        if (waiting(state).isBlank() && !state.summary().isBlank()) run.add(wrapped("Run: " + state.summary()));
-        details.add(run);
-        details.add(Box.createVerticalStrut(8));
-
-        PhaseExplanation explanation = state.phase().explanation();
-        String purpose = explanation.isEmpty()
-                ? state.phase().description() : explanation.purpose();
-        addTextSection("Why", purpose);
-        addListSection("Consumes", explanation.inputs());
-        addListSection("What happens", explanation.operations().isEmpty()
-                ? state.phase().details() : explanation.operations());
-        addListSection("Produces", explanation.outputs());
-        addReferences(explanation.references());
-        addExamples(explanation.examples());
+        var group = groups.get(state.phase().id());
+        if (group == null) {
+            addStatusBox("", state);
+            PhaseExplanation explanation = state.phase().explanation();
+            String purpose = explanation.isEmpty()
+                    ? state.phase().description() : explanation.purpose();
+            addTextSection("Why", purpose);
+            addListSection("Consumes", explanation.inputs());
+            addListSection("What happens", explanation.operations().isEmpty()
+                    ? state.phase().details() : explanation.operations());
+            addListSection("Produces", explanation.outputs());
+            addReferences(explanation.references());
+            addExamples(explanation.examples());
+        } else {
+            for (var pass : group.passes()) {
+                phases.stream().filter(phase -> phase.phase().id().equals(pass.phaseId()))
+                        .findFirst().ifPresent(phase -> addStatusBox(pass.title(), phase));
+            }
+        }
 
         details.add(Box.createVerticalGlue());
         details.revalidate();

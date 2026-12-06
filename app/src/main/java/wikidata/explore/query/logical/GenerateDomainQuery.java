@@ -4,10 +4,13 @@ import wikidata.WikidataIds;
 
 import objectview.Viewable;
 import domain.compile.codegen.GeneratedViewableRuntime;
+import domain.compile.transform.ModelStatementReifications;
 import domain.runtime.GenerationLog;
 import domain.runtime.WikidataDynamicObject;
 import domain.runtime.WikidataObjectRegistry;
 import domain.build.GenerationPipeline;
+import domain.build.PipelineScope;
+import domain.build.PopulationSourceExecution;
 import domain.build.GenerationRun;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedProjectModel;
@@ -67,7 +70,13 @@ public class GenerateDomainQuery implements Query<GenerationRun> {
         this.recovery = recovery;
     }
 
-    @Override public String purpose() { return "Generate domain"; }
+    private boolean explicitPopulation() {
+        return compiledRun.request().scope().kind() == PipelineScope.Kind.EXPLICIT_POPULATION;
+    }
+
+    @Override public String purpose() {
+        return explicitPopulation() ? "Load selected instances" : "Generate domain";
+    }
 
     @Override public String skeleton() {
         return "each class as a root -> shared registry -> one multi-type snapshot";
@@ -94,10 +103,11 @@ public class GenerateDomainQuery implements Query<GenerationRun> {
         // The plan is the single resolved inventory. Consumers still migrate one
         // operation family at a time at their existing batching/cache boundary.
         var sourcePlan = compiledRun.domainSources();
-        context.message(domain.config.ModelSourceExecutionPlan.generationMessage(
-                sourcePlan));
+        if (!explicitPopulation()) {
+            context.message(domain.config.ModelSourceExecutionPlan.generationMessage(sourcePlan));
+        }
         return context.step(
-                "Generate domain \"" + project.name() + "\"",
+                purpose() + " \"" + project.name() + "\"",
                 "Domain",   // container node, not a SPARQL query (no "Open in query service")
                 null,
                 Map.of("domain", project.name()),
@@ -135,7 +145,9 @@ public class GenerateDomainQuery implements Query<GenerationRun> {
                     // Resolve each quantity field's unit once (the truthy value
                     // drops it), so the mapper can render "1538 K". Before building
                     // the runtime, so it holds fully-resolved field models.
-                    pipeline.resolveUnits(project, WikidataAccess.sparql(context, Datasource.WIKIDATA), genLog);
+                    if (!explicitPopulation()) {
+                        pipeline.resolveUnits(project, WikidataAccess.sparql(context, Datasource.WIKIDATA), genLog);
+                    }
 
                     domain.compile.CompiledProjectModel compiledProject =
                             compiledRun.model();
@@ -158,17 +170,23 @@ public class GenerateDomainQuery implements Query<GenerationRun> {
                     domain.build.ImportedMaterializedPopulationInputs
                             materializedInputs =
                             domain.build.ImportedMaterializedPopulationInputs
-                                    .resolve(project, domainStorage);
-                    materializedInputs.refreshRunSelections(project);
+                                    .resolve(explicitPopulation() ? null : project, domainStorage);
+                    if (!explicitPopulation()) materializedInputs.refreshRunSelections(project);
                     for (GeneratedClassModel cls : project.classes()) {
-                        domain.build.PopulationSourceExecution.Resolution
-                                populationInput =
-                                domain.build.PopulationSourceExecution.resolve(
-                                        project, cls, sourcePlan, materializedInputs)
-                                        .acquire(context, genLog);
                         List<String> supplemental = compiledRun.request()
                                 .supplementalPopulation(cls.className());
-                        if (!populationInput.available() && supplemental.isEmpty()) {
+                        if (explicitPopulation() && supplemental.isEmpty()) continue;
+                        var populationInput = explicitPopulation()
+                                ? domain.build.PopulationSourceExecution.noPopulation()
+                                : domain.build.PopulationSourceExecution.resolve(
+                                        project, cls, sourcePlan, materializedInputs)
+                                        .acquire(context, genLog);
+                        var additional = explicitPopulation() ? PopulationSourceExecution.AdditionalPopulation.empty()
+                                : PopulationSourceExecution.additionalPopulation(
+                                        cls, sourcePlan, () -> pipeline.plan(project.copyWithRoot(cls)),
+                                        context, genLog);
+                        var additionalPlans = additional.plans();
+                        if (!populationInput.available() && supplemental.isEmpty() && additionalPlans.isEmpty()) {
                             genLog.message("Skip class \"" + cls.className()
                                     + "\" — " + populationInput.reason() + ".\n");
                             continue;
@@ -179,9 +197,10 @@ public class GenerateDomainQuery implements Query<GenerationRun> {
                                 ? pipeline.plan(rooted) : null;
                         RuleNode supplementalPlan = supplemental.isEmpty()
                                 ? null : pipeline.plan(rooted);
-                        List<RuleNode> populationPlans = populationPlans(
+                        List<RuleNode> populationPlans = new ArrayList<>(populationPlans(
                                 configuredPlan, supplementalPlan,
-                                populationInput, supplemental);
+                                populationInput, supplemental));
+                        populationPlans.addAll(additionalPlans);
                         if (populationInput.importedPopulation()) {
                             genLog.message("Load imported population "
                                     + String.join(", ", populationInput.selectionNames())
@@ -216,6 +235,8 @@ public class GenerateDomainQuery implements Query<GenerationRun> {
                                     context.cancellation(), entityApi,
                                     factDemandPlan.forClass(cls.className()));
                             rootsFound += extraction.objects().size();
+                            PopulationSourceExecution.retainSources(extraction.objects(), populationInput.sources());
+                            PopulationSourceExecution.retainSources(extraction.objects(), additional.sources());
                             childQueryFailures += extraction.childQueryFailures();
                             if (rootPlan == null) rootPlan = plan;
                             classesRun++;
@@ -230,7 +251,10 @@ public class GenerateDomainQuery implements Query<GenerationRun> {
                             classesRun + " root class query(ies) completed");
                     phase(domain.build.GenerateDomainPipeline.ACQUIRE_STATEMENTS,
                             "Loading statements and qualifiers");
-                    String statementPlan = statementAcquisitionPlan(compiledProject);
+                    var statementRecipes = ModelStatementReifications.derive(compiledProject).stream()
+                            .filter(recipe -> !explicitPopulation() || !recipe.load().discoverSubjects())
+                            .toList();
+                    String statementPlan = statementAcquisitionPlan(statementRecipes);
                     progress(
                             domain.build.GenerateDomainPipeline.ACQUIRE_STATEMENTS,
                             statementPlan);
@@ -252,7 +276,7 @@ public class GenerateDomainQuery implements Query<GenerationRun> {
                             statementAcquisition =
                             domain.compile.transform.ModelStatementReifications
                                     .enrichWithReport(
-                                            compiledProject, reifyPool,
+                                            compiledProject, statementRecipes, reifyPool,
                                             WikidataAccess.sparql(context, Datasource.WIKIDATA), genLog,
                                             entityApi, true, factDemandPlan,
                                             context.cancellation());
@@ -736,10 +760,9 @@ public class GenerateDomainQuery implements Query<GenerationRun> {
     }
 
     private static String statementAcquisitionPlan(
-            domain.compile.CompiledProjectModel model) {
+            List<ModelStatementReifications.Reification> recipes) {
         java.util.List<String> descriptions = new java.util.ArrayList<>();
-        for (var recipe :
-                domain.compile.transform.ModelStatementReifications.derive(model)) {
+        for (var recipe : recipes) {
             var load = recipe.load();
             String source = load.discoverSubjects() ? "discover subjects" : "reuse "
                     + load.entityType() + " members";

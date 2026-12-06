@@ -8,6 +8,7 @@ import com.fasterxml.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
 import domain.DomainModel;
 import domain.config.GeneratedProjectModel;
 import domain.provenance.InstanceSources;
+import domain.datasource.api.acquisition.PopulationSource;
 import objectview.field.FieldSchema;
 
 import java.io.File;
@@ -487,6 +488,10 @@ public class WikidataDynamicObjectJsonStore {
         e.aliases.addAll(aliases);
         e.enwikiTitle = instances.stream().map(WikidataDynamicObject::enwikiTitle)
                 .filter(title -> !title.isBlank()).findFirst().orElse("");
+        var populationSources = new LinkedHashMap<String, PopulationSource>();
+        instances.forEach(instance -> instance.populationSources()
+                .forEach(source -> populationSources.putIfAbsent(source.id(), source)));
+        e.populationSources.addAll(populationSources.values());
         java.util.LinkedHashMap<String, domain.provenance.WikidataStatementSource> statements =
                 new java.util.LinkedHashMap<>();
         for (WikidataDynamicObject o : instances) {
@@ -960,6 +965,7 @@ public class WikidataDynamicObjectJsonStore {
         object.referenceLabel(e.referenceLabel);
         object.aliases(e.aliases);
         object.enwikiTitle(e.enwikiTitle);
+        object.addPopulationSources(e.populationSources);
         object.wikidataStatementSources(e.wikidataStatements);
         object.wikidataRelationRouteMatches(e.wikidataRelationRouteMatches);
         object.membershipDecisions(e.membershipDecisions);
@@ -1133,6 +1139,7 @@ public class WikidataDynamicObjectJsonStore {
         e.name = w.getDisplayName();
         e.aliases.addAll(w.aliases());
         e.enwikiTitle = w.enwikiTitle();
+        e.populationSources.addAll(w.populationSources());
         e.wikidataStatements.addAll(w.wikidataStatementSources());
         e.wikidataRelationRouteMatches.addAll(w.wikidataRelationRouteMatches());
         e.membershipDecisions.putAll(w.membershipDecisions());
@@ -1176,6 +1183,7 @@ public class WikidataDynamicObjectJsonStore {
         o.referenceLabel(e.referenceLabel);
         o.aliases(e.aliases);
         o.enwikiTitle(e.enwikiTitle);
+        o.addPopulationSources(e.populationSources);
         o.wikidataStatementSources(e.wikidataStatements);
         o.wikidataRelationRouteMatches(e.wikidataRelationRouteMatches);
         o.membershipDecisions(e.membershipDecisions);
@@ -1249,6 +1257,9 @@ public class WikidataDynamicObjectJsonStore {
         @com.fasterxml.jackson.annotation.JsonInclude(
                 com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
         public String enwikiTitle;
+        @com.fasterxml.jackson.annotation.JsonInclude(
+                com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+        public List<PopulationSource> populationSources = new ArrayList<>();
         /** Full source triples for statement-derived records. */
         public List<domain.provenance.WikidataStatementSource> wikidataStatements =
                 new ArrayList<>();

@@ -65,6 +65,76 @@ class ProjectBuildTest {
                 "saved outputs do not skip any configured step");
     }
 
+    @Test void loadsOnlyMissingGraphInstancesAndKeepsThePreviousSnapshotIfTheyAreUnavailable()
+            throws Exception {
+        var storage = DomainStorage.in(root.toFile());
+        var model = project();
+        model.rootClass().className("Tree");
+        model.rootClass().seedQids().add("Q1");
+        model.addClass(new GeneratedClassModel("Taxon"));
+        var graph = model.findClass("PositionGraph");
+        graph.graphSource(new GraphClassSource(new GraphDiscoveryConfiguration.StartNode("Tree",
+                NodeUse.INTERMEDIATE_ONLY),
+                List.of(new GraphDiscoveryConfiguration.NextNode(new GraphRelation("wikidata", "P171"),
+                        GraphTraversalDirection.OUTGOING, NodeUse.CLASS_POPULATION, "Taxon", null,
+                        List.of(), PopulationOperation.ADD, false))));
+        var steps = model.buildOperations();
+        var load = new BuildOperation(BuildOperation.Kind.LOAD_GRAPH_ADDITIONS, graph.declarationId());
+        model.buildOperations(List.of(steps.getFirst(), steps.get(1), steps.get(2), load, steps.getLast()));
+        assertTrue(ProjectBuild.plan(model, storage).stream().allMatch(ProjectBuild.Step::runs));
+
+        var reads = new ArrayList<String>();
+        var unavailable = new java.util.concurrent.atomic.AtomicBoolean();
+        var api = new WikidataApiClient("test") {
+            @Override public PartialStatements getStatementsByPropertyPartial(List<String> qids,
+                    List<String> properties, BatchLog log, StatementBatchCommitter committer) throws Exception {
+                assertEquals(List.of("P171"), properties);
+                assertEquals(List.of("Q1"), qids);
+                var statements = Map.of("P171", Map.of("Q1", List.of(new ApiStatement("", "Q3", Map.of()))));
+                committer.commit(qids, statements);
+                return new PartialStatements(statements, 0, List.of());
+            }
+
+            @Override public Map<String, ApiEntity> getEntities(List<String> qids,
+                    List<String> properties, BatchLog log) {
+                return qids.stream().collect(java.util.stream.Collectors.toMap(id -> id,
+                        id -> new ApiEntity(id, "Taxon " + id, Map.of())));
+            }
+        };
+        try (var source = new WikidataSparqlClient("test") {
+            @Override public List<WikidataBinding> query(String sparql) {
+                assertFalse(sparql.contains("wd:Q1") && sparql.contains("wd:Q3"), sparql);
+                String id = sparql.contains("wd:Q1") ? "Q1" : "Q3";
+                assertTrue(sparql.contains("wd:" + id), sparql);
+                reads.add(id);
+                if (id.equals("Q3") && unavailable.get()) return List.of();
+                return List.of(new WikidataBinding(Map.of("value", "http://www.wikidata.org/entity/" + id,
+                        "valueLabel", "Source label of " + id)));
+            }
+        }) {
+            var context = WikidataAccess.of(source, api).with(Datasource.DBPEDIA, source).bind();
+            var built = ProjectBuild.run(model, storage, context, null);
+            assertEquals(ProjectBuild.State.CURRENT, built.outcome(), built.toString());
+            assertEquals(List.of("Q1", "Q3"), reads);
+            var snapshot = storage.snapshotFile(model.name());
+            var saved = ProjectLoad.read(snapshot).memberRoots();
+            assertTrue(saved.stream().anyMatch(value -> "Q1".equals(value.qid())
+                    && value.directClassNames().contains("Tree") && value.getDisplayName().equals("Source label of Q1")));
+            assertTrue(saved.stream().anyMatch(value -> "Q3".equals(value.qid())
+                    && value.directClassNames().contains("Taxon")));
+
+            var previous = Files.readString(snapshot.toPath());
+            unavailable.set(true);
+            reads.clear();
+            var incomplete = ProjectBuild.run(model, storage, context, null);
+            assertEquals(ProjectBuild.State.INCOMPLETE, incomplete.outcome(), incomplete.toString());
+            assertEquals(ProjectBuild.Action.STOPPED, incomplete.steps().get(3).action());
+            assertEquals(ProjectBuild.Action.NOT_REACHED, incomplete.steps().getLast().action());
+            assertEquals(List.of("Q1", "Q3"), reads);
+            assertEquals(previous, Files.readString(snapshot.toPath()));
+        }
+    }
+
     @Test void anUnavailableStartingTreeStopsBuildAndIsRetriedOnTheNextBuild() throws Exception {
         var storage = DomainStorage.in(root.toFile());
         var model = project();
@@ -386,7 +456,7 @@ class ProjectBuildTest {
         assertEquals(List.of(ProjectBuild.Action.STOPPED, ProjectBuild.Action.NOT_REACHED),
                 report.steps().stream().map(ProjectBuild.Done::action).toList());
         assertTrue(report.steps().getFirst().detail().contains(
-                "no later Generate project step will acquire the 1 missing accepted identity"),
+                "will acquire the 1 missing accepted identity"),
                 report.steps().getFirst().detail());
         assertEquals(before, Files.readString(storage.snapshotFile(model.name()).toPath()),
                 "the last complete snapshot is not replaced");
@@ -414,7 +484,7 @@ class ProjectBuildTest {
         assertTrue(ProjectBuild.acquisitionsOf(model, saved,
                         model.buildOperations().getFirst()).isEmpty(),
                 "the first Generate acquires nothing from a graph that runs after it");
-        assertTrue(ProjectBuild.laterGenerateAcquires(model, saved,
+        assertTrue(ProjectBuild.laterStepAcquires(model, saved,
                         model.buildOperations().get(2), model.findClass("PositionGraph")),
                 "the applied result is explicitly owed by the later Generate");
     }

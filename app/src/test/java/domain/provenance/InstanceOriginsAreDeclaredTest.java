@@ -1,6 +1,7 @@
 package domain.provenance;
 
 import domain.datasource.wikidata.WikidataDatasourceProvider;
+import domain.datasource.wikipedia.WikipediaTablePopulationOperation;
 import org.junit.jupiter.api.Test;
 
 import java.util.Set;
@@ -19,6 +20,8 @@ class InstanceOriginsAreDeclaredTest {
     @Test void onlyDeclaredInstanceOriginsAreGatheredIntoSources() {
         assertEquals(Set.of(WikidataDatasourceProvider.SOURCE_FIELD,
                         WikidataDatasourceProvider.WIKIPEDIA_SOURCE_FIELD,
+                        // The table row that nominated a population member is its origin too.
+                        WikipediaTablePopulationOperation.SOURCE_FIELD,
                         InstanceSources.ACCEPTED_FIELD),
                 InstanceSources.originFields());
     }

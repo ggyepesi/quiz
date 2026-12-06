@@ -168,7 +168,8 @@ public record SourceEffect(String reads, List<Activity> activities) {
         boolean entities = output != null && output.kind() == SourceValueKind.ENTITY_REFERENCE;
         List<Stage> acquisition = List.of(Stage.GENERATE, Stage.ENRICH);
         return switch (binding.target().slot()) {
-            case CLASS_POPULATION -> of(reads, List.of(Stage.GENERATE), change(Kind.POPULATE));
+            case CLASS_POPULATION, ADDITIONAL_CLASS_POPULATION ->
+                    of(reads, List.of(Stage.GENERATE), change(Kind.POPULATE));
             case CLASS_IDENTITY, CLASS_LABEL, CLASS_ALIASES -> of(reads, acquisition, change(Kind.NAME));
             case ARTICLE_CORRESPONDENCE -> of(reads, acquisition, change(Kind.RETAIN));
             case PRIMARY_FIELD_VALUE, FALLBACK_FIELD_VALUE ->

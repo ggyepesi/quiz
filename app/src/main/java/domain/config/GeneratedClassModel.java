@@ -341,7 +341,10 @@ public class GeneratedClassModel {
 
     public void subclassCondition(SubclassCondition value) {
         subclassCondition = value == null ? SubclassCondition.none() : value;
-        if (subclassCondition.kind() == SubclassCondition.Kind.PROPERTY_VALUE) {
+        // Mirror only a complete condition: a half-filled draft (a property without a
+        // value) is saved as NONE, and must not leave its property behind in the mirror.
+        if (subclassCondition.kind() == SubclassCondition.Kind.PROPERTY_VALUE
+                && subclassCondition.configured()) {
             discriminatorPid = clean(subclassCondition.propertyPid());
             discriminatorQid = clean(subclassCondition.qid());
         } else {

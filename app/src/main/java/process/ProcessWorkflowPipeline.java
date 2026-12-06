@@ -4,6 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Predicate;
 
 /**
  * One configured process graph shared by plan, execution and results presentation.
@@ -38,19 +39,27 @@ public final class ProcessWorkflowPipeline {
             long startedAtNanos, long elapsedMillis) { }
 
     private final List<Phase> phases;
+    private final Predicate<Phase> numberedPhase;
     private final Map<String, PhaseState> states = new LinkedHashMap<>();
     private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
     private String activeId;
     private String decisionWait = "";
 
     public ProcessWorkflowPipeline(List<Phase> phases) {
+        this(phases, phase -> false);
+    }
+
+    public ProcessWorkflowPipeline(List<Phase> phases, Predicate<Phase> numberedPhase) {
         this.phases = phases == null ? List.of() : List.copyOf(phases);
+        this.numberedPhase = numberedPhase;
         for (Phase phase : this.phases) {
             if (states.put(phase.id(), pending(phase)) != null) {
                 throw new IllegalArgumentException("Duplicate phase id: " + phase.id());
             }
         }
     }
+
+    public boolean numberDisplayedPhase(Phase phase) { return numberedPhase.test(phase); }
 
     /** Recreates a finished/read-only pipeline from a durable snapshot. */
     public static ProcessWorkflowPipeline restored(List<PhaseState> snapshot) {

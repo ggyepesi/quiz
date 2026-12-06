@@ -624,7 +624,7 @@ public final class WikipediaArticleClient {
         String title = caption.isBlank() ? "Table" : caption;
         WikipediaHtmlFragmentParser.Span span = spanOf(spans, table, text);
         return new WikipediaArticle.ArticleTable(title, caption, captionLinks, rows,
-                span.start(), span.end());
+                span.start(), span.end(), table.id());
     }
 
     private static Element nearestTable(Element element) {

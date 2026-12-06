@@ -404,6 +404,7 @@ public final class ViewableToWdo {
         copy.valueObject(source.isValueObject());
         copy.wikidataEntityMissing(source.isWikidataEntityMissing());
         copy.wikidataStatementSources(source.wikidataStatementSources());
+        copy.addPopulationSources(source.populationSources());
         copy.wikidataRelationRouteMatches(source.wikidataRelationRouteMatches());
         copy.membershipDecisions(source.membershipDecisions());
         copy.fieldStatuses(source.fieldStatuses());

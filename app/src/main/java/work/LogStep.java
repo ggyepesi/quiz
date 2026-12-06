@@ -33,6 +33,10 @@ public final class LogStep {
         return this;
     }
 
+    public void progress(String text) {
+        if (recorder != null) recorder.progress(node, text);
+    }
+
     public LogStep summary(String summary) {
         this.summary = summary;
         return this;
@@ -144,7 +148,7 @@ public final class LogStep {
     /** Completes a group with the status derived from its child requests. */
     public void completeGroup(String summary, LogStatus status) {
         if (recorder != null && node != null) {
-            recorder.completeSubquery(node, summary,
+            recorder.completeSubquery(node, LogNode.appendText(summary, node.currentProgress()),
                     status == null ? LogStatus.OK : status);
         }
     }

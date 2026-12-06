@@ -404,8 +404,11 @@ class GroupInstancesPresentationTest {
             layout(panel);
             var childView = (SearchableView) tabs.getComponentAt(0);
             var childCards = childView.cardList().getVirtualList();
-            assertEquals(Set.of("Q25350", "Q158771"), childCards.items().stream()
-                    .map(Viewable::getIdentifier).collect(java.util.stream.Collectors.toSet()));
+            var children = childCards.items().stream()
+                    .map(Viewable::getIdentifier).collect(java.util.stream.Collectors.toSet());
+            // The saved snapshot follows the current Trees build, so it may hold more genera.
+            if (saved) assertTrue(children.containsAll(Set.of("Q25350", "Q158771")), children.toString());
+            else assertEquals(Set.of("Q25350", "Q158771"), children);
             assertTrue(!(tabs.getComponentAt(1) instanceof SearchableView));
             childView.restoreInteraction("Abies", false);
             clickCaption(childCards, "Q25350", "Abies");
@@ -414,7 +417,9 @@ class GroupInstancesPresentationTest {
             assertEquals(2, tabs.getSelectedIndex());
             assertGroupCardInTab(tabs, "Q25350");
             assertNull(find(group.getMainPanel(), Card.class, value -> true));
-            assertTrue(!(tabs.getComponentAt(0) instanceof SearchableView));
+            // In the fixture Abies has no child taxa, so it has no child view. The saved
+            // Trees build may give it some.
+            if (!saved) assertTrue(!(tabs.getComponentAt(0) instanceof SearchableView));
 
             family.setText("Abietoideae");
             assertEquals(2, tabs.getSelectedIndex(), "Group fields stays open when selection changes");

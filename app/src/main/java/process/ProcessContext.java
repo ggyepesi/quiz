@@ -43,6 +43,10 @@ public final class ProcessContext {
         if (recorder != null) recorder.message(logNode, text);
     }
 
+    public void progress(String text) {
+        if (recorder != null) recorder.progress(logNode, text);
+    }
+
     public <T> T input(ProcessInputRequest<T> request) throws Exception {
         cancellation.throwIfCancelled();
         T answer = inputs.request(request, cancellation);

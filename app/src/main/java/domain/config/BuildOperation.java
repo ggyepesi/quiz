@@ -25,6 +25,7 @@ public final class BuildOperation {
         PUBLISH_POPULATION("Publish population", Target.SELECTION),
         RUN_GRAPH_CONSTRAINT("Run graph", Target.GRAPH),
         APPLY_GRAPH_DECISIONS("Apply graph decisions", Target.GRAPH),
+        LOAD_GRAPH_ADDITIONS("Load missing graph instances", Target.GRAPH),
         SAVE_PROJECT_RESULT("Save project", Target.NONE);
 
         public enum Target { NONE, PROJECT, CLASS, GRAPH, SELECTION }

@@ -157,6 +157,9 @@ public final class BatchExecutor<R> {
             }
         }
 
+        int total = pending.size();
+        int finished = 0;
+        reportBatchProgress(finished, total);
         ExecutorService workers = Executors.newFixedThreadPool(parallelism);
         try {
             while (!pending.isEmpty()) {
@@ -197,10 +200,17 @@ public final class BatchExecutor<R> {
                         toleratedFailures.add(attempt.unit().descriptor());
                         progress.message("Continuing after exhausted batch \""
                                 + attempt.unit().title() + "\"\n");
+                        reportBatchProgress(++finished, total);
                         continue;
                     }
                     applyResult(runKey, persistent, committer, pending, knownKeys,
                             attempt, result);
+                    if (result.completed()) {
+                        reportBatchProgress(++finished, total);
+                    } else if (result.parts().size() > 1) {
+                        total += result.parts().size() - 1;
+                        reportBatchProgress(finished, total);
+                    }
                 }
             }
         } finally {
@@ -214,6 +224,12 @@ public final class BatchExecutor<R> {
         if (persistent) {
             checkpoints.finish(runKey);
         }
+    }
+
+    private void reportBatchProgress(int finished, int total) {
+        // A single unit already has its own outcome. In particular, successive
+        // keyset pages run one at a time inside a batch and must not replace its count.
+        if (total > 1) progress.progress(finished + " of " + total + " batches finished");
     }
 
     private void applyResult(

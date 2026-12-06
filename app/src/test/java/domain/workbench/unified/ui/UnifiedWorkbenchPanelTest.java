@@ -1916,13 +1916,24 @@ class UnifiedWorkbenchPanelTest {
             find(workbench, JButton.class, button -> "Plan build".equals(button.getText())).doClick();
             find(workbench, JLabel.class, label -> label.getText().contains("No build steps")
                     && label.getText().contains("Edit build steps"));
+            var field = named(opened.working(), "symbol");
+            edit(workbench, field, "Rendered.Parents");
+            workbench.unappliedDecision((construct, action) -> {
+                throw new AssertionError("Opening the Build editor must leave the field draft alone");
+            });
             find(workbench, JButton.class, button -> "Edit build steps".equals(button.getText())).doClick();
 
             var constructs = find(workbench, SingleRootClassModelPanel.class, unused -> true);
-            assertSame(opened.working(), constructs.selectedUserObject());
-            var kind = find(workbench, JComboBox.class, box -> "project.kind".equals(box.getName()));
-            assertFalse(kind.isEnabled());
+            assertSame(field, constructs.selectedUserObject());
+            assertEquals("Rendered.Parents", property(workbench));
+            assertTrue(workbench.hasUnappliedEdits());
+            find(workbench, JTextField.class, input -> "field.source.property".equals(input.getName()))
+                    .setText("Rendered.Symbol");
             var build = find(workbench, JPanel.class, candidate -> "project.build".equals(candidate.getName()));
+            var buildTab = navigatorIn(actionTabs(workbench), "Build");
+            assertTrue(visibleWithin(build, buildTab));
+            assertTrue(visibleWithin(find(workbench, JButton.class, button -> "Plan build".equals(button.getText())),
+                    buildTab));
             var options = find(build, JComboBox.class, unused -> true);
             assertTrue(options.isEnabled());
             for (var operation : List.of(BuildOperation.Kind.SAVE_PROJECT_RESULT,

@@ -42,6 +42,30 @@ class StepGenerationLogStatusTest {
         assertTrue(!group.summary().contains("https://example/2"), group.summary());
     }
 
+    @Test void batchProgressAppearsOnTheGroupCaptionAndSurvivesItsCompletion() throws Exception {
+        LogNode root = new LogNode(LogKind.WORKFLOW, "Generate domain");
+        WorkflowRecorder recorder = new WorkflowRecorder(root);
+        recorder.start();
+        QueryContext context = new QueryContext().withRecorder(recorder);
+
+        context.step("Generate", "Domain", null, Map.of(), step -> {
+            GenerationLog log = StepGenerationLog.of(context, step);
+            try (GenerationLog.Group group = log.group("Load synonym relationships")) {
+                LogNode groupNode = step.node().steps().iterator().next();
+                group.batchProgress().progress("0 of 41 batches finished");
+                assertTrue(groupNode.getDisplayName().endsWith("0 of 41 batches finished"));
+                assertFalse(step.node().getDisplayName().contains("batches finished"));
+                group.batchSink().progress("41 of 41 batches finished");
+                assertTrue(groupNode.getDisplayName().endsWith("41 of 41 batches finished"));
+            }
+            return null;
+        });
+
+        LogNode completed = root.steps().iterator().next().steps().iterator().next();
+        assertEquals(LogStatus.OK, completed.status());
+        assertTrue(completed.summary().contains("41 of 41 batches finished"));
+    }
+
     @Test void aNormallyReturningQueryCanExplicitlyFinishPartial() throws Exception {
         LogNode root = new LogNode(LogKind.WORKFLOW, "Generate domain");
         WorkflowRecorder recorder = new WorkflowRecorder(root);

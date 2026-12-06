@@ -1,6 +1,7 @@
 package domain.runtime;
 
 import domain.provenance.InstanceSources;
+import domain.datasource.api.acquisition.PopulationSource;
 import domain.datasource.SourceRef;
 import domain.datasource.evidence.ExtractedClaim;
 import domain.datasource.evidence.SourceDocument;
@@ -211,6 +212,19 @@ public class WikidataDynamicObject extends objectview.ViewableAdapter
     /** The configured English Wikipedia correspondence retained from wbgetentities. */
     @Hidden
     private String enwikiTitle = "";
+
+    @Hidden
+    private List<PopulationSource> populationSources = List.of();
+
+    public List<PopulationSource> populationSources() { return populationSources; }
+
+    public void addPopulationSources(List<PopulationSource> sources) {
+        if (sources.isEmpty()) return;
+        var merged = new LinkedHashMap<String, PopulationSource>();
+        populationSources.forEach(source -> merged.put(source.id(), source));
+        sources.forEach(source -> merged.putIfAbsent(source.id(), source));
+        populationSources = List.copyOf(merged.values());
+    }
 
     @Hidden
     @JsonIgnore
@@ -864,6 +878,7 @@ public class WikidataDynamicObject extends objectview.ViewableAdapter
         copy.wikipediaArticle = wikipediaArticle;
         copy.wikipediaArticleAnswered = wikipediaArticleAnswered;
         copy.enwikiTitle = enwikiTitle;
+        copy.populationSources = populationSources;
         // Provenance is a declared field, but unlike domain references its values are
         // immutable source descriptors. Carry the exact values here; PoolCopy only
         // rewires the dynamic domain-field graph supplied by its caller.

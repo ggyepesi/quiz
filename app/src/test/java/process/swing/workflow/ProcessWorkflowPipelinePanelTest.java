@@ -5,6 +5,7 @@ import process.ProcessWorkflowPipeline;
 
 import javax.swing.JButton;
 import javax.swing.JLabel;
+import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
 import javax.swing.SwingUtilities;
@@ -26,7 +27,9 @@ class ProcessWorkflowPipelinePanelTest {
                 new ProcessWorkflowPipeline.Phase("paths", "Run ancestor graph", "", List.of()),
                 new ProcessWorkflowPipeline.Phase("load", "Generate project", "", List.of()),
                 new ProcessWorkflowPipeline.Phase("filter", "Run filter graph", "", List.of()),
-                new ProcessWorkflowPipeline.Phase("save", "Save project", "", List.of())));
+                new ProcessWorkflowPipeline.Phase("save", "Save project", "", List.of()),
+                new ProcessWorkflowPipeline.Phase("open", "Open saved result", "", List.of())),
+                phase -> !phase.id().equals("open"));
         var group = new ProcessWorkflowPipelinePanel.PhaseGroup("Apply the Trees hierarchy scope", List.of(
                 new ProcessWorkflowPipelinePanel.PhaseGroup.Pass("paths", "Find parent paths"),
                 new ProcessWorkflowPipelinePanel.PhaseGroup.Pass("load", "Load the selected ancestors"),
@@ -40,13 +43,17 @@ class ProcessWorkflowPipelinePanelTest {
         SwingUtilities.invokeAndWait(() -> {
             var split = (JSplitPane) panel.get().getComponent(0);
             var blocks = (Container) ((JScrollPane) split.getLeftComponent()).getViewport().getView();
-            assertEquals(2, Stream.of(blocks.getComponents()).filter(JButton.class::isInstance).count());
+            assertEquals(3, Stream.of(blocks.getComponents()).filter(JButton.class::isInstance).count());
             String label = findButton(panel.get()).getText();
-            assertTrue(label.contains("Apply the Trees hierarchy scope"), label);
+            assertTrue(label.contains("1 · Apply the Trees hierarchy scope"), label);
+            assertTrue(((JButton) blocks.getComponent(2)).getText().contains("2 · Save project"));
+            String openLabel = ((JButton) blocks.getComponent(4)).getText();
+            assertTrue(openLabel.contains("Open saved result"), openLabel);
+            assertFalse(openLabel.contains("3 ·"), openLabel);
             assertTrue(label.contains("RUNNING"), label);
             assertTrue(label.contains("Load the selected ancestors"), label);
             assertEquals("paths", panel.get().selectedPhaseId());
-            assertEquals("Apply the Trees hierarchy scope", panel.get().runningPhaseTitle());
+            assertEquals("1 · Apply the Trees hierarchy scope", panel.get().runningPhaseTitle());
         });
 
         pipeline.partial("load", "A taxon could not be read.");
@@ -57,13 +64,16 @@ class ProcessWorkflowPipelinePanelTest {
             assertTrue(label.contains("PARTIAL"), label);
             var split = (JSplitPane) panel.get().getComponent(0);
             var details = (Container) ((JScrollPane) split.getRightComponent()).getViewport().getView();
-            List<String> rows = Stream.of(details.getComponents()).filter(JLabel.class::isInstance)
-                    .map(JLabel.class::cast).map(JLabel::getText).toList();
-            assertTrue(rows.stream().anyMatch(row -> row.contains("Find parent paths") && row.contains("199 ancestors")));
-            assertTrue(rows.stream().anyMatch(row -> row.contains("A taxon could not be read.")));
-            assertTrue(rows.stream().anyMatch(row -> row.contains("Keep the Trees within scope") && row.contains("CANCELLED")));
+            List<String> boxes = Stream.of(details.getComponents()).filter(JPanel.class::isInstance)
+                    .map(JPanel.class::cast).map(box -> Stream.of(box.getComponents())
+                            .filter(JLabel.class::isInstance).map(JLabel.class::cast).map(JLabel::getText)
+                            .collect(java.util.stream.Collectors.joining(" "))).toList();
+            assertEquals(3, boxes.size());
+            assertTrue(boxes.get(0).contains("Find parent paths") && boxes.get(0).contains("199 ancestors"));
+            assertTrue(boxes.get(1).contains("A taxon could not be read."));
+            assertTrue(boxes.get(2).contains("Keep the Trees within scope") && boxes.get(2).contains("CANCELLED"));
         });
-        assertEquals(List.of("paths", "load", "filter", "save"),
+        assertEquals(List.of("paths", "load", "filter", "save", "open"),
                 pipeline.snapshot().stream().map(state -> state.phase().id()).toList());
     }
 

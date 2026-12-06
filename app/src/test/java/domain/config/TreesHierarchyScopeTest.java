@@ -80,11 +80,14 @@ class TreesHierarchyScopeTest {
         assertEquals(7, plan.size());
         assertTrue(plan.stream().allMatch(ProjectBuild.Step::runs), plan.toString());
         assertEquals(List.of("Q10884"), model.rootClass().membership().qids());
+        assertEquals(BuildOperation.Kind.LOAD_GRAPH_ADDITIONS, model.buildOperations().get(3).kind());
         assertEquals("P279", model.rootClass().membership().relationPid());
         assertTrue(model.rootClass().membership().includeDescendants());
         assertEquals(List.of(ROOT.id()), model.rootClass().populationAncestorQids());
         assertEquals(SubclassCondition.Kind.NONE, model.rootClass().subclassCondition().kind());
-        new GenerationPipeline().plan(model);
+        var treePopulation = new GenerationPipeline().plan(model);
+        assertEquals("Q10884", treePopulation.sourceQid());
+        assertTrue(treePopulation.additionalSourceQids().isEmpty());
 
         var ancestors = configuration(model, ANCESTORS);
         var filter = configuration(model, FILTER);

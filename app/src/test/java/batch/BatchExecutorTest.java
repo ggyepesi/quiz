@@ -93,6 +93,37 @@ class BatchExecutorTest {
     }
 
     @Test
+    void batchProgressCountsFinishedWorkAndAdjustsForASplit() throws Exception {
+        List<String> updates = new ArrayList<>();
+        BatchProgress progress = new BatchProgress() {
+            @Override public Running started(String title, String request) {
+                return NOOP.started(title, request);
+            }
+            @Override public void progress(String text) { updates.add(text); }
+        };
+        AtomicInteger runs = new AtomicInteger();
+        AtomicBoolean retried = new AtomicBoolean();
+        FakeUnit split = new FakeUnit(List.of("A", "B"), runs, unit -> {
+            if (unit.size() > 1) return new TooHeavyFailure();
+            if (unit.ids.contains("B") && !retried.getAndSet(true)) return new TransientFailure();
+            return null;
+        });
+        FakeUnit unavailable = new FakeUnit(List.of("C"), runs,
+                unit -> new UnavailableFailure());
+        var executor = new BatchExecutor<List<String>>(
+                new BatchPolicy(2, 3, 0, false), progress, CLASSIFIER,
+                new CancellationToken(), BatchCheckpointStore.NONE);
+
+        var failed = executor.runBestEffort(List.of(split, unavailable), ResultCommitter.noOp());
+
+        assertEquals(List.of(unavailable.descriptor()), failed);
+        assertEquals(6, runs.get());
+        assertEquals(List.of("0 of 2 batches finished", "0 of 3 batches finished",
+                "1 of 3 batches finished", "2 of 3 batches finished",
+                "3 of 3 batches finished"), updates);
+    }
+
+    @Test
     void boundedParallelismRunsAttemptsTogetherButCommitsOnCoordinator() throws Exception {
         CyclicBarrier bothRunning = new CyclicBarrier(2);
         AtomicInteger activeCommits = new AtomicInteger();

@@ -35,7 +35,8 @@ public final class WikipediaTableRows {
             List<WikipediaArticle.ArticleLink> displayLinks,
             List<SelectedCell> cells,
             int start,
-            int end) {
+            int end,
+            WikipediaArticle.ArticleTable sourceTable) {
         public SelectedRow {
             sectionPath = clean(sectionPath);
             table = clean(table);
@@ -69,9 +70,14 @@ public final class WikipediaTableRows {
         return select(article, spec.sectionPath(), spec.table(), spec.displayColumn(), spec.contextColumn());
     }
 
+    /** Selects a column wherever it appears in the article's tables. */
+    public static Selection selectColumn(WikipediaArticle article, String column) {
+        return select(article, null, "", column, "");
+    }
+
     private static Selection select(WikipediaArticle article, String sectionPath,
             String tableName, String displayColumn, String contextColumn) {
-        if (article == null || clean(sectionPath).isBlank()
+        if (article == null || sectionPath != null && clean(sectionPath).isBlank()
                 || clean(displayColumn).isBlank()) {
             return new Selection(List.of(), 0, 0);
         }
@@ -92,7 +98,7 @@ public final class WikipediaTableRows {
             Mutable result) {
         String path = parentPath.isBlank()
                 ? section.heading() : parentPath + " > " + section.heading();
-        if (same(path, configuredSection)) {
+        if (configuredSection == null || same(path, configuredSection)) {
             result.sections++;
             for (WikipediaArticle.Block block : section.blocks()) {
                 WikipediaArticle.ArticleTable table = block.table();
@@ -129,7 +135,7 @@ public final class WikipediaTableRows {
                     if (display == null) continue;
                     result.rows.add(new SelectedRow(path, tableName(table), display.column(),
                             display.text(), display.links(), selectedCells,
-                            row.source().start(), row.source().end()));
+                            row.source().start(), row.source().end(), table));
                 }
             }
         }
@@ -187,7 +193,7 @@ public final class WikipediaTableRows {
             // A link within a description is evidence to show, not an identity to resolve.
             var identifying = links.stream().filter(link -> same(text, link.text())).toList();
             result.rows.add(new SelectedRow(path, tableName(table), name.label(), text,
-                    identifying, List.of(new SelectedCell(name.label(), text, links), detail), start, end));
+                    identifying, List.of(new SelectedCell(name.label(), text, links), detail), start, end, table));
         }
     }
 

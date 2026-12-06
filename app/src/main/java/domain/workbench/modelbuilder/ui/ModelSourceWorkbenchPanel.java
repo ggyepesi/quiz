@@ -616,6 +616,11 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
         domainOverview.refresh();
     }
 
+    /** Give the host the same build editor used in ModelBuilder's project overview. */
+    public BuildStepsPanel takeBuildEditor(Runnable changed) {
+        return domainOverview.takeBuildEditor(changed);
+    }
+
     /** Opens the vocabulary/population editor in the Configuration area. */
     public void showSelections(domain.config.Selection selection) {
         if (selectionEditor == null) return;
@@ -735,8 +740,8 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
             else EditableComponents.setEditable(editor, editable);
         }
         boolean editingProject = editingEnabled && selected instanceof GeneratedProjectModel;
-        domainOverview.setEditingEnabled(editingProject && configurationAccess == ConfigurationAccess.MODEL_BUILDER,
-                editingProject && configurationAccess != ConfigurationAccess.INSPECT);
+        boolean editOverview = editingProject && configurationAccess == ConfigurationAccess.MODEL_BUILDER;
+        domainOverview.setEditingEnabled(editOverview, editOverview);
         EditableComponents.setEditable(kindHeader, editable && selected instanceof GeneratedClassModel);
         if (localConfiguration()) {
             graphConstraintsPanel.setDraftEditingAllowed(editable

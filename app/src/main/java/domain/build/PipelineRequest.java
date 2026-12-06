@@ -113,6 +113,13 @@ public record PipelineRequest(
                 Output.REPLACEMENT_CANDIDATE, supplementalPopulations);
     }
 
+    /** Acquire named members without reading any configured population sources. */
+    public static PipelineRequest loadIdentities(GeneratedProjectModel model,
+            Map<String, List<String>> identities) {
+        return new PipelineRequest(model, PipelineInput.empty(), PipelineScope.explicitPopulation(),
+                Acquisition.ALL_REQUIRED, PipelineLimits.asConfigured(), Output.PREVIEW, identities);
+    }
+
     /** One class and what it takes to make it, bounded, shown and not applied. */
     public static PipelineRequest generateClassPreview(
             GeneratedProjectModel model, String className, int depth) {

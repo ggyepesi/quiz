@@ -1,6 +1,7 @@
 package domain.provenance;
 
 import domain.curation.ValueSource;
+import domain.datasource.api.acquisition.PopulationSource;
 import domain.datasource.evidence.WikipediaArticle;
 import domain.runtime.ValueObject;
 import objectview.ViewableAdapter;
@@ -122,6 +123,10 @@ public final class InstanceSources {
         String id = value.entityId();
         if (id == null || id.isBlank()) id = value.recordUrl();
         return new Entry(value.kind(), id, caption, null);
+    }
+
+    public static Entry population(PopulationSource source) {
+        return new Entry(source.provenance(), source.id(), label(source.label(), source.url()), null);
     }
 
     private static Entry entry(Source source) {

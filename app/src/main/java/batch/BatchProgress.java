@@ -32,6 +32,9 @@ public interface BatchProgress {
      */
     Running started(String title, String request);
 
+    /** Latest progress of the batch set, independent of individual attempts. */
+    default void progress(String text) { }
+
     default void message(String text) { }
 
     BatchProgress NOOP = (title, request) -> new Running() {

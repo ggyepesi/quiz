@@ -187,6 +187,17 @@ public final class ClassSourceBindings {
         return binding(clazz, SourceBindingSlot.ARTICLE_CORRESPONDENCE);
     }
 
+    public static SourceRecipe additionalPopulationSource(GeneratedClassModel clazz) {
+        var stored = binding(clazz, SourceBindingSlot.ADDITIONAL_CLASS_POPULATION);
+        return stored == null ? null : stored.recipe();
+    }
+
+    public static void additionalPopulationSource(GeneratedClassModel clazz, SourceRecipe recipe) {
+        replace(clazz, SourceBindingSlot.ADDITIONAL_CLASS_POPULATION,
+                recipe == null ? null : new SourceBinding(
+                        SourceBindingTarget.additionalClassPopulation(clazz.className()), recipe));
+    }
+
     /** The explicitly chosen non-Wikidata population producer, if any. */
     public static domain.datasource.api.SourceRecipe alternativePopulationSource(
             GeneratedClassModel clazz) {

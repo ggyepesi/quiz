@@ -68,6 +68,11 @@ public record SourceBindingTarget(
                 SourceBindingSlot.CLASS_POPULATION);
     }
 
+    public static SourceBindingTarget additionalClassPopulation(String className) {
+        return new SourceBindingTarget(BindingScope.CLASS_POPULATION, className, "",
+                SourceBindingSlot.ADDITIONAL_CLASS_POPULATION);
+    }
+
     public static SourceBindingTarget classIdentity(String className) {
         return new SourceBindingTarget(BindingScope.CLASS_IDENTITY, className, "",
                 SourceBindingSlot.CLASS_IDENTITY);

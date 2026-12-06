@@ -74,6 +74,7 @@ import process.swing.workflow.SwingProcessWorkflow;
 import work.QueryContext;
 import work.Query;
 
+import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
@@ -159,6 +160,8 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
     private final JButton planGraph = new JButton("Plan graph run");
     private final JLabel graphRunStatus = new JLabel();
     private final JPanel buildDetail = new JPanel(new BorderLayout());
+    private final JPanel buildStart = new JPanel(new BorderLayout());
+    private final JScrollPane buildEditorScroll = new JScrollPane();
     private final JLabel buildStatus = new JLabel();
     private final JButton planBuild = new JButton("Plan build");
     private final JButton editBuild = new JButton("Edit build steps");
@@ -384,7 +387,15 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
             updateSave();
         });
         planBuild.addActionListener(event -> planBuild());
-        editBuild.addActionListener(event -> configuration.selectConstruct(project.projectModel()));
+        editBuild.addActionListener(event -> toggleBuildEditor());
+        var buildControls = new JPanel(new WrapLayout(FlowLayout.LEFT, 5, 5));
+        buildControls.add(planBuild);
+        buildControls.add(editBuild);
+        buildControls.add(buildStatus);
+        buildStart.add(buildControls, BorderLayout.NORTH);
+        buildEditorScroll.setBorder(BorderFactory.createEmptyBorder());
+        buildEditorScroll.setVisible(false);
+        buildStart.add(buildEditorScroll, BorderLayout.CENTER);
         buildRunner.onRunningChanged(running -> {
             building = running;
             configuration.setEditingEnabled(!running);
@@ -425,6 +436,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         transformActions.selectAction(previewAction);
         compilePlan();
         configuration = projectConfiguration();
+        attachBuildEditor();
         identityRunner.onRunningChanged(running -> {
             configuration.setEditingEnabled(!running);
             updateSave();
@@ -733,14 +745,30 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         if (buildActionSelected) buildActions.selectAction(buildAction);
         buildActions.clearResults(buildAction);
         buildStatus.setText(message.isBlank() ? buildPlanPrompt() : message);
-        var start = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        start.add(planBuild);
-        start.add(editBuild);
-        start.add(buildStatus);
         buildDetail.removeAll();
-        buildDetail.add(start, BorderLayout.NORTH);
+        buildDetail.add(buildStart, BorderLayout.CENTER);
         buildDetail.revalidate();
         buildDetail.repaint();
+    }
+
+    private void attachBuildEditor() {
+        buildEditorScroll.setViewportView(configuration.buildEditor());
+        buildEditorScroll.setVisible(false);
+        editBuild.setText("Edit build steps");
+    }
+
+    private void toggleBuildEditor() {
+        if (busy()) return;
+        boolean show = !buildEditorScroll.isVisible();
+        if (show) configuration.buildEditor().refresh();
+        buildEditorScroll.setVisible(show);
+        editBuild.setText(show ? "Hide build steps" : "Edit build steps");
+        buildStart.revalidate();
+        buildStart.repaint();
+    }
+
+    private void refreshOpenBuildEditor() {
+        if (configuration != null && buildEditorScroll.isVisible()) configuration.buildEditor().refresh();
     }
 
     private String buildPlanPrompt() { return "Plan the saved build of " + project.modelFile().getPath(); }
@@ -775,7 +803,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
                 resetBuild("No build steps in " + modelFile.getName() + ". Use Edit build steps, then " + saveVerb + ".");
                 String warnings = BuildProjectWorkflow.missingBuildWarnings(saved);
                 if (!warnings.isBlank()) {
-                    buildDetail.add(Dialogs.wrapped(warnings), BorderLayout.CENTER);
+                    buildDetail.add(Dialogs.wrapped(warnings), BorderLayout.SOUTH);
                     buildDetail.revalidate();
                     buildDetail.repaint();
                 }
@@ -1072,6 +1100,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         compilePlan();
         refreshEvidence();
         configuration = projectConfiguration();
+        attachBuildEditor();
         if (showingProject) {
             configuration.selectConstruct(project.projectModel());
         } else if (activeClass != null) {
@@ -1528,6 +1557,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
 
     private void declarationChanged() {
         graphReview.declarationsChanged();
+        refreshOpenBuildEditor();
         if (buildPlanOpen) resetBuild("");
         resetGraphRun("");
         compilePlan();
@@ -1537,6 +1567,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
     }
 
     private void classApplied(GeneratedClassModel clazz, boolean graphChanged) {
+        refreshOpenBuildEditor();
         membershipDiscovery.showClass(project.projectModel(), clazz);
         if (graphChanged) graphReview.configurationChanged(clazz);
         graphReview.select(clazz);
@@ -1806,6 +1837,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         loadInstances.setEnabled(!busy());
         cancelLoadInstances.setEnabled(loadingInstances && queries.runner().isRunning());
         editBuild.setEnabled(!busy());
+        if (configuration != null) configuration.buildEditor().setEditingEnabled(!busy());
         boolean membershipConfigured = MembershipBuild.configured(project.projectModel());
         boolean membershipSaved = project.saveGuard() != null
                 && project.modelFile().isFile() && project.snapshotFile().isFile();

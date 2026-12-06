@@ -1,6 +1,8 @@
 package domain.build;
 
 import domain.datasource.api.BindingScope;
+import domain.datasource.api.SourceBindingTarget;
+import domain.datasource.api.SourceRecipe;
 import domain.datasource.api.SourceExecutionPlan;
 import domain.datasource.api.acquisition.AcquiredPopulation;
 import domain.datasource.api.acquisition.PopulationAcquisition;
@@ -13,19 +15,31 @@ import domain.config.ImportedPopulationInputs;
 import domain.config.MembershipPattern;
 import domain.compile.rule.RuleNode;
 import domain.runtime.WikidataDynamicObject;
+import domain.datasource.EntityRef;
+import domain.datasource.api.acquisition.PopulationSource;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.function.Supplier;
 
 /** Applies a resolved class-population step to the existing extraction rule. */
 public final class PopulationSourceExecution {
     private PopulationSourceExecution() { }
 
+    public static Resolution noPopulation() {
+        return new Resolution(Resolution.Kind.NONE, List.of(), List.of(), null, "");
+    }
+
     /** One answer to how a class receives its root instances in every run scope. */
     public record Resolution(
             Kind kind, List<String> qids, List<String> selectionNames,
             SourceExecutionPlan.Step step, String reason,
-            List<WikidataDynamicObject> materializedObjects) {
+            List<WikidataDynamicObject> materializedObjects,
+            Map<EntityRef, List<PopulationSource>> sources) {
         public enum Kind {
             LOCAL_SOURCE,
             LOCAL_ACQUISITION,
@@ -38,6 +52,11 @@ public final class PopulationSourceExecution {
         public Resolution(Kind kind, List<String> qids, List<String> selectionNames,
                 SourceExecutionPlan.Step step, String reason) {
             this(kind, qids, selectionNames, step, reason, List.of());
+        }
+
+        public Resolution(Kind kind, List<String> qids, List<String> selectionNames,
+                SourceExecutionPlan.Step step, String reason, List<WikidataDynamicObject> materializedObjects) {
+            this(kind, qids, selectionNames, step, reason, materializedObjects, Map.of());
         }
 
         public Resolution {
@@ -98,39 +117,112 @@ public final class PopulationSourceExecution {
                 work.QueryContext context,
                 domain.runtime.GenerationLog log) throws Exception {
             if (!pendingAcquisition()) return this;
-            PopulationAcquisition acquisition = step == null ? null
-                    : step.prepared().configuration(PopulationAcquisition.class);
-            if (acquisition == null) {
-                throw new IllegalStateException("Population acquisition is not prepared");
+            var population = acquirePopulation(step, context, log);
+            return new Resolution(Kind.LOCAL_ACQUIRED, qidsOf(population), List.of(), step, "",
+                    List.of(), population.sources());
+        }
+    }
+
+    private static AcquiredPopulation acquirePopulation(SourceExecutionPlan.Step step, work.QueryContext context,
+            domain.runtime.GenerationLog log) throws Exception {
+        PopulationAcquisition acquisition = step == null ? null
+                : step.prepared().configuration(PopulationAcquisition.class);
+        if (acquisition == null) {
+            throw new IllegalStateException("Population acquisition is not prepared");
+        }
+        work.QueryContext runContext = context == null
+                ? new work.QueryContext() : context;
+        AcquiredPopulation result = acquisition.query().execute(runContext);
+        for (domain.datasource.EntityRef member : result.members()) {
+            if (member == null || !acquisition.namespace().equals(member.namespace())) {
+                throw new IllegalStateException("Population source "
+                        + acquisition.displayName() + " returned an identity outside "
+                        + acquisition.namespace());
             }
-            work.QueryContext runContext = context == null
-                    ? new work.QueryContext() : context;
-            AcquiredPopulation result = acquisition.query().execute(runContext);
-            List<String> resolved = new java.util.ArrayList<>();
-            for (domain.datasource.EntityRef member : result.members()) {
-                if (member == null || !acquisition.namespace().equals(member.namespace())) {
-                    throw new IllegalStateException("Population source "
-                            + acquisition.displayName() + " returned an identity outside "
-                            + acquisition.namespace());
-                }
-                if (!domain.datasource.EntityRef.WIKIDATA.equals(member.namespace())
-                        || !WikidataIds.isQid(member.id())) {
-                    throw new IllegalStateException("Generation cannot materialize population "
-                            + "identity " + member.qualifiedId());
-                }
-                if (!resolved.contains(member.id())) resolved.add(member.id());
+            if (!domain.datasource.EntityRef.WIKIDATA.equals(member.namespace())
+                    || !WikidataIds.isQid(member.id())) {
+                throw new IllegalStateException("Generation cannot materialize population "
+                        + "identity " + member.qualifiedId());
             }
-            if (log != null) {
-                log.message("Load " + acquisition.displayName() + ": "
-                        + resolved.size() + " resolved Wikidata QID(s); "
-                        + result.unresolvedSourceRecords().size()
-                        + " source record(s) without a Wikidata QID were not added.\n");
-                if (!result.unresolvedSourceRecords().isEmpty()) {
-                    log.message("Unresolved source records: "
-                            + String.join(", ", result.unresolvedSourceRecords()) + ".\n");
-                }
+        }
+        if (log != null) {
+            log.message("Load " + acquisition.displayName() + ": "
+                    + qidsOf(result).size() + " resolved Wikidata QID(s); "
+                    + result.unresolvedSourceRecords().size()
+                    + " source record(s) without a Wikidata QID were not added.\n");
+            if (!result.unresolvedSourceRecords().isEmpty()) {
+                log.message("Unresolved source records: "
+                        + String.join(", ", result.unresolvedSourceRecords()) + ".\n");
             }
-            return new Resolution(Kind.LOCAL_ACQUIRED, resolved, List.of(), step, "");
+        }
+        return result;
+    }
+
+    private static List<String> qidsOf(AcquiredPopulation population) {
+        return population.members().stream().map(EntityRef::id).distinct().toList();
+    }
+
+    public record AdditionalPopulation(List<RuleNode> plans, Map<EntityRef, List<PopulationSource>> sources) {
+        public static AdditionalPopulation empty() { return new AdditionalPopulation(List.of(), Map.of()); }
+    }
+
+    /** Attach a citation only to an identity materialized by this class's population. */
+    public static void retainSources(List<WikidataDynamicObject> members,
+            Map<EntityRef, List<PopulationSource>> sources) {
+        if (sources.isEmpty()) return;
+        for (var member : members) {
+            if (WikidataIds.isQid(member.qid())) {
+                member.addPopulationSources(sources.getOrDefault(EntityRef.wikidata(member.qid()), List.of()));
+            }
+        }
+    }
+
+    /**
+     * Additional sources nominate exact identities. They bypass the primary source's
+     * relation while keeping the class's required fields and population filters.
+     */
+    public static AdditionalPopulation additionalPopulation(GeneratedClassModel clazz, SourceExecutionPlan plan,
+            Supplier<RuleNode> compileRoot, work.QueryContext context, domain.runtime.GenerationLog log)
+            throws Exception {
+        if (clazz.isImported() || plan == null) return AdditionalPopulation.empty();
+        var step = plan.step(SourceBindingTarget.additionalClassPopulation(clazz.className()));
+        if (step == null) return AdditionalPopulation.empty();
+        var acquired = context == null ? null : context.optional(BuildCandidates.class);
+        var population = acquired == null ? acquirePopulation(step, context, log) : acquired.population(step, context, log);
+        var qids = qidsOf(population);
+        var allowed = clazz.instanceMapping().allowedQids();
+        var result = new ArrayList<RuleNode>();
+        final int batchSize = 250;
+        for (int first = 0; first < qids.size(); first += batchSize) {
+            var candidates = qids.subList(first, Math.min(first + batchSize, qids.size())).stream()
+                    .filter(qid -> allowed.isEmpty() || allowed.contains(qid)).toList();
+            if (candidates.isEmpty()) continue;
+            var root = compileRoot.get();
+            clearSourceRelation(root);
+            root.propertyPid("");
+            root.includedQids().clear();
+            candidates.forEach(root::addIncludedQid);
+            root.limit(Integer.MAX_VALUE);
+            result.add(root);
+        }
+        return new AdditionalPopulation(List.copyOf(result), population.sources());
+    }
+
+    /** Keeps one set of additional candidates across the Generate passes of a single Build. */
+    static final class BuildCandidates {
+        private final Map<SourceRecipe, AcquiredPopulation> values = new LinkedHashMap<>();
+
+        AcquiredPopulation population(SourceExecutionPlan.Step step, work.QueryContext context,
+                domain.runtime.GenerationLog log) throws Exception {
+            var saved = values.get(step.recipe());
+            if (saved != null) {
+                if (log != null) log.message("Reuse " + qidsOf(saved).size() + " candidates from "
+                        + step.prepared().description() + " in this Build.\n");
+                return saved;
+            }
+            var population = acquirePopulation(step, context, log);
+            values.put(step.recipe(), population);
+            return population;
         }
     }
 
@@ -234,10 +326,7 @@ public final class PopulationSourceExecution {
             throw new IllegalArgumentException("Generation does not yet adapt population '"
                     + selection.namespace() + "' into its Wikidata extraction boundary");
         }
-        root.sourceQid("");
-        root.additionalSourceQids().clear();
-        root.membershipIncludesDescendants(false);
-        root.membershipQualifierCondition(null);
+        clearSourceRelation(root);
         if (selection.kind() == PopulationRequest.Kind.RELATION) {
             String pid = selection.relationId().toUpperCase();
             if (!WikidataIds.isPid(pid)) {
@@ -288,11 +377,8 @@ public final class PopulationSourceExecution {
      */
     public static RuleNode applyExact(RuleNode root, Collection<String> qids) {
         if (root == null) throw new IllegalArgumentException("Root rule is required");
-        root.sourceQid("");
-        root.additionalSourceQids().clear();
+        clearSourceRelation(root);
         root.propertyPid("");
-        root.membershipIncludesDescendants(false);
-        root.membershipQualifierCondition(null);
         root.membershipPid("");
         root.membershipQid("");
         root.membershipFilterQualifierCondition(null);
@@ -317,5 +403,12 @@ public final class PopulationSourceExecution {
         // QID identity perform the intended deduplication.
         root.limit(Integer.MAX_VALUE);
         return root;
+    }
+
+    private static void clearSourceRelation(RuleNode root) {
+        root.sourceQid("");
+        root.additionalSourceQids().clear();
+        root.membershipIncludesDescendants(false);
+        root.membershipQualifierCondition(null);
     }
 }

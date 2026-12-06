@@ -98,6 +98,7 @@ public final class GeneratedProjectModelValidator {
             validateGraphClass(project, clazz, problems);
             validateGroupClass(project, clazz, problems);
             validateAlternativePopulationSource(clazz, problems);
+            validateAdditionalPopulationSource(project, clazz, problems);
             if (clazz.reifiesStatements()) {
                 validateStatementClass(
                         project,
@@ -107,6 +108,26 @@ public final class GeneratedProjectModelValidator {
         }
 
         return new ValidationResult(problems);
+    }
+
+    private static void validateAdditionalPopulationSource(GeneratedProjectModel project,
+            GeneratedClassModel clazz, List<Problem> problems) {
+        var recipe = ClassSourceBindings.additionalPopulationSource(clazz);
+        if (recipe == null || clazz.isImported()) return;
+        try {
+            if (clazz.classKind() != ClassKind.SOURCE || clazz.materializedByTransformation()
+                    || MembershipPattern.of(clazz, project).classifiedLocally()) {
+                throw new IllegalArgumentException("Only a source class can find additional candidates.");
+            }
+            if (!(recipe.resolve(domain.datasource.Datasources.standard(),
+                    domain.datasource.api.BindingScope.CLASS_POPULATION)
+                    instanceof domain.datasource.api.acquisition.AcquiringClassPopulationOperation operation)) {
+                throw new IllegalArgumentException("Choose a datasource that supplies additional candidate identities.");
+            }
+            operation.acquisition(recipe);
+        } catch (IllegalArgumentException invalid) {
+            problems.add(Problem.error(clazz.className() + " additional candidates", invalid.getMessage()));
+        }
     }
 
     private static void validateImportedGraphInputs(GeneratedProjectModel project, List<Problem> problems) {

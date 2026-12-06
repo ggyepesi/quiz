@@ -7,6 +7,7 @@ import domain.datasource.evidence.InfoboxParameters;
 import domain.datasource.evidence.TextPassages;
 import domain.datasource.evidence.WikipediaArticle;
 import domain.datasource.api.DatasourceProvider;
+import domain.datasource.api.DatasourceInstanceField;
 
 import domain.datasource.api.BindingScope;
 import domain.datasource.api.ParameterDescriptor;
@@ -93,6 +94,7 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
 
     private final List<DatasourceOperation> operations = List.of(
             new WikipediaCategoryPopulationOperation(),
+            new WikipediaTablePopulationOperation(),
             new WikipediaCategoryDiscoveryOperation(),
             new InfoboxParameter(),
             new InfoboxRowLinks(),
@@ -1184,6 +1186,16 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
     }
 
     @Override public String id() { return ID; }
+
+    @Override public List<? extends DatasourceInstanceField> declaredInstanceFields() {
+        return List.of(WikipediaTablePopulationOperation.SOURCE);
+    }
+
+    @Override public List<? extends DatasourceInstanceField> instanceFields(SourceBinding binding) {
+        return binding != null && ID.equals(binding.recipe().providerId())
+                && WikipediaTablePopulationOperation.ID.equals(binding.recipe().operationId())
+                ? declaredInstanceFields() : List.of();
+    }
     @Override public String displayName() { return "Wikipedia"; }
     @Override public List<? extends DatasourceOperation> operations() { return operations; }
 

@@ -103,6 +103,13 @@ public class ClassSourcePanel extends JPanel {
                     recipe -> !domain.datasource.wikidata.WikidataDatasourceProvider.ID.equals(
                             recipe.providerId()));
     private final JComboBox<Object> populationSource = new JComboBox<>();
+    private final JCheckBox useAdditionalPopulation = new JCheckBox("Add candidates from another source");
+    private final domain.workbench.ui.DatasourceOperationForm additionalPopulation =
+            new domain.workbench.ui.DatasourceOperationForm(domain.datasource.Datasources.standard(),
+                    domain.datasource.api.BindingScope.CLASS_POPULATION,
+                    recipe -> domain.datasource.Datasources.standard().operation(
+                            recipe.providerId(), recipe.operationId(),
+                            domain.datasource.api.acquisition.AcquiringClassPopulationOperation.class).isPresent());
     private FormRow populationSourceRow;
     private final JLabel populationReplaces = new JLabel();
     private final JLabel excludeTypesLabel = new JLabel("Exclude instances of:");
@@ -182,6 +189,12 @@ public class ClassSourcePanel extends JPanel {
         alternativePopulationSource.setName("class.alternativePopulationSource");
         alternativePopulationSource.operationChooserVisible(false);
         alternativePopulationSource.onChange(() -> configurationDirty = true);
+        additionalPopulation.setName("class.additionalPopulation");
+        additionalPopulation.onChange(() -> configurationDirty = true);
+        useAdditionalPopulation.addItemListener(event -> {
+            additionalPopulation.setVisible(useAdditionalPopulation.isSelected());
+            configurationDirty = true;
+        });
         populationSource.setName("class.populationSource");
         seedQidsEditor.setName("class.seedQids");
         populationSource.addItem(WIKIDATA_POPULATION);
@@ -265,6 +278,10 @@ public class ClassSourcePanel extends JPanel {
         // — a saved relation must still show its name on load.
         triple.show(clazz, projectModel);
         showPopulationSource(ClassSourceBindings.alternativePopulationSource(clazz));
+        var additional = ClassSourceBindings.additionalPopulationSource(clazz);
+        useAdditionalPopulation.setVisible(clazz.classKind() == ClassKind.SOURCE);
+        additionalPopulation.show(additional);
+        useAdditionalPopulation.setSelected(additional != null);
         excludeTypesField.setText(String.join(" ", m.excludedTypeQids()));
 
         limitSpinner.setValue(Math.max(1, m.limit()));
@@ -547,6 +564,9 @@ public class ClassSourcePanel extends JPanel {
         ancestors.setToolTipText("Build keeps candidates whose parent paths reach one of these ancestors.");
         populationAncestorsRow = FormRow.add(form, c, y++, "Ancestor QIDs:", ancestors);
         populationAncestorsRow.applicable(false);
+        GridBagUtils.wideRow(form, y++, useAdditionalPopulation);
+        GridBagUtils.wideRow(form, y++, additionalPopulation);
+        additionalPopulation.setVisible(false);
         GridBagUtils.wideRow(form, y, summaryLabel);
         configuration.detail(ClassConfigurationProjection.TRANSFORMATION, transformation);
         configuration.detail(ClassConfigurationProjection.DISPLAY_NAME, displayNameEditor);
@@ -1137,6 +1157,13 @@ public class ClassSourcePanel extends JPanel {
                         || clazz.classKind() != ClassKind.SOURCE
                         ? null : alternativePopulationSource.recipe();
         ClassSourceBindings.alternativePopulationSource(clazz, alternative);
+        if (clazz.classKind() == ClassKind.SOURCE) {
+            var extra = useAdditionalPopulation.isSelected() ? additionalPopulation.recipe() : null;
+            if (draft && useAdditionalPopulation.isSelected() && extra == null) {
+                throw new IllegalArgumentException("Choose a source for the additional candidates.");
+            }
+            ClassSourceBindings.additionalPopulationSource(clazz, extra);
+        }
     }
 
     // --- Identity & label (canonicalization) ---
@@ -1176,6 +1203,7 @@ public class ClassSourcePanel extends JPanel {
         aliasesBox.setEnabled(hasClass && clazz.classKind() == ClassKind.SOURCE);
         // Only a source class has an independent population to choose a source for.
         populationSource.setEnabled(hasClass && clazz.classKind() == ClassKind.SOURCE);
+        useAdditionalPopulation.setEnabled(hasClass && clazz.classKind() == ClassKind.SOURCE);
         wikipediaArticleBox.setEnabled(
                 hasClass && clazz.classKind() == ClassKind.SOURCE);
     }
@@ -1245,6 +1273,9 @@ public class ClassSourcePanel extends JPanel {
         header.show(null);
         searchTextField.setText("");
         populationAncestorsRow.applicable(false);
+        useAdditionalPopulation.setSelected(false);
+        useAdditionalPopulation.setVisible(false);
+        additionalPopulation.show(null);
         triple.show(null, projectModel);
         showPopulationSource(null);
         representations.show(List.of(), List.of());

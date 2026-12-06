@@ -5,11 +5,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import process.ProcessContext;
 import process.ProcessOutcome;
+import process.ProcessRunner;
 import process.ProcessStatus;
 import process.ProcessWorkflowPipeline;
 import domain.config.BuildOperation;
 import domain.config.GeneratedProjectModel;
 import work.CancellationToken;
+import work.LogText;
 import work.QueryContext;
 
 import java.nio.file.Path;
@@ -64,9 +66,33 @@ class BuildProcessTest {
                 new BuildOperation(BuildOperation.Kind.GENERATE_PROJECT, ""),
                 new BuildOperation(BuildOperation.Kind.SAVE_PROJECT_RESULT, ""));
 
-        assertEquals(List.of("1 · Generate project", "2 · Save project"),
+        assertEquals(List.of("Generate project", "Save project"),
                 process.pipeline().snapshot().stream()
                         .map(state -> state.phase().title()).toList());
+    }
+
+    @Test void queryLogShowsTheCurrentStepAndTotalDuringAndAfterBuild() {
+        var save = new BuildOperation(BuildOperation.Kind.SAVE_PROJECT_RESULT, "");
+        var process = process(save, save.repeat());
+        var running = new java.util.LinkedHashSet<String>();
+        var captions = new java.util.LinkedHashSet<String>();
+        var savedLog = new java.util.concurrent.atomic.AtomicReference<String>();
+        var runner = new ProcessRunner(new QueryContext(), (root, added, terminal) -> {
+            if (root.status() == work.LogStatus.RUNNING) {
+                running.add(root.summary());
+                captions.add(root.getDisplayName());
+            }
+            if (root.status().isTerminal()) savedLog.set(LogText.toText(root));
+        }, null);
+
+        assertEquals(ProcessStatus.SUCCEEDED, runner.run(process, new CancellationToken()).status());
+        var steps = List.of("Step 1 of 2 — Save project", "Step 2 of 2 — Save project");
+        assertEquals(steps, running.stream().filter(summary -> summary.startsWith("Step ")).toList());
+        steps.forEach(step -> {
+            assertTrue(captions.stream().anyMatch(caption -> caption.endsWith(step)),
+                    captions.toString());
+            assertTrue(savedLog.get().contains(step), savedLog.get());
+        });
     }
 
     @Test void repeatedOperationsRemainDistinctInTheVisiblePipeline() {
@@ -74,7 +100,7 @@ class BuildProcessTest {
                 new BuildOperation(BuildOperation.Kind.GENERATE_PROJECT, ""),
                 new BuildOperation(BuildOperation.Kind.GENERATE_PROJECT, ""));
 
-        assertEquals(List.of("1 · Generate project", "2 · Generate project"),
+        assertEquals(List.of("Generate project", "Generate project"),
                 process.pipeline().snapshot().stream()
                         .map(state -> state.phase().title()).toList());
     }
@@ -93,7 +119,7 @@ class BuildProcessTest {
         assertEquals(ProcessStatus.SUCCEEDED, outcome.status());
         assertEquals(List.of(ProjectBuild.State.CURRENT), seen);
         ProcessWorkflowPipeline.PhaseState last = process.pipeline().snapshot().getLast();
-        assertEquals("2 · Load into editor", last.phase().title());
+        assertEquals("Load into editor", last.phase().title());
         assertEquals(ProcessWorkflowPipeline.Status.COMPLETED, last.status());
         assertEquals("RAN — loaded", last.summary());
     }

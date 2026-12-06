@@ -12,6 +12,8 @@ public interface GenerationLog {
 
     void message(String text);
 
+    default void progress(String text) { }
+
     void subquery(String title, String request, String summary);
 
     /** Records ONE sub-query that FAILED (e.g. a per-parent timeout) as a
@@ -100,6 +102,7 @@ public interface GenerationLog {
     default wikidata.api.WikidataApiClient.BatchLog batchSink() {
         GenerationLog self = this;
         return new wikidata.api.WikidataApiClient.BatchLog() {
+            @Override public void progress(String text) { self.progress(text); }
             @Override public void message(String text) { self.message(text); }
             @Override public Running started(String title, String request) {
                 GenerationLog.Running visible = self.subqueryStarted(title, request);
@@ -135,6 +138,7 @@ public interface GenerationLog {
     default batch.BatchProgress batchProgress() {
         GenerationLog self = this;
         return new batch.BatchProgress() {
+            @Override public void progress(String text) { self.progress(text); }
             @Override public Running started(String title, String request) {
                 GenerationLog.Running visible = self.subqueryStarted(title, request);
                 java.util.List<String> details = new java.util.ArrayList<>();
@@ -193,6 +197,7 @@ public interface GenerationLog {
             self.message(title + "\n");
         }
         return new Group() {
+            @Override public void progress(String text) { self.progress(text); }
             @Override public void message(String t) { self.message(t); }
             @Override public void subquery(String ti, String r, String s) {
                 self.subquery(ti, r, s);

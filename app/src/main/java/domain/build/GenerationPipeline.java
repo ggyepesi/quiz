@@ -393,14 +393,16 @@ public class GenerationPipeline {
                 ImportedMaterializedPopulationInputs.resolve(snapshot, storage);
         materializedInputs.refreshRunSelections(snapshot);
         RuleNode plan = plan(snapshot);
+        var acquisitionContext = sourceContext == null
+                ? new work.QueryContext().withCancellation(cancellation) : sourceContext;
         PopulationSourceExecution.Resolution populationInput =
                 PopulationSourceExecution.resolve(
                         snapshot, snapshot.rootClass(), sourcePlan, materializedInputs)
-                        .acquire(sourceContext == null
-                                        ? new work.QueryContext().withCancellation(cancellation)
-                                        : sourceContext,
-                                log);
-        if (!populationInput.available()) {
+                        .acquire(acquisitionContext, log);
+        var additional = PopulationSourceExecution.additionalPopulation(snapshot.rootClass(),
+                sourcePlan, () -> plan(snapshot), acquisitionContext, log);
+        var additionalPlans = additional.plans();
+        if (!populationInput.available() && additionalPlans.isEmpty()) {
             if (log != null) log.message("Preview skipped: "
                     + populationInput.reason() + ".\n");
             GeneratedViewableRuntime runtime = buildRuntime(snapshot);
@@ -422,11 +424,23 @@ public class GenerationPipeline {
             if (!populationInput.qidsRequiringAcquisition().isEmpty()) {
                 dynamicObjects.addAll(extract(client, plan, depth, log));
             }
+        } else if (!additionalPlans.isEmpty()) {
+            var shared = new domain.runtime.WikidataObjectRegistry();
+            var members = new LinkedHashSet<WikidataDynamicObject>();
+            if (populationInput.requiresRootQuery()) {
+                members.addAll(extract(client, plan, depth, log, shared, cancellation, entityApi));
+            }
+            for (RuleNode candidatePlan : additionalPlans) {
+                members.addAll(extract(client, candidatePlan, depth, log, shared, cancellation, entityApi));
+            }
+            dynamicObjects = new ArrayList<>(members);
         } else if (populationInput.requiresRootQuery()) {
             dynamicObjects = extract(client, plan, depth, log);
         } else {
             dynamicObjects = new java.util.ArrayList<>();
         }
+        PopulationSourceExecution.retainSources(dynamicObjects, populationInput.sources());
+        PopulationSourceExecution.retainSources(dynamicObjects, additional.sources());
         if (populationInput.importedMaterialized() && log != null) {
             log.message("Load published population "
                     + String.join(", ", populationInput.selectionNames()) + ": "

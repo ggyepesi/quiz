@@ -261,7 +261,9 @@ class PanelLayoutIsCheckedInTest {
                 selectAction(tabs, "Build", "Build project");
                 describe(actual, "Unified Workbench / Build project", unified);
                 find(unified, SingleRootClassModelPanel.class).selectConstruct(backing.projectModel());
+                find(unified, AbstractButton.class, button -> "Edit build steps".equals(button.getText())).doClick(0);
                 describe(actual, "Unified Workbench / Edit build steps", unified);
+                find(unified, AbstractButton.class, button -> "Hide build steps".equals(button.getText())).doClick(0);
                 for (String action : List.of("Run a single step", "Review graph decisions", "Run graph", "Load instances")) {
                     selectAction(tabs, "Build", action);
                     describe(actual, "Unified Workbench / " + action, unified);

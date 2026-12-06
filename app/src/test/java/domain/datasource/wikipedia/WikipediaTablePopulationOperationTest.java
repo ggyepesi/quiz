@@ -1,0 +1,217 @@
+package domain.datasource.wikipedia;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import domain.build.GenerationPipeline;
+import domain.build.GenerationRun;
+import domain.build.PopulationSourceExecution;
+import domain.build.RunSteps;
+import domain.compile.transform.PoolCopy;
+import domain.compile.transform.ProductCompiler;
+import domain.config.EntityBound;
+import domain.config.GeneratedProjectModelStore;
+import domain.datasource.EntityRef;
+import domain.datasource.api.DatasourceOperation;
+import domain.datasource.api.DatasourceProvider;
+import domain.datasource.api.DatasourceRegistry;
+import domain.datasource.api.SourceBindingTarget;
+import domain.datasource.api.SourceExecutionPlan;
+import domain.datasource.api.SourceRecipe;
+import domain.datasource.graph.GraphRelation;
+import domain.datasource.graph.execution.GraphDiscoveryExecutor;
+import domain.datasource.graph.store.GraphAdjacencyCoverage;
+import domain.datasource.graph.store.GraphAdjacencyDemand;
+import domain.datasource.graph.store.GraphEdge;
+import domain.datasource.graph.store.InMemoryGraphStore;
+import domain.runtime.GenerationLog;
+import domain.runtime.WikidataDynamicObject;
+import domain.runtime.WikidataDynamicObjectJsonStore;
+import domain.provenance.InstanceSources;
+import domain.transform.app.ViewableToWdo;
+import objectview.Viewable;
+import objectview.field.FieldSet;
+import objectview.field.LinkedTextSequence;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import wikipedia.WikipediaArticleClient;
+import work.Query;
+import work.QueryContext;
+
+import java.io.File;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+
+class WikipediaTablePopulationOperationTest {
+    private static final String TITLE = "List of trees and shrubs by taxonomic family";
+    private static final String BUNYA = "Araucaria bidwillii";
+    private static final EntityRef BUNYA_QID = EntityRef.wikidata("Q782275");
+    private static final EntityRef GENUS = EntityRef.wikidata("Q181218");
+    private static final EntityRef VASCULAR_PLANTS = EntityRef.wikidata("Q27133");
+    private static final EntityRef SPECIES = EntityRef.wikidata("Q7432");
+
+    @Test
+    void theShippedSecondSourceSuppliesBunyaToTheExistingTreeHierarchy(@TempDir File directory) throws Exception {
+        var model = new GeneratedProjectModelStore().load(new File("../data/wikidata/trees/trees.model.json"));
+        var tree = model.findClass("Tree");
+        var target = SourceBindingTarget.additionalClassPopulation(tree.className());
+        var binding = tree.sourceBindings().stream().filter(source -> source.target().equals(target))
+                .findFirst().orElseThrow();
+        var filename = new ArrayList<String>();
+        var titles = new ArrayList<String>();
+        var operation = new WikipediaTablePopulationOperation(new WikipediaArticleClient(uri -> {
+            filename.add(uri.toString());
+            return page("""
+                    <h2>Gymnosperms</h2>
+                    <table class="wikitable">
+                    <caption>Conifer species</caption>
+                    <tr><th>Scientific name</th><th>Common name</th><th>Family</th></tr>
+                    <tr><th colspan="3"><a href="/wiki/Araucaria">Araucaria</a></th></tr>
+                    <tr><td><a href="/wiki/Araucaria_bidwillii">Araucaria bidwillii</a></td>
+                        <td>bunya-bunya</td><td><a href="/wiki/Araucariaceae">Araucariaceae</a></td></tr>
+                    <tr><td><a href="/wiki/Araucaria_bidwillii">Araucaria bidwillii</a></td>
+                        <td>bunya pine</td><td><a href="/wiki/Araucariaceae">Araucariaceae</a></td></tr>
+                    </table>
+                    <h2>Angiosperms</h2>
+                    <table class="wikitable">
+                    <tr><th>Scientific name</th><th>Common name</th></tr>
+                    <tr><td><a href="/wiki/Unresolved_tree">Unresolved tree</a></td><td>Tree</td></tr>
+                    </table>
+                    """);
+        }), requested -> {
+            titles.addAll(requested);
+            return new Query<>() {
+                @Override public String purpose() { return "Resolve fixture links"; }
+                @Override public String skeleton() { return "Fixture titles"; }
+                @Override public Map<String, String> parameters() { return Map.of(); }
+                @Override public int rowCount(Map<String, String> result) { return result.size(); }
+                @Override public Map<String, String> execute(QueryContext context) {
+                    return Map.of(BUNYA, BUNYA_QID.id());
+                }
+            };
+        });
+        var registry = new DatasourceRegistry(List.of(new DatasourceProvider() {
+            @Override public String id() { return "wikipedia"; }
+            @Override public String displayName() { return "Wikipedia"; }
+            @Override public List<DatasourceOperation> operations() { return List.of(operation); }
+        }));
+        var plan = SourceExecutionPlan.compile(List.of(binding), registry);
+        assertEquals("Q10884", tree.membership().qids().getFirst());
+        var pipeline = new GenerationPipeline();
+        var log = new ArrayList<String>();
+        var additional = PopulationSourceExecution.additionalPopulation(tree, plan,
+                () -> pipeline.plan(model), new QueryContext(), GenerationLog.of(log::add));
+        assertEquals(1, filename.size());
+        assertTrue(filename.getFirst().contains("List%20of%20trees%20and%20shrubs%20by%20taxonomic%20family"));
+        assertEquals(List.of(BUNYA, "Unresolved tree"), titles);
+        assertTrue(log.stream().anyMatch(line -> line.contains("Unresolved tree")));
+        assertEquals(1, additional.plans().size());
+        var root = additional.plans().getFirst();
+        assertEquals(Set.of(BUNYA_QID.id()), root.includedQids());
+        assertTrue(root.sourceQid().isBlank());
+        assertTrue(root.includedFields().stream().anyMatch(field ->
+                field.fieldName().equals("scientificName") && !field.optional()));
+
+        var seeded = model.copy();
+        seeded.rootClass().membership(EntityBound.unbounded());
+        seeded.rootClass().seedQids().add(GENUS.id());
+        assertEquals(Set.of(BUNYA_QID.id()), PopulationSourceExecution.additionalPopulation(
+                seeded.rootClass(), plan, () -> pipeline.plan(seeded), new QueryContext(), null)
+                .plans().getFirst().includedQids(), "The primary seed list must not restrict the additional source");
+        seeded.rootClass().instanceMapping().allowedQids().add(GENUS.id());
+        assertTrue(PopulationSourceExecution.additionalPopulation(seeded.rootClass(), plan,
+                () -> pipeline.plan(seeded), new QueryContext(), null).plans().isEmpty(),
+                "The class's explicit allowed QIDs still apply");
+
+        var filter = model.findClass("TaxonDescendantDiscovery");
+        var hierarchy = filter.graphSource().configurationFor(model, filter.className());
+        assertEquals(List.of(VASCULAR_PLANTS), hierarchy.hierarchyScope().roots());
+        assertEquals(List.of(SPECIES), hierarchy.hierarchyScope().limits());
+        assertEquals(2, hierarchy.hierarchyScope().depth());
+        var facts = List.of(new GraphEdge(BUNYA_QID, new GraphRelation("wikidata", "P171"), GENUS, ""),
+                new GraphEdge(GENUS, new GraphRelation("wikidata", "P171"), VASCULAR_PLANTS, ""),
+                new GraphEdge(BUNYA_QID, new GraphRelation("wikidata", "P105"), SPECIES, ""));
+        try (var store = new InMemoryGraphStore()) {
+            var result = GraphDiscoveryExecutor.execute(store, hierarchy,
+                    root.includedQids().stream().map(EntityRef::wikidata).toList(), (local, demand) -> {
+                        for (var candidate : demand.nodes()) {
+                            local.commitAdjacency(new GraphAdjacencyDemand(List.of(candidate),
+                                            demand.relation(), demand.direction()),
+                                    facts.stream().filter(fact -> fact.source().equals(candidate)
+                                            && fact.relation().equals(demand.relation())).toList(),
+                                    GraphAdjacencyCoverage.COMPLETE);
+                        }
+                    });
+            assertEquals(List.of(BUNYA_QID), result.nodes().getFirst().accepted());
+            assertFalse(result.nodes().getFirst().rejected().contains(BUNYA_QID));
+        }
+
+        var bunya = new WikidataDynamicObject(BUNYA_QID.id(), BUNYA);
+        bunya.type("Tree");
+        bunya.put("scientificName", BUNYA);
+        var wikidataOnly = new WikidataDynamicObject("Q1", "Wikidata candidate");
+        wikidataOnly.type("Tree");
+        wikidataOnly.put("scientificName", "Wikidata candidate");
+        var members = List.of(bunya, wikidataOnly);
+        PopulationSourceExecution.retainSources(members, additional.sources());
+        assertEquals(1, bunya.populationSources().size(), "Rows of the same table produce one citation");
+        assertTrue(wikidataOnly.populationSources().isEmpty());
+
+        var store = new WikidataDynamicObjectJsonStore();
+        var snapshot = new File(directory, "trees.snapshot.json");
+        store.saveWithFieldGraph(PoolCopy.deepCopy(members), snapshot, model);
+        var loaded = new ArrayList<>(store.loadAllWithFieldGraph(snapshot).objects());
+        ProductCompiler.compile(model, loaded);
+        assertSources(loaded);
+        assertEquals(bunya.populationSources(), ViewableToWdo.pool(loaded).stream()
+                .filter(value -> BUNYA_QID.id().equals(value.qid())).findFirst().orElseThrow().populationSources());
+        var previous = new GenerationRun(model, 1, null, loaded, null, List.of());
+        var remapped = pipeline.remap(previous, model, GenerationLog.NOOP, RunSteps.SILENT);
+        try (var runtime = remapped.runtime()) {
+            assertSources(remapped.instances());
+        }
+    }
+
+    private static void assertSources(List<? extends Viewable> instances) {
+        var tree = instances.stream().filter(value -> BUNYA_QID.id().equals(value.getIdentifier()))
+                .findFirst().orElseThrow();
+        var sources = assertInstanceOf(List.class, FieldSet.of(tree).read(InstanceSources.FIELD));
+        var captions = new java.util.ArrayList<LinkedTextSequence>();
+        for (Object value : sources) {
+            FieldSet fields = FieldSet.of(assertInstanceOf(InstanceSources.Entry.class, value));
+            captions.add(assertInstanceOf(LinkedTextSequence.class, fields.read(fields.displayField().name())));
+        }
+        assertTrue(captions.stream().anyMatch(caption -> caption.urls().contains(
+                "https://www.wikidata.org/wiki/Q782275")));
+        assertEquals(List.of("https://en.wikipedia.org/wiki/Special:PermanentLink/123#:~:text=Conifer%20species"),
+                captions.stream().filter(caption -> caption.text().startsWith("Found in Wikipedia"))
+                        .flatMap(caption -> caption.urls().stream()).toList());
+        var other = instances.stream().filter(value -> "Q1".equals(value.getIdentifier())).findFirst().orElseThrow();
+        var otherSources = assertInstanceOf(List.class, FieldSet.of(other).read(InstanceSources.FIELD));
+        assertFalse(otherSources.stream().anyMatch(value -> ((Viewable) value).getDisplayName().startsWith("Found in Wikipedia")));
+    }
+
+    @Test
+    void aMissingColumnStopsAcquisitionInsteadOfReturningAnEmptyPopulation() throws Exception {
+        var operation = new WikipediaTablePopulationOperation(
+                new WikipediaArticleClient(uri -> page("<p>The table was removed.</p>")),
+                titles -> { throw new AssertionError("There are no links to resolve."); });
+        var recipe = new SourceRecipe("wikipedia", operation.id(),
+                Map.of("article", TITLE, "column", "Scientific name"));
+        var error = assertThrows(IOException.class,
+                () -> operation.acquisition(recipe).query().execute(new QueryContext()));
+        assertTrue(error.getMessage().contains("no table column named Scientific name"));
+    }
+
+    private static String page(String html) throws Exception {
+        return new ObjectMapper().writeValueAsString(Map.of("parse",
+                Map.of("title", TITLE, "text", html, "revid", 123)));
+    }
+}
