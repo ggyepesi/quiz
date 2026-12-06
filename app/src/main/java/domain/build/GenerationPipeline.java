@@ -389,9 +389,10 @@ public class GenerationPipeline {
         // waste the fetching: it went on to build a runtime and materialize instances
         // from a model nothing had refused, and the run looked like it worked.
         domain.compile.CompiledProjectModel compiled = run.model();
-        RuleNode plan = plan(snapshot);
         ImportedMaterializedPopulationInputs materializedInputs =
                 ImportedMaterializedPopulationInputs.resolve(snapshot, storage);
+        materializedInputs.refreshRunSelections(snapshot);
+        RuleNode plan = plan(snapshot);
         PopulationSourceExecution.Resolution populationInput =
                 PopulationSourceExecution.resolve(
                         snapshot, snapshot.rootClass(), sourcePlan, materializedInputs)

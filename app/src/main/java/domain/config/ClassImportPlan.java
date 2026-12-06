@@ -92,6 +92,7 @@ public final class ClassImportPlan {
             }
             collectSubclassSelection(selectionNames, clazz.subclassCondition());
             collectFieldSelections(source, selectionNames, clazz.fields());
+            collectLevelVocabularies(source, selectionNames, clazz);
         }
         // Role selections are declarations over an imported class/field and belong
         // with that class even when no field points back to the selection by name.
@@ -397,6 +398,7 @@ public final class ClassImportPlan {
             }
             collectSubclassSelection(names, clazz.subclassCondition());
             collectFieldSelections(source, names, clazz.fields());
+            collectLevelVocabularies(source, names, clazz);
         }
         for (Selection selection : selections) {
             if (selection instanceof RoleSelection role
@@ -411,6 +413,15 @@ public final class ClassImportPlan {
             Set<String> names, EntityBound bound) {
         if (bound != null && bound.kind() == EntityBound.Kind.VOCABULARY
                 && !bound.selectionName().isBlank()) names.add(bound.selectionName());
+    }
+
+    private static void collectLevelVocabularies(GeneratedProjectModel source,
+            Set<String> names, GeneratedClassModel clazz) {
+        if (clazz.graphSource() == null) return;
+        for (var node : clazz.graphSource().nextNodes()) {
+            if (node.levelCutoff() != null && source.findSelectionById(node.levelCutoff().vocabularyId())
+                    instanceof VocabularySelection vocabulary) names.add(vocabulary.name());
+        }
     }
 
     private static void collectSubclassSelection(

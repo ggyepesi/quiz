@@ -3,7 +3,9 @@ package domain.build;
 import dataset.DomainStorage;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import domain.runtime.GenerationLog;
 import domain.runtime.WikidataDynamicObject;
+import domain.runtime.WikidataObjectGraph;
 import domain.config.ClassPopulationMode;
 import domain.config.BuildOperation;
 import domain.config.EntityBound;
@@ -23,11 +25,13 @@ import domain.compile.transform.ProductCompiler;
 import domain.datasource.Datasources;
 import domain.transform.FilterOperator;
 import objectview.Viewable;
+import objectview.field.FieldSet;
 import work.QueryContext;
 
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
@@ -73,15 +77,7 @@ class ImportedMaterializedPopulationInputsTest {
         ModelInverts.apply(taxonomy, taxa, null);
         var run = new ProjectSave.Run(taxa, List.of(), null, taxonomy);
         ProjectSave.plan(new ProjectSave.Input(taxonomy, run, null, List.of()), storage).write();
-        for (String imported : List.of("Person", "Discovery")) {
-            var file = storage.modelFile(imported).toPath();
-            Files.createDirectories(file.getParent());
-            Files.copy(repo.modelFile(imported).toPath(), file);
-        }
-        var mammalFile = storage.modelFile("Mammals").toPath();
-        Files.createDirectories(mammalFile.getParent());
-        Files.copy(repo.modelFile("Mammals").toPath(), mammalFile);
-        var mammal = store.load(mammalFile.toFile());
+        var mammal = loadMammalsFixture(storage, repo, store);
         var sourcePlan = ModelSourceExecutionPlan.compileStored(mammal, Datasources.standard());
         assertFalse(PopulationSourceExecution.resolve(mammal, mammal.rootClass(), sourcePlan).requiresRootQuery(),
                 "the named family roots belong to Taxon; Mammal admits only the configured ranks");
@@ -132,6 +128,112 @@ class ImportedMaterializedPopulationInputsTest {
         org.junit.jupiter.api.Assertions.assertNotEquals(before,
                 ImportedMaterializedPopulationInputs.fingerprints(mammal, storage),
                 "changing only a parent link must change the dependency input");
+    }
+
+    @Test void jaguarundiPublicationKeepsBothRolesThroughSaveReloadAndOfflineRemap() throws Exception {
+        var storage = DomainStorage.in(root.toFile());
+        var repo = DomainStorage.in(new File("../data/wikidata"));
+        var store = new GeneratedProjectModelStore();
+        var taxonomy = store.load(repo.modelFile("Taxonomy"));
+        taxonomy.buildOperations(taxonomy.buildOperations().stream()
+                .filter(op -> op.kind() == BuildOperation.Kind.PUBLISH_POPULATION
+                        || op.kind() == BuildOperation.Kind.SAVE_PROJECT_RESULT).toList());
+        var accepted = taxon("Q27450846", "Herpailurus yagouaroundi", "Q7432", null);
+        var parent = taxon("Q182304", "Jaguarundi", "Q7432", null);
+        var synonym = new WikidataDynamicObject(parent.qid(), "Puma yagouaroundi");
+        synonym.type("TaxonSynonym");
+        synonym.put("scientificName", "Puma yagouaroundi");
+        accepted.put("synonyms", List.of(synonym));
+        var children = List.of("Q20907132", "Q20907133", "Q20907134", "Q20907135", "Q20907136",
+                "Q20907137", "Q20907138", "Q5471368");
+        var taxa = new ArrayList<>(List.of(accepted, parent));
+        children.forEach(qid -> taxa.add(taxon(qid, "Jaguarundi subspecies " + qid, "Q68947", parent)));
+        ModelInverts.apply(taxonomy, taxa, null);
+        ProjectSave.plan(new ProjectSave.Input(taxonomy,
+                new ProjectSave.Run(taxa, List.of(), null, taxonomy), null, List.of()), storage).write();
+        var report = ProjectBuild.run(taxonomy, storage, new QueryContext(), null);
+        assertEquals(ProjectBuild.State.CURRENT, report.outcome(), report.steps().toString());
+
+        var model = loadMammalsFixture(storage, repo, store);
+        // A consumer can already be in memory when its dependency publishes new members.
+        var selection = (PopulationSelection) model.findSelection("Felidae and Canidae taxonomy");
+        selection.instanceQids(List.of(parent.qid()));
+        var inputs = ImportedMaterializedPopulationInputs.resolve(model, storage);
+        inputs.refreshRunSelections(model);
+        var published = new ArrayList<>(inputs.membersFor("Taxon"));
+        var expectedMembers = new ArrayList<>(List.of(accepted.qid()));
+        expectedMembers.addAll(children);
+        assertEquals(expectedMembers, inputs.identitiesFor("Taxon"));
+        assertEquals(expectedMembers, published.stream().map(WikidataDynamicObject::qid).toList());
+        assertJaguarundiLinks(published, children);
+
+        var converged = SemanticConvergence.apply(model, published, null, GenerationLog.NOOP,
+                List.of(), new GenerationQualityTracker());
+        assertEquals(expectedMembers.size(), converged.classifiedKinds());
+        assertJaguarundiLinks(published, children);
+        ProjectSave.plan(new ProjectSave.Input(model,
+                new ProjectSave.Run(published, List.of(), null, model), null, List.of()), storage).write();
+
+        var savedModel = store.load(storage.modelFile("Mammals"));
+        var loaded = ProjectLoad.load(savedModel, storage, storage.snapshotFile(savedModel.name()), null).run();
+        try (var runtime = loaded.runtime()) {
+            assertJaguarundiLinks(loaded.dynamicObjects(), children);
+            assertJaguarundiCards(loaded.instances(), expectedMembers, children);
+
+            Files.delete(storage.publishedPopulationFile(taxonomy.name(), selection.declarationId()).toPath());
+            var remapped = new GenerationPipeline().remap(loaded, savedModel, GenerationLog.NOOP);
+            try (var remappedRuntime = remapped.runtime()) {
+                assertJaguarundiLinks(remapped.dynamicObjects(), children);
+                assertJaguarundiCards(remapped.instances(), expectedMembers, children);
+            }
+        }
+    }
+
+    private static GeneratedProjectModel loadMammalsFixture(DomainStorage storage, DomainStorage repo,
+            GeneratedProjectModelStore store) throws Exception {
+        for (String name : List.of("Person", "Discovery", "Mammals")) {
+            var file = storage.modelFile(name).toPath();
+            Files.createDirectories(file.getParent());
+            Files.copy(repo.modelFile(name).toPath(), file);
+        }
+        return store.load(storage.modelFile("Mammals"));
+    }
+
+    private static void assertJaguarundiLinks(List<WikidataDynamicObject> roots, List<String> children) {
+        var graph = WikidataObjectGraph.reachable(roots);
+        var parent = graph.stream().filter(value -> value.qid().equals("Q182304")
+                && value.directClassNames().contains("Taxon")).findFirst().orElseThrow();
+        for (String qid : children) {
+            var child = roots.stream().filter(value -> value.qid().equals(qid)).findFirst().orElseThrow();
+            assertEquals(List.of(parent), child.get("parentTaxa"), qid);
+        }
+        var accepted = roots.stream().filter(value -> value.qid().equals("Q27450846")).findFirst().orElseThrow();
+        var synonyms = (List<?>) accepted.get("synonyms");
+        assertEquals(1, synonyms.size());
+        var synonym = (WikidataDynamicObject) synonyms.getFirst();
+        assertEquals(parent.qid(), synonym.qid());
+        assertEquals(Set.of("TaxonSynonym"), synonym.directClassNames());
+        assertEquals("Puma yagouaroundi", synonym.get("scientificName"));
+    }
+
+    private static void assertJaguarundiCards(List<Viewable> instances, List<String> qids, List<String> children) {
+        var mammals = instances.stream()
+                .filter(value -> value.directClassNames().contains("Mammal"))
+                .toList();
+        assertEquals(qids.stream().sorted().toList(), mammals.stream().map(Viewable::getIdentifier).sorted().toList());
+        var accepted = mammals.stream().filter(value -> value.getIdentifier().equals("Q27450846"))
+                .findFirst().orElseThrow();
+        assertEquals(List.of("Q182304"), linkedIds(accepted, "synonyms"));
+        for (var mammal : mammals) {
+            if (children.contains(mammal.getIdentifier())) {
+                assertEquals(List.of("Q182304"), linkedIds(mammal, "parentTaxa"), mammal.getIdentifier());
+            }
+        }
+    }
+
+    private static List<String> linkedIds(Viewable card, String field) {
+        return ((List<?>) FieldSet.of(card).read(field)).stream()
+                .map(Viewable.class::cast).map(Viewable::getIdentifier).toList();
     }
 
     private static WikidataDynamicObject taxon(String qid, String label, String rank, WikidataDynamicObject parent) {

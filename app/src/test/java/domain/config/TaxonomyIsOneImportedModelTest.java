@@ -85,7 +85,7 @@ class TaxonomyIsOneImportedModelTest {
         var declaration = model.findClass("TaxonDescendantDiscovery");
         boolean owner = "taxonomy".equals(key);
         assertEquals(owner ? "" : "Taxonomy", declaration.importedFrom());
-        var graph = declaration.graphSource().configurationFor(declaration.className());
+        var graph = declaration.graphSource().configurationFor(model, declaration.className());
         var root = model.rootClass();
         assertEquals(owner ? "Taxon" : "MammalSpecies", root.className());
         if (owner) {
@@ -247,6 +247,79 @@ class TaxonomyIsOneImportedModelTest {
                 .nextNodes().getFirst().repeatStop().entity());
         var trees = store.load(new File(DATA, "trees/trees.model.json"));
         assertNull(trees.findClass(graph.className()));
-        assertTrue(trees.importedGraphInputs().isEmpty());
+        assertEquals(1, trees.importedGraphInputs().size());
+    }
+
+    @Test void treesAscendsThroughUnlistedLevelsAndStopsAtOrBeyondClass() throws Exception {
+        var model = new GeneratedProjectModelStore().load(new File(DATA, "trees/trees.model.json"));
+        var source = model.findClass("BoundedAncestorTaxonDiscovery");
+        assertEquals("Taxonomy", source.importedFrom());
+        assertTrue(GeneratedProjectModelValidator.validate(model).valid(),
+                GeneratedProjectModelValidator.validate(model).format());
+        var graph = source.graphSource().configurationFor(model, source.className());
+        assertEquals("Tree", graph.startNode().qidSourceClass());
+        var node = graph.nextNodes().getFirst();
+        var parent = node.property();
+        var rank = node.repeatStop().relation();
+        var species = EntityRef.wikidata("Q1");
+        var genus = EntityRef.wikidata("Q2");
+        var unranked = EntityRef.wikidata("Q3");
+        var classTaxon = EntityRef.wikidata("Q4");
+        var division = EntityRef.wikidata("Q5");
+        var unread = EntityRef.wikidata("Q6");
+        var outside = EntityRef.wikidata("Q7");
+        var edges = List.of(new GraphEdge(species, parent, genus, ""),
+                new GraphEdge(genus, parent, unranked, ""), new GraphEdge(genus, parent, division, ""),
+                new GraphEdge(unranked, parent, classTaxon, ""), new GraphEdge(unranked, parent, genus, ""),
+                new GraphEdge(genus, parent, unread, ""),
+                new GraphEdge(classTaxon, parent, outside, ""), new GraphEdge(division, parent, outside, ""),
+                new GraphEdge(unread, parent, outside, ""),
+                new GraphEdge(species, rank, EntityRef.wikidata("Q7432"), ""),
+                new GraphEdge(genus, rank, EntityRef.wikidata("Q34740"), ""),
+                new GraphEdge(classTaxon, rank, EntityRef.wikidata("Q37517"), ""),
+                new GraphEdge(division, rank, EntityRef.wikidata("Q334460"), ""));
+        var expanded = new java.util.ArrayList<EntityRef>();
+        try (var store = new InMemoryGraphStore()) {
+            var result = GraphDiscoveryExecutor.execute(store, graph, List.of(species), (local, demand) -> {
+                if (demand.relation().equals(parent)) expanded.addAll(demand.nodes());
+                for (var requested : demand.nodes()) {
+                    var matching = edges.stream().filter(edge -> edge.relation().equals(demand.relation())
+                            && edge.source().equals(requested)).toList();
+                    local.commitAdjacency(new domain.datasource.graph.store.GraphAdjacencyDemand(
+                            List.of(requested), demand.relation(), demand.direction()), matching,
+                            requested.equals(unread) ? GraphAdjacencyCoverage.UNAVAILABLE : GraphAdjacencyCoverage.COMPLETE);
+                }
+            });
+            assertEquals(GraphTraversalDirection.OUTGOING, node.directionFromPrevious());
+            assertEquals(Set.of(genus, unranked, classTaxon, division), Set.copyOf(result.nodes().getFirst().accepted()));
+            assertEquals(List.of(unread), result.nodes().getFirst().rejected());
+            assertEquals(List.of(unread), result.unreadEntities());
+            assertEquals(List.of(species, genus, unranked), expanded);
+        }
+    }
+
+    @Test void aRenamedVocabularyStillResolvesAndReorderingItInvalidatesResults(@TempDir File directory)
+            throws Exception {
+        var store = new GeneratedProjectModelStore();
+        var taxonomy = store.loadRaw(new File(DATA, "taxonomy/taxonomy.model.json"));
+        var trees = store.load(new File(DATA, "trees/trees.model.json"));
+        var graph = trees.findClass("BoundedAncestorTaxonDiscovery");
+        var cutoff = graph.graphSource().nextNodes().getFirst().levelCutoff();
+        var signature = GraphResults.configurationSignature(trees, graph);
+        assertTrue(taxonomy.renameSelection("Taxonomic rank order", "Renamed taxonomic ranks"));
+        var file = new File(directory, "trees.model.json");
+        store.save(trees, file);
+        var authored = store.loadRaw(file);
+        assertNull(authored.findSelectionById(cutoff.vocabularyId()));
+        var reopened = ModelImportResolver.resolve(authored, name -> taxonomy);
+        assertEquals("Renamed taxonomic ranks", reopened.findSelectionById(cutoff.vocabularyId()).name());
+        assertEquals(signature, GraphResults.configurationSignature(reopened, reopened.findClass(graph.className())));
+
+        var vocabulary = (VocabularySelection) taxonomy.findSelectionById(cutoff.vocabularyId());
+        var reordered = new java.util.ArrayList<>(vocabulary.valueQids());
+        java.util.Collections.swap(reordered, 0, 1);
+        vocabulary.valueQids(reordered);
+        var changed = ModelImportResolver.resolve(authored, name -> taxonomy);
+        assertNotEquals(signature, GraphResults.configurationSignature(changed, changed.findClass(graph.className())));
     }
 }

@@ -450,115 +450,28 @@
       "labelLanguage" : "en",
       "primaryListField" : ""
     }
-  }, {
-    "@class" : "domain.config.GeneratedClassModel",
-    "declarationId" : "decl:4d347bde-c25f-4424-8e3e-118b307aa97c",
-    "className" : "AncestorTaxonDiscovery",
-    "baseClassName" : "",
-    "discriminatorPid" : "",
-    "discriminatorQid" : "",
-    "subclassCondition" : {
-      "kind" : "NONE",
-      "includeDescendants" : false
-    },
-    "alias" : "",
-    "importedFrom" : "",
-    "classKind" : "GRAPH",
-    "graphSource" : {
-      "startNode" : {
-        "qidSourceClass" : "Tree",
-        "populationSelection" : "",
-        "use" : "INTERMEDIATE_ONLY",
-        "populationSelectionId" : ""
-      },
-      "nextNodes" : [ "java.util.ImmutableCollections$ListN", [ {
-        "property" : {
-          "providerId" : "wikidata",
-          "relationId" : "P171"
-        },
-        "directionFromPrevious" : "OUTGOING",
-        "use" : "CLASS_POPULATION",
-        "populationClass" : "Taxon",
-        "evidenceCondition" : null,
-        "alternativeEdges" : [ "java.util.ImmutableCollections$ListN", [ ] ],
-        "populationOperation" : "ADD",
-        "repeatUntilStable" : true,
-        "admissionPopulationSelection" : "",
-        "admissionPopulationSelectionId" : "",
-        "repeatStop" : {
-          "kind" : "relation-reaches",
-          "relation" : {
-            "providerId" : "wikidata",
-            "relationId" : "P105"
-          },
-          "direction" : "OUTGOING",
-          "entity" : {
-            "namespace" : "wikidata",
-            "id" : "Q37517"
-          }
-        }
-      } ] ]
-    },
-    "generationDepth" : 1,
-    "instanceMapping" : {
-      "@class" : "domain.config.FieldSourceMapping",
-      "sourceQid" : "",
-      "sourceLabel" : "",
-      "propertyPid" : "",
-      "propertyLabel" : "",
-      "qualifierPid" : "",
-      "qualifierLabel" : "",
-      "subjectField" : "",
-      "matchValueField" : "",
-      "matchRoleField" : "",
-      "inverseField" : "",
-      "direction" : "ITEM_TO_ROOT",
-      "requireLabel" : true,
-      "labelLanguage" : "en",
-      "valueLanguage" : "",
-      "requireSitelink" : false,
-      "limit" : 200,
-      "rankBy" : "",
-      "rankDescending" : true,
-      "productionKind" : "AUTO",
-      "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
-      "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
-      "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
-      "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
-      "sourceType" : "SPARQL"
-    },
-    "membership" : {
-      "kind" : "UNBOUNDED",
-      "qids" : [ "java.util.ImmutableCollections$ListN", [ ] ],
-      "relationPid" : "",
-      "selectionName" : "",
-      "selectionId" : "",
-      "includeDescendants" : false
-    },
-    "fields" : [ "java.util.ArrayList", [ ] ],
-    "seedQids" : [ "java.util.ArrayList", [ ] ],
-    "populationMode" : "GENERATED",
-    "canonical" : {
-      "@class" : "domain.config.CanonicalSpec",
-      "keyFields" : [ "java.util.ArrayList", [ ] ],
-      "reductions" : {
-        "@class" : "java.util.LinkedHashMap"
-      },
-      "missingKeyPolicy" : "INCOMPLETE_GROUP",
-      "duplicatePolicy" : [ "domain.config.CanonicalSpec$DuplicatePolicy", "KEEP_ONE" ],
-      "displayNameMode" : "LABEL",
-      "displayNameField" : "",
-      "displayNameTemplate" : "",
-      "labelLanguage" : "en",
-      "primaryListField" : ""
-    }
+
   } ] ],
   "selections" : [ "java.util.ArrayList", [ ] ],
   "entityKindRules" : [ "java.util.ArrayList", [ ] ],
   "entityRepresentationRules" : [ "java.util.ArrayList", [ ] ],
   "imports" : [ "java.util.ArrayList", [ {
     "modelName" : "Taxonomy",
-    "classNames" : [ "java.util.ArrayList", [ "Taxon" ] ]
+    "classNames" : [ "java.util.ArrayList", [ "Taxon", "BoundedAncestorTaxonDiscovery" ] ]
+  } ] ],
+  "importedGraphInputs" : [ "java.util.ArrayList", [ {
+    "graphId" : "decl:4d347bde-c25f-4424-8e3e-118b307aa97c",
+    "start" : {
+      "qidSourceClass" : "Tree",
+      "populationSelection" : "",
+      "use" : "INTERMEDIATE_ONLY",
+      "populationSelectionId" : ""
+    },
+    "startClassId" : "decl:e74919b9-141f-4036-afee-bbd6d6ec1fbc",
+    "stopAt" : {
+      "namespace" : "wikidata",
+      "id" : "Q37517"
+    }
   } ] ],
   "buildOperations" : [ "java.util.ArrayList", [ {
     "declarationId" : "decl:bfdc0024-0af7-4088-80a4-cf6a29e57e71",

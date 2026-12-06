@@ -203,32 +203,43 @@ public final class GraphDiscoveryExecutor {
             List<EntityRef> frontier, GraphDiscoveryConfiguration.NextNode node,
             Map<EntityRef, String> excluded, Set<EntityRef> incomplete, Set<EntityRef> unavailable) throws Exception {
         var stop = node.repeatStop();
+        var order = node.repeatValueOrder();
+        var cutoff = node.levelCutoff();
+        if (cutoff != null && order.isEmpty()) {
+            throw new IllegalArgumentException("Resolve the ordered level vocabulary before running the graph.");
+        }
         GraphAdjacencyDemand demand = new GraphAdjacencyDemand(frontier, stop.relation(), stop.direction());
         acquireMissing(store, acquirer, demand);
         var opposite = stop.direction() == GraphTraversalDirection.OUTGOING
                 ? GraphTraversalDirection.INCOMING : GraphTraversalDirection.OUTGOING;
         Set<EntityRef> boundaries = new LinkedHashSet<>();
-        var order = node.repeatValueOrder();
-        Set<EntityRef> allowed = order.isEmpty() ? Set.of()
-                : Set.copyOf(order.subList(0, order.indexOf(stop.entity()) + 1));
-        Set<EntityRef> withAllowedValue = new LinkedHashSet<>();
-        Set<EntityRef> withOutsideValue = new LinkedHashSet<>();
+        int cutoffIndex = order.indexOf(stop.entity());
+        boolean ordered = cutoffIndex >= 0;
+        boolean passUnlisted = cutoff != null && cutoff.passUnlistedLevels();
+        boolean includeBeyond = cutoff != null && cutoff.includeBeyondCutoff();
+        Set<EntityRef> withListedValue = new LinkedHashSet<>();
+        Set<EntityRef> withRejectedValue = new LinkedHashSet<>();
         for (var edge : store.adjacent(demand).edges()) {
             var entity = edge.entityEndpoint(opposite);
             if (entity == null) continue;
             if (stop.matches(edge)) boundaries.add(entity);
-            if (!allowed.isEmpty()) {
+            if (ordered) {
                 var target = edge.entityEndpoint(stop.direction());
-                if (target != null && allowed.contains(target)) withAllowedValue.add(entity);
-                else withOutsideValue.add(entity);
+                int level = target == null ? -1 : order.indexOf(target);
+                if (level >= 0) withListedValue.add(entity);
+                if ((level < 0 && !passUnlisted) || (level > cutoffIndex && !includeBeyond)) {
+                    withRejectedValue.add(entity);
+                }
+                if (level > cutoffIndex && includeBeyond) boundaries.add(entity);
             }
         }
         List<EntityRef> expandable = new ArrayList<>();
         for (EntityRef entity : frontier) {
-            if (allowed.isEmpty() && boundaries.contains(entity)) continue;
+            if (!ordered && boundaries.contains(entity)) continue;
             GraphAdjacencyCoverage known = store.adjacencyKnowledge(entity, demand);
             if (known == GraphAdjacencyCoverage.COMPLETE) {
-                if (!allowed.isEmpty() && (!withAllowedValue.contains(entity) || withOutsideValue.contains(entity))) {
+                if (ordered && (withRejectedValue.contains(entity)
+                        || (!passUnlisted && !withListedValue.contains(entity)))) {
                     excluded.put(entity, "Its value is missing or outside the configured range.");
                 } else if (!boundaries.contains(entity)) {
                     expandable.add(entity);
@@ -238,7 +249,7 @@ public final class GraphDiscoveryExecutor {
             } else {
                 incomplete.add(entity);
             }
-            if (!allowed.isEmpty() && known != GraphAdjacencyCoverage.COMPLETE) {
+            if (ordered && known != GraphAdjacencyCoverage.COMPLETE) {
                 excluded.put(entity, "The stopping relation could not be read.");
             }
         }

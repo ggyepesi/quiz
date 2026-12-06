@@ -2,6 +2,8 @@ package domain.config;
 
 import domain.datasource.EntityRef;
 import domain.datasource.graph.GraphDiscoveryConfiguration;
+import domain.datasource.graph.GraphDiscoveryConfiguration.NextNode;
+import wikidata.WikidataIds;
 
 import java.util.List;
 
@@ -71,10 +73,11 @@ public final class GraphClassSource {
         return value.nextNodes().stream().filter(node -> node.repeatStop() != null).count() == 1;
     }
 
-    public boolean acceptsStopInput(EntityRef stopAt) {
+    public boolean acceptsStopInput(GeneratedProjectModel project, EntityRef stopAt) {
         return stopAt == null || acceptsStopInput() && value.nextNodes().stream()
                 .filter(node -> node.repeatStop() != null)
-                .allMatch(node -> node.repeatValueOrder().isEmpty() || node.repeatValueOrder().contains(stopAt));
+                .map(node -> levelOrder(project, node))
+                .allMatch(order -> order.isEmpty() || order.contains(stopAt));
     }
 
     void bindInputs(GraphDiscoveryConfiguration.StartNode start, EntityRef stopAt, String outputClass) {
@@ -121,6 +124,38 @@ public final class GraphClassSource {
     /** The record the executor takes, named by the class that declares it. */
     public GraphDiscoveryConfiguration configurationFor(String className) {
         return new GraphDiscoveryConfiguration(className, startNode(), nextNodes());
+    }
+
+    /** Resolve level references once, before the graph reaches the executor. */
+    public GraphDiscoveryConfiguration configurationFor(GeneratedProjectModel project, String className) {
+        return new GraphDiscoveryConfiguration(className, startNode(), nextNodes().stream()
+                .map(node -> node.levelCutoff() == null ? node : node.withResolvedLevels(levelOrder(project, node)))
+                .toList());
+    }
+
+    public static List<EntityRef> levelOrder(GeneratedProjectModel project, NextNode node) {
+        var cutoff = node.levelCutoff();
+        if (cutoff == null) return node.repeatValueOrder();
+        if (!node.repeatValueOrder().isEmpty()) {
+            throw new IllegalArgumentException("Use either the saved vocabulary or an inline level order.");
+        }
+        if (!(project.findSelectionById(cutoff.vocabularyId()) instanceof VocabularySelection vocabulary)) {
+            throw new IllegalArgumentException("The ordered level vocabulary is missing.");
+        }
+        if (vocabulary.valueQids().isEmpty() || !vocabulary.valueTypeQid().isBlank()
+                || !vocabulary.valueQids().stream().allMatch(WikidataIds::isQid)) {
+            throw new IllegalArgumentException(vocabulary.name() + " must list its levels explicitly in order.");
+        }
+        List<String> qids = vocabulary.valueQids();
+        if (cutoff.reverseOrder()) qids = qids.reversed();
+        if (!cutoff.firstLevelQid().isEmpty()) {
+            int first = qids.indexOf(cutoff.firstLevelQid());
+            if (first < 0) {
+                throw new IllegalArgumentException("The first level must be in " + vocabulary.name() + ".");
+            }
+            qids = qids.subList(first, qids.size());
+        }
+        return qids.stream().map(EntityRef::wikidata).toList();
     }
 
     public GraphClassSource copy() {

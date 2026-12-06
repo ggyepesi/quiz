@@ -50,6 +50,24 @@ The candidate path explains why the nodes are connected. A constraint explains w
 that connection belongs in this model. Rejecting a candidate does not deny the source
 fact and does not remove either endpoint from acquired evidence.
 
+## Stop a hierarchy slice at an ordered level
+
+A repeating node can read its levels from a saved vocabulary of explicitly ordered QIDs. Pick the
+property that supplies the level, the stopping value, and the order in which the graph encounters
+levels. Reverse the vocabulary for the opposite traversal direction. Set a first level when the
+graph should consider only part of the shared order.
+
+The strict cutoff keeps a node at the stopping level and ends that branch. It excludes nodes past
+the cutoff or with missing or unlisted levels. Two separate choices let a branch stop at the first
+listed level at or beyond the cutoff, or continue through missing or unlisted levels. An unread
+level makes the result incomplete under either policy.
+
+Taxonomy's descendant graph uses **Taxonomic rank order** from class through its configured
+cutoff, currently subspecies. Trees imports **BoundedAncestorTaxonDiscovery**, starts at the loaded
+trees, and follows parent taxon in reverse rank order. It continues through unlisted or missing ranks
+and stops at class or the first listed higher rank when the path skips class. Change that stopping
+value under **Edit local graph inputs**. Edit the shared order in Taxonomy's vocabulary editor.
+
 ## General form: compare values reached from both endpoints
 
 The smallest general construct is a comparison between two bounded paths:

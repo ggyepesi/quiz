@@ -499,6 +499,14 @@ public final class GeneratedProjectModelValidator {
         }
         for (int index = 0; index < graph.nextNodes().size(); index++) {
             var node = graph.nextNodes().get(index);
+            if (node.levelCutoff() != null) {
+                try {
+                    node.withResolvedLevels(GraphClassSource.levelOrder(project, node));
+                } catch (IllegalArgumentException invalidOrder) {
+                    problems.add(Problem.error(graphClass.className(),
+                            "Graph node " + (index + 1) + ": " + invalidOrder.getMessage()));
+                }
+            }
             // Only the output node's entities are in a graph's result, so only they can be
             // decided. An intermediate node told to wait would continue silently and never
             // be asked about: it has to say what it does with undecidable entities itself.

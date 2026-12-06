@@ -41,22 +41,26 @@ public final class ImportedMaterializedPopulationInputs {
 
     private final Map<String, List<WikidataDynamicObject>> membersByClass;
     private final Map<String, List<String>> identitiesByClass;
+    private final Map<String, List<String>> verifiedSelections;
 
     private ImportedMaterializedPopulationInputs(
             Map<String, List<WikidataDynamicObject>> membersByClass,
-            Map<String, List<String>> identitiesByClass) {
+            Map<String, List<String>> identitiesByClass,
+            Map<String, List<String>> verifiedSelections) {
         this.membersByClass = Map.copyOf(membersByClass);
         this.identitiesByClass = Map.copyOf(identitiesByClass);
+        this.verifiedSelections = Map.copyOf(verifiedSelections);
     }
 
     public static ImportedMaterializedPopulationInputs resolve(
             GeneratedProjectModel consumer, DomainStorage storage) throws Exception {
         if (consumer == null) return new ImportedMaterializedPopulationInputs(
-                Map.of(), Map.of());
+                Map.of(), Map.of(), Map.of());
         DomainStorage source = storage == null ? DomainStorage.inDefaultLocation() : storage;
         ImportedPopulationInputs referenced = ImportedPopulationInputs.of(consumer);
         Map<String, List<WikidataDynamicObject>> result = new LinkedHashMap<>();
         Map<String, List<String>> identities = new LinkedHashMap<>();
+        Map<String, List<String>> verified = new LinkedHashMap<>();
 
         for (GeneratedClassModel clazz : consumer.classes()) {
             if (clazz == null || !clazz.isImported()) continue;
@@ -145,6 +149,7 @@ public final class ImportedMaterializedPopulationInputs {
                             + selection.name() + " does not exactly match its saved selection: "
                             + String.join(", ", differences) + "; rebuild " + owner.name());
                 }
+                verified.put(selection.declarationId(), selectedQids);
                 publishedIdentities.addAll(selectedQids);
                 for (WikidataDynamicObject object : published) {
                     String qid = object == null ? "" : object.getIdentifier();
@@ -159,7 +164,16 @@ public final class ImportedMaterializedPopulationInputs {
             result.put(clazz.className(), List.copyOf(combined));
             identities.put(clazz.className(), List.copyOf(publishedIdentities));
         }
-        return new ImportedMaterializedPopulationInputs(result, identities);
+        return new ImportedMaterializedPopulationInputs(result, identities, verified);
+    }
+
+    /** Use the publication verified for this acquisition even if a dependency was just rebuilt. */
+    public void refreshRunSelections(GeneratedProjectModel runModel) {
+        verifiedSelections.forEach((id, qids) -> {
+            if (runModel.findSelectionById(id) instanceof PopulationSelection selection) {
+                selection.instanceQids(qids);
+            }
+        });
     }
 
     public List<WikidataDynamicObject> membersFor(String className) {

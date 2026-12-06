@@ -96,6 +96,18 @@ public final class ImportedPopulationInputs {
         return selectionsByClass.getOrDefault(clean(className), List.of());
     }
 
+    /** The explicitly selected members of roles that consume a published population. */
+    public Map<String, Set<String>> publishedRoleMembers(GeneratedProjectModel project) {
+        Map<String, Set<String>> members = new LinkedHashMap<>();
+        qidsByClass.forEach((className, qids) -> {
+            if (selectionsFor(project, className).stream()
+                    .anyMatch(selection -> selection.publishesInstances(project))) {
+                members.put(className, Set.copyOf(qids));
+            }
+        });
+        return members;
+    }
+
     /** The imported population declarations that this project actually references. */
     public List<PopulationSelection> selectionsFor(
             GeneratedProjectModel project, String className) {

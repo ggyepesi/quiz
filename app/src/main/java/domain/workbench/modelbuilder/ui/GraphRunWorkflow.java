@@ -216,6 +216,7 @@ public final class GraphRunWorkflow {
             fields.put(prefix + "Admit and expand", next.admissionPopulationSelection().isBlank()
                     ? "Any reached entity"
                     : "Members of " + next.admissionPopulationSelection());
+            if (next.repeatStop() != null) fields.put(prefix + "Stop", stopLabel(snapshot, next));
             if (!next.admissionPopulationSelection().isBlank()) {
                 fields.put(prefix + "Outside population",
                         "Rejected boundary entities, retained with the traversal witness, and not expanded");
@@ -278,6 +279,7 @@ public final class GraphRunWorkflow {
             metadata.put("Admit and expand", next.admissionPopulationSelection().isBlank()
                     ? "Any reached entity"
                     : "Members of " + next.admissionPopulationSelection());
+            if (next.repeatStop() != null) metadata.put("Stop", stopLabel(snapshot, next));
             nodes.add(new GraphViewModel.Node(nextId, nextLabel, null, nextLevel,
                     GraphViewModel.State.DEFAULT, metadata, next));
             edges.add(new GraphViewModel.Edge("traversal-" + index, previous, nextId,
@@ -360,6 +362,19 @@ public final class GraphRunWorkflow {
     private static String edgeLabel(
             GraphRelation relation, GraphTraversalDirection direction) {
         return relation.relationId() + " " + directionLabel(direction);
+    }
+
+    private static String stopLabel(GeneratedProjectModel project, GraphDiscoveryConfiguration.NextNode node) {
+        var stop = node.repeatStop();
+        String boundary = WikidataLinks.labelledPlain(stop.relation().relationId()) + " "
+                + directionLabel(stop.direction()) + " reaches " + WikidataLinks.labelledPlain(stop.entity().id());
+        var cutoff = node.levelCutoff();
+        if (cutoff == null) return boundary;
+        var vocabulary = project.findSelectionById(cutoff.vocabularyId());
+        String levels = vocabulary == null ? "ordered levels" : vocabulary.name();
+        return boundary + (cutoff.includeBeyondCutoff() ? " or a level beyond it" : "")
+                + " · " + levels + (cutoff.reverseOrder() ? " (reverse)" : "")
+                + (cutoff.passUnlistedLevels() ? " · continue through missing or unlisted levels" : "");
     }
 
     private static String nodeUse(

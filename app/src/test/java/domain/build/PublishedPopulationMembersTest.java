@@ -7,13 +7,9 @@ import domain.compile.transform.ProductCompiler;
 import domain.DomainModel;
 import domain.compile.ProjectModelCompiler;
 import domain.config.GeneratedProjectModelStore;
-import domain.config.GeneratedProjectModel;
-import domain.config.FieldCardinality;
-import domain.config.FieldProductionKind;
 import domain.config.ModelSourceExecutionPlan;
 import domain.config.PopulationSelection;
 import domain.datasource.Datasources;
-import domain.datasource.schema.FieldType;
 import domain.datasource.api.SourceRuntimeServices;
 import domain.datasource.wikidata.WikidataDatasourceProvider;
 import domain.runtime.GenerationLog;
@@ -105,7 +101,7 @@ class PublishedPopulationMembersTest {
         assertTrue(acquisition.sources().complete(), acquisition.sources().failures().toString());
         assertTrue(cheetah.wikidataRelationRouteMatches().stream().anyMatch(match ->
                 match.routeId().equals("inverse-taxon-synonym-of")));
-        var selected = PublishedPopulationMembers.select(taxonomy, population, candidates, GenerationLog.NOOP);
+        var selected = PublishedPopulationMembers.select(population, candidates, GenerationLog.NOOP);
         assertEquals(List.of(cheetah, parent), selected);
         assertEquals(1, ((List<?>) parent.get("childTaxa")).size(), "Keep the model's working data intact");
 
@@ -115,6 +111,8 @@ class PublishedPopulationMembersTest {
         var imported = new ArrayList<>(MaterializedPopulationStore.loadPublished(taxonomy, population, storage));
         assertEquals(List.of(cheetahId, parent.qid()), imported.stream().map(WikidataDynamicObject::qid).toList());
         var mammals = models.load(new File("../data/wikidata/mammals/mammals.model.json"));
+        var importedSelection = (PopulationSelection) mammals.findSelection(population.name());
+        importedSelection.instanceQids(List.of(cheetahId, parent.qid()));
         SemanticConvergence.apply(mammals, imported, api, GenerationLog.NOOP, List.of(),
                 new GenerationQualityTracker());
         Canonicalization.apply(ProjectModelCompiler.compile(mammals), imported, GenerationLog.NOOP);
@@ -125,7 +123,10 @@ class PublishedPopulationMembersTest {
                 .map(WikidataDynamicObject.class::cast).toList();
         assertEquals(names, synonyms.stream().collect(java.util.stream.Collectors.toMap(
                 WikidataDynamicObject::qid, value -> (String) value.get("scientificName"))));
-        synonyms.forEach(name -> assertEquals(Set.of("TaxonSynonym"), name.directClassNames()));
+        synonyms.forEach(name -> assertTrue(name.directClassNames().contains("TaxonSynonym")));
+        var childTaxon = (WikidataDynamicObject) ((List<?>) imported.get(1).get("childTaxa")).getFirst();
+        assertEquals("Q124795629", childTaxon.qid());
+        assertTrue(childTaxon.directClassNames().contains("Taxon"));
         assertSynonymsOnCard(domain, cards.getFirst(), names.values().stream().toList());
     }
 
@@ -144,23 +145,12 @@ class PublishedPopulationMembersTest {
         intermediate.put("related", List.of(indirect));
         var candidates = List.of(retained, competing, unique, disputed, intermediate, indirect);
         assertEquals(List.of(retained, competing, disputed, intermediate, indirect),
-                PublishedPopulationMembers.select(new GeneratedProjectModel(), population, candidates,
+                PublishedPopulationMembers.select(population, candidates,
                         GenerationLog.NOOP));
         assertEquals(Set.of("Taxon"), unique.directClassNames());
     }
 
-    @Test void publicationRetainsSynonymTaxaNeededByForwardReferences() {
-        var model = new GeneratedProjectModel();
-        var taxon = model.rootClass();
-        taxon.className("Taxon");
-        model.getOrCreateClass("TaxonSynonym");
-        taxon.addField("synonyms", FieldType.ENTITY, FieldCardinality.COLLECTION)
-                .entityClassName("TaxonSynonym");
-        taxon.addField("parentTaxa", FieldType.ENTITY, FieldCardinality.COLLECTION)
-                .entityClassName("Taxon");
-        var children = taxon.addField("childTaxa", FieldType.ENTITY, FieldCardinality.COLLECTION);
-        children.entityClassName("Taxon");
-        children.mapping().productionKind(FieldProductionKind.INVERT);
+    @Test void publicationKeepsForwardAndInverseReferencesToOmittedMembers() {
         var population = new PopulationSelection("Published taxa");
         population.className("Taxon");
         population.omitMembersListedIn("synonyms");
@@ -176,27 +166,18 @@ class PublishedPopulationMembersTest {
         parent.put("parentTaxa", List.of(ancestor));
         accepted.put("childTaxa", List.of(alias));
 
-        var published = PublishedPopulationMembers.select(model, population,
+        var published = PublishedPopulationMembers.select(population,
                 List.of(accepted, child, parent, ancestor, alias), GenerationLog.NOOP);
 
-        assertEquals(List.of(accepted, child, parent, ancestor), published);
+        assertEquals(List.of(accepted, child), published);
         assertEquals(List.of(parent), published.get(1).get("parentTaxa"));
-        assertEquals(List.of(ancestor), published.get(2).get("parentTaxa"));
+        assertEquals(List.of(ancestor), parent.get("parentTaxa"));
         assertEquals(3, ((List<?>) published.getFirst().get("synonyms")).size());
-        assertEquals(List.of(alias), accepted.get("childTaxa"));
+        assertEquals(List.of(alias), published.getFirst().get("childTaxa"));
+        assertEquals(Set.of("Taxon", "TaxonSynonym"), parent.directClassNames());
     }
 
-    @Test void publicationKeepsForwardReferencesOnNestedSynonymRecords() {
-        var model = new GeneratedProjectModel();
-        var taxon = model.rootClass();
-        taxon.className("Taxon");
-        var synonym = model.getOrCreateClass("TaxonSynonym");
-        taxon.addField("synonyms", FieldType.ENTITY, FieldCardinality.COLLECTION)
-                .entityClassName("TaxonSynonym");
-        taxon.addField("parentTaxon", FieldType.ENTITY, FieldCardinality.SINGLE)
-                .entityClassName("Taxon");
-        synonym.addField("documentedParent", FieldType.ENTITY, FieldCardinality.SINGLE)
-                .entityClassName("Taxon");
+    @Test void publicationPreservesBothRolesAndTheirFieldsOnNestedRecords() {
         var population = new PopulationSelection("Published taxa");
         population.className("Taxon");
         population.omitMembersListedIn("synonyms");
@@ -212,13 +193,14 @@ class PublishedPopulationMembersTest {
         nested.put("documentedParent", needed);
         nested.put("parentTaxon", unneeded);
 
-        var published = PublishedPopulationMembers.select(model, population,
+        var published = PublishedPopulationMembers.select(population,
                 List.of(accepted, other, nested, needed, unneeded), GenerationLog.NOOP);
 
-        assertEquals(List.of(accepted, other, needed), published);
+        assertEquals(List.of(accepted, other), published);
         var publishedNested = (WikidataDynamicObject) ((List<?>) published.getFirst().get("synonyms")).getFirst();
-        assertEquals(Set.of("TaxonSynonym"), publishedNested.directClassNames());
-        assertSame(published.getLast(), publishedNested.get("documentedParent"));
+        assertEquals(Set.of("Taxon", "TaxonSynonym"), publishedNested.directClassNames());
+        assertSame(needed, publishedNested.get("documentedParent"));
+        assertSame(unneeded, publishedNested.get("parentTaxon"));
         assertEquals(List.of(needed, unneeded), published.get(1).get("synonyms"));
         assertEquals(Set.of("Taxon", "TaxonSynonym"), nested.directClassNames());
     }

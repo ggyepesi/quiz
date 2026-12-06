@@ -464,8 +464,12 @@ public class GeneratedProjectModel {
     }
 
     String importedGraphInputProblem(GraphClassSource graph, ImportedGraphInputs inputs) {
-        if (!graph.acceptsStopInput(inputs.stopAt())) {
-            return "Choose a stopping value allowed by the imported graph.";
+        try {
+            if (!graph.acceptsStopInput(this, inputs.stopAt())) {
+                return "Choose a stopping value allowed by the imported graph.";
+            }
+        } catch (IllegalArgumentException invalidOrder) {
+            return invalidOrder.getMessage();
         }
         if (!inputs.outputClassId().isEmpty()) {
             var output = inputs.resolvedOutput(this);

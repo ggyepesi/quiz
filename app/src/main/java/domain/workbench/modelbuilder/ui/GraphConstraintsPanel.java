@@ -131,6 +131,16 @@ final class GraphConstraintsPanel extends JPanel {
     private final JComboBox<DirectionChoice> repeatStopDirection = new JComboBox<>(DirectionChoice.values());
     private final JTextField repeatStopQid = new JTextField(9);
     private final JTextField repeatValueOrder = new JTextField();
+    private record LevelVocabulary(String id, String label) {
+        @Override public String toString() { return label; }
+    }
+    private static final LevelVocabulary INLINE_LEVELS = new LevelVocabulary("", "None or inline order");
+    private final JComboBox<LevelVocabulary> levelVocabularyBox = new JComboBox<>();
+    private final JCheckBox reverseLevels = new JCheckBox("Read the vocabulary in reverse order");
+    private final JCheckBox includeBeyondCutoff = new JCheckBox("Keep the first listed level at or beyond the cutoff");
+    private final JCheckBox passUnlistedLevels = new JCheckBox("Continue through missing or unlisted levels");
+    private final JTextField firstLevelQid = new JTextField(9);
+    private final JPanel firstLevelRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 3, 0));
     private final JPanel repeatStopRow = new JPanel();
     private final JTextField evidencePidField = new JTextField(8);
     private final JComboBox<DirectionChoice> evidenceDirectionBox =
@@ -318,6 +328,7 @@ final class GraphConstraintsPanel extends JPanel {
         loading = true;
         try {
             refreshClasses();
+            refreshLevelVocabularies();
             GraphDiscoveryConfiguration saved = configurationOf(clazz);
             clearDraftControls();
             refreshStartInputs();
@@ -367,7 +378,7 @@ final class GraphConstraintsPanel extends JPanel {
                 GraphDiscoveryConfiguration.PopulationOperation.NARROW);
         admissionPopulationBox.setSelectedItem("");
         repeatUntilStable.setSelected(false);
-        loadRepeatStop(null, List.of());
+        loadRepeatStop(null, List.of(), null);
         evidenceModel.clear();
         testsModel.clear();
         evidencePidField.setText("");
@@ -498,7 +509,8 @@ final class GraphConstraintsPanel extends JPanel {
                 populationOperationBox.getSelectedItem(), selectedAdmissionPopulation(),
                 repeatUntilStable.isSelected(), cleanPid(repeatStopPid.getText()),
                 repeatStopDirection.getSelectedItem(), cleanQid(repeatStopQid.getText()),
-                repeatValueOrder.getText(),
+                repeatValueOrder.getText(), levelVocabularyBox.getSelectedItem(), reverseLevels.isSelected(),
+                includeBeyondCutoff.isSelected(), passUnlistedLevels.isSelected(), cleanQid(firstLevelQid.getText()),
                 elements(evidenceModel), elements(testsModel),
                 reviewBox.getSelectedItem());
     }
@@ -541,6 +553,7 @@ final class GraphConstraintsPanel extends JPanel {
         repeatStopDirection.setName("graph.repeatStopDirection");
         repeatStopQid.setName("graph.repeatStopEntity");
         repeatValueOrder.setName("graph.repeatValueOrder");
+        levelVocabularyBox.setName("graph.levelVocabulary");
         evidencePidField.setName("graph.evidenceProperty");
         evidenceDirectionBox.setName("graph.evidenceDirection");
         testPidField.setName("graph.testProperty");
@@ -599,6 +612,7 @@ final class GraphConstraintsPanel extends JPanel {
         directionBox.addActionListener(e -> refreshArrow());
         targetUseBox.addActionListener(e -> refreshTargetState());
         repeatUntilStable.addItemListener(e -> repeatStopRow.setVisible(repeatUntilStable.isSelected()));
+        levelVocabularyBox.addActionListener(e -> refreshLevelControls());
         testKindBox.addActionListener(e -> refreshTestQidState());
         apply.addActionListener(e -> applyEdits());
         clear.addActionListener(e -> {
@@ -657,9 +671,10 @@ final class GraphConstraintsPanel extends JPanel {
         if (stop != null) {
             addLine(editor, "Stop when " + labelledPid(stop.relation().relationId()) + " reaches:",
                     WikidataIdLines.qid(stopQid));
-            if (!node.repeatValueOrder().isEmpty()) {
+            var order = GraphClassSource.levelOrder(model, node);
+            if (!order.isEmpty()) {
                 var allowed = WikidataIdLines.text();
-                allowed.setPlainText(valueOrderText(node.repeatValueOrder()));
+                allowed.setPlainText(valueOrderText(order));
                 addLine(editor, "Choose one of:", allowed);
             }
         }
@@ -765,8 +780,15 @@ final class GraphConstraintsPanel extends JPanel {
         stop.add(repeatStopDirection);
         stop.add(WikidataIdLines.qid(repeatStopQid));
         repeatStopRow.add(stop);
+        addLine(repeatStopRow, "Level vocabulary:", levelVocabularyBox);
         addLine(repeatStopRow, "Ordered values (optional):", WikidataIdLines.qidList(repeatValueOrder));
-        repeatStopRow.add(new JLabel("When ordered, values after the cutoff or outside this list are excluded."));
+        repeatStopRow.add(reverseLevels);
+        firstLevelRow.add(new JLabel("First level to consider (optional)"));
+        firstLevelRow.add(WikidataIdLines.qid(firstLevelQid));
+        repeatStopRow.add(firstLevelRow);
+        repeatStopRow.add(includeBeyondCutoff);
+        repeatStopRow.add(passUnlistedLevels);
+        refreshLevelControls();
         repeatStopRow.setVisible(repeatUntilStable.isSelected());
         nodePanel.add(repeatStopRow);
         return nodePanel;
@@ -1148,7 +1170,7 @@ final class GraphConstraintsPanel extends JPanel {
         replace(alternativeModel, node.alternativeEdges());
         populationOperationBox.setSelectedItem(node.populationOperation());
         repeatUntilStable.setSelected(node.repeatUntilStable());
-        loadRepeatStop(node.repeatStop(), node.repeatValueOrder());
+        loadRepeatStop(node.repeatStop(), node.repeatValueOrder(), node.levelCutoff());
         admissionPopulationBox.setSelectedItem(node.admissionPopulationSelection());
         targetUseBox.setSelectedItem(node.use());
         if (!selectClass(targetClassBox, node.populationClass())
@@ -1193,7 +1215,7 @@ final class GraphConstraintsPanel extends JPanel {
                     ? missingOutputClass(saved.populationClass())
                     : "Choose the output class for this node");
         }
-        return new GraphDiscoveryConfiguration.NextNode(
+        var node = new GraphDiscoveryConfiguration.NextNode(
                 new GraphRelation(PROVIDER, pid), direction().direction, use,
                 use == GraphDiscoveryConfiguration.NodeUse.CLASS_POPULATION
                         ? targetClass.className() : "",
@@ -1201,15 +1223,62 @@ final class GraphConstraintsPanel extends JPanel {
                 (GraphDiscoveryConfiguration.PopulationOperation)
                         populationOperationBox.getSelectedItem(),
                 repeatUntilStable.isSelected(), selectedAdmissionPopulation(),
-                selectionId(selectedAdmissionPopulation()), editedRepeatStop(), editedRepeatValueOrder());
+                selectionId(selectedAdmissionPopulation()), editedRepeatStop(), editedRepeatValueOrder(),
+                editedLevelCutoff());
+        if (node.levelCutoff() != null) node.withResolvedLevels(GraphClassSource.levelOrder(model, node));
+        return node;
     }
 
-    private void loadRepeatStop(GraphRelationReaches stop, List<EntityRef> order) {
+    private void loadRepeatStop(GraphRelationReaches stop, List<EntityRef> order,
+            GraphDiscoveryConfiguration.LevelCutoff cutoff) {
         repeatStopPid.setText(stop == null ? "" : stop.relation().relationId());
         repeatStopDirection.setSelectedItem(stop != null && stop.direction() == GraphTraversalDirection.INCOMING
                 ? DirectionChoice.IN : DirectionChoice.OUT);
         repeatStopQid.setText(stop == null ? "" : stop.entity().id());
         repeatValueOrder.setText(valueOrderText(order));
+        levelVocabularyBox.setSelectedItem(INLINE_LEVELS);
+        if (cutoff != null) {
+            for (int i = 0; i < levelVocabularyBox.getItemCount(); i++) {
+                if (levelVocabularyBox.getItemAt(i).id().equals(cutoff.vocabularyId())) {
+                    levelVocabularyBox.setSelectedIndex(i);
+                    break;
+                }
+            }
+            if (levelVocabularyBox.getSelectedItem() == INLINE_LEVELS) {
+                var missing = new LevelVocabulary(cutoff.vocabularyId(), "Unavailable vocabulary");
+                levelVocabularyBox.addItem(missing);
+                levelVocabularyBox.setSelectedItem(missing);
+            }
+        }
+        reverseLevels.setSelected(cutoff != null && cutoff.reverseOrder());
+        includeBeyondCutoff.setSelected(cutoff != null && cutoff.includeBeyondCutoff());
+        passUnlistedLevels.setSelected(cutoff != null && cutoff.passUnlistedLevels());
+        firstLevelQid.setText(cutoff == null ? "" : cutoff.firstLevelQid());
+    }
+
+    private void refreshLevelVocabularies() {
+        levelVocabularyBox.removeAllItems();
+        levelVocabularyBox.addItem(INLINE_LEVELS);
+        model.selections().stream().filter(VocabularySelection.class::isInstance)
+                .forEach(selection -> levelVocabularyBox.addItem(new LevelVocabulary(
+                        selection.declarationId(), selection.name())));
+    }
+
+    private void refreshLevelControls() {
+        boolean named = levelVocabularyBox.getSelectedItem() instanceof LevelVocabulary vocabulary
+                && !vocabulary.id().isEmpty();
+        repeatValueOrder.setEnabled(!named);
+        reverseLevels.setVisible(named);
+        firstLevelRow.setVisible(named);
+        includeBeyondCutoff.setVisible(named);
+        passUnlistedLevels.setVisible(named);
+    }
+
+    private GraphDiscoveryConfiguration.LevelCutoff editedLevelCutoff() {
+        if (!repeatUntilStable.isSelected() || !(levelVocabularyBox.getSelectedItem() instanceof LevelVocabulary vocabulary)
+                || vocabulary.id().isEmpty()) return null;
+        return new GraphDiscoveryConfiguration.LevelCutoff(vocabulary.id(), reverseLevels.isSelected(),
+                includeBeyondCutoff.isSelected(), passUnlistedLevels.isSelected(), cleanQid(firstLevelQid.getText()));
     }
 
     private static String valueOrderText(List<EntityRef> order) {
@@ -1218,7 +1287,7 @@ final class GraphConstraintsPanel extends JPanel {
 
     private List<EntityRef> editedRepeatValueOrder() {
         var text = repeatValueOrder.getText().strip();
-        if (!repeatUntilStable.isSelected() || text.isEmpty()) return List.of();
+        if (!repeatUntilStable.isSelected() || text.isEmpty() || editedLevelCutoff() != null) return List.of();
         return java.util.Arrays.stream(text.split("\\s+")).map(EntityRef::wikidata).toList();
     }
 

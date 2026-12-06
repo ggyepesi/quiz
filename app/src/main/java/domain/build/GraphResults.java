@@ -276,6 +276,15 @@ public final class GraphResults {
         java.util.Set<String> populations = new java.util.TreeSet<>();
         if (source.startNode() != null) populations.add(source.startNode().populationSelection());
         source.nextNodes().forEach(node -> populations.add(node.admissionPopulationSelection()));
+        for (var node : source.nextNodes()) {
+            if (node.levelCutoff() == null) continue;
+            text.append('\n').append(node.levelCutoff()).append('=');
+            try {
+                text.append(domain.config.GraphClassSource.levelOrder(model, node));
+            } catch (IllegalArgumentException invalidOrder) {
+                text.append(invalidOrder.getMessage());
+            }
+        }
         for (String name : populations) {
             if (name == null || name.isBlank()) continue;
             if (model.findSelection(name) instanceof domain.config.PopulationSelection p) {

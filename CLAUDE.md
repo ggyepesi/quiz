@@ -380,9 +380,11 @@ construct per thing produced:
    consume it through the same named-selection reference used by vocabularies; they do not
    require the same QIDs to be copied into a second `VocabularySelection`.
    A publication may omit members named by one declared reference field on its own members.
-   The referenced entity stays on its owner's card with its source identity. Publication only
-   omits an in-scope member with one direct owner that is itself retained. Chains, cycles and
-   multiple owners stay in the published population and are reported.
+   Publication only omits an in-scope member with one direct owner that is itself retained.
+   Chains, cycles and multiple owners stay in the published population and are reported.
+   References keep their original identities, classes and links. The saved selection supplies
+   the imported role's members for classification, including on offline Remap. A typed
+   reference alone gives no membership in that selection.
 
    A **transformed class is not a population selection and not an ordinary subclass**.
    Its saved `TransformationClassSource` is stored on that class, as the population-source

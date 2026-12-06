@@ -197,11 +197,15 @@ public final class GraphConfigurationProjection {
                     ConfigurationNode.Kind.STORED_CONFIGURATION,
                     "Repeat until stable", NODE, List.of()));
             if (value.repeatStop() != null) {
+                var levelReferences = reference(nodeReferences,
+                        ConfigurationReferenceInventory.Relation.GRAPH_LEVEL_VOCABULARY,
+                        prefix + "/repeat/levels", NODE).stream().toList();
                 children.add(node(owner, prefix + "/repeat/stop",
                         ConfigurationNode.Kind.STORED_CONFIGURATION,
-                        (value.repeatValueOrder().isEmpty() ? "Stop a branch when " : "Cutoff for ordered values when ")
+                        (value.repeatValueOrder().isEmpty() && value.levelCutoff() == null
+                                ? "Stop a branch when " : "Cutoff for ordered levels when ")
                                 + evidenceTestCaption(value.repeatStop(),
-                                Function.identity(), Function.identity()), NODE, List.of()));
+                                Function.identity(), Function.identity()), NODE, levelReferences));
             }
         }
         children.add(evidence(owner, prefix, value.evidenceCondition()));

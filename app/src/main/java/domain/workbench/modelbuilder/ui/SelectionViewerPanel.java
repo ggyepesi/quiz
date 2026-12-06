@@ -2,8 +2,10 @@ package domain.workbench.modelbuilder.ui;
 
 import wikidata.WikidataSparqlClient;
 import wikidata.api.WikidataApiClient;
+import wikidata.ui.WikidataLinks;
 import domain.runtime.SelectionContentResolver;
 import domain.runtime.WikidataDynamicObject;
+import domain.config.ConfigurationReferenceInventory;
 import domain.config.GeneratedProjectModel;
 import domain.config.PopulationSelection;
 import domain.config.Selection;
@@ -12,6 +14,7 @@ import domain.workbench.ui.SelectionsButton;
 import domain.workbench.ui.WorkbenchSelections;
 import objectview.Viewable;
 import objectview.view.SearchableView;
+import process.swing.Dialogs;
 
 import javax.swing.*;
 import java.awt.*;
@@ -37,6 +40,7 @@ public class SelectionViewerPanel extends JPanel {
     private final JPanel reusableHolder = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
     private final JButton removeButton = new JButton("Remove selected");
     private final JButton addQids = new JButton("Add QIDs…");
+    private final JButton editLevelOrder = new JButton("Edit level order…");
     private boolean editingEnabled = true;
     private final JButton addPopulationMembers = new JButton("Add selected instances");
     private final JCheckBox publishInstances = new JCheckBox("Publish instances during Build");
@@ -76,6 +80,7 @@ public class SelectionViewerPanel extends JPanel {
         entityActions.add(reusableHolder);
         addQids.setVisible(false);
         entityActions.add(addQids);
+        entityActions.add(editLevelOrder);
         entityActions.add(addPopulationMembers);
         entityActions.add(removeButton);
         entityActions.add(publishInstances);
@@ -96,6 +101,7 @@ public class SelectionViewerPanel extends JPanel {
         selectionBox.addActionListener(e -> showChosen());
         removeButton.addActionListener(e -> removeSelectedEntities());
         addQids.addActionListener(e -> addQids());
+        editLevelOrder.addActionListener(e -> editLevelOrder());
         addPopulationMembers.addActionListener(e -> addPopulationMembers());
         publishInstances.addActionListener(e -> {
             if (chosenSelection() instanceof PopulationSelection population) {
@@ -189,6 +195,21 @@ public class SelectionViewerPanel extends JPanel {
                 ? java.util.Arrays.stream(qids.getText().split("[,;\\s]+"))
                     .filter(wikidata.WikidataIds::isQid).distinct().toList()
                 : List.of();
+    }
+
+    private void editLevelOrder() {
+        if (!(chosenSelection() instanceof VocabularySelection vocabulary) || !writable(vocabulary)) return;
+        var editor = new OrderedChoiceList<String>(true);
+        editor.mode(OrderedChoiceList.Mode.REORDER_ONLY);
+        editor.describe(WikidataLinks::labelledPlain);
+        editor.show(vocabulary.valueQids(), List.of());
+        if (Dialogs.choose(this, "Level order for " + vocabulary.name(), editor,
+                new String[]{"Apply", "Cancel"}, 1) != 0) return;
+        var order = editor.chosen();
+        if (order.equals(vocabulary.valueQids())) return;
+        vocabulary.valueQids(order);
+        showChosen();
+        afterChange.accept(vocabulary);
     }
 
     private Selection chosenSelection() {
@@ -403,6 +424,10 @@ public class SelectionViewerPanel extends JPanel {
                 && project.populationInputIds().contains(selectedPopulation.declarationId()));
         boolean writable = writable(selection);
         addQids.setEnabled(writable);
+        editLevelOrder.setVisible(addQids.isVisible() && writable && selection instanceof VocabularySelection
+                && ConfigurationReferenceInventory.of(project).references().stream().anyMatch(reference ->
+                        reference.relation() == ConfigurationReferenceInventory.Relation.GRAPH_LEVEL_VOCABULARY
+                                && reference.target().declarationId().equals(selection.declarationId())));
         boolean population = selection instanceof PopulationSelection;
         addPopulationMembers.setVisible(writable && population
                 && (!addQids.isVisible() || !populationMembers.apply((PopulationSelection) selection).isEmpty()));

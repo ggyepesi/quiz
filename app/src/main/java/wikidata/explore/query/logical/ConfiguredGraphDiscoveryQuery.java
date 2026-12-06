@@ -76,7 +76,7 @@ public final class ConfiguredGraphDiscoveryQuery
         if (model == null || graphClass == null || graphClass.graphSource() == null) {
             throw new IllegalArgumentException("Apply a discovery graph before running it");
         }
-        configuration = graphClass.graphSource().configurationFor(graphClass.className());
+        configuration = graphClass.graphSource().configurationFor(model, graphClass.className());
         String selectionName = configuration.startNode().populationSelection();
         List<String> qids;
         if (!selectionName.isBlank()) {
@@ -155,6 +155,12 @@ public final class ConfiguredGraphDiscoveryQuery
                 if (!node.repeatValueOrder().isEmpty()) {
                     parameters.put(prefix + "OrderedValues",
                             node.repeatValueOrder().stream().map(EntityRef::id).toList().toString());
+                }
+                if (node.levelCutoff() != null) {
+                    parameters.put(prefix + "Cutoff", node.levelCutoff().includeBeyondCutoff()
+                            ? "Keep the first listed level at or beyond the cutoff" : "Exclude levels beyond the cutoff");
+                    parameters.put(prefix + "UnlistedLevels", node.levelCutoff().passUnlistedLevels()
+                            ? "Continue through missing or unlisted levels" : "Exclude missing or unlisted levels");
                 }
             }
             if (!node.admissionPopulationSelection().isBlank()) {

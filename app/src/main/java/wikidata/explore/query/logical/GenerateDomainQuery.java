@@ -159,6 +159,7 @@ public class GenerateDomainQuery implements Query<GenerationRun> {
                             materializedInputs =
                             domain.build.ImportedMaterializedPopulationInputs
                                     .resolve(project, domainStorage);
+                    materializedInputs.refreshRunSelections(project);
                     for (GeneratedClassModel cls : project.classes()) {
                         domain.build.PopulationSourceExecution.Resolution
                                 populationInput =

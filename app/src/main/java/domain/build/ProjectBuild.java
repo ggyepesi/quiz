@@ -584,7 +584,7 @@ public final class ProjectBuild {
                     GeneratedClassModel outputClass = model.findClass(population.className());
                     run = run != null ? run : loaded(model, storage, snapshot, say);
                     List<domain.runtime.WikidataDynamicObject> published =
-                            PublishedPopulationMembers.select(model, population, run.dynamicObjects(),
+                            PublishedPopulationMembers.select(population, run.dynamicObjects(),
                                     GenerationLog.of(say));
                     List<String> qids = published.stream()
                             .map(domain.runtime.WikidataDynamicObject::getIdentifier)

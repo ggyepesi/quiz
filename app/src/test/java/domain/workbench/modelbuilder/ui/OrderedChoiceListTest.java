@@ -94,6 +94,22 @@ class OrderedChoiceListTest {
         assertEquals(List.of("year", "category"), list.chosen());
     }
 
+    @Test void reorderOnlyMovesExistingLevelsAndKeepsMembershipFixed() {
+        OrderedChoiceList<String> list = new OrderedChoiceList<>(true);
+        list.show(List.of("class", "order"), List.of("family"));
+        list.mode(OrderedChoiceList.Mode.REORDER_ONLY);
+        chosenList(list).setSelectedIndex(1);
+        available(list).setSelectedItem("family");
+
+        assertFalse(button(list, "add").isVisible());
+        assertFalse(button(list, "remove").isVisible());
+        assertFalse(button(list, "add").isEnabled());
+        assertFalse(button(list, "remove").isEnabled());
+        button(list, "up").doClick();
+
+        assertEquals(List.of("order", "class"), list.chosen());
+    }
+
     /** A default is replaced by the first real choice, never compounded with it. */
     @Test void addingToADefaultReplacesIt() {
         OrderedChoiceList<String> list = new OrderedChoiceList<>(true);

@@ -75,6 +75,7 @@ public final class ConfigurationReferenceInventory {
         GRAPH_START_POPULATION,
         GRAPH_OUTPUT_CLASS,
         GRAPH_ADMISSION_POPULATION,
+        GRAPH_LEVEL_VOCABULARY,
         COMPANION_SUBJECT_FIELD,
         COMPANION_VALUE_FIELD,
         COMPANION_ROLE_FIELD,
@@ -638,6 +639,10 @@ public final class ConfigurationReferenceInventory {
                         "admission population", true,
                         (id, name) -> replaceGraphNode(graph, at,
                                 graph.nextNodes().get(at).withAdmission(id, name)));
+            }
+            if (node.levelCutoff() != null) {
+                add(entries, nodeSite, selectionTarget(project, node.levelCutoff().vocabularyId(), ""),
+                        Relation.GRAPH_LEVEL_VOCABULARY, "level vocabulary", true, null);
             }
         }
     }

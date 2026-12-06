@@ -62,6 +62,12 @@ public final class GeneratedProjectModelStore {
         // only neutral foundations.
         mapper.addMixIn(GraphNodeCondition.class, GraphNodeConditionJson.class);
         mapper.addMixIn(GraphDiscoveryConfiguration.NextNode.class, GraphNextNodeJson.class);
+        mapper.addMixIn(GraphDiscoveryConfiguration.LevelCutoff.class, GraphLevelCutoffJson.class);
+    }
+
+    private abstract static class GraphLevelCutoffJson {
+        @JsonInclude(JsonInclude.Include.NON_EMPTY)
+        String firstLevelQid;
     }
 
     private abstract static class GraphNextNodeJson {
@@ -70,6 +76,9 @@ public final class GeneratedProjectModelStore {
 
         @JsonInclude(JsonInclude.Include.NON_EMPTY)
         List<EntityRef> repeatValueOrder;
+
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        GraphDiscoveryConfiguration.LevelCutoff levelCutoff;
     }
 
     @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "kind")

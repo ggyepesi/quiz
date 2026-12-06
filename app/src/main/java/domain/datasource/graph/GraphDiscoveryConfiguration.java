@@ -25,6 +25,16 @@ public record GraphDiscoveryConfiguration(String name, StartNode startNode, List
         }
     }
 
+    /** A saved vocabulary in traversal order, with explicit exceptions to the strict cutoff. */
+    public record LevelCutoff(String vocabularyId, boolean reverseOrder,
+            boolean includeBeyondCutoff, boolean passUnlistedLevels,
+            String firstLevelQid) {
+        public LevelCutoff {
+            vocabularyId = required(vocabularyId, "Choose a vocabulary for the ordered levels");
+            firstLevelQid = firstLevelQid == null ? "" : firstLevelQid.trim();
+        }
+    }
+
     /**
      * A class start reads QIDs from its currently loaded instances. A population start
      * reads the exact QIDs owned by that saved population selection. The selection is
@@ -69,7 +79,8 @@ public record GraphDiscoveryConfiguration(String name, StartNode startNode, List
             String admissionPopulationSelection,
             String admissionPopulationSelectionId,
             GraphRelationReaches repeatStop,
-            List<EntityRef> repeatValueOrder) {
+            List<EntityRef> repeatValueOrder,
+            LevelCutoff levelCutoff) {
         public NextNode(GraphRelation property, GraphTraversalDirection directionFromPrevious,
                 NodeUse use, String populationClass, GraphEvidenceCondition evidenceCondition) {
             this(property, directionFromPrevious, use, populationClass, evidenceCondition,
@@ -108,30 +119,48 @@ public record GraphDiscoveryConfiguration(String name, StartNode startNode, List
                     alternativeEdges, populationOperation, repeatUntilStable,
                     admissionPopulationSelection, admissionPopulationSelectionId, repeatStop, List.of());
         }
+        public NextNode(GraphRelation property, GraphTraversalDirection directionFromPrevious,
+                NodeUse use, String populationClass, GraphEvidenceCondition evidenceCondition,
+                List<Edge> alternativeEdges, PopulationOperation populationOperation,
+                boolean repeatUntilStable, String admissionPopulationSelection, String admissionPopulationSelectionId,
+                GraphRelationReaches repeatStop, List<EntityRef> repeatValueOrder) {
+            this(property, directionFromPrevious, use, populationClass, evidenceCondition, alternativeEdges,
+                    populationOperation, repeatUntilStable, admissionPopulationSelection,
+                    admissionPopulationSelectionId, repeatStop, repeatValueOrder, null);
+        }
         public NextNode withRepeatStop(EntityRef value) {
             return new NextNode(property, directionFromPrevious, use, populationClass,
                     evidenceCondition, alternativeEdges, populationOperation, repeatUntilStable,
                     admissionPopulationSelection, admissionPopulationSelectionId,
                     new GraphRelationReaches(repeatStop.relation(), repeatStop.direction(), value),
-                    repeatValueOrder);
+                    repeatValueOrder, levelCutoff);
         }
         /** The same node, admitting the population by its current id and name. */
         public NextNode withAdmission(String id, String name) {
             return new NextNode(property, directionFromPrevious, use, populationClass,
                     evidenceCondition, alternativeEdges, populationOperation,
-                    repeatUntilStable, name, id, repeatStop, repeatValueOrder);
+                    repeatUntilStable, name, id, repeatStop, repeatValueOrder, levelCutoff);
         }
         /** The same node, producing its output into {@code className}. */
         public NextNode withPopulationClass(String className) {
             return new NextNode(property, directionFromPrevious, use, className,
                     evidenceCondition, alternativeEdges, populationOperation,
                     repeatUntilStable, admissionPopulationSelection,
-                    admissionPopulationSelectionId, repeatStop, repeatValueOrder);
+                    admissionPopulationSelectionId, repeatStop, repeatValueOrder, levelCutoff);
+        }
+        /** The executable node, with its vocabulary resolved to concrete values. */
+        public NextNode withResolvedLevels(List<EntityRef> levels) {
+            return new NextNode(property, directionFromPrevious, use, populationClass,
+                    evidenceCondition, alternativeEdges, populationOperation, repeatUntilStable,
+                    admissionPopulationSelection, admissionPopulationSelectionId, repeatStop, levels, levelCutoff);
         }
         public NextNode {
             if (property == null) throw new IllegalArgumentException("Edge property is required");
             if (repeatStop != null && !repeatUntilStable) {
                 throw new IllegalArgumentException("A stop condition requires a repeating edge");
+            }
+            if (levelCutoff != null && repeatStop == null) {
+                throw new IllegalArgumentException("An ordered level cutoff requires a stopping property and value");
             }
             repeatValueOrder = repeatValueOrder == null ? List.of() : List.copyOf(repeatValueOrder);
             if (!repeatValueOrder.isEmpty() && (repeatStop == null

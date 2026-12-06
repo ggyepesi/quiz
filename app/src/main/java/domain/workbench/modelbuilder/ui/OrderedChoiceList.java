@@ -46,6 +46,7 @@ final class OrderedChoiceList<T> extends JPanel {
     private final JButton remove = new JButton("Remove");
     private final JButton up = new JButton("Up");
     private final JButton down = new JButton("Down");
+    private final JLabel availableLabel = new JLabel("Available:");
     private final UnaryOperator<T> newOccurrence;
     private final Function<T, ?> uniqueKey;
     private Runnable onChange = () -> { };
@@ -83,10 +84,9 @@ final class OrderedChoiceList<T> extends JPanel {
             buttons.add(down);
         }
         buttons.add(Box.createVerticalStrut(8));
-        JLabel label = new JLabel("Available:");
-        label.setToolTipText("What could be added. Add puts the chosen one into the "
+        availableLabel.setToolTipText("What could be added. Add puts the chosen one into the "
                 + "list; Remove takes the selected row out of it.");
-        buttons.add(label);
+        buttons.add(availableLabel);
         buttons.add(available);
 
         add(new JScrollPane(chosen), BorderLayout.CENTER);
@@ -159,12 +159,13 @@ final class OrderedChoiceList<T> extends JPanel {
     }
 
     /**
-     * How much of this list a reader may change — three states, because two cannot say
-     * what an identity editor needs to say.
+     * Which edits a caller permits.
      */
     enum Mode {
         /** Add, remove and reorder freely. */
         EDITABLE,
+        /** The choices are fixed, but their order is editable. */
+        REORDER_ONLY,
         /**
          * The contents are a DEFAULT that adding replaces. A Source class shows "source
          * identity" until a field key is chosen; removing it would leave the class with
@@ -186,6 +187,11 @@ final class OrderedChoiceList<T> extends JPanel {
     void mode(Mode value) {
         mode = value == null ? Mode.EDITABLE : value;
         chosen.setEnabled(mode != Mode.FIXED);
+        boolean showMembershipControls = mode != Mode.REORDER_ONLY;
+        add.setVisible(showMembershipControls);
+        remove.setVisible(showMembershipControls);
+        availableLabel.setVisible(showMembershipControls);
+        available.setVisible(showMembershipControls);
         refreshEnablement();
     }
 
@@ -234,11 +240,12 @@ final class OrderedChoiceList<T> extends JPanel {
     private void refreshEnablement() {
         int index = chosen.getSelectedIndex();
         boolean modifiable = editingEnabled && mode == Mode.EDITABLE;
-        boolean addable = editingEnabled && mode != Mode.FIXED;
+        boolean reorderable = editingEnabled && (mode == Mode.EDITABLE || mode == Mode.REORDER_ONLY);
+        boolean addable = editingEnabled && (mode == Mode.EDITABLE || mode == Mode.REPLACED_BY_ADDING);
         available.setEnabled(addable);
         add.setEnabled(addable && available.getSelectedItem() != null);
         remove.setEnabled(modifiable && index >= 0);
-        up.setEnabled(modifiable && index > 0);
-        down.setEnabled(modifiable && index >= 0 && index < chosenModel.size() - 1);
+        up.setEnabled(reorderable && index > 0);
+        down.setEnabled(reorderable && index >= 0 && index < chosenModel.size() - 1);
     }
 }

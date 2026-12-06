@@ -6,6 +6,7 @@ import domain.runtime.WikidataDynamicObject;
 import domain.config.EntityRepresentationRule;
 import domain.config.EntityRepresentations;
 import domain.config.GeneratedProjectModel;
+import domain.config.ImportedPopulationInputs;
 import domain.config.RoleSelection;
 
 import java.util.Collection;
@@ -51,14 +52,16 @@ final class EntityKindCandidates {
                         role.name(), ignored -> new LinkedHashSet<>()).add(object.qid());
             }
         }
-        // A directly stamped population is also a valid contextual source. The role
-        // materialization above is still needed after a previous pass has replaced its
-        // compatibility stamp: the owning field remains the durable source of membership.
+        // A published role's saved selections supply its members. Other typed records
+        // in that graph still resolve as references, including after snapshot reload.
+        Map<String, Set<String>> publishedMembers = ImportedPopulationInputs.of(model).publishedRoleMembers(model);
         for (WikidataDynamicObject object : domain.runtime.WikidataObjectGraph
                 .reachable(pool)) {
             if (object == null || object.isPart() || !WikidataIds.isQid(object.qid())) continue;
             objectsByQid.putIfAbsent(object.qid(), object);
             for (String className : object.directClassNames()) {
+                Set<String> selected = publishedMembers.get(className);
+                if (selected != null && !selected.contains(object.qid())) continue;
                 membersByRoleClass.computeIfAbsent(
                         className, ignored -> new LinkedHashSet<>()).add(object.qid());
             }
