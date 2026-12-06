@@ -9,13 +9,18 @@ import org.junit.jupiter.api.Test;
 
 import javax.swing.JButton;
 import javax.swing.JList;
+import javax.swing.JTextArea;
+import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import java.awt.Component;
 import java.awt.Container;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class WikipediaSectionPathsTest {
     @Test void retainedHeadingsShowDistinctArticleCoverageAndTheExactTextToBeRead() {
@@ -27,8 +32,8 @@ class WikipediaSectionPathsTest {
         var unrelated = article("Q4", "Third tree", section("Bark", "Top-level bark."));
         var noArticle = new WikidataDynamicObject("Q5", "Missing article");
 
-        var retained = WikipediaDiscoveryQuery.retained(
-                WikipediaSectionPicker.retainedMembers(List.of(first, sameArticle, second, unrelated, noArticle)));
+        var retained = WikipediaSectionPicker.retainedArticles(
+                List.of(first, sameArticle, second, unrelated, noArticle));
         var choices = WikipediaSectionPicker.choices(retained, List.of("description"));
 
         assertEquals(List.of("Description > Bark", "Appearance", "Bark"),
@@ -41,6 +46,63 @@ class WikipediaSectionPathsTest {
                 bark.exampleText());
         assertEquals(List.of(noArticle), WikipediaSectionPicker.unreadMembers(
                 List.of(first, sameArticle, second, unrelated, noArticle)));
+    }
+
+    @Test void coverageIncludesEveryRetainedArticleWhileNewFetchesAreBounded() {
+        int retainedCount = WikipediaDiscoveryQuery.MAX_ARTICLES + 10;
+        var members = new ArrayList<>(IntStream.rangeClosed(1, retainedCount)
+                .mapToObj(index -> article("Q" + index, "Tree " + index,
+                        section("Description", "Tree description."),
+                        index == retainedCount
+                                ? section("Bark", "Only the last retained article has this heading.")
+                                : section("Notes", "")))
+                .toList());
+        IntStream.rangeClosed(retainedCount + 1, retainedCount + 20)
+                .mapToObj(index -> new WikidataDynamicObject("Q" + index, "Tree " + index))
+                .forEach(members::add);
+
+        var choices = WikipediaSectionPicker.choices(WikipediaSectionPicker.retainedArticles(members), List.of());
+
+        assertEquals(List.of("Description", "Bark"),
+                choices.stream().map(WikipediaSectionPicker.SectionChoice::path).toList());
+        assertEquals(retainedCount, choices.getFirst().articles());
+        assertEquals(retainedCount, choices.getLast().total());
+        assertEquals(1, choices.getLast().articles());
+        assertEquals(8, WikipediaSectionPicker.unreadMembers(members).size());
+    }
+
+    @Test void typingFiltersFullPathsAndKeepsTheFilterWhenNewArticlesArrive() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            var tree = article("Q1", "First tree", section("Description", "Entire description",
+                    section("Bark", "Description bark.")),
+                    section("Uses", "Uses of the tree.", section("Bark", "Uses of bark.")));
+            var sample = article("Q2", "Second tree", section("Description", "", section("Leaves", "Leaf text.")));
+            var picker = new WikipediaSectionPicker(List.of());
+            picker.showArticles(WikipediaSectionPicker.retainedArticles(List.of(tree)), "");
+            var search = descendants(picker, JTextField.class).getFirst();
+            var headings = descendants(picker, JList.class).getFirst();
+            var preview = descendants(picker, JTextArea.class).getFirst();
+            var use = descendants(picker, JButton.class).stream()
+                    .filter(button -> "Use section".equals(button.getText())).findFirst().orElseThrow();
+
+            search.setText("DESCRIPTION>bar");
+            assertEquals(1, headings.getModel().getSize());
+            assertEquals("Description > Bark", ((WikipediaSectionPicker.SectionChoice) headings.getSelectedValue()).path());
+            assertTrue(preview.getText().contains("Description bark."));
+            assertTrue(use.isEnabled());
+
+            search.setText("leaves");
+            assertEquals(0, headings.getModel().getSize());
+            assertEquals("", preview.getText());
+            assertFalse(use.isEnabled());
+
+            picker.showArticles(WikipediaSectionPicker.retainedArticles(List.of(tree, sample)), "");
+            assertEquals("leaves", search.getText());
+            assertEquals(1, headings.getModel().getSize());
+            assertTrue(preview.getText().contains("Leaf text."));
+            search.setText("");
+            assertEquals(5, headings.getModel().getSize());
+        });
     }
 
     @Test void movingPathsChangesTheFallbackOrderAndReopensInThatOrder() throws Exception {

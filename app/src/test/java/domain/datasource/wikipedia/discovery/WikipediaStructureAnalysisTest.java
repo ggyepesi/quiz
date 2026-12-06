@@ -247,7 +247,7 @@ class WikipediaStructureAnalysisTest {
         assertEquals(List.of(article.instance()), result.tableHeaders().getFirst().members());
     }
 
-    @Test void retainedAnalysisCannotBypassTheExplicitArticleLimit() {
+    @Test void fetchingEnforcesTheExplicitArticleLimit() {
         List<WikidataDynamicObject> values = java.util.stream.IntStream.rangeClosed(
                         1, WikipediaDiscoveryQuery.MAX_ARTICLES + 1)
                 .mapToObj(index -> instance("Q" + index, "Entity " + index,
@@ -255,7 +255,7 @@ class WikipediaStructureAnalysisTest {
                 .toList();
 
         IllegalArgumentException failure = assertThrows(IllegalArgumentException.class,
-                () -> WikipediaDiscoveryQuery.retained(values));
+                () -> new WikipediaDiscoveryQuery(values));
 
         assertTrue(failure.getMessage().contains("at most "
                 + WikipediaDiscoveryQuery.MAX_ARTICLES));

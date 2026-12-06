@@ -17,6 +17,7 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
+import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import java.awt.BorderLayout;
 import java.awt.Component;
@@ -41,15 +42,19 @@ final class WikipediaSectionPicker extends JPanel {
 
     private final List<String> configured;
     private final JLabel status = new JLabel();
+    private final JTextField search = new JTextField();
+    private final JLabel matches = new JLabel();
     private final JList<SectionChoice> headings = new JList<>();
     private final JTextArea preview = new JTextArea(8, 48);
     private final JButton use = new JButton("Use section");
     private final JButton manual = new JButton("Enter heading…");
     private final JButton fetch = new JButton();
+    private final JButton close = new JButton("Close");
+    private List<SectionChoice> allHeadings = List.of();
     private boolean fetching;
     private String fetchCaption = "";
 
-    private WikipediaSectionPicker(List<String> configured) {
+    WikipediaSectionPicker(List<String> configured) {
         super(new BorderLayout(6, 6));
         this.configured = List.copyOf(configured);
         headings.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
@@ -58,11 +63,27 @@ final class WikipediaSectionPicker extends JPanel {
         preview.setEditable(false);
         preview.setLineWrap(true);
         preview.setWrapStyleWord(true);
+        JLabel searchLabel = new JLabel("Search headings");
+        searchLabel.setLabelFor(search);
+        search.setToolTipText("Search by the full heading path, such as Description > Bark.");
+        search.getDocument().addDocumentListener(SimpleDocumentListener.of(this::filterHeadings));
+        JPanel searchRow = new JPanel(new BorderLayout(6, 0));
+        searchRow.add(searchLabel, BorderLayout.WEST);
+        searchRow.add(search, BorderLayout.CENTER);
+        searchRow.add(matches, BorderLayout.EAST);
+
         JPanel articles = new JPanel(new BorderLayout(6, 6));
+        articles.add(searchRow, BorderLayout.NORTH);
         articles.add(new JScrollPane(headings), BorderLayout.CENTER);
         articles.add(new JScrollPane(preview), BorderLayout.SOUTH);
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        actions.add(fetch);
+        actions.add(manual);
+        actions.add(use);
+        actions.add(close);
         add(status, BorderLayout.NORTH);
         add(articles, BorderLayout.CENTER);
+        add(actions, BorderLayout.SOUTH);
         showPreview();
     }
 
@@ -70,7 +91,7 @@ final class WikipediaSectionPicker extends JPanel {
             SwingQueryRunner runner, List<String> configured, Consumer<String> add) {
         var dialog = Dialogs.reviewDialog(parent, "Choose a Wikipedia section");
         var picker = new WikipediaSectionPicker(configured);
-        var retained = WikipediaDiscoveryQuery.retained(retainedMembers(members));
+        var retained = retainedArticles(members);
         var pending = unreadMembers(members);
         picker.showArticles(retained, "");
         picker.wire(dialog, add, retained, pending, runner);
@@ -83,7 +104,6 @@ final class WikipediaSectionPicker extends JPanel {
 
     private void wire(JDialog dialog, Consumer<String> add, List<Article> retained,
             List<WikidataDynamicObject> pending, SwingQueryRunner runner) {
-        var close = new JButton("Close");
         var complete = Dialogs.<String>completion(dialog, path -> {
             if (path != null) add.accept(path);
         });
@@ -99,7 +119,7 @@ final class WikipediaSectionPicker extends JPanel {
             String entered = JOptionPane.showInputDialog(dialog,
                     "Enter a heading, or a subsection path such as Description > Bark.");
             if (entered == null || entered.isBlank()) return;
-            String path = entered.strip().replaceAll("\\s*>\\s*", " > ");
+            String path = normalizePath(entered);
             if (path.contains("|")) {
                 JOptionPane.showMessageDialog(dialog, "Enter one section path at a time.",
                         "Enter heading", JOptionPane.INFORMATION_MESSAGE);
@@ -127,47 +147,59 @@ final class WikipediaSectionPicker extends JPanel {
             use.setEnabled(false);
             status.setText("Fetching sample articles…");
             runner.runOnCompletion(WikipediaDiscoveryQuery.sample(pending), result -> {
-                finishFetch(close);
+                finishFetch();
                 fetch.setVisible(false);
                 var articles = new ArrayList<>(retained);
                 articles.addAll(result);
                 long unavailable = result.stream().filter(article -> !article.available()).count();
                 showArticles(articles, unavailable == 0 ? "" : unavailable + (unavailable == 1 ? " sample article" : " sample articles") + " unavailable. ");
             }, problem -> {
-                finishFetch(close);
+                finishFetch();
                 showArticles(retained, "Could not fetch the sample. ");
                 status.setToolTipText(problem.getMessage());
             }, () -> {
-                finishFetch(close);
+                finishFetch();
                 showArticles(retained, "Sample fetch cancelled. ");
             });
         });
-        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        actions.add(fetch);
-        actions.add(manual);
-        actions.add(use);
-        actions.add(close);
-        add(actions, BorderLayout.SOUTH);
         dialog.getRootPane().setDefaultButton(use);
     }
 
-    private void finishFetch(JButton close) {
+    private void finishFetch() {
         fetching = false;
         fetch.setText(fetchCaption);
         manual.setEnabled(true);
         close.setEnabled(true);
     }
 
-    private void showArticles(List<Article> articles, String prefix) {
-        List<SectionChoice> choices = choices(articles, configured);
-        headings.setListData(choices.toArray(SectionChoice[]::new));
+    void showArticles(List<Article> articles, String prefix) {
+        allHeadings = choices(articles, configured);
         long available = availableArticles(articles).size();
         String message = available == 0 ? "No articles available. You can enter a heading."
-                : (choices.isEmpty() ? "No additional headings with text in " : "Sections from ")
+                : (allHeadings.isEmpty() ? "No additional headings with text in " : "Sections from ")
                         + available + (available == 1 ? " article" : " articles");
         status.setText(prefix + message);
-        if (!choices.isEmpty()) headings.setSelectedIndex(0);
+        filterHeadings();
+    }
+
+    private void filterHeadings() {
+        String query = normalizePath(search.getText()).toLowerCase(Locale.ROOT);
+        SectionChoice selected = headings.getSelectedValue();
+        List<SectionChoice> visible = query.isEmpty() ? allHeadings : allHeadings.stream()
+                .filter(choice -> choice.path().toLowerCase(Locale.ROOT).contains(query)).toList();
+        headings.setListData(visible.toArray(SectionChoice[]::new));
+        if (!visible.isEmpty()) {
+            int selectedIndex = selected == null ? 0 : Math.max(0, visible.indexOf(selected));
+            headings.setSelectedIndex(selectedIndex);
+            headings.ensureIndexIsVisible(selectedIndex);
+        }
+        matches.setText(query.isEmpty() ? "" : visible.isEmpty() ? "No matching headings"
+                : visible.size() + " of " + allHeadings.size() + " headings");
         showPreview();
+    }
+
+    private static String normalizePath(String text) {
+        return text.strip().replaceAll("\\s*>\\s*", " > ");
     }
 
     private void showPreview() {
@@ -177,11 +209,9 @@ final class WikipediaSectionPicker extends JPanel {
         preview.setCaretPosition(0);
     }
 
-    static List<WikidataDynamicObject> retainedMembers(List<WikidataDynamicObject> members) {
-        Set<String> seen = new HashSet<>();
-        return members.stream().filter(value -> value.wikipediaArticle() != null)
-                .filter(value -> seen.add(articleKey(value)))
-                .limit(WikipediaDiscoveryQuery.MAX_ARTICLES).toList();
+    static List<Article> retainedArticles(List<WikidataDynamicObject> members) {
+        return WikipediaDiscoveryQuery.retained(
+                members.stream().filter(value -> value.wikipediaArticle() != null).toList());
     }
 
     static List<WikidataDynamicObject> unreadMembers(List<WikidataDynamicObject> members) {

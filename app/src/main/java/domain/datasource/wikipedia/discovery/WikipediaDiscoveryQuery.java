@@ -112,11 +112,11 @@ public final class WikipediaDiscoveryQuery
                 + " selected structured article(s) and " + infoboxes + " infobox(es).";
     }
 
-    /** Builds the same comparison input from evidence already retained in a snapshot. */
+    /** Builds offline comparison input without the request limit for fetching new articles. */
     public static List<Article> retained(List<WikidataDynamicObject> instances) {
-        return selected(instances).stream()
+        return distinctInstances(instances).stream()
                 .map(value -> new Article(value,
-                        domain.provenance.WikipediaCorrespondence.title(value),
+                        WikipediaCorrespondence.title(value),
                         value.wikipediaArticle(), value.infoboxParameters(),
                         value.wikipediaArticle() == null
                                 ? "No structured Wikipedia article is retained." : ""))
@@ -125,14 +125,18 @@ public final class WikipediaDiscoveryQuery
 
     private static List<WikidataDynamicObject> selected(
             List<WikidataDynamicObject> instances) {
-        List<WikidataDynamicObject> values = instances == null ? List.of()
-                : instances.stream().filter(java.util.Objects::nonNull).distinct().toList();
+        List<WikidataDynamicObject> values = distinctInstances(instances);
         if (values.size() > MAX_ARTICLES) {
             throw new IllegalArgumentException("Wikipedia discovery accepts at most "
                     + MAX_ARTICLES + " explicitly selected articles; " + values.size()
                     + " were selected.");
         }
         return values;
+    }
+
+    private static List<WikidataDynamicObject> distinctInstances(List<WikidataDynamicObject> instances) {
+        return instances == null ? List.of()
+                : instances.stream().filter(java.util.Objects::nonNull).distinct().toList();
     }
 
     /**
