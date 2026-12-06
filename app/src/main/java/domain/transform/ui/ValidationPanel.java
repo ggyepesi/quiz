@@ -14,6 +14,7 @@ import domain.datasource.wikipedia.WikipediaTableRows;
 
 import objectview.Viewable;
 import objectview.field.FieldPath;
+import objectview.field.FieldRole;
 import objectview.field.FieldSet;
 import objectview.search.SearchPanel;
 import objectview.viewconfig.FieldRow;
@@ -2728,7 +2729,8 @@ public final class ValidationPanel extends JPanel {
 
     private boolean supportsManualValue() {
         var schema = DomainSchemas.resolve(domain, selectedFieldType, selectedFieldPath);
-        return schema == null || switch (FieldDefinitions.fromFieldRef(schema).type()) {
+        if (schema == null) return true;
+        return schema.role() != FieldRole.PROVENANCE && switch (FieldDefinitions.fromFieldRef(schema).type()) {
             case STRING, TEXT, NUMBER, BOOLEAN -> true;
             default -> false;
         };

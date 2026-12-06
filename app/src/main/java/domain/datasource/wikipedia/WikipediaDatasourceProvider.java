@@ -3,11 +3,13 @@ package domain.datasource.wikipedia;
 import domain.datasource.api.ConfigurationElement;
 import domain.datasource.api.DatasourceOperation;
 import domain.datasource.api.DatasourceOperation.ContributionMethod;
+import domain.datasource.evidence.CategoryMembership;
 import domain.datasource.evidence.InfoboxParameters;
 import domain.datasource.evidence.TextPassages;
 import domain.datasource.evidence.WikipediaArticle;
 import domain.datasource.api.DatasourceProvider;
 import domain.datasource.api.DatasourceInstanceField;
+import domain.runtime.WikidataDynamicObject;
 
 import domain.datasource.api.BindingScope;
 import domain.datasource.api.ParameterDescriptor;
@@ -1185,16 +1187,42 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
         return mappings;
     }
 
+    public static final String CATEGORIES_FIELD = "wikipediaCategories";
+
+    private static final DatasourceInstanceField CATEGORIES = new DatasourceInstanceField() {
+        @Override public String name() { return CATEGORIES_FIELD; }
+        @Override public String label() { return "Wikipedia categories"; }
+        @Override public SourceValueSchema valueSchema() {
+            return SourceValueSchema.collection(SourceValueKind.TEXT);
+        }
+        @Override public Object value(Object source) {
+            if (!(source instanceof WikidataDynamicObject owner)) return List.of();
+            var article = owner.wikipediaArticle();
+            // A retained article already includes its visible categories at that revision.
+            // Use the separate category response when no structured article is retained.
+            return article == null
+                    ? owner.categoryMemberships().stream().map(CategoryMembership::category).distinct().toList()
+                    : article.categories();
+        }
+    };
+
     @Override public String id() { return ID; }
 
     @Override public List<? extends DatasourceInstanceField> declaredInstanceFields() {
-        return List.of(WikipediaTablePopulationOperation.SOURCE);
+        return List.of(WikipediaTablePopulationOperation.SOURCE, CATEGORIES);
     }
 
     @Override public List<? extends DatasourceInstanceField> instanceFields(SourceBinding binding) {
-        return binding != null && ID.equals(binding.recipe().providerId())
-                && WikipediaTablePopulationOperation.ID.equals(binding.recipe().operationId())
-                ? declaredInstanceFields() : List.of();
+        if (binding == null || !ID.equals(binding.recipe().providerId())) return List.of();
+        String operation = binding.recipe().operationId();
+        if (WikipediaTablePopulationOperation.ID.equals(operation)) return declaredInstanceFields();
+        // Only bindings that retain category evidence offer it: the category field acquires
+        // memberships and an article binding retains the article's categories. A category
+        // population reads members of one category and retains none.
+        if (WikipediaCategoryDiscoveryOperation.ID.equals(operation)
+                || ARTICLE_SECTION_TEXT.equals(operation)
+                || structuredArticleScope(binding).isPresent()) return List.of(CATEGORIES);
+        return List.of();
     }
     @Override public String displayName() { return "Wikipedia"; }
     @Override public List<? extends DatasourceOperation> operations() { return operations; }

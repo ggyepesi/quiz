@@ -232,7 +232,7 @@ public final class ViewableToWdo {
             // references can be rebound without mutating the domain being saved.
             WikidataDynamicObject cached = seen.get(w);
             if (cached != null) return cached;
-            WikidataDynamicObject copy = copyCarrier(w);
+            WikidataDynamicObject copy = w.copyWithoutFields();
             seen.put(w, copy);
             // The owning tree is this carrier's OWN member type — never the tree it was
             // reached through. Inheriting would point a nested instance of an unbound type
@@ -392,25 +392,6 @@ public final class ViewableToWdo {
             Map<GroupKey, WikidataDynamicObject> groups, String memberType) {
         return memberType != null && groups.keySet().stream()
                 .anyMatch(key -> memberType.equals(key.memberType()));
-    }
-
-    private static WikidataDynamicObject copyCarrier(WikidataDynamicObject source) {
-        WikidataDynamicObject copy = new WikidataDynamicObject(
-                source.getIdentifier(), source.getDisplayName());
-        copy.type(source.typeName());
-        copy.directClasses(source.directClassNames());
-        copy.typeKey(source.typeKey());
-        copy.referenceLabel(source.getReferenceLabel());
-        copy.valueObject(source.isValueObject());
-        copy.wikidataEntityMissing(source.isWikidataEntityMissing());
-        copy.wikidataStatementSources(source.wikidataStatementSources());
-        copy.addPopulationSources(source.populationSources());
-        copy.wikidataRelationRouteMatches(source.wikidataRelationRouteMatches());
-        copy.membershipDecisions(source.membershipDecisions());
-        copy.fieldStatuses(source.fieldStatuses());
-        copy.dynamicFieldSchema(source.dynamicFieldSchema());
-        source.fieldOrigins().forEach(copy::recordOrigin);
-        return copy;
     }
 
 }
