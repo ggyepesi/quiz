@@ -1,5 +1,7 @@
 package domain.workbench.modelbuilder.ui;
 
+import domain.workbench.ui.OrderedChoiceList;
+
 import domain.workbench.ui.ConfigurationTreePanel;
 import domain.workbench.ui.ReadOnlyText;
 

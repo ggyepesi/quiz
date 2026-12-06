@@ -1,5 +1,8 @@
 package domain.build;
 
+import domain.datasource.wikipedia.WikipediaDatasourceProvider;
+import wikipedia.WikipediaArticleClient;
+
 import java.util.List;
 
 /** Standard per-run family catalogue; orchestration itself has no provider branches. */
@@ -17,6 +20,14 @@ public final class StandardExternalSourceFamilies {
             wikidata.WikidataSparqlClient wikidataSparql,
             wikidata.WikidataSparqlClient dbpedia,
             wikidata.api.WikidataApiClient wikidata) {
+        return services(wikidataSparql, dbpedia, wikidata, null);
+    }
+
+    public static domain.datasource.api.SourceRuntimeServices services(
+            wikidata.WikidataSparqlClient wikidataSparql,
+            wikidata.WikidataSparqlClient dbpedia,
+            wikidata.api.WikidataApiClient wikidata,
+            WikipediaArticleClient.Fetcher articles) {
         return domain.datasource.api.SourceRuntimeServices.builder()
                 .put(domain.datasource.wikidata.WikidataDatasourceProvider.ID,
                         wikidata.WikidataSparqlClient.class, wikidataSparql)
@@ -24,6 +35,7 @@ public final class StandardExternalSourceFamilies {
                         wikidata.WikidataSparqlClient.class, dbpedia)
                 .put(domain.datasource.wikidata.WikidataDatasourceProvider.ID,
                         wikidata.api.WikidataApiClient.class, wikidata)
+                .put(WikipediaDatasourceProvider.ID, WikipediaArticleClient.Fetcher.class, articles)
                 .build();
     }
 

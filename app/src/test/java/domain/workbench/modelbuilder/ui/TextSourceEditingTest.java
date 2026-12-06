@@ -1,5 +1,7 @@
 package domain.workbench.modelbuilder.ui;
 
+import domain.workbench.ui.OrderedChoiceList;
+
 import domain.datasource.text.TextDatasourceProvider;
 import domain.config.ClassKind;
 import domain.config.ConfigurationReferenceInventory;

@@ -167,8 +167,7 @@ public final class ProductCompiler {
         // dynamic TransformApp instances receive them here as transient view fields.
         // Keeping them out of dynamicFieldValues() prevents a derived provenance link
         // from becoming a second persisted domain-data path.
-        materializeConfiguredInstanceFields(model, modeledPool);
-        TextPassageLinks.install(model, modeledPool);
+        refreshSourceFields(model, modeledPool);
 
         ProductSchema schema = classSchemas.withMembers(memberList);
         applyDeclaredCardinality(modeledPool, schema);
@@ -221,7 +220,8 @@ public final class ProductCompiler {
         }
     }
 
-    private static void materializeConfiguredInstanceFields(
+    /** Refresh the presentation after source evidence changes on already loaded instances. */
+    public static void refreshSourceFields(
             GeneratedProjectModel model, List<WikidataDynamicObject> pool) {
         for (WikidataDynamicObject object : pool) {
             Map<String, domain.config.ConfiguredInstanceFields.Field> fields =
@@ -245,6 +245,7 @@ public final class ProductCompiler {
             }
             object.runtimeFields(values);
         }
+        TextPassageLinks.install(model, pool);
     }
 
     /** Reorder each stamped instance's fields to its ProductClass's field order —

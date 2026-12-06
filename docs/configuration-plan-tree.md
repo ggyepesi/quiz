@@ -450,6 +450,9 @@ same but whose accepted source no longer matches is offered as a source update; 
 the source still gives is counted as unchanged and writes nothing to curation. It reports examined-empty and failed acquisitions separately. When DBpedia
 supplies a collection from several records, review and saved curation retain which record
 supplied each value. Accepting results updates the cards and writes the project's `.curation.json`.
+Structured Wikipedia articles fetched by this action stay with the loaded instances, even
+when the configured section is absent. **Save domain** keeps the article revisions and their
+categories in the snapshot. The run uses only the selected field's acquisition plan.
 **Save model** or **Save domain** writes the applied configuration to `.model.json` through the
 shared save guard. Reopening shows the saved recipe and the accepted values with their provenance.
 

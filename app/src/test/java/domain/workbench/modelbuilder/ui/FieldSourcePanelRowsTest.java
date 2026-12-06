@@ -1,5 +1,7 @@
 package domain.workbench.modelbuilder.ui;
 
+import domain.workbench.ui.FieldReadingMenus;
+
 import org.junit.jupiter.api.Test;
 import domain.config.FieldCardinality;
 import domain.config.FieldProductionKind;
@@ -733,11 +735,7 @@ class FieldSourcePanelRowsTest {
         GeneratedFieldModel views = field("views", FieldType.STRING,
                 FieldProductionKind.AUTO, "");
         FieldSourcePanel panel = editing(views);
-        selectLabel(comboContaining(panel, FieldSourceType.DATASOURCE),
-                FieldSourceType.DATASOURCE.toString());
-        selectLabel(comboContainingLabel(panel,
-                        "Wikimedia Pageviews — English Wikipedia article views"),
-                "Wikimedia Pageviews — English Wikipedia article views");
+        FieldReadingMenus.select(panel, "Wikimedia Pageviews", "English Wikipedia article views");
 
         button(panel, "Apply field source").doClick();
         assertEquals(null, domain.config.FieldSourceBindings.binding(views,
@@ -751,6 +749,30 @@ class FieldSourcePanelRowsTest {
                 domain.config.FieldSourceBindings.binding(views,
                         domain.datasource.api.SourceBindingSlot.PRIMARY_FIELD_VALUE)
                         .recipe().operationId());
+    }
+
+    @Test void wikipediaIntroductionsShareOneChoiceAndKeepTheirConfiguredProjection() {
+        var description = field("description", FieldType.STRING, FieldProductionKind.AUTO, "");
+        description.mapping().sourceType(FieldSourceType.WIKIPEDIA_ARTICLE_LEAD_SENTENCE);
+        var panel = editing(description);
+        var from = FieldReadingMenus.readsFrom(panel);
+        assertEquals(1, FieldReadingMenus.items(from, "Wikipedia").stream()
+                .filter(item -> item.getText().equals("Article introduction")).count());
+        assertTrue(FieldReadingMenus.items(from, "Wikipedia").stream()
+                .anyMatch(item -> item.getText().equals("Infobox value")));
+        assertTrue(FieldReadingMenus.items(from, "Wikipedia").stream()
+                .anyMatch(item -> item.getText().equals("Article section text")));
+        assertTrue(from.getText().startsWith("Wikipedia — Article introduction"));
+
+        var projection = domain.datasource.wikipedia.WikipediaDatasourceProvider.ArticleTextProjection.LEAD_SENTENCE;
+        var choices = comboContaining(panel, projection);
+        assertEquals(projection, choices.getSelectedItem());
+        selectLabel(choices, "LEAD_PARAGRAPH");
+        assertEquals(FieldSourceType.WIKIPEDIA_ARTICLE_LEAD_SENTENCE, description.mapping().sourceType());
+        button(panel, "Apply field source").doClick();
+        assertEquals(FieldSourceType.WIKIPEDIA_ARTICLE_LEAD_PARAGRAPH, description.mapping().sourceType());
+        assertEquals("LEAD_PARAGRAPH", comboContaining(editing(description), projection)
+                .getSelectedItem().toString());
     }
 
     private static GeneratedFieldModel field(

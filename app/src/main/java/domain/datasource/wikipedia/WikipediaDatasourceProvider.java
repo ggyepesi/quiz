@@ -616,9 +616,8 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
         @Override public ContributionMethod contributionMethod() { return ARTICLE_VALUES; }
         @Override public List<ParameterDescriptor> parameters() {
             return List.of(new ParameterDescriptor(ARTICLE_SECTION_PATHS, "Section paths",
-                    ParameterDescriptor.Kind.TEXT, true, "", List.of(),
-                    "Separate alternative heading paths with | in order of preference. "
-                            + "Use > within a path to name a subsection."));
+                    ParameterDescriptor.Kind.SECTION_PATHS, true, "", List.of(),
+                    "Reads the first listed section that has text in each article."));
         }
         @Override public SourceValueSchema outputSchema() {
             return new SourceValueSchema(SourceValueKind.LONG_TEXT, false, "");
@@ -630,9 +629,7 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
                     SourceEffect.change(SourceEffect.Kind.FILL));
         }
         @Override public PreparedSourceOperation prepare(SourceBinding binding) {
-            var spec = new ArticleSectionSpec(Arrays.stream(
-                            binding.recipe().parameter(ARTICLE_SECTION_PATHS).split("\\|"))
-                    .map(String::strip).filter(path -> !path.isEmpty()).distinct().toList());
+            var spec = ArticleSectionSpec.parse(binding.recipe().parameter(ARTICLE_SECTION_PATHS));
             if (spec.paths().isEmpty()) {
                 throw new IllegalArgumentException("Enter at least one Wikipedia section path.");
             }
@@ -648,8 +645,19 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
     public record ArticleSectionSpec(List<String> paths) {
         public ArticleSectionSpec { paths = List.copyOf(paths); }
 
+        public static ArticleSectionSpec parse(String value) {
+            return new ArticleSectionSpec(Arrays.stream(value.split("\\|"))
+                    .map(String::strip).filter(path -> !path.isEmpty()).distinct().toList());
+        }
+
+        public String encode() { return String.join("|", paths); }
+
+        public static List<TextPassages.Passage> passages(WikipediaArticle article) {
+            return TextPassages.divide(article, TextPassages.Division.SECTIONS);
+        }
+
         public java.util.Optional<TextPassages.Passage> select(WikipediaArticle article) {
-            var passages = TextPassages.divide(article, TextPassages.Division.SECTIONS);
+            var passages = passages(article);
             return paths.stream().flatMap(path -> passages.stream()
                     .filter(passage -> passage.label().equalsIgnoreCase(path))).findFirst();
         }

@@ -1,5 +1,7 @@
 package domain.workbench.modelbuilder.ui;
 
+import domain.workbench.ui.OrderedChoiceList;
+
 import canonical.CanonicalizationPlan;
 import canonical.KeyComponent;
 import canonical.Reduction;

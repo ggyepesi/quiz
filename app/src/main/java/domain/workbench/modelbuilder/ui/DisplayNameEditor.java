@@ -1,5 +1,7 @@
 package domain.workbench.modelbuilder.ui;
 
+import domain.workbench.ui.OrderedChoiceList;
+
 import domain.config.CanonicalSpec;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedFieldModel;

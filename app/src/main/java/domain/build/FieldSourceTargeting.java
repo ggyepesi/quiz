@@ -8,10 +8,10 @@ import domain.config.OwnedComponentSite;
 import domain.config.OwnedFieldSources;
 
 /** One interpretation of which pool objects a resolved field-source target applies to. */
-final class FieldSourceTargeting {
+public final class FieldSourceTargeting {
     private FieldSourceTargeting() { }
 
-    static boolean applies(GeneratedProjectModel model, WikidataDynamicObject object,
+    public static boolean applies(GeneratedProjectModel model, WikidataDynamicObject object,
             GeneratedClassModel owner, SourceBindingTarget target) {
         if (model == null || object == null || owner == null) return false;
         OwnedComponentSite site = object.isPart() ? OwnedComponentSite.parse(object.typeKey()) : null;

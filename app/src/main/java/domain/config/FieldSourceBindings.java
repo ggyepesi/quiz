@@ -607,11 +607,7 @@ public final class FieldSourceBindings {
         if (WikipediaDatasourceProvider.ID.equals(recipe.providerId())
                 && WikipediaDatasourceProvider.ARTICLE_INTRODUCTION.equals(
                         recipe.operationId())) {
-            return switch (articleTextProjection(recipe)) {
-                case LEAD_PARAGRAPH -> FieldSourceType.WIKIPEDIA_ARTICLE_LEAD_PARAGRAPH;
-                case LEAD_SENTENCE -> FieldSourceType.WIKIPEDIA_ARTICLE_LEAD_SENTENCE;
-                case INTRODUCTION -> FieldSourceType.WIKIPEDIA_ARTICLE_INTRODUCTION;
-            };
+            return articleTextSourceType(articleTextProjection(recipe));
         }
         throw new IllegalStateException("No legacy source type for "
                 + recipe.providerId() + "/" + recipe.operationId());
@@ -624,7 +620,15 @@ public final class FieldSourceBindings {
                 : null;
     }
 
-    private static WikipediaDatasourceProvider.ArticleTextProjection articleTextProjection(
+    public static FieldSourceType articleTextSourceType(WikipediaDatasourceProvider.ArticleTextProjection projection) {
+        return switch (projection) {
+            case LEAD_PARAGRAPH -> FieldSourceType.WIKIPEDIA_ARTICLE_LEAD_PARAGRAPH;
+            case LEAD_SENTENCE -> FieldSourceType.WIKIPEDIA_ARTICLE_LEAD_SENTENCE;
+            case INTRODUCTION -> FieldSourceType.WIKIPEDIA_ARTICLE_INTRODUCTION;
+        };
+    }
+
+    public static WikipediaDatasourceProvider.ArticleTextProjection articleTextProjection(
             FieldSourceType type) {
         if (type == FieldSourceType.WIKIPEDIA_ARTICLE_LEAD_PARAGRAPH) {
             return WikipediaDatasourceProvider.ArticleTextProjection.LEAD_PARAGRAPH;

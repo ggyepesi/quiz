@@ -1,11 +1,12 @@
 package domain.workbench.modelbuilder.ui;
 
+import domain.workbench.ui.FieldReadingMenus;
+
 import domain.config.FieldCardinality;
 import domain.config.FieldConfigurationProjection;
 import domain.config.FieldProductionKind;
 import domain.config.FieldRenderMode;
 import domain.config.FieldSourceBindings;
-import domain.config.FieldSourceType;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedFieldModel;
 import domain.config.GeneratedProjectModel;
@@ -339,15 +340,7 @@ class FieldUnappliedEditsTest {
             editor.set(panel);
             assertTrue(panel.configurationTree().selectDetail(FieldConfigurationProjection.PRIMARY));
             assertFalse(panel.configurationTree().selectDetail(FieldConfigurationProjection.ADVANCED));
-            combo(panel, "sourceTypeBox").setSelectedItem(FieldSourceType.DATASOURCE);
-            var operations = (JComboBox<?>) named(panel, "domain.datasource.operation");
-            for (int index = 0; index < operations.getItemCount(); index++) {
-                if (operations.getItemAt(index) instanceof domain.workbench.ui.DatasourceOperationForm.Choice choice
-                        && PageviewsDatasourceProvider.ID.equals(choice.provider().id())) {
-                    operations.setSelectedIndex(index);
-                    break;
-                }
-            }
+            FieldReadingMenus.select(panel, "Wikimedia Pageviews", "English Wikipedia article views");
         });
         SwingUtilities.invokeAndWait(() -> {
             var panel = editor.get();
@@ -361,7 +354,7 @@ class FieldUnappliedEditsTest {
             assertTrue(panel.applyUnappliedEdits(), status(panel));
             assertTrue(pageviewsPlan(model).contains("last 12 complete month(s)"), pageviewsPlan(model));
             assertTrue(panel.configurationTree().selectDetail(FieldConfigurationProjection.PRIMARY));
-            combo(panel, "sourceTypeBox").setSelectedItem(FieldSourceType.SPARQL);
+            FieldReadingMenus.select(panel, "Wikidata", "Statement property");
         });
         SwingUtilities.invokeAndWait(() -> {
             var panel = editor.get();

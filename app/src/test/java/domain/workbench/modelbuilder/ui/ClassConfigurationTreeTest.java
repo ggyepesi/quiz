@@ -1,5 +1,7 @@
 package domain.workbench.modelbuilder.ui;
 
+import domain.workbench.ui.OrderedChoiceList;
+
 import domain.config.BuildOperation;
 import domain.config.ClassConfigurationProjection;
 import domain.config.ClassKind;

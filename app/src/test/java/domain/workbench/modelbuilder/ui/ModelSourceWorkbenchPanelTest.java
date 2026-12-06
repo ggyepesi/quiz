@@ -1,5 +1,7 @@
 package domain.workbench.modelbuilder.ui;
 
+import domain.workbench.ui.OrderedChoiceList;
+
 import java.util.List;
 import java.util.Map;
 import domain.config.EntityBound;

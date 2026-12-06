@@ -1,5 +1,7 @@
 package domain.workbench.modelbuilder.ui;
 
+import domain.workbench.ui.OrderedChoiceList;
+
 import org.junit.jupiter.api.Test;
 
 import javax.swing.JButton;

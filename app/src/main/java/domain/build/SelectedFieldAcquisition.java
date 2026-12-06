@@ -7,6 +7,7 @@ import domain.datasource.api.SourceExecutionPlan;
 import domain.datasource.api.SourceRuntimeServices;
 import domain.datasource.evidence.ExtractedClaim;
 import domain.datasource.evidence.SourceDocument;
+import domain.datasource.evidence.WikipediaArticle;
 import domain.datasource.wikidata.WikidataDatasourceProvider;
 import domain.runtime.GenerationLog;
 import domain.runtime.WikidataDynamicObject;
@@ -14,7 +15,9 @@ import wikidata.api.WikidataApiClient;
 import work.CancellationToken;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CancellationException;
 
 /** Runs Enrich's field loaders on a detached set of write targets. Existing instances
@@ -31,7 +34,20 @@ public final class SelectedFieldAcquisition {
     public record Read(WikidataDynamicObject member, Object value, SourceRef source,
             SourceDocument document, List<ExtractedClaim> claims, boolean answered, boolean failed) { }
 
-    public record Result(List<Read> reads, List<String> failures, boolean cancelled) { }
+    /** A successful response, including an examined owner without an English article. */
+    public record ArticleAnswer(String sitelink, WikipediaArticle article) {
+        public boolean retainOn(WikidataDynamicObject owner) {
+            if (owner.wikipediaArticle() != null || article == null && owner.wikipediaArticleAnswered()) {
+                return false;
+            }
+            if (!sitelink.isBlank()) owner.enwikiTitle(sitelink);
+            owner.wikipediaArticleEvidence(article, true);
+            return true;
+        }
+    }
+
+    public record Result(List<Read> reads, List<String> failures, boolean cancelled,
+                         Map<WikidataDynamicObject, ArticleAnswer> articles) { }
 
     public static Result load(GeneratedProjectModel model, SourceExecutionPlan plan, String field,
             List<WikidataDynamicObject> members, List<WikidataDynamicObject> dependencies,
@@ -70,6 +86,8 @@ public final class SelectedFieldAcquisition {
             cancelled = true;
         }
         List<Read> reads = new ArrayList<>(members.size());
+        Map<WikidataDynamicObject, ArticleAnswer> articles = new LinkedHashMap<>();
+        cancelled |= cancellation.isCancelled();
         for (int i = 0; i < members.size(); i++) {
             var member = members.get(i);
             var copy = staged.get(i);
@@ -84,8 +102,12 @@ public final class SelectedFieldAcquisition {
             }
             reads.add(new Read(member, value, source, copy.capturedFieldDocument(),
                     copy.capturedFieldClaims(), copy.capturedFieldAnswered(), copy.capturedFieldFailed()));
+            if (!cancelled && copy.wikipediaArticleAnswered() && !member.wikipediaArticleAnswered()) {
+                articles.put(member, new ArticleAnswer(copy.enwikiTitle(), copy.wikipediaArticle()));
+            }
         }
-        return new Result(List.copyOf(reads), List.copyOf(failures),
-                cancelled || cancellation.isCancelled());
+        cancelled |= cancellation.isCancelled();
+        return new Result(List.copyOf(reads), List.copyOf(failures), cancelled,
+                cancelled ? Map.of() : Map.copyOf(articles));
     }
 }

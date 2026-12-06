@@ -9,6 +9,10 @@ import domain.datasource.api.SourceBinding;
 import domain.datasource.api.SourceBindingSlot;
 import domain.datasource.api.SourceBindingTarget;
 import domain.datasource.api.SourceRecipe;
+import domain.runtime.WikidataDynamicObject;
+import domain.workbench.execution.ui.SwingQueryRunner;
+
+import java.util.function.Supplier;
 
 import javax.swing.*;
 import java.awt.*;
@@ -46,6 +50,8 @@ public final class DatasourceOperationForm extends JPanel {
     private boolean editingSavedRecipe;
     private boolean separateAdvanced;
     private Runnable changed = () -> { };
+    private Supplier<List<WikidataDynamicObject>> sectionInstances = List::of;
+    private Supplier<SwingQueryRunner> sectionQueryRunner = () -> null;
 
     /**
      * @param offered which field-value operations this host may bind; the rest of the
@@ -98,6 +104,12 @@ public final class DatasourceOperationForm extends JPanel {
 
     public void onChange(Runnable changed) {
         this.changed = changed == null ? () -> { } : changed;
+    }
+
+    public void wikipediaSectionSamples(Supplier<List<WikidataDynamicObject>> instances,
+            Supplier<SwingQueryRunner> runner) {
+        sectionInstances = instances;
+        sectionQueryRunner = runner;
     }
 
     public boolean hasOperations() { return operations.getItemCount() > 0; }
@@ -242,6 +254,8 @@ public final class DatasourceOperationForm extends JPanel {
                 box.addActionListener(event -> changed.run());
                 yield box;
             }
+            case SECTION_PATHS -> new WikipediaSectionPathsInput(
+                    value, sectionInstances, sectionQueryRunner, changed);
             case RELATION_ROUTES -> new RelationRoutesInput(
                     providerId, value, changed);
             default -> {
@@ -269,6 +283,7 @@ public final class DatasourceOperationForm extends JPanel {
             return selected == null ? "" : selected.toString();
         }
         if (input instanceof JTextField field) return field.getText().trim();
+        if (input instanceof WikipediaSectionPathsInput sections) return sections.value();
         if (input instanceof RelationRoutesInput routes) return routes.value();
         return "";
     }

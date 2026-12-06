@@ -1,5 +1,7 @@
 package domain.workbench.modelbuilder.ui;
 
+import domain.workbench.ui.OrderedChoiceList;
+
 import objectview.utils.swing.GridBagUtils;
 import domain.config.AggregateClassSource;
 import domain.config.ClassConfigurationProjection;

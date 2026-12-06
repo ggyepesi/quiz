@@ -1,4 +1,4 @@
-package domain.workbench.modelbuilder.ui;
+package domain.workbench.ui;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -37,7 +37,7 @@ import java.util.function.UnaryOperator;
  *
  * @param <T> what is being chosen; its {@code toString} is what the reader sees
  */
-final class OrderedChoiceList<T> extends JPanel {
+public final class OrderedChoiceList<T> extends JPanel {
 
     private final DefaultListModel<T> chosenModel = new DefaultListModel<>();
     private final JList<T> chosen = new JList<>(chosenModel);
@@ -49,6 +49,7 @@ final class OrderedChoiceList<T> extends JPanel {
     private final JLabel availableLabel = new JLabel("Available:");
     private final UnaryOperator<T> newOccurrence;
     private final Function<T, ?> uniqueKey;
+    private Runnable browse;
     private Runnable onChange = () -> { };
 
     /**
@@ -57,19 +58,22 @@ final class OrderedChoiceList<T> extends JPanel {
      *                set, where offering Up and Down would imply a difference there is
      *                none of.
      */
-    OrderedChoiceList(boolean ordered) {
+    public OrderedChoiceList(boolean ordered) {
         this(ordered, UnaryOperator.identity(), Function.identity());
     }
 
     /** Add creates an occurrence. A null key means a choice may be used repeatedly. */
-    OrderedChoiceList(boolean ordered, UnaryOperator<T> newOccurrence, Function<T, ?> uniqueKey) {
+    public OrderedChoiceList(boolean ordered, UnaryOperator<T> newOccurrence, Function<T, ?> uniqueKey) {
         super(new BorderLayout(4, 4));
         this.newOccurrence = newOccurrence;
         this.uniqueKey = uniqueKey;
         chosen.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         chosen.setVisibleRowCount(4);
         chosen.addListSelectionListener(event -> refreshEnablement());
-        add.addActionListener(event -> addChosen());
+        add.addActionListener(event -> {
+            if (browse == null) append(available.getItemAt(available.getSelectedIndex()));
+            else browse.run();
+        });
         remove.addActionListener(event -> removeSelected());
         up.addActionListener(event -> move(-1));
         down.addActionListener(event -> move(1));
@@ -101,7 +105,7 @@ final class OrderedChoiceList<T> extends JPanel {
      * only in the list is how a row and the entry that would add it came to read
      * differently — the same class named two ways in one control.
      */
-    void describe(java.util.function.Function<T, String> text) {
+    public void describe(java.util.function.Function<T, String> text) {
         java.util.function.Function<T, String> describe =
                 text == null ? String::valueOf : text;
         javax.swing.ListCellRenderer<Object> renderer =
@@ -121,16 +125,16 @@ final class OrderedChoiceList<T> extends JPanel {
         available.setRenderer(renderer);
     }
 
-    void title(String title) {
+    public void title(String title) {
         setBorder(BorderFactory.createTitledBorder(title));
     }
 
-    void onChange(Runnable listener) {
+    public void onChange(Runnable listener) {
         onChange = listener == null ? () -> { } : listener;
     }
 
     /** What is chosen, in order — the list's CONTENTS, never its selection. */
-    List<T> chosen() {
+    public List<T> chosen() {
         List<T> values = new ArrayList<>();
         for (int i = 0; i < chosenModel.size(); i++) values.add(chosenModel.get(i));
         return values;
@@ -142,7 +146,7 @@ final class OrderedChoiceList<T> extends JPanel {
      * <p>For unique choices, anything already chosen is dropped from the offer. Repeatable
      * choices stay available because each occurrence is a separate row.
      */
-    void show(List<T> alreadyChosen, List<T> addable) {
+    public void show(List<T> alreadyChosen, List<T> addable) {
         chosenModel.clear();
         if (alreadyChosen != null) alreadyChosen.forEach(chosenModel::addElement);
         available.removeAllItems();
@@ -161,7 +165,7 @@ final class OrderedChoiceList<T> extends JPanel {
     /**
      * Which edits a caller permits.
      */
-    enum Mode {
+    public enum Mode {
         /** Add, remove and reorder freely. */
         EDITABLE,
         /** The choices are fixed, but their order is editable. */
@@ -179,24 +183,31 @@ final class OrderedChoiceList<T> extends JPanel {
     private Mode mode = Mode.EDITABLE;
     private boolean editingEnabled = true;
 
-    void setEditingEnabled(boolean enabled) {
+    public void setEditingEnabled(boolean enabled) {
         editingEnabled = enabled;
         refreshEnablement();
     }
 
-    void mode(Mode value) {
+    public void mode(Mode value) {
         mode = value == null ? Mode.EDITABLE : value;
         chosen.setEnabled(mode != Mode.FIXED);
         boolean showMembershipControls = mode != Mode.REORDER_ONLY;
         add.setVisible(showMembershipControls);
         remove.setVisible(showMembershipControls);
-        availableLabel.setVisible(showMembershipControls);
-        available.setVisible(showMembershipControls);
+        availableLabel.setVisible(showMembershipControls && browse == null);
+        available.setVisible(showMembershipControls && browse == null);
         refreshEnablement();
     }
 
-    private void addChosen() {
-        T candidate = available.getItemAt(available.getSelectedIndex());
+    /** Uses a separate picker when the available choices need their own view. */
+    public void chooseUsing(String caption, Runnable picker) {
+        browse = picker;
+        add.setText(caption);
+        mode(mode);
+    }
+
+    /** Adds the value returned by a picker. */
+    public void append(T candidate) {
         if (candidate == null || alreadyChosen(candidate)) return;
         // Adding to a default REPLACES it: the shown component was never chosen, and
         // keeping it beside the first real choice would silently make a compound key
@@ -213,7 +224,9 @@ final class OrderedChoiceList<T> extends JPanel {
         int index = chosen.getSelectedIndex();
         if (index < 0) return;
         T removed = chosenModel.remove(index);
-        if (uniqueKey.apply(removed) != null && !alreadyChosen(removed)) available.addItem(removed);
+        if (browse == null && uniqueKey.apply(removed) != null && !alreadyChosen(removed)) {
+            available.addItem(removed);
+        }
         refreshEnablement();
         onChange.run();
     }
@@ -243,7 +256,7 @@ final class OrderedChoiceList<T> extends JPanel {
         boolean reorderable = editingEnabled && (mode == Mode.EDITABLE || mode == Mode.REORDER_ONLY);
         boolean addable = editingEnabled && (mode == Mode.EDITABLE || mode == Mode.REPLACED_BY_ADDING);
         available.setEnabled(addable);
-        add.setEnabled(addable && available.getSelectedItem() != null);
+        add.setEnabled(addable && (browse != null || available.getSelectedItem() != null));
         remove.setEnabled(modifiable && index >= 0);
         up.setEnabled(reorderable && index > 0);
         down.setEnabled(reorderable && index >= 0 && index < chosenModel.size() - 1);

@@ -1,14 +1,23 @@
 package domain.workbench.modelbuilder.ui;
 
+import domain.build.FieldSourceTargeting;
+import domain.config.FieldSourceBindings;
+import domain.datasource.api.SourceBindingSlot;
+import domain.datasource.api.SourceBindingTarget;
+import domain.datasource.api.SourceRecipe;
+import domain.datasource.wikipedia.WikipediaDatasourceProvider;
+import domain.datasource.wikipedia.WikipediaDatasourceProvider.ArticleTextProjection;
+import domain.runtime.WikidataDynamicObject;
+import domain.workbench.ui.GroupedChoiceButton;
+import domain.workbench.ui.OrderedChoiceList;
+import objectview.Viewable;
 import domain.config.ModelSourceExecutionPlan;
 import domain.datasource.EvidenceRecipes;
 import domain.datasource.text.TextDatasourceProvider;
 import domain.datasource.api.ConfigurationElement;
 import domain.datasource.api.SourceBinding;
-import domain.datasource.api.SourceBindingSlot;
 import domain.datasource.schema.FieldType;
 import domain.config.InverseFieldResolution;
-import domain.datasource.wikipedia.WikipediaDatasourceProvider;
 
 import wikidata.WikidataIds;
 
@@ -26,9 +35,12 @@ import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
+import domain.workbench.ui.DatasourceOperationForm;
 import domain.workbench.ui.DbpediaPropertyPicker;
 import domain.workbench.ui.FieldDefinitionPanel;
 import domain.workbench.ui.WikipediaCategoryPicker;
@@ -36,6 +48,7 @@ import domain.workbench.ui.WikipediaInfoboxPicker;
 import domain.workbench.ui.ConfigurationTreePanel;
 import domain.datasource.graph.GraphExpansionPolicy;
 import process.swing.Dialogs;
+
 
 public class FieldSourcePanel extends JPanel {
 
@@ -51,6 +64,8 @@ public class FieldSourcePanel extends JPanel {
     private java.util.function.Supplier<java.util.List<String>> targetClassCandidates =
             java.util.List::of;
     private SwingQueryRunner queryRunner;
+    private Supplier<? extends Collection<? extends Viewable>> sourceInstances = List::of;
+    private SwingQueryRunner sectionSampleRunner;
 
     private final JButton discoverExternalButton = new JButton("Discover properties");
     // Optional Wikipedia (DBpedia) fallback for this field — used per instance only when the
@@ -297,17 +312,20 @@ public class FieldSourcePanel extends JPanel {
     private final JButton reloadFieldButton =
             new JButton("Re-fetch on next enrich");
 
-    private final JComboBox<FieldSourceType> sourceTypeBox =
-            new JComboBox<>(FieldSourceType.values());
+    private record ReadingChoice(FieldSourceType type, String provider, String operation) { }
+
+    private final GroupedChoiceButton<ReadingChoice> readsFrom = new GroupedChoiceButton<>();
+    private final JComboBox<ArticleTextProjection> introductionProjection =
+            new JComboBox<>(ArticleTextProjection.values());
+    private FormRow introductionProjectionRow;
     private final JComboBox<SourceContext> sourceContextBox = new JComboBox<>();
     private final JLabel sourceContextLabel = new JLabel();
     private final JLabel chooseProductionSite = new JLabel("Select a production site in the tree to configure an override.");
     // Operations no source type above names; the registry declares them and their inputs.
     private final domain.datasource.api.DatasourceRegistry datasources =
             domain.datasource.Datasources.standard();
-    private final domain.workbench.ui.DatasourceOperationForm datasourceOperationForm =
-            new domain.workbench.ui.DatasourceOperationForm(datasources,
-                    domain.config.FieldSourceBindings::registryOnly);
+    private final DatasourceOperationForm datasourceOperationForm =
+            new DatasourceOperationForm(datasources, FieldSourceBindings::registryOnly);
     private FormRow datasourceOperationRow;
     private final JButton clearSourceOverrideButton =
             new JButton("Use shared default");
@@ -541,12 +559,12 @@ public class FieldSourcePanel extends JPanel {
         reloadFieldButton.setVisible(acquired && !fieldEditsOnly);
         applicable(qualifierConditionRow, acquired
                 && (owningClass == null || !owningClass.reifiesStatements()));
-        sourceTypeBox.setEnabled(acquired);
+        readsFrom.setEnabled(acquired);
+        introductionProjection.setEnabled(acquired);
         directionBox.setEnabled(acquired);
         requiredBox.setEnabled(acquired);
         onlyRelatedOfTypeBox.setEnabled(acquired);
-        FieldSourceType selectedSource =
-                (FieldSourceType) sourceTypeBox.getSelectedItem();
+        FieldSourceType selectedSource = selectedSourceType();
         propertyPidField.setEnabled(acquired && (selectedSource == null
                 || selectedSource.usesPropertyInput()));
         if (owned) {
@@ -720,7 +738,7 @@ public class FieldSourcePanel extends JPanel {
     private void discoverExternalProperty() {
         String typeQid = classTypeQid();
         if (typeQid == null) return;
-        if (sourceTypeBox.getSelectedItem() == FieldSourceType.WIKIPEDIA_INFOBOX) {
+        if (selectedSourceType() == FieldSourceType.WIKIPEDIA_INFOBOX) {
             WikipediaInfoboxPicker.findByType(this, queryRunner, typeQid, 8,
                     key -> {
                         if (key == null || key.isBlank()) return;
@@ -1085,14 +1103,7 @@ public class FieldSourcePanel extends JPanel {
                         domain.datasource.wikidata.WikidataDatasourceProvider.ROUTES_PARAMETER,
                         spec.toJson()));
         GeneratedClassModel owner = ownerClass();
-        OwnedComponentSite site = selectedSourceSite();
-        String path = componentFieldPath();
-        domain.datasource.api.SourceBindingTarget target = site == null
-                ? domain.datasource.api.SourceBindingTarget.fieldValue(owner.className(), path,
-                        domain.datasource.api.SourceBindingSlot.PRIMARY_FIELD_VALUE)
-                : domain.datasource.api.SourceBindingTarget.ownedFieldValue(site.targetClass(),
-                        path, site.ownerClass(), site.ownerField(),
-                        domain.datasource.api.SourceBindingSlot.PRIMARY_FIELD_VALUE);
+        SourceBindingTarget target = primaryFieldTarget(owner);
         domain.datasource.api.SourceBinding binding = new domain.datasource.api.SourceBinding(target, recipe);
         domain.datasource.api.DatasourceOperation operation = recipe.resolve(
                 datasources, domain.datasource.api.BindingScope.FIELD_VALUE);
@@ -1100,7 +1111,7 @@ public class FieldSourcePanel extends JPanel {
                 binding, operation, field.type(), field.cardinality().isCollection());
         domain.datasource.api.SourceExecutionPlan.prepareStep(binding, operation, ignored -> null);
 
-        FieldSourceMapping source = activeSourceMapping(site != null);
+        FieldSourceMapping source = activeSourceMapping(target.contextual());
         source.sourceType(FieldSourceType.DATASOURCE);
         source.propertyPid("");
         source.propertyLabel("");
@@ -1154,15 +1165,114 @@ public class FieldSourcePanel extends JPanel {
         loadSelectedSourceContext();
     }
 
+    void sourceInstances(Supplier<? extends Collection<? extends Viewable>> instances) {
+        sourceInstances = instances;
+    }
+
+    void sectionSampleRunner(SwingQueryRunner runner) {
+        sectionSampleRunner = runner;
+    }
+
+    private List<WikidataDynamicObject> sectionMembers() {
+        GeneratedClassModel owner = ownerClass();
+        if (owner == null || field == null) return List.of();
+        SourceBindingTarget target = primaryFieldTarget(owner);
+        return sourceInstances.get().stream().filter(WikidataDynamicObject.class::isInstance)
+                .map(WikidataDynamicObject.class::cast)
+                .filter(object -> FieldSourceTargeting.applies(projectModel, object, owner, target)).toList();
+    }
+
+    private SourceBindingTarget primaryFieldTarget(GeneratedClassModel owner) {
+        OwnedComponentSite site = selectedSourceSite();
+        String path = componentFieldPath();
+        return site == null ? SourceBindingTarget.fieldValue(owner.className(), path,
+                SourceBindingSlot.PRIMARY_FIELD_VALUE)
+                : SourceBindingTarget.ownedFieldValue(site.targetClass(), path, site.ownerClass(),
+                        site.ownerField(), SourceBindingSlot.PRIMARY_FIELD_VALUE);
+    }
+
+    private static ReadingChoice readingChoice(FieldSourceType type, SourceRecipe recipe) {
+        if (type == FieldSourceType.DATASOURCE) {
+            return recipe == null ? null : new ReadingChoice(type, recipe.providerId(), recipe.operationId());
+        }
+        var coverage = FieldSourceBindings.coverage(type);
+        FieldSourceType choice = coverage.operationId().equals(WikipediaDatasourceProvider.ARTICLE_INTRODUCTION)
+                ? FieldSourceType.WIKIPEDIA_ARTICLE_INTRODUCTION : type;
+        return new ReadingChoice(choice, coverage.providerId(), coverage.operationId());
+    }
+
+    private FieldSourceType selectedSourceType() {
+        ReadingChoice choice = readsFrom.getSelectedItem();
+        if (choice == null) return FieldSourceType.DATASOURCE;
+        if (choice.type() == FieldSourceType.WIKIPEDIA_ARTICLE_INTRODUCTION) {
+            return FieldSourceBindings.articleTextSourceType(
+                    (ArticleTextProjection) introductionProjection.getSelectedItem());
+        }
+        return choice.type();
+    }
+
+    private void configureReadingChoices() {
+        readsFrom.setName("field.source.reads-from");
+        datasourceOperationForm.operationChooserVisible(false);
+        datasourceOperationForm.wikipediaSectionSamples(this::sectionMembers, () -> sectionSampleRunner);
+        var legacyOperations = FieldSourceBindings.sourceTypeCoverage();
+        var registeredOperations = datasourceOperationForm.choices();
+        for (var provider : datasources.providers()) {
+            for (var operation : provider.operations()) {
+                var legacy = legacyOperations.stream()
+                        .filter(coverage -> coverage.providerId().equals(provider.id())
+                                && coverage.operationId().equals(operation.id())).findFirst();
+                if (legacy.isPresent()) {
+                    readsFrom.addChoice(provider.displayName(), readingChoice(legacy.get().sourceType(), null),
+                            operation.displayName());
+                } else if (registeredOperations.contains(new DatasourceOperationForm.Choice(provider, operation))) {
+                    readsFrom.addChoice(provider.displayName(),
+                            new ReadingChoice(FieldSourceType.DATASOURCE, provider.id(), operation.id()),
+                            operation.displayName());
+                }
+            }
+        }
+        readsFrom.addChoice("", readingChoice(FieldSourceType.MANUAL, null), "Manual");
+        introductionProjection.setName("field.source.introduction-projection");
+        introductionProjection.setRenderer(new DefaultListCellRenderer() {
+            @Override
+            public Component getListCellRendererComponent(JList<?> list, Object value,
+                    int index, boolean selected, boolean focused) {
+                super.getListCellRendererComponent(list, value, index, selected, focused);
+                if (value instanceof ArticleTextProjection projection) {
+                    String label = projection.displayName();
+                    setText(Character.toUpperCase(label.charAt(0)) + label.substring(1));
+                }
+                return this;
+            }
+        });
+    }
+
+    private void refreshReadingRows() {
+        ReadingChoice choice = readsFrom.getSelectedItem();
+        applicable(introductionProjectionRow, choice != null
+                && choice.type() == FieldSourceType.WIKIPEDIA_ARTICLE_INTRODUCTION);
+        applicable(datasourceOperationRow, selectedSourceType() == FieldSourceType.DATASOURCE);
+    }
+
+    private void refreshReadingControls() {
+        refreshReadingRows();
+        refreshStatementFieldControls();
+        updateRecommendation();
+        refreshGraphExpansionControl();
+        requestAdvancedRefresh();
+    }
+
     private void loadSelectedSourceContext() {
         FieldSourceMapping mapping = activeSourceMapping(false);
         if (mapping == null) mapping = field == null ? null : field.mapping();
         if (mapping == null) return;
         sourceContextLabel.setText(sourceContext().label());
-        sourceTypeBox.setSelectedItem(mapping.sourceType());
-        datasourceOperationForm.show(storedDatasourceRecipe());
-        applicable(datasourceOperationRow,
-                mapping.sourceType() == FieldSourceType.DATASOURCE);
+        SourceRecipe recipe = storedDatasourceRecipe();
+        readsFrom.setSelectedItem(readingChoice(mapping.sourceType(), recipe));
+        introductionProjection.setSelectedItem(FieldSourceBindings.articleTextProjection(mapping.sourceType()));
+        datasourceOperationForm.show(recipe);
+        refreshReadingRows();
         directionBox.setSelectedItem(mapping.direction());
         propertyPidField.setText(mapping.propertyPid());
         qualifierPidField.setText(mapping.qualifierPid());
@@ -1226,14 +1336,7 @@ public class FieldSourcePanel extends JPanel {
         }
         GeneratedClassModel owner = ownerClass();
         if (owner == null) throw new IllegalArgumentException("the field has no class");
-        OwnedComponentSite site = selectedSourceSite();
-        String path = componentFieldPath();
-        domain.datasource.api.SourceBindingTarget target = site == null
-                ? domain.datasource.api.SourceBindingTarget.fieldValue(owner.className(), path,
-                        domain.datasource.api.SourceBindingSlot.PRIMARY_FIELD_VALUE)
-                : domain.datasource.api.SourceBindingTarget.ownedFieldValue(site.targetClass(),
-                        path, site.ownerClass(), site.ownerField(),
-                        domain.datasource.api.SourceBindingSlot.PRIMARY_FIELD_VALUE);
+        SourceBindingTarget target = primaryFieldTarget(owner);
         domain.datasource.api.SourceBinding binding =
                 new domain.datasource.api.SourceBinding(target, recipe);
         domain.datasource.api.DatasourceOperation operation = recipe.resolve(
@@ -1782,8 +1885,8 @@ public class FieldSourcePanel extends JPanel {
 
     private boolean sourceEditorDiffers(FieldSourceMapping mapping) {
         if (mapping == null) return false;
-        return mapping.sourceType() != sourceTypeBox.getSelectedItem()
-                || sourceTypeBox.getSelectedItem() == FieldSourceType.DATASOURCE
+        return mapping.sourceType() != selectedSourceType()
+                || selectedSourceType() == FieldSourceType.DATASOURCE
                         && !java.util.Objects.equals(storedDatasourceRecipe(),
                                 datasourceOperationForm.recipe())
                 || !mapping.propertyPid().equals(propertyPidField.getText().trim())
@@ -1959,10 +2062,12 @@ public class FieldSourcePanel extends JPanel {
         sourceContextRow = FormRow.add(
                 form, c, y++, "Source applies to:", sourceContextPanel);
         GridBagUtils.wideRow(form, y++, sectionLabel("Reads"));
-        GridBagUtils.labeledRow(form, c, y++, "From:", sourceTypeBox);
+        configureReadingChoices();
+        GridBagUtils.labeledRow(form, c, y++, "From:", readsFrom);
+        introductionProjectionRow = FormRow.add(form, c, y++, "Read:", introductionProjection);
         datasourceOperationRow = FormRow.add(
-                form, c, y++, "Operation:", datasourceOperationForm);
-        applicable(datasourceOperationRow, false);
+                form, c, y++, "Settings:", datasourceOperationForm);
+        refreshReadingRows();
 
         qualifierPidField.setToolTipText("Read this qualifier from a Wikidata statement. An owned "
                 + "component reads it from the first best-ranked statement of its owner's configured property.");
@@ -2232,14 +2337,13 @@ public class FieldSourcePanel extends JPanel {
             updateRecommendation();
             requestAdvancedRefresh();
         });
-        sourceTypeBox.addActionListener(e -> {
-            applicable(datasourceOperationRow,
-                    sourceTypeBox.getSelectedItem() == FieldSourceType.DATASOURCE);
-            refreshStatementFieldControls();
-            updateRecommendation();
-            refreshGraphExpansionControl();
-            requestAdvancedRefresh();
+        readsFrom.onChange(() -> {
+            ReadingChoice choice = readsFrom.getSelectedItem();
+            datasourceOperationForm.show(choice.type() == FieldSourceType.DATASOURCE
+                    ? new SourceRecipe(choice.provider(), choice.operation(), Map.of()) : null);
+            refreshReadingControls();
         });
+        introductionProjection.addActionListener(e -> refreshReadingControls());
         sourceContextBox.addActionListener(e -> {
             if (updatingSourceContext) return;
             int wanted = sourceContextBox.getSelectedIndex();
@@ -2464,7 +2568,7 @@ public class FieldSourcePanel extends JPanel {
 
     private FieldConfigurationProjection.SourceDraft sourceDraft() {
         if (!fieldEditsOnly) return null;
-        var recipe = sourceTypeBox.getSelectedItem() == FieldSourceType.DATASOURCE
+        var recipe = selectedSourceType() == FieldSourceType.DATASOURCE
                 ? datasourceOperationForm.recipeWithAdvancedSettings() : null;
         return new FieldConfigurationProjection.SourceDraft(selectedSourceSite(), recipe);
     }
@@ -2643,7 +2747,7 @@ public class FieldSourcePanel extends JPanel {
         WikidataValueFilterOperator filter = operatorOf((String) filterOpBox.getSelectedItem());
         Double filterValue;
         try {
-            datasourceBinding = sourceTypeBox.getSelectedItem() == FieldSourceType.DATASOURCE
+            datasourceBinding = selectedSourceType() == FieldSourceType.DATASOURCE
                     ? editedDatasourceBinding() : null;
             filterValue = filter == null ? null : editedNumericFilterValue();
         } catch (IllegalArgumentException refused) {
@@ -2666,8 +2770,7 @@ public class FieldSourcePanel extends JPanel {
                 ? m : existingOverride != null || sourceChanged
                 ? activeSourceMapping(true) : null;
         if (source != null) {
-            FieldSourceType selectedSource =
-                    (FieldSourceType) sourceTypeBox.getSelectedItem();
+            FieldSourceType selectedSource = selectedSourceType();
             source.sourceType(selectedSource);
             source.propertyPid(selectedSource != null
                     && !selectedSource.usesPropertyInput()
@@ -3307,7 +3410,7 @@ public class FieldSourcePanel extends JPanel {
 
     private boolean contextReadsOwnerClaim() {
         return selectedSourceSite() != null
-                && sourceTypeBox.getSelectedItem() == FieldSourceType.SPARQL;
+                && selectedSourceType() == FieldSourceType.SPARQL;
     }
 
     private void refreshDirectPropertyRows() {
@@ -3315,7 +3418,7 @@ public class FieldSourcePanel extends JPanel {
         boolean qualifierOnly = owner != null && owner.reifiesStatements()
                 && StatementFieldSemantics.isRuntimeProduction(
                         (FieldProductionKind) productionBox.getSelectedItem())
-                && sourceTypeBox.getSelectedItem() == FieldSourceType.SPARQL
+                && selectedSourceType() == FieldSourceType.SPARQL
                 && WikidataIds.isPid(RuleNode.cleanPid(qualifierPidField.getText()))
                 && propertyPidField.getText().isBlank();
         applicable(directPropertyRow, !qualifierOnly);
@@ -3327,8 +3430,7 @@ public class FieldSourcePanel extends JPanel {
             recommendationLabel.setText(" ");
             return;
         }
-        FieldSourceType sourceType =
-                (FieldSourceType) sourceTypeBox.getSelectedItem();
+        FieldSourceType sourceType = selectedSourceType();
 
         discoverExternalButton.setVisible(
                 sourceType != null && sourceType.supportsPropertyDiscovery()
@@ -3449,7 +3551,7 @@ public class FieldSourcePanel extends JPanel {
 
     private void refreshGraphExpansionControl() {
         FieldDefinition definition = fieldDefinitionPanel.definition();
-        FieldSourceType source = (FieldSourceType) sourceTypeBox.getSelectedItem();
+        FieldSourceType source = selectedSourceType();
         // Through ownerClass(), which already answers this with both nulls handled: the
         // editor is constructed before a model is set and edit() runs in between.
         GeneratedClassModel owner = ownerClass();

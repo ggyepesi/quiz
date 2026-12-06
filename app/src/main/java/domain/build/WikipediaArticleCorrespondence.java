@@ -12,10 +12,10 @@ import java.util.List;
 import java.util.Map;
 
 /** Resolves the one retained Wikidata-QID to English-Wikipedia-article correspondence. */
-final class WikipediaArticleCorrespondence {
+public final class WikipediaArticleCorrespondence {
     private WikipediaArticleCorrespondence() { }
 
-    static Map<String, List<WikidataDynamicObject>> byTitle(
+    public static Map<String, List<WikidataDynamicObject>> byTitle(
             Collection<WikidataDynamicObject> values,
             wikidata.api.WikidataApiClient api, GenerationLog log) throws Exception {
         Map<String, List<WikidataDynamicObject>> byQid = new LinkedHashMap<>();

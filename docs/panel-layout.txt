@@ -594,7 +594,7 @@ subjects from Person
   combo: 11 item(s)
   label: Reads
   label: From:
-  combo: 11 item(s)
+  button: Wikidata — Statement property ▾
   label: Statement qualifier:
   ids: []
     text: []
@@ -648,7 +648,7 @@ subjects from Person
   combo: 11 item(s)
   label: Reads
   label: From:
-  combo: 11 item(s)
+  button: Wikidata — Statement property ▾
   label: Statement qualifier:
   ids: []
     text: []
@@ -815,9 +815,8 @@ subjects from Person
   check: Agreement and group-side lists decide; review the rest
   label: Reads
   label: From:
-  combo: 11 item(s)
-  label: Operation:
-  combo: 5 item(s)
+  button: Wikidata — Bounded relation routes ▾
+  label: Settings:
   label: Wikidata relationships *:
   label: Listed members (Group-side list): This record → P527 → related record
 Members with part of group (Member-side claim): Related record → P361 → this record
@@ -1276,7 +1275,7 @@ Members of group (Member-side claim): Related record → P463 → this record
   combo: 11 item(s)  (disabled)
   label: Reads
   label: From:
-  combo: 11 item(s)  (disabled)
+  button: Wikidata — Statement property ▾  (disabled)
   label: Statement qualifier:
   ids: []  (read-only)
     text: []
@@ -1349,7 +1348,7 @@ Members of group (Member-side claim): Related record → P463 → this record
   combo: 11 item(s)  (disabled)
   label: Reads
   label: From:
-  combo: 11 item(s)  (disabled)
+  button: Wikidata — Statement property ▾  (disabled)
   label: Statement qualifier:
   ids: []  (read-only)
     text: []
@@ -1407,7 +1406,7 @@ Members of group (Member-side claim): Related record → P463 → this record
   combo: 11 item(s)
   label: Reads
   label: From:
-  combo: 11 item(s)
+  button: Wikidata — Statement property ▾
   label: Statement qualifier:
   ids: []
     text: []
@@ -1471,7 +1470,7 @@ Members of group (Member-side claim): Related record → P463 → this record
   combo: 11 item(s)
   label: Reads
   label: From:
-  combo: 11 item(s)
+  button: Wikidata — Statement property ▾
   label: Statement qualifier:
   ids: []
     text: []

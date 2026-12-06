@@ -11,7 +11,9 @@ import domain.build.MembershipBuild;
 import domain.build.ProjectBuild;
 import domain.build.ProjectLoad;
 import domain.build.ProjectSave;
+import domain.build.SelectedFieldAcquisition;
 import domain.compile.transform.PoolCopy;
+import domain.compile.transform.ProductCompiler;
 import domain.workbench.execution.GenerationRunState;
 import domain.workbench.execution.ui.GenerationWorkflows;
 import domain.workbench.execution.ui.InstancesWindow;
@@ -19,6 +21,7 @@ import domain.workbench.execution.ui.RunSection;
 import domain.build.GraphResults;
 import domain.runtime.WikidataDynamicObject;
 import domain.runtime.WikidataDynamicObjectJsonStore.LoadedGroupRoot;
+import domain.runtime.WikidataObjectGraph;
 import domain.compile.transform.TransformationExecution;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedFieldModel;
@@ -94,6 +97,7 @@ import javax.swing.JRootPane;
 import java.awt.FlowLayout;
 import java.util.Locale;
 import java.util.List;
+import java.util.LinkedHashSet;
 import java.io.File;
 import java.util.Map;
 import java.util.Objects;
@@ -1482,7 +1486,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
                 }
                 valuePanel.useConfiguredValueTarget(owner.className(), path, project.projectModel(),
                         selectedFieldPlan, planText.getText(), this::prepareAcquisition,
-                        this::acquisitionRunning);
+                        this::acquisitionRunning, this::retainFieldArticles);
                 acquisitionValues.add(valuePanel, BorderLayout.CENTER);
             }
         }
@@ -1493,6 +1497,31 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
     private boolean prepareAcquisition() {
         return !busy() && configuration.resolveUnappliedEdits("loading values")
                 && valuePanel.getParent() == acquisitionValues;
+    }
+
+    private String retainFieldArticles(
+            Map<WikidataDynamicObject, SelectedFieldAcquisition.ArticleAnswer> answers) {
+        GenerationRun run = runState.current();
+        var retained = new LinkedHashSet<WikidataDynamicObject>();
+        if (run != null) {
+            for (var instance : WikidataObjectGraph.reachable(run.dynamicObjects())) {
+                var answer = answers.get(instance);
+                if (answer != null && answer.retainOn(instance)) retained.add(instance);
+            }
+        }
+        if (retained.isEmpty()) return "No new Wikipedia article evidence to save with this run.";
+
+        // The curated working instances and the raw save input are usually separate copies.
+        // Copy only the source evidence, leaving field values to the existing review. Every
+        // retained instance's view is refreshed, whether or not it is the same object.
+        var displayed = answers.keySet().stream().filter(retained::contains).toList();
+        displayed.forEach(instance -> answers.get(instance).retainOn(instance));
+        ProductCompiler.refreshSourceFields(project.projectModel(), displayed);
+        runState.markUnsaved();
+        if (instancesReady) refreshInstancesView();
+        long articles = retained.stream().filter(instance -> instance.wikipediaArticle() != null).count();
+        return articles + " Wikipedia article(s) retained, " + (retained.size() - articles)
+                + " without an article. Save the project to keep this evidence.";
     }
 
     private void acquisitionRunning(boolean running) {
@@ -1873,7 +1902,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         } else if (graphReview.isLoading()) {
             saveStatus.setText("Loading graph annotations");
         } else if (queries.runner().isRunning()) {
-            saveStatus.setText("Finding membership types");
+            saveStatus.setText("Running query");
         } else if (!saving) {
             saveStatus.setText(graphReview.editedFiles().isEmpty()
                     ? runState.hasUnsavedInstances() ? "Accepted instances are not saved"

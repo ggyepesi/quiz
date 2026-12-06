@@ -625,6 +625,8 @@ public class ModelBuilderFrame extends JFrame {
         queryRunner.cancelAction(client::cancelCurrentQuery);
 
         sourceWorkbench.setQueryRunner(queryRunner);
+        sourceWorkbench.sourceInstances(() -> runState.current() == null
+                ? List.of() : runState.current().dynamicObjects());
         sourceWorkbench.setProcessRunner(processRunner);
         sourceWorkbench.graphInstances(graph -> runState.current() == null
                 ? List.of() : runState.current().graphInputs(graph));

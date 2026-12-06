@@ -1,5 +1,7 @@
 package domain.workbench.unified.ui;
 
+import domain.workbench.ui.FieldReadingMenus;
+
 import dataset.DomainStorage;
 import domain.build.GraphDiscoveryResultStore;
 import domain.build.GraphResults;
@@ -2290,22 +2292,16 @@ class UnifiedWorkbenchPanelTest {
         SwingUtilities.invokeAndWait(() -> {
             try (var workbench = new UnifiedWorkbenchPanel(opened.domain())) {
                 find(workbench, SingleRootClassModelPanel.class, unused -> true).selectField(symbol);
-                // A datasource operation that is not chosen cannot be applied.
-                @SuppressWarnings("unchecked")
-                JComboBox<Object> from = find(workbench, JComboBox.class, combo -> {
-                    for (int i = 0; i < combo.getItemCount(); i++) {
-                        if (combo.getItemAt(i) == FieldSourceType.DATASOURCE) return true;
-                    }
-                    return false;
-                });
-                from.setSelectedItem(FieldSourceType.DATASOURCE);
+                // Article section text requires at least one path.
+                var from = FieldReadingMenus.select(workbench, "Wikipedia", "Article section text");
+                String draft = from.getText();
                 assertTrue(workbench.hasUnappliedEdits());
                 boolean[] closed = {false};
                 workbench.unappliedDecision((construct, action) ->
                         process.swing.Dialogs.UnappliedEdits.APPLY);
                 find(workbench, SingleRootClassModelPanel.class, unused -> true)
                         .selectField(named(opened.working(), "consort"));
-                assertEquals(FieldSourceType.DATASOURCE, from.getSelectedItem(),
+                assertEquals(draft, from.getText(),
                         "a refused Apply keeps the selection and the draft");
 
                 workbench.choice((title, message, options, defaultOption) -> 0);
@@ -2313,11 +2309,11 @@ class UnifiedWorkbenchPanelTest {
                 find(workbench, JButton.class, button -> "Save domain…".equals(button.getText()))
                         .doClick();
                 assertFalse(workbench.saving(), "a refused Apply saves nothing");
-                assertEquals(FieldSourceType.DATASOURCE, from.getSelectedItem());
+                assertEquals(draft, from.getText());
 
                 workbench.requestClose(confirmed -> closed[0] = confirmed);
                 assertFalse(closed[0], "a refused Apply keeps the window open");
-                assertEquals(FieldSourceType.DATASOURCE, from.getSelectedItem(), "and the edit");
+                assertEquals(draft, from.getText(), "and the edit");
                 assertEquals(FieldSourceType.WIKIPEDIA_INFOBOX, symbol.mapping().sourceType());
             }
         });

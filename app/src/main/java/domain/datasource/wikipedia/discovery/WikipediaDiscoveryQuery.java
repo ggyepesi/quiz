@@ -1,6 +1,11 @@
 package domain.datasource.wikipedia.discovery;
 
+import domain.build.WikipediaArticleCorrespondence;
 import domain.datasource.evidence.InfoboxParameters;
+import domain.provenance.WikipediaCorrespondence;
+import wikidata.explore.query.logical.StepGenerationLog;
+import wikidata.query.core.WikidataAccess;
+import wikipedia.WikipediaArticleClient;
 import domain.datasource.evidence.WikipediaArticle;
 import domain.transform.discovery.WikipediaArticleFetchQuery;
 import domain.runtime.WikidataDynamicObject;
@@ -22,19 +27,33 @@ public final class WikipediaDiscoveryQuery
     public static final int MAX_ARTICLES = 50;
 
     private final List<WikidataDynamicObject> instances;
-    private final wikipedia.WikipediaArticleClient articles;
+    private final WikipediaArticleClient articles;
+    private final boolean resolveMissingSitelinks;
 
     public WikipediaDiscoveryQuery(List<WikidataDynamicObject> instances) {
-        this(instances, new wikipedia.WikipediaArticleClient());
+        this(instances, null, false);
     }
 
     WikipediaDiscoveryQuery(List<WikidataDynamicObject> instances,
             wikipedia.WikipediaArticleClient articles) {
-        this.instances = selected(instances);
-        this.articles = java.util.Objects.requireNonNull(articles);
+        this(instances, articles, false);
     }
 
-    @Override public String purpose() { return "Inspect selected Wikipedia articles"; }
+    private WikipediaDiscoveryQuery(List<WikidataDynamicObject> instances,
+            WikipediaArticleClient articles, boolean resolveMissingSitelinks) {
+        this.instances = selected(instances);
+        this.articles = articles;
+        this.resolveMissingSitelinks = resolveMissingSitelinks;
+    }
+
+    /** Preview-only discovery, including when a loaded QID has no retained sitelink. */
+    public static WikipediaDiscoveryQuery sample(List<WikidataDynamicObject> instances) {
+        return new WikipediaDiscoveryQuery(instances, null, true);
+    }
+
+    @Override public String purpose() {
+        return resolveMissingSitelinks ? "Fetch a Wikipedia article sample" : "Inspect selected Wikipedia articles";
+    }
 
     @Override public String skeleton() {
         return "selected instances -> one parse per article (structure + infobox) -> comparison";
@@ -52,8 +71,26 @@ public final class WikipediaDiscoveryQuery
     }
 
     @Override public List<Article> execute(QueryContext context) throws Exception {
+        List<WikidataDynamicObject> selected = instances;
+        var access = context.optional(WikidataAccess.class);
+        if (resolveMissingSitelinks && access != null
+                && instances.stream().anyMatch(value -> WikipediaCorrespondence.title(value).isBlank())) {
+            selected = instances.stream().map(WikidataDynamicObject::copyWithoutFields).toList();
+            var copies = selected;
+            context.step("Resolve Wikipedia article titles", "Wikidata API",
+                    "Read English Wikipedia sitelinks for the selected instances",
+                    Map.of("instances", Integer.toString(copies.size())), step -> {
+                        var titles = WikipediaArticleCorrespondence.byTitle(
+                                copies, access.api(), StepGenerationLog.of(context, step));
+                        step.summary(titles.size() + " article title(s) resolved");
+                        return titles;
+                    });
+        }
+        var fetcher = context.optional(WikipediaArticleClient.Fetcher.class);
+        WikipediaArticleClient client = articles != null ? articles : fetcher == null
+                ? new WikipediaArticleClient() : new WikipediaArticleClient(fetcher);
         List<WikipediaArticleFetchQuery.Result> fetched =
-                new WikipediaArticleFetchQuery(instances, articles).execute(context);
+                new WikipediaArticleFetchQuery(selected, client).execute(context);
         List<Article> result = new ArrayList<>();
         for (WikipediaArticleFetchQuery.Result value : fetched) {
             result.add(new Article(value.instance(), value.title(), value.article(),

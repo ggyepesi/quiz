@@ -1,6 +1,11 @@
 package domain.datasource.wikipedia.discovery;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
+import wikidata.api.WikidataApiClient;
+import wikidata.query.core.WikidataAccess;
+import wikipedia.WikipediaArticleClient;
 import domain.runtime.WikidataDynamicObject;
 import work.QueryContext;
 
@@ -8,6 +13,8 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
@@ -29,7 +36,7 @@ class WikipediaDiscoveryQueryTest {
     @Test void oneRequestPerArticleCarriesTheArticleAndItsInfoboxFromOneRevision()
             throws Exception {
         AtomicInteger requests = new AtomicInteger();
-        var client = new wikipedia.WikipediaArticleClient(uri -> {
+        var client = new WikipediaArticleClient(uri -> {
             requests.incrementAndGet();
             return MAAT;
         });
@@ -49,8 +56,49 @@ class WikipediaDiscoveryQueryTest {
                 "the article and its infobox describe the same revision");
     }
 
+    @Test void fieldConfigurationSamplesUseTheDiscoveryFetchWithoutRetainingIt() throws Exception {
+        var maat = new WikidataDynamicObject("Q170471", "Maat");
+        maat.enwikiTitle("Maat");
+        AtomicInteger requests = new AtomicInteger();
+        var context = new QueryContext().with(WikipediaArticleClient.Fetcher.class, uri -> {
+            requests.incrementAndGet();
+            return MAAT;
+        });
+
+        assertNotNull(WikipediaDiscoveryQuery.sample(List.of(maat)).execute(context).getFirst().article());
+        assertEquals(1, requests.get());
+        assertNull(maat.wikipediaArticle(), "a configuration preview does not edit the instance");
+    }
+
+    @Test void sampleResolvesAMissingSitelinkWithoutChangingTheLoadedInstance() throws Exception {
+        var maat = new WikidataDynamicObject("Q170471", "Maat");
+        AtomicInteger lookups = new AtomicInteger();
+        var api = new WikidataApiClient("test") {
+            @Override
+            protected JsonNode getEntitiesBatchWithRetry(
+                    List<String> qids, boolean withClaims, List<String> pids) throws Exception {
+                assertEquals(List.of("Q170471"), qids);
+                assertFalse(withClaims);
+                lookups.incrementAndGet();
+                return new ObjectMapper().readTree("""
+                        {"entities":{"Q170471":{"sitelinks":{"enwiki":{"title":"Maat"}}}}}
+                        """);
+            }
+        };
+        var context = WikidataAccess.of(null, api).bind()
+                .with(WikipediaArticleClient.Fetcher.class, uri -> {
+                    assertTrue(uri.getQuery().contains("page=Maat"));
+                    return MAAT;
+                });
+
+        assertNotNull(WikipediaDiscoveryQuery.sample(List.of(maat)).execute(context).getFirst().article());
+        assertEquals(1, lookups.get());
+        assertEquals("", maat.enwikiTitle());
+        assertNull(maat.wikipediaArticle());
+    }
+
     @Test void aPageWithoutAnInfoboxIsAvailableWithNoInfobox() throws Exception {
-        var client = new wikipedia.WikipediaArticleClient(uri -> """
+        var client = new WikipediaArticleClient(uri -> """
                 {"parse":{"title":"Maat","revid":42,"wikitext":"Maat represented truth.",
                   "text":"<p>Maat represented truth.</p>","categories":[]}}
                 """);

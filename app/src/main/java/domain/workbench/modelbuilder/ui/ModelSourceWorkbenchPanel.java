@@ -230,10 +230,11 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
         categoryPanel.setQueryRunner(queryRunner);
         graphPatternPanel.setQueryRunner(queryRunner);
         entityRelationPanel.setQueryRunner(queryRunner);
-        textSourceQueryRunner(queryRunner);
+        configurationQueryRunner(queryRunner);
     }
 
-    public void textSourceQueryRunner(SwingQueryRunner queryRunner) {
+    public void configurationQueryRunner(SwingQueryRunner queryRunner) {
+        fieldSourcePanel.sectionSampleRunner(queryRunner);
         textSourceEditor.browseChapters(queryRunner == null ? null : () -> browsePerseus(queryRunner));
     }
 
@@ -262,6 +263,10 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
 
     public void setProcessRunner(process.swing.SwingProcessRunner processRunner) {
         graphConstraintsPanel.setProcessRunner(processRunner);
+    }
+
+    public void sourceInstances(Supplier<? extends java.util.Collection<? extends Viewable>> instances) {
+        fieldSourcePanel.sourceInstances(instances);
     }
 
     public void graphInstances(

@@ -17,7 +17,8 @@ public record ParameterDescriptor(
     public enum Kind {
         TEXT, INTEGER, BOOLEAN, CHOICE, DISCOVERED_VALUE, REFERENCE,
         /** A finite ordered list of graph routes, edited structurally rather than as JSON. */
-        RELATION_ROUTES
+        RELATION_ROUTES,
+        SECTION_PATHS
     }
 
     public ParameterDescriptor(

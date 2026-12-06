@@ -1,5 +1,7 @@
 package domain.workbench.modelbuilder.ui;
 
+import domain.workbench.ui.OrderedChoiceList;
+
 import domain.build.GraphResults;
 import domain.config.BuildOperation;
 import domain.config.GeneratedClassModel;

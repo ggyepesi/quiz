@@ -79,6 +79,7 @@ public final class ProjectConfigurationPanel extends JPanel implements AutoClose
                 else project.recordModelChange("Vocabulary " + selection.name());
                 configurationChanged.run();
             });
+            details.sourceInstances(() -> controller.domain().instances());
             details.editWorkingConfiguration(transformationFields(controller), clazz -> {
                 transformationApplied(project, clazz);
                 recipeApplied.run();
@@ -207,7 +208,7 @@ public final class ProjectConfigurationPanel extends JPanel implements AutoClose
     }
 
     public void useQueryRunner(domain.workbench.execution.ui.SwingQueryRunner runner) {
-        details.textSourceQueryRunner(runner);
+        details.configurationQueryRunner(runner);
     }
 
     public void refreshAvailableCommands() { constructs.refreshAvailableCommands(); }
