@@ -34,11 +34,13 @@ import static domain.workbench.modelbuilder.ui.GraphRunWorkflow.directionLabel;
 import javax.swing.*;
 import java.awt.*;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 /** First bounded graph editor: configured-QID start, one property edge and one next node. */
 final class GraphConstraintsPanel extends JPanel {
@@ -105,6 +107,8 @@ final class GraphConstraintsPanel extends JPanel {
     }
     private final JComboBox<StartInput> startInputBox = new JComboBox<>();
     private final JButton editImportedInputs = new JButton("Edit local graph inputs…");
+    private final JPanel startPopulationSettings = new JPanel();
+    private final JLabel hierarchyStart = new JLabel("The candidate population supplies the ancestor QIDs.");
     private final JComboBox<GraphDiscoveryConfiguration.NodeUse> startUseBox = useBox();
     private final JLabel startQids = new JLabel();
     private final JTextField edgePidField = new JTextField(8);
@@ -277,8 +281,8 @@ final class GraphConstraintsPanel extends JPanel {
     private Consumer<Void> afterChange = ignored -> {};
     private BiConsumer<String, String> errorDialog;
     private boolean loading;
-    private java.util.function.Supplier<java.util.Collection<? extends Viewable>> loadedInstances =
-            java.util.List::of;
+    private Function<GeneratedClassModel, Collection<? extends Viewable>> graphInstances =
+            ignored -> List.of();
     private java.util.function.Supplier<Map<String, wikidata.explore.WikidataProperty>>
             propertyCache = Map::of;
     /** Applies a result to the project, or throws saying why it cannot — which keeps the
@@ -352,9 +356,8 @@ final class GraphConstraintsPanel extends JPanel {
         updateRunEnabled();
     }
 
-    void loadedInstances(
-            java.util.function.Supplier<java.util.Collection<? extends Viewable>> value) {
-        loadedInstances = value == null ? java.util.List::of : value;
+    void graphInstances(Function<GeneratedClassModel, Collection<? extends Viewable>> instances) {
+        graphInstances = instances == null ? ignored -> List.of() : instances;
         refreshStartInputs();
     }
 
@@ -383,7 +386,7 @@ final class GraphConstraintsPanel extends JPanel {
         try {
             GeneratedClassModel graph = clazz;
             var previous = results.of(graph);
-            var action = GraphRunWorkflow.action(model, graph, loadedInstances.get(),
+            var action = GraphRunWorkflow.action(model, graph, graphInstances.apply(clazz),
                     results.destination(graph), new GraphRunWorkflow.ResultHandling(
                             "Apply result", "Close without applying result",
                             "Apply result updates the loaded " + graph.graphSource().outputClassName()
@@ -734,9 +737,13 @@ final class GraphConstraintsPanel extends JPanel {
 
     private JPanel startNodePanel() {
         JPanel panel = nodePanel("Start node");
-        addLine(panel, "Start with:", startInputBox);
-        addLine(panel, "Usable Wikidata QIDs:", startQids);
-        addLine(panel, "Use these entities as:", startUseBox);
+        startPopulationSettings.setLayout(new BoxLayout(startPopulationSettings, BoxLayout.Y_AXIS));
+        addLine(startPopulationSettings, "Start with:", startInputBox);
+        addLine(startPopulationSettings, "Usable Wikidata QIDs:", startQids);
+        addLine(startPopulationSettings, "Use these entities as:", startUseBox);
+        panel.add(startPopulationSettings);
+        panel.add(hierarchyStart);
+        hierarchyStart.setVisible(false);
         panel.add(new JLabel("A saved population selection is an exact reusable QID set."));
         editImportedInputs.setVisible(false);
         editImportedInputs.addActionListener(event -> editImportedInputs());
@@ -747,12 +754,29 @@ final class GraphConstraintsPanel extends JPanel {
     void setImportedInputsEditable(boolean editable) {
         boolean available = clazz != null && clazz.isImported() && clazz.graphSource() != null
                 && !clazz.graphSource().authoredOutputClassName().isEmpty();
+        boolean scoped = available && clazz.graphSource().hierarchyScope() != null;
+        startPopulationSettings.setVisible(!scoped);
+        hierarchyStart.setVisible(scoped);
         editImportedInputs.setVisible(available);
         editImportedInputs.setEnabled(available && editable);
     }
 
     private void editImportedInputs() {
         if (!editImportedInputs.isEnabled()) return;
+        var scope = model.hierarchyInputs(model.importedGraphInputs(clazz.declarationId()));
+        if (scope != null && scope.hierarchy() != null) {
+            var editor = new HierarchyGraphInputEditor(model, scope);
+            while (Dialogs.choose(this, model.name() + " · Hierarchy", editor.inScrollPane(),
+                    new String[]{"Apply", "Cancel"}, 1) == 0) {
+                try {
+                    updateImportedInputs(editor.readInputs());
+                    break;
+                } catch (IllegalArgumentException error) {
+                    Dialogs.showMessage(this, error.getMessage(), "Hierarchy inputs", JOptionPane.ERROR_MESSAGE);
+                }
+            }
+            return;
+        }
         var source = clazz.graphSource();
         var node = source.acceptsStopInput() ? source.nextNodes().stream()
                 .filter(n -> n.repeatStop() != null).findFirst().orElseThrow() : null;
@@ -811,14 +835,21 @@ final class GraphConstraintsPanel extends JPanel {
     }
 
     void applyImportedInputs(ImportedGraphInputs inputs) {
-        if (inputs.equals(model.importedGraphInputs(inputs.graphId()))) return;
         try {
-            model.bindImportedGraphInputs(inputs);
+            updateImportedInputs(inputs);
         } catch (IllegalArgumentException ex) {
             status(ex.getMessage(), true);
-            return;
         }
-        clearCompletedPopulation();
+    }
+
+    private void updateImportedInputs(ImportedGraphInputs inputs) {
+        if (inputs.equals(model.importedGraphInputs(inputs.graphId()))) return;
+        model.bindImportedGraphInputs(inputs);
+        results.invalidate(model.findClassById(inputs.graphId()));
+        model.importedGraphInputs().stream()
+                .filter(binding -> binding.filterUsingGraphId().equals(inputs.graphId()))
+                .map(binding -> model.findClassById(binding.graphId()))
+                .forEach(results::invalidate);
         refresh();
         status("Applied local graph inputs.", false);
         afterChange.accept(null);
@@ -1060,7 +1091,7 @@ final class GraphConstraintsPanel extends JPanel {
         try {
             StartInput keep = selectedStart();
             startInputBox.removeAllItems();
-            java.util.Collection<? extends Viewable> instances = loadedInstances.get();
+            java.util.Collection<? extends Viewable> instances = graphInstances.apply(clazz);
             for (GeneratedClassModel candidate : model.classes()) {
                 if (candidate == null || candidate.isImported()) continue;
                 // A graph class's instances are the annotations a run produced, not
@@ -1556,7 +1587,7 @@ final class GraphConstraintsPanel extends JPanel {
     }
 
     private String labelledQid(String qid) {
-        for (Viewable value : loadedInstances.get()) {
+        for (Viewable value : graphInstances.apply(clazz)) {
             String found = domain.provenance.SourceIdentities.wikidataQid(value);
             if (qid.equalsIgnoreCase(found)) {
                 String labelled = GraphConfigurationProjection.labelled(qid, value.getDisplayName());

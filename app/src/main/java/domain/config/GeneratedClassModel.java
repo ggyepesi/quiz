@@ -102,6 +102,8 @@ public class GeneratedClassModel {
 
     private final List<GeneratedFieldModel> fields = new ArrayList<>();
     private final List<String> seedQids = new ArrayList<>();
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    private List<String> populationAncestorQids = List.of();
 
     /** Persisted provider/operation view of this class's population configuration.
      *  During migration Wikidata mappings remain the editable truth; see
@@ -487,6 +489,15 @@ public class GeneratedClassModel {
         return seedQids;
     }
 
+    /** Ancestors that the hierarchy must reach to admit a candidate during Build. */
+    public List<String> populationAncestorQids() {
+        return populationAncestorQids;
+    }
+
+    public void populationAncestorQids(List<String> value) {
+        populationAncestorQids = value == null ? List.of() : value.stream().distinct().toList();
+    }
+
     public ClassPopulationMode populationMode() {
         return populationMode == null ? ClassPopulationMode.GENERATED : populationMode;
     }
@@ -647,6 +658,7 @@ public class GeneratedClassModel {
         // edit the original through it. Adding a mutable field to that record is
         // what would break this line, not this line itself.
         copy.seedQids.addAll(seedQids);
+        copy.populationAncestorQids = populationAncestorQids;
         copy.populationSource = populationSource;
         copy.populationMode = populationMode();
         copy.transformationSource = transformationSource == null

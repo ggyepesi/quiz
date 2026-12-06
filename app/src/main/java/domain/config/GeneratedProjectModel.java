@@ -461,10 +461,57 @@ public class GeneratedProjectModel {
         applyGraphInputs(graph.graphSource(), inputs);
         importedGraphInputs.removeIf(previous -> previous.graphId().equals(inputs.graphId()));
         importedGraphInputs.add(inputs);
+        for (var dependent : importedGraphInputs) {
+            if (!dependent.filterUsingGraphId().equals(inputs.graphId())) continue;
+            var target = findClassById(dependent.graphId());
+            if (target != null && target.graphSource() != null) {
+                applyGraphInputs(target.graphSource(), dependent);
+            }
+        }
+    }
+
+    /** The one local rule used for both ancestor acquisition and candidate filtering. */
+    public ImportedGraphInputs hierarchyInputs(ImportedGraphInputs inputs) {
+        if (inputs == null) return null;
+        return inputs.filterUsingGraphId().isEmpty() ? inputs : importedGraphInputs(inputs.filterUsingGraphId());
+    }
+
+    public boolean hierarchyUsesPopulation(GeneratedClassModel clazz) {
+        return clazz != null && importedGraphInputs.stream()
+                .filter(input -> input.hierarchy() != null && input.start() != null)
+                .anyMatch(input -> resolveClass(input.startClassId(), input.start().qidSourceClass()) == clazz);
     }
 
     String importedGraphInputProblem(GraphClassSource graph, ImportedGraphInputs inputs) {
+        if (!inputs.outputClassId().isEmpty()) {
+            var output = inputs.resolvedOutput(this);
+            if (output == null || output.classKind() == ClassKind.GRAPH || graph.authoredOutputClassName().isEmpty()) {
+                return "Choose a declared entity class for the imported graph's output.";
+            }
+        }
         try {
+            if (inputs.hierarchy() != null || !inputs.filterUsingGraphId().isEmpty()) {
+                if (inputs.stopAt() != null || inputs.matchExpansion() != null) {
+                    return "Use either hierarchy scope or a repeating-edge stop.";
+                }
+                boolean filter = !inputs.filterUsingGraphId().isEmpty();
+                if (filter && (inputs.start() != null || !inputs.outputClassId().isEmpty())) {
+                    return "The hierarchy filter uses the candidate class from the referenced scope.";
+                }
+                var owner = hierarchyInputs(inputs);
+                if (owner == null || owner.hierarchy() == null
+                        || !owner.filterUsingGraphId().isEmpty()
+                        || inputs.hierarchy() != null && !inputs.filterUsingGraphId().isEmpty()) {
+                    return "Choose the graph that configures the hierarchy.";
+                }
+                var start = owner.resolvedStart(this);
+                if (start == null || findClass(start.qidSourceClass()) == null) {
+                    return "Choose the class that supplies the candidate instances.";
+                }
+                owner.hierarchy().parentEdge(this);
+                owner.hierarchy().resolve(this, start.qidSourceClass());
+                return null;
+            }
             if (!graph.acceptsStopInput(this, inputs.stopAt())) {
                 return "Choose a stopping value allowed by the imported graph.";
             }
@@ -475,16 +522,15 @@ public class GeneratedProjectModel {
         } catch (IllegalArgumentException invalidOrder) {
             return invalidOrder.getMessage();
         }
-        if (!inputs.outputClassId().isEmpty()) {
-            var output = inputs.resolvedOutput(this);
-            if (output == null || output.classKind() == ClassKind.GRAPH || graph.authoredOutputClassName().isEmpty()) {
-                return "Choose a declared entity class for the imported graph's output.";
-            }
-        }
         return null;
     }
 
     void applyGraphInputs(GraphClassSource graph, ImportedGraphInputs inputs) {
+        var owner = hierarchyInputs(inputs);
+        if (owner != null && owner.hierarchy() != null) {
+            graph.bindHierarchy(this, inputs, owner);
+            return;
+        }
         var output = inputs.resolvedOutput(this);
         graph.bindInputs(inputs.resolvedStart(this), inputs.stopAt(), output == null ? "" : output.className(),
                 inputs.matchExpansion());

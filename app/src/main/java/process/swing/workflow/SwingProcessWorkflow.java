@@ -207,7 +207,7 @@ public final class SwingProcessWorkflow {
             this.beforeExecute = beforeExecute;
             this.pipeline = action.pipeline();
             this.pipelinePanel = pipeline == null ? null
-                    : new ProcessWorkflowPipelinePanel(pipeline);
+                    : new ProcessWorkflowPipelinePanel(pipeline, action.pipelineGroups());
             if (pipelinePanel != null) {
                 pipelinePanel.onNavigateReference(navigateReference);
             }
@@ -676,10 +676,9 @@ public final class SwingProcessWorkflow {
             String stage = "Running";
             if (!wait.isBlank()) {
                 stage = wait;
-            } else if (pipeline != null) {
-                stage = pipeline.snapshot().stream()
-                        .filter(phase -> phase.status() == ProcessWorkflowPipeline.Status.RUNNING)
-                        .findFirst().map(phase -> "Running — " + phase.phase().title()).orElse(stage);
+            } else if (pipelinePanel != null) {
+                String phase = pipelinePanel.runningPhaseTitle();
+                if (!phase.isBlank()) stage += " — " + phase;
             }
             runningHeading.setText(heading("2 · " + stage, runningDescription));
         }

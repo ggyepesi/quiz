@@ -26,6 +26,9 @@ public interface ProcessWorkflowAction<R, D> {
     ProcessWorkflowPlan plan();
     /** Optional executable pipeline shown consistently in Plan, Running and Results. */
     default ProcessWorkflowPipeline pipeline() { return null; }
+    /** Optional presentation of consecutive phases as one block. */
+    default List<ProcessWorkflowPipelinePanel.PhaseGroup> pipelineGroups() { return List.of(); }
+
     /** Optional run-scoped controls, hosted consistently on the Plan page. */
     default JComponent executionSettings() { return null; }
     /** Optional value-to-URL mapping shared by this action's plan and result cards. */

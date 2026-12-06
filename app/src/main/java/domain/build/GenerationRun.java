@@ -1,6 +1,7 @@
 package domain.build;
 
 import objectview.Viewable;
+import domain.config.GeneratedClassModel;
 import domain.config.GeneratedProjectModel;
 import wikidata.explore.query.result.ObjectQueryResult;
 import domain.compile.codegen.GeneratedViewableRuntime;
@@ -55,6 +56,12 @@ public record GenerationRun(
         this(modelSnapshot, depth, plan, dynamicObjects, runtime, instances, remapState,
                 loadedDeclarations, quality, fieldCoverage, selfReferenceAudit,
                 ownedCompositionAudit, kindClassificationAudit, projectionAudit, "");
+    }
+
+    /** A hierarchy scopes declared class memberships, including secondary roles. */
+    public List<? extends Viewable> graphInputs(GeneratedClassModel graph) {
+        return graph != null && graph.graphSource() != null && graph.graphSource().hierarchyScope() != null
+                ? dynamicObjects : instances;
     }
 
     /**

@@ -77,6 +77,10 @@ public final class GeneratedProjectModelValidator {
             }
 
             validateClassReferences(project, clazz, references, problems);
+            if (!clazz.populationAncestorQids().isEmpty() && !project.hierarchyUsesPopulation(clazz)) {
+                problems.add(Problem.error(clazz.className(),
+                        "A hierarchy scope must use this population's ancestor QIDs."));
+            }
             validateSubclassCondition(project, clazz, problems);
             validateOwnedClass(project, clazz, problems);
             validateOwnedComponentFields(project, clazz, problems);
@@ -116,7 +120,7 @@ public final class GeneratedProjectModelValidator {
             if (!graphs.add(input.graphId())) {
                 problems.add(Problem.error(graph.className(), "Set its local graph inputs only once."));
             }
-            if (input.start() == null) {
+            if (input.start() == null && input.filterUsingGraphId().isEmpty()) {
                 problems.add(Problem.error(graph.className(), "Choose a local starting class or population."));
             }
             String problem = project.importedGraphInputProblem(graph.graphSource(), input);

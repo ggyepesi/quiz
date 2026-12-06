@@ -1128,6 +1128,95 @@ Members of group (Member-side claim): Related record → P463 → this record
   button: Clear draft
   button: Apply graph
 
+== Trees population ==
+  box: Class settings
+  piece: ClassHeaderEditor
+    label: Class name:
+    text: [Tree]
+    label: Alias:
+    text: []
+    label: Superclass:
+    combo: 5 item(s)
+    label: Group members field:
+    combo: 4 item(s)
+    label: QuizApp:
+    check: Hide as quiz input
+  label: How do we find instances of this class?
+  label: Population source:
+  combo: 2 item(s)
+  piece: TripleEditor  [Triple — subject · property · object]
+    label: ✓ Ready — property P279 points to Q10884 or their subclasses
+    label: Instances produced: Tree
+    label: Restrict to these subject QIDs:
+    ids: []
+      text: []
+      button: Add  (disabled)
+      list
+      button: Remove  (disabled)
+      button: Open  (disabled)
+    box: Property
+      label: Wikidata property:
+      text: [P279]
+      button: Find…
+      label: subclass of
+      label: Statement qualifier (optional):
+      label: Property:
+      ids: []
+        text: []
+        button: Set  (disabled)
+        button: Cancel  (disabled)
+      label: Allowed values:
+      ids: []
+        text: []
+        button: Add  (disabled)
+        list
+        button: Remove  (disabled)
+        button: Open  (disabled)
+    piece: EntityEndEditor  [Object]
+      label: Entities allowed:
+      ids: [Q10884]
+        text: []
+        button: Add  (disabled)
+        list
+        button: Remove  (disabled)
+        button: Open  (disabled)
+      check: include subclasses of these QIDs (P279*)
+      label: Bounding the object restricts WHICH entities become instances of this class.
+    button: Find related objects…  (disabled)
+    label: Matching subjects become instances of this class.
+  label: Ancestor QIDs:
+  ids: [Q27133]
+    text: []
+    button: Add  (disabled)
+    list
+    button: Remove  (disabled)
+    button: Open  (disabled)
+
+== Trees hierarchy inputs ==
+  box: Hierarchy relationship
+    label: Follow Wikidata parent taxon (P171) to reach each parent.
+    label: Taxonomy → Taxon → parentTaxa
+    button: Open field configuration
+  box: Candidate population
+    label: Tree population rule · P279 → Q10884 including indirect matches
+    label: Ancestor QIDs from the population: Q27133
+    button: Open population rule
+  box: Limit nodes
+    label: Identify by
+    combo: 2 item(s)
+    combo: 2 item(s)
+    label: Inherited from Taxon · Wikidata taxon rank (P105)
+    ids: [Q7432]
+      text: []
+      button: Add  (disabled)
+      list
+      button: Remove  (disabled)
+      button: Open  (disabled)
+  box: Depth beyond each limit node
+    text: [2]
+    check: Unlimited
+    label: Keep candidates at a limit node or within 2 links below one.
+
 == TransformApp configuration / Population transformation ==
   box: Project
   button: ⇱ To window

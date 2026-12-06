@@ -88,7 +88,9 @@ public final class DomainSave {
             // A build step names the graph class it acts on. Build operations are left
             // out of the fingerprint whole (see signature); the name is listed so the
             // guard holds the list complete.
-            "targetDeclarationId", "inputClassId");
+            "targetDeclarationId", "inputClassId",
+            // A hierarchy scope names the class that declares its parent field.
+            "parentClassId");
 
     /**
      * Configuration that never changes what generation produces, so editing it must not

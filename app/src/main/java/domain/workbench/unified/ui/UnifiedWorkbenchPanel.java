@@ -697,7 +697,13 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         var graph = selectedClass;
         var file = graphReview.annotationFile(graph);
         try {
-            var action = GraphRunWorkflow.action(project.projectModel(), graph, domain.instances(), file,
+            var run = runState.current();
+            // Only a hierarchy scope reads the run's class memberships; other graphs keep
+            // the open domain's instances, including edits made after generation.
+            var inputs = run != null && graph.graphSource() != null
+                    && graph.graphSource().hierarchyScope() != null
+                    ? run.graphInputs(graph) : domain.instances();
+            var action = GraphRunWorkflow.action(project.projectModel(), graph, inputs, file,
                     new GraphRunWorkflow.ResultHandling("Keep annotations", "Close without keeping annotations",
                             "Keep annotations adds these decisions to the open project. "
                                     + saveVerb + " writes " + file.getPath() + ".",

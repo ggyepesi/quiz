@@ -11,6 +11,7 @@ import domain.config.ClassPopulationMode;
 import domain.config.ClassSourceBindings;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedProjectModel;
+import domain.config.GeneratedProjectModelStore;
 import domain.runtime.WikidataDynamicObject;
 import domain.transform.DynamicViewable;
 import org.junit.jupiter.api.Test;
@@ -30,6 +31,7 @@ import javax.swing.tree.TreePath;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.ArrayList;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -40,6 +42,53 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class BuildProjectWorkflowTest {
     @TempDir Path directory;
+
+    @Test void theTreesHierarchyHasOneStepInThePlanAndReportWithAllOriginalPasses() throws Exception {
+        var storage = DomainStorage.in(directory.toFile());
+        var modelFile = Path.of("../data/wikidata/trees/trees.model.json").toFile();
+        var project = new GeneratedProjectModelStore().load(modelFile);
+        var action = BuildProjectWorkflow.action(null, project, modelFile, storage, null,
+                "Reload", ignored -> new BuildProjectWorkflow.Loaded<>(null, ""), ignored -> {}, "");
+        var operations = project.buildOperations();
+        String title = "Apply the Trees hierarchy scope";
+        var group = action.pipelineGroups().getFirst();
+        assertEquals(title, group.title());
+        var passIds = operations.subList(1, 6).stream().map(BuildOperation::declarationId).toList();
+        assertEquals(passIds, group.passes().stream().map(pass -> pass.phaseId()).toList());
+        assertEquals(operations.stream().map(BuildOperation::declarationId).toList(),
+                action.pipeline().snapshot().stream().limit(operations.size())
+                        .map(state -> state.phase().id()).toList(), "the running pipeline keeps each operation");
+
+        var planCards = action.plan().tabs().getFirst().cards();
+        assertEquals(List.of("Generate project", title, "Save project"),
+                planCards.stream().map(objectview.Viewable::getDisplayName).toList());
+        var planScope = (DynamicViewable) planCards.get(1);
+        assertEquals(5, ((List<?>) planScope.get("Passes")).size());
+
+        var completed = new ArrayList<ProjectBuild.Done>();
+        for (int i = 0; i < operations.size(); i++) {
+            var operation = operations.get(i);
+            var step = new ProjectBuild.Step(operation, operation.describe(project), ProjectBuild.State.READY, List.of());
+            var verdict = i == 3 ? ProjectBuild.Action.STOPPED
+                    : i > 3 ? ProjectBuild.Action.NOT_REACHED : ProjectBuild.Action.RAN;
+            completed.add(new ProjectBuild.Done(step, verdict, i == 3 ? "A taxon could not be read." : ""));
+        }
+        var report = new ProjectBuild.Report(completed, ProjectBuild.State.INCOMPLETE, List.of(),
+                storage.buildManifestFile(project.name()));
+        var results = action.results(ProcessOutcome.partial(report, null, ""));
+        assertTrue(results.summary().contains(title + " · Load the selected ancestors"), results.summary());
+        var resultCards = results.tabs().getFirst().cards();
+        assertEquals(List.of("Generate project", title, "Save project"),
+                resultCards.stream().map(card -> card.view().getDisplayName()).toList());
+        var scope = (DynamicViewable) resultCards.get(1).view();
+        assertEquals("STOPPED", scope.get("Done"));
+        var passes = ((List<?>) scope.get("Passes")).stream().map(DynamicViewable.class::cast).toList();
+        assertEquals(passIds, passes.stream().map(DynamicViewable::getIdentifier).toList());
+        assertEquals("Load the selected ancestors", passes.get(2).getDisplayName());
+        assertEquals("A taxon could not be read.", passes.get(2).get("Detail"));
+        assertEquals("NOT_REACHED", passes.getLast().get("Done"));
+        assertEquals(7, report.steps().size(), "the saved report keeps each operation");
+    }
 
     @Test void aMissingSavedClassRequiresAChoiceBeforeReplacingTheSnapshot() throws Exception {
         var storage = DomainStorage.in(directory.toFile());

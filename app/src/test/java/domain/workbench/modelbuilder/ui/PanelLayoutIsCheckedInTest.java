@@ -14,6 +14,7 @@ import domain.datasource.schema.FieldType;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedFieldModel;
 import domain.config.GeneratedProjectModel;
+import domain.config.GeneratedProjectModelStore;
 import domain.config.GraphClassSource;
 import domain.config.StatementClassSource;
 import domain.config.RuleDirection;
@@ -207,6 +208,18 @@ class PanelLayoutIsCheckedInTest {
         graph.edit(relevance);
         graph.selectAppliedNode(0);
         describe(actual, "Graph section match and depth", graph);
+
+        var trees = new GeneratedProjectModelStore().load(Path.of("../data/wikidata/trees/trees.model.json").toFile());
+        var ancestor = trees.findClass("AncestorTaxonDiscovery");
+        var scope = trees.importedGraphInputs(ancestor.declarationId());
+        wikidata.ui.WikidataLabels.withCachedLabels(() -> {
+            var population = new ClassSourcePanel();
+            population.setProjectModel(trees);
+            population.edit(trees.findClass("Tree"));
+            population.configurationEditor().tree().selectDetail(ClassConfigurationProjection.PRODUCTION);
+            describe(actual, "Trees population", population);
+            describe(actual, "Trees hierarchy inputs", new HierarchyGraphInputEditor(trees, scope));
+        });
 
         var backing = ClassConfigurationTreeTest.transformationProject();
         var output = backing.projectModel().findClass("SelectedPosition");

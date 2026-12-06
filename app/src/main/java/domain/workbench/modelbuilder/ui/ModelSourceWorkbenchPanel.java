@@ -20,6 +20,7 @@ import domain.config.StatementClassSource;
 import domain.config.TextSource;
 import domain.workbench.advisor.EffectiveClassExplanations;
 import domain.workbench.execution.ui.SwingQueryRunner;
+import objectview.Viewable;
 import objectview.utils.swing.GridBagUtils;
 import process.swing.Dialogs;
 import process.swing.DetachablePanel;
@@ -264,8 +265,8 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
     }
 
     public void graphInstances(
-            Supplier<java.util.Collection<? extends objectview.Viewable>> instances) {
-        graphConstraintsPanel.loadedInstances(instances);
+            Function<GeneratedClassModel, java.util.Collection<? extends Viewable>> instances) {
+        graphConstraintsPanel.graphInstances(instances);
     }
 
     void onGraphResult(GraphConstraintsPanel.GraphResultApplier applier) {

@@ -131,6 +131,8 @@ public class ClassSourcePanel extends JPanel {
     // category). With no type above, these alone are the class's instances.
     private final JTextArea seedQidsArea = new JTextArea(3, 18);
     private final JComponent seedQidsEditor = WikidataIdLines.qidList(seedQidsArea);
+    private final JTextField populationAncestors = new JTextField();
+    private FormRow populationAncestorsRow;
 
     private final JTextField searchTextField = new JTextField(18);
     private final JButton searchTypeButton = new JButton("Search");
@@ -198,6 +200,7 @@ public class ClassSourcePanel extends JPanel {
         watchConfiguration(notableOnlyBox);
         watchConfiguration(langField);
         watchConfiguration(seedQidsArea);
+        watchConfiguration(populationAncestors);
         watchConfiguration(rankByBox);
         watchConfiguration(rankDescBox);
         watchConfiguration(aliasesBox);
@@ -269,6 +272,9 @@ public class ClassSourcePanel extends JPanel {
         notableOnlyBox.setSelected(m.requireSitelink());
         langField.setText(m.labelLanguage());
         seedQidsArea.setText(String.join(" ", clazz.seedQids()));
+        populationAncestors.setText(String.join(" ", clazz.populationAncestorQids()));
+        populationAncestorsRow.applicable(!clazz.populationAncestorQids().isEmpty()
+                || projectModel != null && projectModel.hierarchyUsesPopulation(clazz));
         populateRankBy(m);
         loadCanonical();
 
@@ -536,6 +542,11 @@ public class ClassSourcePanel extends JPanel {
         GridBagUtils.wideRow(form, y++, populationReplaces);
         GridBagUtils.wideRow(form, y++, alternativePopulationSource);
         GridBagUtils.wideRow(form, y++, triple);
+        var ancestors = WikidataIdLines.qidList(populationAncestors);
+        ancestors.setName("class.populationAncestors");
+        ancestors.setToolTipText("Build keeps candidates whose parent paths reach one of these ancestors.");
+        populationAncestorsRow = FormRow.add(form, c, y++, "Ancestor QIDs:", ancestors);
+        populationAncestorsRow.applicable(false);
         GridBagUtils.wideRow(form, y, summaryLabel);
         configuration.detail(ClassConfigurationProjection.TRANSFORMATION, transformation);
         configuration.detail(ClassConfigurationProjection.DISPLAY_NAME, displayNameEditor);
@@ -1116,6 +1127,10 @@ public class ClassSourcePanel extends JPanel {
         }
         clazz.seedQids().clear();
         clazz.seedQids().addAll(seedQidsDraft());
+        if (populationAncestorsRow.applicable()) {
+            clazz.populationAncestorQids(java.util.Arrays.stream(populationAncestors.getText().split("[,;\\s]+"))
+                    .filter(token -> !token.isBlank()).map(RuleNode::cleanQid).toList());
+        }
 
         domain.datasource.api.SourceRecipe alternative =
                 populationSource.getSelectedItem() == WIKIDATA_POPULATION
@@ -1229,6 +1244,7 @@ public class ClassSourcePanel extends JPanel {
     private void clear() {
         header.show(null);
         searchTextField.setText("");
+        populationAncestorsRow.applicable(false);
         triple.show(null, projectModel);
         showPopulationSource(null);
         representations.show(List.of(), List.of());

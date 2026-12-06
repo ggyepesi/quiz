@@ -55,6 +55,49 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class GraphConstraintsPanelTest {
 
+    @Test void treesEditsAncestorsInThePopulationAndLimitsInTheGraph() throws Exception {
+        var model = new GeneratedProjectModelStore().load(Path.of("../data/wikidata/trees/trees.model.json").toFile());
+        var graph = model.findClass("AncestorTaxonDiscovery");
+        var saved = model.importedGraphInputs(graph.declarationId());
+        var editor = new AtomicReference<HierarchyGraphInputEditor>();
+        SwingUtilities.invokeAndWait(() -> wikidata.ui.WikidataLabels.withCachedLabels(() ->
+                editor.set(new HierarchyGraphInputEditor(model, saved))));
+        SwingUtilities.invokeAndWait(() -> wikidata.ui.WikidataLabels.withCachedLabels(() -> {
+            var panel = editor.get();
+            var population = new ClassSourcePanel();
+            population.setProjectModel(model);
+            population.edit(model.findClass("Tree"));
+            var ancestors = named(population, "class.populationAncestors", WikidataIdListEditor.class);
+            var limits = named(panel, "hierarchy.limitNodes", WikidataIdListEditor.class);
+            assertEquals(List.of("Q27133"), ancestors.shownIds());
+            assertEquals(List.of("Q7432"), limits.shownIds());
+            assertEquals("Tree → taxonomicRanks",
+                    named(panel, "hierarchy.limitField", JComboBox.class).getSelectedItem().toString());
+            assertEquals(2, named(panel, "hierarchy.depth", JSpinner.class).getValue());
+            limits.draftField().setText("Q68947");
+            limits.addButton().doClick();
+            var draft = panel.readInputs();
+            assertEquals(List.of(EntityRef.wikidata("Q7432"), EntityRef.wikidata("Q68947")),
+                    draft.hierarchy().limits());
+            assertSame(saved, model.importedGraphInputs(graph.declarationId()), "adding to the list edits the draft");
+
+            named(panel, "hierarchy.limitKind", JComboBox.class).setSelectedIndex(1);
+            assertFalse(named(panel, "hierarchy.limitField", JComboBox.class).isVisible());
+            named(panel, "hierarchy.unlimited", JCheckBox.class).setSelected(true);
+            assertFalse(named(panel, "hierarchy.depth", JSpinner.class).isEnabled());
+            var explicit = panel.readInputs().hierarchy();
+            assertTrue(explicit.limitField().isEmpty());
+            assertEquals(-1, explicit.depth());
+
+            ancestors.draftField().setText("Q108");
+            ancestors.addButton().doClick();
+            population.applyEdits();
+            assertEquals(List.of("Q27133", "Q108"), model.findClass("Tree").populationAncestorQids());
+            assertEquals(List.of(EntityRef.wikidata("Q27133"), EntityRef.wikidata("Q108")),
+                    graph.graphSource().configurationFor(model, graph.className()).hierarchyScope().roots());
+        }));
+    }
+
     @Test void matchQidsDepthAndOutputCanBeAuthoredAndReopened(
             @org.junit.jupiter.api.io.TempDir java.io.File directory) throws Exception {
         GeneratedProjectModel model = model();
@@ -230,7 +273,7 @@ class GraphConstraintsPanelTest {
         domain.runtime.WikidataDynamicObject loaded =
                 new domain.runtime.WikidataDynamicObject("Q9", "Position 9");
         loaded.type("Position");
-        panel.loadedInstances(() -> List.of(loaded));
+        panel.graphInstances(ignored -> List.of(loaded));
         JComboBox<?> inputs = named(panel, "graph.startInput", JComboBox.class);
 
         assertEquals(List.of("Class: Position · 1 loaded instances",
@@ -781,7 +824,7 @@ class GraphConstraintsPanelTest {
         domain.runtime.WikidataDynamicObject loaded =
                 new domain.runtime.WikidataDynamicObject("Q4164871", "Position");
         loaded.type("Position");
-        panel.loadedInstances(() -> List.of(loaded));
+        panel.graphInstances(ignored -> List.of(loaded));
 
         assertEquals("1 QID", named(panel, "graph.startQids", JLabel.class).getText());
 
@@ -1174,7 +1217,7 @@ class GraphConstraintsPanelTest {
         domain.runtime.WikidataDynamicObject position =
                 new domain.runtime.WikidataDynamicObject("Q4164871", "Position");
         position.type("Position");
-        panel.loadedInstances(() -> List.of(position));
+        panel.graphInstances(ignored -> List.of(position));
         panel.setProcessRunner(new SwingProcessRunner(null, null, null));
         panel.refresh();
 

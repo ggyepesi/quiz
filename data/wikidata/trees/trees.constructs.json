@@ -16,10 +16,15 @@
     "kind" : "CLASS",
     "artifact" : "trees.snapshot.json"
   }, {
-    "declarationId" : "decl:4d347bde-c25f-4424-8e3e-118b307aa97c",
-    "name" : "BoundedAncestorTaxonDiscovery",
+    "declarationId" : "decl:a9e80dbb-f100-432a-a668-994c3c1be6d8",
+    "name" : "AncestorTaxonDiscovery",
     "kind" : "GRAPH",
-    "artifact" : "boundedancestortaxondiscovery.graph.snapshot.json"
+    "artifact" : "ancestortaxondiscovery.graph.snapshot.json"
+  }, {
+    "declarationId" : "decl:34bca9e5-0e04-439c-bd6e-7f8590764b98",
+    "name" : "TaxonDescendantDiscovery",
+    "kind" : "GRAPH",
+    "artifact" : "taxondescendantdiscovery.graph.snapshot.json"
   }, {
     "declarationId" : "decl:b4ebdb4f-54b3-45f1-8e29-95a67aceaae5",
     "name" : "Felidae and Canidae starting taxa",
@@ -36,5 +41,5 @@
     "kind" : "SELECTION",
     "artifact" : "trees.model.json"
   } ],
-  "snapshotSignature" : "model-v2:6ffeebf7784da25e81f0f067a53c3db7655cfe2db861191d61257c4d331d48e2"
+  "snapshotSignature" : "model-v2:f29ecfcca6b7c331d97c3734d9fdb02859c46199c70fc09e186461e28339ec04"
 }

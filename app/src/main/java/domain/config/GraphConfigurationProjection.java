@@ -63,7 +63,7 @@ public final class GraphConfigurationProjection {
                 : List.of();
 
         List<ConfigurationNode> children = new ArrayList<>();
-        children.add(start(graphClass, start, references));
+        children.add(start(graphClass, start, references, saved == null ? null : saved.hierarchyScope()));
         children.add(path(graphClass, path, references));
         children.add(node(graphClass, "identity", ConfigurationNode.Kind.STORED_CONFIGURATION,
                 "Identity", IDENTITY, List.of()));
@@ -99,22 +99,34 @@ public final class GraphConfigurationProjection {
 
     private static ConfigurationNode start(GeneratedClassModel owner,
             GraphDiscoveryConfiguration.StartNode start,
-            List<ConfigurationReferenceInventory.Reference> references) {
+            List<ConfigurationReferenceInventory.Reference> references,
+            GraphDiscoveryConfiguration.HierarchyScope scope) {
         List<ConfigurationNode> children = new ArrayList<>();
-        String caption = "Start";
+        String caption = scope == null ? "Start" : "Hierarchy scope";
         if (start == null) {
             children.add(node(owner, "start/add", ConfigurationNode.Kind.AVAILABLE_SLOT,
                     "+ Choose start class or population", START, List.of()));
         } else {
-            caption += start.populationSelection().isBlank()
-                    ? ": class " + start.qidSourceClass()
-                    : ": population " + start.populationSelection();
+            if (scope == null) {
+                caption += start.populationSelection().isBlank()
+                        ? ": class " + start.qidSourceClass()
+                        : ": population " + start.populationSelection();
+            }
             reference(references, start.populationSelection().isBlank()
                             ? ConfigurationReferenceInventory.Relation.GRAPH_START_CLASS
                             : ConfigurationReferenceInventory.Relation.GRAPH_START_POPULATION,
                     "start/reference", START).ifPresent(children::add);
-            children.add(node(owner, "start/use", ConfigurationNode.Kind.STORED_CONFIGURATION,
-                    "Use as: " + use(start.use()), START, List.of()));
+            if (scope == null) {
+                children.add(node(owner, "start/use", ConfigurationNode.Kind.STORED_CONFIGURATION,
+                        "Use as: " + use(start.use()), START, List.of()));
+            } else {
+                reference(references, ConfigurationReferenceInventory.Relation.GRAPH_HIERARCHY_SCOPE,
+                        "start/scope", START).ifPresent(children::add);
+                reference(references, ConfigurationReferenceInventory.Relation.GRAPH_HIERARCHY_PARENT_FIELD,
+                        "start/parent-field", START).ifPresent(children::add);
+                reference(references, ConfigurationReferenceInventory.Relation.GRAPH_HIERARCHY_LIMIT_FIELD,
+                        "start/limit-field", START).ifPresent(children::add);
+            }
         }
         return node(owner, "start", ConfigurationNode.Kind.STORED_CONFIGURATION,
                 caption, START, children);

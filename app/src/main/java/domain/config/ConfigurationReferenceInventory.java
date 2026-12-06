@@ -76,6 +76,9 @@ public final class ConfigurationReferenceInventory {
         GRAPH_OUTPUT_CLASS,
         GRAPH_ADMISSION_POPULATION,
         GRAPH_LEVEL_VOCABULARY,
+        GRAPH_HIERARCHY_SCOPE,
+        GRAPH_HIERARCHY_PARENT_FIELD,
+        GRAPH_HIERARCHY_LIMIT_FIELD,
         COMPANION_SUBJECT_FIELD,
         COMPANION_VALUE_FIELD,
         COMPANION_ROLE_FIELD,
@@ -604,9 +607,23 @@ public final class ConfigurationReferenceInventory {
         var local = project.importedGraphInputs(clazz.declarationId());
         Site source = classSite(clazz);
         GraphDiscoveryConfiguration.StartNode start = graph.startNode();
+        if (local != null && !local.filterUsingGraphId().isEmpty()) {
+            add(entries, source, classTarget(project, local.filterUsingGraphId(), ""),
+                    Relation.GRAPH_HIERARCHY_SCOPE, "hierarchy scope", true, null);
+        }
+        if (local != null && local.hierarchy() != null) {
+            var scope = local.hierarchy();
+            addField(entries, source, fieldPathTarget(project, project.findClassById(scope.parentClassId()),
+                    scope.parentField()), Relation.GRAPH_HIERARCHY_PARENT_FIELD, "hierarchy relationship", true, null);
+            if (!scope.limitField().isEmpty()) {
+                addField(entries, source, fieldPathTarget(project, project.findClass(start.qidSourceClass()),
+                        scope.limitField()), Relation.GRAPH_HIERARCHY_LIMIT_FIELD, "limit field", true, null);
+            }
+        }
         if (!start.qidSourceClass().isBlank()) {
             add(entries, source, classTarget(project, "", start.qidSourceClass()),
-                    Relation.GRAPH_START_CLASS, "graph start class", true,
+                    Relation.GRAPH_START_CLASS, local != null && graph.hierarchyScope() != null
+                            ? "candidate class" : "graph start class", true,
                     local != null ? (id, name) -> project.applyGraphInputs(graph, local)
                     : (id, name) -> graph.startNode(new GraphDiscoveryConfiguration.StartNode(
                             name, start.populationSelection(), start.use(),

@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import process.ProcessWorkflowPipeline;
 
 import javax.swing.JButton;
+import javax.swing.JLabel;
 import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
 import javax.swing.SwingUtilities;
@@ -11,6 +12,7 @@ import java.awt.Component;
 import java.awt.Container;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -18,6 +20,52 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** How a phase's run state READS — the panel's own concern, not the pipeline's. */
 class ProcessWorkflowPipelinePanelTest {
+
+    @Test void groupedPassesShareAProgressBlockAndKeepTheirOwnDetails() throws Exception {
+        var pipeline = new ProcessWorkflowPipeline(List.of(
+                new ProcessWorkflowPipeline.Phase("paths", "Run ancestor graph", "", List.of()),
+                new ProcessWorkflowPipeline.Phase("load", "Generate project", "", List.of()),
+                new ProcessWorkflowPipeline.Phase("filter", "Run filter graph", "", List.of()),
+                new ProcessWorkflowPipeline.Phase("save", "Save project", "", List.of())));
+        var group = new ProcessWorkflowPipelinePanel.PhaseGroup("Apply the Trees hierarchy scope", List.of(
+                new ProcessWorkflowPipelinePanel.PhaseGroup.Pass("paths", "Find parent paths"),
+                new ProcessWorkflowPipelinePanel.PhaseGroup.Pass("load", "Load the selected ancestors"),
+                new ProcessWorkflowPipelinePanel.PhaseGroup.Pass("filter", "Keep the Trees within scope")));
+        var panel = new AtomicReference<ProcessWorkflowPipelinePanel>();
+        SwingUtilities.invokeAndWait(() -> panel.set(new ProcessWorkflowPipelinePanel(pipeline, List.of(group))));
+
+        pipeline.start("paths", "");
+        pipeline.complete("paths", "199 ancestors");
+        pipeline.start("load", "");
+        SwingUtilities.invokeAndWait(() -> {
+            var split = (JSplitPane) panel.get().getComponent(0);
+            var blocks = (Container) ((JScrollPane) split.getLeftComponent()).getViewport().getView();
+            assertEquals(2, Stream.of(blocks.getComponents()).filter(JButton.class::isInstance).count());
+            String label = findButton(panel.get()).getText();
+            assertTrue(label.contains("Apply the Trees hierarchy scope"), label);
+            assertTrue(label.contains("RUNNING"), label);
+            assertTrue(label.contains("Load the selected ancestors"), label);
+            assertEquals("paths", panel.get().selectedPhaseId());
+            assertEquals("Apply the Trees hierarchy scope", panel.get().runningPhaseTitle());
+        });
+
+        pipeline.partial("load", "A taxon could not be read.");
+        pipeline.cancel("filter", "Not reached");
+        pipeline.cancel("save", "Not reached");
+        SwingUtilities.invokeAndWait(() -> {
+            String label = findButton(panel.get()).getText();
+            assertTrue(label.contains("PARTIAL"), label);
+            var split = (JSplitPane) panel.get().getComponent(0);
+            var details = (Container) ((JScrollPane) split.getRightComponent()).getViewport().getView();
+            List<String> rows = Stream.of(details.getComponents()).filter(JLabel.class::isInstance)
+                    .map(JLabel.class::cast).map(JLabel::getText).toList();
+            assertTrue(rows.stream().anyMatch(row -> row.contains("Find parent paths") && row.contains("199 ancestors")));
+            assertTrue(rows.stream().anyMatch(row -> row.contains("A taxon could not be read.")));
+            assertTrue(rows.stream().anyMatch(row -> row.contains("Keep the Trees within scope") && row.contains("CANCELLED")));
+        });
+        assertEquals(List.of("paths", "load", "filter", "save"),
+                pipeline.snapshot().stream().map(state -> state.phase().id()).toList());
+    }
 
     @Test void theActiveStepShowsTheDecisionItIsWaitingForInsteadOfRunning() throws Exception {
         var pipeline = new ProcessWorkflowPipeline(List.of(

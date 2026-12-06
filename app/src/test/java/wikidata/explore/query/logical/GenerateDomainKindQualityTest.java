@@ -113,7 +113,7 @@ class GenerateDomainKindQualityTest {
                 "an empty selection must never turn into an unrestricted query");
     }
 
-    @Test void treesAcquiresSubspeciesAsTreeAlongsideItsSpeciesQuery() throws Exception {
+    @Test void treesCanAcquireExplicitTreeIdentitiesAlongsideItsPopulationQuery() throws Exception {
         var model = new GeneratedProjectModelStore().load(new File("../data/wikidata/trees/trees.model.json"));
         var tree = model.rootClass();
         var sourcePlan = ModelSourceExecutionPlan.compileStored(model, Datasources.standard());
@@ -128,14 +128,13 @@ class GenerateDomainKindQualityTest {
         var species = plans.getFirst();
         assertEquals("P279", species.propertyPid());
         assertEquals("Q10884", species.sourceQid());
-        assertEquals("P105", species.membershipPid());
-        assertEquals("Q7432", species.membershipQid());
+        assertTrue(species.membershipPid().isEmpty(), "the hierarchy determines rank admission");
 
         var subspecies = plans.getLast();
         assertEquals("Tree", subspecies.name());
         assertEquals(Set.of("Q101"), subspecies.includedQids());
         assertTrue(subspecies.propertyPid().isEmpty());
-        assertTrue(subspecies.membershipPid().isEmpty(), "the species filter must not reject graph admissions");
+        assertTrue(subspecies.membershipPid().isEmpty(), "explicit identities have no membership condition");
         assertTrue(subspecies.includedFields().stream()
                 .anyMatch(field -> "P171".equals(field.propertyPid())),
                 "the admitted subspecies keeps its parent taxon");

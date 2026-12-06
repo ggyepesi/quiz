@@ -145,6 +145,13 @@ public final class ConfiguredGraphDiscoveryQuery
         parameters.put("populationSelection", configuration.startNode().populationSelection());
         parameters.put("startQids", String.valueOf(start.size()));
         parameters.put("nodes", String.valueOf(configuration.nextNodes().size()));
+        var scope = configuration.hierarchyScope();
+        if (scope != null) {
+            parameters.put("populationAncestors", scope.roots().stream().map(EntityRef::id).toList().toString());
+            parameters.put("limitNodes", scope.limits().stream().map(EntityRef::id).toList().toString());
+            if (scope.limitField() != null) parameters.put("limitProperty", scope.limitField().property().relationId());
+            parameters.put("depthBeyondLimits", scope.depth() < 0 ? "Unlimited" : String.valueOf(scope.depth()));
+        }
         for (int index = 0; index < configuration.nextNodes().size(); index++) {
             var node = configuration.nextNodes().get(index);
             String prefix = "node" + (index + 1);

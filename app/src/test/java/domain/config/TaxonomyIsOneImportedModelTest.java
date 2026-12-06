@@ -6,7 +6,6 @@ import domain.build.GraphDiscoveryResultStore;
 import domain.build.GraphResults;
 import domain.compile.rule.RuleIncludedField;
 import domain.datasource.EntityRef;
-import domain.datasource.graph.GraphDiscoveryConfiguration.MatchOutput;
 import domain.datasource.graph.GraphDiscoveryConfiguration.StartNode;
 import domain.datasource.graph.GraphRelation;
 import domain.datasource.graph.GraphTraversalDirection;
@@ -96,17 +95,16 @@ class TaxonomyIsOneImportedModelTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"cats", "canidae", "taxonomy", "trees"})
+    @ValueSource(strings = {"cats", "canidae", "taxonomy"})
     void buildAdmitsLinkedSubspeciesToTheConfiguredOutputClass(String key) throws Exception {
         var model = new GeneratedProjectModelStore().load(new File(DATA, key + "/" + key + ".model.json"));
         assertTrue(model.findClass("Taxon").groupSpec().includeMemberBranches());
         var declaration = model.findClass("TaxonDescendantDiscovery");
         boolean owner = "taxonomy".equals(key);
-        boolean trees = "trees".equals(key);
         assertEquals(owner ? "" : "Taxonomy", declaration.importedFrom());
         var graph = declaration.graphSource().configurationFor(model, declaration.className());
         var root = model.rootClass();
-        assertEquals(owner ? "Taxon" : trees ? "Tree" : "MammalSpecies", root.className());
+        assertEquals(owner ? "Taxon" : "MammalSpecies", root.className());
         if (owner) {
             assertEquals("Felidae and Canidae starting taxa", graph.startNode().populationSelection());
             var ancestorStart = model.findClass("AncestorTaxonDiscovery").graphSource().startNode();
@@ -115,7 +113,7 @@ class TaxonomyIsOneImportedModelTest {
         } else {
             assertEquals(root.className(), graph.startNode().qidSourceClass());
         }
-        String output = trees ? "Tree" : "Taxon";
+        String output = "Taxon";
         assertEquals(output, graph.nextNodes().getFirst().populationClass());
         assertTrue(GeneratedProjectModelValidator.validate(model).valid(),
                 GeneratedProjectModelValidator.validate(model).format());
@@ -184,7 +182,6 @@ class TaxonomyIsOneImportedModelTest {
         }
         Set<EntityRef> accepted = Set.of(subspecies);
         if (owner) accepted = Set.of(pantherinae, panthera, lion, lycaon, species, subspecies);
-        if (trees) accepted = Set.of(subspecies, lower, twoStepsBelowMatch);
         try (var store = new InMemoryGraphStore()) {
             var result = GraphDiscoveryExecutor.execute(store, graph, start, (local, demand) -> {
                 var matching = edges.stream().filter(edge -> edge.relation().equals(demand.relation()))
@@ -270,26 +267,10 @@ class TaxonomyIsOneImportedModelTest {
         var shared = store.load(new File(DATA, "taxonomy/taxonomy.model.json"));
         assertEquals(EntityRef.wikidata("Q68947"), shared.findClass(graph.className()).graphSource()
                 .nextNodes().getFirst().repeatStop().entity());
-        var trees = store.load(new File(DATA, "trees/trees.model.json"));
-        var treesGraph = trees.findClass(graph.className()).graphSource();
-        assertEquals("Tree", treesGraph.startNode().qidSourceClass());
-        assertEquals("Tree", treesGraph.outputClassName());
-        assertEquals(EntityRef.wikidata("Q68947"), treesGraph.nextNodes().getFirst().repeatStop().entity());
-        var match = treesGraph.nextNodes().getFirst().matchExpansion();
-        assertEquals(2, match.stepsAfterMatch());
-        assertEquals(MatchOutput.MATCHES_AND_DESCENDANTS, match.keep());
-        assertFalse(match.keepStart(), "the Tree class produces the initial species");
-        assertNull(shared.findClass(graph.className()).graphSource().nextNodes().getFirst().matchExpansion(),
-                "Trees chooses matches locally while Taxonomy keeps the path for its own population");
-        var treesFile = new File(directory, "trees.model.json");
-        store.save(trees, treesFile);
-        var treesReopened = ModelImportResolver.resolve(store.loadRaw(treesFile), name -> shared);
-        assertEquals(match, treesReopened.findClass(graph.className()).graphSource()
-                .nextNodes().getFirst().matchExpansion());
     }
 
-    @Test void treesAscendsThroughUnlistedLevelsAndStopsAtOrBeyondClass() throws Exception {
-        var model = new GeneratedProjectModelStore().load(new File(DATA, "trees/trees.model.json"));
+    @Test void aRankBoundedGraphAscendsThroughUnlistedLevelsAndStopsAtOrBeyondClass() throws Exception {
+        var model = boundedAncestorFixture();
         var source = model.findClass("BoundedAncestorTaxonDiscovery");
         assertEquals("Taxonomy", source.importedFrom());
         assertTrue(GeneratedProjectModelValidator.validate(model).valid(),
@@ -340,7 +321,7 @@ class TaxonomyIsOneImportedModelTest {
             throws Exception {
         var store = new GeneratedProjectModelStore();
         var taxonomy = store.loadRaw(new File(DATA, "taxonomy/taxonomy.model.json"));
-        var trees = store.load(new File(DATA, "trees/trees.model.json"));
+        var trees = boundedAncestorFixture();
         var graph = trees.findClass("BoundedAncestorTaxonDiscovery");
         var cutoff = graph.graphSource().nextNodes().getFirst().levelCutoff();
         var signature = GraphResults.configurationSignature(trees, graph);
@@ -359,5 +340,23 @@ class TaxonomyIsOneImportedModelTest {
         vocabulary.valueQids(reordered);
         var changed = ModelImportResolver.resolve(authored, name -> taxonomy);
         assertNotEquals(signature, GraphResults.configurationSignature(changed, changed.findClass(graph.className())));
+    }
+    private static GeneratedProjectModel boundedAncestorFixture() throws Exception {
+        var store = new GeneratedProjectModelStore();
+        var authored = store.loadRaw(new File(DATA, "trees/trees.model.json"));
+        var model = new GeneratedProjectModel();
+        model.name(authored.name());
+        var candidate = authored.rootClass().copy();
+        // This fixture uses the rank-bounded graph instead of the Trees hierarchy scope.
+        candidate.populationAncestorQids(List.of());
+        model.rootClass(candidate);
+        var taxonomy = store.loadRaw(new File(DATA, "taxonomy/taxonomy.model.json"));
+        model.addImport(new ModelImport("Taxonomy", List.of("Taxon", "BoundedAncestorTaxonDiscovery")));
+        model = ModelImportResolver.resolve(model, name -> taxonomy);
+        var graph = model.findClass("BoundedAncestorTaxonDiscovery");
+        var start = new StartNode("Tree", graph.graphSource().startNode().use());
+        model.bindImportedGraphInputs(new ImportedGraphInputs(graph.declarationId(), start,
+                model.rootClass().declarationId(), EntityRef.wikidata("Q37517")));
+        return model;
     }
 }

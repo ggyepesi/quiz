@@ -19,7 +19,9 @@ import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridLayout;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /** Interactive, compact block view of a {@link ProcessWorkflowPipeline}. */
@@ -27,7 +29,20 @@ public final class ProcessWorkflowPipelinePanel extends JPanel {
     private static final int PHASE_BLOCK_WIDTH = 190;
     private static final int PHASE_BLOCK_HEIGHT = 108;
 
+    /** Display consecutive phases as one block while retaining their separate run states. */
+    public record PhaseGroup(String title, List<Pass> passes) {
+        public PhaseGroup {
+            passes = List.copyOf(passes);
+            if (passes.size() < 2) throw new IllegalArgumentException("A phase group needs multiple passes");
+        }
+
+        public record Pass(String phaseId, String title) { }
+
+        public String firstPhaseId() { return passes.getFirst().phaseId(); }
+    }
+
     private final ProcessWorkflowPipeline pipeline;
+    private final Map<String, PhaseGroup> groups = new LinkedHashMap<>();
     private final JPanel graph = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 10));
     private final JPanel details = new JPanel();
     private final Map<String, JButton> blocks = new LinkedHashMap<>();
@@ -38,8 +53,13 @@ public final class ProcessWorkflowPipelinePanel extends JPanel {
             reference -> { };
 
     public ProcessWorkflowPipelinePanel(ProcessWorkflowPipeline pipeline) {
+        this(pipeline, List.of());
+    }
+
+    public ProcessWorkflowPipelinePanel(ProcessWorkflowPipeline pipeline, List<PhaseGroup> groups) {
         super(new BorderLayout(8, 8));
         this.pipeline = pipeline;
+        groups.forEach(group -> this.groups.put(group.firstPhaseId(), group));
         details.setLayout(new BoxLayout(details, BoxLayout.Y_AXIS));
         details.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
 
@@ -71,7 +91,7 @@ public final class ProcessWorkflowPipelinePanel extends JPanel {
     }
 
     private void refresh() {
-        var snapshot = pipeline.snapshot();
+        var snapshot = visiblePhases(pipeline.snapshot());
         if (blocks.isEmpty()) {
             for (int i = 0; i < snapshot.size(); i++) {
                 ProcessWorkflowPipeline.Phase phase = snapshot.get(i).phase();
@@ -85,9 +105,7 @@ public final class ProcessWorkflowPipelinePanel extends JPanel {
                 if (i + 1 < snapshot.size()) graph.add(new JLabel("→"));
             }
         }
-        ProcessWorkflowPipeline.PhaseState active = snapshot.stream()
-                .filter(s -> s.status() == ProcessWorkflowPipeline.Status.RUNNING)
-                .findFirst().orElse(null);
+        var active = runningPhase(snapshot);
         String previousSelection = selectedId;
         if (!selectedByReader && active != null) {
             selectedId = active.phase().id();
@@ -113,6 +131,67 @@ public final class ProcessWorkflowPipelinePanel extends JPanel {
         }
         graph.revalidate();
         graph.repaint();
+    }
+
+    String runningPhaseTitle() {
+        var running = runningPhase(visiblePhases(pipeline.snapshot()));
+        return running == null ? "" : running.phase().title();
+    }
+
+    private static ProcessWorkflowPipeline.PhaseState runningPhase(
+            List<ProcessWorkflowPipeline.PhaseState> phases) {
+        return phases.stream().filter(state -> state.status() == ProcessWorkflowPipeline.Status.RUNNING)
+                .findFirst().orElse(null);
+    }
+
+    private List<ProcessWorkflowPipeline.PhaseState> visiblePhases(
+            List<ProcessWorkflowPipeline.PhaseState> phases) {
+        if (groups.isEmpty()) return phases;
+        var visible = new ArrayList<ProcessWorkflowPipeline.PhaseState>();
+        for (int i = 0; i < phases.size(); i++) {
+            var phase = phases.get(i);
+            var group = groups.get(phase.phase().id());
+            int end = group == null ? i + 1 : i + group.passes().size();
+            if (group == null || end > phases.size()
+                    || !phases.subList(i, end).stream().map(member -> member.phase().id()).toList()
+                            .equals(group.passes().stream().map(PhaseGroup.Pass::phaseId).toList())) {
+                visible.add(phase);
+                continue;
+            }
+            visible.add(groupState(group, phases.subList(i, end)));
+            i = end - 1;
+        }
+        return visible;
+    }
+
+    private static ProcessWorkflowPipeline.PhaseState groupState(
+            PhaseGroup group, List<ProcessWorkflowPipeline.PhaseState> members) {
+        var statuses = members.stream().map(ProcessWorkflowPipeline.PhaseState::status).toList();
+        var status = List.of(ProcessWorkflowPipeline.Status.FAILED, ProcessWorkflowPipeline.Status.PARTIAL,
+                        ProcessWorkflowPipeline.Status.CANCELLED, ProcessWorkflowPipeline.Status.RUNNING)
+                .stream().filter(statuses::contains).findFirst().orElseGet(() -> {
+                    if (statuses.stream().allMatch(s -> s == ProcessWorkflowPipeline.Status.COMPLETED)) {
+                        return ProcessWorkflowPipeline.Status.COMPLETED;
+                    }
+                    return statuses.contains(ProcessWorkflowPipeline.Status.COMPLETED)
+                            ? ProcessWorkflowPipeline.Status.RUNNING : ProcessWorkflowPipeline.Status.PENDING;
+                });
+        String summary = "";
+        var details = new ArrayList<String>();
+        for (int i = 0; i < members.size(); i++) {
+            var member = members.get(i);
+            String title = group.passes().get(i).title();
+            String duration = isTimed(member) ? " · " + formatElapsed(member.elapsedMillis()) : "";
+            details.add(title + " — " + member.status() + duration
+                    + (member.summary().isBlank() ? "" : " · " + member.summary()));
+            if (summary.isEmpty() && member.status() == status && status != ProcessWorkflowPipeline.Status.PENDING
+                    && status != ProcessWorkflowPipeline.Status.COMPLETED) summary = title;
+        }
+        var phase = new ProcessWorkflowPipeline.Phase(group.firstPhaseId(), group.title(), "", details);
+        return new ProcessWorkflowPipeline.PhaseState(phase, status, summary,
+                members.stream().mapToLong(ProcessWorkflowPipeline.PhaseState::startedAtNanos)
+                        .filter(start -> start > 0).min().orElse(0),
+                members.stream().mapToLong(ProcessWorkflowPipeline.PhaseState::elapsedMillis).sum());
     }
 
     private void select(String id) {

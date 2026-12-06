@@ -76,8 +76,12 @@ public final class GraphResults {
 
     static boolean matchesConfiguration(GeneratedProjectModel model, GeneratedClassModel graph,
             GraphDiscoveryResultStore.Artifact result) {
-        return graph != null && graph.graphSource() != null
-                && result.configurationSignature().equals(configurationSignature(model, graph));
+        if (graph == null || graph.graphSource() == null) return false;
+        try {
+            return result.configurationSignature().equals(configurationSignature(model, graph));
+        } catch (IllegalArgumentException invalidScope) {
+            return false;
+        }
     }
 
     /**
@@ -270,10 +274,14 @@ public final class GraphResults {
         GraphClassSource source =
                 graphClass == null ? null : graphClass.graphSource();
         if (source == null) return "";
+        var scoped = source.hierarchyScope() == null ? null : source.configurationFor(model, graphClass.className());
+        var start = scoped == null ? source.startNode() : scoped.startNode();
+        var nodes = scoped == null ? source.nextNodes() : scoped.nextNodes();
         StringBuilder text = new StringBuilder()
-                .append(source.startNode()).append('\n').append(source.nextNodes().stream()
+                .append(start).append('\n').append(nodes.stream()
                         .map(node -> signatureText(model, node))
                         .collect(java.util.stream.Collectors.joining(", ", "[", "]")));
+        if (scoped != null) text.append('\n').append(scoped.hierarchyScope());
         java.util.Set<String> populations = new java.util.TreeSet<>();
         if (source.startNode() != null) populations.add(source.startNode().populationSelection());
         source.nextNodes().forEach(node -> populations.add(node.admissionPopulationSelection()));

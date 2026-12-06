@@ -64,11 +64,29 @@ node on a path starts that count. **Keep** chooses whether the output receives o
 matches or also the nodes reached in those extra steps. Starting nodes can be kept
 separately. Nodes traversed before a match remain in the graph evidence.
 
-Trees starts its descendant graph at the tree species from the first Generate, follows
-parent taxon downward, and follows two more links from each matched subspecies. It adds
-the subspecies and the descendants reached in those two steps to `Tree`. The original
-species come from the class's own source. See **Edit local graph inputs** for the imported
-graph's match value, depth and output.
+## Scope candidates to a hierarchy
+
+In Trees, open **Uses → Taxonomy → AncestorTaxonDiscovery → Hierarchy scope → Edit local
+graph inputs…**. The editor shows the relationship and its source declaration first.
+`Taxonomy → Taxon → parentTaxa` supplies Wikidata's parent taxon (P171).
+
+- **Candidate population** is the Tree class's Wikidata population rule, subclass of
+  tree (P279 to Q10884, including indirect subclasses). On **Tree → Population**, **Ancestor QIDs**
+  sets the hierarchy boundary. Trees uses Tracheophyta (Q27133). Both hierarchy passes
+  read that boundary from the population setting.
+- **Limit nodes** can be selected by QID or by the value of a configured field. Trees uses
+  species (Q7432) in `Tree.taxonomicRanks`, inherited from Taxon and sourced from P105.
+  Any one of the selected values qualifies.
+- **Depth beyond each limit node** counts downward links. Zero keeps candidates at a limit
+  node. Trees uses two. Unlimited visits each reachable node once per walk.
+
+Build reads each candidate's parent paths up to one of the configured ancestors. It computes the limit
+and depth from those paths in memory. It acquires Taxon ancestors on the retained paths
+and applies the same scope to the final Tree population. Both passes read the generated
+class memberships, including a Tree that also serves as a Taxon group. A parent path
+that was fully read and reaches none of the configured ancestors is outside the scope. Unread relationships make the
+build incomplete. The Build window shows these passes under **Apply the Trees hierarchy
+scope**. Select the step to see the individual passes and where the run stopped.
 
 ## Stop a hierarchy slice at an ordered level
 
@@ -84,11 +102,8 @@ level makes the result incomplete under either policy.
 
 Taxonomy's descendant graph uses **Taxonomic rank order** from class through its configured
 cutoff, currently subspecies. A match can use that same order to rule out branches below the
-target rank before expanding them. Additional steps after a match count links. Trees also imports
-**BoundedAncestorTaxonDiscovery**, starts at the loaded
-trees, and follows parent taxon in reverse rank order. It continues through unlisted or missing ranks
-and stops at class or the first listed higher rank when the path skips class. Change that stopping
-value under **Edit local graph inputs**. Edit the shared order in Taxonomy's vocabulary editor.
+target rank before expanding them. Additional steps after a match count links. The shared
+order is editable in Taxonomy's vocabulary editor.
 
 ## General form: compare values reached from both endpoints
 
@@ -663,14 +678,9 @@ an exact item. The matching entity remains reached and can be added to the outpu
 Its outgoing traversal edge is never followed in that repeat. A branch also ends when its
 relation has no further value. An entity whose boundary cannot be read is not expanded and is
 reported as incomplete, like any other adjacency the run could not read. Build withholds a
-repeating graph's result when any required adjacency is unread. The Trees project uses
-`subclass of tree` together with `taxon rank = species` to find its `Tree` instances. It follows
-outgoing `parent taxon` from those species through the first ancestor with the taxonomic
-rank `class`. Build applies those identities to `Taxon`, generates their fields and saves
-them alongside `Tree`. Taxon groups use direct `Taxon` instances as group nodes and reverse the
-parent links to list their loaded direct children. A `Tree` can appear as a member of its parent
-group, with its own rank on its instance card. Other domains can choose their own start class,
-traversed relation and stop condition.
+repeating graph's result when any required adjacency is unread.
+See [Scope candidates to a hierarchy](#scope-candidates-to-a-hierarchy) for the Trees workflow. Taxon groups use direct Taxon instances as group nodes and reverse the parent links
+to list their loaded direct children. A Tree can appear as a member of its parent group.
 
 Taxonomy also declares **TaxonDescendantDiscovery**. It follows incoming `parent taxon`
 links. The shared model lists taxonomic ranks from broader to narrower. The selected cutoff
@@ -680,7 +690,7 @@ no comparable rank is also excluded once its rank claims have been read. Unread 
 make the run incomplete. A project that
 imports it can set its starting class or saved population, stopping rank and output class
 in **Start → Edit local graph inputs**. Cats and Canidae start from their own
-`MammalSpecies` and add subspecies to `Taxon`. Trees uses its own ancestor graph.
+`MammalSpecies` and add subspecies to `Taxon`.
 
 The shared **Taxonomy** model builds the **Felidae and Canidae taxonomy** publication.
 Its **Felidae and Canidae starting taxa** population contains the two families. Both are

@@ -626,8 +626,8 @@ public class ModelBuilderFrame extends JFrame {
 
         sourceWorkbench.setQueryRunner(queryRunner);
         sourceWorkbench.setProcessRunner(processRunner);
-        sourceWorkbench.graphInstances(() -> runState.current() == null
-                ? List.of() : runState.current().instances());
+        sourceWorkbench.graphInstances(graph -> runState.current() == null
+                ? List.of() : runState.current().graphInputs(graph));
         sourceWorkbench.onGraphResult(this::applyGraphResult);
         sourceWorkbench.afterGraphResultApplied(instancesWindow::show);
         sourceWorkbench.log(logWindow::info);
@@ -983,8 +983,8 @@ public class ModelBuilderFrame extends JFrame {
         SwingUtilities.invokeLater(() -> {
             runState.accept(run, alreadySaved);
             refreshRunControls();
-            sourceWorkbench.graphInstances(() -> runState.current() == null
-                    ? List.of() : runState.current().instances());
+            sourceWorkbench.graphInstances(graph -> runState.current() == null
+                    ? List.of() : runState.current().graphInputs(graph));
 
             instancesWindow.instanceDomain(null);
             instancesWindow.refreshRun();

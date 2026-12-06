@@ -27,7 +27,8 @@ public final class GraphClassSource {
     /** The complete value, enumerated once so copy/equality cannot drift apart. */
     private record Value(
             GraphDiscoveryConfiguration.StartNode startNode,
-            List<GraphDiscoveryConfiguration.NextNode> nextNodes) {
+            List<GraphDiscoveryConfiguration.NextNode> nextNodes,
+            GraphDiscoveryConfiguration.HierarchyScope hierarchyScope) {
         private Value {
             nextNodes = nextNodes == null ? List.of() : nextNodes.stream()
                     .filter(java.util.Objects::nonNull).toList();
@@ -35,7 +36,7 @@ public final class GraphClassSource {
     }
 
     @com.fasterxml.jackson.annotation.JsonIgnore
-    private Value value = new Value(null, List.of());
+    private Value value = new Value(null, List.of(), null);
     @com.fasterxml.jackson.annotation.JsonIgnore
     private Value bound;
 
@@ -56,7 +57,7 @@ public final class GraphClassSource {
     public GraphDiscoveryConfiguration.StartNode startNode() { return current().startNode(); }
     @com.fasterxml.jackson.annotation.JsonProperty("startNode")
     public void startNode(GraphDiscoveryConfiguration.StartNode startNode) {
-        value = new Value(startNode, value.nextNodes());
+        value = new Value(startNode, value.nextNodes(), null);
     }
 
     @com.fasterxml.jackson.annotation.JsonProperty("nextNodes")
@@ -64,7 +65,7 @@ public final class GraphClassSource {
     public List<GraphDiscoveryConfiguration.NextNode> nextNodes() { return current().nextNodes(); }
     @com.fasterxml.jackson.annotation.JsonProperty("nextNodes")
     public void nextNodes(List<GraphDiscoveryConfiguration.NextNode> nextNodes) {
-        value = new Value(value.startNode(), nextNodes);
+        value = new Value(value.startNode(), nextNodes, null);
     }
 
     private Value current() { return bound == null ? value : bound; }
@@ -92,7 +93,32 @@ public final class GraphClassSource {
             return outputClass.isEmpty() || node.use() != GraphDiscoveryConfiguration.NodeUse.CLASS_POPULATION
                     ? boundNode : boundNode.withPopulationClass(outputClass);
         }).toList();
-        bound = new Value(start, nodes);
+        bound = new Value(start, nodes, null);
+    }
+
+    void bindHierarchy(GeneratedProjectModel project, ImportedGraphInputs input,
+            ImportedGraphInputs scopeOwner) {
+        bound = hierarchyValue(project, input, scopeOwner);
+    }
+
+    private Value hierarchyValue(GeneratedProjectModel project, ImportedGraphInputs input,
+            ImportedGraphInputs scopeOwner) {
+        var scope = scopeOwner.hierarchy();
+        var start = scopeOwner.resolvedStart(project);
+        var parent = scope.parentEdge(project);
+        boolean filter = !input.filterUsingGraphId().isEmpty();
+        var output = input.resolvedOutput(project);
+        String outputClass = filter ? start.qidSourceClass()
+                : output == null ? authoredOutputClassName() : output.className();
+        var node = new NextNode(parent.property(), parent.direction(),
+                GraphDiscoveryConfiguration.NodeUse.CLASS_POPULATION, outputClass, null, List.of(),
+                filter ? GraphDiscoveryConfiguration.PopulationOperation.NARROW
+                        : GraphDiscoveryConfiguration.PopulationOperation.ADD, true);
+        return new Value(start, List.of(node), scope.resolve(project, start.qidSourceClass()));
+    }
+
+    public GraphDiscoveryConfiguration.HierarchyScope hierarchyScope() {
+        return current().hierarchyScope();
     }
 
     public boolean acceptsMatchInput() {
@@ -130,14 +156,19 @@ public final class GraphClassSource {
 
     /** The record the executor takes, named by the class that declares it. */
     public GraphDiscoveryConfiguration configurationFor(String className) {
-        return new GraphDiscoveryConfiguration(className, startNode(), nextNodes());
+        return new GraphDiscoveryConfiguration(className, startNode(), nextNodes(), hierarchyScope());
     }
 
     /** Resolve level references once, before the graph reaches the executor. */
     public GraphDiscoveryConfiguration configurationFor(GeneratedProjectModel project, String className) {
-        return new GraphDiscoveryConfiguration(className, startNode(), nextNodes().stream()
+        var graph = project.findClass(className);
+        var inputs = graph == null ? null : project.importedGraphInputs(graph.declarationId());
+        var owner = project.hierarchyInputs(inputs);
+        var effective = owner != null && owner.hierarchy() != null
+                ? hierarchyValue(project, inputs, owner) : current();
+        return new GraphDiscoveryConfiguration(className, effective.startNode(), effective.nextNodes().stream()
                 .map(node -> node.levelCutoff() == null ? node : node.withResolvedLevels(levelOrder(project, node)))
-                .toList());
+                .toList(), effective.hierarchyScope());
     }
 
     public static List<EntityRef> levelOrder(GeneratedProjectModel project, NextNode node) {

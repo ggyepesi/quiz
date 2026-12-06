@@ -9,12 +9,14 @@ import domain.build.ProjectSave;
 import domain.build.WikipediaBuildLinks;
 import domain.build.MembershipBuild;
 import domain.config.BuildOperation;
+import domain.config.BuildOperation.Kind;
 import domain.config.GeneratedFieldModel;
 import domain.config.GeneratedProjectModel;
 import domain.config.GeneratedProjectModelValidator;
 import domain.persistence.ProjectSaveGuard;
 import domain.transform.DynamicViewable;
 import objectview.Viewable;
+import objectview.field.RecordTypes;
 import objectview.render.RenderingMode;
 import objectview.view.SearchableView;
 import process.Process;
@@ -24,6 +26,7 @@ import process.swing.DetachablePanel;
 import process.swing.Dialogs;
 import process.swing.workflow.ProcessWorkflowAction;
 import process.swing.workflow.ProcessWorkflowPlan;
+import process.swing.workflow.ProcessWorkflowPipelinePanel.PhaseGroup;
 import process.swing.workflow.ProcessWorkflowResults;
 
 import javax.swing.JComponent;
@@ -37,10 +40,13 @@ import java.awt.GraphicsEnvironment;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /** The saved build's shared plan, process and inspection-only report. */
@@ -56,11 +62,12 @@ public final class BuildProjectWorkflow {
 
     // The build report's cards show exactly these fields (#363).
     static {
-        objectview.field.RecordTypes.declare("Build step",
-                objectview.field.RecordTypes.text("Done"),
-                objectview.field.RecordTypes.text("State before"),
-                objectview.field.RecordTypes.text("Because"),
-                objectview.field.RecordTypes.text("Detail"));
+        var stepFields = List.of(RecordTypes.text("Done"), RecordTypes.text("State before"),
+                RecordTypes.text("Because"), RecordTypes.text("Detail"));
+        RecordTypes.declare("Build pass", stepFields);
+        var buildStepFields = new ArrayList<>(stepFields);
+        buildStepFields.add(RecordTypes.records("Passes", "Build pass"));
+        RecordTypes.declare("Build step", buildStepFields);
         objectview.field.RecordTypes.declare("File", objectview.field.RecordTypes.text("Path"));
         objectview.field.RecordTypes.declare("Written");
         objectview.field.RecordTypes.declare("Build warning",
@@ -115,9 +122,9 @@ public final class BuildProjectWorkflow {
             String reloadTitle, Reload<T> reload, Consumer<T> install, String inspection,
             String reviewInstructions, Consumer<ProjectBuild.Report> completed,
             Runnable curationWritten, SavedFieldView savedFieldView, boolean membershipReviewInPlan) {
-        List<Viewable> steps = saved.buildOperations().stream()
-                .map(operation -> (Viewable) card(operation.declarationId(), operation.describe(saved), "Build step"))
-                .toList();
+        var operations = saved.buildOperations();
+        var groups = hierarchyGroups(saved, operations);
+        var steps = stepCards(saved, operations, groups, Map.of());
         List<Viewable> files = Stream.of(modelFile, storage.snapshotFile(saved.name()),
                         storage.constructManifestFile(saved.name()), storage.buildManifestFile(saved.name()),
                         domain.curation.ManualCuration.fileForSnapshot(storage.snapshotFile(saved.name())))
@@ -162,6 +169,7 @@ public final class BuildProjectWorkflow {
         return new ProcessWorkflowAction<>() {
             @Override public String id() { return "build-project"; }
             @Override public ProcessWorkflowPipeline pipeline() { return build.pipeline(); }
+            @Override public List<PhaseGroup> pipelineGroups() { return groups; }
             @Override public Process<ProjectBuild.Report> process() { return build; }
             @Override public ProcessWorkflowPlan plan() {
                 return new ProcessWorkflowPlan("Build " + saved.name(),
@@ -186,6 +194,76 @@ public final class BuildProjectWorkflow {
             }
             @Override public void apply(List<ProjectBuild.Report> ignored) { }
         };
+    }
+
+    /** Group only the consecutive passes which share one declared hierarchy scope. */
+    private static List<PhaseGroup> hierarchyGroups(GeneratedProjectModel project, List<BuildOperation> operations) {
+        var kinds = List.of(Kind.RUN_GRAPH_CONSTRAINT, Kind.APPLY_GRAPH_DECISIONS, Kind.GENERATE_PROJECT,
+                Kind.RUN_GRAPH_CONSTRAINT, Kind.APPLY_GRAPH_DECISIONS);
+        var titles = List.of("Find parent paths within the scope", "Select the ancestors to load",
+                "Load the selected ancestors", "Check the final population against the scope",
+                "Keep the instances within scope");
+        var groups = new ArrayList<PhaseGroup>();
+        for (int i = 0; i + kinds.size() <= operations.size(); i++) {
+            var passes = operations.subList(i, i + kinds.size());
+            if (!passes.stream().map(BuildOperation::kind).toList().equals(kinds)) continue;
+            String ancestorId = passes.get(0).targetDeclarationId();
+            String filterId = passes.get(3).targetDeclarationId();
+            var ancestor = project.importedGraphInputs(ancestorId);
+            var filter = project.importedGraphInputs(filterId);
+            if (ancestor == null || ancestor.hierarchy() == null
+                    || filter == null || !filter.filterUsingGraphId().equals(ancestorId)
+                    || !passes.get(1).targetDeclarationId().equals(ancestorId)
+                    || !passes.get(4).targetDeclarationId().equals(filterId)) continue;
+            var groupPasses = new ArrayList<PhaseGroup.Pass>();
+            for (int pass = 0; pass < passes.size(); pass++) {
+                groupPasses.add(new PhaseGroup.Pass(passes.get(pass).declarationId(), titles.get(pass)));
+            }
+            groups.add(new PhaseGroup("Apply the " + project.name() + " hierarchy scope", groupPasses));
+            i += kinds.size() - 1;
+        }
+        return List.copyOf(groups);
+    }
+
+    private static List<DynamicViewable> stepCards(GeneratedProjectModel project, List<BuildOperation> operations,
+            List<PhaseGroup> groups, Map<String, ProjectBuild.Done> done) {
+        var groupsByStart = groups.stream().collect(Collectors.toMap(PhaseGroup::firstPhaseId, Function.identity()));
+        var cards = new ArrayList<DynamicViewable>();
+        for (int i = 0; i < operations.size(); i++) {
+            var operation = operations.get(i);
+            String id = operation.declarationId();
+            var group = groupsByStart.get(id);
+            if (group == null) {
+                var result = done.get(id);
+                String title = result == null ? operation.describe(project) : result.planned().description();
+                cards.add(stepCard(id, title, "Build step", result));
+                continue;
+            }
+            var card = card(id, group.title(), "Build step");
+            card.put("Passes", group.passes().stream()
+                    .map(pass -> stepCard(pass.phaseId(), pass.title(), "Build pass", done.get(pass.phaseId())))
+                    .toList());
+            if (!done.isEmpty()) {
+                var actions = group.passes().stream().map(pass -> done.get(pass.phaseId()).action()).toList();
+                var action = actions.contains(ProjectBuild.Action.STOPPED) ? ProjectBuild.Action.STOPPED
+                        : actions.contains(ProjectBuild.Action.NOT_REACHED) ? ProjectBuild.Action.NOT_REACHED
+                        : ProjectBuild.Action.RAN;
+                card.put("Done", action.name());
+            }
+            cards.add(card);
+            i += group.passes().size() - 1;
+        }
+        return List.copyOf(cards);
+    }
+
+    private static DynamicViewable stepCard(String id, String title, String type, ProjectBuild.Done done) {
+        var card = card(id, title, type);
+        if (done == null) return card;
+        card.put("Done", done.action().name());
+        card.put("State before", done.planned().state().name());
+        if (!done.planned().because().isEmpty()) card.put("Because", String.join("; ", done.planned().because()));
+        if (!done.detail().isBlank()) card.put("Detail", done.detail());
+        return card;
     }
 
     /** Warnings also apply to a saved project with no build steps at all. */
@@ -386,17 +464,13 @@ public final class BuildProjectWorkflow {
                     outcome.error() == null ? outcome.summary() : outcome.error().getMessage(),
                     List.of());
         }
-        List<ProcessWorkflowResults.Card<ProjectBuild.Report>> steps = new ArrayList<>();
-        for (ProjectBuild.Done done : report.steps()) {
-            var card = card(done.planned().operation().declarationId(), done.planned().description(), "Build step");
-            card.put("Done", done.action().name());
-            card.put("State before", done.planned().state().name());
-            if (!done.planned().because().isEmpty()) {
-                card.put("Because", String.join("; ", done.planned().because()));
-            }
-            if (!done.detail().isBlank()) card.put("Detail", done.detail());
-            steps.add(new ProcessWorkflowResults.Card<>(card, null, false));
-        }
+        var operations = report.steps().stream().map(done -> done.planned().operation()).toList();
+        var groups = hierarchyGroups(project, operations);
+        var doneById = report.steps().stream().collect(Collectors.toMap(
+                done -> done.planned().operation().declarationId(), Function.identity()));
+        var steps = stepCards(project, operations, groups, doneById).stream()
+                .map(card -> new ProcessWorkflowResults.Card<ProjectBuild.Report>(card, null, false))
+                .toList();
         List<ProcessWorkflowResults.Card<ProjectBuild.Report>> files = new ArrayList<>();
         for (String line : report.files()) {
             files.add(new ProcessWorkflowResults.Card<>(card(line, line, "Written"), null, false));
@@ -425,11 +499,11 @@ public final class BuildProjectWorkflow {
                             + "snapshot was not replaced. " + reviewInstructions);
             case INCOMPLETE -> report.steps().stream()
                     .filter(step -> step.action() == ProjectBuild.Action.STOPPED)
-                    .findFirst().map(step -> "Stopped at " + step.planned().description()
+                    .findFirst().map(step -> "Stopped at " + displayedStep(step, groups)
                             + ". " + step.detail() + " The snapshot was not replaced.")
                     .orElse("Stopped before saving an incomplete result.");
             default -> report.steps().stream().filter(step -> step.action() == ProjectBuild.Action.STOPPED)
-                    .findFirst().map(step -> failedStepSummary(project, report, step))
+                    .findFirst().map(step -> failedStepSummary(project, report, step, groups))
                     .orElse("Build stopped before completion.");
         };
         return new ProcessWorkflowResults<>(
@@ -441,10 +515,20 @@ public final class BuildProjectWorkflow {
                 null, saved ? "Close — build already saved" : "Close");
     }
 
+    private static String displayedStep(ProjectBuild.Done step, List<PhaseGroup> groups) {
+        String id = step.planned().operation().declarationId();
+        for (var group : groups) {
+            for (var pass : group.passes()) {
+                if (pass.phaseId().equals(id)) return group.title() + " · " + pass.title();
+            }
+        }
+        return step.planned().description();
+    }
+
     private static String failedStepSummary(GeneratedProjectModel project,
-            ProjectBuild.Report report, ProjectBuild.Done stopped) {
+            ProjectBuild.Report report, ProjectBuild.Done stopped, List<PhaseGroup> groups) {
         if (stopped.planned().operation().kind() != BuildOperation.Kind.SAVE_PROJECT_RESULT) {
-            return "Stopped at " + stopped.planned().description() + ". " + stopped.detail();
+            return "Stopped at " + displayedStep(stopped, groups) + ". " + stopped.detail();
         }
         if (!stopped.saveWarnings().isEmpty()) return saveRefusalMessage(report, stopped);
         String generation = generatedBefore(report, stopped) ? "Generation finished. " : "";

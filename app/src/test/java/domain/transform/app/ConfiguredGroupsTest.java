@@ -36,14 +36,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** A configured group keeps ordinary entity rendering; it is not a second card type. */
 class ConfiguredGroupsTest {
 
-    @Test void treesAreSpeciesMembersOfTheirParentTaxonGroups() throws Exception {
+    @Test void treesAreMembersOfTheirParentTaxonGroups() throws Exception {
         var model = new GeneratedProjectModelStore().load(
                 Path.of("../data/wikidata/trees/trees.model.json").toFile());
         var tree = RuleTreeCompiler.compileProject(model);
         assertEquals("P279", tree.propertyPid());
         assertEquals("Q10884", tree.sourceQid());
-        assertEquals("P105", tree.membershipPid());
-        assertEquals("Q7432", tree.membershipQid());
 
         var abies = new WikidataDynamicObject("Q25350", "Abies");
         abies.type("Taxon");

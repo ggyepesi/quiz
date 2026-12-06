@@ -603,7 +603,7 @@ public final class ProjectBuild {
                     GeneratedClassModel graph = operation.target(model);
                     GeneratedProjectModel copy = model.copy();
                     ConfiguredGraphDiscoveryQuery.Result result = new ConfiguredGraphDiscoveryQuery(
-                            copy, copy.findClass(graph.className()), run.instances())
+                            copy, copy.findClass(graph.className()), run.graphInputs(graph))
                             .execute(context);
                     String incomplete = result.incompletePopulationMessage();
                     if (!incomplete.isEmpty()) {
