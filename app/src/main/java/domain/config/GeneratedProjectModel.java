@@ -468,6 +468,10 @@ public class GeneratedProjectModel {
             if (!graph.acceptsStopInput(this, inputs.stopAt())) {
                 return "Choose a stopping value allowed by the imported graph.";
             }
+            if (inputs.matchExpansion() != null
+                    && (!graph.acceptsMatchInput() || !inputs.matchExpansion().entities().isEmpty())) {
+                return "This imported graph needs a single exact property match to set steps after a match.";
+            }
         } catch (IllegalArgumentException invalidOrder) {
             return invalidOrder.getMessage();
         }
@@ -482,7 +486,8 @@ public class GeneratedProjectModel {
 
     void applyGraphInputs(GraphClassSource graph, ImportedGraphInputs inputs) {
         var output = inputs.resolvedOutput(this);
-        graph.bindInputs(inputs.resolvedStart(this), inputs.stopAt(), output == null ? "" : output.className());
+        graph.bindInputs(inputs.resolvedStart(this), inputs.stopAt(), output == null ? "" : output.className(),
+                inputs.matchExpansion());
     }
 
     /** Replaces this model's contents (name + classes) with another's, in

@@ -977,7 +977,7 @@ Members of group (Member-side claim): Related record → P463 → this record
     combo: 1 item(s)
     label: Apply result:
     combo: 2 item(s)
-    check: Repeat until no new instances are found
+    check: Follow the relation repeatedly
   label: No discovery graph configured.
   button: Run graph  (disabled)
   button: Clear draft
@@ -1082,6 +1082,48 @@ Members of group (Member-side claim): Related record → P463 → this record
       label: Available:
       combo: 1 item(s)
   label: No discovery graph configured.
+  button: Run graph  (disabled)
+  button: Clear draft
+  button: Apply graph
+
+== Graph section match and depth ==
+  box: Class settings
+  piece: ClassHeaderEditor
+    label: Class name:
+    text: [PositionRelevance]
+    label: Alias:
+    text: []
+    label: Superclass:
+    combo: 2 item(s)
+    label: QuizApp:
+    check: Hide as quiz input  (disabled)
+  box: Selected path node
+    label: Use reached entities as:
+    combo: 2 item(s)
+    label: Output class:
+    combo: 1 item(s)
+    label: Admit and expand:
+    combo: 1 item(s)
+    label: Apply result:
+    combo: 2 item(s)
+    check: Follow the relation repeatedly
+    check: Match nodes before keeping results
+    label: Match by:
+    combo: 2 item(s)
+    label: Match QIDs:
+    ids: [Q1]
+      text: []
+      button: Add  (disabled)
+      list
+      button: Remove  (disabled)
+      button: Open  (disabled)
+    label: Steps after match:
+    text: [1]
+    check: Unlimited
+    label: Keep:
+    combo: 2 item(s)
+    check: Also keep starting nodes
+  label: Configured. Run graph previews the output class; Apply result installs its accepted instances.
   button: Run graph  (disabled)
   button: Clear draft
   button: Apply graph

@@ -384,7 +384,8 @@ public final class GraphDiscoveryResultStore {
                     new LinkedHashMap<>();
             node.classifications().forEach(value ->
                     classifications.put(value.node(), value));
-            Map<EntityRef, java.util.Set<String>> predecessors = predecessors(node);
+            Map<EntityRef, java.util.Set<String>> predecessors = node.outputPredecessors().isEmpty()
+                    ? predecessors(node) : Map.of();
             for (EntityRef entity : node.reached()) {
                 WikidataDynamicObject candidate = new WikidataDynamicObject(
                         nativeIdentifier(entity), result.label(entity));
@@ -401,9 +402,12 @@ public final class GraphDiscoveryResultStore {
                         };
                 record(type, result, records, node.index(), entity, decision,
                         node, classification, candidate);
-                java.util.Set<String> from = predecessors.getOrDefault(entity, java.util.Set.of());
+                List<String> from = node.outputPredecessors().containsKey(entity)
+                        ? node.outputPredecessors().get(entity).stream()
+                                .map(GraphDiscoveryResultStore::nativeIdentifier).toList()
+                        : List.copyOf(predecessors.getOrDefault(entity, java.util.Set.of()));
                 records.get(entity.namespace() + ":" + entity.id())
-                        .put(REACHED_FROM, List.copyOf(from));
+                        .put(REACHED_FROM, from);
             }
         }
         return new ResultObjects(outputClass, List.copyOf(records.values()),

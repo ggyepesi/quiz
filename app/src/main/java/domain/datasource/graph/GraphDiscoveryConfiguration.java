@@ -5,6 +5,7 @@ import domain.datasource.graph.constraint.GraphEvidenceCondition;
 import domain.datasource.graph.constraint.GraphRelationReaches;
 
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 
 /**
@@ -33,6 +34,33 @@ public record GraphDiscoveryConfiguration(String name, StartNode startNode, List
             vocabularyId = required(vocabularyId, "Choose a vocabulary for the ordered levels");
             firstLevelQid = firstLevelQid == null ? "" : firstLevelQid.trim();
         }
+    }
+
+    public enum MatchOutput {
+        MATCHES("Matching nodes"),
+        MATCHES_AND_DESCENDANTS("Matching nodes and nodes reached after them");
+
+        private final String label;
+        MatchOutput(String label) { this.label = label; }
+        @Override public String toString() { return label; }
+    }
+
+    /** Match exact nodes, or use the node's existing relation condition when entities is empty. */
+    public record MatchExpansion(List<EntityRef> entities, int stepsAfterMatch,
+                                 MatchOutput keep, boolean keepStart) {
+        public static final int UNLIMITED = -1;
+
+        public MatchExpansion {
+            entities = entities == null ? List.of() : List.copyOf(new LinkedHashSet<>(entities));
+            if (stepsAfterMatch < UNLIMITED) {
+                throw new IllegalArgumentException("Choose a non-negative number of steps or Unlimited.");
+            }
+            if (keep == null) throw new IllegalArgumentException("Choose which matched nodes to keep.");
+        }
+
+        public boolean unlimited() { return stepsAfterMatch == UNLIMITED; }
+        public String stepsLabel() { return unlimited() ? "Unlimited" : String.valueOf(stepsAfterMatch); }
+        public String keepLabel() { return keep + (keepStart ? " and starting nodes" : ""); }
     }
 
     /**
@@ -80,7 +108,8 @@ public record GraphDiscoveryConfiguration(String name, StartNode startNode, List
             String admissionPopulationSelectionId,
             GraphRelationReaches repeatStop,
             List<EntityRef> repeatValueOrder,
-            LevelCutoff levelCutoff) {
+            LevelCutoff levelCutoff,
+            MatchExpansion matchExpansion) {
         public NextNode(GraphRelation property, GraphTraversalDirection directionFromPrevious,
                 NodeUse use, String populationClass, GraphEvidenceCondition evidenceCondition) {
             this(property, directionFromPrevious, use, populationClass, evidenceCondition,
@@ -128,31 +157,41 @@ public record GraphDiscoveryConfiguration(String name, StartNode startNode, List
                     populationOperation, repeatUntilStable, admissionPopulationSelection,
                     admissionPopulationSelectionId, repeatStop, repeatValueOrder, null);
         }
+        public NextNode(GraphRelation property, GraphTraversalDirection directionFromPrevious,
+                NodeUse use, String populationClass, GraphEvidenceCondition evidenceCondition,
+                List<Edge> alternativeEdges, PopulationOperation populationOperation,
+                boolean repeatUntilStable, String admissionPopulationSelection, String admissionPopulationSelectionId,
+                GraphRelationReaches repeatStop, List<EntityRef> repeatValueOrder, LevelCutoff levelCutoff) {
+            this(property, directionFromPrevious, use, populationClass, evidenceCondition, alternativeEdges,
+                    populationOperation, repeatUntilStable, admissionPopulationSelection, admissionPopulationSelectionId,
+                    repeatStop, repeatValueOrder, levelCutoff, null);
+        }
         public NextNode withRepeatStop(EntityRef value) {
             return new NextNode(property, directionFromPrevious, use, populationClass,
                     evidenceCondition, alternativeEdges, populationOperation, repeatUntilStable,
                     admissionPopulationSelection, admissionPopulationSelectionId,
                     new GraphRelationReaches(repeatStop.relation(), repeatStop.direction(), value),
-                    repeatValueOrder, levelCutoff);
+                    repeatValueOrder, levelCutoff, matchExpansion);
         }
         /** The same node, admitting the population by its current id and name. */
         public NextNode withAdmission(String id, String name) {
             return new NextNode(property, directionFromPrevious, use, populationClass,
                     evidenceCondition, alternativeEdges, populationOperation,
-                    repeatUntilStable, name, id, repeatStop, repeatValueOrder, levelCutoff);
+                    repeatUntilStable, name, id, repeatStop, repeatValueOrder, levelCutoff, matchExpansion);
         }
         /** The same node, producing its output into {@code className}. */
         public NextNode withPopulationClass(String className) {
             return new NextNode(property, directionFromPrevious, use, className,
                     evidenceCondition, alternativeEdges, populationOperation,
                     repeatUntilStable, admissionPopulationSelection,
-                    admissionPopulationSelectionId, repeatStop, repeatValueOrder, levelCutoff);
+                    admissionPopulationSelectionId, repeatStop, repeatValueOrder, levelCutoff, matchExpansion);
         }
         /** The executable node, with its vocabulary resolved to concrete values. */
         public NextNode withResolvedLevels(List<EntityRef> levels) {
             return new NextNode(property, directionFromPrevious, use, populationClass,
                     evidenceCondition, alternativeEdges, populationOperation, repeatUntilStable,
-                    admissionPopulationSelection, admissionPopulationSelectionId, repeatStop, levels, levelCutoff);
+                    admissionPopulationSelection, admissionPopulationSelectionId, repeatStop, levels, levelCutoff,
+                    matchExpansion);
         }
         /** Bind the same cutoff to another declaration after copying its vocabulary. */
         public NextNode withLevelVocabulary(String vocabularyId) {
@@ -161,7 +200,14 @@ public record GraphDiscoveryConfiguration(String name, StartNode startNode, List
                     levelCutoff.includeBeyondCutoff(), levelCutoff.passUnlistedLevels(), levelCutoff.firstLevelQid());
             return new NextNode(property, directionFromPrevious, use, populationClass,
                     evidenceCondition, alternativeEdges, populationOperation, repeatUntilStable,
-                    admissionPopulationSelection, admissionPopulationSelectionId, repeatStop, repeatValueOrder, cutoff);
+                    admissionPopulationSelection, admissionPopulationSelectionId, repeatStop, repeatValueOrder, cutoff,
+                    matchExpansion);
+        }
+        public NextNode withMatchExpansion(MatchExpansion match) {
+            return new NextNode(property, directionFromPrevious, use, populationClass,
+                    evidenceCondition, alternativeEdges, populationOperation, repeatUntilStable,
+                    admissionPopulationSelection, admissionPopulationSelectionId, repeatStop, repeatValueOrder,
+                    levelCutoff, match);
         }
         public NextNode {
             if (property == null) throw new IllegalArgumentException("Edge property is required");
@@ -170,6 +216,18 @@ public record GraphDiscoveryConfiguration(String name, StartNode startNode, List
             }
             if (levelCutoff != null && repeatStop == null) {
                 throw new IllegalArgumentException("An ordered level cutoff requires a stopping property and value");
+            }
+            if (matchExpansion != null) {
+                if (!repeatUntilStable) {
+                    throw new IllegalArgumentException("Finding matches requires following the relation repeatedly.");
+                }
+                boolean matchByIdentity = !matchExpansion.entities().isEmpty();
+                if (matchByIdentity == (repeatStop != null)) {
+                    throw new IllegalArgumentException("Match by either node QIDs or one property and value.");
+                }
+                if (levelCutoff != null && levelCutoff.includeBeyondCutoff()) {
+                    throw new IllegalArgumentException("A match requires the exact value. Turn off keeping a level beyond the cutoff.");
+                }
             }
             repeatValueOrder = repeatValueOrder == null ? List.of() : List.copyOf(repeatValueOrder);
             if (!repeatValueOrder.isEmpty() && (repeatStop == null

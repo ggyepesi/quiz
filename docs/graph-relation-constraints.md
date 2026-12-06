@@ -50,6 +50,26 @@ The candidate path explains why the nodes are connected. A constraint explains w
 that connection belongs in this model. Rejecting a candidate does not deny the source
 fact and does not remove either endpoint from acquired evidence.
 
+## Find matching nodes in a hierarchy
+
+Start with a saved population or the loaded instances of a class. Choose the relation
+and direction to follow, then where a branch matches. A match can be an exact node QID
+from a configured list or a property value such as “taxon rank is subspecies”.
+
+**Steps after match** is zero to stop at the match, one to visit its immediate neighbors
+in the configured direction, or more to continue that many steps. Use **Unlimited**
+to follow the reachable part of the graph. The walk expands a node at most once in
+each phase, including when a link leads back to an earlier node. The first matching
+node on a path starts that count. **Keep** chooses whether the output receives only
+matches or also the nodes reached in those extra steps. Starting nodes can be kept
+separately. Nodes traversed before a match remain in the graph evidence.
+
+Trees starts its descendant graph at the tree species from the first Generate, follows
+parent taxon downward, and follows two more links from each matched subspecies. It adds
+the subspecies and the descendants reached in those two steps to `Tree`. The original
+species come from the class's own source. See **Edit local graph inputs** for the imported
+graph's match value, depth and output.
+
 ## Stop a hierarchy slice at an ordered level
 
 A repeating node can read its levels from a saved vocabulary of explicitly ordered QIDs. Pick the
@@ -63,7 +83,9 @@ listed level at or beyond the cutoff, or continue through missing or unlisted le
 level makes the result incomplete under either policy.
 
 Taxonomy's descendant graph uses **Taxonomic rank order** from class through its configured
-cutoff, currently subspecies. Trees imports **BoundedAncestorTaxonDiscovery**, starts at the loaded
+cutoff, currently subspecies. A match can use that same order to rule out branches below the
+target rank before expanding them. Additional steps after a match count links. Trees also imports
+**BoundedAncestorTaxonDiscovery**, starts at the loaded
 trees, and follows parent taxon in reverse rank order. It continues through unlisted or missing ranks
 and stops at class or the first listed higher rank when the path skips class. Change that stopping
 value under **Edit local graph inputs**. Edit the shared order in Taxonomy's vocabulary editor.

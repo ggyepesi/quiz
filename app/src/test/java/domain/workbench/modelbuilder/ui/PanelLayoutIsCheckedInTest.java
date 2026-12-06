@@ -14,8 +14,16 @@ import domain.datasource.schema.FieldType;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedFieldModel;
 import domain.config.GeneratedProjectModel;
+import domain.config.GraphClassSource;
 import domain.config.StatementClassSource;
 import domain.config.RuleDirection;
+import domain.datasource.EntityRef;
+import domain.datasource.graph.GraphDiscoveryConfiguration;
+import domain.datasource.graph.GraphDiscoveryConfiguration.MatchExpansion;
+import domain.datasource.graph.GraphDiscoveryConfiguration.MatchOutput;
+import domain.datasource.graph.GraphDiscoveryConfiguration.NodeUse;
+import domain.datasource.graph.GraphRelation;
+import domain.datasource.graph.GraphTraversalDirection;
 import domain.transform.ui.WorkbenchPurpose;
 import domain.transform.ui.ProjectBacking;
 import domain.workbench.configuration.ui.ProjectConfigurationPanel;
@@ -189,6 +197,16 @@ class PanelLayoutIsCheckedInTest {
             }
             describe(actual, "Graph section " + section, graph);
         }
+        relevance.graphSource(new GraphClassSource(new GraphDiscoveryConfiguration.StartNode(
+                position.className(), NodeUse.INTERMEDIATE_ONLY),
+                List.of(new GraphDiscoveryConfiguration.NextNode(new GraphRelation("wikidata", "P1365"),
+                        GraphTraversalDirection.OUTGOING, NodeUse.CLASS_POPULATION, position.className(),
+                        null, List.of(), GraphDiscoveryConfiguration.PopulationOperation.ADD, true)
+                        .withMatchExpansion(new MatchExpansion(List.of(EntityRef.wikidata("Q1")),
+                                1, MatchOutput.MATCHES_AND_DESCENDANTS, true)))));
+        graph.edit(relevance);
+        graph.selectAppliedNode(0);
+        describe(actual, "Graph section match and depth", graph);
 
         var backing = ClassConfigurationTreeTest.transformationProject();
         var output = backing.projectModel().findClass("SelectedPosition");

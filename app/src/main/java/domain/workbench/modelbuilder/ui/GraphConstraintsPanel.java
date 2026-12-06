@@ -6,6 +6,8 @@ import domain.build.GraphDiscoveryResultStore;
 
 import domain.datasource.EntityRef;
 import domain.datasource.graph.GraphDiscoveryConfiguration;
+import domain.datasource.graph.GraphDiscoveryConfiguration.MatchExpansion;
+import domain.datasource.graph.GraphDiscoveryConfiguration.MatchOutput;
 import domain.datasource.graph.GraphRelation;
 import domain.datasource.graph.GraphTraversalDirection;
 import domain.datasource.graph.constraint.*;
@@ -126,7 +128,7 @@ final class GraphConstraintsPanel extends JPanel {
     private final JComboBox<String> admissionPopulationBox = new JComboBox<>();
     private final JComboBox<GraphDiscoveryConfiguration.PopulationOperation> populationOperationBox =
             new JComboBox<>(GraphDiscoveryConfiguration.PopulationOperation.values());
-    private final JCheckBox repeatUntilStable = new JCheckBox("Repeat until no new instances are found");
+    private final JCheckBox repeatUntilStable = new JCheckBox("Follow the relation repeatedly");
     private final JTextField repeatStopPid = new JTextField(8);
     private final JComboBox<DirectionChoice> repeatStopDirection = new JComboBox<>(DirectionChoice.values());
     private final JTextField repeatStopQid = new JTextField(9);
@@ -142,6 +144,107 @@ final class GraphConstraintsPanel extends JPanel {
     private final JTextField firstLevelQid = new JTextField(9);
     private final JPanel firstLevelRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 3, 0));
     private final JPanel repeatStopRow = new JPanel();
+    private final JPanel orderedLevels = new JPanel();
+    private final MatchOptions matchOptions = new MatchOptions(true);
+
+    private static final class MatchOptions extends JPanel {
+        private enum MatchBy {
+            PROPERTY("Property value"), QIDS("Specific QIDs");
+            private final String label;
+            MatchBy(String label) { this.label = label; }
+            @Override public String toString() { return label; }
+        }
+        private final JCheckBox enabled;
+        private final JComboBox<MatchBy> matchBy = new JComboBox<>(MatchBy.values());
+        private final JTextField entities = new JTextField();
+        private final JSpinner steps = new JSpinner(new SpinnerNumberModel(0, 0, Integer.MAX_VALUE, 1));
+        private final JCheckBox unlimited = new JCheckBox("Unlimited");
+        private final JComboBox<MatchOutput> keep = new JComboBox<>(MatchOutput.values());
+        private final JCheckBox keepStart = new JCheckBox("Also keep starting nodes");
+        private final JPanel propertyMatch = new JPanel(new BorderLayout());
+        private final JPanel settings = new JPanel();
+
+        MatchOptions(boolean editQids) {
+            enabled = new JCheckBox(editQids ? "Match nodes before keeping results" : "Set local match and depth");
+            setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
+            var criteria = new JPanel();
+            criteria.setLayout(new BoxLayout(criteria, BoxLayout.Y_AXIS));
+            settings.setLayout(new BoxLayout(settings, BoxLayout.Y_AXIS));
+            enabled.setName("graph.matchEnabled");
+            matchBy.setName("graph.matchBy");
+            entities.setName("graph.matchEntities");
+            steps.setName("graph.stepsAfterMatch");
+            unlimited.setName("graph.unlimitedStepsAfterMatch");
+            keep.setName("graph.matchOutput");
+            keepStart.setName("graph.matchKeepStart");
+            add(enabled);
+            if (editQids) {
+                var matchChoice = new JPanel(new BorderLayout());
+                addLine(matchChoice, "Match by:", matchBy);
+                criteria.add(matchChoice);
+                var matchIds = new JPanel(new BorderLayout());
+                addLine(matchIds, "Match QIDs:", WikidataIdLines.qidList(entities));
+                criteria.add(matchIds);
+                criteria.add(propertyMatch);
+                Runnable refresh = () -> {
+                    matchChoice.setVisible(enabled.isSelected());
+                    matchIds.setVisible(matchesQids());
+                    propertyMatch.setVisible(!matchesQids());
+                };
+                enabled.addItemListener(event -> refresh.run());
+                matchBy.addActionListener(event -> refresh.run());
+                refresh.run();
+            }
+            add(criteria);
+            var depth = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
+            depth.add(steps);
+            depth.add(unlimited);
+            unlimited.addItemListener(event -> steps.setEnabled(!unlimited.isSelected()));
+            addLine(settings, "Steps after match:", depth);
+            addLine(settings, "Keep:", keep);
+            settings.add(keepStart);
+            add(settings);
+            enabled.addItemListener(event -> settings.setVisible(enabled.isSelected()));
+            settings.setVisible(false);
+        }
+
+        void load(MatchExpansion match) {
+            entities.setText(match == null ? "" : valueOrderText(match.entities()));
+            matchBy.setSelectedItem(match != null && !match.entities().isEmpty() ? MatchBy.QIDS : MatchBy.PROPERTY);
+            steps.setValue(match == null || match.unlimited() ? 0 : match.stepsAfterMatch());
+            unlimited.setSelected(match != null && match.unlimited());
+            keep.setSelectedItem(match == null ? MatchOutput.MATCHES : match.keep());
+            keepStart.setSelected(match != null && match.keepStart());
+            enabled.setSelected(match != null);
+        }
+
+        List<?> draft() {
+            var stepsText = ((JSpinner.DefaultEditor) steps.getEditor()).getTextField().getText();
+            return List.of(enabled.isSelected(), matchBy.getSelectedItem(), entities.getText(), stepsText,
+                    unlimited.isSelected(),
+                    keep.getSelectedItem(), keepStart.isSelected());
+        }
+
+        boolean matchesQids() {
+            return enabled.isSelected() && matchBy.getSelectedItem() == MatchBy.QIDS;
+        }
+
+        MatchExpansion edited() {
+            if (!enabled.isSelected()) return null;
+            try {
+                if (!unlimited.isSelected()) steps.commitEdit();
+            } catch (java.text.ParseException error) {
+                throw new IllegalArgumentException("Enter a non-negative number of steps after a match.");
+            }
+            List<EntityRef> qids = matchesQids()
+                    ? java.util.Arrays.stream(entities.getText().strip().split("\\s+"))
+                            .filter(qid -> !qid.isBlank()).map(EntityRef::wikidata).toList()
+                    : List.of();
+            if (matchesQids() && qids.isEmpty()) throw new IllegalArgumentException("Enter at least one match QID.");
+            return new MatchExpansion(qids, unlimited.isSelected() ? MatchExpansion.UNLIMITED : (Integer) steps.getValue(),
+                    (MatchOutput) keep.getSelectedItem(), keepStart.isSelected());
+        }
+    }
     private final JTextField evidencePidField = new JTextField(8);
     private final JComboBox<DirectionChoice> evidenceDirectionBox =
             new JComboBox<>(DirectionChoice.values());
@@ -378,6 +481,7 @@ final class GraphConstraintsPanel extends JPanel {
                 GraphDiscoveryConfiguration.PopulationOperation.NARROW);
         admissionPopulationBox.setSelectedItem("");
         repeatUntilStable.setSelected(false);
+        matchOptions.load(null);
         loadRepeatStop(null, List.of(), null);
         evidenceModel.clear();
         testsModel.clear();
@@ -510,6 +614,7 @@ final class GraphConstraintsPanel extends JPanel {
                 repeatUntilStable.isSelected(), cleanPid(repeatStopPid.getText()),
                 repeatStopDirection.getSelectedItem(), cleanQid(repeatStopQid.getText()),
                 repeatValueOrder.getText(), levelVocabularyBox.getSelectedItem(), reverseLevels.isSelected(),
+                matchOptions.draft(),
                 includeBeyondCutoff.isSelected(), passUnlistedLevels.isSelected(), cleanQid(firstLevelQid.getText()),
                 elements(evidenceModel), elements(testsModel),
                 reviewBox.getSelectedItem());
@@ -613,6 +718,8 @@ final class GraphConstraintsPanel extends JPanel {
         targetUseBox.addActionListener(e -> refreshTargetState());
         repeatUntilStable.addItemListener(e -> repeatStopRow.setVisible(repeatUntilStable.isSelected()));
         levelVocabularyBox.addActionListener(e -> refreshLevelControls());
+        matchOptions.enabled.addItemListener(e -> refreshLevelControls());
+        matchOptions.matchBy.addActionListener(e -> refreshLevelControls());
         testKindBox.addActionListener(e -> refreshTestQidState());
         apply.addActionListener(e -> applyEdits());
         clear.addActionListener(e -> {
@@ -668,8 +775,9 @@ final class GraphConstraintsPanel extends JPanel {
             if (output != null) outputs.setSelectedItem(output.className());
         }
         addLine(editor, "Output class:", outputs);
+        var localMatch = new MatchOptions(false);
         if (stop != null) {
-            addLine(editor, "Stop when " + labelledPid(stop.relation().relationId()) + " reaches:",
+            addLine(editor, "Match value for " + labelledPid(stop.relation().relationId()) + ":",
                     WikidataIdLines.qid(stopQid));
             var order = GraphClassSource.levelOrder(model, node);
             if (!order.isEmpty()) {
@@ -677,6 +785,11 @@ final class GraphConstraintsPanel extends JPanel {
                 allowed.setPlainText(valueOrderText(order));
                 addLine(editor, "Choose one of:", allowed);
             }
+        }
+        if (source.acceptsMatchInput()) {
+            localMatch.load(node.matchExpansion());
+            localMatch.enabled.setSelected(local != null && local.matchExpansion() != null);
+            editor.add(localMatch);
         }
         if (Dialogs.choose(this, "Local graph inputs", editor, new String[]{"Apply", "Cancel"}, 1) != 0) return;
         StartInput start = (StartInput) choices.getSelectedItem();
@@ -687,10 +800,14 @@ final class GraphConstraintsPanel extends JPanel {
         }
         var startClass = start.population() ? null : model.findClass(start.className());
         var output = outputs.getSelectedIndex() > 0 ? model.findClass((String) outputs.getSelectedItem()) : null;
-        var inputs = new ImportedGraphInputs(clazz.declarationId(), startNode(start, source.startNode().use()),
-                startClass == null ? "" : startClass.declarationId(), stop == null ? null : EntityRef.wikidata(qid),
-                output == null ? "" : output.declarationId());
-        applyImportedInputs(inputs);
+        try {
+            var inputs = new ImportedGraphInputs(clazz.declarationId(), startNode(start, source.startNode().use()),
+                    startClass == null ? "" : startClass.declarationId(), stop == null ? null : EntityRef.wikidata(qid),
+                    output == null ? "" : output.declarationId(), localMatch.edited());
+            applyImportedInputs(inputs);
+        } catch (IllegalArgumentException error) {
+            status(error.getMessage(), true);
+        }
     }
 
     void applyImportedInputs(ImportedGraphInputs inputs) {
@@ -774,20 +891,23 @@ final class GraphConstraintsPanel extends JPanel {
         addLine(nodePanel, "Apply result:", populationOperationBox);
         nodePanel.add(repeatUntilStable);
         repeatStopRow.setLayout(new BoxLayout(repeatStopRow, BoxLayout.Y_AXIS));
+        repeatStopRow.add(matchOptions);
         var stop = new JPanel(new FlowLayout(FlowLayout.LEFT, 3, 0));
-        stop.add(new JLabel("Stop a branch when it reaches an entity with"));
+        stop.add(new JLabel("Property match:"));
         stop.add(WikidataIdLines.pid(repeatStopPid));
         stop.add(repeatStopDirection);
         stop.add(WikidataIdLines.qid(repeatStopQid));
-        repeatStopRow.add(stop);
-        addLine(repeatStopRow, "Level vocabulary:", levelVocabularyBox);
-        addLine(repeatStopRow, "Ordered values (optional):", WikidataIdLines.qidList(repeatValueOrder));
-        repeatStopRow.add(reverseLevels);
+        matchOptions.propertyMatch.add(stop);
+        orderedLevels.setLayout(new BoxLayout(orderedLevels, BoxLayout.Y_AXIS));
+        addLine(orderedLevels, "Level vocabulary:", levelVocabularyBox);
+        addLine(orderedLevels, "Ordered values (optional):", WikidataIdLines.qidList(repeatValueOrder));
+        orderedLevels.add(reverseLevels);
         firstLevelRow.add(new JLabel("First level to consider (optional)"));
         firstLevelRow.add(WikidataIdLines.qid(firstLevelQid));
-        repeatStopRow.add(firstLevelRow);
-        repeatStopRow.add(includeBeyondCutoff);
-        repeatStopRow.add(passUnlistedLevels);
+        orderedLevels.add(firstLevelRow);
+        orderedLevels.add(includeBeyondCutoff);
+        orderedLevels.add(passUnlistedLevels);
+        repeatStopRow.add(orderedLevels);
         refreshLevelControls();
         repeatStopRow.setVisible(repeatUntilStable.isSelected());
         nodePanel.add(repeatStopRow);
@@ -1170,6 +1290,7 @@ final class GraphConstraintsPanel extends JPanel {
         replace(alternativeModel, node.alternativeEdges());
         populationOperationBox.setSelectedItem(node.populationOperation());
         repeatUntilStable.setSelected(node.repeatUntilStable());
+        matchOptions.load(node.matchExpansion());
         loadRepeatStop(node.repeatStop(), node.repeatValueOrder(), node.levelCutoff());
         admissionPopulationBox.setSelectedItem(node.admissionPopulationSelection());
         targetUseBox.setSelectedItem(node.use());
@@ -1224,7 +1345,7 @@ final class GraphConstraintsPanel extends JPanel {
                         populationOperationBox.getSelectedItem(),
                 repeatUntilStable.isSelected(), selectedAdmissionPopulation(),
                 selectionId(selectedAdmissionPopulation()), editedRepeatStop(), editedRepeatValueOrder(),
-                editedLevelCutoff());
+                editedLevelCutoff(), repeatUntilStable.isSelected() ? matchOptions.edited() : null);
         if (node.levelCutoff() != null) node.withResolvedLevels(GraphClassSource.levelOrder(model, node));
         return node;
     }
@@ -1265,20 +1386,23 @@ final class GraphConstraintsPanel extends JPanel {
     }
 
     private void refreshLevelControls() {
+        orderedLevels.setVisible(!matchOptions.matchesQids());
         boolean named = levelVocabularyBox.getSelectedItem() instanceof LevelVocabulary vocabulary
                 && !vocabulary.id().isEmpty();
         repeatValueOrder.setEnabled(!named);
         reverseLevels.setVisible(named);
         firstLevelRow.setVisible(named);
-        includeBeyondCutoff.setVisible(named);
+        includeBeyondCutoff.setVisible(named && !matchOptions.enabled.isSelected());
         passUnlistedLevels.setVisible(named);
     }
 
     private GraphDiscoveryConfiguration.LevelCutoff editedLevelCutoff() {
-        if (!repeatUntilStable.isSelected() || !(levelVocabularyBox.getSelectedItem() instanceof LevelVocabulary vocabulary)
+        if (!repeatUntilStable.isSelected() || matchOptions.matchesQids()
+                || !(levelVocabularyBox.getSelectedItem() instanceof LevelVocabulary vocabulary)
                 || vocabulary.id().isEmpty()) return null;
         return new GraphDiscoveryConfiguration.LevelCutoff(vocabulary.id(), reverseLevels.isSelected(),
-                includeBeyondCutoff.isSelected(), passUnlistedLevels.isSelected(), cleanQid(firstLevelQid.getText()));
+                !matchOptions.enabled.isSelected() && includeBeyondCutoff.isSelected(),
+                passUnlistedLevels.isSelected(), cleanQid(firstLevelQid.getText()));
     }
 
     private static String valueOrderText(List<EntityRef> order) {
@@ -1287,12 +1411,13 @@ final class GraphConstraintsPanel extends JPanel {
 
     private List<EntityRef> editedRepeatValueOrder() {
         var text = repeatValueOrder.getText().strip();
-        if (!repeatUntilStable.isSelected() || text.isEmpty() || editedLevelCutoff() != null) return List.of();
+        if (!repeatUntilStable.isSelected() || matchOptions.matchesQids()
+                || text.isEmpty() || editedLevelCutoff() != null) return List.of();
         return java.util.Arrays.stream(text.split("\\s+")).map(EntityRef::wikidata).toList();
     }
 
     private GraphRelationReaches editedRepeatStop() {
-        if (!repeatUntilStable.isSelected()) return null;
+        if (!repeatUntilStable.isSelected() || matchOptions.matchesQids()) return null;
         String pid = cleanPid(repeatStopPid.getText());
         String qid = cleanQid(repeatStopQid.getText());
         if (pid.isBlank() && qid.isBlank()) return null;

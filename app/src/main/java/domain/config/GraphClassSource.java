@@ -80,17 +80,24 @@ public final class GraphClassSource {
                 .allMatch(order -> order.isEmpty() || order.contains(stopAt));
     }
 
-    void bindInputs(GraphDiscoveryConfiguration.StartNode start, EntityRef stopAt, String outputClass) {
+    void bindInputs(GraphDiscoveryConfiguration.StartNode start, EntityRef stopAt, String outputClass,
+            GraphDiscoveryConfiguration.MatchExpansion match) {
         if (start == null) {
             bound = null;
             return;
         }
         List<GraphDiscoveryConfiguration.NextNode> nodes = value.nextNodes().stream().map(node -> {
             var boundNode = node.repeatStop() == null || stopAt == null ? node : node.withRepeatStop(stopAt);
+            if (node.repeatStop() != null && match != null) boundNode = boundNode.withMatchExpansion(match);
             return outputClass.isEmpty() || node.use() != GraphDiscoveryConfiguration.NodeUse.CLASS_POPULATION
                     ? boundNode : boundNode.withPopulationClass(outputClass);
         }).toList();
         bound = new Value(start, nodes);
+    }
+
+    public boolean acceptsMatchInput() {
+        return acceptsStopInput() && value.nextNodes().stream().filter(node -> node.repeatStop() != null)
+                .noneMatch(node -> node.levelCutoff() != null && node.levelCutoff().includeBeyondCutoff());
     }
 
     /**

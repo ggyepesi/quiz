@@ -320,6 +320,7 @@ public final class GraphResults {
                 + (node.repeatStop() == null ? "" : ", repeatStop=" + node.repeatStop())
                 + (node.repeatValueOrder().isEmpty() ? "" : ", repeatValueOrder=" + node.repeatValueOrder())
                 + cutoff
+                + (node.matchExpansion() == null ? "" : ", matchExpansion=" + node.matchExpansion())
                 // Earlier repeating runs could cache a result after dropping an unread branch.
                 + (node.repeatUntilStable() ? ", requireCompleteCoverage=true" : "") + "]";
     }

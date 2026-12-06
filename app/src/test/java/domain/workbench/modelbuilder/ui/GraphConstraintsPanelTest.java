@@ -55,6 +55,49 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class GraphConstraintsPanelTest {
 
+    @Test void matchQidsDepthAndOutputCanBeAuthoredAndReopened(
+            @org.junit.jupiter.api.io.TempDir java.io.File directory) throws Exception {
+        GeneratedProjectModel model = model();
+        GraphConstraintsPanel panel = graphPanel(model);
+        text(panel, "graph.edgeProperty").setText("P171");
+        named(panel, "graph.repeat", JCheckBox.class).setSelected(true);
+        named(panel, "graph.matchEnabled", JCheckBox.class).setSelected(true);
+        named(panel, "graph.matchBy", JComboBox.class).setSelectedIndex(1);
+        text(panel, "graph.matchEntities").setText("Q10 Q20");
+        named(panel, "graph.stepsAfterMatch", JSpinner.class).setValue(2);
+        named(panel, "graph.matchOutput", JComboBox.class)
+                .setSelectedItem(GraphDiscoveryConfiguration.MatchOutput.MATCHES_AND_DESCENDANTS);
+        named(panel, "graph.matchKeepStart", JCheckBox.class).setSelected(true);
+        button(panel, "Apply graph").doClick();
+
+        var store = new GeneratedProjectModelStore();
+        var file = new java.io.File(directory, "history.model.json");
+        store.save(model, file);
+        var reopened = store.load(file);
+        var next = graph(reopened).nextNodes().getFirst();
+        assertNull(next.repeatStop());
+        assertEquals(new GraphDiscoveryConfiguration.MatchExpansion(List.of(EntityRef.wikidata("Q10"),
+                EntityRef.wikidata("Q20")), 2, GraphDiscoveryConfiguration.MatchOutput.MATCHES_AND_DESCENDANTS,
+                true), next.matchExpansion());
+        GraphConstraintsPanel editor = graphPanel(reopened);
+        editor.selectAppliedNode(0);
+        assertTrue(named(editor, "graph.matchEnabled", JCheckBox.class).isSelected());
+        assertEquals(1, named(editor, "graph.matchBy", JComboBox.class).getSelectedIndex());
+        assertEquals("Q10 Q20", text(editor, "graph.matchEntities").getText());
+        assertEquals(2, named(editor, "graph.stepsAfterMatch", JSpinner.class).getValue());
+        assertTrue(named(editor, "graph.matchKeepStart", JCheckBox.class).isSelected());
+
+        named(editor, "graph.unlimitedStepsAfterMatch", JCheckBox.class).setSelected(true);
+        assertFalse(named(editor, "graph.stepsAfterMatch", JSpinner.class).isEnabled());
+        button(editor, "Apply graph").doClick();
+        store.save(reopened, file);
+        var unlimited = store.load(file);
+        assertTrue(graph(unlimited).nextNodes().getFirst().matchExpansion().unlimited());
+        var unlimitedEditor = graphPanel(unlimited);
+        unlimitedEditor.selectAppliedNode(0);
+        assertTrue(named(unlimitedEditor, "graph.unlimitedStepsAfterMatch", JCheckBox.class).isSelected());
+    }
+
     @Test void applyingAGraphResultRevealsInstancesOnlyInThePostApplyContinuation()
             throws Exception {
         GeneratedProjectModel model = model();

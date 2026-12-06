@@ -354,9 +354,10 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--rule);
         <ul>
           <li><b>Start node:</b> a class or a saved population.</li>
           <li><b>Next nodes:</b> an ordered path. Each step has a property, a direction and optional equivalent alternative edges. A step may name an admission population (<span class="ui">Admit and expand</span>).</li>
+          <li><b><span class="ui">Follow the relation repeatedly</span>:</b> look for matching nodes by QID or by property value. <span class="ui">Steps after match</span> sets how far to follow each matched branch, with zero stopping at the match and <span class="ui">Unlimited</span> following the reachable graph once per node. <span class="ui">Keep</span> selects matching nodes alone or also the nodes reached in those extra steps. Starting nodes can be kept separately.</li>
           <li><b>Evidence:</b> relations from a node and tests on what they reach, with a policy for incomplete evidence.</li>
           <li><b>Result:</b> All, Accepted, Review and Rejected tabs. Manual accept or reject is stored as a separate mark and never rewrites the original result.</li>
-          <li><b><span class="ui">Apply result</span>:</b> <em>Narrows</em> removes rejected entities only from the output class, not from the shared object pool or their other classes. <em>Adds</em> gives accepted entities the output-class membership. If an accepted additive identity has not been acquired yet, it remains pending for a later Generate step; a build with no later acquisition stops incomplete instead of publishing a QID-only shell. <span class="ui">Repeat until no new instances are found</span> computes a closure.</li>
+          <li><b><span class="ui">Apply result</span>:</b> <em>Narrows</em> removes rejected entities only from the output class, not from the shared object pool or their other classes. <em>Adds</em> gives accepted entities the output-class membership. If an accepted additive identity has not been acquired yet, it remains pending for a later Generate step; a build with no later acquisition stops incomplete instead of publishing a QID-only shell.</li>
         </ul>
       </div>
     </section>

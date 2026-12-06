@@ -244,7 +244,7 @@ public final class ClassImportPlan {
                         + "already has that name. Rename or remove it explicitly first.");
             }
             GeneratedClassModel copy = sourceClass.copy();
-            if (copy.graphSource() != null) copy.graphSource().bindInputs(null, null, "");
+            if (copy.graphSource() != null) copy.graphSource().bindInputs(null, null, "", null);
             // An import is owned by the model it names, and that ownership survives
             // being passed along: importing a class the source had itself imported
             // still points at the model that owns it, not at the relay. A copy claims

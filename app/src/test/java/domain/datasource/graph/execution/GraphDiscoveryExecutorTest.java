@@ -3,6 +3,8 @@ package domain.datasource.graph.execution;
 import domain.datasource.EntityRef;
 import domain.datasource.LiteralValue;
 import domain.datasource.graph.GraphDiscoveryConfiguration;
+import domain.datasource.graph.GraphDiscoveryConfiguration.MatchExpansion;
+import domain.datasource.graph.GraphDiscoveryConfiguration.MatchOutput;
 import domain.datasource.graph.GraphRelation;
 import domain.datasource.graph.GraphTraversalDirection;
 import domain.datasource.graph.constraint.GraphEvidenceCondition;
@@ -16,14 +18,19 @@ import domain.datasource.graph.store.GraphEdge;
 import domain.datasource.graph.store.LocalGraphStore;
 import domain.datasource.graph.store.InMemoryGraphStore;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The authored graph acquires, classifies and advances through one audited path. */
 class GraphDiscoveryExecutorTest {
@@ -33,6 +40,139 @@ class GraphDiscoveryExecutorTest {
     private static final GraphRelation DISSOLVED = relation("P576");
     private static final GraphRelation SUCCESSOR = relation("P155");
     private static final GraphRelation INSTANCE_OF = relation("P31");
+
+    @Test void eachMatchStartsItsOwnDepthAndOnlyTheChosenNodesBecomeMembers() throws Exception {
+        var root = entity("Q1");
+        var middle = entity("Q2");
+        var matchNear = entity("Q3");
+        var matchFar = entity("Q4");
+        var firstChild = entity("Q5");
+        var secondChild = entity("Q6");
+        var grandchild = entity("Q7");
+        var otherBranch = entity("Q8");
+        var edges = List.of(new GraphEdge(root, SUCCESSOR, matchNear, ""),
+                new GraphEdge(root, SUCCESSOR, middle, ""),
+                new GraphEdge(root, SUCCESSOR, otherBranch, ""),
+                new GraphEdge(middle, SUCCESSOR, matchFar, ""),
+                new GraphEdge(matchNear, SUCCESSOR, firstChild, ""),
+                new GraphEdge(matchFar, SUCCESSOR, secondChild, ""),
+                new GraphEdge(firstChild, SUCCESSOR, grandchild, ""),
+                new GraphEdge(secondChild, SUCCESSOR, root, ""));
+        var repeat = new GraphDiscoveryConfiguration.NextNode(SUCCESSOR,
+                GraphTraversalDirection.OUTGOING, GraphDiscoveryConfiguration.NodeUse.CLASS_POPULATION,
+                "Taxon", null, List.of(), GraphDiscoveryConfiguration.PopulationOperation.ADD, true);
+
+        for (int depth = 0; depth <= 2; depth++) {
+            var expand = new MatchExpansion(List.of(matchNear, matchFar), depth,
+                    MatchOutput.MATCHES_AND_DESCENDANTS, false);
+            var requests = new ArrayList<EntityRef>();
+            try (var store = new InMemoryGraphStore()) {
+                var result = GraphDiscoveryExecutor.execute(store, graph(List.of(repeat.withMatchExpansion(expand))),
+                        List.of(root), (local, demand) -> {
+                            requests.addAll(demand.nodes());
+                            local.commitAdjacency(demand, edges.stream()
+                                    .filter(edge -> demand.nodes().contains(edge.source())).toList(),
+                                    GraphAdjacencyCoverage.COMPLETE);
+                        }).nodes().getFirst();
+                var expected = new ArrayList<>(List.of(matchNear, matchFar));
+                if (depth >= 1) expected.addAll(List.of(firstChild, secondChild));
+                if (depth >= 2) expected.add(grandchild);
+                assertEquals(expected, result.accepted(), "extra steps = " + depth);
+                assertEquals(List.of(root), result.outputPredecessors().get(matchFar));
+                assertEquals(depth > 0, requests.contains(matchFar));
+                assertEquals(depth > 1, requests.contains(firstChild));
+                assertFalse(requests.contains(grandchild));
+            }
+        }
+
+        var keepOnlyMatchesAndRoots = new MatchExpansion(List.of(matchNear, matchFar), 1, MatchOutput.MATCHES, true);
+        try (var store = new InMemoryGraphStore()) {
+            var result = GraphDiscoveryExecutor.execute(store,
+                    graph(List.of(repeat.withMatchExpansion(keepOnlyMatchesAndRoots))), List.of(root),
+                    (local, demand) -> local.commitAdjacency(demand,
+                            edges.stream().filter(edge -> demand.nodes().contains(edge.source())).toList(),
+                            GraphAdjacencyCoverage.COMPLETE)).nodes().getFirst();
+            assertEquals(List.of(root, matchNear, matchFar), result.accepted());
+            assertTrue(result.edges().contains(new GraphEdge(matchFar, SUCCESSOR, secondChild, "")));
+        }
+    }
+
+    @Test void matchingTheStartUsesZeroStepsUnlessExpansionIsRequested() throws Exception {
+        var root = entity("Q1");
+        var repeat = new GraphDiscoveryConfiguration.NextNode(SUCCESSOR,
+                GraphTraversalDirection.OUTGOING, GraphDiscoveryConfiguration.NodeUse.CLASS_POPULATION,
+                "Taxon", null, List.of(), GraphDiscoveryConfiguration.PopulationOperation.ADD, true)
+                .withMatchExpansion(new MatchExpansion(List.of(root), 0, MatchOutput.MATCHES, false));
+        try (var store = new InMemoryGraphStore()) {
+            var result = GraphDiscoveryExecutor.execute(store, graph(List.of(repeat)), List.of(root),
+                    (local, demand) -> { throw new AssertionError("A matching start at depth zero has no children to read"); });
+            assertEquals(List.of(root), result.nodes().getFirst().accepted());
+        }
+    }
+
+    @Test
+    @Timeout(value = 5, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+    void unlimitedStepsStopAtRepeatedNodesBeforeAndAfterAMatch() throws Exception {
+        var root = entity("Q1");
+        var cycleBefore = entity("Q2");
+        var matched = entity("Q3");
+        var child = entity("Q4");
+        var grandchild = entity("Q5");
+        var last = entity("Q6");
+        var edges = List.of(new GraphEdge(root, SUCCESSOR, cycleBefore, ""),
+                new GraphEdge(cycleBefore, SUCCESSOR, root, ""), new GraphEdge(cycleBefore, SUCCESSOR, matched, ""),
+                new GraphEdge(matched, SUCCESSOR, child, ""), new GraphEdge(child, SUCCESSOR, grandchild, ""),
+                new GraphEdge(grandchild, SUCCESSOR, child, ""), new GraphEdge(grandchild, SUCCESSOR, last, ""),
+                new GraphEdge(last, SUCCESSOR, last, ""));
+        var node = new GraphDiscoveryConfiguration.NextNode(SUCCESSOR,
+                GraphTraversalDirection.OUTGOING, GraphDiscoveryConfiguration.NodeUse.CLASS_POPULATION,
+                "Taxon", null, List.of(), GraphDiscoveryConfiguration.PopulationOperation.ADD, true)
+                .withMatchExpansion(new MatchExpansion(List.of(matched), MatchExpansion.UNLIMITED,
+                        MatchOutput.MATCHES_AND_DESCENDANTS, false));
+        var requested = new LinkedHashSet<EntityRef>();
+        try (var store = new InMemoryGraphStore()) {
+            var result = GraphDiscoveryExecutor.execute(store, graph(List.of(node)), List.of(root),
+                    (local, demand) -> {
+                        assertTrue(Collections.disjoint(requested, demand.nodes()),
+                                "a cycle must not cause another request for an already read node");
+                        requested.addAll(demand.nodes());
+                        local.commitAdjacency(demand, edges.stream()
+                                        .filter(edge -> demand.nodes().contains(edge.source())).toList(),
+                                GraphAdjacencyCoverage.COMPLETE);
+                    }).nodes().getFirst();
+            assertEquals(List.of(matched, child, grandchild, last), result.accepted());
+            assertEquals(Set.of(root, cycleBefore, matched, child, grandchild, last), requested);
+        }
+    }
+
+    @Test void aPropertyMatchCountsEvenWhenAnotherClaimIsBeyondTheSearchCutoff() throws Exception {
+        var root = entity("Q1");
+        var matched = entity("Q2");
+        var excluded = entity("Q3");
+        var species = entity("Q7432");
+        var subspecies = entity("Q68947");
+        var variety = entity("Q767728");
+        var rank = relation("P105");
+        var edges = List.of(new GraphEdge(root, rank, species, ""),
+                new GraphEdge(matched, rank, subspecies, ""), new GraphEdge(matched, rank, variety, ""),
+                new GraphEdge(excluded, rank, variety, ""),
+                new GraphEdge(root, SUCCESSOR, matched, ""), new GraphEdge(root, SUCCESSOR, excluded, ""));
+        var node = new GraphDiscoveryConfiguration.NextNode(SUCCESSOR,
+                GraphTraversalDirection.OUTGOING, GraphDiscoveryConfiguration.NodeUse.CLASS_POPULATION,
+                "Taxon", null, List.of(), GraphDiscoveryConfiguration.PopulationOperation.ADD, true,
+                "", "", new GraphRelationReaches(rank, GraphTraversalDirection.OUTGOING, subspecies),
+                List.of(species, subspecies, variety))
+                .withMatchExpansion(new MatchExpansion(List.of(), 0, MatchOutput.MATCHES, false));
+        try (var store = new InMemoryGraphStore()) {
+            var result = GraphDiscoveryExecutor.execute(store, graph(List.of(node)), List.of(root),
+                    (local, demand) -> local.commitAdjacency(demand,
+                            edges.stream().filter(edge -> edge.relation().equals(demand.relation())
+                                    && demand.nodes().contains(edge.source())).toList(),
+                            GraphAdjacencyCoverage.COMPLETE)).nodes().getFirst();
+            assertEquals(List.of(matched), result.accepted());
+            assertEquals(List.of(excluded), result.rejected());
+        }
+    }
 
     @Test void inverseAlternativesRepeatReplacementExpansionToClosure() throws Exception {
         EntityRef current = entity("Q1"), previous = entity("Q2"), oldest = entity("Q3");

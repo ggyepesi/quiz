@@ -56,73 +56,7 @@
       "selectionId" : "",
       "includeDescendants" : true
     },
-    "fields" : [ "java.util.ArrayList", [ {
-      "@class" : "domain.config.GeneratedFieldModel",
-      "name" : "image",
-      "type" : "IMAGE",
-      "entityClassName" : "",
-      "unclassedEntity" : false,
-      "cardinality" : "COLLECTION",
-      "renderMode" : "AUTO",
-      "required" : false,
-      "filterOperator" : null,
-      "filterValue" : null,
-      "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
-      "unit" : "",
-      "mapping" : {
-        "@class" : "domain.config.FieldSourceMapping",
-        "sourceQid" : "",
-        "sourceLabel" : "",
-        "propertyPid" : "P18",
-        "propertyLabel" : "image",
-        "qualifierPid" : "",
-        "qualifierLabel" : "",
-        "subjectField" : "",
-        "matchValueField" : "",
-        "matchRoleField" : "",
-        "inverseField" : "",
-        "direction" : "ROOT_TO_ITEM",
-        "requireLabel" : true,
-        "labelLanguage" : "en",
-        "valueLanguage" : "",
-        "requireSitelink" : false,
-        "limit" : 200,
-        "rankBy" : "",
-        "rankDescending" : true,
-        "productionKind" : "AUTO",
-        "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
-        "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
-        "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
-        "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
-        "sourceType" : "SPARQL"
-      },
-      "sourceBindings" : [ "java.util.ArrayList", [ {
-        "target" : {
-          "scope" : "FIELD_VALUE",
-          "className" : "Tree",
-          "fieldPath" : "image",
-          "slot" : "PRIMARY_FIELD_VALUE",
-          "classDeclarationId" : "decl:e74919b9-141f-4036-afee-bbd6d6ec1fbc",
-          "contextClassName" : "",
-          "contextFieldPath" : "",
-          "contextClassDeclarationId" : ""
-        },
-        "recipe" : {
-          "providerId" : "wikidata",
-          "operationId" : "property-value",
-          "parameters" : {
-            "@class" : "java.util.ImmutableCollections$MapN",
-            "label" : "image",
-            "property" : "P18",
-            "sourceType" : "SPARQL",
-            "valueLanguage" : ""
-          }
-        }
-      } ] ],
-      "fields" : [ "java.util.ArrayList", [ ] ]
-    } ] ],
+    "fields" : [ "java.util.ArrayList", [ ] ],
     "seedQids" : [ "java.util.ArrayList", [ ] ],
     "populationSource" : {
       "providerId" : "wikidata",
@@ -281,73 +215,7 @@
       "selectionId" : "",
       "includeDescendants" : true
     },
-    "fields" : [ "java.util.ArrayList", [ {
-      "@class" : "domain.config.GeneratedFieldModel",
-      "name" : "image",
-      "type" : "IMAGE",
-      "entityClassName" : "",
-      "unclassedEntity" : false,
-      "cardinality" : "COLLECTION",
-      "renderMode" : "AUTO",
-      "required" : false,
-      "filterOperator" : null,
-      "filterValue" : null,
-      "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
-      "unit" : "",
-      "mapping" : {
-        "@class" : "domain.config.FieldSourceMapping",
-        "sourceQid" : "",
-        "sourceLabel" : "",
-        "propertyPid" : "P18",
-        "propertyLabel" : "image",
-        "qualifierPid" : "",
-        "qualifierLabel" : "",
-        "subjectField" : "",
-        "matchValueField" : "",
-        "matchRoleField" : "",
-        "inverseField" : "",
-        "direction" : "ROOT_TO_ITEM",
-        "requireLabel" : true,
-        "labelLanguage" : "en",
-        "valueLanguage" : "",
-        "requireSitelink" : false,
-        "limit" : 200,
-        "rankBy" : "",
-        "rankDescending" : true,
-        "productionKind" : "AUTO",
-        "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
-        "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
-        "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
-        "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
-        "sourceType" : "SPARQL"
-      },
-      "sourceBindings" : [ "java.util.ArrayList", [ {
-        "target" : {
-          "scope" : "FIELD_VALUE",
-          "className" : "Tree",
-          "fieldPath" : "image",
-          "slot" : "PRIMARY_FIELD_VALUE",
-          "classDeclarationId" : "decl:e74919b9-141f-4036-afee-bbd6d6ec1fbc",
-          "contextClassName" : "",
-          "contextFieldPath" : "",
-          "contextClassDeclarationId" : ""
-        },
-        "recipe" : {
-          "providerId" : "wikidata",
-          "operationId" : "property-value",
-          "parameters" : {
-            "@class" : "java.util.ImmutableCollections$MapN",
-            "label" : "image",
-            "property" : "P18",
-            "sourceType" : "SPARQL",
-            "valueLanguage" : ""
-          }
-        }
-      } ] ],
-      "fields" : [ "java.util.ArrayList", [ ] ]
-    } ] ],
+    "fields" : [ "java.util.ArrayList", [ ] ],
     "seedQids" : [ "java.util.ArrayList", [ ] ],
     "populationSource" : {
       "providerId" : "wikidata",
@@ -450,14 +318,13 @@
       "labelLanguage" : "en",
       "primaryListField" : ""
     }
-
   } ] ],
   "selections" : [ "java.util.ArrayList", [ ] ],
   "entityKindRules" : [ "java.util.ArrayList", [ ] ],
   "entityRepresentationRules" : [ "java.util.ArrayList", [ ] ],
   "imports" : [ "java.util.ArrayList", [ {
     "modelName" : "Taxonomy",
-    "classNames" : [ "java.util.ArrayList", [ "Taxon", "BoundedAncestorTaxonDiscovery" ] ]
+    "classNames" : [ "java.util.ArrayList", [ "Taxon", "BoundedAncestorTaxonDiscovery", "TaxonSynonym", "TaxonDescendantDiscovery" ] ]
   } ] ],
   "importedGraphInputs" : [ "java.util.ArrayList", [ {
     "graphId" : "decl:4d347bde-c25f-4424-8e3e-118b307aa97c",
@@ -472,6 +339,25 @@
       "namespace" : "wikidata",
       "id" : "Q37517"
     }
+  }, {
+    "graphId" : "decl:34bca9e5-0e04-439c-bd6e-7f8590764b98",
+    "start" : {
+      "qidSourceClass" : "Tree",
+      "populationSelection" : "",
+      "use" : "INTERMEDIATE_ONLY",
+      "populationSelectionId" : ""
+    },
+    "startClassId" : "decl:e74919b9-141f-4036-afee-bbd6d6ec1fbc",
+    "stopAt" : {
+      "namespace" : "wikidata",
+      "id" : "Q68947"
+    },
+    "outputClassId" : "decl:e74919b9-141f-4036-afee-bbd6d6ec1fbc",
+    "matchExpansion" : {
+      "stepsAfterMatch" : 2,
+      "keep" : "MATCHES_AND_DESCENDANTS",
+      "keepStart" : false
+    }
   } ] ],
   "buildOperations" : [ "java.util.ArrayList", [ {
     "declarationId" : "decl:bfdc0024-0af7-4088-80a4-cf6a29e57e71",
@@ -484,6 +370,14 @@
     "declarationId" : "decl:e242de44-9a7b-4b4c-ad39-84e58b56742e",
     "kind" : "APPLY_GRAPH_DECISIONS",
     "targetDeclarationId" : "decl:4d347bde-c25f-4424-8e3e-118b307aa97c"
+  }, {
+    "declarationId" : "decl:076535da-1f25-4863-898c-517392d41f5e",
+    "kind" : "RUN_GRAPH_CONSTRAINT",
+    "targetDeclarationId" : "decl:34bca9e5-0e04-439c-bd6e-7f8590764b98"
+  }, {
+    "declarationId" : "decl:2c44d5a6-6015-4977-ab55-53f7cf046cad",
+    "kind" : "APPLY_GRAPH_DECISIONS",
+    "targetDeclarationId" : "decl:34bca9e5-0e04-439c-bd6e-7f8590764b98"
   }, {
     "declarationId" : "decl:36604604-3aee-4c1d-b38b-8271da516796",
     "kind" : "GENERATE_PROJECT"

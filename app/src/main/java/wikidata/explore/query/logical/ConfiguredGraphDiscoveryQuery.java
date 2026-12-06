@@ -147,10 +147,18 @@ public final class ConfiguredGraphDiscoveryQuery
         parameters.put("nodes", String.valueOf(configuration.nextNodes().size()));
         for (int index = 0; index < configuration.nextNodes().size(); index++) {
             var node = configuration.nextNodes().get(index);
+            String prefix = "node" + (index + 1);
+            var match = node.matchExpansion();
+            if (match != null) {
+                if (!match.entities().isEmpty()) {
+                    parameters.put(prefix + "MatchQids", match.entities().stream().map(EntityRef::id).toList().toString());
+                }
+                parameters.put(prefix + "StepsAfterMatch", match.stepsLabel());
+                parameters.put(prefix + "Keep", match.keepLabel());
+            }
             if (node.repeatStop() != null) {
                 var stop = node.repeatStop();
-                String prefix = "node" + (index + 1);
-                parameters.put(prefix + "StopWhen", stop.relation().relationId()
+                parameters.put(prefix + (match == null ? "StopWhen" : "MatchWhen"), stop.relation().relationId()
                         + " " + stop.direction() + " reaches " + stop.entity().id());
                 if (!node.repeatValueOrder().isEmpty()) {
                     parameters.put(prefix + "OrderedValues",

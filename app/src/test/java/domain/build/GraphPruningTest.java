@@ -1,14 +1,20 @@
 package domain.build;
 
+import dataset.DomainStorage;
 import domain.datasource.EntityRef;
 import domain.datasource.graph.GraphDiscoveryConfiguration;
+import domain.datasource.graph.GraphDiscoveryConfiguration.MatchExpansion;
+import domain.datasource.graph.GraphDiscoveryConfiguration.MatchOutput;
 import domain.datasource.graph.GraphRelation;
 import domain.datasource.graph.GraphTraversalDirection;
 import domain.datasource.graph.constraint.GraphEvidenceCondition;
 import domain.datasource.graph.constraint.GraphEvidenceConditionResult;
 import domain.datasource.graph.execution.GraphDiscoveryExecutor;
+import domain.datasource.graph.store.GraphAdjacencyCoverage;
 import domain.datasource.graph.store.GraphEdge;
+import domain.datasource.graph.store.InMemoryGraphStore;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import domain.runtime.WikidataDynamicObject;
 import domain.config.ClassKind;
 import domain.config.GeneratedClassModel;
@@ -17,6 +23,7 @@ import domain.config.GeneratedProjectModelValidator;
 import domain.config.GraphClassSource;
 import wikidata.explore.query.logical.ConfiguredGraphDiscoveryQuery;
 
+import java.io.File;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -37,6 +44,44 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class GraphPruningTest {
 
     private static final GraphRelation REPLACES = new GraphRelation("wikidata", "P1365");
+
+    @Test void reloadedMatchResultsPruneThroughKeptNodesAndPassThroughTransitNodes(@TempDir File directory)
+            throws Exception {
+        var root = EntityRef.wikidata("Q1");
+        var transit = EntityRef.wikidata("Q2");
+        var matched = EntityRef.wikidata("Q3");
+        var child = EntityRef.wikidata("Q4");
+        var edges = List.of(new GraphEdge(root, REPLACES, transit, ""),
+                new GraphEdge(root, REPLACES, child, ""),
+                new GraphEdge(transit, REPLACES, matched, ""),
+                new GraphEdge(matched, REPLACES, child, ""));
+        var output = new GraphDiscoveryConfiguration.NextNode(REPLACES, GraphTraversalDirection.OUTGOING,
+                GraphDiscoveryConfiguration.NodeUse.CLASS_POPULATION, "Position", null, List.of(),
+                GraphDiscoveryConfiguration.PopulationOperation.ADD, true)
+                .withMatchExpansion(new MatchExpansion(List.of(matched), 1,
+                        MatchOutput.MATCHES_AND_DESCENDANTS, true));
+        var graph = new GraphDiscoveryConfiguration("PositionGraph",
+                new GraphDiscoveryConfiguration.StartNode("Position", GraphDiscoveryConfiguration.NodeUse.INTERMEDIATE_ONLY),
+                List.of(output));
+        try (var store = new InMemoryGraphStore()) {
+            var result = GraphDiscoveryExecutor.execute(store, graph, List.of(root), (local, demand) ->
+                    local.commitAdjacency(demand, edges.stream()
+                                    .filter(edge -> demand.nodes().contains(edge.source())).toList(),
+                            GraphAdjacencyCoverage.COMPLETE));
+            var artifact = GraphDiscoveryResultStore.artifact("History", graph.name(),
+                    new ConfiguredGraphDiscoveryQuery.Result(result, Map.of(), 0));
+            var storage = DomainStorage.in(directory);
+            GraphDiscoveryResultStore.save(artifact, storage);
+            var reopened = GraphDiscoveryResultStore.load("History", graph.name(), "Position",
+                    GraphDiscoveryConfiguration.PopulationOperation.ADD, storage);
+            assertEquals(Set.of("Q1", "Q3", "Q4"), reopened.acceptedIdentities());
+            GraphDiscoveryResultStore.manualDecision(entry(reopened, "Q3"), "Rejected");
+            assertEquals(Set.of("Q1"), reopened.acceptedIdentities());
+            GraphDiscoveryResultStore.manualDecision(entry(reopened, "Q3"), null);
+            GraphDiscoveryResultStore.manualDecision(entry(reopened, "Q1"), "Rejected");
+            assertEquals(Set.of(), reopened.acceptedIdentities());
+        }
+    }
 
     /** Start Q1 replaces Q2, which replaces Q3: Q3 is reached only through Q2. */
     @Test void rejectingAnEntryTakesWhatWasReachedOnlyThroughItOut() {

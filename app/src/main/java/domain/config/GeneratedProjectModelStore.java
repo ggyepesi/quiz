@@ -79,6 +79,9 @@ public final class GeneratedProjectModelStore {
 
         @JsonInclude(JsonInclude.Include.NON_NULL)
         GraphDiscoveryConfiguration.LevelCutoff levelCutoff;
+
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        GraphDiscoveryConfiguration.MatchExpansion matchExpansion;
     }
 
     @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "kind")

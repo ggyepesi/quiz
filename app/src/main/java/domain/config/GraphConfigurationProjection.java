@@ -193,19 +193,30 @@ public final class GraphConfigurationProjection {
                     "+ Limit admission to a population", NODE, List.of()));
         }
         if (value.repeatUntilStable()) {
+            var match = value.matchExpansion();
             children.add(node(owner, prefix + "/repeat",
                     ConfigurationNode.Kind.STORED_CONFIGURATION,
-                    "Repeat until stable", NODE, List.of()));
+                    match == null ? "Repeat until stable" : "Find matching nodes", NODE, List.of()));
             if (value.repeatStop() != null) {
                 var levelReferences = reference(nodeReferences,
                         ConfigurationReferenceInventory.Relation.GRAPH_LEVEL_VOCABULARY,
                         prefix + "/repeat/levels", NODE).stream().toList();
                 children.add(node(owner, prefix + "/repeat/stop",
                         ConfigurationNode.Kind.STORED_CONFIGURATION,
-                        (value.repeatValueOrder().isEmpty() && value.levelCutoff() == null
+                        (match != null ? "Match when " : value.repeatValueOrder().isEmpty() && value.levelCutoff() == null
                                 ? "Stop a branch when " : "Cutoff for ordered levels when ")
                                 + evidenceTestCaption(value.repeatStop(),
                                 Function.identity(), Function.identity()), NODE, levelReferences));
+            }
+            if (match != null) {
+                if (!match.entities().isEmpty()) {
+                    children.add(node(owner, prefix + "/match/entities", ConfigurationNode.Kind.STORED_CONFIGURATION,
+                            "Match: " + match.entities().stream().map(entity -> entity.id()).toList(), NODE, List.of()));
+                }
+                children.add(node(owner, prefix + "/match/steps", ConfigurationNode.Kind.STORED_CONFIGURATION,
+                        "Steps after match: " + match.stepsLabel(), NODE, List.of()));
+                children.add(node(owner, prefix + "/match/keep", ConfigurationNode.Kind.STORED_CONFIGURATION,
+                        "Keep: " + match.keepLabel(), NODE, List.of()));
             }
         }
         children.add(evidence(owner, prefix, value.evidenceCondition()));

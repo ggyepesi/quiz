@@ -2,6 +2,7 @@ package domain.datasource.graph.execution;
 
 import domain.datasource.EntityRef;
 import domain.datasource.graph.GraphDiscoveryConfiguration;
+import domain.datasource.graph.GraphDiscoveryConfiguration.MatchExpansion;
 import domain.datasource.graph.GraphExpansionPolicy;
 import domain.datasource.graph.GraphTraversalDirection;
 import domain.datasource.graph.GraphTraversalStep;
@@ -15,6 +16,7 @@ import domain.datasource.graph.store.GraphAdjacencyDemand;
 import domain.datasource.graph.store.GraphEdge;
 import domain.datasource.graph.store.LocalGraphStore;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -37,13 +39,24 @@ public final class GraphDiscoveryExecutor {
             List<GraphEvidenceConditionResult> classifications,
             List<GraphEdge> edges,
             List<EntityRef> incomplete,
-            List<EntityRef> unavailable) {
+            List<EntityRef> unavailable,
+            Map<EntityRef, List<EntityRef>> outputPredecessors) {
+        public NodeResult(int index, GraphDiscoveryConfiguration.NextNode configuration,
+                GraphTraversalStep traversal, List<EntityRef> reached, List<EntityRef> accepted,
+                List<EntityRef> rejected, List<EntityRef> review,
+                List<GraphEvidenceConditionResult> classifications, List<GraphEdge> edges,
+                List<EntityRef> incomplete, List<EntityRef> unavailable) {
+            this(index, configuration, traversal, reached, accepted, rejected, review,
+                    classifications, edges, incomplete, unavailable, Map.of());
+        }
+
         public NodeResult {
             reached = copy(reached); accepted = copy(accepted); rejected = copy(rejected);
             review = copy(review); edges = edges == null ? List.of() : List.copyOf(edges);
             classifications = classifications == null ? List.of()
                     : List.copyOf(classifications);
             incomplete = copy(incomplete); unavailable = copy(unavailable);
+            outputPredecessors = Map.copyOf(outputPredecessors);
         }
         private static <T> List<T> copy(List<T> values) {
             return values == null ? List.of() : List.copyOf(values);
@@ -101,43 +114,36 @@ public final class GraphDiscoveryExecutor {
                         + admissionName + "\" was not resolved for graph node " + index);
             }
             GraphTraversalStep step = step(configuration, node, index);
-            List<EntityRef> reachedAll = new ArrayList<>();
-            // Distinct: one wave asks every alternative edge, and a repeat asks them
-            // again from the new frontier, so the same edge, the same unfetched
-            // adjacency and the same unavailable entity are all reported more than
-            // once. A count of what could not be answered must not grow with the
-            // number of ways the graph asked.
-            LinkedHashSet<GraphEdge> edgesAll = new LinkedHashSet<>();
-            LinkedHashSet<EntityRef> incompleteAll = new LinkedHashSet<>();
-            LinkedHashSet<EntityRef> unavailableAll = new LinkedHashSet<>();
-            Map<EntityRef, String> excludedByStop = new LinkedHashMap<>();
-            LinkedHashSet<EntityRef> seen = new LinkedHashSet<>(frontier);
-            List<EntityRef> waveFrontier = frontier;
-            while (!waveFrontier.isEmpty()) {
-                if (node.repeatStop() != null) {
-                    waveFrontier = beforeStop(store, acquirer, waveFrontier, node,
-                            excludedByStop, incompleteAll, unavailableAll);
-                    if (waveFrontier.isEmpty()) break;
+            var traversal = new Traversal(store, acquirer, configuration, node, index, admitted);
+            var match = node.matchExpansion();
+            List<EntityRef> found = traversal.walk(frontier, node.repeatUntilStable() ? MatchExpansion.UNLIMITED : 1,
+                    true, List.of());
+            List<EntityRef> candidates = found;
+            Map<EntityRef, List<EntityRef>> outputPredecessors = Map.of();
+            if (match != null) {
+                var beforeMatch = traversal.predecessors;
+                traversal.predecessors = new LinkedHashMap<>();
+                List<EntityRef> below = traversal.walk(List.copyOf(traversal.matches), match.stepsAfterMatch(),
+                        false, frontier);
+                var kept = new LinkedHashSet<EntityRef>();
+                if (match.keepStart()) {
+                    kept.addAll(frontier);
+                    traversal.excluded.keySet().removeAll(frontier);
                 }
-                LinkedHashSet<EntityRef> reachedWave = new LinkedHashSet<>();
-                for (GraphDiscoveryConfiguration.Edge edge : node.edges()) {
-                    GraphDiscoveryConfiguration.NextNode branch =
-                            new GraphDiscoveryConfiguration.NextNode(edge.property(), edge.direction(),
-                                    node.use(), node.populationClass(), node.evidenceCondition());
-                    GraphTraversalStep branchStep = step(configuration, branch, index);
-                    GraphWaveResult wave = GraphWave.evaluate(store, branchStep, waveFrontier);
-                    if (wave.requiresAcquisition()) {
-                        acquirer.acquire(store, wave.missingDemand());
-                        wave = GraphWave.evaluate(store, branchStep, waveFrontier);
-                    }
-                    reachedWave.addAll(wave.reached()); edgesAll.addAll(wave.edges());
-                    incompleteAll.addAll(wave.incomplete()); unavailableAll.addAll(wave.unavailable());
+                kept.addAll(traversal.matches);
+                if (match.keep() == GraphDiscoveryConfiguration.MatchOutput.MATCHES_AND_DESCENDANTS) {
+                    kept.addAll(below);
+                    traversal.excluded.keySet().removeAll(below);
                 }
-                reachedWave.removeAll(seen);
-                reachedAll.addAll(reachedWave); seen.addAll(reachedWave);
-                if (!node.repeatUntilStable()) break;
-                waveFrontier = admitted == null ? List.copyOf(reachedWave)
-                        : reachedWave.stream().filter(admitted::contains).toList();
+                // Outside the search boundary remains a reportable rejection. Transit nodes
+                // stay in the evidence edges, without becoming output-class candidates.
+                found.stream().filter(traversal.excluded::containsKey).forEach(kept::add);
+                if (admitted != null) {
+                    found.stream().filter(entity -> !admitted.contains(entity)).forEach(kept::add);
+                }
+                candidates = List.copyOf(kept);
+                outputPredecessors = outputPredecessors(frontier, traversal.matches, candidates,
+                        beforeMatch, traversal.predecessors);
             }
 
             List<EntityRef> accepted = new ArrayList<>();
@@ -146,8 +152,8 @@ public final class GraphDiscoveryExecutor {
             List<GraphEvidenceConditionResult> classifications = new ArrayList<>();
             GraphEvidenceCondition condition = node.evidenceCondition();
             List<EntityRef> eligible = new ArrayList<>();
-            for (EntityRef reached : reachedAll) {
-                var exclusion = excludedByStop.get(reached);
+            for (EntityRef reached : candidates) {
+                var exclusion = traversal.excluded.get(reached);
                 if (exclusion != null) {
                     rejected.add(reached);
                     classifications.add(new GraphEvidenceConditionResult(
@@ -183,15 +189,124 @@ public final class GraphDiscoveryExecutor {
                     }
                 }
             }
-            results.add(new NodeResult(index, node, step, reachedAll, accepted,
-                    rejected, review, classifications, List.copyOf(edgesAll),
-                    List.copyOf(incompleteAll), List.copyOf(unavailableAll)));
+            results.add(new NodeResult(index, node, step, candidates, accepted,
+                    rejected, review, classifications, List.copyOf(traversal.edges),
+                    List.copyOf(traversal.incomplete), List.copyOf(traversal.unavailable), outputPredecessors));
             frontier = condition == null ? List.copyOf(accepted)
                     : classifications.stream()
                             .filter(GraphEvidenceConditionResult::continuesTraversal)
                             .map(GraphEvidenceConditionResult::node).distinct().toList();
         }
         return new Result(initial, results);
+    }
+
+    /** One walk for ordinary repetition, search up to a match, and the bounded walk after it. */
+    private static final class Traversal {
+        private final LocalGraphStore store;
+        private final GraphAdjacencyAcquirer acquirer;
+        private final GraphDiscoveryConfiguration.NextNode node;
+        private final List<GraphTraversalStep> steps;
+        private final Set<EntityRef> admitted;
+        private final Set<EntityRef> exactMatches;
+        private final Set<GraphEdge> edges = new LinkedHashSet<>();
+        private final Set<EntityRef> incomplete = new LinkedHashSet<>();
+        private final Set<EntityRef> unavailable = new LinkedHashSet<>();
+        private final Map<EntityRef, String> excluded = new LinkedHashMap<>();
+        private final Set<EntityRef> matches = new LinkedHashSet<>();
+        private Map<EntityRef, Set<EntityRef>> predecessors = new LinkedHashMap<>();
+
+        Traversal(LocalGraphStore store, GraphAdjacencyAcquirer acquirer,
+                GraphDiscoveryConfiguration graph, GraphDiscoveryConfiguration.NextNode node,
+                int index, Set<EntityRef> admitted) {
+            this.store = store;
+            this.acquirer = acquirer;
+            this.node = node;
+            this.admitted = admitted;
+            exactMatches = node.matchExpansion() == null ? Set.of() : Set.copyOf(node.matchExpansion().entities());
+            steps = node.edges().stream().map(edge -> step(graph,
+                    new GraphDiscoveryConfiguration.NextNode(edge.property(), edge.direction(),
+                            node.use(), node.populationClass(), node.evidenceCondition()), index)).toList();
+        }
+
+        List<EntityRef> walk(List<EntityRef> start, int stepsToTake, boolean seekMatch,
+                List<EntityRef> alreadyVisited) throws Exception {
+            var reached = new ArrayList<EntityRef>();
+            Set<EntityRef> seen = new LinkedHashSet<>(start);
+            seen.addAll(alreadyVisited);
+            List<EntityRef> frontier = start;
+            int remaining = stepsToTake;
+            while (!frontier.isEmpty() && remaining != 0) {
+                if (remaining > 0) remaining--;
+                if (seekMatch && node.repeatStop() != null) {
+                    frontier = beforeStop(store, acquirer, frontier, node, excluded, incomplete, unavailable, matches);
+                } else if (seekMatch && !exactMatches.isEmpty()) {
+                    frontier.stream().filter(exactMatches::contains).forEach(matches::add);
+                    frontier = frontier.stream().filter(entity -> !exactMatches.contains(entity)).toList();
+                }
+                if (frontier.isEmpty()) break;
+                Set<EntityRef> next = new LinkedHashSet<>();
+                for (GraphTraversalStep step : steps) {
+                    GraphWaveResult wave = GraphWave.evaluate(store, step, frontier);
+                    if (wave.requiresAcquisition()) {
+                        acquirer.acquire(store, wave.missingDemand());
+                        wave = GraphWave.evaluate(store, step, frontier);
+                    }
+                    next.addAll(wave.reached());
+                    edges.addAll(wave.edges());
+                    incomplete.addAll(wave.incomplete());
+                    unavailable.addAll(wave.unavailable());
+                    if (node.matchExpansion() != null) {
+                        rememberPredecessors(step, wave, predecessors);
+                    }
+                }
+                next.removeAll(seen);
+                reached.addAll(next);
+                seen.addAll(next);
+                frontier = admitted == null ? List.copyOf(next) : next.stream().filter(admitted::contains).toList();
+            }
+            return reached;
+        }
+    }
+
+    private static void rememberPredecessors(GraphTraversalStep step, GraphWaveResult wave,
+            Map<EntityRef, Set<EntityRef>> predecessors) {
+        var direction = step.direction();
+        var reverse = direction == GraphTraversalDirection.INCOMING
+                ? GraphTraversalDirection.OUTGOING : GraphTraversalDirection.INCOMING;
+        for (GraphEdge edge : wave.edges()) {
+            var reached = edge.entityEndpoint(direction);
+            var previous = edge.entityEndpoint(reverse);
+            if (reached != null && previous != null && !reached.equals(previous)) {
+                predecessors.computeIfAbsent(reached, ignored -> new LinkedHashSet<>()).add(previous);
+            }
+        }
+    }
+
+    /** Project through transit before the match, keeping the post-match paths separate. */
+    private static Map<EntityRef, List<EntityRef>> outputPredecessors(List<EntityRef> start,
+            Set<EntityRef> matches, List<EntityRef> output,
+            Map<EntityRef, Set<EntityRef>> beforeMatch, Map<EntityRef, Set<EntityRef>> afterMatch) {
+        Set<EntityRef> roots = Set.copyOf(start);
+        Map<EntityRef, List<EntityRef>> predecessors = new LinkedHashMap<>();
+        for (EntityRef entity : output) {
+            if (roots.contains(entity)) {
+                predecessors.put(entity, List.of());
+            } else if (afterMatch.containsKey(entity) && !matches.contains(entity)) {
+                predecessors.put(entity, List.copyOf(afterMatch.get(entity)));
+            } else {
+                var pending = new ArrayDeque<>(beforeMatch.getOrDefault(entity, Set.of()));
+                var seen = new LinkedHashSet<EntityRef>();
+                var startingNodes = new LinkedHashSet<EntityRef>();
+                while (!pending.isEmpty()) {
+                    EntityRef previous = pending.removeFirst();
+                    if (!seen.add(previous)) continue;
+                    if (roots.contains(previous)) startingNodes.add(previous);
+                    else pending.addAll(beforeMatch.getOrDefault(previous, Set.of()));
+                }
+                predecessors.put(entity, List.copyOf(startingNodes));
+            }
+        }
+        return predecessors;
     }
 
     /**
@@ -201,7 +316,8 @@ public final class GraphDiscoveryExecutor {
      */
     private static List<EntityRef> beforeStop(LocalGraphStore store, GraphAdjacencyAcquirer acquirer,
             List<EntityRef> frontier, GraphDiscoveryConfiguration.NextNode node,
-            Map<EntityRef, String> excluded, Set<EntityRef> incomplete, Set<EntityRef> unavailable) throws Exception {
+            Map<EntityRef, String> excluded, Set<EntityRef> incomplete, Set<EntityRef> unavailable,
+            Set<EntityRef> matches) throws Exception {
         var stop = node.repeatStop();
         var order = node.repeatValueOrder();
         var cutoff = node.levelCutoff();
@@ -235,13 +351,22 @@ public final class GraphDiscoveryExecutor {
         }
         List<EntityRef> expandable = new ArrayList<>();
         for (EntityRef entity : frontier) {
-            if (!ordered && boundaries.contains(entity)) continue;
+            if (!ordered && boundaries.contains(entity)) {
+                matches.add(entity);
+                continue;
+            }
             GraphAdjacencyCoverage known = store.adjacencyKnowledge(entity, demand);
             if (known == GraphAdjacencyCoverage.COMPLETE) {
-                if (ordered && (withRejectedValue.contains(entity)
+                // In match mode the order prunes the search. An exact match already
+                // found remains a match when an entity also has another level claim.
+                if (node.matchExpansion() != null && boundaries.contains(entity)) {
+                    matches.add(entity);
+                } else if (ordered && (withRejectedValue.contains(entity)
                         || (!passUnlisted && !withListedValue.contains(entity)))) {
                     excluded.put(entity, "Its value is missing or outside the configured range.");
-                } else if (!boundaries.contains(entity)) {
+                } else if (boundaries.contains(entity)) {
+                    matches.add(entity);
+                } else {
                     expandable.add(entity);
                 }
             } else if (known == GraphAdjacencyCoverage.UNAVAILABLE) {

@@ -112,4 +112,32 @@ class GenerateDomainKindQualityTest {
                 ModelSourceExecutionPlan.compileStored(model, Datasources.standard())).requiresRootQuery(),
                 "an empty selection must never turn into an unrestricted query");
     }
+
+    @Test void treesAcquiresSubspeciesAsTreeAlongsideItsSpeciesQuery() throws Exception {
+        var model = new GeneratedProjectModelStore().load(new File("../data/wikidata/trees/trees.model.json"));
+        var tree = model.rootClass();
+        var sourcePlan = ModelSourceExecutionPlan.compileStored(model, Datasources.standard());
+        var configured = PopulationSourceExecution.resolve(model, tree, sourcePlan);
+        assertTrue(configured.requiresRootQuery());
+
+        var pipeline = new GenerationPipeline();
+        var plans = GenerateDomainQuery.populationPlans(pipeline.plan(model), pipeline.plan(model),
+                configured, List.of("Q101"));
+
+        assertEquals(2, plans.size());
+        var species = plans.getFirst();
+        assertEquals("P279", species.propertyPid());
+        assertEquals("Q10884", species.sourceQid());
+        assertEquals("P105", species.membershipPid());
+        assertEquals("Q7432", species.membershipQid());
+
+        var subspecies = plans.getLast();
+        assertEquals("Tree", subspecies.name());
+        assertEquals(Set.of("Q101"), subspecies.includedQids());
+        assertTrue(subspecies.propertyPid().isEmpty());
+        assertTrue(subspecies.membershipPid().isEmpty(), "the species filter must not reject graph admissions");
+        assertTrue(subspecies.includedFields().stream()
+                .anyMatch(field -> "P171".equals(field.propertyPid())),
+                "the admitted subspecies keeps its parent taxon");
+    }
 }

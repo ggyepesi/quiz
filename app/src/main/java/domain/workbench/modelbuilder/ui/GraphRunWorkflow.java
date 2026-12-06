@@ -216,7 +216,7 @@ public final class GraphRunWorkflow {
             fields.put(prefix + "Admit and expand", next.admissionPopulationSelection().isBlank()
                     ? "Any reached entity"
                     : "Members of " + next.admissionPopulationSelection());
-            if (next.repeatStop() != null) fields.put(prefix + "Stop", stopLabel(snapshot, next));
+            traversalSettings(snapshot, next).forEach((label, value) -> fields.put(prefix + label, value));
             if (!next.admissionPopulationSelection().isBlank()) {
                 fields.put(prefix + "Outside population",
                         "Rejected boundary entities, retained with the traversal witness, and not expanded");
@@ -279,7 +279,7 @@ public final class GraphRunWorkflow {
             metadata.put("Admit and expand", next.admissionPopulationSelection().isBlank()
                     ? "Any reached entity"
                     : "Members of " + next.admissionPopulationSelection());
-            if (next.repeatStop() != null) metadata.put("Stop", stopLabel(snapshot, next));
+            metadata.putAll(traversalSettings(snapshot, next));
             nodes.add(new GraphViewModel.Node(nextId, nextLabel, null, nextLevel,
                     GraphViewModel.State.DEFAULT, metadata, next));
             edges.add(new GraphViewModel.Edge("traversal-" + index, previous, nextId,
@@ -362,6 +362,23 @@ public final class GraphRunWorkflow {
     private static String edgeLabel(
             GraphRelation relation, GraphTraversalDirection direction) {
         return relation.relationId() + " " + directionLabel(direction);
+    }
+
+    private static java.util.Map<String, String> traversalSettings(
+            GeneratedProjectModel project, GraphDiscoveryConfiguration.NextNode node) {
+        var settings = new java.util.LinkedHashMap<String, String>();
+        var match = node.matchExpansion();
+        if (match != null) {
+            settings.put("Match", node.repeatStop() == null
+                    ? match.entities().stream().map(entity -> WikidataLinks.labelledPlain(entity.id()))
+                            .collect(java.util.stream.Collectors.joining(", "))
+                    : stopLabel(project, node));
+            settings.put("Steps after match", match.stepsLabel());
+            settings.put("Keep", match.keepLabel());
+        } else if (node.repeatStop() != null) {
+            settings.put("Stop", stopLabel(project, node));
+        }
+        return settings;
     }
 
     private static String stopLabel(GeneratedProjectModel project, GraphDiscoveryConfiguration.NextNode node) {
