@@ -15,8 +15,10 @@ import domain.config.GeneratedClassModel;
 import domain.config.GeneratedProjectModel;
 import domain.config.GeneratedProjectModelStore;
 import domain.config.GraphClassSource;
+import domain.config.VocabularySelection;
 import domain.datasource.EntityRef;
 import domain.datasource.graph.GraphDiscoveryConfiguration;
+import domain.datasource.graph.GraphDiscoveryConfiguration.LevelCutoff;
 import domain.datasource.graph.GraphDiscoveryConfiguration.NodeUse;
 import domain.datasource.graph.GraphDiscoveryConfiguration.PopulationOperation;
 import domain.datasource.graph.GraphDiscoveryState;
@@ -117,6 +119,34 @@ class ProjectBuildTest {
         var model = project();
         assertEquals("graph-v1:2f01c635fbd5bf1f62e7243367b955cd3990a97df63923cd7bdd3c48783928f3",
                 GraphResults.configurationSignature(model, model.findClass("PositionGraph")));
+    }
+
+    @Test void movingAnOrderedCutoffToAnotherNodeInvalidatesTheSavedResult() {
+        var model = project();
+        var graph = model.findClass("PositionGraph");
+        var levels = new VocabularySelection("Position levels");
+        levels.valueQids(List.of("Q1", "Q2"));
+        model.addSelection(levels);
+        var cutoff = new LevelCutoff(levels.declarationId(), false, false, false, "");
+        graph.graphSource().nextNodes(List.of(repeatingNode("P31", NodeUse.INTERMEDIATE_ONLY, cutoff),
+                repeatingNode("P279", NodeUse.CLASS_POPULATION, null)));
+        var results = new GraphResults(model, DomainStorage.in(root.toFile()));
+        results.record(graph, result(model, annotation("Q1", "Accepted", null)));
+        assertEquals(1, results.current().size());
+
+        graph.graphSource().nextNodes(List.of(repeatingNode("P31", NodeUse.INTERMEDIATE_ONLY, null),
+                repeatingNode("P279", NodeUse.CLASS_POPULATION, cutoff)));
+
+        assertTrue(results.current().isEmpty());
+        assertEquals(1, results.all().size(), "keep the annotation for review during the next run");
+    }
+
+    private static GraphDiscoveryConfiguration.NextNode repeatingNode(String pid, NodeUse use, LevelCutoff cutoff) {
+        return new GraphDiscoveryConfiguration.NextNode(new GraphRelation("wikidata", pid),
+                GraphTraversalDirection.OUTGOING, use, use == NodeUse.CLASS_POPULATION ? "Position" : "",
+                null, List.of(), PopulationOperation.ADD, true, "", "",
+                new GraphRelationReaches(new GraphRelation("wikidata", "P105"),
+                        GraphTraversalDirection.OUTGOING, EntityRef.wikidata("Q2")), List.of(), cutoff);
     }
 
     @Test void unchangedBuildsAcquireFreshValuesAndSaveThem() throws Exception {

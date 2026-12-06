@@ -261,6 +261,7 @@ public final class ClassImportPlan {
         }
 
         Set<String> requiredSelections = requiredSelectionNames(selected);
+        var reboundVocabularyIds = new LinkedHashMap<String, String>();
         for (Selection selection : selections) {
             if (!requiredSelections.contains(selection.name())) continue;
             Selection existing = candidate.findSelection(selection.name());
@@ -275,6 +276,21 @@ public final class ClassImportPlan {
             if (ownership == Ownership.COPY) copy.importedFrom("");
             else copy.importedFrom(owner);
             candidate.replaceSelection(copy);
+            if (selection instanceof VocabularySelection && !selection.declarationId().equals(copy.declarationId())) {
+                reboundVocabularyIds.put(selection.declarationId(), copy.declarationId());
+            }
+        }
+        if (!reboundVocabularyIds.isEmpty()) {
+            for (var clazz : imported) {
+                var graph = clazz.graphSource();
+                if (graph == null) continue;
+                graph.nextNodes(graph.nextNodes().stream().map(node -> {
+                    var cutoff = node.levelCutoff();
+                    if (cutoff == null) return node;
+                    String vocabularyId = reboundVocabularyIds.get(cutoff.vocabularyId());
+                    return vocabularyId == null ? node : node.withLevelVocabulary(vocabularyId);
+                }).toList());
+            }
         }
         for (TextSource text : requiredTextSources(selected)) {
             TextSource existing = candidate.findTextSource(text.name());

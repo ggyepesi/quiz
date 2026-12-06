@@ -6,6 +6,7 @@ import dataset.DomainStorage;
 import domain.runtime.WikidataDynamicObject;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedProjectModel;
+import domain.config.GraphClassSource;
 
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -266,25 +267,16 @@ public final class GraphResults {
      */
     public static String configurationSignature(GeneratedProjectModel model,
                                                 GeneratedClassModel graphClass) {
-        domain.config.GraphClassSource source =
+        GraphClassSource source =
                 graphClass == null ? null : graphClass.graphSource();
         if (source == null) return "";
         StringBuilder text = new StringBuilder()
                 .append(source.startNode()).append('\n').append(source.nextNodes().stream()
-                        .map(GraphResults::signatureText)
+                        .map(node -> signatureText(model, node))
                         .collect(java.util.stream.Collectors.joining(", ", "[", "]")));
         java.util.Set<String> populations = new java.util.TreeSet<>();
         if (source.startNode() != null) populations.add(source.startNode().populationSelection());
         source.nextNodes().forEach(node -> populations.add(node.admissionPopulationSelection()));
-        for (var node : source.nextNodes()) {
-            if (node.levelCutoff() == null) continue;
-            text.append('\n').append(node.levelCutoff()).append('=');
-            try {
-                text.append(domain.config.GraphClassSource.levelOrder(model, node));
-            } catch (IllegalArgumentException invalidOrder) {
-                text.append(invalidOrder.getMessage());
-            }
-        }
         for (String name : populations) {
             if (name == null || name.isBlank()) continue;
             if (model.findSelection(name) instanceof domain.config.PopulationSelection p) {
@@ -306,7 +298,16 @@ public final class GraphResults {
      * The original components keep their recorded form so non-repeating graphs keep
      * their checkpoints.
      */
-    private static String signatureText(domain.datasource.graph.GraphDiscoveryConfiguration.NextNode node) {
+    private static String signatureText(GeneratedProjectModel model, GraphDiscoveryConfiguration.NextNode node) {
+        String cutoff = "";
+        if (node.levelCutoff() != null) {
+            cutoff = ", levelCutoff=" + node.levelCutoff() + ", levelOrder=";
+            try {
+                cutoff += GraphClassSource.levelOrder(model, node);
+            } catch (IllegalArgumentException invalidOrder) {
+                cutoff += invalidOrder.getMessage();
+            }
+        }
         return "NextNode[property=" + node.property()
                 + ", directionFromPrevious=" + node.directionFromPrevious()
                 + ", use=" + node.use() + ", populationClass=" + node.populationClass()
@@ -318,6 +319,7 @@ public final class GraphResults {
                 + ", admissionPopulationSelectionId=" + node.admissionPopulationSelectionId()
                 + (node.repeatStop() == null ? "" : ", repeatStop=" + node.repeatStop())
                 + (node.repeatValueOrder().isEmpty() ? "" : ", repeatValueOrder=" + node.repeatValueOrder())
+                + cutoff
                 // Earlier repeating runs could cache a result after dropping an unread branch.
                 + (node.repeatUntilStable() ? ", requireCompleteCoverage=true" : "") + "]";
     }

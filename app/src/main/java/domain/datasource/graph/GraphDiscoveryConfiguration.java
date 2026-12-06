@@ -154,6 +154,15 @@ public record GraphDiscoveryConfiguration(String name, StartNode startNode, List
                     evidenceCondition, alternativeEdges, populationOperation, repeatUntilStable,
                     admissionPopulationSelection, admissionPopulationSelectionId, repeatStop, levels, levelCutoff);
         }
+        /** Bind the same cutoff to another declaration after copying its vocabulary. */
+        public NextNode withLevelVocabulary(String vocabularyId) {
+            if (levelCutoff == null || levelCutoff.vocabularyId().equals(vocabularyId)) return this;
+            var cutoff = new LevelCutoff(vocabularyId, levelCutoff.reverseOrder(),
+                    levelCutoff.includeBeyondCutoff(), levelCutoff.passUnlistedLevels(), levelCutoff.firstLevelQid());
+            return new NextNode(property, directionFromPrevious, use, populationClass,
+                    evidenceCondition, alternativeEdges, populationOperation, repeatUntilStable,
+                    admissionPopulationSelection, admissionPopulationSelectionId, repeatStop, repeatValueOrder, cutoff);
+        }
         public NextNode {
             if (property == null) throw new IllegalArgumentException("Edge property is required");
             if (repeatStop != null && !repeatUntilStable) {

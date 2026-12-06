@@ -1,6 +1,15 @@
 package domain.config;
 
 import java.util.List;
+import domain.datasource.EntityRef;
+import domain.datasource.graph.GraphDiscoveryConfiguration.LevelCutoff;
+import domain.datasource.graph.GraphDiscoveryConfiguration.NextNode;
+import domain.datasource.graph.GraphDiscoveryConfiguration.NodeUse;
+import domain.datasource.graph.GraphDiscoveryConfiguration.PopulationOperation;
+import domain.datasource.graph.GraphDiscoveryConfiguration.StartNode;
+import domain.datasource.graph.GraphRelation;
+import domain.datasource.graph.GraphTraversalDirection;
+import domain.datasource.graph.constraint.GraphRelationReaches;
 import domain.datasource.schema.FieldType;
 
 import org.junit.jupiter.api.Test;
@@ -86,6 +95,41 @@ class ClassImportPlanTest {
         assertEquals("Position", imported.className());
         assertEquals(java.util.List.of("Q11696", "Q12548"), imported.instanceQids());
         assertTrue(imported.isImported());
+    }
+
+    @Test void copyingAGraphBindsItsCutoffToTheExistingVocabularyId() {
+        var source = emptyModel();
+        source.rootClass().className("Position");
+        var sourceLevels = new VocabularySelection("Position levels");
+        sourceLevels.valueQids(List.of("Q1", "Q2", "Q3"));
+        source.addSelection(sourceLevels);
+        var graph = source.getOrCreateClass("PositionGraph");
+        graph.classKind(ClassKind.GRAPH);
+        var cutoff = new LevelCutoff(sourceLevels.declarationId(), true, true, true, "Q3");
+        graph.graphSource(new GraphClassSource(new StartNode("Position", NodeUse.INTERMEDIATE_ONLY),
+                List.of(new NextNode(new GraphRelation("wikidata", "P279"), GraphTraversalDirection.OUTGOING,
+                        NodeUse.CLASS_POPULATION, "Position", null, List.of(), PopulationOperation.ADD, true, "", "",
+                        new GraphRelationReaches(new GraphRelation("wikidata", "P105"),
+                                GraphTraversalDirection.OUTGOING, EntityRef.wikidata("Q2")), List.of(), cutoff))));
+
+        var destination = history();
+        var destinationLevels = new VocabularySelection(sourceLevels.name());
+        destinationLevels.valueQids(List.of("Q2"));
+        destination.addSelection(destinationLevels);
+        var destinationId = destinationLevels.declarationId();
+        var plan = ClassImportPlan.of(source, destination, graph.className());
+        assertEquals(Set.of(sourceLevels.name()), plan.conflicts());
+
+        plan.apply(Set.of(graph.className(), "Position"));
+
+        var copiedGraph = destination.findClass(graph.className()).graphSource();
+        var copiedCutoff = copiedGraph.nextNodes().getFirst().levelCutoff();
+        assertEquals(new LevelCutoff(destinationId, true, true, true, "Q3"), copiedCutoff);
+        assertEquals(sourceLevels.valueQids(), ((VocabularySelection) destination.findSelectionById(destinationId))
+                .valueQids());
+        assertEquals(List.of("Q3", "Q2", "Q1"), copiedGraph.configurationFor(destination, graph.className())
+                .nextNodes().getFirst().repeatValueOrder().stream().map(EntityRef::id).toList());
+        assertEquals(cutoff, graph.graphSource().nextNodes().getFirst().levelCutoff());
     }
 
     @Test void refusesToCreateADanglingTargetWhenDependencyIsDeselected() {
