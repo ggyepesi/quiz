@@ -47,6 +47,7 @@ import java.util.stream.Stream;
 import javax.swing.SwingUtilities;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PublishedPopulationMembersTest {
@@ -183,6 +184,43 @@ class PublishedPopulationMembersTest {
         assertEquals(List.of(ancestor), published.get(2).get("parentTaxa"));
         assertEquals(3, ((List<?>) published.getFirst().get("synonyms")).size());
         assertEquals(List.of(alias), accepted.get("childTaxa"));
+    }
+
+    @Test void publicationKeepsForwardReferencesOnNestedSynonymRecords() {
+        var model = new GeneratedProjectModel();
+        var taxon = model.rootClass();
+        taxon.className("Taxon");
+        var synonym = model.getOrCreateClass("TaxonSynonym");
+        taxon.addField("synonyms", FieldType.ENTITY, FieldCardinality.COLLECTION)
+                .entityClassName("TaxonSynonym");
+        taxon.addField("parentTaxon", FieldType.ENTITY, FieldCardinality.SINGLE)
+                .entityClassName("Taxon");
+        synonym.addField("documentedParent", FieldType.ENTITY, FieldCardinality.SINGLE)
+                .entityClassName("Taxon");
+        var population = new PopulationSelection("Published taxa");
+        population.className("Taxon");
+        population.omitMembersListedIn("synonyms");
+
+        var accepted = taxon("Q1", "Accepted");
+        var other = taxon("Q2", "Other accepted taxon");
+        var nested = taxon("Q3", "Nested synonym");
+        var needed = taxon("Q4", "Documented parent");
+        var unneeded = taxon("Q5", "Parent in the unpublished role");
+        for (var alias : List.of(nested, needed, unneeded)) alias.assignClass("TaxonSynonym");
+        accepted.put("synonyms", List.of(nested));
+        other.put("synonyms", List.of(needed, unneeded));
+        nested.put("documentedParent", needed);
+        nested.put("parentTaxon", unneeded);
+
+        var published = PublishedPopulationMembers.select(model, population,
+                List.of(accepted, other, nested, needed, unneeded), GenerationLog.NOOP);
+
+        assertEquals(List.of(accepted, other, needed), published);
+        var publishedNested = (WikidataDynamicObject) ((List<?>) published.getFirst().get("synonyms")).getFirst();
+        assertEquals(Set.of("TaxonSynonym"), publishedNested.directClassNames());
+        assertSame(published.getLast(), publishedNested.get("documentedParent"));
+        assertEquals(List.of(needed, unneeded), published.get(1).get("synonyms"));
+        assertEquals(Set.of("Taxon", "TaxonSynonym"), nested.directClassNames());
     }
 
     private static WikidataDynamicObject taxon(String qid, String label) {

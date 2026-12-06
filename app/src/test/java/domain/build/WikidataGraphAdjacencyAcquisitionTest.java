@@ -264,6 +264,30 @@ class WikidataGraphAdjacencyAcquisitionTest {
                 subclass, List.of(position)).contains("?subject wdt:P279 ?value"));
     }
 
+    @Test void incomingQueryKeepsTheExactQueryForEachPage() {
+        var relation = new GraphRelation("wikidata", "P279");
+        var targets = List.of(EntityRef.wikidata("Q2"), EntityRef.wikidata("Q1"), EntityRef.wikidata("Q2"));
+        String firstPage = """
+                SELECT DISTINCT ?subject ?value ?statement WHERE {
+                  VALUES ?value { wd:Q2 wd:Q1 wd:Q2 }
+                  ?subject wdt:P279 ?value .
+                  ?subject p:P279 ?statement .
+                  ?statement ps:P279 ?value .
+                }
+                ORDER BY STR(?statement)
+                LIMIT 1000""";
+        assertEquals(firstPage, WikidataGraphAdjacencyAcquisition.incomingQuery(relation, targets));
+
+        String nextPage = firstPage.replace("}\nORDER BY", """
+                  FILTER(STR(?statement) > "a\\\\b\\\"c")
+                }
+                ORDER BY""").replace("LIMIT 1000", "LIMIT 50");
+        assertEquals(nextPage, WikidataGraphAdjacencyAcquisition.incomingQuery(relation, targets, "a\\b\"c", 50));
+
+        String emptyPage = firstPage.replace("{ wd:Q2 wd:Q1 wd:Q2 }", "{ }").replace("LIMIT 1000", "LIMIT 1");
+        assertEquals(emptyPage, WikidataGraphAdjacencyAcquisition.incomingQuery(relation, List.of(), " ", 0));
+    }
+
     @Test void anIncomingRelationWithNoEdgesIsStillProvenComplete() throws Exception {
         EntityRef position = EntityRef.wikidata("Q4164871");
         GraphRelation subclass = new GraphRelation("wikidata", "P279");

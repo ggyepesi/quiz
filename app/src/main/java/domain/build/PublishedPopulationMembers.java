@@ -15,7 +15,6 @@ import wikidata.WikidataIds;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -87,37 +86,53 @@ final class PublishedPopulationMembers {
     private static int retainForwardTargets(GeneratedProjectModel model, PopulationSelection population,
                                             List<WikidataDynamicObject> candidates, Set<String> omitted) {
         if (omitted.isEmpty()) return 0;
-        Map<String, List<WikidataDynamicObject>> candidatesByQid = new LinkedHashMap<>();
+        Map<String, List<WikidataDynamicObject>> omittedCopies = new LinkedHashMap<>();
         var pending = new ArrayDeque<WikidataDynamicObject>();
         for (var candidate : candidates) {
             if (omitted.contains(candidate.qid())) {
-                candidatesByQid.computeIfAbsent(candidate.qid(), ignored -> new ArrayList<>()).add(candidate);
+                omittedCopies.computeIfAbsent(candidate.qid(), ignored -> new ArrayList<>()).add(candidate);
             } else {
                 pending.addLast(candidate);
             }
         }
-        Set<WikidataDynamicObject> visited = Collections.newSetFromMap(new IdentityHashMap<>());
+        Map<WikidataDynamicObject, Boolean> visited = new IdentityHashMap<>();
+        String membership = population.className();
         int restored = 0;
         while (!pending.isEmpty()) {
             var owner = pending.removeFirst();
-            if (!visited.add(owner)) continue;
+            boolean ownerOmitted = omitted.contains(owner.qid());
+            Boolean previouslyOmitted = visited.put(owner, ownerOmitted);
+            if (previouslyOmitted != null && previouslyOmitted == ownerOmitted) continue;
+            var ownerClasses = owner.directClassNames();
+            String primaryType = owner.typeName();
+            if (ownerOmitted) {
+                omittedCopies.get(owner.qid()).add(owner);
+                // A nested record can require targets through the roles it still has.
+                ownerClasses = withoutMembership(ownerClasses, membership);
+                if (membership.equals(primaryType)) primaryType = null;
+            }
             Set<String> checkedFields = new LinkedHashSet<>();
-            for (var ownerClass : model.classesOf(owner.directClassNames(), owner.typeName())) {
+            for (var ownerClass : model.classesOf(ownerClasses, primaryType)) {
                 for (var field : ownerClass.effectiveFields(model)) {
                     // Inverses describe the published population after omitting a member.
                     // They cannot require that member to remain in the population.
                     if (field == null || field.type() != FieldType.ENTITY || !checkedFields.add(field.name())
-                            || field.name().equals(population.omitMembersListedIn())
                             || field.mapping().productionKind() == FieldProductionKind.INVERT) continue;
+                    String expected = field.entityClassName();
+                    if (model.findClass(expected) == null) continue;
                     for (var value : values(owner.get(field.name()))) {
                         if (!(value instanceof WikidataDynamicObject target)) continue;
+                        var targetClasses = target.directClassNames();
+                        if (!EntityRepresentations.fieldAccepts(model, expected, targetClasses)) continue;
                         if (omitted.contains(target.qid())) {
-                            if (!needsMembership(model, field.entityClassName(), target, population.className())) {
-                                continue;
+                            var remaining = withoutMembership(targetClasses, membership);
+                            if (!EntityRepresentations.fieldAccepts(model, expected, remaining)) {
+                                // The omission field keeps compatible nested records but cannot admit them.
+                                if (field.name().equals(population.omitMembersListedIn())) continue;
+                                omitted.remove(target.qid());
+                                pending.addAll(omittedCopies.remove(target.qid()));
+                                restored++;
                             }
-                            omitted.remove(target.qid());
-                            pending.addAll(candidatesByQid.get(target.qid()));
-                            restored++;
                         }
                         pending.addLast(target);
                     }
@@ -127,15 +142,11 @@ final class PublishedPopulationMembers {
         return restored;
     }
 
-    private static boolean needsMembership(GeneratedProjectModel model, String expected,
-                                           WikidataDynamicObject target, String membership) {
-        var classes = target.directClassNames();
-        if (!classes.contains(membership) || !EntityRepresentations.fieldAccepts(model, expected, classes)) {
-            return false;
-        }
+    private static Set<String> withoutMembership(Set<String> classes, String membership) {
+        if (!classes.contains(membership)) return classes;
         var remaining = new LinkedHashSet<>(classes);
         remaining.remove(membership);
-        return !EntityRepresentations.fieldAccepts(model, expected, remaining);
+        return remaining;
     }
 
     /** "Name (QID)" for each member, so the log says which taxa were kept. */

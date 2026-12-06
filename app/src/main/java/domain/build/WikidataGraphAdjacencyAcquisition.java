@@ -21,6 +21,7 @@ import wikidata.WikidataIds;
 import wikidata.WikidataKeysetPages;
 import wikidata.WikidataSparqlClient;
 import wikidata.api.WikidataApiClient;
+import wikidata.query.WikidataQueryBuilder;
 import domain.runtime.GenerationLog;
 import work.CancellationToken;
 
@@ -491,15 +492,13 @@ public final class WikidataGraphAdjacencyAcquisition implements GraphAdjacencyAc
     static String incomingQuery(
             GraphRelation relation, List<EntityRef> objects, String cursor, int limit) {
         String pid = relation.relationId();
-        StringBuilder query = new StringBuilder(
-                "SELECT DISTINCT ?subject ?value ?statement WHERE {\n  VALUES ?value {");
-        for (EntityRef object : objects) query.append(" wd:").append(object.id());
-        query.append(" }\n  ?subject wdt:").append(pid).append(" ?value .\n")
-                .append("  ?subject p:").append(pid).append(" ?statement .\n")
-                .append("  ?statement ps:").append(pid).append(" ?value .\n")
-                .append(WikidataKeysetPages.after("STR(?statement)", cursor));
-        return query.append("}\nORDER BY STR(?statement)\nLIMIT ")
-                .append(Math.max(1, limit)).toString();
+        return new WikidataQueryBuilder()
+                .select("subject", "value", "statement")
+                .requiredValuesQids("value", objects.stream().map(EntityRef::id).toList())
+                .truthy("subject", pid, "value")
+                .statement("subject", pid, "statement", "value")
+                .keysetPageByStringValue("statement", cursor, limit)
+                .build().stripTrailing();
     }
 
     /** A WDQS statement IRI ends in the GUID with its first "$" written as "-". */

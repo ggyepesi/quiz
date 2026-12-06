@@ -412,8 +412,18 @@ public class WikidataQueryBuilder {
 
     public WikidataQueryBuilder filter(String expression) {
         if (expression != null && !expression.isBlank())
-            where.append("  FILTER(").append(expression.trim()).append(")\n");
+            where.append(filterClause(expression.trim()));
         return this;
+    }
+
+    private static String filterClause(String expression) {
+        return "  FILTER(" + expression + ")\n";
+    }
+
+    /** The continuation filter for a string key, or an empty string on the first page. */
+    public static String keysetAfterClause(String expression, String cursor) {
+        if (cursor == null || cursor.isBlank()) return "";
+        return filterClause(expression + " > \"" + sparqlString(cursor) + "\"");
     }
 
     public WikidataQueryBuilder filterLang(String var, String lang) {
@@ -471,8 +481,18 @@ public class WikidataQueryBuilder {
             String var, Collection<String> qids) {
         String values = wdList(qids);
         if (values.isBlank()) return this;
-        where.append("  VALUES ").append(var(var))
-             .append(" { ").append(values).append(" }\n");
+        return appendQidValues(var, values);
+    }
+
+    /** A required binding. An empty set must yield zero rows. */
+    public WikidataQueryBuilder requiredValuesQids(String var, Collection<String> qids) {
+        return appendQidValues(var, wdList(qids));
+    }
+
+    private WikidataQueryBuilder appendQidValues(String var, String values) {
+        where.append("  VALUES ").append(var(var)).append(" {");
+        if (!values.isEmpty()) where.append(' ').append(values);
+        where.append(" }\n");
         return this;
     }
 
@@ -544,6 +564,13 @@ public class WikidataQueryBuilder {
         return this;
     }
 
+    /** Continue and order by the string value of a variable, with a bounded page size. */
+    public WikidataQueryBuilder keysetPageByStringValue(String keyVar, String cursor, int limit) {
+        String expression = "STR(" + var(keyVar) + ")";
+        where.append(keysetAfterClause(expression, cursor));
+        return orderByRaw(expression).limit(limit);
+    }
+
     public WikidataQueryBuilder offset(int offset) {
         this.offset = Math.max(0, offset); return this;
     }
@@ -583,9 +610,7 @@ public class WikidataQueryBuilder {
         }
         if (!having.isEmpty()) q.append(having).append("\n");
         if (!orderBy.isEmpty()) {
-            q.append("ORDER BY ");
-            for (String s : orderBy) q.append(s).append(" ");
-            q.append("\n");
+            q.append("ORDER BY ").append(String.join(" ", orderBy)).append('\n');
         }
         if (limit  >= 0) q.append("LIMIT ").append(limit).append("\n");
         if (offset >= 0) q.append("OFFSET ").append(offset).append("\n");

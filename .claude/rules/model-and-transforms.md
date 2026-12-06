@@ -169,6 +169,10 @@ Transform use the same complete editor and the same source-recipe codec.
 
 # SPARQL
 
+Compose Wikidata SPARQL with `wikidata.query.WikidataQueryBuilder`. Extend the shared builder when
+a query needs a missing construct. When migrating an existing query, test that the builder produces
+the exact same text for each supported query shape.
+
 Generated queries follow `docs/sparql-generation-rules.md` (R1–R18): two-sided VALUES, a
 membership backbone, grouped SAMPLE/GROUP_CONCAT with inline labels instead of a flat LIMIT, and
 awareness that WDQS can answer a partial result as a silent 200. A query that drifts in count

@@ -6,6 +6,7 @@ import batch.BatchPolicy;
 import batch.BatchProgress;
 import batch.WorkDescriptor;
 import batch.WorkUnit;
+import wikidata.query.WikidataQueryBuilder;
 import work.CancellationToken;
 
 import java.util.ArrayList;
@@ -50,9 +51,7 @@ public final class WikidataKeysetPages {
 
     /** The FILTER line that continues after {@code cursor}; empty for the first page. */
     public static String after(String expression, String cursor) {
-        if (cursor == null || cursor.isBlank()) return "";
-        return "  FILTER(" + expression + " > \""
-                + cursor.replace("\\", "\\\\").replace("\"", "\\\"") + "\")\n";
+        return WikidataQueryBuilder.keysetAfterClause(expression, cursor);
     }
 
     public static <R> Result<R> read(
