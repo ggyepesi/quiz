@@ -212,6 +212,8 @@ JM,Jamaica
 
 JP,Japan
 
+JE,Jersey
+
 JO,Jordan
 
 KZ,Kazakhstan
@@ -223,6 +225,8 @@ KI,Kiribati
 KP,North Korea
 
 KR,South Korea
+
+XK,Kosovo
 
 KW,Kuwait
 
