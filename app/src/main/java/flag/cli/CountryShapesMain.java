@@ -22,6 +22,12 @@ import java.util.TreeMap;
  * so one shape is the union of the subunits carrying that code, drawn whole: distant
  * islands that belong to a country stay in its shape.</p>
  *
+ * <p>The drawing is framed on the land, not on every speck: the largest parts holding
+ * {@link #CORE_AREA} of the area set the frame, widened by {@link #NEARBY} of its larger
+ * side so coastal islands stay. A part outside that is not drawn, and the SVG comment names
+ * it, so France is not shrunk to a dot by Clipperton Island. An archipelago needs most of
+ * its islands to reach that area, so it stays whole.</p>
+ *
  * <p>ISO 3166 decides which code a part belongs to. Natural Earth files a few parts under
  * their administering country although ISO gives them a code of their own, and leaves a
  * few others without any code; {@link #ISO_PARTS} assigns those by subunit name. Parts
@@ -40,9 +46,19 @@ public final class CountryShapesMain {
     private static final double MARGIN = 16;
     /** Douglas–Peucker tolerance in output pixels. */
     private static final double TOLERANCE = 0.35;
-    /** A part smaller than this many square pixels is drawn as a dot so it stays visible. */
+    /** A part smaller than this many square pixels is below the drawing's resolution. */
     private static final double DOT_AREA = 6;
-    private static final double DOT_RADIUS = 6;
+    private static final double DOT_RADIUS = 12;
+    /**
+     * A shape whose largest part covers less than this many square pixels is sparse: an
+     * archipelago of specks. Its parts smaller than a dot are drawn as dots so the shape is
+     * visible; in a shape with a real main body such specks are simply below resolution.
+     */
+    private static final double SPARSE_AREA = 4 * Math.PI * DOT_RADIUS * DOT_RADIUS;
+    /** The share of the land area whose parts set the frame. */
+    static final double CORE_AREA = 0.9;
+    /** How far beyond the core frame a part may lie, as a share of the frame's larger side. */
+    static final double NEARBY = 0.5;
 
     /** Subunits Natural Earth files under another code or under none, by their ISO 3166-1 code. */
     static final Map<String, String> ISO_PARTS = Map.ofEntries(
@@ -58,8 +74,9 @@ public final class CountryShapesMain {
             Map.entry("Howland Island", "um"), Map.entry("Wake Atoll", "um"), Map.entry("Midway Islands", "um"),
             Map.entry("Navassa Island", "um"), Map.entry("Palmyra Atoll", "um"), Map.entry("Kingman Reef", "um"));
 
-    /** One ring of [longitude, latitude] points; the first ring of a polygon is its outline. */
-    record Ring(List<double[]> points, boolean hole) { }
+    /** One ring of [longitude, latitude] points; the first ring of a polygon is its outline.
+     *  {@code part} is the Natural Earth subunit it comes from. */
+    record Ring(List<double[]> points, boolean hole, String part) { }
 
     /** The rings of each code, and the subunits that carry no ISO code. */
     record Shapes(Map<String, List<Ring>> byCode, List<String> uncoded) { }
@@ -111,10 +128,12 @@ public final class CountryShapesMain {
                 continue;
             }
             var rings = shapes.computeIfAbsent(code, ignored -> new ArrayList<>());
+            String part = feature.path("properties").path("SUBUNIT").asText();
             JsonNode geometry = feature.path("geometry");
             switch (geometry.path("type").asText()) {
-                case "Polygon" -> addPolygon(rings, geometry.path("coordinates"));
-                case "MultiPolygon" -> geometry.path("coordinates").forEach(polygon -> addPolygon(rings, polygon));
+                case "Polygon" -> addPolygon(rings, geometry.path("coordinates"), part);
+                case "MultiPolygon" -> geometry.path("coordinates")
+                        .forEach(polygon -> addPolygon(rings, polygon, part));
                 default -> { }
             }
         }
@@ -131,19 +150,20 @@ public final class CountryShapesMain {
         return "";
     }
 
-    private static void addPolygon(List<Ring> rings, JsonNode polygon) {
+    private static void addPolygon(List<Ring> rings, JsonNode polygon, String part) {
         boolean outline = true;
         for (JsonNode ring : polygon) {
             var points = new ArrayList<double[]>();
             ring.forEach(point -> points.add(new double[]{point.get(0).asDouble(), point.get(1).asDouble()}));
-            rings.add(new Ring(points, !outline));
+            rings.add(new Ring(points, !outline, part));
             outline = false;
         }
     }
 
     /** The shape projected onto a square canvas, with its aspect ratio kept. */
     static String svg(List<Ring> rings) {
-        var projected = project(rings);
+        var framed = frame(project(rings));
+        var projected = framed.drawn();
         double minX = Double.MAX_VALUE, minY = Double.MAX_VALUE, maxX = -Double.MAX_VALUE, maxY = -Double.MAX_VALUE;
         for (var ring : projected) {
             for (double[] p : ring.points()) {
@@ -153,16 +173,28 @@ public final class CountryShapesMain {
         }
         double scale = (SIZE - 2 * MARGIN) / Math.max(Math.max(maxX - minX, maxY - minY), 1e-9);
         double offsetX = (SIZE - (maxX - minX) * scale) / 2, offsetY = (SIZE - (maxY - minY) * scale) / 2;
-        var path = new StringBuilder();
+        var canvas = new ArrayList<List<double[]>>();
+        double largest = 0;
         for (var ring : projected) {
             var points = new ArrayList<double[]>();
             for (double[] p : ring.points()) {
                 points.add(new double[]{offsetX + (p[0] - minX) * scale, offsetY + (p[1] - minY) * scale});
             }
-            if (Math.abs(area(points)) < DOT_AREA) {
-                if (!ring.hole()) dot(path, points);
+            canvas.add(points);
+            if (!ring.hole()) largest = Math.max(largest, Math.abs(area(points)));
+        }
+        boolean sparse = largest < SPARSE_AREA;
+        double dotArea = Math.PI * DOT_RADIUS * DOT_RADIUS;
+        var path = new StringBuilder();
+        var dots = new StringBuilder();
+        for (int r = 0; r < canvas.size(); r++) {
+            var points = canvas.get(r);
+            double size = Math.abs(area(points));
+            if (sparse && size < dotArea) {
+                if (!projected.get(r).hole()) dot(dots, points);
                 continue;
             }
+            if (size < DOT_AREA) continue;
             var simple = simplify(points);
             if (simple.size() < 3) continue;
             for (int i = 0; i < simple.size(); i++) {
@@ -173,11 +205,16 @@ public final class CountryShapesMain {
         }
         return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
                 + "<!-- Made with Natural Earth (public domain), 1:10m admin-0 map subunits. "
-                + "Generated by flag.cli.CountryShapesMain. -->\n"
+                + "Generated by flag.cli.CountryShapesMain."
+                + (framed.omitted().isEmpty() ? "" : " Outside the frame, not drawn: "
+                        + String.join("; ", framed.omitted()) + ".")
+                + " -->\n"
                 + "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"" + SIZE + "\" height=\"" + SIZE
                 + "\" viewBox=\"0 0 " + SIZE + " " + SIZE + "\">\n"
-                + "<path fill=\"#000\" fill-rule=\"evenodd\" stroke=\"#000\" stroke-width=\"0.6\" "
-                + "stroke-linejoin=\"round\" d=\"" + path + "\"/>\n</svg>\n";
+                + (path.isEmpty() ? "" : "<path fill=\"#000\" fill-rule=\"evenodd\" stroke=\"#000\" "
+                        + "stroke-width=\"0.6\" stroke-linejoin=\"round\" d=\"" + path + "\"/>\n")
+                + (dots.isEmpty() ? "" : "<path fill=\"#000\" d=\"" + dots + "\"/>\n")
+                + "</svg>\n";
     }
 
     /**
@@ -218,9 +255,71 @@ public final class CountryShapesMain {
                     points.add(new double[]{lon * cos, -p[1]});
                 }
             }
-            projected.add(new Ring(points, ring.hole()));
+            projected.add(new Ring(points, ring.hole(), ring.part()));
         }
         return projected;
+    }
+
+    /** The projected rings that are drawn, and the parts left outside the frame. */
+    record Framed(List<Ring> drawn, List<String> omitted) { }
+
+    /**
+     * Keeps the polygons that make up the land and those near it. A polygon is its outline
+     * ring and the holes that follow it.
+     */
+    static Framed frame(List<Ring> projected) {
+        var polygons = new ArrayList<List<Ring>>();
+        for (var ring : projected) {
+            if (!ring.hole() || polygons.isEmpty()) polygons.add(new ArrayList<>());
+            polygons.getLast().add(ring);
+        }
+        double total = 0;
+        var areas = new double[polygons.size()];
+        for (int i = 0; i < areas.length; i++) {
+            areas[i] = Math.abs(area(polygons.get(i).getFirst().points()));
+            total += areas[i];
+        }
+        var bySize = new ArrayList<Integer>();
+        for (int i = 0; i < areas.length; i++) bySize.add(i);
+        bySize.sort((a, b) -> Double.compare(areas[b], areas[a]));
+        double[] core = {Double.MAX_VALUE, Double.MAX_VALUE, -Double.MAX_VALUE, -Double.MAX_VALUE};
+        double covered = 0;
+        for (int index : bySize) {
+            if (covered >= CORE_AREA * total && covered > 0) break;
+            covered += areas[index];
+            double[] box = bounds(polygons.get(index).getFirst().points());
+            core[0] = Math.min(core[0], box[0]); core[1] = Math.min(core[1], box[1]);
+            core[2] = Math.max(core[2], box[2]); core[3] = Math.max(core[3], box[3]);
+        }
+        double reach = NEARBY * Math.max(core[2] - core[0], core[3] - core[1]);
+        var drawn = new ArrayList<Ring>();
+        var keptParts = new java.util.LinkedHashSet<String>();
+        var leftParts = new java.util.LinkedHashSet<String>();
+        for (var polygon : polygons) {
+            double[] box = bounds(polygon.getFirst().points());
+            double x = (box[0] + box[2]) / 2, y = (box[1] + box[3]) / 2;
+            boolean near = x >= core[0] - reach && x <= core[2] + reach
+                    && y >= core[1] - reach && y <= core[3] + reach;
+            String part = polygon.getFirst().part();
+            if (near) {
+                drawn.addAll(polygon);
+                if (part != null) keptParts.add(part);
+            } else if (part != null) {
+                leftParts.add(part);
+            }
+        }
+        var omitted = leftParts.stream()
+                .map(part -> keptParts.contains(part) ? "outlying islands of " + part : part).toList();
+        return new Framed(drawn, omitted);
+    }
+
+    private static double[] bounds(List<double[]> points) {
+        double[] box = {Double.MAX_VALUE, Double.MAX_VALUE, -Double.MAX_VALUE, -Double.MAX_VALUE};
+        for (double[] p : points) {
+            box[0] = Math.min(box[0], p[0]); box[1] = Math.min(box[1], p[1]);
+            box[2] = Math.max(box[2], p[0]); box[3] = Math.max(box[3], p[1]);
+        }
+        return box;
     }
 
     private static void dot(StringBuilder path, List<double[]> points) {

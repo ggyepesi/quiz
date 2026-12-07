@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -53,12 +54,35 @@ class CountryShapesMainTest {
         assertEquals(1, svg.split("<path ", -1).length - 1, svg);
     }
 
-    @Test void aTinyIslandIsDrawnAsAVisibleDot() throws Exception {
+    /** An archipelago of specks is drawn as dots so it stays visible; a speck beside a
+     *  real main body is below the drawing's resolution and adds nothing. */
+    @Test void onlyAnArchipelagoOfSpecksIsDrawnAsDots() throws Exception {
+        var atolls = CountryShapesMain.shapes(collection(
+                feature("Tokelau", "TK", tiny(-172, -9)),
+                feature("Tokelau", "TK", tiny(-171.2, -8.5))));
+        String archipelago = CountryShapesMain.svg(atolls.byCode().get("tk"));
+        assertEquals(2, archipelago.split("a12\\.0 12\\.0", -1).length / 2, archipelago);
+
+        var island = CountryShapesMain.shapes(collection(
+                feature("Mauritius", "MU", square(57, -20)),
+                feature("Mauritius", "MU", tiny(57.5, -19.6))));
+        String body = CountryShapesMain.svg(island.byCode().get("mu"));
+        assertFalse(body.contains("a12.0 12.0"), body);
+    }
+
+    /** A distant island used to shrink the main body to a speck (France with Clipperton). */
+    @Test void aDistantIslandIsLeftOutsideTheFrameAndNamed() throws Exception {
         var shapes = CountryShapesMain.shapes(collection(
-                feature("Kiribati", "KI", square(170, 1)),
-                feature("Kiribati", "KI", tiny(-150, 2))));
-        String svg = CountryShapesMain.svg(shapes.byCode().get("ki"));
-        assertTrue(svg.contains("a6.0 6.0"), svg);
+                feature("France", "FR", ring(-4, 43, 8)),
+                feature("Corsica", "FR", ring(5.5, 42, 1)),
+                feature("Clipperton Island", "FR", tiny(-109, 10))));
+        var framed = CountryShapesMain.frame(CountryShapesMain.project(shapes.byCode().get("fr")));
+
+        assertEquals(java.util.Set.of("France", "Corsica"),
+                framed.drawn().stream().map(CountryShapesMain.Ring::part).collect(java.util.stream.Collectors.toSet()));
+        assertEquals(List.of("Clipperton Island"), framed.omitted());
+        assertTrue(CountryShapesMain.svg(shapes.byCode().get("fr"))
+                .contains("Outside the frame, not drawn: Clipperton Island."));
     }
 
     private static JsonNode collection(String... features) throws Exception {
