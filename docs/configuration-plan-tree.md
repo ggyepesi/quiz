@@ -427,13 +427,10 @@ and results in the detached window. **Back to panel** or closing the window retu
 view with its selection, scroll position and results. The window closes with the project,
 and its size is remembered for the session only.
 
-Under **Datasource → Selected field → Field values**, the displayed plan and the run share the prepared
-value steps for the selected field, including production-site overrides. The action uses
-Enrich's claim batches and external field-acquisition families. The current loaded class members,
-or the cards explicitly selected in that view, are the write targets. Other loaded objects can
-still supply dependencies, such as eligible descendants for an inherited count or relation-route
-endpoints. The action requires a compatible field in the loaded instance schema.
-Acquired references must resolve to compatible loaded instances for acceptance.
+In the **Enrich** plan, **Whole domain** is the default. Choose **Selected fields** and check
+any number of configured fields to limit the run. The list shows each field’s class and what it
+reads. The run uses those prepared field sources, including production-site overrides, over the
+loaded instances. Accept the result and use **Save domain** to persist it.
 
 Under **Datasource → Selected field → Configured field evidence**, each applied recipe for the selected field
 appears as its own action. Selecting a recipe opens its instance cards. Its **Find** button
@@ -443,15 +440,8 @@ changes the recipe list, the search continues when its recipe is still configure
 unchanged field; otherwise it asks to select the recipe again. Accepting a proposal updates the loaded instances and writes
 `.curation.json` through the shared review.
 
-If the field has unapplied edits, **Load values** first asks **Apply**, **Discard**, or **Stay**.
-It then confirms the scope and the resulting plan and reads populated fields too. Query Logs
-shows the batches. Review offers new values and replacements. A curated value that stays the
-same but whose accepted source no longer matches is offered as a source update; a generated value
-the source still gives is counted as unchanged and writes nothing to curation. It reports examined-empty and failed acquisitions separately. When DBpedia
-supplies a collection from several records, review and saved curation retain which record
-supplied each value. Accepting results updates the cards and writes the project's `.curation.json`.
-The run uses only the selected field's acquisition plan. Fields configured with **Text from a selected section** are filled
-during Generate or Enrich. The **Choose…** picker browses headings from articles already
+Fields configured with **Text from a selected section** are filled during Generate or Enrich.
+The **Choose…** picker browses headings from articles already
 retained for the field's owners and accepts manually entered paths. Generate and Enrich use
 the first matching section from the retained revision when available. They fetch a temporary
 copy if the article has yet to be read. The snapshot keeps the selected text and the article link.

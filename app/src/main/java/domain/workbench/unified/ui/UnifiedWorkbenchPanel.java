@@ -11,7 +11,6 @@ import domain.build.MembershipBuild;
 import domain.build.ProjectBuild;
 import domain.build.ProjectLoad;
 import domain.build.ProjectSave;
-import domain.build.SelectedFieldAcquisition;
 import domain.compile.transform.PoolCopy;
 import domain.workbench.execution.GenerationRunState;
 import domain.workbench.execution.ui.GenerationWorkflows;
@@ -177,14 +176,10 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
     private final JTextArea planText = new JTextArea(8, 34);
     private final JButton save;
     private final JLabel saveStatus = new JLabel();
-    private final JPanel acquisitionDetail = new JPanel(new BorderLayout());
-    private final JPanel acquisitionValues = new JPanel(new BorderLayout());
     private final String saveVerb;
     private SourceExecutionPlan plan;
-    private SourceExecutionPlan selectedFieldPlan;
     private String planProblem;
     private boolean saving;
-    private boolean loadingValues;
     private boolean previewing;
     private boolean building;
     private boolean runningGraph;
@@ -196,12 +191,9 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
     private GeneratedClassModel graphAwaitingReview;
     private boolean previewCompleted;
     private boolean previewActionSelected;
-    private boolean loadActionSelected;
-    private boolean acquisitionTargetCurrent;
     private GeneratedFieldModel selectedField;
     private GeneratedClassModel selectedClass;
     private GeneratedClassModel previewInput;
-    private ValidationPanel valuePanel;
     private EvidenceTarget evidenceTarget;
     private ValidationPanel runningEvidence;
 
@@ -247,8 +239,6 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         var selectedFieldSource = datasourceActions.addSource("selected-field", "Selected field", null);
         var acquisition = datasourceActions.addAction(selectedFieldSource,
                 "field-acquisition-plan", "Field acquisition plan", new JScrollPane(planText), null);
-        var load = datasourceActions.addAction(selectedFieldSource, "field-values",
-                "Field values", acquisitionDetail, null);
         evidenceActions = new ConfiguredFieldEvidenceActions(datasourceActions, selectedFieldSource, "field-evidence",
                 this::evidencePanel);
         refreshEvidence();
@@ -256,7 +246,6 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         logs.addActionListener(event -> queries.showLogs(this));
         var savedLogs = new JButton("Open saved query log…");
         savedLogs.addActionListener(event -> openSavedLog());
-        acquisitionDetail.add(acquisitionValues, BorderLayout.CENTER);
         var transformSource = transformActions.addSource("transform", "Transform", null);
         filterGroupsAction = transformActions.addAction(transformSource, "filter-groups", "Groups",
                 filterGroupsDetail, this::showFilterGroups);
@@ -408,10 +397,6 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         });
         resetBuild("");
         resetGraphRun("");
-        datasourceActions.setSelectionListener(selection -> {
-            loadActionSelected = load.id().equals(selection.id());
-            if (loadActionSelected) refreshAcquisition();
-        });
         transformActions.setSelectionListener(selection -> {
             filterGroupsSelected = filterGroupsAction.id().equals(selection.id());
             previewActionSelected = isActionOrResult(previewAction, selection);
@@ -575,12 +560,9 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
                     discardFilterGroups();
                     if (filterGroupsSelected) showFilterGroups();
                     discovery.refreshInstances();
-                    valuePanel = null;
                     refreshCuration();
                     evidenceTarget = null;
-                    acquisitionTargetCurrent = false;
                     refreshEvidence();
-                    if (loadActionSelected) refreshAcquisition();
                     runState.refreshNameCollisions();
                     updateInstances(inspected, reveal);
                 } catch (Exception error) {
@@ -1090,13 +1072,10 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         discardFilterGroups();
         if (filterGroupsSelected) showFilterGroups();
         discovery.refreshInstances();
-        valuePanel = null;
         evidenceTarget = null;
         selectedField = null;
         selectedClass = null;
         resetGraphRun("");
-        acquisitionTargetCurrent = false;
-        acquisitionValues.removeAll();
         compilePlan();
         refreshEvidence();
         configuration = projectConfiguration();
@@ -1111,7 +1090,6 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
                 configuration.selectConstruct(target);
             }
         }
-        if (loadActionSelected) refreshAcquisition();
         int divider = workspace.getDividerLocation();
         workspace.setTopComponent(configuration);
         workspace.setDividerLocation(divider);
@@ -1161,7 +1139,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
     }
 
     private boolean projectBusy() {
-        return saving || loadingValues || loadingInstances || installingRun || generating
+        return saving || loadingInstances || installingRun || generating
                 || runningEvidence != null || previewing || building
                 || graphReview.isLoading() || runningGraph || queries.runner().isRunning()
                 || identityRunner.isRunning();
@@ -1280,11 +1258,9 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
     }
 
     private void fieldSelected(GeneratedFieldModel field) {
-        if (selectedField != field) acquisitionTargetCurrent = false;
         selectedField = field;
         showPlan(field);
         refreshEvidence();
-        if (loadActionSelected) refreshAcquisition();
         if (fieldCurationSelected || identityCurationSelected) refreshCuration();
     }
 
@@ -1458,52 +1434,6 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
                 && Objects.equals(resolved.targetType(), declared.targetType());
     }
 
-    private void refreshAcquisition() {
-        if (loadingValues || acquisitionTargetCurrent) return;
-        acquisitionTargetCurrent = true;
-        acquisitionValues.removeAll();
-        var owner = project.projectModel().declaringClass(selectedField);
-        if (owner == null) {
-            acquisitionValues.add(new JLabel("Select a configured field to load its values."),
-                    BorderLayout.NORTH);
-        } else {
-            String path = OwnedFieldSources.declaredFieldPath(owner, selectedField);
-            String unavailable = SelectedFieldAcquisition.unavailableReason(selectedFieldPlan);
-            if (selectedFieldPlan == null) {
-                acquisitionValues.add(new JLabel("Review the field acquisition plan before loading values."),
-                        BorderLayout.NORTH);
-            } else if (!unavailable.isEmpty()) {
-                acquisitionValues.add(new JLabel(unavailable), BorderLayout.NORTH);
-            } else if (!loadedFieldMatches(owner.className(), path, selectedField)) {
-                acquisitionValues.add(new JLabel(owner.className() + "." + path
-                        + " needs instances built with its current field definition."),
-                        BorderLayout.NORTH);
-            } else {
-                if (valuePanel == null) {
-                    valuePanel = new ValidationPanel(domain, null, queries.runner(),
-                            null, null, WorkbenchPurpose.DATASOURCE);
-                }
-                valuePanel.useConfiguredValueTarget(owner.className(), path, project.projectModel(),
-                        selectedFieldPlan, planText.getText(), this::prepareAcquisition,
-                        this::acquisitionRunning);
-                acquisitionValues.add(valuePanel, BorderLayout.CENTER);
-            }
-        }
-        acquisitionValues.revalidate();
-        acquisitionValues.repaint();
-    }
-
-    private boolean prepareAcquisition() {
-        return !busy() && configuration.resolveUnappliedEdits("loading values")
-                && valuePanel.getParent() == acquisitionValues;
-    }
-
-    private void acquisitionRunning(boolean running) {
-        loadingValues = running;
-        configuration.setEditingEnabled(!running);
-        updateSave();
-    }
-
     private void compilePlan() {
         plan = null;
         planProblem = null;
@@ -1515,7 +1445,6 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
     }
 
     private void showPlan(GeneratedFieldModel field) {
-        selectedFieldPlan = null;
         GeneratedProjectModel model = project.projectModel();
         var owner = model.declaringClass(field);
         if (owner == null) {
@@ -1528,8 +1457,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         if (plan == null) {
             text.append(fieldName).append("\n\nCould not prepare the datasource plan.\n").append(planProblem);
         } else {
-            selectedFieldPlan = plan.fieldValues(owner.className(), path);
-            var steps = selectedFieldPlan.steps();
+            var steps = plan.fieldValues(owner.className(), path).steps();
             for (var step : steps) {
                 text.append(step.target().description()).append(" — ")
                         .append(step.operation().displayName()).append('\n');
@@ -1564,7 +1492,6 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         if (buildPlanOpen) resetBuild("");
         resetGraphRun("");
         compilePlan();
-        acquisitionTargetCurrent = false;
         fieldSelected(selectedField);
         refreshPreview();
     }
@@ -1587,7 +1514,6 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
                 + OwnedFieldSources.declaredFieldPath(owner, field);
         project.recordModelChange(description);
         compilePlan();
-        acquisitionTargetCurrent = false;
         fieldSelected(field);
         updateSave();
     }
@@ -1857,8 +1783,6 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         membershipDiscovery.setDiscoveryEnabled(!busy());
         if (loadingInstances) {
             saveStatus.setText("Loading instances…");
-        } else if (loadingValues) {
-            saveStatus.setText("Loading and reviewing field values");
         } else if (runningEvidence != null) {
             saveStatus.setText("Finding and reviewing configured field evidence");
         } else if (identityRunner.isRunning()) {
@@ -1969,10 +1893,6 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         }
         if (queries.runner().isRunning() || previewing || loadingInstances) {
             SwingCancellationConfirmation.requestForVisibleRun(this, queries.runner()::cancel);
-            return true;
-        }
-        if (loadingValues) {
-            SwingCancellationConfirmation.requestForVisibleRun(this, valuePanel::cancelFindData);
             return true;
         }
         if (runningEvidence != null) {

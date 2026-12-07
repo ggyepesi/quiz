@@ -274,6 +274,11 @@ public final class SwingProcessWorkflow {
             JButton execute = new JButton(plan.executable()
                     ? "Execute" : plan.noWorkMessage());
             execute.setEnabled(plan.executable());
+            action.onPlanChanged(() -> {
+                var current = action.plan();
+                execute.setText(current.executable() ? "Execute" : current.noWorkMessage());
+                execute.setEnabled(current.executable());
+            });
             cancel.addActionListener(e -> dismiss());
             execute.addActionListener(e -> execute());
             panel.add(buttons(cancel, execute), BorderLayout.SOUTH);

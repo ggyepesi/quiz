@@ -302,28 +302,17 @@ public final class GenerationWorkflows {
         var settings = new GenerationExecutionSettings();
         var compiled = CompiledPipelineRun.compile(
                 PipelineRequest.enrich(snapshot, previous.checkpoint(ledger)));
-        var pipeline = GenerateDomainPipeline.configuredEnrich(compiled, enrichmentDetails(snapshot, previous));
-        return operation("Enrich domain",
-                "Add newly declared values to the existing population without rediscovery.",
-                "enrich", new EnrichInstancesQuery(previous, compiled, settings, RunSteps.of(pipeline)),
-                pipeline, snapshot, previous, settings, true, true,
-                scope -> scope.put("Self-reference rule",
-                        "Will not run — Enrich adds values without reifying statements"));
-    }
-
-    private static List<String> enrichmentDetails(GeneratedProjectModel snapshot, GenerationRun previous) {
-        List<String> details = new ArrayList<>();
-        details.add(previous.dynamicObjects().size() + " existing objects");
-        for (GeneratedClassModel clazz : snapshot.classes()) {
-            List<String> properties = clazz.fields().stream()
-                    .map(field -> field.mapping() == null ? "" : field.mapping().propertyPid())
-                    .filter(pid -> pid != null && !pid.isBlank()).distinct().toList();
-            if (!properties.isEmpty()) {
-                details.add(clazz.className() + " — " + String.join(", ", properties));
-            }
-        }
-        if (details.size() == 1) details.add("No property-backed fields configured");
-        return details;
+        if (compiled.blocked()) throw new IllegalArgumentException(compiled.explain());
+        var pipeline = GenerateDomainPipeline.configuredEnrich(List.of(previous.size() + " existing instances"));
+        var scope = new EnrichScopePanel(snapshot, compiled.domainSources());
+        String title = "Enrich domain";
+        String description = "Fill configured fields on the loaded instances.";
+        var query = new EnrichInstancesQuery(previous, compiled, settings, RunSteps.of(pipeline), scope::selection);
+        var process = new GenerationOperationProcess(title, description, "enrich", query, pipeline, settings);
+        return new Action("enrich", title, "enrich", snapshot.name(), pipeline, settings, true,
+                WikidataLinks.valueLinker(), process, () -> new ProcessWorkflowPlan(title, description,
+                        List.of(ProcessWorkflowPlan.Tab.component("Scope", () -> scope, true)),
+                        scope.executable(), "Select fields to enrich"), null, scope);
     }
 
     private Action operation(String title, String description, String phase, Query<GenerationRun> query,
@@ -389,6 +378,7 @@ public final class GenerationWorkflows {
         private final Process<GenerationRun> process;
         private final Supplier<ProcessWorkflowPlan> plan;
         private final String wholeResultVerb;
+        private final EnrichScopePanel enrichScope;
 
         private Action(String id, String title, String resultPhase, String projectName,
                 ProcessWorkflowPipeline pipeline, GenerationExecutionSettings settings,
@@ -402,6 +392,15 @@ public final class GenerationWorkflows {
                 ProcessWorkflowPipeline pipeline, GenerationExecutionSettings settings,
                 boolean networked, Function<Object, String> valueLinker,
                 Process<GenerationRun> process, Supplier<ProcessWorkflowPlan> plan, String wholeResultVerb) {
+            this(id, title, resultPhase, projectName, pipeline, settings, networked, valueLinker,
+                    process, plan, wholeResultVerb, null);
+        }
+
+        private Action(String id, String title, String resultPhase, String projectName,
+                ProcessWorkflowPipeline pipeline, GenerationExecutionSettings settings,
+                boolean networked, Function<Object, String> valueLinker,
+                Process<GenerationRun> process, Supplier<ProcessWorkflowPlan> plan,
+                String wholeResultVerb, EnrichScopePanel enrichScope) {
             this.id = id;
             this.title = title;
             this.resultPhase = resultPhase;
@@ -413,6 +412,7 @@ public final class GenerationWorkflows {
             this.process = process;
             this.plan = plan;
             this.wholeResultVerb = wholeResultVerb;
+            this.enrichScope = enrichScope;
         }
 
         public String projectName() { return projectName; }
@@ -421,6 +421,9 @@ public final class GenerationWorkflows {
         @Override public ProcessWorkflowPipeline pipeline() { return pipeline; }
         @Override public Function<Object, String> valueLinker() { return valueLinker; }
         @Override public ProcessWorkflowPlan plan() { return plan.get(); }
+        @Override public void onPlanChanged(Runnable listener) {
+            if (enrichScope != null) enrichScope.onChange(listener);
+        }
         @Override public Process<GenerationRun> process() { return process; }
         @Override public JComponent executionSettings() {
             return new GenerationExecutionSettingsPanel(settings, networked);

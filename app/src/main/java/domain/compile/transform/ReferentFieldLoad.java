@@ -293,8 +293,9 @@ public final class ReferentFieldLoad {
     /** Enrich's claim loader, bounded to already selected objects and prepared fields. */
     public static Result loadSelected(GeneratedProjectModel model,
             Collection<WikidataDynamicObject> selected, WikidataApiClient api,
-            GenerationLog log, SourceExecutionPlan plan) {
-        return load(model, selected, api, log, List.of(), false, null,
+            GenerationLog log, SourceExecutionPlan plan,
+            Collection<domain.runtime.LoadedDeclaration> alreadyLoaded) {
+        return load(model, selected, api, log, alreadyLoaded, true, null,
                 Set.of(), Set.of(), plan);
     }
 

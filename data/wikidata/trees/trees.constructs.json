@@ -16,16 +16,6 @@
     "kind" : "CLASS",
     "artifact" : "trees.snapshot.json"
   }, {
-    "declarationId" : "decl:a9e80dbb-f100-432a-a668-994c3c1be6d8",
-    "name" : "AncestorTaxonDiscovery",
-    "kind" : "GRAPH",
-    "artifact" : "ancestortaxondiscovery.graph.snapshot.json"
-  }, {
-    "declarationId" : "decl:34bca9e5-0e04-439c-bd6e-7f8590764b98",
-    "name" : "TaxonDescendantDiscovery",
-    "kind" : "GRAPH",
-    "artifact" : "taxondescendantdiscovery.graph.snapshot.json"
-  }, {
     "declarationId" : "decl:b4ebdb4f-54b3-45f1-8e29-95a67aceaae5",
     "name" : "Felidae and Canidae starting taxa",
     "kind" : "POPULATION",
@@ -35,11 +25,6 @@
     "name" : "Felidae and Canidae taxonomy",
     "kind" : "POPULATION",
     "artifact" : "trees.model.json"
-  }, {
-    "declarationId" : "decl:161cbe59-9ef8-4efb-9706-2334d8708231",
-    "name" : "Taxonomic rank order",
-    "kind" : "SELECTION",
-    "artifact" : "trees.model.json"
   } ],
-  "snapshotSignature" : "model-v2:11bcc1d86d5ba8f9744ae99e8561e77670c529a28f166a522cd56aac7d1db42f"
+  "snapshotSignature" : "model-v2:df467cc9bbe6e9398dbf08b26884fcacda1dc7aacebf3ac3c32a21de4f9069ac"
 }

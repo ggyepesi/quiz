@@ -98,6 +98,20 @@ public final class SemanticConvergence {
             Collection<LoadedDeclaration> alreadyLoaded,
             GenerationQualityTracker quality,
             domain.datasource.api.SourceExecutionPlan sourcePlan) {
+        return apply(model, pool, evidence, api, log, alreadyLoaded, quality, sourcePlan, null);
+    }
+
+    /**
+     * {@code previousQids} names the entities a field-scoped Enrich started with; null for a
+     * whole run. A scoped run loads only the selected fields, and settles kinds remotely
+     * only for entities it reached itself: the previous run already settled the others.
+     */
+    static Result apply(
+            GeneratedProjectModel model, List<WikidataDynamicObject> pool,
+            List<WikidataDynamicObject> evidence, WikidataApiClient api, GenerationLog log,
+            Collection<LoadedDeclaration> alreadyLoaded, GenerationQualityTracker quality,
+            domain.datasource.api.SourceExecutionPlan sourcePlan, Set<String> previousQids) {
+        boolean scopedFields = previousQids != null;
         GenerationLog sink = log == null ? GenerationLog.NOOP : log;
         List<WikidataDynamicObject> retainedEvidence = evidence == null ? pool : evidence;
         Map<String, LoadedDeclaration> completed = new LinkedHashMap<>();
@@ -109,10 +123,10 @@ public final class SemanticConvergence {
         List<WikidataDynamicObject> kindsClassified = new ArrayList<>();
         int iteration;
         int productiveIterations = 0;
-        ReferentFieldLoad.AcquisitionManifest acquisition =
-                ReferentFieldLoad.compileManifest(
+        ReferentFieldLoad.AcquisitionManifest acquisition = scopedFields ? null
+                : ReferentFieldLoad.compileManifest(
                         model, GenerationFactDemandPlan.compile(model, sourcePlan).all());
-        if (!acquisition.propertiesByClass().isEmpty()) {
+        if (acquisition != null && !acquisition.propertiesByClass().isEmpty()) {
             sink.message("Semantic acquisition manifest: "
                     + acquisition.propertiesByClass().entrySet().stream()
                     .map(e -> e.getKey() + "=[" + String.join(", ", e.getValue()) + "]")
@@ -137,7 +151,10 @@ public final class SemanticConvergence {
             // why a Remap can converge instead of reaching past the worklist for
             // OwnedComponents alone and skipping the two steps composition depends on.
             ReferentFieldLoad.Result fields = new ReferentFieldLoad.Result(0, List.of());
-            if (api != null) {
+            if (api != null && scopedFields) {
+                fields = ReferentFieldLoad.loadSelected(model,
+                        domain.runtime.WikidataObjectGraph.reachable(pool), api, sink, sourcePlan, completed.values());
+            } else if (api != null) {
                 ReferentFieldLoad.RetentionPlan retention =
                         ReferentFieldLoad.planRetention(
                                 pool, api, acquisition, completed.values());
@@ -178,17 +195,18 @@ public final class SemanticConvergence {
                     SnapshotEntityKindClassifier.apply(model, pool, retainedEvidence, sink);
             // Stored evidence is read locally above; only the entities that HAD none
             // need asking about, and that is the part a forbidden run does without.
-            ReferentKindClassifier.Result remote = api == null
+            Set<String> withoutEvidence = new LinkedHashSet<>(stored.withoutStoredEvidenceQids());
+            if (scopedFields) withoutEvidence.removeAll(previousQids);
+            ReferentKindClassifier.Result remote = api == null || withoutEvidence.isEmpty()
                     ? new ReferentKindClassifier.Result(0, 0, 0)
                     : ReferentKindClassifier.apply(
-                            model, pool, api, sink, stored.withoutStoredEvidenceQids(),
-                            nameMetadata(sourcePlan));
+                            model, pool, api, sink, withoutEvidence, nameMetadata(sourcePlan));
             classified += populationSubclasses.changed()
                     + stored.classified() + remote.classified();
             kindsClassified.addAll(populationSubclasses.newlyClassified());
             kindsClassified.addAll(stored.newlyClassified());
             Set<String> currentUnavailable = api == null
-                    ? new LinkedHashSet<>(stored.withoutStoredEvidenceQids())
+                    ? withoutEvidence
                     : new LinkedHashSet<>(remote.unavailableQids());
             if (api != null && !unresolvedKinds.isEmpty() && quality != null) {
                 Set<String> repaired = new LinkedHashSet<>(unresolvedKinds);

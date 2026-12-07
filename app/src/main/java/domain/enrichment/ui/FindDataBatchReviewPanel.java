@@ -33,7 +33,7 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Predicate;
 
-/** Virtualized card review over every proposal produced by Load values. */
+/** Virtualized card review over every proposal produced by Find data. */
 public final class FindDataBatchReviewPanel {
 
     private FindDataBatchReviewPanel() { }

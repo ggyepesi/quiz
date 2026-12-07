@@ -1323,12 +1323,13 @@ class UnifiedWorkbenchPanelTest {
                             selectAction(workbench, action);
                         });
                 var datasource = navigatorIn(tabs, "Datasource");
-                for (String child : List.of("Field acquisition plan", "Field values", "Configured field evidence")) {
+                for (String child : List.of("Field acquisition plan", "Configured field evidence")) {
                     assertEquals("Selected field", actionNode(datasource, child).getParent().toString());
                 }
                 assertNull(actionNode(datasource, "Wikidata"), "field plans are not owned by a provider");
                 assertNull(actionNode(datasource, "Fetch statements and qualifiers"));
                 assertNull(actionNode(discovery, "Field values"));
+                assertNull(actionNode(datasource, "Field values"));
                 var build = navigatorIn(tabs, "Build");
                 assertEquals("Project", actionNode(build, "Build project").getParent().toString());
                 assertEquals("Project", actionNode(build, "Membership review").getParent().toString());
@@ -1343,7 +1344,7 @@ class UnifiedWorkbenchPanelTest {
                 assertNull(actionNode(build, "Preview population"));
 
                 selectAction(workbench, "Find membership types");
-                selectAction(workbench, "Field values");
+                selectAction(workbench, "Field acquisition plan");
                 tabs.setSelectedComponent(discovery);
                 assertEquals("Find membership types", discovery.tree().getLastSelectedPathComponent().toString());
                 assertTrue(opened.domain().capability(ProjectBacking.class).unsavedModelChanges().isEmpty());

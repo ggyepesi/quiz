@@ -76,6 +76,36 @@ class DisambiguationPruneTest {
         assertFalse(pool.contains(disambig));
     }
 
+    /** A field-scoped Enrich vets the entities it reached; those the previous run vetted
+     *  are not fetched again, even when they would not pass. */
+    @Test void entitiesAlreadyVettedAreNotCheckedAgain() {
+        WikidataDynamicObject earlier = new WikidataDynamicObject("Q1209673", "1968 Academy Awards");
+        earlier.type("Ceremony");
+        WikidataDynamicObject reached = new WikidataDynamicObject("Q999", "Bad ceremony");
+        reached.type("Ceremony");
+        WikidataDynamicObject first = new WikidataDynamicObject("Q9$s1", "first nomination");
+        first.type("Nomination");
+        first.put("ceremony", earlier);
+        WikidataDynamicObject second = new WikidataDynamicObject("Q9$s2", "second nomination");
+        second.type("Nomination");
+        second.put("ceremony", reached);
+        var asked = new java.util.ArrayList<String>();
+        FakeWikidataApiClient api = new FakeWikidataApiClient() {
+            @Override public Map<String, ApiEntity> getEntities(
+                    List<String> qids, List<String> claimPids, BatchLog batchLog) {
+                asked.addAll(qids);
+                return super.getEntities(qids, claimPids, batchLog);
+            }
+        }.entity("Q1209673", "1968 Academy Awards", Map.of("P31", List.of("Q4167410")))
+                .entity("Q999", "Bad ceremony", Map.of("P31", List.of("Q4167410")));
+
+        DisambiguationPrune.apply(model(), List.of(first, second), api, null, Set.of("Q1209673"));
+
+        assertEquals(List.of("Q999"), asked);
+        assertNull(second.get("ceremony"), "the newly reached disambiguation link is scrubbed");
+        assertEquals(earlier, first.get("ceremony"));
+    }
+
     /** A stamped member that already carries its P31 (Nominee.type) is vetted WITHOUT
      *  a fetch: a nominee whose loaded P31 is a disambiguation page is pruned. */
     @Test void detectsViaTheAlreadyLoadedP31FieldWithoutFetching() {

@@ -792,6 +792,15 @@ public class GenerationPipeline {
             domain.datasource.api.SourceExecutionPlan announcedPlan,
             WikidataSparqlClient dbpediaClient,
             WikidataSparqlClient wikidataSparql) throws Exception {
+        return enrich(previous, run, entityApi, log, cancellation, steps, announcedPlan,
+                dbpediaClient, wikidataSparql, false);
+    }
+
+    public GenerationRun enrich(
+            GenerationRun previous, CompiledPipelineRun run, wikidata.api.WikidataApiClient entityApi,
+            GenerationLog log, work.CancellationToken cancellation, RunSteps steps,
+            domain.datasource.api.SourceExecutionPlan announcedPlan, WikidataSparqlClient dbpediaClient,
+            WikidataSparqlClient wikidataSparql, boolean scopedFields) throws Exception {
         steps = steps == null ? RunSteps.SILENT : steps;
         if (run == null) throw new IllegalArgumentException("No compiled pipeline run");
         if (run.blocked()) throw new IllegalStateException(run.explain());
@@ -822,17 +831,27 @@ public class GenerationPipeline {
                 + "apply to...\n");
         List<WikidataDynamicObject> pool =
                 domain.compile.transform.PoolCopy.deepCopy(previous.dynamicObjects());
+        var existingQids = scopedFields ? domain.runtime.WikidataObjectGraph.reachable(pool).stream()
+                .map(WikidataDynamicObject::qid).filter(java.util.Objects::nonNull)
+                .collect(java.util.stream.Collectors.toUnmodifiableSet()) : java.util.Set.<String>of();
         steps.completed(GenerateDomainPipeline.PLAN,
                 pool.size() + " object(s) staged");
-        sink.message("Enrich: fetching declared properties"
-                + reportPendingLoads(snapshot) + "...\n");
+        if (scopedFields) {
+            String fields = sourcePlan.steps().stream()
+                    .map(step -> step.target().className() + "." + step.target().fieldPath())
+                    .distinct().collect(java.util.stream.Collectors.joining(", "));
+            sink.message("Enrich: fetching values for " + fields + "...\n");
+        } else {
+            sink.message("Enrich: fetching declared properties"
+                    + reportPendingLoads(snapshot) + "...\n");
+        }
 
         GenerationQualityTracker quality = new GenerationQualityTracker();
         steps.started(GenerateDomainPipeline.SEMANTIC,
                 "Load newly declared properties, settle kinds and compose owned parts");
         SemanticConvergence.Result convergence = SemanticConvergence.apply(
-                snapshot, pool, entityApi, log, previous.loadedDeclarations(), quality,
-                sourcePlan);
+                snapshot, pool, pool, entityApi, log, previous.loadedDeclarations(), quality,
+                sourcePlan, scopedFields ? existingQids : null);
         int loaded = convergence.loadedFields();
         steps.completed(GenerateDomainPipeline.SEMANTIC,
                 convergence.loadedFields() + " field value(s), "
@@ -863,7 +882,8 @@ public class GenerationPipeline {
                         wikidataSparql, dbpediaClient, entityApi),
                 sink, cancellation,
                 ExternalSourceAcquisition.FailurePolicy.CONTINUE_OPTIONAL,
-                convergence.completedDeclarations().values(), quality);
+                convergence.completedDeclarations().values(), quality,
+                StandardExternalSourceFamilies.create(), null, scopedFields ? existingQids : null);
         ExternalSourceAcquisition.Result external = acquired.sources();
         convergence = SemanticConvergence.combine(convergence, acquired.semantic());
         loaded = convergence.loadedFields();
@@ -889,10 +909,9 @@ public class GenerationPipeline {
         steps.completed(GenerateDomainPipeline.CONSTRUCT,
                 projectedRecords.size() + " projected field value(s) changed");
         steps.started(GenerateDomainPipeline.LABELS,
-                "Resolve the names of anything still showing as a bare QID");
-        FinalLabelHydration.Result labels =
-                FinalLabelHydration.apply(
-                        pool, entityApi, log, quality, snapshot, sourcePlan);
+                scopedFields ? "Resolve labels for newly reached entities" : "Resolve the names of anything still showing as a bare QID");
+        var labels = FinalLabelHydration.apply(pool, entityApi, log, quality, snapshot,
+                scopedFields ? run.domainSources() : sourcePlan, existingQids);
         steps.completed(GenerateDomainPipeline.LABELS,
                 labels.resolved() + " resolved, " + labels.missing() + " missing, "
                         + labels.unavailableQids().size() + " unavailable");
@@ -903,8 +922,15 @@ public class GenerationPipeline {
         // it needs — the same step, doing more because it was given more.
         PipelineState tailState =
                 PipelineState.over(GraphCheckpoint.Stage.CONSTRUCTED_GRAPH, pool);
+        if (scopedFields) {
+            // Finalization runs without the client, so it does not vet the whole saved
+            // population again; the entities this run reached are vetted here instead.
+            var internal = domain.compile.transform.DisambiguationPrune.apply(
+                    snapshot, pool, entityApi, log, existingQids);
+            pool.removeIf(internal::contains);
+        }
         PipelineContext tailContext =
-                new PipelineContext(run, entityApi, log, cancellation);
+                new PipelineContext(run, scopedFields ? null : entityApi, log, cancellation);
         tailState.useRuntime(runtime);
         PopulationHierarchyAcquisition.preserveMembership(snapshot, pool, previous.dynamicObjects());
         new PipelineExecutor().with(new FinalizeStep()).run(tailContext, tailState);

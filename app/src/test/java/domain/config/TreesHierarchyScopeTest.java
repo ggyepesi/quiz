@@ -29,6 +29,8 @@ import domain.datasource.graph.store.GraphAdjacencyDemand;
 import domain.datasource.graph.store.GraphEdge;
 import domain.datasource.graph.store.InMemoryGraphStore;
 import dataset.DomainStorage;
+import objectview.Viewable;
+import objectview.field.FieldSet;
 import domain.runtime.GenerationLog;
 import domain.runtime.WikidataDynamicObject;
 import wikidata.api.WikidataApiClient;
@@ -327,6 +329,14 @@ class TreesHierarchyScopeTest {
                         ConfiguredGraphDiscoveryQuery.loadedQids(remapped.dynamicObjects(), "TaxonSynonym")));
                 assertEquals(List.of(SPECIES.id()),
                         ConfiguredGraphDiscoveryQuery.loadedQids(remapped.dynamicObjects(), "Tree"));
+                var synonymCard = remapped.instances().stream()
+                        .filter(value -> "Q202".equals(value.getIdentifier())).findFirst().orElseThrow();
+                var fields = FieldSet.of(synonymCard);
+                var links = (List<?>) fields.read("synonymOf");
+                assertEquals(List.of(SPECIES.id()), links.stream().map(Viewable.class::cast)
+                        .map(Viewable::getIdentifier).toList());
+                assertTrue(fields.has("englishName"));
+                assertTrue(fields.has("hungarianName"));
             } finally {
                 remapped.runtime().close();
             }

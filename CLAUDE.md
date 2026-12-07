@@ -334,6 +334,11 @@ construct per thing produced:
    *(Trigger: introducing a special result renderer, inferred substitute schema, or a
    workflow verb that differs from the operation it performs.)*
 
+   Enrich owns acquisition of configured field values for loaded instances. Its plan
+   defaults to Whole domain and can select several fields. It executes the prepared
+   sources for that scope and presents one result for Accept and Save. The Datasource
+   tab describes configured sources and reviews candidate evidence.
+
    Workbenches render available operations through shared action components. An entry delegates
    to the operation's existing acquisition/execution process, logging and result/review
    presentation; an application may supply the current scope, but must not copy the fetch or

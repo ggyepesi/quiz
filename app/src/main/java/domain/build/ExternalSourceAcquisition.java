@@ -54,6 +54,16 @@ public final class ExternalSourceAcquisition {
             GenerationQualityTracker quality,
             ExternalSourceFamilyRegistry registry,
             Set<String> selectedFamilyIds) throws Exception {
+        return applyWithSemanticReplay(model, pool, plan, services, log, cancellation, failurePolicy,
+                alreadyLoaded, quality, registry, selectedFamilyIds, null);
+    }
+
+    static Applied applyWithSemanticReplay(
+            GeneratedProjectModel model, List<WikidataDynamicObject> pool, SourceExecutionPlan plan,
+            SourceRuntimeServices services, GenerationLog log, work.CancellationToken cancellation,
+            FailurePolicy failurePolicy, java.util.Collection<domain.runtime.LoadedDeclaration> alreadyLoaded,
+            GenerationQualityTracker quality, ExternalSourceFamilyRegistry registry,
+            Set<String> selectedFamilyIds, Set<String> previousQids) throws Exception {
         Set<String> selected = selectedFamilyIds == null
                 ? registry.families().stream().map(ExternalSourceFamily::id)
                         .collect(java.util.stream.Collectors.toCollection(
@@ -80,7 +90,7 @@ public final class ExternalSourceAcquisition {
                     + round.values() + " reference(s); settling their configured classes "
                     + "and fields before checking for newly eligible owners.\n");
             SemanticConvergence.Result settled = SemanticConvergence.apply(
-                    model, pool, api, log, loaded, quality, plan);
+                    model, pool, pool, api, log, loaded, quality, plan, previousQids);
             semantic = SemanticConvergence.combine(semantic, settled);
             loaded = settled.completedDeclarations().values();
             if (pass == MAX_REFERENCE_PASSES) {

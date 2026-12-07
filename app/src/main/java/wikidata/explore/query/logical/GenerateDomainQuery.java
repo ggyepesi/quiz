@@ -453,6 +453,8 @@ public class GenerateDomainQuery implements Query<GenerationRun> {
                     if (scope != null) scope.preserveMembership(pool);
                     if (loadedScopeAncestors) {
                         EntityFieldTypeConstraints.resolveReferences(project, pool);
+                    }
+                    if (loadedScopeAncestors || acquired.semantic() != null) {
                         StatementTransforms.applyIdempotent(compiledProject, pool, genLog);
                     }
                     phase(domain.build.GenerateDomainPipeline.LABELS,

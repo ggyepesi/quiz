@@ -30,11 +30,19 @@ public final class FinalLabelHydration {
                                GenerationQualityTracker quality,
                                domain.config.GeneratedProjectModel model,
                                domain.datasource.api.SourceExecutionPlan sourcePlan) throws Exception {
+        return apply(roots, api, log, quality, model, sourcePlan, java.util.Set.of());
+    }
+
+    static Result apply(Collection<WikidataDynamicObject> roots, WikidataApiClient api,
+                        GenerationLog log, GenerationQualityTracker quality,
+                        domain.config.GeneratedProjectModel model,
+                        domain.datasource.api.SourceExecutionPlan sourcePlan,
+                        java.util.Set<String> alreadyPresent) throws Exception {
         java.util.Set<String> labelClasses = sourcePlan == null ? java.util.Set.of()
                 : domain.config.ClassNameSourcePlan.labels(sourcePlan);
         Map<String, List<WikidataDynamicObject>> placeholders = new LinkedHashMap<>();
         for (WikidataDynamicObject object : WikidataObjectGraph.reachable(roots)) {
-            if (object == null || !WikidataIds.isQid(object.qid())) continue;
+            if (object == null || !WikidataIds.isQid(object.qid()) || alreadyPresent.contains(object.qid())) continue;
             if (model != null && sourcePlan != null && modeledWithoutSourceLabel(
                     object, model, labelClasses)) continue;
             String name = object.getDisplayName();

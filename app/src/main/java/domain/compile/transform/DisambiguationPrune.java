@@ -84,6 +84,17 @@ public final class DisambiguationPrune {
             Collection<WikidataDynamicObject> pool,
             WikidataApiClient api,
             GenerationLog log) {
+        return apply(model, pool, api, log, Set.of());
+    }
+
+    /** As {@link #apply(GeneratedProjectModel, Collection, WikidataApiClient, GenerationLog)},
+     *  without vetting the entities in {@code alreadyVetted} again. */
+    public static Set<WikidataDynamicObject> apply(
+            GeneratedProjectModel model,
+            Collection<WikidataDynamicObject> pool,
+            WikidataApiClient api,
+            GenerationLog log,
+            Set<String> alreadyVetted) {
 
         Set<WikidataDynamicObject> removed =
                 Collections.newSetFromMap(new IdentityHashMap<>());
@@ -117,7 +128,7 @@ public final class DisambiguationPrune {
         List<WikidataDynamicObject> reachable = collectReachable(pool);
         for (WikidataDynamicObject o : reachable) {
             String qid = o.qid();
-            if (qid == null || !WikidataIds.isQid(qid)) {
+            if (qid == null || !WikidataIds.isQid(qid) || alreadyVetted.contains(qid)) {
                 continue;
             }
             // Only vet STAMPED domain members; a wrong reference becomes one. Raw

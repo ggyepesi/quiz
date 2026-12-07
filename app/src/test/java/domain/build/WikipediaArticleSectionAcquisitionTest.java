@@ -30,7 +30,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class WikipediaArticleSectionAcquisitionTest {
@@ -85,11 +84,7 @@ class WikipediaArticleSectionAcquisitionTest {
         assertFalse(saved.wikipediaArticleAnswered());
         assertNull(saved.wikipediaArticle());
 
-        assertFalse(SelectedFieldAcquisition.hasWork(model, plan));
-        assertThrows(IllegalArgumentException.class, () -> SelectedFieldAcquisition.load(
-                model, plan, "range", List.of(saved), List.of(), services(uri -> {
-                    throw new AssertionError("Interactive field loading must not request the article.");
-                }), GenerationLog.NOOP, new CancellationToken()));
+
     }
 
     @Test void freshArticleReadsDistinguishMissingSectionsAndRedirectsFromFailures() throws Exception {

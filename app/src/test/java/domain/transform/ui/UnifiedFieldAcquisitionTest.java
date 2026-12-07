@@ -1,9 +1,7 @@
 package domain.transform.ui;
 
-import domain.workbench.ui.FieldReadingMenus;
 
 import dataset.DomainStorage;
-import domain.DomainModel;
 import domain.build.ProjectSave;
 import domain.config.FieldCardinality;
 import domain.config.FieldSourceBindings;
@@ -13,9 +11,6 @@ import domain.config.GeneratedProjectModel;
 import domain.config.GeneratedProjectModelStore;
 import domain.config.RuleDirection;
 import domain.config.TextSource;
-import domain.curation.Curatable;
-import domain.curation.CorrectionPolicy;
-import domain.curation.ManualCuration;
 import domain.datasource.schema.FieldType;
 import domain.datasource.api.SourceBinding;
 import domain.datasource.api.SourceBindingSlot;
@@ -25,15 +20,11 @@ import domain.datasource.wikipedia.WikipediaDatasourceProvider;
 import domain.datasource.text.TextDatasourceProvider;
 import domain.datasource.EvidenceRecipes;
 import domain.datasource.evidence.ArticleIntroduction;
-import domain.datasource.evidence.ExtractedClaim;
 import domain.datasource.evidence.SourceDocument;
 import domain.enrichment.EnrichmentDecision;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import domain.runtime.WikidataDynamicObject;
 import domain.transform.app.DomainCatalog;
 import domain.workbench.configuration.ui.ProjectConfigurationPanel;
-import domain.workbench.execution.ui.SwingQuerySession;
 import domain.workbench.execution.ui.SwingQueryRunner;
 import work.QueryContext;
 import domain.workbench.modelbuilder.ui.SingleRootClassModelPanel;
@@ -42,19 +33,11 @@ import domain.workbench.ui.WorkbenchActionResultNavigator;
 import domain.workbench.unified.ui.UnifiedWorkbenchPanel;
 import objectview.field.FieldAccess;
 import objectview.Viewable;
-import objectview.view.SearchableView;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.EnumSource;
-import org.junit.jupiter.params.provider.ValueSource;
 import process.swing.Dialogs.UnappliedEdits;
 import wikipedia.WikipediaArticleClient;
-import wikidata.api.WikidataApiClient;
-import wikidata.WikidataBinding;
-import wikidata.WikidataSparqlClient;
 import wikidata.query.core.Datasource;
-import wikidata.query.core.WikidataAccess;
 
 import javax.swing.JButton;
 import javax.swing.JLabel;
@@ -69,7 +52,6 @@ import java.awt.Component;
 import java.awt.Container;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -228,117 +210,6 @@ class UnifiedFieldAcquisitionTest {
         return storage;
     }
 
-    @Test void dbpediaCollectionReviewPersistsTheRecordForEachValue() throws Exception {
-        var storage = saveProject(FieldSourceType.DBPEDIA, "name", FieldCardinality.COLLECTION);
-        var open = DomainCatalog.modelBacked(storage).getFirst().opener();
-        var opened = open.open();
-        var backing = opened.capability(ProjectBacking.class);
-        String first = "http://dbpedia.org/resource/Anubis";
-        String second = "http://dbpedia.org/resource/Anpu";
-        var expected = Map.of("Anubis", first, "Anpu", second);
-        var completed = new CountDownLatch(1);
-        var reviewError = new AtomicReference<Throwable>();
-        var workbench = new AtomicReference<UnifiedWorkbenchPanel>();
-        try (var dbpedia = new WikidataSparqlClient("test", 1, "https://example.test/sparql") {
-            @Override public List<WikidataBinding> query(String sparql) {
-                return List.of(
-                        new WikidataBinding(Map.of("wd", "http://www.wikidata.org/entity/Q47534",
-                                "val", "Anubis", "dbr", first)),
-                        new WikidataBinding(Map.of("wd", "http://www.wikidata.org/entity/Q47534",
-                                "val", "Anpu", "dbr", second)));
-            }
-        }) {
-            var queries = WikidataAccess.of(null, new WikidataApiClient("test"))
-                    .with(Datasource.DBPEDIA, dbpedia).bind();
-            SwingUtilities.invokeAndWait(() -> {
-                var panel = new UnifiedWorkbenchPanel(opened, new SwingQuerySession(queries));
-                workbench.set(panel);
-                var values = openLoadAction(panel, backing);
-                values.acquisitionConfirmation((title, plan) -> true);
-                values.acquisitionReview((title, prompt, proposals, report, accept) -> {
-                    try {
-                        assertNull(value(opened));
-                        var decision = EnrichmentDecision.acceptDefault(proposals.getFirst());
-                        var candidate = decision.fields().getFirst().candidate();
-                        assertEquals(List.of("Anubis", "Anpu"), candidate.proposedValue());
-                        assertEquals(expected, recordUrls(candidate.evidence()));
-                        assertTrue(accept.test(List.of(decision)));
-                    } catch (Throwable failure) {
-                        reviewError.set(failure);
-                    } finally {
-                        completed.countDown();
-                    }
-                });
-                loadButton(values).doClick();
-            });
-            assertTrue(completed.await(10, TimeUnit.SECONDS));
-            assertNull(reviewError.get(), () -> String.valueOf(reviewError.get()));
-            var reopened = open.open();
-            assertEquals(List.of("Anubis", "Anpu"), value(reopened));
-            assertEquals(expected, recordUrls(reopened.capability(Curatable.class).curation()
-                    .corrections().getFirst().source().evidence()));
-        } finally {
-            if (workbench.get() != null) SwingUtilities.invokeAndWait(workbench.get()::close);
-        }
-    }
-
-    private static Map<Object, String> recordUrls(List<ExtractedClaim> claims) {
-        return claims.stream().collect(java.util.stream.Collectors.toMap(
-                ExtractedClaim::proposedValue, claim -> claim.evidence().getFirst().document().url()));
-    }
-
-    @Test void loadExecutesTheConfiguredWikipediaLeadProjectionAndKeepsTheArticleVersion()
-            throws Exception {
-        var storage = saveProject(FieldSourceType.WIKIPEDIA_ARTICLE_LEAD_SENTENCE, "");
-        var open = DomainCatalog.modelBacked(storage).getFirst().opener();
-        var opened = open.open();
-        var backing = opened.capability(ProjectBacking.class);
-        var completed = new CountDownLatch(1);
-        var reviewError = new AtomicReference<Throwable>();
-        var workbench = new AtomicReference<UnifiedWorkbenchPanel>();
-        var noNetwork = WikidataAccess.of(null, new WikidataApiClient("test") {
-            @Override protected JsonNode getEntitiesBatchWithRetry(
-                    List<String> ids, boolean claims, List<String> pids) {
-                throw new AssertionError("The retained introduction needs no remote acquisition");
-            }
-        }).bind();
-        try {
-            SwingUtilities.invokeAndWait(() -> {
-                var panel = new UnifiedWorkbenchPanel(opened, new SwingQuerySession(noNetwork));
-                workbench.set(panel);
-                var values = openLoadAction(panel, backing);
-                values.acquisitionConfirmation((title, plan) -> true);
-                values.acquisitionReview((title, prompt, proposals, report, accept) -> {
-                    try {
-                        assertNull(value(opened));
-                        var decision = EnrichmentDecision.acceptDefault(proposals.getFirst());
-                        assertNotNull(decision);
-                        assertEquals("Anubis guards the dead.",
-                                decision.fields().getFirst().candidate().proposedValue());
-                        assertTrue(accept.test(List.of(decision)));
-                    } catch (Throwable failure) {
-                        reviewError.set(failure);
-                    } finally {
-                        completed.countDown();
-                    }
-                });
-                loadButton(values).doClick();
-            });
-            assertTrue(completed.await(10, TimeUnit.SECONDS));
-            assertNull(reviewError.get(), () -> String.valueOf(reviewError.get()));
-            var reopened = open.open();
-            assertEquals("Anubis guards the dead.", value(reopened));
-            var source = reopened.capability(Curatable.class).curation().corrections().getFirst().source();
-            assertEquals("https://en.wikipedia.org/wiki/Anubis", source.recordUrl());
-            assertEquals("23", source.evidence().getFirst().evidence().getFirst().document().revision());
-        } finally {
-            if (workbench.get() != null) SwingUtilities.invokeAndWait(workbench.get()::close);
-        }
-    }
-
-    /** Applying a draft that changes another recipe rebuilds the recipe list. The recipe
-     *  being searched is unchanged, so its search continues on the same panel instead of
-     *  asking the reader to select it again. */
     @Test void applyingAnotherRecipesDraftBeforeFindKeepsTheChosenRecipesSearch() throws Exception {
         var storage = DomainStorage.in(directory.toFile());
         var project = new GeneratedProjectModel();
@@ -583,249 +454,6 @@ class UnifiedFieldAcquisitionTest {
         }
     }
 
-    @ParameterizedTest
-    @EnumSource(UnappliedEdits.class)
-    void loadAsksHowToHandleAnUnappliedFieldEdit(UnappliedEdits answer) throws Exception {
-        var opened = DomainCatalog.modelBacked(saveProject()).getFirst().opener().open();
-        var backing = opened.capability(ProjectBacking.class);
-        var field = backing.projectModel().rootClass().fields().getFirst();
-        var reads = new AtomicInteger();
-        var queries = new SwingQuerySession(WikidataAccess.of(null, new WikidataApiClient("test") {
-            @Override protected JsonNode getEntitiesBatchWithRetry(
-                    List<String> qids, boolean withClaims, List<String> pids) {
-                    reads.incrementAndGet();
-                    throw new AssertionError("No request should start without load confirmation");
-            }
-        }).bind());
-
-        SwingUtilities.invokeAndWait(() -> {
-            try (var panel = new UnifiedWorkbenchPanel(opened, queries)) {
-                var values = openLoadAction(panel, backing);
-                var cards = find(values, SearchableView.class, item -> true);
-                var selectedCard = opened.instances().iterator().next();
-                cards.renderContext().select(selectedCard);
-                var input = propertyInput(panel);
-                input.setText("P2561");
-                var questions = new ArrayList<String>();
-                find(panel, ProjectConfigurationPanel.class, item -> true)
-                        .unappliedDecision((construct, action) -> {
-                            questions.add(construct + " / " + action);
-                            return answer;
-                        });
-                var confirmedPlan = new AtomicReference<String>();
-                values.acquisitionConfirmation((title, plan) -> {
-                    confirmedPlan.set(plan);
-                    return false;
-                });
-                loadButton(values).doClick();
-
-                assertEquals(List.of("Field EgyptianDeity.givenLabel / loading values"), questions);
-                assertEquals(answer == UnappliedEdits.DISCARD ? "P1559" : "P2561", input.getText());
-                String applied = answer == UnappliedEdits.APPLY ? "P2561" : "P1559";
-                assertEquals(applied, field.mapping().propertyPid());
-                if (answer == UnappliedEdits.STAY) {
-                    assertNull(confirmedPlan.get(), "Stay stops before the load confirmation");
-                    assertTrue(backing.unsavedModelChanges().isEmpty());
-                } else {
-                    assertNotNull(confirmedPlan.get());
-                    assertTrue(confirmedPlan.get().contains(applied), confirmedPlan.get());
-                    assertTrue(confirmedPlan.get().contains("1</b> selected card"), confirmedPlan.get());
-                }
-                assertEquals(selectedCard, cards.renderContext().selected());
-                assertNull(value(opened));
-                assertEquals(0, reads.get());
-            }
-        });
-    }
-
-    @Test void aRefusedApplyStopsBeforeLoadConfirmation() throws Exception {
-        var opened = DomainCatalog.modelBacked(saveProject()).getFirst().opener().open();
-        var backing = opened.capability(ProjectBacking.class);
-        var field = backing.projectModel().rootClass().fields().getFirst();
-        SwingUtilities.invokeAndWait(() -> {
-            try (var panel = new UnifiedWorkbenchPanel(opened)) {
-                var values = openLoadAction(panel, backing);
-                var source = FieldReadingMenus.select(panel, "Wikipedia", "Text from a selected section");
-                find(panel, ProjectConfigurationPanel.class, item -> true)
-                        .unappliedDecision((construct, action) -> UnappliedEdits.APPLY);
-                values.acquisitionConfirmation((title, plan) -> {
-                    throw new AssertionError("A refused Apply must stop the load");
-                });
-                loadButton(values).doClick();
-
-                assertTrue(source.getText().startsWith("Wikipedia — Text from a selected section"));
-                assertEquals(FieldSourceType.SPARQL, field.mapping().sourceType());
-                assertEquals("P1559", field.mapping().propertyPid());
-                assertTrue(backing.unsavedModelChanges().isEmpty());
-                assertNull(value(opened));
-            }
-        });
-    }
-
-    @ParameterizedTest
-    @ValueSource(booleans = {false, true})
-    void applyThenLoadUsesTheNewPropertyAndAcceptedValuesSurviveReopening(boolean alreadyHasValue)
-            throws Exception {
-        DomainStorage storage = saveProject();
-        var modelFile = storage.modelFile("Egyptian Gods").toPath();
-        var originalModel = Files.readString(modelFile);
-        String existing = alreadyHasValue ? "New source value" : null;
-        if (alreadyHasValue) {
-            var curation = ManualCuration.forSnapshot(storage.snapshotFile("Egyptian Gods"));
-            curation.put("EgyptianDeity", "Q47534", "givenLabel", existing, "wikidata", null,
-                    CorrectionPolicy.FILL_IF_EMPTY, new domain.curation.ValueSource(
-                            "Wikidata", "Q47534", "P1559", "https://www.wikidata.org/wiki/Q47534"));
-            curation.save();
-        }
-        var open = DomainCatalog.modelBacked(storage).getFirst().opener();
-        DomainModel opened = open.open();
-        var backing = opened.capability(ProjectBacking.class);
-        var field = backing.projectModel().rootClass().fields().getFirst();
-        var reads = new AtomicInteger();
-        var queries = new SwingQuerySession(WikidataAccess.of(null, new WikidataApiClient("test") {
-            @Override protected JsonNode getEntitiesBatchWithRetry(
-                    List<String> qids, boolean withClaims, List<String> pids) throws Exception {
-                    assertEquals(List.of("Q47534"), qids);
-                    assertEquals(List.of("P2561"), pids);
-                    reads.incrementAndGet();
-                    return new ObjectMapper().readTree("""
-                            {"entities":{"Q47534":{"id":"Q47534","claims":{
-                             "P1559":[{"rank":"normal","mainsnak":{"snaktype":"value","datatype":"string",
-                                  "datavalue":{"type":"string","value":"Original source value"}}}],
-                             "P2561":[{"rank":"normal","mainsnak":{"snaktype":"value","datatype":"string",
-                                  "datavalue":{"type":"string","value":"New source value"}}}]
-                            }}}}
-                            """);
-            }
-        }).bind());
-        var workbench = new AtomicReference<UnifiedWorkbenchPanel>();
-        var accepted = new CountDownLatch(1);
-        var reviewError = new AtomicReference<Throwable>();
-        try {
-            SwingUtilities.invokeAndWait(() -> {
-                var panel = new UnifiedWorkbenchPanel(opened, queries);
-                workbench.set(panel);
-                var values = openLoadAction(panel, backing);
-                assertEquals(0, reads.get(), "selecting a field or action is inspection");
-
-                propertyInput(panel).setText("P2561");
-                find(panel, JButton.class, item -> "Apply field source".equals(item.getText())).doClick();
-                assertEquals(0, reads.get(), "applying configuration performs no lookup");
-                assertEquals("P2561", field.mapping().propertyPid());
-                values.acquisitionConfirmation((title, plan) -> {
-                    assertTrue(plan.contains("P2561"));
-                    assertFalse(plan.contains("P1559"));
-                    assertTrue(plan.contains("even where it already has a value"));
-                    return true;
-                });
-                values.acquisitionReview((title, prompt, proposals, report, accept) -> {
-                    try {
-                        assertEquals(existing, value(opened), "the lookup is read-only until accepted");
-                        if (alreadyHasValue) {
-                            assertEquals("P1559", opened.capability(Curatable.class).curation()
-                                    .corrections().getFirst().source().propertyId());
-                        }
-                        assertEquals(1, proposals.size());
-                        var decision = EnrichmentDecision.acceptDefault(proposals.getFirst());
-                        assertNotNull(decision);
-                        var proposal = decision.fields().getFirst().candidate();
-                        assertEquals("P2561", proposal.source().propertyId());
-                        assertEquals("New source value", proposal.proposedValue());
-                        assertEquals(alreadyHasValue, proposal.sourceUpdate());
-                        assertTrue(accept.test(List.of(decision)));
-                        assertEquals("New source value", value(opened));
-                    } catch (Throwable failure) {
-                        reviewError.set(failure);
-                    } finally {
-                        accepted.countDown();
-                    }
-                });
-
-                loadButton(values).doClick();
-                assertFalse(find(panel, JButton.class, item -> "Save domain…".equals(item.getText())).isEnabled());
-            });
-            assertTrue(accepted.await(10, TimeUnit.SECONDS), "the field lookup reached its review");
-            assertNull(reviewError.get(), () -> String.valueOf(reviewError.get()));
-            assertEquals(1, reads.get());
-            assertEquals(originalModel, Files.readString(modelFile));
-            assertTrue(Files.isRegularFile(opened.capability(Curatable.class).curation().file().toPath()));
-
-            backing.writeProjectModel();
-            var reopened = open.open();
-            assertEquals("P2561", reopened.capability(ProjectBacking.class).projectModel()
-                    .rootClass().fields().getFirst().mapping().propertyPid());
-            assertEquals("New source value", value(reopened));
-            assertEquals("P2561", reopened.capability(Curatable.class).curation()
-                    .corrections().getFirst().source().propertyId());
-            assertEquals(CorrectionPolicy.FILL_IF_EMPTY, reopened.capability(Curatable.class).curation()
-                    .corrections().getFirst().effectivePolicy());
-            var sameSource = new CountDownLatch(1);
-            SwingUtilities.invokeAndWait(() -> {
-                var values = find(workbench.get(), ValidationPanel.class, item -> true);
-                values.acquisitionReview((title, prompt, proposals, report, accept) -> {
-                    try {
-                        assertTrue(proposals.isEmpty(), "the accepted source is unchanged");
-                    } catch (Throwable failure) {
-                        reviewError.set(failure);
-                    } finally {
-                        sameSource.countDown();
-                    }
-                });
-                loadButton(values).doClick();
-            });
-            assertTrue(sameSource.await(10, TimeUnit.SECONDS));
-            assertNull(reviewError.get(), () -> String.valueOf(reviewError.get()));
-        } finally {
-            if (workbench.get() != null) SwingUtilities.invokeAndWait(workbench.get()::close);
-        }
-    }
-
-    /** A generated value the source still agrees with is confirmed, not offered as a
-     *  source update: accepting one would copy the snapshot into curation for every member. */
-    @Test void aGeneratedValueTheSourceStillGivesIsUnchangedNotASourceUpdate() throws Exception {
-        DomainStorage storage = saveProject(FieldSourceType.SPARQL, "P1559", FieldCardinality.SINGLE,
-                "Original source value");
-        DomainModel opened = DomainCatalog.modelBacked(storage).getFirst().opener().open();
-        var backing = opened.capability(ProjectBacking.class);
-        var queries = new SwingQuerySession(WikidataAccess.of(null, new WikidataApiClient("test") {
-            @Override protected JsonNode getEntitiesBatchWithRetry(
-                    List<String> qids, boolean withClaims, List<String> pids) throws Exception {
-                return new ObjectMapper().readTree("""
-                        {"entities":{"Q47534":{"id":"Q47534","claims":{
-                         "P1559":[{"rank":"normal","mainsnak":{"snaktype":"value","datatype":"string",
-                              "datavalue":{"type":"string","value":"Original source value"}}}]
-                        }}}}
-                        """);
-            }
-        }).bind());
-        var workbench = new AtomicReference<UnifiedWorkbenchPanel>();
-        var reviewed = new CountDownLatch(1);
-        var proposalsSeen = new AtomicReference<List<?>>();
-        try {
-            SwingUtilities.invokeAndWait(() -> {
-                var panel = new UnifiedWorkbenchPanel(opened, queries);
-                workbench.set(panel);
-                var values = openLoadAction(panel, backing);
-                values.acquisitionConfirmation((title, plan) -> true);
-                values.acquisitionReview((title, prompt, proposals, report, accept) -> {
-                    proposalsSeen.set(List.copyOf(proposals));
-                    reviewed.countDown();
-                });
-                loadButton(values).doClick();
-            });
-            assertTrue(reviewed.await(10, TimeUnit.SECONDS), "the load reached its review");
-            assertEquals(List.of(), proposalsSeen.get());
-            assertTrue(opened.capability(Curatable.class).curation().corrections().isEmpty(),
-                    "nothing is written to curation");
-        } finally {
-            if (workbench.get() != null) SwingUtilities.invokeAndWait(workbench.get()::close);
-        }
-    }
-
-    private static Object value(DomainModel domain) {
-        return FieldAccess.getPath(domain.instances().iterator().next(), "givenLabel");
-    }
-
     @Test void wikipediaSectionTextStaysInThePlanAndOffersNoInteractiveFieldLoad() throws Exception {
         var storage = DomainStorage.in(directory.toFile());
         var source = DomainStorage.in(Path.of("../data/wikidata").toFile());
@@ -862,21 +490,9 @@ class UnifiedFieldAcquisitionTest {
                         item -> "field.acquisition.plan".equals(item.getName())).getText();
                 assertTrue(plan.contains("Tree.description"), plan);
                 assertTrue(plan.contains("Text from a selected section"), plan);
-                selectAction(actions, "Field values");
-                find(actions, JLabel.class,
-                        item -> "Generate or Enrich fills fields configured with “Text from a selected section”.".equals(item.getText()));
-                assertThrows(AssertionError.class, () -> find(actions, JButton.class,
-                        item -> "Load values ↗".equals(item.getText())));
+                assertThrows(AssertionError.class, () -> selectAction(actions, "Field values"));
             }
         });
-    }
-
-    private static ValidationPanel openLoadAction(UnifiedWorkbenchPanel panel, ProjectBacking backing) {
-        var field = backing.projectModel().rootClass().fields().getFirst();
-        find(panel, SingleRootClassModelPanel.class, item -> true).selectField(field);
-        var actions = openDatasourceTab(panel);
-        selectAction(actions, "Field values");
-        return find(actions, ValidationPanel.class, item -> true);
     }
 
     private static WorkbenchActionResultNavigator openDatasourceTab(UnifiedWorkbenchPanel workbench) {
@@ -889,12 +505,6 @@ class UnifiedFieldAcquisitionTest {
 
     private static JTextField propertyInput(UnifiedWorkbenchPanel panel) {
         return find(panel, JTextField.class, item -> "field.source.property".equals(item.getName()));
-    }
-
-    private static JButton loadButton(ValidationPanel values) {
-        var load = find(values, JButton.class, item -> "Load values ↗".equals(item.getText()));
-        assertTrue(load.isEnabled());
-        return load;
     }
 
     private static void selectAction(WorkbenchActionResultNavigator actions, String caption) {

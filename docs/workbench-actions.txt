@@ -99,7 +99,7 @@
   box: Available actions
     button: Find text evidence…
     label: Run the configured Wikipedia evidence operation and review its proposals before staging them.
-    button: Load values ↗
+    button: Find data…
     label: Fetch this field from its configured primary and fallback sources.
   box: Wikidata
     label: Property

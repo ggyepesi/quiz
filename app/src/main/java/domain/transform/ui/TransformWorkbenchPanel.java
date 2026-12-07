@@ -14,10 +14,7 @@ import domain.config.ConfigurationReferenceInventory;
 import objectview.demo.MultiView;
 import objectview.render.GroupTreeView;
 import objectview.render.GroupMembersView;
-import work.CancellationToken;
 import process.ProcessInputHandler;
-import process.ProcessInputRequest;
-import process.swing.SwingProcessInput;
 import process.swing.SwingProcessRunner;
 import objectview.Viewable;
 import domain.group.ViewableGroup;
@@ -81,8 +78,6 @@ public final class TransformWorkbenchPanel extends JPanel implements AutoCloseab
     private final BoundedInstanceSelection datasourceSelection;
     private final DiscoveryWorkbench datasourceWorkbench;
     private final ConfiguredFieldEvidenceActions configuredFieldEvidence;
-    private final JPanel wikidataFieldActions = datasourceActionPlaceholder(
-            "Choose a field or modeled group to see its configured Wikidata actions.");
     private final JButton analyzeRelationsButton =
             new JButton("Analyze relations…");
     private final RelationClosurePathAction closurePath;
@@ -183,9 +178,6 @@ public final class TransformWorkbenchPanel extends JPanel implements AutoCloseab
                             controller, datasourceSelection, queries);
             var navigator = datasourceWorkbench.navigator();
             var selectedFieldSource = navigator.addSource("selected-field", "Selected field", null);
-            navigator.addAction(selectedFieldSource, "configured-field-values",
-                    "Load the current configured field", wikidataFieldActions,
-                    () -> showConfiguredFieldActions(wikidataFieldActions, false));
             configuredFieldEvidence = new ConfiguredFieldEvidenceActions(navigator,
                     selectedFieldSource, "configured-field-evidence", this::configuredEvidencePanel);
         } else {
@@ -372,12 +364,6 @@ public final class TransformWorkbenchPanel extends JPanel implements AutoCloseab
         return workbench;
     }
 
-    private static JPanel datasourceActionPlaceholder(String text) {
-        JPanel panel = new JPanel(new BorderLayout());
-        panel.setBorder(BorderFactory.createEmptyBorder(16, 18, 16, 18));
-        panel.add(new JLabel("<html>" + text + "</html>"), BorderLayout.NORTH);
-        return panel;
-    }
 
     private JButton button(String text, Runnable action) {
         JButton b = new JButton(text);
@@ -589,50 +575,6 @@ public final class TransformWorkbenchPanel extends JPanel implements AutoCloseab
         rightMode = RightMode.CURATING_FIELD;
         renderHolder.revalidate();
         renderHolder.repaint();
-    }
-
-    /** Reveal the ordinary configured-field workbench under its datasource tree node.
-     * The modeled-group members field is already declared by the model, so selecting a
-     * DeityGroup such as Assessors of Maat targets DeityGroup.members without asking the
-     * reader to select that same field again. Revealing this panel performs no request. */
-    private void showConfiguredFieldActions(JPanel host, boolean wikipedia) {
-        RenderedScope scope = renderedScope;
-        DomainField field = datasourceTargetField(scope);
-        host.removeAll();
-        if (scope == null) {
-            host.add(new JLabel("Wait for the current instance scope to finish rendering."),
-                    BorderLayout.NORTH);
-        } else if (field == null) {
-            host.add(new JLabel("<html>Select a field on the left. For a modeled group, "
-                    + "select one of its group nodes; its declared members field is used "
-                    + "automatically.</html>"), BorderLayout.NORTH);
-        } else if (scope.visibleMembers().isEmpty()) {
-            host.add(new JLabel("The current scope contains no instances."),
-                    BorderLayout.NORTH);
-        } else {
-            ValidationPanel panel = new ValidationPanel(
-                    controller.domain(), scope.visibleMembers(), queries.runner(),
-                    this::refreshAfterCuration,
-                    this::openScopedIdentities, purpose);
-            if (wikipedia) panel.showWikipediaEvidenceOnly();
-            String scopeLabel = scope.visibleMembers().size() + " "
-                    + scope.selectedType() + " instance"
-                    + (scope.visibleMembers().size() == 1 ? "" : "s")
-                    + " currently shown in DataSourceApp";
-            panel.useFixedTarget(field.type(), field.field(), scopeLabel);
-            JLabel title = new JLabel("<html><b>" + (wikipedia ? "Wikipedia" : "Wikidata")
-                    + " actions for " + field.displayPath() + "</b><br>"
-                    + (wikipedia
-                    ? "For a configured table-row field this includes the existing linked "
-                            + "members and proposes rows whose names have no Wikipedia link."
-                    : "Load uses this field's configured source; selecting this action has "
-                            + "not started a request.") + "</html>");
-            title.setBorder(BorderFactory.createEmptyBorder(3, 5, 5, 5));
-            host.add(title, BorderLayout.NORTH);
-            host.add(panel, BorderLayout.CENTER);
-        }
-        host.revalidate();
-        host.repaint();
     }
 
     /** Rebuilds the visible recipe children from the model's exact ordered list. The

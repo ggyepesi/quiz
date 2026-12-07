@@ -117,7 +117,7 @@
           <p class="source-lede">Wikidata supplies QIDs, labels, aliases, descriptions, statements, and properties. It also supplies bounded relation routes, article sitelinks, and computed counts.</p>
           <div class="columns">
             <div><h3>Configure it</h3><p>Start at the class: choose how to find its population (for example, a membership statement or explicit seed QIDs). Under the field’s <strong>Produced by</strong> settings, choose the property and direction, then any qualifier, bounds, or other options needed. Relation routes explicitly name their steps.</p></div>
-            <div><h3>What happens to the result</h3><p>Generate or Build materializes the configured population and fields. Enrich or Load values can fill configured fields for existing instances. A route links values; it does not admit new members. Separate Wikidata identities, retained statements and route evidence can be inspected on the resulting objects.</p></div>
+            <div><h3>What happens to the result</h3><p>Generate or Build materializes the configured population and fields. Enrich fills configured fields for existing instances. Its plan can limit the run to selected fields. A route links values; it does not admit new members. Separate Wikidata identities, retained statements and route evidence can be inspected on the resulting objects.</p></div>
           </div>
           
           <details>
@@ -237,7 +237,7 @@
       <section id="inspection" class="other">
         <h2>Inspection is not acquisition or acceptance</h2>
         <p><strong>Commons</strong> has a built-in discovery panel for structured depictions. It is a real external source but is not a standalone provider in the standard registry. <strong>Theoi</strong> is only a reference in the Perseus pilot and is not queried by the application.</p>
-        <p><strong>Discovery</strong> lets you inspect what the source says. <strong>Generate, Enrich, Build, or Load values</strong> execute the applicable configured operations. <strong>Find data</strong> can propose changes that remain proposals until you stage them. The field or class’s source description says what is read, when it runs, and what it may change.</p>
+        <p><strong>Discovery</strong> lets you inspect what the source says. <strong>Generate, Enrich, or Build</strong> execute the applicable configured operations. <strong>Find data</strong> can propose changes that remain proposals until you stage them. The field or class’s source description says what is read, when it runs, and what it may change.</p>
       </section>
       <footer><a href="index.html">Documentation index</a> · <a href="datasource-architecture.html">Datasource architecture and result lifecycles</a> · <a href="datasource-app.html">Datasource workbench design</a> · <a href="#orientation">Back to top</a></footer>
     </main>

@@ -24,6 +24,8 @@ public interface ProcessWorkflowAction<R, D> {
      */
     default String subject() { return ""; }
     ProcessWorkflowPlan plan();
+    /** Subscribe when controls in the plan can change its readiness to execute. */
+    default void onPlanChanged(Runnable listener) { }
     /** Optional executable pipeline shown consistently in Plan, Running and Results. */
     default ProcessWorkflowPipeline pipeline() { return null; }
     /** Optional presentation of consecutive phases as one block. */

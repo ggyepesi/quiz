@@ -119,12 +119,18 @@ public final class SourceExecutionPlan {
 
     public List<Step> steps() { return steps; }
 
+    public record Field(String className, String path) { }
+
     /** The already prepared value steps for one field, including its production-site
      * overrides. Review-only evidence is a separate explicit action. */
     public SourceExecutionPlan fieldValues(String className, String fieldPath) {
+        return fieldValues(List.of(new Field(className, fieldPath)));
+    }
+
+    public SourceExecutionPlan fieldValues(Collection<Field> fields) {
+        var selected = java.util.Set.copyOf(fields);
         return new SourceExecutionPlan(steps(BindingScope.FIELD_VALUE).stream()
-                .filter(step -> className.equals(step.target().className())
-                        && fieldPath.equals(step.target().fieldPath())
+                .filter(step -> selected.contains(new Field(step.target().className(), step.target().fieldPath()))
                         && step.target().slot().suppliesFieldValues())
                 .toList());
     }

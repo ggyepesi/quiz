@@ -144,11 +144,14 @@ public final class GenerateDomainPipeline {
 
     /** The additive network recipe over an existing population. */
     public static ProcessWorkflowPipeline configuredEnrich(List<String> details) {
-        return configuredEnrich(details, List.of());
+        var external = phase(EXTERNAL_EVIDENCE, "External evidence",
+                "Acquire field values for the chosen scope.",
+                List.of("See Scope for the fields and their sources."));
+        return configuredEnrich(details, external);
     }
 
     private static ProcessWorkflowPipeline configuredEnrich(
-            List<String> details, List<ExternalSource> external) {
+            List<String> details, ProcessWorkflowPipeline.Phase external) {
         return new ProcessWorkflowPipeline(List.of(
                 phase(PLAN, "Prepare enrich",
                         "Freeze and compile the model, then stage a copy of the saved graph.",
@@ -156,9 +159,7 @@ public final class GenerateDomainPipeline {
                 phase(SEMANTIC, "Semantic",
                         "Load declared properties, settle kinds and compose owned parts.",
                         List.of()),
-                phase(EXTERNAL_EVIDENCE, "External evidence",
-                        "Acquire the field sources scheduled for Enrich.",
-                        externalDetails(external), externalExplanation(external)),
+                external,
                 phase(CONSTRUCT, "Construct",
                         "Replay the transforms safe for an already-reified pool.", List.of()),
                 phase(LABELS, "Labels",
@@ -177,7 +178,11 @@ public final class GenerateDomainPipeline {
         requirePlanned(run, PipelinePhase.RESOLVE_SEMANTIC_WORKLIST);
         requirePlanned(run, PipelinePhase.ACQUIRE_EXTERNAL_EVIDENCE);
         requirePlanned(run, PipelinePhase.REFRESH_DERIVED_VALUES);
-        return configuredEnrich(details, externalSources(run.domainSources(), SourceEffect.Stage.ENRICH));
+        var sources = externalSources(run.domainSources(), SourceEffect.Stage.ENRICH);
+        var external = phase(EXTERNAL_EVIDENCE, "External evidence",
+                "Acquire the field sources scheduled for Enrich.",
+                externalDetails(sources), externalExplanation(sources));
+        return configuredEnrich(details, external);
     }
 
     private static void requirePlanned(CompiledPipelineRun run, PipelinePhase phase) {

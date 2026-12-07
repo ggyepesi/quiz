@@ -83,10 +83,8 @@ class GenerationWorkflowsTest {
 
         assertEquals("enrich", enrich.id());
         assertEquals("Enrich domain", enrich.plan().title());
-        assertEquals("Will not run — Enrich adds values without reifying statements",
-                scopeValue(enrich, "Self-reference rule"));
-        assertTrue(enrich.pipeline().snapshot().stream().anyMatch(state ->
-                state.phase().details().contains("Position — P18")));
+        assertEquals("Scope", enrich.plan().tabs().getFirst().title());
+        assertEquals("Whole domain", enrich.process().plan().parameters().get("Scope"));
         assertInstanceOf(GenerationOperationProcess.class, enrich.process());
 
         var actions = List.of(generateClass, generateDomain, remap, enrich);
@@ -101,7 +99,9 @@ class GenerationWorkflowsTest {
         }
         for (var action : actions) {
             for (var tab : action.plan().tabs()) {
-                assertDeclaresWhatItWrites(tab.cards().getFirst());
+                if (tab.content() == null) {
+                    assertDeclaresWhatItWrites(tab.cards().getFirst());
+                }
             }
             assertDeclaresWhatItWrites(action.results(ProcessOutcome.succeeded(run, "Done"))
                     .tabs().getFirst().cards().getFirst().view());

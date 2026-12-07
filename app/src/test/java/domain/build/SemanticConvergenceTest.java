@@ -242,6 +242,53 @@ class SemanticConvergenceTest {
                 "not acquiring is a run policy, not a new acquisition failure");
     }
 
+    /**
+     * A field-scoped Enrich used to skip remote kind classification altogether, so an entity
+     * its selected field reached stayed unclassified and the run reported nothing. It now
+     * settles the entities it reached itself and leaves those the previous run settled.
+     */
+    @Test void aFieldScopedRunSettlesOnlyTheKindsOfEntitiesItReached() {
+        GeneratedProjectModel model = kindModel();
+        WikidataDynamicObject earlier = new WikidataDynamicObject("Q1", "an earlier nominee");
+        earlier.type("Nominee");
+        WikidataDynamicObject reached = new WikidataDynamicObject("Q2", "a newly reached nominee");
+        reached.type("Nominee");
+        WikidataDynamicObject unknown = new WikidataDynamicObject("Q3", "an unavailable nominee");
+        unknown.type("Nominee");
+        var records = new java.util.ArrayList<WikidataDynamicObject>();
+        for (var nominee : List.of(earlier, reached, unknown)) {
+            WikidataDynamicObject record = new WikidataDynamicObject("N" + nominee.qid(), "a nomination");
+            record.type("Nomination");
+            record.put("nominee", nominee);
+            records.add(record);
+        }
+        var asked = new java.util.ArrayList<String>();
+        var api = new FakeWikidataApiClient() {
+            @Override public PartialEntities getEntityClaimsPartial(
+                    List<String> qids, List<String> claimPids, BatchLog batchLog) {
+                asked.addAll(qids);
+                var answer = super.getEntityClaimsPartial(qids, claimPids, batchLog);
+                return new PartialEntities(answer.entities(), qids.contains("Q3") ? 1 : 0,
+                        qids.contains("Q3") ? List.of("Q3") : List.of());
+            }
+        }.entity("Q1", "an earlier nominee", java.util.Map.of("P31", List.of("Q5")))
+                .entity("Q2", "a newly reached nominee", java.util.Map.of("P31", List.of("Q5")));
+        var pool = new java.util.ArrayList<WikidataDynamicObject>(records);
+        pool.addAll(List.of(earlier, reached, unknown));
+        var plan = domain.datasource.api.SourceExecutionPlan.compile(List.of(),
+                domain.datasource.Datasources.standard());
+        GenerationQualityTracker quality = new GenerationQualityTracker();
+
+        SemanticConvergence.apply(model, pool, pool, api, null, List.of(), quality, plan,
+                java.util.Set.of("NQ1", "Q1"));
+
+        assertEquals("Person", reached.typeName());
+        assertEquals("Nominee", earlier.typeName(), "the previous run already settled it");
+        assertFalse(asked.contains("Q1"), "the previous run already settled " + asked);
+        assertFalse(quality.quality().complete(), "an entity whose kind could not be read is reported");
+        assertTrue(quality.quality().toString().contains("Q3"), quality.quality().toString());
+    }
+
     private static GeneratedProjectModel kindModel() {
         GeneratedProjectModel model = new GeneratedProjectModel();
         GeneratedClassModel nomination = new GeneratedClassModel("Nomination");

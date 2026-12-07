@@ -95,10 +95,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
-import domain.config.GeneratedProjectModel;
-import domain.datasource.api.SourceExecutionPlan;
-import domain.enrichment.LoadFieldValuesProcess;
-import domain.build.SelectedFieldAcquisition;
 import domain.DomainField;
 import domain.DomainModel;
 import domain.DomainSchemas;
@@ -217,9 +213,6 @@ public final class ValidationPanel extends JPanel {
     /** Exact visible recipe chosen by the action tree. Null only in the full field
      *  editor, where the model's configured recipe inventory is shown separately. */
     private SourceBinding fixedCandidateEvidence;
-    private SourceExecutionPlan configuredValues;
-    private GeneratedProjectModel configuredValueModel;
-    private String configuredValueDescription;
     private JPanel fixedTargetSummary;
     private BooleanSupplier beforeLoad = () -> true;
     private java.util.function.Consumer<Boolean> onAcquisition = running -> { };
@@ -475,32 +468,6 @@ public final class ValidationPanel extends JPanel {
         add(instancesHolder, BorderLayout.CENTER);
         revalidate();
         repaint();
-    }
-
-    /** The field editor already owns source configuration. This action reviews values only. */
-    public void useConfiguredValueTarget(String type, String field,
-            GeneratedProjectModel model, SourceExecutionPlan plan, String description,
-            BooleanSupplier beforeLoad, java.util.function.Consumer<Boolean> running) {
-        boolean sameTarget = configuredValues != null && type.equals(selectedFieldType)
-                && field.equals(selectedFieldPath);
-        configuredValueModel = model;
-        configuredValues = plan;
-        configuredValueDescription = description;
-        cancelProcessButton.setText("Cancel load");
-        this.beforeLoad = beforeLoad;
-        onAcquisition = running;
-        if (sameTarget) {
-            // Applying a field-source edit changes the action, not the chosen cards.
-            BorderLayout layout = (BorderLayout) instancesHolder.getLayout();
-            var actions = layout.getLayoutComponent(BorderLayout.NORTH);
-            if (actions != null) instancesHolder.remove(actions);
-            showFieldActions();
-            instancesHolder.revalidate();
-            instancesHolder.repaint();
-        } else {
-            acceptedOutcome.setText("");
-            useFixedTarget(type, field, "Select cards to limit the load to those instances");
-        }
     }
 
     public void cancelFindData() {
@@ -868,20 +835,10 @@ public final class ValidationPanel extends JPanel {
 
     /** Curate actions ORGANISED BY DATA SOURCE: what to fetch is configured per source
      *  (Wikidata: its identity + the property; Wikipedia: the fallback infobox property),
-     *  then one "Load values" triggers the fetch. Manual entry is a separate by-hand path.
+     *  then Find data retrieves the proposed values. Manual entry is a separate by-hand path.
      *  A reference field is out of scope for now. */
     private void populateCurateActions(JPanel target) {
         DomainField field = selectedDomainField();
-        if (configuredValues != null) {
-            target.add(headerLine(batchTargetLabel));
-            checkButton.setText("Load values ↗");
-            boolean available = canLoadConfiguredValues();
-            checkButton.setEnabled(!acquisitionRunning && available);
-            target.add(new WorkbenchActionList(List.of(new WorkbenchActionList.Item(checkButton,
-                    available ? "Run the field acquisition plan and review the values it supplies."
-                            : "Enrich has no field value acquisition to run for this selection."))));
-            return;
-        }
         boolean media = field != null && field.kind() == objectview.field.FieldKind.MEDIA;
         boolean sourceActions = purpose.showsDatasourceActions();
         boolean localActions = purpose.showsTransformActions();
@@ -1090,7 +1047,7 @@ public final class ValidationPanel extends JPanel {
 
         // Load is available for MEDIA too: findData fetches images per entity from their
         // media provider (no property to pick), so an image field is fillable, not inert.
-        checkButton.setText("Load values ↗");
+        checkButton.setText("Find data…");
         checkButton.setToolTipText(media
                 ? "Fetch images for these members from Wikidata (P18) / Wikimedia Commons"
                 : "Fetch values for these members from the configured source(s)");
@@ -1211,10 +1168,6 @@ public final class ValidationPanel extends JPanel {
 
     /** Batch the same reusable Find Data process over every missing member. */
     private void onCheck() {
-        if (configuredValues != null) {
-            loadConfiguredValues();
-            return;
-        }
         if (selectedFieldPath != null) {
             findData();
         }
@@ -1252,30 +1205,6 @@ public final class ValidationPanel extends JPanel {
         runFillBatch(path);
     }
 
-    private boolean canLoadConfiguredValues() {
-        return selectedFieldPath != null && curationStore() != null && !actionInstances().isEmpty()
-                && SelectedFieldAcquisition.hasWork(configuredValueModel, configuredValues);
-    }
-
-    private void loadConfiguredValues() {
-        if (acquisitionRunning || !beforeLoad.getAsBoolean() || !canLoadConfiguredValues()) return;
-        var members = actionInstances();
-        String selection = selectedCards.isEmpty() ? "instance(s)" : "selected card(s)";
-        String description = configuredValueDescription.replace("&", "&amp;")
-                .replace("<", "&lt;").replace(">", "&gt;").replace("\n", "<br>");
-        if (!confirmAcquisition.test("Load values", "<html><b>Load values for " + selectedFieldType + "." + selectedFieldPath
-                + "</b><br>Members: <b>" + members.size() + "</b> " + selection
-                + "<br><br>" + description
-                + "<br><br>Read this field even where it already has a value. "
-                + "Accept a proposal to apply a replacement or update its source.</html>")) return;
-        var process = new LoadFieldValuesProcess(domain, configuredValueModel, selectedFieldType,
-                selectedFieldPath, configuredValues, members);
-        runReview(process, result -> new ReviewResults(result.proposals(),
-                        List.of(SourceYieldCards.summary("Field acquisition", result.notices()))),
-                "Review acquired values — " + selectedFieldPath,
-                "Review the values supplied by the field acquisition plan.", "Load field values failed");
-    }
-
     private java.util.function.BiPredicate<String, String> confirmAcquisition = (title, plan) -> JOptionPane.showConfirmDialog(
             this, new JLabel(plan), title, JOptionPane.OK_CANCEL_OPTION,
             JOptionPane.PLAIN_MESSAGE) == JOptionPane.OK_OPTION;
@@ -1297,7 +1226,7 @@ public final class ValidationPanel extends JPanel {
         FieldSourceMapping source = media ? null : sourceFor(key);
         FieldSourceMapping fallback = media ? null : fallbackSourceFor(key);
 
-        StringBuilder plan = new StringBuilder("<html><b>Load values for ")
+        StringBuilder plan = new StringBuilder("<html><b>Find data for ")
                 .append(key.type()).append('.').append(key.path())
                 .append("</b><br><br>");
         List<Viewable> targets = actionInstances();
@@ -1313,7 +1242,7 @@ public final class ValidationPanel extends JPanel {
         }
         plan.append("<br>Fetch values for eligible members and show them for review.</html>");
 
-        return confirmAcquisition.test("Load values", plan.toString());
+        return confirmAcquisition.test("Find data", plan.toString());
     }
 
     private static String describe(FieldSourceMapping source) {
@@ -1842,7 +1771,6 @@ public final class ValidationPanel extends JPanel {
 
     private void acquisitionFinished() {
         acquisitionRunning = false;
-        if (configuredValues != null) checkButton.setEnabled(canLoadConfiguredValues());
         onAcquisition.accept(false);
     }
 
@@ -1949,7 +1877,7 @@ public final class ValidationPanel extends JPanel {
     }
 
     /** Reviews configured evidence from versioned Wikipedia prose. This is deliberately
-     * a separate action from Load values: a mention may corroborate an existing value or,
+     * a separate action from Find data: a mention may corroborate an existing value or,
      * when the model says so, nominate an already-typed instance; neither is automatic
      * field inference. */
     private void findWikipediaEvidence() {

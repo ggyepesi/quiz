@@ -16,7 +16,7 @@ class FieldAcquisitionUiOwnershipTest {
                 "src/main/java/domain/transform/ui/ValidationPanel.java"));
         assertEquals(1, occurrences(validation, "findDataRunner.run("));
         assertEquals(1, occurrences(validation, "runReview(new FindDataBatchProcess("));
-        assertEquals(1, occurrences(validation, "new LoadFieldValuesProcess("));
+        assertFalse(validation.contains("Load values"));
         assertEquals(1, occurrences(validation,
                 "FindDataBatchReviewPanel.showReview("));
     }
