@@ -12,6 +12,35 @@
 
     <artifactId>quiz</artifactId>
 
+    <properties>
+        <legacyLogoResources>flag/logos/svg/**</legacyLogoResources>
+    </properties>
+
+    <build>
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+                <excludes>
+                    <!-- The old logo artwork is opt-in from local files. -->
+                    <exclude>${legacyLogoResources}</exclude>
+                </excludes>
+            </resource>
+        </resources>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <version>3.4.1</version>
+                <configuration>
+                    <!-- A previously built target directory may still have the old copies. -->
+                    <excludes>
+                        <exclude>${legacyLogoResources}</exclude>
+                    </excludes>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+
     <dependencies>
         <!-- The rendering/search library module. -->
         <dependency>

@@ -1,0 +1,35 @@
+{
+  "version" : 1,
+  "constructs" : [ {
+    "declarationId" : "decl:eafc1afa-ef79-4ac4-a0ac-588d538c36ec",
+    "name" : "SportTeam",
+    "kind" : "CLASS",
+    "artifact" : "sportsteams.snapshot.json"
+  }, {
+    "declarationId" : "decl:fd44d9cc-08a3-472d-b01c-9dc9eb3ae4f4",
+    "name" : "League",
+    "kind" : "CLASS",
+    "artifact" : "sportsteams.snapshot.json"
+  }, {
+    "declarationId" : "decl:494661b3-f012-42a8-b60a-4393ed8fe92e",
+    "name" : "Venue",
+    "kind" : "CLASS",
+    "artifact" : "sportsteams.snapshot.json"
+  }, {
+    "declarationId" : "decl:6726c09f-6a86-46f1-8c24-4b41efdcfec8",
+    "name" : "Place",
+    "kind" : "CLASS",
+    "artifact" : "sportsteams.snapshot.json"
+  }, {
+    "declarationId" : "decl:db36e9a3-0216-4e5e-863b-eaa28e869671",
+    "name" : "Coach",
+    "kind" : "CLASS",
+    "artifact" : "sportsteams.snapshot.json"
+  }, {
+    "declarationId" : "decl:7699623e-4d4f-42f5-9691-d4618079ff28",
+    "name" : "Country",
+    "kind" : "CLASS",
+    "artifact" : "sportsteams.snapshot.json"
+  } ],
+  "snapshotSignature" : "model-v2:940658927b8081516c4ae3e3a9f37f6903635e5fd14ab77ab46a8f4e2079ecb4"
+}

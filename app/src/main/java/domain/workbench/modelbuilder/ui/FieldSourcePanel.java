@@ -273,6 +273,11 @@ public class FieldSourcePanel extends JPanel {
     // those whose qualifier has one of the allowed values. Both blank = all of them.
     private final JTextField conditionQualifierField = new JTextField(6);
     private final JTextField conditionValuesField = new JTextField(14);
+    // The condition's form: the qualifier has one of the values, or is absent.
+    private static final String CONDITION_ONE_OF = "is one of";
+    private static final String CONDITION_ABSENT = "is absent";
+    private final JComboBox<String> conditionTestBox =
+            new JComboBox<>(new String[]{CONDITION_ONE_OF, CONDITION_ABSENT});
     private final JComboBox<QualifierDateMode> qualifierDateModeBox =
             new JComboBox<>(QualifierDateMode.values());
     private final JLabel propertyLabel = new JLabel("(not selected)");
@@ -1325,6 +1330,9 @@ public class FieldSourcePanel extends JPanel {
         conditionQualifierField.setText(condition == null ? "" : condition.qualifierPid());
         conditionValuesField.setText(condition == null
                 ? "" : String.join(" ", condition.allowedQids()));
+        conditionTestBox.setSelectedItem(condition != null && condition.absent()
+                ? CONDITION_ABSENT : CONDITION_ONE_OF);
+        conditionValuesField.setEnabled(condition == null || !condition.absent());
         qualifierDateModeBox.setSelectedItem(mapping.qualifierDateMode());
         propertyLabel.setText(mapping.propertyLabel());
         refreshFallbackLabel();
@@ -2015,7 +2023,8 @@ public class FieldSourcePanel extends JPanel {
         return wikidata.QualifierCondition.of(
                 RuleNode.cleanPid(conditionQualifierField.getText()),
                 java.util.Arrays.asList(
-                        conditionValuesField.getText().trim().split("[,;\\s]+")));
+                        conditionValuesField.getText().trim().split("[,;\\s]+")),
+                CONDITION_ABSENT.equals(conditionTestBox.getSelectedItem()));
     }
 
     private static void applicable(FormRow row, boolean applicable) {
@@ -2142,7 +2151,9 @@ public class FieldSourcePanel extends JPanel {
         String conditionTip = "<html>Read only the statements of this property whose "
                 + "<b>qualifier</b> has one of the allowed values — e.g. apparent "
                 + "magnitude (P1215) only in the V band: qualifier <b>P1227</b>, one of "
-                + "<b>Q4892529</b>.<br>The filter, the ranking and the stored value all "
+                + "<b>Q4892529</b>.<br>Or only those <b>without</b> the qualifier — "
+                + "e.g. a team's current head coach: qualifier <b>P582</b> (end time) "
+                + "is absent.<br>The filter, the ranking and the stored value all "
                 + "read those statements. Of them, the preferred ones are used when "
                 + "any match. Blank = every statement.</html>";
         conditionQualifierField.setToolTipText(conditionTip);
@@ -2150,7 +2161,10 @@ public class FieldSourcePanel extends JPanel {
         JPanel conditionPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
         conditionPanel.add(new JLabel("qualifier"));
         conditionPanel.add(WikidataIdLines.pid(conditionQualifierField));
-        conditionPanel.add(new JLabel("is one of"));
+        conditionTestBox.setToolTipText(conditionTip);
+        conditionTestBox.addActionListener(e -> conditionValuesField.setEnabled(
+                !CONDITION_ABSENT.equals(conditionTestBox.getSelectedItem())));
+        conditionPanel.add(conditionTestBox);
         conditionPanel.add(WikidataIdLines.qidList(conditionValuesField));
         qualifierConditionRow = FormRow.add(
                 form, c, y++, "Only statements where:", conditionPanel);
@@ -3761,6 +3775,7 @@ public class FieldSourcePanel extends JPanel {
         valueLanguageField.setText("");
         conditionQualifierField.setText("");
         conditionValuesField.setText("");
+        conditionTestBox.setSelectedItem(CONDITION_ONE_OF);
         // A blank form is a field about to be created, and a new field keeps what
         // the source states; an existing field's own value replaces this on load.
         qualifierDateModeBox.setSelectedItem(QualifierDateMode.DATE);

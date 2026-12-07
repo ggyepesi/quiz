@@ -1,5 +1,8 @@
 package wikidata;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonInclude;
+
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -11,6 +14,10 @@ import java.util.function.Function;
  * {@code qualifierPid} with one of {@code allowedQids} — e.g. an apparent magnitude
  * (P1215) stated in the V band (P1227 = Q4892529), where Wikidata keeps one statement
  * per photometric band and an unranked star otherwise answers with every band.
+ * Or, when {@code absent}, only those WITHOUT that qualifier — e.g. a team's head coach
+ * (P286) without an end time (P582), where Wikidata keeps every former coach at normal
+ * rank. A qualifier with an unknown value counts as present (the coach did leave); an
+ * explicit "no value" counts as absent.
  *
  * <p>The meaning is fixed here, once, for every reader (the SPARQL patterns and the
  * wbgetentities claims alike): deprecated statements never count; of the statements
@@ -19,12 +26,17 @@ import java.util.function.Function;
  * whose preferred statement is in another band still reads its V-band value, and a
  * star with no V-band statement has no value at all.
  */
-public record QualifierCondition(String qualifierPid, List<String> allowedQids) {
+public record QualifierCondition(String qualifierPid, List<String> allowedQids,
+        @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean absent) {
 
+    /** How a statement without a value carries a qualifier, as both claim parsers write it. */
+    public static final String NO_VALUE = "[novalue]";
+
+    @JsonCreator
     public QualifierCondition {
         qualifierPid = qualifierPid == null ? "" : qualifierPid.trim();
         LinkedHashSet<String> clean = new LinkedHashSet<>();
-        if (allowedQids != null) {
+        if (allowedQids != null && !absent) {
             for (String qid : allowedQids) {
                 if (qid != null && !qid.isBlank()) clean.add(qid.trim());
             }
@@ -32,21 +44,43 @@ public record QualifierCondition(String qualifierPid, List<String> allowedQids) 
         allowedQids = List.copyOf(clean);
     }
 
-    /** Null when nothing is configured, so an absent condition stays absent. */
-    public static QualifierCondition of(String qualifierPid, List<String> allowedQids) {
-        QualifierCondition condition = new QualifierCondition(qualifierPid, allowedQids);
-        return condition.qualifierPid().isBlank() && condition.allowedQids().isEmpty()
-                ? null : condition;
+    /** Statements whose qualifier has one of {@code allowedQids}. */
+    public QualifierCondition(String qualifierPid, List<String> allowedQids) {
+        this(qualifierPid, allowedQids, false);
     }
 
-    /** A qualifier property and at least one allowed value, all well formed. */
+    /** Statements without {@code qualifierPid}. */
+    public static QualifierCondition absent(String qualifierPid) {
+        return new QualifierCondition(qualifierPid, List.of(), true);
+    }
+
+    /** Null when nothing is configured, so an absent condition stays absent. */
+    public static QualifierCondition of(String qualifierPid, List<String> allowedQids) {
+        return of(qualifierPid, allowedQids, false);
+    }
+
+    /** As {@link #of(String, List)}, for either form of condition. */
+    public static QualifierCondition of(String qualifierPid, List<String> allowedQids,
+            boolean absent) {
+        QualifierCondition condition = new QualifierCondition(qualifierPid, allowedQids, absent);
+        return condition.qualifierPid().isBlank() && condition.allowedQids().isEmpty()
+                && !absent ? null : condition;
+    }
+
+    /** A well-formed qualifier property and, unless absent, at least one allowed value. */
     public boolean complete() {
-        return WikidataIds.isPid(qualifierPid) && !allowedQids.isEmpty()
+        if (!WikidataIds.isPid(qualifierPid)) return false;
+        return absent || !allowedQids.isEmpty()
                 && allowedQids.stream().allMatch(WikidataIds::isQid);
     }
 
     /** Whether one statement's qualifiers satisfy the condition. */
     public boolean matches(Map<String, List<String>> qualifiers) {
+        if (absent) {
+            List<String> values = qualifiers == null
+                    ? List.of() : qualifiers.getOrDefault(qualifierPid, List.of());
+            return values.stream().allMatch(NO_VALUE::equals);
+        }
         if (qualifiers == null) return false;
         for (String value : qualifiers.getOrDefault(qualifierPid, List.of())) {
             if (allowedQids.contains(value)) return true;
@@ -74,8 +108,10 @@ public record QualifierCondition(String qualifierPid, List<String> allowedQids) 
         return List.copyOf(preferred.isEmpty() ? normal : preferred);
     }
 
-    /** "P1227 is one of Q4892529" — for logs, explanations and validation messages. */
+    /** "P1227 is one of Q4892529" or "P582 is absent" — for logs, explanations and
+     *  validation messages. */
     public String display() {
+        if (absent) return qualifierPid + " is absent";
         return qualifierPid + " is one of " + String.join(", ", allowedQids);
     }
 

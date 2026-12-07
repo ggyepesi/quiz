@@ -1670,16 +1670,9 @@ public class WikidataApiClient {
             String rank = claim.path("rank").asText("normal");
             if ("deprecated".equals(rank)) continue;
             String value = snakValue(claim.path("mainsnak").path("datavalue"));
-            Map<String, List<String>> qualifiers = new LinkedHashMap<>();
-            claim.path("qualifiers").fields().forEachRemaining(entry -> {
-                List<String> decoded = new ArrayList<>();
-                for (JsonNode snak : entry.getValue()) {
-                    String q = snakValue(snak.path("datavalue"));
-                    if (q != null) decoded.add(q);
-                }
-                if (!decoded.isEmpty()) qualifiers.put(entry.getKey(), List.copyOf(decoded));
-            });
-            out.add(new ApiEntity.ApiClaimValue(value, qualifiers, rank));
+            // The same qualifier reading as statement details, valueless markers included,
+            // so a condition on an absent qualifier decides alike on both paths.
+            out.add(new ApiEntity.ApiClaimValue(value, parseSnaks(claim.path("qualifiers")), rank));
         }
         return java.util.Collections.unmodifiableList(out);
     }
@@ -1830,7 +1823,7 @@ public class WikidataApiClient {
                 if (value == null) {
                     String kind = snak.path("snaktype").asText("");
                     if ("somevalue".equals(kind) || "novalue".equals(kind)) {
-                        value = "[" + kind + "]";
+                        value = "[" + kind + "]"; // QualifierCondition.NO_VALUE for novalue
                     }
                 }
                 if (value != null) values.add(value);

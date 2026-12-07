@@ -183,7 +183,7 @@ public class FieldSourceMapping {
     public void qualifierCondition(wikidata.QualifierCondition value) {
         qualifierCondition = value == null
                 ? null : wikidata.QualifierCondition.of(
-                        value.qualifierPid(), value.allowedQids());
+                        value.qualifierPid(), value.allowedQids(), value.absent());
     }
 
     public String subjectField() {

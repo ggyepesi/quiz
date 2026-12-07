@@ -10,6 +10,7 @@ import java.nio.file.Path;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -99,5 +100,42 @@ class QualifierConditionModelTest {
         magnitude(related).mapping().productionKind(FieldProductionKind.CHILD_OBJECTS);
         assertTrue(errors(related).stream().anyMatch(m -> m.contains("related objects")),
                 errors(related).toString());
+    }
+
+    @Test void anAbsentConditionIsSavedLoadedAndBoundWithTheField(@TempDir Path dir) throws Exception {
+        GeneratedProjectModel project = stars();
+        magnitude(project).mapping().qualifierCondition(QualifierCondition.absent("P582"));
+        FieldSourceBindings.synchronizeForSave(project);
+        File file = dir.resolve("stars.model.json").toFile();
+        GeneratedProjectModelStore store = new GeneratedProjectModelStore();
+        store.save(project, file);
+
+        GeneratedFieldModel loaded = magnitude(store.load(file));
+        assertEquals(QualifierCondition.absent("P582"), loaded.mapping().qualifierCondition());
+        assertEquals("true", FieldSourceBindings.binding(loaded,
+                domain.datasource.api.SourceBindingSlot.PRIMARY_FIELD_VALUE)
+                .recipe().parameter(FieldSourceBindings.CONDITION_ABSENT));
+        assertEquals(List.of(), errors(store.load(file)));
+        FieldSourceMapping site = new FieldSourceMapping();
+        site.copyAcquisitionFrom(loaded.mapping());
+        assertEquals(QualifierCondition.absent("P582"), site.qualifierCondition());
+    }
+
+    @Test void aOneOfConditionWritesNoAbsentFlag(@TempDir Path dir) throws Exception {
+        File file = dir.resolve("stars.model.json").toFile();
+        new GeneratedProjectModelStore().save(stars(), file);
+        assertFalse(java.nio.file.Files.readString(file.toPath()).contains("\"absent\""),
+                "existing models keep their saved form");
+    }
+
+    /** Sports Teams' head coach is the current one: Wikidata keeps former coaches at
+     *  normal rank with an end time (Kansas City Chiefs listed twelve). */
+    @Test void sportsTeamsReadsOnlyCurrentHeadCoaches() throws Exception {
+        var model = new GeneratedProjectModelStore().load(
+                new File("../data/wikidata/sportsteams/sportsteams.model.json"));
+        var coaches = model.rootClass().fields().stream()
+                .filter(f -> "headCoaches".equals(f.name())).findFirst().orElseThrow();
+        assertEquals("P286", coaches.mapping().propertyPid());
+        assertEquals(QualifierCondition.absent("P582"), coaches.mapping().qualifierCondition());
     }
 }

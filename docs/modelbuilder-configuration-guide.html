@@ -233,7 +233,7 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--rule);
             <tr><td>A statement as a thing of its own</td><td>A statement class: one triple, with subject and object bounds and a content key</td><td>OfficeHolding on P39</td></tr>
             <tr><td>Statement subject and object</td><td><span class="ui">Statement subject</span> and <span class="ui">Statement object</span> fields</td><td>OfficeHolding's <code>source</code> and <code>position</code></td></tr>
             <tr><td>Qualifier on a statement the model reifies</td><td>A qualifier field on the statement class</td><td><code>startDate ← P580</code></td></tr>
-            <tr><td>Qualifier used to choose statements</td><td>A field's <span class="ui">Only statements where</span> qualifier … is one of …</td><td>Read only the statements valid for one context</td></tr>
+            <tr><td>Qualifier used to choose statements</td><td>A field's <span class="ui">Only statements where</span> qualifier … is one of …, or qualifier … is absent</td><td>Read only the statements valid for one context, or only current ones (for example, no end time P582)</td></tr>
             <tr><td>Subject plus an entity qualifier, as equal parties</td><td><span class="ui">Statement participants</span></td><td>Nobel laureates via P1706 <em>together with</em></td></tr>
             <tr><td>P805 <em>statement is subject of</em></td><td>An entity field on the statement class whose target is a source class</td><td>Nomination's <code>ceremony</code> → Ceremony</td></tr>
             <tr><td>A second statement that confirms the first</td><td>A companion-match field</td><td>Nomination <code>won</code>: a matching P166 exists</td></tr>
@@ -374,7 +374,7 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--rule);
             <tr><td>Of class</td><td>The target class of an entity field, or <span class="ui">no class (keep label)</span></td></tr>
             <tr><td>Count</td><td>Single or collection</td></tr>
             <tr><td>Direction</td><td>Outgoing from the instance, or incoming (stars that are <em>part of</em> a constellation)</td></tr>
-            <tr><td>Property</td><td>A PID, optionally a qualifier of a statement, and <span class="ui">Only statements where</span> a qualifier is one of a set</td></tr>
+            <tr><td>Property</td><td>A PID, optionally a qualifier of a statement, and <span class="ui">Only statements where</span> a qualifier is one of a set or is absent</td></tr>
             <tr><td>Source</td><td>Implemented now: Wikidata SPARQL/property acquisition; configured datasource recipes, including relation routes; DBpedia; Wikipedia infobox and the article introduction, lead paragraph and lead sentence projections; sitelink count, incoming count and inherited incoming count. Wikidata API, Wikipedia category, WikiProject, Commons, backlinks and manual remain reserved source types where the catalogue does not offer a field-acquisition operation.</td></tr>
             <tr><td>Refine</td><td><span class="ui">Required</span> (drops entities without the field), numeric filter such as ≤ 6.0, allowed values, sort a collection by a field, unit, value language</td></tr>
             <tr><td>Edge membership</td><td>Use the target class's own membership for this edge, or drop it</td></tr>
@@ -555,6 +555,13 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--rule);
         <div class="uses"><span class="tag">source classes</span><span class="tag">population selections</span><span class="tag">saved curation</span></div>
         <p>Countries starts with 250 Wikidata items for ISO codes and uses a separate USState class for the 50 US states. The hand-picked Flag objects groups, including Animals, Birds and Crescents, are saved as population selections by class and Wikidata ID. <b>Population</b> reads Wikidata P1082 and uses the latest point in time (P585) among the best-ranked statements. Saved figures from the legacy data fill it only where Wikidata has no value and keep their original Wikidata citations. Entries without an ID in the configured population remain in the legacy data.</p>
         <p><b>Current flag</b> uses Wikidata's best-ranked P41 image. Dated flag history remains part of <a href="https://github.com/ggyepesi/quiz/issues/605">the Countries migration</a> and needs support for media-valued statements with qualifiers.</p>
+      </article>
+
+      <article class="domain" id="sports-teams">
+        <h3>Sports Teams</h3>
+        <div class="uses"><span class="tag">source classes</span><span class="tag">configured groups</span><span class="tag">inverse</span></div>
+        <p>Sports Teams starts with the 124 active franchises in the <a href="https://www.nfl.com/teams/">NFL</a>, <a href="https://www.nba.com/stats/teams">NBA</a>, <a href="https://www.mlb.com/team">MLB</a> and <a href="https://www.nhl.com/info/teams/">NHL</a>. Build loads the saved Wikidata identities. Each league's group uses the inverse of <code>SportTeam.league</code>, so Categorize can hide that field from the prompt.</p>
+        <p>Wikidata supplies home venues, venue locations, head coaches, countries and available Commons logos. <b>Head coaches</b> reads only P286 statements without an end time (P582), because Wikidata keeps former coaches at the same rank; a team whose coaches have all left has none. Teams without a Commons logo can still be browsed and used for quizzes on their other fields.</p>
       </article>
     </section>
 

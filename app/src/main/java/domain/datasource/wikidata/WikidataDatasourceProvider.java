@@ -211,7 +211,11 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
                                             SourceReferenceSchema.Kind.PROPERTY, false)),
                             new ParameterDescriptor("conditionValues", "Allowed qualifier values",
                                     ParameterDescriptor.Kind.TEXT, false, "", List.of(),
-                                    "Space-separated QIDs the qualifier must have."))),
+                                    "Space-separated QIDs the qualifier must have."),
+                            new ParameterDescriptor("conditionAbsent", "Only without the qualifier",
+                                    ParameterDescriptor.Kind.BOOLEAN, false, "", List.of(),
+                                    "Read only the statements that do not carry the qualifier, "
+                                            + "e.g. a head coach without an end time."))),
             new ComputedFieldOffering(LATEST_DATED_QUANTITY, "Latest dated numeric value", List.of(
                     ParameterDescriptor.reference("property", "Property", true, "",
                             "Read a numeric value from this Wikidata property.",

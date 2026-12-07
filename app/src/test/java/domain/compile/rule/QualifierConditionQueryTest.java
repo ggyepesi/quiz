@@ -111,4 +111,17 @@ class QualifierConditionQueryTest {
         for (int i = text.indexOf(needle); i >= 0; i = text.indexOf(needle, i + 1)) n++;
         return n;
     }
+
+    /** A current-only field reads the statements without the qualifier, keeping the
+     *  rank rule after it, as the claims path does. */
+    @Test void anAbsentConditionReadsOnlyStatementsWithoutTheQualifier() {
+        String sparql = starQuery(QualifierCondition.absent("P582"));
+
+        assertFalse(sparql.contains("wdt:P1215"), sparql);
+        assertTrue(sparql.matches("(?s).*FILTER NOT EXISTS \\{ \\?\\w+_qs pq:P582 .*"), sparql);
+        assertTrue(sparql.contains("wikibase:DeprecatedRank"), sparql);
+        assertTrue(sparql.contains("wikibase:PreferredRank"), sparql);
+        assertFalse(sparql.contains("VALUES"), "an absent qualifier has no allowed values: " + sparql);
+        assertEquals(1, count(sparql, "ps:P1215"), sparql);
+    }
 }

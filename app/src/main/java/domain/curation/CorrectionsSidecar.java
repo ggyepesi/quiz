@@ -29,19 +29,23 @@ public final class CorrectionsSidecar {
     }
 
     public static List<Correction> load(File file) {
+        try {
+            return read(file);
+        } catch (IOException ignored) {
+            // A missing/unreadable sidecar is simply no overlay for domain readers.
+            return List.of();
+        }
+    }
+
+    /** Read before updating an overlay, so unreadable data cannot be overwritten. */
+    public static List<Correction> read(File file) throws IOException {
+        if (file == null || !file.exists()) return List.of();
         List<Correction> out = new ArrayList<>();
-        if (file != null && file.isFile()) {
-            try {
-                Doc doc = MAPPER.readValue(file, Doc.class);
-                if (doc.corrections != null) {
-                    for (Entry e : doc.corrections) {
-                        out.add(new Correction(
-                                e.type, e.qid, e.field, e.value, e.origin, e.valueKind,
-                                null, null, e.referenceType));
-                    }
-                }
-            } catch (IOException ignored) {
-                // A missing/unreadable sidecar is simply no overlay.
+        Doc doc = MAPPER.readValue(file, Doc.class);
+        if (doc.corrections != null) {
+            for (Entry e : doc.corrections) {
+                out.add(new Correction(e.type, e.qid, e.field, e.value, e.origin, e.valueKind,
+                        null, null, e.referenceType));
             }
         }
         return out;

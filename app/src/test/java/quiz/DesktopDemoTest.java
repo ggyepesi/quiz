@@ -89,6 +89,17 @@ class DesktopDemoTest {
             new Element("Q627", "nitrogen", "N", "7"),
             new Element("Q629", "oxygen", "O", "8"));
 
+    @Test void aFreshWorkspaceOmitsLocalSportsArtwork(@TempDir Path directory) throws Exception {
+        var local = Files.createDirectories(directory.resolve("dist/data/wikidata/sportsteams"));
+        Files.writeString(local.resolve("sportsteams.autofix.json"), "{}");
+        Files.writeString(local.resolve("local-only.svg"), "<svg/>");
+        var storage = prepareDemo(directory);
+        try (var files = Files.walk(storage.registryFile().toPath().getParent())) {
+            assertFalse(files.anyMatch(path -> path.getFileName().toString().endsWith(".autofix.json")
+                    || path.endsWith("local-only.svg")));
+        }
+    }
+
     @Test void aFreshWorkspaceBrowsesPeriodicTableAndPlaysAQuiz(@TempDir Path directory)
             throws Exception {
         var storage = prepareDemo(directory);

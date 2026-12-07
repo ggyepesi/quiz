@@ -81,6 +81,7 @@ public final class FacetGroup extends EditableGroup implements ProducedGroup {
      */
     public static Optional<FieldPath> fieldPathOf(ViewableGroup<?> group) {
         if (group == null) return Optional.empty();
+        if (group instanceof ConfiguredGroup configured) return configured.groupingField();
         objectview.field.FieldSet fields = group.fields();
         if (!"facet".equals(text(fields.read("producer")))) {
             return Optional.empty();

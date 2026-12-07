@@ -3,6 +3,7 @@ package domain.transform.app;
 import domain.DomainModel;
 import objectview.Viewable;
 import objectview.field.FieldKind;
+import objectview.field.FieldPath;
 import objectview.field.FieldRef;
 import objectview.field.FieldRole;
 import objectview.field.FieldSet;
@@ -13,6 +14,7 @@ import objectview.viewconfig.DomainGroupRoot;
 import domain.transform.ConfiguredGroup;
 import domain.transform.NodeKey;
 import domain.config.ClassSourceBindings;
+import domain.config.FieldProductionKind;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedFieldModel;
 import domain.config.GeneratedProjectModel;
@@ -31,6 +33,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -171,11 +174,14 @@ public final class ConfiguredGroups {
             // One node per group class, named after its source category when it has one.
             String identity = groupClass.declarationId().isBlank()
                     ? groupClass.className() : groupClass.declarationId();
+            var mapping = memberField.mapping();
+            String groupingField = mapping.productionKind() == FieldProductionKind.INVERT
+                    ? mapping.inverseField() : "";
             result.add(new Binding(groupClass.className(), memberField.entityClassName(),
                     spec.membersField(),
                     new ConfiguredClassGroup(
                             identity, rootName(groupClass, recipe), groupClass.className(),
-                            memberField.entityClassName(), spec.membersField(), roots,
+                            memberField.entityClassName(), spec.membersField(), groupingField, roots,
                             List.copyOf(allMembers))));
         }
         return List.copyOf(result);
@@ -512,18 +518,20 @@ public final class ConfiguredGroups {
         private final String groupClass;
         private final String memberClass;
         private final String membersField;
+        private final String groupingField;
         private final List<ViewableGroup<Viewable>> groups;
         private final List<Viewable> members;
 
         private ConfiguredClassGroup(
                 String identity, String label, String groupClass, String memberClass,
-                String membersField,
+                String membersField, String groupingField,
                 List<ViewableGroup<Viewable>> groups, List<Viewable> members) {
             this.identity = identity;
             this.label = label;
             this.groupClass = groupClass;
             this.memberClass = memberClass;
             this.membersField = membersField;
+            this.groupingField = groupingField;
             this.groups = List.copyOf(groups);
             this.members = List.copyOf(members);
         }
@@ -532,6 +540,9 @@ public final class ConfiguredGroups {
         @Override public String getDisplayName() { return label; }
         @Override public String getFullName() { return label; }
         @Override public String groupKey() { return identity; }
+        @Override public Optional<FieldPath> groupingField() {
+            return groupingField.isBlank() ? Optional.empty() : Optional.of(FieldPath.parse(groupingField));
+        }
         @Override public Role getRole() { return Role.UNIVERSE; }
         @Override public Viewable getKeyRef() { return null; }
         @Override public ViewableGroup<Viewable> getParent() { return null; }

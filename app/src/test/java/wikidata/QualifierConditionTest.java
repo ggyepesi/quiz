@@ -83,4 +83,50 @@ class QualifierConditionTest {
                 "a malformed value is kept so validation can name it");
         assertTrue(V_BAND.complete());
     }
+
+    private record Coach(String value, List<String> endTimes, String rank) {
+        Map<String, List<String>> qualifiers() {
+            return endTimes.isEmpty() ? Map.of() : Map.of("P582", endTimes);
+        }
+    }
+
+    private static List<String> current(Coach... coaches) {
+        return QualifierCondition.select(List.of(coaches), QualifierCondition.absent("P582"),
+                Coach::rank, Coach::qualifiers).stream().map(Coach::value).toList();
+    }
+
+    /** Wikidata keeps every former head coach at normal rank, each with an end time. */
+    @Test void anAbsentQualifierReadsOnlyTheStatementsWithoutIt() {
+        assertEquals(List.of("Reid"), current(
+                new Coach("Stram", List.of("+1974"), "normal"),
+                new Coach("Reid", List.of(), "normal"),
+                new Coach("Vermeil", List.of("+2005"), "normal")));
+        assertEquals(List.of(), current(new Coach("Gannon", List.of("+2026"), "normal")),
+                "every coach has left, so there is no current one");
+    }
+
+    @Test void anUnknownEndTimeIsAnEndAndAnExplicitNoValueIsNot() {
+        assertEquals(List.of("Open"), current(
+                new Coach("Left", List.of("[somevalue]"), "normal"),
+                new Coach("Open", List.of(QualifierCondition.NO_VALUE), "normal")));
+    }
+
+    @Test void anAbsentConditionAppliesTheTruthyRuleAfterIt() {
+        // A preferred coach who has left must not hide the normal current one.
+        assertEquals(List.of("Now"), current(
+                new Coach("Before", List.of("+2020"), "preferred"),
+                new Coach("Now", List.of(), "normal")));
+        assertEquals(List.of("Preferred"), current(
+                new Coach("Normal", List.of(), "normal"),
+                new Coach("Preferred", List.of(), "preferred")));
+    }
+
+    @Test void anAbsentConditionNeedsOnlyItsQualifier() {
+        QualifierCondition absent = QualifierCondition.absent("P582");
+        assertTrue(absent.complete());
+        assertEquals(List.of(), QualifierCondition.of("P582", List.of("Q1"), true).allowedQids());
+        assertEquals(absent, QualifierCondition.of("P582", List.of(), true));
+        assertFalse(QualifierCondition.absent("end").complete());
+        assertEquals("P582 is absent", absent.display());
+    }
 }

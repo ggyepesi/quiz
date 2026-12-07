@@ -30,6 +30,8 @@ public final class FieldSourceBindings {
     public static final String VALUE_QUALIFIER = "valueQualifier";
     public static final String CONDITION_QUALIFIER = "conditionQualifier";
     public static final String CONDITION_VALUES = "conditionValues";
+    /** "true" when the field reads only statements without the condition's qualifier. */
+    public static final String CONDITION_ABSENT = "conditionAbsent";
     public static final String PATTERN = "pattern";
     public static final String POLICY = "policy";
 
@@ -386,6 +388,7 @@ public final class FieldSourceBindings {
         if (condition != null) {
             parameters.put(CONDITION_QUALIFIER, condition.qualifierPid());
             parameters.put(CONDITION_VALUES, String.join(" ", condition.allowedQids()));
+            if (condition.absent()) parameters.put(CONDITION_ABSENT, "true");
         }
         if (target.contextual() && mapping.readsPropertyQualifier()) {
             parameters.put(VALUE_QUALIFIER, mapping.qualifierPid());
@@ -575,7 +578,8 @@ public final class FieldSourceBindings {
                 primary.qualifierCondition(wikidata.QualifierCondition.of(
                         recipe.parameter(CONDITION_QUALIFIER),
                         List.of(recipe.parameter(CONDITION_VALUES).trim()
-                                .split("\\s+"))));
+                                .split("\\s+")),
+                        Boolean.parseBoolean(recipe.parameter(CONDITION_ABSENT))));
             }
             if (binding.target().contextual() && recipe.parameters().containsKey(VALUE_QUALIFIER)) {
                 primary.qualifierPid(recipe.parameter(VALUE_QUALIFIER));

@@ -49,6 +49,19 @@ public final class StatementPatterns {
         String other = "?" + base + "_qo";
         String otherValue = "?" + base + "_qov";
         String qualifier = "pq:" + condition.qualifierPid();
+        if (condition.absent()) {
+            // An unknown qualifier value is a pq: triple and so counts as present; an
+            // explicit "no value" is not one and counts as absent, as in matches().
+            return subject + " p:" + pid + " " + statementVar + " .\n"
+                    + statementVar + " wikibase:rank " + rank + " .\n"
+                    + "FILTER(" + rank + " != wikibase:DeprecatedRank)\n"
+                    + "FILTER NOT EXISTS { " + statementVar + " " + qualifier + " " + value + " }\n"
+                    + "FILTER(" + rank + " = wikibase:PreferredRank || NOT EXISTS { "
+                    + subject + " p:" + pid + " " + other + " . "
+                    + other + " wikibase:rank wikibase:PreferredRank . "
+                    + "FILTER NOT EXISTS { " + other + " " + qualifier + " " + otherValue + " } "
+                    + "})";
+        }
         return subject + " p:" + pid + " " + statementVar + " .\n"
                 + allowedValues(value, condition) + "\n"
                 + statementVar + " " + qualifier + " " + value
@@ -75,6 +88,10 @@ public final class StatementPatterns {
         if (!usable(condition)) {
             throw new IllegalArgumentException(
                     "Qualified statement membership needs a complete qualifier condition");
+        }
+        if (condition.absent()) {
+            throw new IllegalArgumentException(
+                    "Qualified statement membership needs allowed qualifier values");
         }
         String base = statementVar.replace("?", "");
         String value = "?" + base + "_qv";
@@ -107,6 +124,10 @@ public final class StatementPatterns {
         if (!usable(condition)) {
             throw new IllegalArgumentException(
                     "Qualified statement membership needs a complete qualifier condition");
+        }
+        if (condition.absent()) {
+            throw new IllegalArgumentException(
+                    "Qualified statement membership needs allowed qualifier values");
         }
         String base = statementVar.replace("?", "");
         String value = "?" + base + "_qv";

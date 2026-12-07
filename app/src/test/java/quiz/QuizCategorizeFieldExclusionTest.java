@@ -1,6 +1,12 @@
 package quiz;
 
 import dataset.DomainStorage;
+import domain.build.CompiledPipelineRun;
+import domain.build.PipelineRequest;
+import domain.build.ProjectBuild;
+import domain.compile.transform.ModelInverts;
+import domain.compile.transform.TransformEngine;
+import domain.config.GeneratedProjectModelStore;
 import objectview.ViewableAdapter;
 import objectview.field.FieldPath;
 import objectview.plan.TypeShape;
@@ -10,6 +16,7 @@ import objectview.viewconfig.ViewConfig;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import domain.group.ViewableGroup;
+import domain.runtime.WikidataDynamicObject;
 import domain.runtime.WikidataDynamicObjectJsonStore;
 import domain.transform.EditableGroup;
 import domain.transform.FacetGroup;
@@ -24,7 +31,9 @@ import java.awt.Container;
 import java.io.File;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -107,6 +116,51 @@ class QuizCategorizeFieldExclusionTest {
             editor.setExcludedFieldPaths(selected);
             assertFalse(editor.selectedFieldPaths().contains(league));
         });
+    }
+
+    @Test void configuredSportsTeamsBuildsFromItsRosterAndCategoriesUseTheDeclaredLeagueField(
+            @TempDir Path dir) throws Exception {
+        var storage = DomainStorage.in(dir.toFile());
+        var store = new GeneratedProjectModelStore();
+        var model = store.load(Path.of("../data/wikidata/sportsteams/sportsteams.model.json").toFile());
+        var seeds = Set.copyOf(model.rootClass().seedQids());
+        assertEquals(124, seeds.size());
+        assertTrue(seeds.containsAll(Set.of("Q125520712", "Q504339")), "Utah Mammoth and Athletics are active");
+        assertEquals(List.of("Generate project", "Save project"), ProjectBuild.plan(model, storage)
+                .stream().map(ProjectBuild.Step::description).toList());
+        assertFalse(CompiledPipelineRun.compile(PipelineRequest.generateDomain(model)).blocked());
+
+        var nhl = entity("Q1215892", "National Hockey League", "League");
+        var mlb = entity("Q1163715", "Major League Baseball", "League");
+        var mammoth = entity("Q125520712", "Utah Mammoth", "SportTeam");
+        var athletics = entity("Q504339", "Athletics", "SportTeam");
+        mammoth.put("league", nhl);
+        athletics.put("league", mlb);
+        var pool = List.of(nhl, mlb, mammoth, athletics);
+        var engine = new TransformEngine();
+        ModelInverts.derive(model).forEach(invert -> engine.applyInvert(pool, invert));
+
+        var modelFile = dir.resolve("sportsteams.model.json").toFile();
+        var snapshot = dir.resolve("sportsteams.snapshot.json").toFile();
+        store.save(model, modelFile);
+        new WikidataDynamicObjectJsonStore().saveWithFieldGraph(pool, snapshot, model);
+        var loaded = DomainCatalog.openProject(snapshot, modelFile, storage);
+        assertEquals(List.of(new QuizFactory.QuizClass("SportTeam", 2)), QuizFactory.quizClasses(loaded));
+
+        var categories = QuizFactory.sourceFor(loaded, "SportTeam").root().getChildren().iterator().next();
+        assertEquals(Map.of("Major League Baseball", List.of("Q504339"),
+                        "National Hockey League", List.of("Q125520712")),
+                categories.getChildren().stream().collect(Collectors.toMap(
+                        group -> group.getDisplayName(), group -> group.getMembers().stream()
+                                .map(member -> member.getIdentifier()).toList())));
+        assertEquals(Set.of(FieldPath.of("league")),
+                QuizFactory.categorizeExcludedFields(QuizAnswerType.CATEGORIZE, categories));
+    }
+
+    private static WikidataDynamicObject entity(String qid, String label, String type) {
+        var entity = new WikidataDynamicObject(qid, label);
+        entity.type(type);
+        return entity;
     }
 
     private static boolean containsLeague(Component component) {

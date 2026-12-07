@@ -682,8 +682,8 @@ public final class GeneratedProjectModelValidator {
             String where = path(owner, field);
             if (!condition.complete()) {
                 problems.add(Problem.error(where, "A qualifier condition needs a "
-                        + "qualifier property (Pxx) and at least one allowed value "
-                        + "(Qxx); it has " + condition.display() + "."));
+                        + "qualifier property (Pxx) and, unless it reads statements "
+                        + "without that qualifier, at least one allowed value (Qxx); it has " + condition.display() + "."));
             }
             if (mapping.sourceType() != FieldSourceType.SPARQL) {
                 problems.add(Problem.error(where, "A qualifier condition applies to a "

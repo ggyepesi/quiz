@@ -79,4 +79,38 @@ class QualifierConditionClaimsTest {
                         WikidataApiClient.ApiStatement::qualifiers)
                 .stream().map(WikidataApiClient.ApiStatement::value).toList());
     }
+
+    private static String coach(String qid, String endSnak) {
+        return """
+            { "rank": "normal",
+              "mainsnak": { "snaktype": "value", "property": "P286",
+                "datavalue": { "type": "wikibase-entityid",
+                  "value": { "entity-type": "item", "id": "%s" } } }%s }
+            """.formatted(qid, endSnak == null ? ""
+                : ", \"qualifiers\": { \"P582\": [ " + endSnak + " ] }");
+    }
+
+    /** Both claim readers see an unknown end time, so a current-coach field skips it. */
+    @Test void anUnknownEndTimeCountsOnTheClaimsPathToo() throws Exception {
+        String ended = """
+            { "snaktype": "value", "property": "P582", "datavalue": { "type": "time",
+              "value": { "time": "+2024-01-01T00:00:00Z", "precision": 11,
+                "calendarmodel": "http://www.wikidata.org/entity/Q1985727" } } }""";
+        String json = """
+            { "entities": { "Q223522": { "id": "Q223522", "labels": {}, "claims": { "P286": [ %s, %s, %s, %s ] } } } }
+            """.formatted(coach("Q1", ended), coach("Q2", "{ \"snaktype\": \"somevalue\", \"property\": \"P582\" }"),
+                coach("Q3", null), coach("Q4", "{ \"snaktype\": \"novalue\", \"property\": \"P582\" }"));
+        Map<String, WikidataApiClient.ApiEntity> out = new LinkedHashMap<>();
+        WikidataApiClient.parseEntities(new ObjectMapper().readTree(json), List.of("P286"), out);
+        assertEquals(List.of("Q3", "Q4"),
+                out.get("Q223522").valuesWhere("P286", QualifierCondition.absent("P582")));
+
+        Map<String, List<WikidataApiClient.ApiStatement>> byQid = new LinkedHashMap<>();
+        WikidataApiClient.parseStatements(new ObjectMapper().readTree(json), "P286",
+                WikidataApiClient.StatementDetail.RANKED, byQid);
+        assertEquals(List.of("Q3", "Q4"), QualifierCondition.select(byQid.get("Q223522"),
+                        QualifierCondition.absent("P582"), WikidataApiClient.ApiStatement::rank,
+                        WikidataApiClient.ApiStatement::qualifiers)
+                .stream().map(WikidataApiClient.ApiStatement::value).toList());
+    }
 }

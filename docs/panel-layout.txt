@@ -613,7 +613,7 @@ subjects from Person
     text: []
     button: Set  (disabled)
     button: Cancel  (disabled)
-  label: is one of
+  combo: 2 item(s)
   ids: []
     text: []
     button: Add  (disabled)
@@ -668,7 +668,7 @@ subjects from Person
     text: []
     button: Set  (disabled)
     button: Cancel  (disabled)
-  label: is one of
+  combo: 2 item(s)
   ids: []
     text: []
     button: Add  (disabled)
@@ -839,7 +839,7 @@ Members of group (Member-side claim): Related record → P463 → this record
     text: []
     button: Set  (disabled)
     button: Cancel  (disabled)
-  label: is one of
+  combo: 2 item(s)
   ids: []
     text: []
     button: Add  (disabled)
@@ -1302,7 +1302,7 @@ Members of group (Member-side claim): Related record → P463 → this record
     text: []
     button: Set  (disabled)
     button: Cancel  (disabled)
-  label: is one of
+  combo: 2 item(s)  (disabled)
   ids: []  (read-only)
     text: []
     button: Add  (disabled)
@@ -1376,7 +1376,7 @@ Members of group (Member-side claim): Related record → P463 → this record
     text: []
     button: Set  (disabled)
     button: Cancel  (disabled)
-  label: is one of
+  combo: 2 item(s)  (disabled)
   ids: []  (read-only)
     text: []
     button: Add  (disabled)
@@ -1435,7 +1435,7 @@ Members of group (Member-side claim): Related record → P463 → this record
     text: []
     button: Set  (disabled)
     button: Cancel  (disabled)
-  label: is one of
+  combo: 2 item(s)
   ids: []
     text: []
     button: Add  (disabled)
