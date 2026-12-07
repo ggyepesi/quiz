@@ -1,12 +1,15 @@
 package domain.transform.pipeline.ui;
 
+import domain.DomainField;
 import domain.config.GeneratedClassModel;
 import domain.config.TransformationClassSource;
+import domain.curation.ScopeFilter;
 import domain.transform.EditableGroup;
 import domain.transform.RelationClosureGroup;
 import domain.transform.FilterCondition;
 import domain.transform.OperationGroup;
 import domain.transform.ui.GroupEditingActions;
+import domain.transform.ui.FieldCoverageColumns;
 import domain.transform.ui.ProjectBacking;
 import domain.transform.ui.RelationClosurePathAction;
 import domain.transform.ui.TransformController;
@@ -28,49 +31,91 @@ import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.util.Collection;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
-/** Edit local groups and declare a reproducible class from a filter group. */
+/** Group operations and the class/field view that supplies their shared selection. */
 public final class FilterGroupsPanel extends JPanel implements AutoCloseable {
     private final TransformController controller;
     private final BooleanSupplier mayCreate;
     private final BooleanSupplier mayEditGroups;
     private final Consumer<GeneratedClassModel> created;
     private final Consumer<String> groupsChanged;
+    private final Predicate<DomainField> canEditField;
     private GroupEditingActions groupActions;
     private final TransformFieldPicker fields;
     private final FilterGroupEditor filter;
+    private final JPanel classes = new JPanel(new BorderLayout(4, 4));
+    private final JPanel classCards = new JPanel(new BorderLayout());
+    private final JLabel classScope = new JLabel();
+    private final JButton wholeClass = new JButton("Use all instances");
+    private final JButton editField = new JButton("Edit field…");
+    // Why the last Edit field… had no effect; cleared by the next field choice.
+    private final JLabel editFieldStatus = new JLabel();
+    private final JLabel groupClass = new JLabel();
+    private final JLabel groupField = new JLabel();
     private final JPanel groupsHolder = new JPanel(new BorderLayout());
     private final JTextField className = new JTextField(18);
     private final JButton promote = new JButton("Create transformed class");
     private final JTextArea status = new JTextArea();
     private GroupMembersView groups;
     private EditableGroup root;
+    private String rootType;
     private ViewableGroup<?> selection;
     private SearchableView activeMembers;
+    private SearchableView activeClassCards;
+    private ScopeFilter valueScope = ScopeFilter.ALL;
+    private boolean classesActive;
 
     public FilterGroupsPanel(TransformController controller, BooleanSupplier mayCreate,
             BooleanSupplier mayEditGroups, Consumer<GeneratedClassModel> created,
-            Consumer<String> groupsChanged) {
+            Consumer<String> groupsChanged, Runnable chooseField, Predicate<DomainField> canEditField,
+            Function<DomainField, String> editFieldAction) {
         super(new BorderLayout(4, 4));
         this.controller = controller;
         this.mayCreate = mayCreate;
         this.mayEditGroups = mayEditGroups;
         this.created = created;
         this.groupsChanged = groupsChanged;
-        fields = new TransformFieldPicker(controller,
-                () -> selection == null ? List.of() : selection.getMembers());
+        this.canEditField = canEditField;
+        fields = new TransformFieldPicker(controller, this::scopedMembers);
         filter = new FilterGroupEditor(controller, this::addFilter);
-        fields.onChange(() -> filter.edit(fields.currentField()), this::showClass);
-        JPanel editor = new JPanel(new BorderLayout(6, 6));
-        editor.add(fields.classRow(), BorderLayout.NORTH);
-        editor.add(fields.fieldBlock(), BorderLayout.CENTER);
-        editor.add(filter, BorderLayout.SOUTH);
-        var split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, editor, groupsHolder);
-        split.setResizeWeight(0.43);
-        add(split, BorderLayout.CENTER);
+        classes.setName("transform.classes");
+
+        JPanel classHeader = fields.classRow();
+        classHeader.add(classScope);
+        classHeader.add(wholeClass);
+        classHeader.add(editField);
+        wholeClass.addActionListener(event -> groups.selectGroup(root, true));
+        editFieldStatus.setName("transform.editFieldStatus");
+        classHeader.add(editFieldStatus);
+        // The action names why it could not open the field; success shows Curate field.
+        editField.addActionListener(event -> {
+            String reason = editFieldAction.apply(fields.currentField());
+            editFieldStatus.setText(reason == null ? "" : reason);
+        });
+        classes.add(classHeader, BorderLayout.NORTH);
+        var classSplit = new JSplitPane(JSplitPane.VERTICAL_SPLIT,
+                fields.fieldBlock((field, scope) -> {
+                    valueScope = scope;
+                    refreshClassCards();
+                }), classCards);
+        classSplit.setResizeWeight(0.45);
+        classSplit.setContinuousLayout(true);
+        classes.add(classSplit, BorderLayout.CENTER);
+
+        JPanel groupHeader = new JPanel(new WrapLayout(FlowLayout.LEFT, 6, 3));
+        groupHeader.add(groupClass);
+        groupHeader.add(groupField);
+        JButton choose = new JButton("Choose field…");
+        choose.addActionListener(event -> chooseField.run());
+        groupHeader.add(choose);
+        add(groupHeader, BorderLayout.NORTH);
+        add(groupsHolder, BorderLayout.CENTER);
 
         JPanel controls = new JPanel(new WrapLayout(FlowLayout.LEFT, 6, 3));
         JLabel label = new JLabel("Output class name:");
@@ -85,15 +130,62 @@ public final class FilterGroupsPanel extends JPanel implements AutoCloseable {
         status.setLineWrap(true);
         status.setWrapStyleWord(true);
         JPanel footer = new JPanel(new BorderLayout());
-        footer.add(controls, BorderLayout.NORTH);
-        footer.add(status, BorderLayout.CENTER);
+        footer.add(filter, BorderLayout.NORTH);
+        footer.add(controls, BorderLayout.CENTER);
+        footer.add(status, BorderLayout.SOUTH);
         add(footer, BorderLayout.SOUTH);
+        fields.onChange(this::fieldChanged, this::showClass);
         showClass();
+    }
+
+    public JPanel classesPanel() { return classes; }
+
+    public void classesActive(boolean active) {
+        if (classesActive == active) return;
+        classesActive = active;
+        if (active) fields.refreshWorkingSet();
+        refreshClassCards();
+    }
+
+    private Collection<? extends Viewable> scopedMembers() {
+        String type = controller.selectedType();
+        if (type == null) return List.of();
+        return selection != null && Objects.equals(rootType, type)
+                ? selection.getMembers() : controller.domain().instancesOf(type);
+    }
+
+    private void refreshClassCards() {
+        if (activeClassCards != null) activeClassCards.dispose();
+        activeClassCards = null;
+        classCards.removeAll();
+        String type = controller.selectedType();
+        if (classesActive && type != null) {
+            var members = scopedMembers();
+            var field = fields.currentField();
+            if (field != null && valueScope != ScopeFilter.ALL) {
+                members = FieldCoverageColumns.select(controller.domain(), members,
+                        field.type(), field.fieldPath(), valueScope);
+            }
+            activeClassCards = instanceCards(controller, type, members, new RenderContext());
+            classCards.add(activeClassCards, BorderLayout.CENTER);
+        }
+        classCards.revalidate();
+        classCards.repaint();
+    }
+
+    private void fieldChanged() {
+        var selected = fields.currentField();
+        groupField.setText(selected == null ? "No field selected" : "Field: " + selected.displayPath());
+        editFieldStatus.setText("");
+        filter.edit(selected);
+        updateActions();
     }
 
     private void showClass() {
         String type = controller.selectedType();
         if (type == null) return;
+        rootType = type;
+        groupClass.setText("Class: " + type);
         root = (EditableGroup) controller.groupRoot(type);
         showGroups(root);
         status.setText("Edit groups over the loaded " + type + " instances. "
@@ -101,7 +193,7 @@ public final class FilterGroupsPanel extends JPanel implements AutoCloseable {
     }
 
     private void showGroups(ViewableGroup<?> selected) {
-        close();
+        disposeGroupView();
         String type = controller.selectedType();
         RenderContext context = new RenderContext();
         var path = new RelationClosurePathAction(this, controller);
@@ -122,27 +214,29 @@ public final class FilterGroupsPanel extends JPanel implements AutoCloseable {
             detail.add(tools, BorderLayout.NORTH);
             detail.add(activeMembers, BorderLayout.CENTER);
             return detail;
-        }, JSplitPane.HORIZONTAL_SPLIT, false, 0.35, true, context);
-        groups.setSelectionHandler(group -> {
-            selection = group;
-            if (controller.selectGroup(group)) fields.refreshFields();
-            fields.refreshWorkingSet();
-            updateActions();
-        });
+        }, JSplitPane.VERTICAL_SPLIT, false, 0.45, true, context);
+        groups.setSelectionHandler(this::groupSelected);
+        groups.showMemberScope(type);
         groupActions = new GroupEditingActions(this, controller, () -> selection,
                 fields::currentField, this::canEditGroups, this::changeGroup);
         groupActions.addCreationControls(groups.groups(), type, root);
         groupActions.addRemoveControl(groups.groups(), type, root);
         groupActions.enabled(canEditGroups());
         groupsHolder.add(groups, BorderLayout.CENTER);
-        // Keep the filter's scope and the visible cards in step.
-        selection = selected;
-        if (groups.groups().selectedGroup() == selected) groups.showGroup(selected);
-        else groups.selectGroup(selected, false);
-        fields.refreshWorkingSet();
-        updateActions();
+        if (groups.groups().selectedGroup() == selected) {
+            groupSelected(selected);
+            groups.showGroup(selected);
+        } else groups.selectGroup(selected, false);
         groupsHolder.revalidate();
         groupsHolder.repaint();
+    }
+
+    private void groupSelected(ViewableGroup<?> group) {
+        selection = group;
+        if (controller.selectGroup(group)) fields.refreshSchema();
+        fields.refreshWorkingSet();
+        refreshClassCards();
+        updateActions();
     }
 
     private void addFilter(String name, FilterCondition condition) {
@@ -189,6 +283,16 @@ public final class FilterGroupsPanel extends JPanel implements AutoCloseable {
     private boolean canEditGroups() { return isEnabled() && mayEditGroups.getAsBoolean(); }
 
     private void updateActions() {
+        boolean scoped = selection != null && selection != root;
+        classScope.setText(scoped ? "Group: " + selection.getDisplayName() : "All instances");
+        wholeClass.setVisible(scoped);
+        var field = fields.currentField();
+        editField.setEnabled(isEnabled() && canEditField.test(field));
+        editField.setToolTipText(field == null ? "Choose a field to edit its values."
+                : editField.isEnabled() ? "Open " + field.displayPath() + " in Curate field."
+                : isEnabled() ? field.displayPath() + " is not a field declared on the class and "
+                        + "loaded with its current definition."
+                : "Wait for the running work to finish.");
         promote.setEnabled(isEnabled() && selection instanceof OperationGroup
                 && !selection.getMembers().isEmpty());
     }
@@ -223,6 +327,11 @@ public final class FilterGroupsPanel extends JPanel implements AutoCloseable {
     }
 
     @Override public void close() {
+        classesActive(false);
+        disposeGroupView();
+    }
+
+    private void disposeGroupView() {
         disposeMemberView();
         if (groups != null) {
             groups.dispose();

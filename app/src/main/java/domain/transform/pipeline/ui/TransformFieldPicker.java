@@ -2,6 +2,7 @@ package domain.transform.pipeline.ui;
 
 import domain.DomainField;
 import domain.DomainSchemas;
+import domain.curation.ScopeFilter;
 import domain.transform.ui.FieldCoverageColumns;
 import domain.transform.ui.TransformController;
 import objectview.Viewable;
@@ -13,14 +14,18 @@ import objectview.viewconfig.ViewConfig;
 import objectview.viewconfig.ViewConfigEditor;
 
 import javax.swing.BorderFactory;
+import javax.swing.ButtonGroup;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JToggleButton;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.util.Collection;
+import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.BiConsumer;
 import java.util.function.Supplier;
 
 /** The class and single-field selection shared by field actions and filter creation. */
@@ -29,6 +34,12 @@ final class TransformFieldPicker {
     private final JComboBox<String> memberTypeCombo = new JComboBox<>();
     private final ViewConfigEditor fieldPicker;
     private final FieldCoverageColumns coverageColumns;
+    private final Supplier<? extends Collection<? extends Viewable>> workingSet;
+    private final JToggleButton all = new JToggleButton("All");
+    private final JToggleButton missing = new JToggleButton("Missing");
+    private final JToggleButton present = new JToggleButton("Present");
+    private ScopeFilter scope = ScopeFilter.ALL;
+    private BiConsumer<DomainField, ScopeFilter> scopeChanged = (field, mode) -> { };
     private boolean refreshingTypes;
     private Runnable fieldChanged = () -> {};
     private boolean refreshingFields;
@@ -36,17 +47,25 @@ final class TransformFieldPicker {
     TransformFieldPicker(TransformController controller,
             Supplier<? extends Collection<? extends Viewable>> workingSet) {
         this.controller = controller;
+        this.workingSet = workingSet;
         coverageColumns = new FieldCoverageColumns(
                 controller.domain(), controller::selectedType, workingSet);
         fieldPicker = new ViewConfigEditor(new ViewConfig(), (Viewable) null, coverageColumns);
         controller.types().forEach(memberTypeCombo::addItem);
         memberTypeCombo.setName("view.class");
+        if (controller.selectedType() != null) memberTypeCombo.setSelectedItem(controller.selectedType());
         controller.selectType((String) memberTypeCombo.getSelectedItem());
+        var choices = new ButtonGroup();
+        for (var button : List.of(all, missing, present)) choices.add(button);
+        all.setSelected(true);
+        all.addActionListener(event -> selectScope(ScopeFilter.ALL));
+        missing.addActionListener(event -> selectScope(ScopeFilter.MISSING));
+        present.addActionListener(event -> selectScope(ScopeFilter.PRESENT));
     }
 
     void onChange(Runnable fieldChanged, Runnable classChanged) {
         this.fieldChanged = fieldChanged;
-        fieldPicker.setChangeListener(() -> { if (!refreshingFields) fieldChanged.run(); });
+        fieldPicker.setChangeListener(() -> { if (!refreshingFields) notifyFieldChanged(); });
         memberTypeCombo.addActionListener(e -> {
             if (refreshingTypes) return;
             String chosen = (String) memberTypeCombo.getSelectedItem();
@@ -68,19 +87,29 @@ final class TransformFieldPicker {
         return row;
     }
 
-    JPanel fieldBlock() {
+    JPanel fieldBlock(BiConsumer<DomainField, ScopeFilter> scopeChanged) {
+        if (scopeChanged != null) this.scopeChanged = scopeChanged;
         JPanel panel = new JPanel(new BorderLayout(4, 4));
         panel.setBorder(BorderFactory.createTitledBorder(
                 "Field — pick one (a reference's nested fields are indented below it)"));
         panel.add(fieldPicker, BorderLayout.CENTER);
+        var choices = new JPanel(new WrapLayout(FlowLayout.LEFT, 6, 3));
+        choices.add(new JLabel("Show:"));
+        for (var button : List.of(all, missing, present)) choices.add(button);
+        panel.add(choices, BorderLayout.SOUTH);
         return panel;
     }
 
     void classSelectionEnabled(boolean enabled) { memberTypeCombo.setEnabled(enabled); }
 
-    void selectField(String path) { fieldPicker.setSelectedPath(FieldPath.parse(path)); }
+    void selectField(String path, ScopeFilter mode) {
+        scope = ScopeFilter.ALL;
+        all.setSelected(true);
+        fieldPicker.setSelectedPath(FieldPath.parse(path));
+        selectScope(mode);
+    }
 
-    FieldCoverageColumns.Coverage coverage() {
+    private FieldCoverageColumns.Coverage coverage() {
         FieldRow row = fieldPicker.selectedRow();
         return row == null ? null : coverageColumns.coverage(row.path());
     }
@@ -88,6 +117,32 @@ final class TransformFieldPicker {
     void refreshWorkingSet() {
         coverageColumns.invalidate();
         fieldPicker.repaint();
+        updateScopeLabels();
+    }
+
+    private void updateScopeLabels() {
+        var members = workingSet.get();
+        all.setText("All " + (members == null ? 0 : members.size()));
+        var coverage = coverage();
+        missing.setText("Missing " + (coverage == null ? "—" : coverage.missing()));
+        present.setText("Present " + (coverage == null ? "—" : coverage.present()));
+        missing.setEnabled(coverage != null && coverage.eligible() > 0);
+        present.setEnabled(coverage != null && coverage.eligible() > 0);
+    }
+
+    private void selectScope(ScopeFilter mode) {
+        var field = currentField();
+        scope = mode == null || field == null ? ScopeFilter.ALL : mode;
+        all.setSelected(scope == ScopeFilter.ALL);
+        missing.setSelected(scope == ScopeFilter.MISSING);
+        present.setSelected(scope == ScopeFilter.PRESENT);
+        updateScopeLabels();
+        scopeChanged.accept(field, scope);
+    }
+
+    private void notifyFieldChanged() {
+        fieldChanged.run();
+        selectScope(scope);
     }
 
     /** Refresh after TransformApp creates a new semantic subclass. */
@@ -105,6 +160,15 @@ final class TransformFieldPicker {
     }
 
     void refreshFields() {
+        refreshFields(true);
+    }
+
+    /** A schema change can replace rows while the host is showing a group. */
+    void refreshSchema() {
+        refreshFields(false);
+    }
+
+    private void refreshFields(boolean notifyScope) {
         refreshingFields = true;
         try {
             String type = controller.selectedType();
@@ -125,7 +189,11 @@ final class TransformFieldPicker {
         } finally {
             refreshingFields = false;
         }
-        fieldChanged.run();
+        if (notifyScope) notifyFieldChanged();
+        else {
+            fieldChanged.run();
+            updateScopeLabels();
+        }
     }
 
     private static Class<? extends Viewable> sampleClass(Viewable q) {

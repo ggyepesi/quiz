@@ -1,6 +1,7 @@
 package domain.transform;
 
 import domain.DomainModel;
+import domain.transform.pipeline.ui.FilterGroupsPanel;
 import objectview.Viewable;
 import objectview.field.FieldRef;
 import org.junit.jupiter.api.Test;
@@ -74,6 +75,7 @@ class RelationClosureGroupTest {
                 List.of(holding("O1", louis, position), holding("O2", charles, position)),
                 Map.of("Positions", List.of(position)));
         var controller = new domain.transform.ui.TransformController(domain, null);
+        controller.selectType("Person");
         var root = (EditableGroup) controller.groupRoot("Person");
         var group = new RelationClosureGroup("Kings", "Person", "OfficeHolding",
                 "source", "position", "Positions", List.of(position));
@@ -81,14 +83,9 @@ class RelationClosureGroupTest {
         group.reproduce(root.getMembers(), controller.domain());
 
         javax.swing.SwingUtilities.invokeAndWait(() -> {
-            try (var panel = new domain.transform.pipeline.ui.FilterGroupsPanel(
-                    controller, () -> true, () -> true, ignored -> {}, ignored -> {})) {
+            try (var panel = new FilterGroupsPanel(controller, () -> true, () -> true,
+                    ignored -> {}, ignored -> {}, () -> {}, ignored -> false, ignored -> null)) {
                 var outline = child(panel, objectview.render.GroupMembersView.class);
-                if (!"Person".equals(controller.selectedType())) {
-                    var types = child(panel, javax.swing.JComboBox.class);
-                    types.setSelectedItem("Person");
-                    outline = child(panel, objectview.render.GroupMembersView.class);
-                }
                 assertTrue(outline.selectGroup(group, true));
                 var actions = child(outline, objectview.view.SearchableView.class);
                 var button = java.util.Arrays.stream(actions.getParent().getComponents())

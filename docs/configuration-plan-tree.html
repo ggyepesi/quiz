@@ -360,12 +360,17 @@ graph settings, and the project build list. DataSourceApp runs configured acquis
 action/result navigator. TransformApp edits local groups in the group view and can add or remove
 members of a local hand-picked population in Configuration. Imported selections and populations
 produced by a transformation are read-only there.</p>
-<p>In Unified Workbench, <strong>Transform → Groups</strong> uses the same facet, relation-closure, type-spec,
-manual group and removal commands as TransformApp. Edits are visible immediately and Save
-writes them in the project snapshot. A Build keeps the saved local groups and rebinds their
-members to the new instances. Model-configured groups are still derived from their declarations.</p>
-<p>Select a field in the <strong>Project</strong> tree and open <strong>Transform → Curate field</strong> to correct text,
-numbers or booleans on loaded instances. Select a class and open <strong>Transform → Wikidata
+<p>In Unified Workbench, <strong>Transform → Classes</strong> shows the field statistics and cards for the
+selected class. Choose a field and use <strong>Present</strong> or <strong>Missing</strong> to inspect matching instances.
+<strong>Transform → Groups</strong> uses the same class and field selection for the group outline and
+the facet, filter, relation-closure, type-spec, manual group and removal commands. Choose a group
+to narrow the class view, or select <strong>Use all instances</strong> there to restore the full class.
+Group edits appear immediately, and Save writes them in the project snapshot. A Build keeps the
+saved local groups and rebinds their members to the new instances. Model-configured groups are
+derived from their declarations.</p>
+<p>Select a field under <strong>Classes</strong> and click <strong>Edit field…</strong> to correct text, numbers or booleans
+on loaded instances. You can also select a field in the <strong>Project</strong> tree and open <strong>Curate field</strong>
+under <strong>Transform → Classes</strong>. Select a class and open <strong>Transform → Wikidata
 identities</strong> to look up an instance directly or search and review matches for selected cards.
 <strong>Save model/domain</strong> writes the corrections and approved links to the project's curation file.
 Reopening or building the project reapplies that curation to the loaded instances.</p>
@@ -460,9 +465,9 @@ on the taxon hierarchy. The scope follows <strong>parent taxon</strong> up to va
 species and candidates within two links below a species, and loads their selected ancestors
 as <strong>Taxon</strong> instances. These actions run within <strong>Generate project</strong>. The Wikidata and
 Wikipedia sources for Tree candidates use their existing configuration.</p>
-<p>To create a transformed class from a loaded project, open <strong>Transform → Filter groups</strong>.
-Choose the input class and field, set the condition, and use <strong>Add filter group</strong> to see the
-matching instances. Select that filter group, enter the output class name, and use
+<p>To create a transformed class from a loaded project, choose the input class and field under
+<strong>Transform → Classes</strong>. In <strong>Transform → Groups</strong>, set the condition and use <strong>Add filter group</strong>
+to see the matching instances. Select that filter group, enter the output class name, and use
 <strong>Create transformed class</strong>. The open configuration gains the class, its ordered filter
 recipe and its named population publication immediately, without writing files or
 reclassifying the loaded instances. The group is temporary; the recipe is what you save.

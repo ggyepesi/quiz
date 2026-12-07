@@ -89,6 +89,7 @@ import javax.swing.JSplitPane;
 import javax.swing.JPanel;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
+import javax.swing.JToggleButton;
 import javax.swing.SwingUtilities;
 import javax.swing.tree.DefaultMutableTreeNode;
 import javax.swing.tree.TreePath;
@@ -682,16 +683,23 @@ class UnifiedWorkbenchPanelTest {
         var model = new GeneratedProjectModel();
         model.name("Taxa");
         model.rootClass().className("Taxon");
-        model.rootClass().seedQids().addAll(List.of("Q1", "Q2"));
+        model.rootClass().seedQids().addAll(List.of("Q1", "Q2", "Q4"));
         model.rootClass().addField("ranks", FieldType.STRING, FieldCardinality.COLLECTION);
+        var locality = new GeneratedClassModel("Locality");
+        locality.seedQids().add("Q3");
+        model.addClass(locality);
         var oneRank = new WikidataDynamicObject("Q1", "One rank");
         oneRank.type("Taxon");
         oneRank.put("ranks", List.of("species"));
         var twoRanks = new WikidataDynamicObject("Q2", "Two ranks");
         twoRanks.type("Taxon");
         twoRanks.put("ranks", List.of("division", "superclass"));
+        var place = new WikidataDynamicObject("Q3", "Locality");
+        place.type("Locality");
+        var noRank = new WikidataDynamicObject("Q4", "No rank");
+        noRank.type("Taxon");
         ProjectSave.plan(new ProjectSave.Input(model,
-                new ProjectSave.Run(List.of(oneRank, twoRanks), List.of(), null, model),
+                new ProjectSave.Run(List.of(oneRank, twoRanks, place, noRank), List.of(), null, model),
                 null, List.of()), storage).write();
         var snapshot = storage.snapshotFile(model.name()).toPath();
         String originalSnapshot = Files.readString(snapshot);
@@ -699,9 +707,32 @@ class UnifiedWorkbenchPanelTest {
 
         SwingUtilities.invokeAndWait(() -> {
             try (var workbench = new UnifiedWorkbenchPanel(domain)) {
+                selectAction(workbench, "Classes");
+                var classes = find(workbench.transformView(), JPanel.class,
+                        panel -> "transform.classes".equals(panel.getName()));
+                var classList = find(classes, JComboBox.class, combo -> "view.class".equals(combo.getName()));
+                classList.setSelectedItem("Taxon");
+                var fieldPicker = find(classes, ViewConfigEditor.class, unused -> true);
+                var editField = find(classes, JButton.class, button -> "Edit field…".equals(button.getText()));
+                // Edit field… is offered only for a field it can open, and says why otherwise.
+                assertFalse(editField.isEnabled());
+                assertEquals("Choose a field to edit its values.", editField.getToolTipText());
+                fieldPicker.setSelectedPath(FieldPath.of("ranks"));
+                assertTrue(editField.isEnabled(), editField.getToolTipText());
+                assertEquals("Open Taxon.ranks in Curate field.", editField.getToolTipText());
+                find(classes, JToggleButton.class, button -> "Present 2".equals(button.getText()));
+                find(classes, JToggleButton.class, button -> "Missing 1".equals(button.getText())).doClick();
+                assertEquals(List.of("Q4"), find(classes, SearchableView.class, unused -> true)
+                        .cardList().getVirtualList().items().stream().map(objectview.Viewable::getIdentifier).toList());
+                find(classes, JToggleButton.class, button -> "All 3".equals(button.getText())).doClick();
+                assertFalse(descendants(classes).anyMatch(GroupMembersView.class::isInstance));
                 selectAction(workbench, "Groups");
                 var filters = find(workbench.transformView(), FilterGroupsPanel.class, unused -> true);
-                find(filters, ViewConfigEditor.class, unused -> true).setSelectedPath(FieldPath.of("ranks"));
+                find(filters, JLabel.class, label -> "Class: Taxon".equals(label.getText()));
+                assertFalse(descendants(filters).anyMatch(ViewConfigEditor.class::isInstance));
+                var groupView = find(filters, GroupMembersView.class, unused -> true);
+                assertEquals(JSplitPane.VERTICAL_SPLIT,
+                        find(groupView, JSplitPane.class, unused -> true).getOrientation());
                 find(filters, JComboBox.class, combo -> "filter.operator".equals(combo.getName()))
                         .setSelectedItem(FilterOperator.SIZE_GREATER_THAN);
                 var spinner = find(filters, JSpinner.class, value -> "filter.size".equals(value.getName()));
@@ -724,6 +755,13 @@ class UnifiedWorkbenchPanelTest {
                 assertEquals("Multiple ranks", group.getDisplayName());
                 assertEquals(List.of("Q2"), group.getMembers().stream()
                         .map(objectview.Viewable::getIdentifier).toList());
+                find(filters, JButton.class, button -> "Choose field…".equals(button.getText())).doClick();
+                assertTrue(visibleWithin(classes, (Container) workbench.transformView()));
+                assertEquals("Taxon", classList.getSelectedItem());
+                assertEquals(FieldPath.of("ranks"), fieldPicker.selectedPath());
+                find(classes, JToggleButton.class, button -> "Present 1".equals(button.getText()));
+                find(classes, JButton.class, button -> "Use all instances".equals(button.getText())).doClick();
+                find(classes, JToggleButton.class, button -> "Present 2".equals(button.getText()));
 
                 var close = new AtomicReference<Boolean>();
                 workbench.choice((title, message, options, defaultOption) -> {
@@ -767,6 +805,11 @@ class UnifiedWorkbenchPanelTest {
             SwingUtilities.invokeAndWait(() -> {
                 var workbench = new UnifiedWorkbenchPanel(domain, session);
                 panel.set(workbench);
+                selectAction(workbench, "Classes");
+                var classes = find(workbench.transformView(), JPanel.class,
+                        candidate -> "transform.classes".equals(candidate.getName()));
+                find(classes, ViewConfigEditor.class, unused -> true)
+                        .setSelectedPath(FieldPath.of("holderCount"));
                 selectAction(workbench, "Groups");
                 var filters = find(workbench.transformView(), FilterGroupsPanel.class, unused -> true);
                 var oldOutline = find(filters, GroupMembersView.class, unused -> true);
@@ -775,8 +818,6 @@ class UnifiedWorkbenchPanelTest {
                     assertTrue(find(filters, JButton.class, button -> action.equals(button.getText())).isEnabled(),
                             action);
                 }
-                find(filters, ViewConfigEditor.class, unused -> true)
-                        .setSelectedPath(FieldPath.of("holderCount"));
                 find(filters, JComboBox.class, combo -> "filter.operator".equals(combo.getName()))
                         .setSelectedItem(FilterOperator.GREATER_THAN);
                 find(filters, JComboBox.class, combo -> "filter.value".equals(combo.getName()))
@@ -1612,9 +1653,14 @@ class UnifiedWorkbenchPanelTest {
                 panel.saveFailure(message -> { throw new AssertionError(message); });
                 panel.persistenceConfirmation(message -> { confirmation.set(message); return true; });
                 var tree = find(panel, SingleRootClassModelPanel.class, unused -> true);
-                tree.selectField(named(working, "description"));
-                selectAction(panel, "Curate field");
-                var view = find(panel.transformView(), SearchableView.class, unused -> true);
+                selectAction(panel, "Classes");
+                var classes = find(panel.transformView(), JPanel.class,
+                        candidate -> "transform.classes".equals(candidate.getName()));
+                find(classes, ViewConfigEditor.class, unused -> true).setSelectedPath(FieldPath.of("description"));
+                find(classes, JButton.class, button -> "Edit field…".equals(button.getText())).doClick();
+                assertSame(named(working, "description"), tree.selectedUserObject());
+                var view = find(panel.transformView(), SearchableView.class,
+                        candidate -> visibleWithin(candidate, (Container) panel.transformView()));
                 view.renderContext().select(loaded.instancesOf("Place").stream()
                         .filter(value -> "Q1".equals(value.getIdentifier())).findFirst().orElseThrow());
                 find(panel.transformView(), JTextField.class, field -> "curation.manualValue".equals(field.getName()))
@@ -1688,7 +1734,9 @@ class UnifiedWorkbenchPanelTest {
                 var resolved = members.stream().filter(value -> "local:avenue".equals(value.getIdentifier()))
                         .findFirst().orElseThrow();
                 selectAction(panel, "Wikidata identities");
-                find(panel.transformView(), SearchableView.class, unused -> true).renderContext().select(resolved);
+                find(panel.transformView(), SearchableView.class,
+                        candidate -> visibleWithin(candidate, (Container) panel.transformView()))
+                        .renderContext().select(resolved);
                 assertTrue(find(panel.transformView(), JButton.class,
                         button -> "Change Wikidata identity (Q424242)…".equals(button.getText())).isEnabled());
             });

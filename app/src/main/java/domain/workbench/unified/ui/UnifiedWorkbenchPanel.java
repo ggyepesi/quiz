@@ -1,6 +1,7 @@
 package domain.workbench.unified.ui;
 
 import dataset.DomainStorage;
+import domain.DomainField;
 import domain.DomainModel;
 import domain.DomainSchemas;
 import domain.build.DomainSave;
@@ -111,7 +112,10 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
     private final DiscoveryWorkbench discovery;
     private final SubclassDiscoveryPanel membershipDiscovery = new SubclassDiscoveryPanel(false);
     private final WorkbenchActionResultNavigator.Action previewAction;
+    private final WorkbenchActionResultNavigator.Action transformClassesAction;
     private final WorkbenchActionResultNavigator.Action filterGroupsAction;
+    private final WorkbenchActionResultNavigator.Action curateFieldAction;
+    private final JPanel transformClassesDetail = new JPanel(new BorderLayout());
     private final JPanel filterGroupsDetail = new JPanel(new BorderLayout());
     private FilterGroupsPanel filterGroups;
     private final JPanel mergeDetail = new JPanel(new BorderLayout());
@@ -126,6 +130,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
     private final SwingProcessRunner identityRunner;
     private final java.util.Set<String> editedGroupTypes = new java.util.LinkedHashSet<>();
     private boolean filterGroupsSelected;
+    private boolean transformClassesSelected;
     private final WorkbenchActionResultNavigator.Action buildAction;
     private final WorkbenchActionResultNavigator.Action loadInstancesAction;
     private final JPanel loadInstancesDetail = new JPanel(new BorderLayout());
@@ -247,9 +252,11 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         var savedLogs = new JButton("Open saved query log…");
         savedLogs.addActionListener(event -> openSavedLog());
         var transformSource = transformActions.addSource("transform", "Transform", null);
+        transformClassesAction = transformActions.addAction(transformSource, "classes", "Classes",
+                transformClassesDetail, this::showTransformPanels);
         filterGroupsAction = transformActions.addAction(transformSource, "filter-groups", "Groups",
-                filterGroupsDetail, this::showFilterGroups);
-        var curateField = transformActions.addAction(transformSource, "curate-field", "Curate field",
+                filterGroupsDetail, this::showTransformPanels);
+        curateFieldAction = transformActions.addAction(transformClassesAction, "curate-field", "Curate field",
                 fieldCurationDetail, null);
         var resolveIdentities = transformActions.addAction(transformSource, "resolve-identities",
                 "Wikidata identities", identityCurationDetail, null);
@@ -399,11 +406,13 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         resetGraphRun("");
         transformActions.setSelectionListener(selection -> {
             filterGroupsSelected = filterGroupsAction.id().equals(selection.id());
+            transformClassesSelected = transformClassesAction.id().equals(selection.id());
+            if (filterGroups != null) filterGroups.classesActive(transformClassesSelected);
             previewActionSelected = isActionOrResult(previewAction, selection);
             mergeSelected = mergeDuplicates.id().equals(selection.id());
             if (mergeSelected) showMerge();
             boolean wasCurating = fieldCurationSelected || identityCurationSelected;
-            fieldCurationSelected = curateField.id().equals(selection.id());
+            fieldCurationSelected = curateFieldAction.id().equals(selection.id());
             identityCurationSelected = resolveIdentities.id().equals(selection.id());
             if (wasCurating || fieldCurationSelected || identityCurationSelected) refreshCuration();
         });
@@ -557,8 +566,8 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
                     graphReview.useProject(project);
                     transform.replaceLoadedDomain(inspected, editedGroups);
                     if (mergeSelected) showMerge();
-                    discardFilterGroups();
-                    if (filterGroupsSelected) showFilterGroups();
+                    discardTransformPanels();
+                    if (filterGroupsSelected || transformClassesSelected) showTransformPanels();
                     discovery.refreshInstances();
                     refreshCuration();
                     evidenceTarget = null;
@@ -1069,8 +1078,8 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         instancesWindow.useProject(project.projectModel(), result.graphs());
         transform.replaceLoadedDomain(loaded);
         if (mergeSelected) showMerge();
-        discardFilterGroups();
-        if (filterGroupsSelected) showFilterGroups();
+        discardTransformPanels();
+        if (filterGroupsSelected || transformClassesSelected) showTransformPanels();
         discovery.refreshInstances();
         evidenceTarget = null;
         selectedField = null;
@@ -1158,22 +1167,56 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         syncGenerationDepth();
     }
 
-    private void showFilterGroups() {
+    private void showTransformPanels() {
         if (filterGroups == null) {
             filterGroups = new FilterGroupsPanel(transform,
                     () -> !busy() && configuration.resolveUnappliedEdits("creating a transformed class"),
                     () -> !busy() && project.projectModel().findClass(transform.selectedType()) != null
                             && (project.snapshotFile().isFile() || runState.current() != null),
-                    this::transformedClassCreated, this::groupEdited);
+                    this::transformedClassCreated, this::groupEdited,
+                    () -> transformActions.selectAction(transformClassesAction),
+                    field -> editableTransformField(field) != null, this::editTransformField);
+            transformClassesDetail.add(filterGroups.classesPanel(), BorderLayout.CENTER);
             filterGroupsDetail.add(filterGroups, BorderLayout.CENTER);
         }
+        filterGroups.classesActive(transformClassesSelected);
         filterGroups.editingEnabled(!busy());
     }
 
-    private void discardFilterGroups() {
+    private GeneratedFieldModel editableTransformField(DomainField field) {
+        if (field == null) return null;
+        var model = project.projectModel();
+        var type = model.findClass(field.type());
+        if (type == null) return null;
+        return type.effectiveFields(model).stream().filter(candidate -> {
+            var owner = model.declaringClass(candidate);
+            return owner != null && field.field().equals(OwnedFieldSources.declaredFieldPath(owner, candidate))
+                    && loadedFieldMatches(owner.className(), field.field(), candidate);
+        }).findFirst().orElse(null);
+    }
+
+    /** Opens the field in Curate field, or says why it could not. */
+    private String editTransformField(DomainField field) {
+        if (field == null) return "Choose a field first.";
+        if (busy()) return "Wait for the running work to finish before editing " + field.displayPath() + ".";
+        var target = editableTransformField(field);
+        if (target == null) {
+            return field.displayPath() + " cannot be edited here: it is not a field declared on "
+                    + field.type() + " and loaded with its current definition.";
+        }
+        configuration.selectConstruct(target);
+        if (selectedField != target) {
+            return field.displayPath() + " could not be opened: the Project tree does not show it.";
+        }
+        transformActions.selectAction(curateFieldAction);
+        return null;
+    }
+
+    private void discardTransformPanels() {
         if (filterGroups == null) return;
         filterGroups.close();
         filterGroupsDetail.removeAll();
+        transformClassesDetail.removeAll();
         filterGroups = null;
     }
 
@@ -1347,7 +1390,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
     }
 
     private void mergeChanged() {
-        discardFilterGroups();
+        discardTransformPanels();
         if (buildPlanOpen) resetBuild("");
         discovery.refreshInstances();
         refreshCuration();
@@ -1911,7 +1954,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         closeMergePanel();
         if (savedLogInspector != null) savedLogInspector.dispose();
         runState.replaceProject(null);
-        discardFilterGroups();
+        discardTransformPanels();
         discovery.close();
         configuration.close();
         queries.logs().resetForProjectSwitch();

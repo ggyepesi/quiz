@@ -3,6 +3,7 @@ package domain.transform.pipeline.ui;
 import dataset.DomainStorage;
 import domain.config.ClassSourceBindings;
 import domain.config.GeneratedProjectModelStore;
+import domain.curation.ScopeFilter;
 import domain.datasource.api.SourceBinding;
 import domain.datasource.api.SourceBindingTarget;
 import domain.datasource.api.SourceRecipe;
@@ -72,7 +73,7 @@ class WikipediaCategoriesFilterTest {
         SwingUtilities.invokeAndWait(() -> {
             var picker = new TransformFieldPicker(controller, () -> domain.instancesOf("Tree"));
             picker.refreshTypes("Tree");
-            picker.selectField(path);
+            picker.selectField(path, ScopeFilter.ALL);
             var picked = picker.currentField();
             assertNotNull(picked);
             assertEquals(path, picked.field());

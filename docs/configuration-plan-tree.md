@@ -352,13 +352,18 @@ action/result navigator. TransformApp edits local groups in the group view and c
 members of a local hand-picked population in Configuration. Imported selections and populations
 produced by a transformation are read-only there.
 
-In Unified Workbench, **Transform → Groups** uses the same facet, relation-closure, type-spec,
-manual group and removal commands as TransformApp. Edits are visible immediately and Save
-writes them in the project snapshot. A Build keeps the saved local groups and rebinds their
-members to the new instances. Model-configured groups are still derived from their declarations.
+In Unified Workbench, **Transform → Classes** shows the field statistics and cards for the
+selected class. Choose a field and use **Present** or **Missing** to inspect matching instances.
+**Transform → Groups** uses the same class and field selection for the group outline and
+the facet, filter, relation-closure, type-spec, manual group and removal commands. Choose a group
+to narrow the class view, or select **Use all instances** there to restore the full class.
+Group edits appear immediately, and Save writes them in the project snapshot. A Build keeps the
+saved local groups and rebinds their members to the new instances. Model-configured groups are
+derived from their declarations.
 
-Select a field in the **Project** tree and open **Transform → Curate field** to correct text,
-numbers or booleans on loaded instances. Select a class and open **Transform → Wikidata
+Select a field under **Classes** and click **Edit field…** to correct text, numbers or booleans
+on loaded instances. You can also select a field in the **Project** tree and open **Curate field**
+under **Transform → Classes**. Select a class and open **Transform → Wikidata
 identities** to look up an instance directly or search and review matches for selected cards.
 **Save model/domain** writes the corrections and approved links to the project's curation file.
 Reopening or building the project reapplies that curation to the loaded instances.
@@ -467,9 +472,9 @@ species and candidates within two links below a species, and loads their selecte
 as **Taxon** instances. These actions run within **Generate project**. The Wikidata and
 Wikipedia sources for Tree candidates use their existing configuration.
 
-To create a transformed class from a loaded project, open **Transform → Filter groups**.
-Choose the input class and field, set the condition, and use **Add filter group** to see the
-matching instances. Select that filter group, enter the output class name, and use
+To create a transformed class from a loaded project, choose the input class and field under
+**Transform → Classes**. In **Transform → Groups**, set the condition and use **Add filter group**
+to see the matching instances. Select that filter group, enter the output class name, and use
 **Create transformed class**. The open configuration gains the class, its ordered filter
 recipe and its named population publication immediately, without writing files or
 reclassifying the loaded instances. The group is temporary; the recipe is what you save.
