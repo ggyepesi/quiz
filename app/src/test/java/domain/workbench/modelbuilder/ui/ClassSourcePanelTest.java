@@ -8,12 +8,14 @@ import domain.config.GeneratedClassModel;
 import domain.config.ClassSourceBindings;
 import domain.config.StatementClassSource;
 import domain.config.GeneratedProjectModel;
+import domain.config.GeneratedProjectModelStore;
 import domain.build.DomainSave;
 import domain.datasource.api.SourceBindingSlot;
 
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
+import javax.swing.JSpinner;
 import javax.swing.JTextArea;
 import javax.imageio.ImageIO;
 import java.awt.Component;
@@ -34,6 +36,48 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 // statement source. Everything it cannot see must survive its apply, because the
 // Statement editor is the single editor of those declarations.
 class ClassSourcePanelTest {
+
+    @Test void theSpainPopulationEditorLoadsAndAppliesTheScope() throws Exception {
+        var model = new GeneratedProjectModelStore().load(new File(
+                "../data/wikidata/historicalpositionsspain/historicalpositionsspain.model.json"));
+        var position = model.rootClass();
+        var panel = new ClassSourcePanel();
+        panel.setProjectModel(model);
+        panel.edit(position);
+        assertTrue(named(panel, "class.populationHierarchy", JCheckBox.class).isSelected());
+        var editor = find(panel, HierarchyGraphInputEditor.class);
+        assertEquals(position.populationHierarchy(), editor.readScope());
+
+        var depth = named(panel, "hierarchy.depth", JSpinner.class);
+        depth.setValue(1);
+        assertEquals(2, position.populationHierarchy().depth());
+        panel.applyEdits();
+        assertEquals(1, position.populationHierarchy().depth());
+        assertEquals(List.of("jurisdiction", "country"), position.populationHierarchy().entryFields());
+        assertEquals(List.of("locatedIn", "partOf"), position.populationHierarchy().parentFields());
+    }
+
+    /**
+     * An incomplete hierarchy scope refuses the apply. The population ancestors used to be
+     * written before the scope was read, so the refused apply still changed the class.
+     */
+    @Test void anIncompleteHierarchyScopeChangesNothing() throws Exception {
+        var model = new GeneratedProjectModelStore().load(new File("../data/wikidata/trees/trees.model.json"));
+        var tree = model.rootClass();
+        var before = List.copyOf(tree.populationAncestorQids());
+        var scope = tree.populationHierarchy();
+        var panel = new ClassSourcePanel();
+        panel.setProjectModel(model);
+        panel.edit(tree);
+        find(named(panel, "class.populationAncestors", Component.class), javax.swing.JTextField.class)
+                .setText("Q1");
+        named(panel, "hierarchy.limitField", JComboBox.class).setSelectedItem(null);
+
+        var error = org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, panel::applyEdits);
+        assertEquals("Choose a field for the limit values.", error.getMessage());
+        assertEquals(before, tree.populationAncestorQids());
+        assertEquals(scope, tree.populationHierarchy());
+    }
 
     /** Where a class's instances come from is one choice. It used to be the Wikidata
      * triple plus a separate "Alternative population source" row: both looked configured,

@@ -454,6 +454,22 @@ the first matching section from the retained revision when available. They fetch
 copy if the article has yet to be read. The snapshot keeps the selected text and the article link.
 <strong>Save model</strong> or <strong>Save domain</strong> writes the applied configuration to <code>.model.json</code> through the
 shared save guard. Reopening shows the saved recipe and the accepted values with their provenance.</p>
+<p>For a generated source class, <strong>Population → Restrict population to a hierarchy</strong> checks the
+generated candidates before saving. Choose the ancestor QIDs and the fields that lead from a
+hierarchy node to its parents. If the candidates are separate from the hierarchy, list their
+entry fields in order. A later field is used only when the earlier field was read successfully
+and had no values. Any value from the chosen field can qualify. An unread relationship leaves
+the scope incomplete and stops Build before Save.</p>
+<p>Open <strong>Historical Positions — Spain</strong> and select <strong>Position → Population</strong> for an example.
+The source finds positions. The scope starts from each position's jurisdiction, or country
+when there is no jurisdiction. It follows <strong>located in</strong> and <strong>part of</strong> to the configured
+historical states. Those states are also the limit nodes, with a depth of two parent links.
+Build for this pilot saves its own instances.</p>
+<p><strong>Trees → Tree → Population</strong> uses the same restriction. Tree candidates enter directly
+on the taxon hierarchy. The scope follows <strong>parent taxon</strong> up to vascular plants, keeps
+species and candidates within two links below a species, and loads their selected ancestors
+as <strong>Taxon</strong> instances. These actions run within <strong>Generate project</strong>. The Wikidata and
+Wikipedia sources for Tree candidates use their existing configuration.</p>
 <p>To create a transformed class from a loaded project, open <strong>Transform → Filter groups</strong>.
 Choose the input class and field, set the condition, and use <strong>Add filter group</strong> to see the
 matching instances. Select that filter group, enter the output class name, and use

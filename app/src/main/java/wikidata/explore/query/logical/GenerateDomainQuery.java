@@ -4,16 +4,21 @@ import wikidata.WikidataIds;
 
 import objectview.Viewable;
 import domain.compile.codegen.GeneratedViewableRuntime;
+import domain.compile.transform.EntityFieldTypeConstraints;
 import domain.compile.transform.ModelStatementReifications;
+import domain.compile.transform.StatementTransforms;
 import domain.runtime.GenerationLog;
 import domain.runtime.WikidataDynamicObject;
 import domain.runtime.WikidataObjectRegistry;
 import domain.build.GenerationPipeline;
 import domain.build.PipelineScope;
+import domain.build.PopulationHierarchyAcquisition;
+import domain.build.SemanticConvergence;
 import domain.build.PopulationSourceExecution;
 import domain.build.GenerationRun;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedProjectModel;
+import domain.datasource.graph.store.GraphStoreProvider;
 import wikidata.query.core.Datasource;
 import work.Query;
 import work.QueryContext;
@@ -382,6 +387,34 @@ public class GenerateDomainQuery implements Query<GenerationRun> {
                     }
                     completePhase(domain.build.GenerateDomainPipeline.SEMANTIC,
                             convergence.iterations() + " semantic iteration(s)");
+                    PopulationHierarchyAcquisition.Result scope = null;
+                    boolean loadedScopeAncestors = false;
+                    if (!explicitPopulation() && PopulationHierarchyAcquisition.hasScopes(project)) {
+                        phase(domain.build.GenerateDomainPipeline.HIERARCHY_SCOPE,
+                                "Check the generated candidates against their configured hierarchy");
+                        var sparql = WikidataAccess.sparql(context, Datasource.WIKIDATA);
+                        scope = PopulationHierarchyAcquisition.apply(project, pool,
+                                context.optional(GraphStoreProvider.class), entityApi, sparql,
+                                qualityTracker, genLog, context.cancellation());
+                        var ancestors = PopulationHierarchyAcquisition.loadAncestors(runContext, scope,
+                                pool, sparql, factDemandPlan, qualityTracker);
+                        loadedScopeAncestors = ancestors.count() > 0;
+                        if (loadedScopeAncestors) {
+                            convergence = SemanticConvergence.combine(convergence, SemanticConvergence.apply(
+                                    project, pool, entityApi, genLog, completedReferentLoads.values(),
+                                    qualityTracker, sourcePlan));
+                            completedReferentLoads.clear();
+                            completedReferentLoads.putAll(convergence.completedDeclarations());
+                            scope.preserveMembership(pool);
+                        }
+                        String detail = scope.summary() + (ancestors.count() == 0 ? ""
+                                : ". Loaded " + ancestors.count() + " selected ancestors");
+                        if (ancestors.complete()) {
+                            completePhase(domain.build.GenerateDomainPipeline.HIERARCHY_SCOPE, detail);
+                        } else {
+                            partialPhase(domain.build.GenerateDomainPipeline.HIERARCHY_SCOPE, detail);
+                        }
+                    }
                     phase(domain.build.GenerateDomainPipeline.EXTERNAL_EVIDENCE,
                             domain.build.StandardExternalSourceFamilies
                                     .describe(sourcePlan));
@@ -417,6 +450,11 @@ public class GenerateDomainQuery implements Query<GenerationRun> {
                     completePhase(
                             domain.build.GenerateDomainPipeline.EXTERNAL_EVIDENCE,
                             external.summary());
+                    if (scope != null) scope.preserveMembership(pool);
+                    if (loadedScopeAncestors) {
+                        EntityFieldTypeConstraints.resolveReferences(project, pool);
+                        StatementTransforms.applyIdempotent(compiledProject, pool, genLog);
+                    }
                     phase(domain.build.GenerateDomainPipeline.LABELS,
                             "Hydrating final reachable QIDs");
                     domain.build.FinalLabelHydration.Result labels =
@@ -656,7 +694,7 @@ public class GenerateDomainQuery implements Query<GenerationRun> {
                     }
                     return new GenerationRun(
                             project, 0, rootPlan, pool, runtime, allInstances,
-                            new GenerationRun.RemapState(enrichedSnapshot, companionSets),
+                            loadedScopeAncestors ? null : new GenerationRun.RemapState(enrichedSnapshot, companionSets),
                             java.util.List.copyOf(completedReferentLoads.values()),
                             qualityWarnings.isEmpty()
                                     ? GenerationRun.Quality.completeQuality()

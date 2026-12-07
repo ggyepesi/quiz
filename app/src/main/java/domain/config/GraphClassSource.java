@@ -105,15 +105,13 @@ public final class GraphClassSource {
             ImportedGraphInputs scopeOwner) {
         var scope = scopeOwner.hierarchy();
         var start = scopeOwner.resolvedStart(project);
-        var parent = scope.parentEdge(project);
         boolean filter = !input.filterUsingGraphId().isEmpty();
         var output = input.resolvedOutput(project);
         String outputClass = filter ? start.qidSourceClass()
                 : output == null ? authoredOutputClassName() : output.className();
-        var node = new NextNode(parent.property(), parent.direction(),
-                GraphDiscoveryConfiguration.NodeUse.CLASS_POPULATION, outputClass, null, List.of(),
+        var node = scope.parentNode(project, outputClass,
                 filter ? GraphDiscoveryConfiguration.PopulationOperation.NARROW
-                        : GraphDiscoveryConfiguration.PopulationOperation.ADD, true);
+                        : GraphDiscoveryConfiguration.PopulationOperation.ADD);
         return new Value(start, List.of(node), scope.resolve(project, start.qidSourceClass()));
     }
 

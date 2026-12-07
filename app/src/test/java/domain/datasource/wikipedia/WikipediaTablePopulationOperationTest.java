@@ -130,8 +130,7 @@ class WikipediaTablePopulationOperationTest {
                 () -> pipeline.plan(seeded), new QueryContext(), null).plans().isEmpty(),
                 "The class's explicit allowed QIDs still apply");
 
-        var filter = model.findClass("TaxonDescendantDiscovery");
-        var hierarchy = filter.graphSource().configurationFor(model, filter.className());
+        var hierarchy = model.rootClass().populationHierarchy().configurationFor(model, model.rootClass());
         assertEquals(List.of(VASCULAR_PLANTS), hierarchy.hierarchyScope().roots());
         assertEquals(List.of(SPECIES), hierarchy.hierarchyScope().limits());
         assertEquals(2, hierarchy.hierarchyScope().depth());

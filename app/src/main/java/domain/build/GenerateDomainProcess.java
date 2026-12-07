@@ -64,7 +64,10 @@ public final class GenerateDomainProcess implements Process<GenerationRun> {
         ProcessOutcome<GenerationRun> outcome =
                 context.run(new QuerySubprocess<>(new GenerateDomainQuery(
                         compiledRun, pipeline, settings, recovery)));
-        outcome = RunCompleteness.decide(outcome, settings.requireComplete());
+        boolean scopeIncomplete = pipeline.snapshot().stream().anyMatch(state ->
+                state.phase().id().equals(GenerateDomainPipeline.HIERARCHY_SCOPE)
+                        && state.status() == process.ProcessWorkflowPipeline.Status.PARTIAL);
+        outcome = RunCompleteness.decide(outcome, settings.requireComplete() || scopeIncomplete);
         if (outcome.result() != null) {
             RunPhaseSummaries.record(pipeline, RuleEffects.fromRun(
                     outcome.result().fieldCoverage(),

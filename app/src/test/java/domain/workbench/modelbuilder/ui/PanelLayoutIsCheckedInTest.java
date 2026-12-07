@@ -212,15 +212,12 @@ class PanelLayoutIsCheckedInTest {
         describe(actual, "Graph section match and depth", graph);
 
         var trees = new GeneratedProjectModelStore().load(Path.of("../data/wikidata/trees/trees.model.json").toFile());
-        var ancestor = trees.findClass("AncestorTaxonDiscovery");
-        var scope = trees.importedGraphInputs(ancestor.declarationId());
         wikidata.ui.WikidataLabels.withCachedLabels(() -> {
             var population = new ClassSourcePanel();
             population.setProjectModel(trees);
             population.edit(trees.findClass("Tree"));
             population.configurationEditor().tree().selectDetail(ClassConfigurationProjection.PRODUCTION);
             describe(actual, "Trees population", population);
-            describe(actual, "Trees hierarchy inputs", new HierarchyGraphInputEditor(trees, scope));
         });
 
         var backing = ClassConfigurationTreeTest.transformationProject();

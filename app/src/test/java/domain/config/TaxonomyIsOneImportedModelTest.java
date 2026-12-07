@@ -349,6 +349,7 @@ class TaxonomyIsOneImportedModelTest {
         var candidate = authored.rootClass().copy();
         // This fixture uses the rank-bounded graph instead of the Trees hierarchy scope.
         candidate.populationAncestorQids(List.of());
+        candidate.populationHierarchy(null);
         model.rootClass(candidate);
         var taxonomy = store.loadRaw(new File(DATA, "taxonomy/taxonomy.model.json"));
         model.addImport(new ModelImport("Taxonomy", List.of("Taxon", "BoundedAncestorTaxonDiscovery")));

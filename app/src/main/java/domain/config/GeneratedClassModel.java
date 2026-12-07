@@ -104,6 +104,8 @@ public class GeneratedClassModel {
     private final List<String> seedQids = new ArrayList<>();
     @JsonInclude(JsonInclude.Include.NON_EMPTY)
     private List<String> populationAncestorQids = List.of();
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private HierarchyGraphInputs populationHierarchy;
 
     /** Persisted provider/operation view of this class's population configuration.
      *  During migration Wikidata mappings remain the editable truth; see
@@ -282,6 +284,10 @@ public class GeneratedClassModel {
     public void clearIndependentPopulation() {
         statementSource(null);
         populationSource = null;
+        if (populationHierarchy != null) {
+            populationHierarchy = null;
+            populationAncestorQids = List.of();
+        }
         seedQids.clear();
         membership = EntityBound.unbounded();
         instanceMapping.sourceLabel("");
@@ -501,6 +507,14 @@ public class GeneratedClassModel {
         populationAncestorQids = value == null ? List.of() : value.stream().distinct().toList();
     }
 
+    public HierarchyGraphInputs populationHierarchy() {
+        return populationHierarchy;
+    }
+
+    public void populationHierarchy(HierarchyGraphInputs value) {
+        populationHierarchy = value;
+    }
+
     public ClassPopulationMode populationMode() {
         return populationMode == null ? ClassPopulationMode.GENERATED : populationMode;
     }
@@ -662,6 +676,7 @@ public class GeneratedClassModel {
         // what would break this line, not this line itself.
         copy.seedQids.addAll(seedQids);
         copy.populationAncestorQids = populationAncestorQids;
+        copy.populationHierarchy = populationHierarchy;
         copy.populationSource = populationSource;
         copy.populationMode = populationMode();
         copy.transformationSource = transformationSource == null

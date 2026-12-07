@@ -548,6 +548,7 @@ public final class ProjectBuild {
                                     .with(PopulationSourceExecution.BuildCandidates.class, buildCandidates));
                     if (generated.status() != ProcessStatus.SUCCEEDED
                             || generated.result() == null) {
+                        GenerationRuns.handOver(generated.result(), null);
                         outcome = generated.status() == ProcessStatus.PARTIAL
                                 ? State.INCOMPLETE : State.FAILED;
                         record(done, new Done(step, Action.STOPPED, generated.status() + ": "

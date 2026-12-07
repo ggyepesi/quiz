@@ -64,10 +64,15 @@ public final class GraphDiscoveryExecutor {
         }
     }
 
-    public record Result(List<EntityRef> start, List<NodeResult> nodes) {
+    public record Result(List<EntityRef> start, List<NodeResult> nodes, List<EntityRef> hierarchyAncestors) {
+        public Result(List<EntityRef> start, List<NodeResult> nodes) {
+            this(start, nodes, List.of());
+        }
+
         public Result {
             start = start == null ? List.of() : List.copyOf(start);
             nodes = nodes == null ? List.of() : List.copyOf(nodes);
+            hierarchyAncestors = hierarchyAncestors == null ? List.of() : List.copyOf(hierarchyAncestors);
         }
 
         public List<EntityRef> unreadEntities() {
@@ -214,8 +219,16 @@ public final class GraphDiscoveryExecutor {
         var node = configuration.nextNodes().getFirst();
         var traversal = new Traversal(store, acquirer, configuration, node, 1, null);
         Set<EntityRef> roots = Set.copyOf(scope.roots());
-        var visited = new LinkedHashSet<>(candidates);
-        visited.addAll(traversal.walk(candidates, MatchExpansion.UNLIMITED, false, List.of(), roots));
+        var entries = hierarchyEntries(candidates, scope.entryFields(), traversal);
+        var hierarchyStarts = scope.entryFields().isEmpty() ? candidates
+                : entries.values().stream().flatMap(List::stream).distinct().toList();
+        var visited = new LinkedHashSet<>(hierarchyStarts);
+        // When the roots themselves are the exact limits, proving a longer path
+        // cannot change the membership decision.
+        int searchDepth = node.populationOperation() == GraphDiscoveryConfiguration.PopulationOperation.NARROW
+                && scope.limitField() == null && roots.equals(Set.copyOf(scope.limits()))
+                ? scope.depth() : MatchExpansion.UNLIMITED;
+        visited.addAll(traversal.walk(hierarchyStarts, searchDepth, false, List.of(), roots));
 
         var children = traversal.predecessors;
         Set<EntityRef> inScope = connected(scope.roots().stream().filter(visited::contains).toList(),
@@ -225,18 +238,27 @@ public final class GraphDiscoveryExecutor {
             if (!inScope.contains(parent)) return;
             for (var child : linked) parents.computeIfAbsent(child, ignored -> new LinkedHashSet<>()).add(parent);
         });
-        var scopedCandidates = candidates.stream().filter(inScope::contains).toList();
+        var scopedCandidates = hierarchyStarts.stream().filter(inScope::contains).toList();
         var possibleLimits = connected(scopedCandidates, parents, scope.depth());
-        List<EntityRef> limits = hierarchyLimits(store, acquirer, scope, possibleLimits, traversal);
+        List<EntityRef> limits = hierarchyLimits(scope, possibleLimits, traversal);
         Set<EntityRef> belowLimits = connected(limits, children, scope.depth());
-        List<EntityRef> accepted = candidates.stream().filter(belowLimits::contains).toList();
+        List<EntityRef> accepted = candidates.stream().filter(candidate -> scope.entryFields().isEmpty()
+                ? belowLimits.contains(candidate)
+                : entries.getOrDefault(candidate, List.of()).stream().anyMatch(belowLimits::contains)).toList();
         List<EntityRef> reached = candidates;
-        List<EntityRef> rejected = candidates.stream().filter(candidate -> !belowLimits.contains(candidate)).toList();
+        var kept = Set.copyOf(accepted);
+        List<EntityRef> rejected = candidates.stream().filter(candidate -> !kept.contains(candidate)).toList();
+        // A candidate is already a member, so its ancestors start at its parents. An entry
+        // value is the first hierarchy node on the path and is an ancestor itself.
+        List<EntityRef> firstAncestors = (scope.entryFields().isEmpty()
+                ? accepted.stream().flatMap(candidate -> roots.contains(candidate) ? Stream.of(candidate)
+                        : parents.getOrDefault(candidate, Set.of()).stream())
+                : accepted.stream().flatMap(candidate -> entries.getOrDefault(candidate, List.of()).stream()
+                        .filter(belowLimits::contains)))
+                .distinct().toList();
+        var ancestors = List.copyOf(connected(firstAncestors, parents, MatchExpansion.UNLIMITED));
         if (node.populationOperation() == GraphDiscoveryConfiguration.PopulationOperation.ADD) {
-            List<EntityRef> firstAncestors = accepted.stream()
-                    .flatMap(entity -> roots.contains(entity) ? Stream.of(entity)
-                            : parents.getOrDefault(entity, Set.of()).stream()).distinct().toList();
-            reached = List.copyOf(connected(firstAncestors, parents, MatchExpansion.UNLIMITED));
+            reached = ancestors;
             accepted = reached;
             rejected = List.of();
         }
@@ -247,29 +269,64 @@ public final class GraphDiscoveryExecutor {
         return new Result(candidates, List.of(new NodeResult(1, node,
                 step(configuration, node, 1), reached, accepted, rejected, List.of(), List.of(),
                 List.copyOf(traversal.edges), List.copyOf(traversal.incomplete),
-                List.copyOf(traversal.unavailable), predecessors)));
+                List.copyOf(traversal.unavailable), predecessors)), ancestors);
     }
 
-    private static List<EntityRef> hierarchyLimits(LocalGraphStore store, GraphAdjacencyAcquirer acquirer,
-            GraphDiscoveryConfiguration.HierarchyScope scope, Set<EntityRef> possibleLimits,
+    private static Map<EntityRef, List<EntityRef>> hierarchyEntries(List<EntityRef> candidates,
+            List<GraphDiscoveryConfiguration.Edge> entryFields, Traversal traversal) throws Exception {
+        var entries = new LinkedHashMap<EntityRef, List<EntityRef>>();
+        List<EntityRef> pending = candidates;
+        for (var field : entryFields) {
+            if (pending.isEmpty()) break;
+            var targets = hierarchyValues(pending, field, traversal);
+            List<EntityRef> empty = new ArrayList<>();
+            for (var candidate : pending) {
+                var values = targets.get(candidate);
+                if (values == null) continue;
+                if (values.isEmpty()) empty.add(candidate);
+                else entries.put(candidate, values);
+            }
+            pending = empty;
+        }
+        return entries;
+    }
+
+    private static List<EntityRef> hierarchyLimits(GraphDiscoveryConfiguration.HierarchyScope scope,
+            Set<EntityRef> possibleLimits,
             Traversal traversal) throws Exception {
         var field = scope.limitField();
         if (field == null) return scope.limits().stream().filter(possibleLimits::contains).toList();
         if (possibleLimits.isEmpty()) return List.of();
-        var demand = new GraphAdjacencyDemand(List.copyOf(possibleLimits), field.property(), field.direction());
-        acquireMissing(store, acquirer, demand);
-        for (var entity : possibleLimits) {
-            var coverage = store.adjacencyKnowledge(entity, demand);
-            if (coverage == GraphAdjacencyCoverage.UNAVAILABLE) traversal.unavailable.add(entity);
-            else if (coverage != GraphAdjacencyCoverage.COMPLETE) traversal.incomplete.add(entity);
+        Set<EntityRef> values = Set.copyOf(scope.limits());
+        return hierarchyValues(List.copyOf(possibleLimits), field, traversal).entrySet().stream()
+                .filter(entry -> entry.getValue().stream().anyMatch(values::contains))
+                .map(Map.Entry::getKey).toList();
+    }
+
+    /** Complete answers include an empty list. Unread nodes are omitted and reported. */
+    private static Map<EntityRef, List<EntityRef>> hierarchyValues(List<EntityRef> owners,
+            GraphDiscoveryConfiguration.Edge field, Traversal traversal) throws Exception {
+        var store = traversal.store;
+        var demand = new GraphAdjacencyDemand(owners, field.property(), field.direction());
+        acquireMissing(store, traversal.acquirer, demand);
+        var answers = new LinkedHashMap<EntityRef, List<EntityRef>>();
+        for (var owner : owners) {
+            var coverage = store.adjacencyKnowledge(owner, demand);
+            if (coverage == GraphAdjacencyCoverage.UNAVAILABLE) traversal.unavailable.add(owner);
+            else if (coverage != GraphAdjacencyCoverage.COMPLETE) traversal.incomplete.add(owner);
+            else answers.put(owner, new ArrayList<>());
         }
         var reverse = field.direction() == GraphTraversalDirection.OUTGOING
                 ? GraphTraversalDirection.INCOMING : GraphTraversalDirection.OUTGOING;
-        Set<EntityRef> values = Set.copyOf(scope.limits());
-        return store.adjacent(demand).edges().stream()
-                .filter(edge -> edge.entityEndpoint(field.direction()) != null
-                        && values.contains(edge.entityEndpoint(field.direction())))
-                .map(edge -> edge.entityEndpoint(reverse)).filter(possibleLimits::contains).distinct().toList();
+        for (var edge : store.adjacent(demand).edges()) {
+            var targets = answers.get(edge.entityEndpoint(reverse));
+            var target = edge.entityEndpoint(field.direction());
+            if (targets != null && target != null) {
+                traversal.edges.add(edge);
+                targets.add(target);
+            }
+        }
+        return answers;
     }
 
     private static Set<EntityRef> connected(List<EntityRef> seeds, Map<EntityRef, Set<EntityRef>> neighbors,
@@ -340,9 +397,17 @@ public final class GraphDiscoveryExecutor {
                 }
                 if (frontier.isEmpty()) break;
                 Set<EntityRef> next = new LinkedHashSet<>();
+                if (steps.size() > 1) {
+                    var missing = new ArrayList<GraphAdjacencyDemand>();
+                    for (var step : steps) {
+                        var wave = GraphWave.evaluate(store, step, frontier);
+                        if (wave.requiresAcquisition()) missing.add(wave.missingDemand());
+                    }
+                    acquirer.acquireAll(store, missing);
+                }
                 for (GraphTraversalStep step : steps) {
                     GraphWaveResult wave = GraphWave.evaluate(store, step, frontier);
-                    if (wave.requiresAcquisition()) {
+                    if (steps.size() == 1 && wave.requiresAcquisition()) {
                         acquirer.acquire(store, wave.missingDemand());
                         wave = GraphWave.evaluate(store, step, frontier);
                     }
@@ -494,7 +559,10 @@ public final class GraphDiscoveryExecutor {
             GraphDiscoveryConfiguration configuration) {
         LinkedHashSet<domain.datasource.graph.GraphRelation> relations = new LinkedHashSet<>();
         var scope = configuration.hierarchyScope();
-        if (scope != null && scope.limitField() != null) relations.add(scope.limitField().property());
+        if (scope != null) {
+            if (scope.limitField() != null) relations.add(scope.limitField().property());
+            scope.entryFields().forEach(edge -> relations.add(edge.property()));
+        }
         for (GraphDiscoveryConfiguration.NextNode node : configuration.nextNodes()) {
             relations.add(node.property());
             node.alternativeEdges().forEach(edge -> relations.add(edge.property()));

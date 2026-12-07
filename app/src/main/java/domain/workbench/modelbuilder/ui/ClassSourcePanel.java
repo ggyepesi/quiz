@@ -142,6 +142,9 @@ public class ClassSourcePanel extends JPanel {
     private final JComponent seedQidsEditor = WikidataIdLines.qidList(seedQidsArea);
     private final JTextField populationAncestors = new JTextField();
     private FormRow populationAncestorsRow;
+    private final JCheckBox usePopulationHierarchy = new JCheckBox("Restrict population to a hierarchy");
+    private final JPanel populationHierarchyForm = new JPanel(new BorderLayout());
+    private HierarchyGraphInputEditor populationHierarchyEditor;
 
     private final JTextField searchTextField = new JTextField(18);
     private final JButton searchTypeButton = new JButton("Search");
@@ -216,6 +219,8 @@ public class ClassSourcePanel extends JPanel {
         watchConfiguration(langField);
         watchConfiguration(seedQidsArea);
         watchConfiguration(populationAncestors);
+        watchConfiguration(usePopulationHierarchy);
+        usePopulationHierarchy.addItemListener(event -> showPopulationHierarchy());
         watchConfiguration(rankByBox);
         watchConfiguration(rankDescBox);
         watchConfiguration(aliasesBox);
@@ -292,8 +297,13 @@ public class ClassSourcePanel extends JPanel {
         langField.setText(m.labelLanguage());
         seedQidsArea.setText(String.join(" ", clazz.seedQids()));
         populationAncestors.setText(String.join(" ", clazz.populationAncestorQids()));
-        populationAncestorsRow.applicable(!clazz.populationAncestorQids().isEmpty()
-                || projectModel != null && projectModel.hierarchyUsesPopulation(clazz));
+        populationHierarchyForm.removeAll();
+        populationHierarchyEditor = null;
+        usePopulationHierarchy.setVisible(projectModel != null && clazz.classKind() == ClassKind.SOURCE
+                && !clazz.materializedByTransformation() && !projectModel.hierarchyUsesPopulation(clazz)
+                && (!clazz.isImported() || clazz.populationHierarchy() != null));
+        usePopulationHierarchy.setSelected(clazz.populationHierarchy() != null);
+        showPopulationHierarchy();
         populateRankBy(m);
         loadCanonical();
 
@@ -566,6 +576,10 @@ public class ClassSourcePanel extends JPanel {
         ancestors.setToolTipText("Build keeps candidates whose parent paths reach one of these ancestors.");
         populationAncestorsRow = FormRow.add(form, c, y++, "Ancestor QIDs:", ancestors);
         populationAncestorsRow.applicable(false);
+        usePopulationHierarchy.setName("class.populationHierarchy");
+        usePopulationHierarchy.setVisible(false);
+        GridBagUtils.wideRow(form, y++, usePopulationHierarchy);
+        GridBagUtils.wideRow(form, y++, populationHierarchyForm);
         GridBagUtils.wideRow(form, y++, useAdditionalPopulation);
         GridBagUtils.wideRow(form, y++, additionalPopulation);
         additionalPopulation.setVisible(false);
@@ -1041,6 +1055,10 @@ public class ClassSourcePanel extends JPanel {
     private void apply() {
         if (clazz == null) return;
         boolean wasStatementClass = clazz.reifiesStatements();
+        // An incomplete hierarchy scope refuses the whole apply before anything is written.
+        if (usePopulationHierarchy.isVisible() && usePopulationHierarchy.isSelected()) {
+            populationHierarchyEditor.readScope();
+        }
         header.applyEdits();
         try {
             limitSpinner.commitEdit();
@@ -1147,11 +1165,22 @@ public class ClassSourcePanel extends JPanel {
                 }
             }
         }
+        // Read the scope before writing anything, so an incomplete scope changes nothing.
+        var hierarchy = usePopulationHierarchy.isVisible() && usePopulationHierarchy.isSelected()
+                ? populationHierarchyEditor.readScope() : null;
         clazz.seedQids().clear();
         clazz.seedQids().addAll(seedQidsDraft());
         if (populationAncestorsRow.applicable()) {
             clazz.populationAncestorQids(java.util.Arrays.stream(populationAncestors.getText().split("[,;\\s]+"))
                     .filter(token -> !token.isBlank()).map(RuleNode::cleanQid).toList());
+        }
+        if (usePopulationHierarchy.isVisible()) {
+            if (hierarchy != null) {
+                clazz.populationHierarchy(hierarchy);
+            } else if (clazz.populationHierarchy() != null) {
+                clazz.populationHierarchy(null);
+                clazz.populationAncestorQids(List.of());
+            }
         }
 
         domain.datasource.api.SourceRecipe alternative =
@@ -1275,6 +1304,8 @@ public class ClassSourcePanel extends JPanel {
         header.show(null);
         searchTextField.setText("");
         populationAncestorsRow.applicable(false);
+        usePopulationHierarchy.setVisible(false);
+        populationHierarchyForm.setVisible(false);
         useAdditionalPopulation.setSelected(false);
         useAdditionalPopulation.setVisible(false);
         additionalPopulation.show(null);
@@ -1284,6 +1315,19 @@ public class ClassSourcePanel extends JPanel {
         summaryLabel.setText(" ");
         searchModel.setRows(List.of());
         updateSearchButtonState();
+    }
+
+    private void showPopulationHierarchy() {
+        boolean enabled = clazz != null && usePopulationHierarchy.isVisible() && usePopulationHierarchy.isSelected();
+        if (enabled && populationHierarchyEditor == null) {
+            populationHierarchyEditor = new HierarchyGraphInputEditor(projectModel, clazz, clazz.populationHierarchy());
+            populationHierarchyEditor.onRelationshipChange(() -> configurationDirty = true);
+            watchConfiguration(populationHierarchyEditor);
+            populationHierarchyForm.add(populationHierarchyEditor, BorderLayout.CENTER);
+        }
+        boolean legacy = projectModel != null && projectModel.hierarchyUsesPopulation(clazz);
+        populationAncestorsRow.applicable(enabled || legacy);
+        populationHierarchyForm.setVisible(enabled);
     }
 
     private void populateRepresentations() {

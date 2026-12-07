@@ -66,30 +66,32 @@ separately. Nodes traversed before a match remain in the graph evidence.
 
 ## Scope candidates to a hierarchy
 
-In Trees, open **Uses → Taxonomy → AncestorTaxonDiscovery → Hierarchy scope → Edit local
-graph inputs…**. The editor shows the relationship and its source declaration first.
-`Taxonomy → Taxon → parentTaxa` supplies Wikidata's parent taxon (P171).
+In Trees, open **Tree → Population → Restrict population to a hierarchy**.
+Choose the class that declares the parent fields. Trees uses
+`Taxonomy → Taxon → parentTaxa`, sourced from Wikidata's parent taxon (P171).
 
 - **Candidate population** is the Tree class's Wikidata population rule, subclass of
   tree (P279 to Q10884, including indirect subclasses), plus the links in the
   **Scientific name** column of Wikipedia's *List of trees and shrubs by taxonomic family*.
-  Wikipedia links are resolved to Wikidata QIDs before generation. On **Tree → Population**, **Ancestor
-  QIDs** sets the hierarchy boundary. Trees uses Tracheophyta (Q27133). Both hierarchy
-  passes read that boundary from the population setting.
+  Wikipedia links are resolved to Wikidata QIDs before generation. **Ancestor QIDs**
+  sets the hierarchy boundary. Trees uses Tracheophyta (Q27133).
 - **Limit nodes** can be selected by QID or by the value of a configured field. Trees uses
   species (Q7432) in `Tree.taxonomicRanks`, inherited from Taxon and sourced from P105.
   Any one of the selected values qualifies.
 - **Depth beyond each limit node** counts downward links. Zero keeps candidates at a limit
   node. Trees uses two. Unlimited visits each reachable node once per walk.
 
-Build reads each candidate's parent paths up to one of the configured ancestors. It computes the limit
-and depth from those paths in memory. **Load missing graph instances** adds the selected Taxon
-ancestors that the current build has yet to load. It keeps the Tree candidates and their fetched
-values. The final pass applies the same scope to the Tree population. Both graph passes read the generated
-class memberships, including a Tree that also serves as a Taxon group. A parent path
-that was fully read and reaches none of the configured ancestors is outside the scope. Unread relationships make the
-build incomplete. The Build window shows these passes under **Apply the Trees hierarchy
-scope**. Select the step to see the individual passes and where the run stopped.
+**Generate project** reads the generated class memberships, including a Tree that also
+serves as a Taxon group. It walks each candidate's parent paths up to the configured
+ancestors and checks the limit and depth using those paths. The same paths select the
+ancestors to load as **Taxon**, and Generate loads only the missing identities. A fully
+read path that reaches none of the configured ancestors is outside the scope. Unread
+relationships or missing selected ancestors make the Build incomplete.
+
+When candidates are separate from the hierarchy, configure **Entry fields in fallback
+order**. Historical Positions — Spain enters through jurisdiction, or country after a
+successfully read empty jurisdiction. A candidate qualifies if any entry value from the
+chosen field is in scope. Parent traversal can use several fields of the hierarchy class.
 
 ## Stop a hierarchy slice at an ordered level
 

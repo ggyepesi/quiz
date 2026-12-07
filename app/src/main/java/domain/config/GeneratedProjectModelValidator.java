@@ -77,7 +77,23 @@ public final class GeneratedProjectModelValidator {
             }
 
             validateClassReferences(project, clazz, references, problems);
-            if (!clazz.populationAncestorQids().isEmpty() && !project.hierarchyUsesPopulation(clazz)) {
+            if (clazz.populationHierarchy() != null && !clazz.isImported()) {
+                if (clazz.classKind() != ClassKind.SOURCE || clazz.materializedByTransformation()) {
+                    problems.add(Problem.error(clazz.className(),
+                            "A hierarchy scope requires a generated source class."));
+                } else if (project.hierarchyUsesPopulation(clazz)) {
+                    problems.add(Problem.error(clazz.className(),
+                            "Configure one hierarchy scope for the population."));
+                } else {
+                    try {
+                        clazz.populationHierarchy().configurationFor(project, clazz);
+                    } catch (IllegalArgumentException invalid) {
+                        problems.add(Problem.error(clazz.className(), invalid.getMessage()));
+                    }
+                }
+            }
+            if (!clazz.isImported() && !clazz.populationAncestorQids().isEmpty()
+                    && clazz.populationHierarchy() == null && !project.hierarchyUsesPopulation(clazz)) {
                 problems.add(Problem.error(clazz.className(),
                         "A hierarchy scope must use this population's ancestor QIDs."));
             }

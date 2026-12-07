@@ -79,6 +79,7 @@ public final class ConfigurationReferenceInventory {
         GRAPH_HIERARCHY_SCOPE,
         GRAPH_HIERARCHY_PARENT_FIELD,
         GRAPH_HIERARCHY_LIMIT_FIELD,
+        GRAPH_HIERARCHY_ENTRY_FIELD,
         COMPANION_SUBJECT_FIELD,
         COMPANION_VALUE_FIELD,
         COMPANION_ROLE_FIELD,
@@ -345,6 +346,9 @@ public final class ConfigurationReferenceInventory {
             if (clazz == null) continue;
             Site owner = classSite(clazz);
 
+            if (clazz.populationHierarchy() != null) {
+                collectHierarchy(project, owner, clazz, clazz.populationHierarchy(), entries);
+            }
             if (clazz.hasBase()) {
                 add(entries, owner, classTarget(project, clazz.baseClassId(),
                                 clazz.baseClassName()), Relation.EXTENDS, "base class", true,
@@ -612,13 +616,7 @@ public final class ConfigurationReferenceInventory {
                     Relation.GRAPH_HIERARCHY_SCOPE, "hierarchy scope", true, null);
         }
         if (local != null && local.hierarchy() != null) {
-            var scope = local.hierarchy();
-            addField(entries, source, fieldPathTarget(project, project.findClassById(scope.parentClassId()),
-                    scope.parentField()), Relation.GRAPH_HIERARCHY_PARENT_FIELD, "hierarchy relationship", true, null);
-            if (!scope.limitField().isEmpty()) {
-                addField(entries, source, fieldPathTarget(project, project.findClass(start.qidSourceClass()),
-                        scope.limitField()), Relation.GRAPH_HIERARCHY_LIMIT_FIELD, "limit field", true, null);
-            }
+            collectHierarchy(project, source, project.findClass(start.qidSourceClass()), local.hierarchy(), entries);
         }
         if (!start.qidSourceClass().isBlank()) {
             add(entries, source, classTarget(project, "", start.qidSourceClass()),
@@ -668,6 +666,23 @@ public final class ConfigurationReferenceInventory {
     static Site graphNodeSite(GeneratedClassModel clazz, int index) {
         return new Site(SiteKind.CONFIGURATION, clazz.declarationId(), clazz.className(),
                 "path/node:" + index, clazz.className() + " node " + (index + 1));
+    }
+
+    private static void collectHierarchy(GeneratedProjectModel project, Site source,
+            GeneratedClassModel candidate, HierarchyGraphInputs scope, List<Entry> entries) {
+        var parent = project.findClassById(scope.parentClassId());
+        for (String field : scope.parentFields()) {
+            addField(entries, source, fieldPathTarget(project, parent, field),
+                    Relation.GRAPH_HIERARCHY_PARENT_FIELD, "hierarchy relationship", true, null);
+        }
+        for (String field : scope.entryFields()) {
+            addField(entries, source, fieldPathTarget(project, candidate, field),
+                    Relation.GRAPH_HIERARCHY_ENTRY_FIELD, "hierarchy entry field", true, null);
+        }
+        if (!scope.limitField().isEmpty()) {
+            addField(entries, source, fieldPathTarget(project, candidate, scope.limitField()),
+                    Relation.GRAPH_HIERARCHY_LIMIT_FIELD, "limit field", true, null);
+        }
     }
 
     private static void replaceGraphNode(GraphClassSource graph, int index,

@@ -4,6 +4,7 @@ import dataset.DomainStorage;
 import domain.build.BuildProcess;
 import domain.build.BuildSources;
 import domain.build.ConfigurationPaths;
+import domain.build.GenerateDomainPipeline;
 import domain.build.ProjectBuild;
 import domain.build.ProjectSave;
 import domain.build.WikipediaBuildLinks;
@@ -67,6 +68,7 @@ public final class BuildProjectWorkflow {
         RecordTypes.declare("Build pass", stepFields);
         var buildStepFields = new ArrayList<>(stepFields);
         buildStepFields.add(RecordTypes.records("Passes", "Build pass"));
+        buildStepFields.add(RecordTypes.text("Hierarchy scope"));
         RecordTypes.declare("Build step", buildStepFields);
         objectview.field.RecordTypes.declare("File", objectview.field.RecordTypes.text("Path"));
         objectview.field.RecordTypes.declare("Written");
@@ -237,7 +239,12 @@ public final class BuildProjectWorkflow {
             if (group == null) {
                 var result = done.get(id);
                 String title = result == null ? operation.describe(project) : result.planned().description();
-                cards.add(stepCard(id, title, "Build step", result));
+                var card = stepCard(id, title, "Build step", result);
+                if (operation.kind() == Kind.GENERATE_PROJECT) {
+                    var scope = GenerateDomainPipeline.hierarchyDetails(project);
+                    if (!scope.isEmpty()) card.put("Hierarchy scope", String.join("\n", scope));
+                }
+                cards.add(card);
                 continue;
             }
             var card = card(id, group.title(), "Build step");

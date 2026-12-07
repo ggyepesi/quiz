@@ -83,6 +83,7 @@
       label: Bounding the object restricts WHICH entities become instances of this class.
     button: Find related objects…  (disabled)
     label: Matching subjects become instances of this class.
+  check: Restrict population to a hierarchy
   check: Add candidates from another source
 
 == Source class / Population limits and filters ==
@@ -1134,7 +1135,7 @@ Members of group (Member-side claim): Related record → P463 → this record
     label: Alias:
     text: []
     label: Superclass:
-    combo: 5 item(s)
+    combo: 3 item(s)
     label: Group members field:
     combo: 4 item(s)
     label: QuizApp:
@@ -1189,23 +1190,27 @@ Members of group (Member-side claim): Related record → P463 → this record
     list
     button: Remove  (disabled)
     button: Open  (disabled)
-  check: Add candidates from another source
-  combo: 2 item(s)
-  label: Wikipedia article *:
-  text: [List of trees and shrubs by taxonomic family]
-  label: Table column *:
-  text: [Scientific name]
-  label: Wikipedia article: The English Wikipedia article title. Table column: Use the same column heading in every matching table.
-
-== Trees hierarchy inputs ==
-  box: Hierarchy relationship
-    label: Follow Wikidata parent taxon (P171) to reach each parent.
-    label: Taxonomy → Taxon → parentTaxa
-    button: Open field configuration
-  box: Candidate population
-    label: Tree population rule · P279 → Q10884 including indirect matches
-    label: Ancestor QIDs from the population: Q27133
-    button: Open population rule
+  check: Restrict population to a hierarchy
+  box: Hierarchy relationships
+    label: Fields of class
+    combo: 3 item(s)
+    piece: OrderedChoiceList
+      list
+      button: Add  (disabled)
+      button: Remove  (disabled)
+      label: Available:
+      combo: 2 item(s)
+    check: Load selected ancestors as instances of this class
+  box: Entry fields in fallback order
+    label: Leave empty when candidates are themselves nodes of the hierarchy.
+    piece: OrderedChoiceList
+      list
+      button: Add  (disabled)
+      button: Remove  (disabled)
+      button: Up  (disabled)
+      button: Down  (disabled)
+      label: Available:
+      combo: 3 item(s)
   box: Limit nodes
     label: Identify by
     combo: 2 item(s)
@@ -1221,6 +1226,13 @@ Members of group (Member-side claim): Related record → P463 → this record
     text: [2]
     check: Unlimited
     label: Keep candidates at a limit node or within 2 links below one.
+  check: Add candidates from another source
+  combo: 2 item(s)
+  label: Wikipedia article *:
+  text: [List of trees and shrubs by taxonomic family]
+  label: Table column *:
+  text: [Scientific name]
+  label: Wikipedia article: The English Wikipedia article title. Table column: Use the same column heading in every matching table.
 
 == TransformApp configuration / Population transformation ==
   box: Project

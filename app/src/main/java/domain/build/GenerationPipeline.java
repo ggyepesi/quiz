@@ -11,6 +11,7 @@ import domain.runtime.RuleTreeExtractor;
 import domain.runtime.GenerationLog;
 import domain.config.FieldSourceMapping;
 import domain.datasource.schema.FieldType;
+import domain.datasource.graph.store.GraphStoreProvider;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedFieldModel;
 import wikidata.WikidataBinding;
@@ -456,6 +457,20 @@ public class GenerationPipeline {
         // and Enrich. Its smaller root scope and request limits remain preview concerns;
         // configured source semantics do not change with the button that invoked them.
         GenerationQualityTracker previewTracker = new GenerationQualityTracker();
+        var scope = PopulationHierarchyAcquisition.apply(snapshot, dynamicObjects,
+                acquisitionContext.optional(GraphStoreProvider.class),
+                entityApi, client, previewTracker, log, cancellation);
+        SemanticConvergence.Result ancestorSemantics = null;
+        if (!scope.ancestors().isEmpty()) {
+            var ancestorContext = new PipelineContext(run, entityApi, log, cancellation);
+            var ancestors = PopulationHierarchyAcquisition.loadAncestors(ancestorContext, scope, dynamicObjects,
+                    client, GenerationFactDemandPlan.compile(snapshot, compiled, sourcePlan), previewTracker);
+            if (ancestors.count() > 0) {
+                ancestorSemantics = SemanticConvergence.apply(snapshot, dynamicObjects, entityApi, log,
+                        List.of(), previewTracker, sourcePlan);
+                scope.preserveMembership(dynamicObjects);
+            }
+        }
         ExternalSourceAcquisition.Applied externalApplied =
                 ExternalSourceAcquisition.applyWithSemanticReplay(
                         snapshot, dynamicObjects, sourcePlan,
@@ -463,7 +478,8 @@ public class GenerationPipeline {
                                 client, dbpedia, entityApi),
                         log, cancellation,
                         ExternalSourceAcquisition.FailurePolicy.CONTINUE_OPTIONAL,
-                        List.of(), previewTracker,
+                        ancestorSemantics == null ? List.of() : ancestorSemantics.completedDeclarations().values(),
+                        previewTracker,
                         java.util.Set.of(
                                 domain.datasource.wikidata.WikidataDatasourceProvider
                                         .FAMILY_RELATION_ROUTE_FIELD,
@@ -479,7 +495,8 @@ public class GenerationPipeline {
                                 domain.datasource.pageviews.PageviewsDatasourceProvider
                                         .FAMILY_FIELD));
         ExternalSourceAcquisition.Result external = externalApplied.sources();
-        SemanticConvergence.Result semantic = externalApplied.semantic();
+        SemanticConvergence.Result semantic = SemanticConvergence.combine(ancestorSemantics, externalApplied.semantic());
+        scope.preserveMembership(dynamicObjects);
 
         // Semantic convergence runs here only when an entity-valued source added
         // references; otherwise this preview still omits it (a known gap against "scope
@@ -650,6 +667,7 @@ public class GenerationPipeline {
                         + converged.ownedCreated() + " owned part(s)");
         steps.started(GenerateDomainPipeline.FINALIZE,
                 "Finalize and validate the transformed graph");
+        PopulationHierarchyAcquisition.preserveMembership(snapshot, pool, previous.dynamicObjects());
         new PipelineExecutor().with(new FinalizeStep()).run(tailContext, tailState);
         DomainFinalization.Result finalization = tailState.finalization();
         int restricted = finalization.requiredDropped();
@@ -888,6 +906,7 @@ public class GenerationPipeline {
         PipelineContext tailContext =
                 new PipelineContext(run, entityApi, log, cancellation);
         tailState.useRuntime(runtime);
+        PopulationHierarchyAcquisition.preserveMembership(snapshot, pool, previous.dynamicObjects());
         new PipelineExecutor().with(new FinalizeStep()).run(tailContext, tailState);
         DomainFinalization.Result finalization = tailState.finalization();
 
@@ -1073,6 +1092,7 @@ public class GenerationPipeline {
                         + converged.ownedCreated() + " owned part(s)");
         steps.started(GenerateDomainPipeline.FINALIZE,
                 "Finalize and validate the transformed graph");
+        PopulationHierarchyAcquisition.preserveMembership(snapshot, pool, previous.dynamicObjects());
         new PipelineExecutor().with(new FinalizeStep()).run(context, state);
         DomainFinalization.Result finalization = state.finalization();
         int restricted = finalization.requiredDropped();

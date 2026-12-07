@@ -47,8 +47,9 @@ public record RemapScope(boolean retransform, List<String> skippedStages) {
         if (retransform) {
             return "";
         }
-        return "This run was loaded rather than generated in this session, so it no "
-                + "longer has the pre-reification pool: " + String.join(", ", skippedStages)
+        return "This run was loaded from disk or loaded hierarchy ancestors during Generate, "
+                + "so Remap has no copy of the instances as they were before their statement "
+                + "records were built: " + String.join(", ", skippedStages)
                 + " cannot re-run and changes to them will NOT be applied. "
                 + "Run Generate to apply those.";
     }

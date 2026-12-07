@@ -21,10 +21,15 @@ public record GraphDiscoveryConfiguration(String name, StartNode startNode, List
 
     /** The resolved hierarchy and its boundaries. A null limit field means exact node identities. */
     public record HierarchyScope(List<EntityRef> roots, Edge limitField, List<EntityRef> limits,
-            int depth) {
+            int depth, List<Edge> entryFields) {
+        public HierarchyScope(List<EntityRef> roots, Edge limitField, List<EntityRef> limits, int depth) {
+            this(roots, limitField, limits, depth, List.of());
+        }
+
         public HierarchyScope {
             roots = List.copyOf(new LinkedHashSet<>(roots));
             limits = List.copyOf(new LinkedHashSet<>(limits));
+            entryFields = List.copyOf(new LinkedHashSet<>(entryFields));
             if (roots.isEmpty() || limits.isEmpty()) {
                 throw new IllegalArgumentException("Add at least one start node and one limit.");
             }
@@ -300,9 +305,8 @@ public record GraphDiscoveryConfiguration(String name, StartNode startNode, List
         }
         if (hierarchyScope != null && (nextNodes.size() != 1
                 || !nextNodes.getFirst().repeatUntilStable()
-                || nextNodes.getFirst().use() != NodeUse.CLASS_POPULATION
-                || !nextNodes.getFirst().alternativeEdges().isEmpty())) {
-            throw new IllegalArgumentException("A hierarchy scope requires one repeating parent relationship.");
+                || nextNodes.getFirst().use() != NodeUse.CLASS_POPULATION)) {
+            throw new IllegalArgumentException("A hierarchy scope requires one repeating parent step.");
         }
     }
 

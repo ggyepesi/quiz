@@ -1,28 +1,81 @@
 package domain.config;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+
 import domain.datasource.EntityRef;
+import domain.datasource.graph.GraphDiscoveryConfiguration;
 import domain.datasource.graph.GraphDiscoveryConfiguration.Edge;
 import domain.datasource.graph.GraphDiscoveryConfiguration.HierarchyScope;
+import domain.datasource.graph.GraphDiscoveryConfiguration.NextNode;
+import domain.datasource.graph.GraphDiscoveryConfiguration.NodeUse;
+import domain.datasource.graph.GraphDiscoveryConfiguration.PopulationOperation;
+import domain.datasource.graph.GraphDiscoveryConfiguration.StartNode;
 import domain.datasource.graph.GraphRelation;
 import domain.datasource.graph.GraphTraversalDirection;
 import domain.datasource.schema.FieldType;
 import wikidata.WikidataIds;
 
 import java.util.List;
+import java.util.stream.Stream;
 
-/** A domain's scope on an inherited hierarchy. The properties come from the configured fields. */
+/** A population's restriction to a hierarchy. Its relationships come from declared fields. */
 public record HierarchyGraphInputs(String parentClassId, String parentField,
-        String limitField, List<EntityRef> limits, int depth) {
+        String limitField, List<EntityRef> limits, int depth,
+        @JsonInclude(JsonInclude.Include.NON_EMPTY) List<String> additionalParentFields,
+        @JsonInclude(JsonInclude.Include.NON_EMPTY) List<String> entryFields,
+        @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean populateAncestors) {
+
+    public HierarchyGraphInputs(String parentClassId, String parentField,
+            String limitField, List<EntityRef> limits, int depth) {
+        this(parentClassId, parentField, limitField, limits, depth, List.of(), List.of(), false);
+    }
+
+    public HierarchyGraphInputs(String parentClassId, String parentField, String limitField,
+            List<EntityRef> limits, int depth, List<String> additionalParentFields, List<String> entryFields) {
+        this(parentClassId, parentField, limitField, limits, depth, additionalParentFields, entryFields, false);
+    }
 
     public HierarchyGraphInputs {
         parentClassId = DeclarationIds.clean(parentClassId);
         parentField = clean(parentField);
         limitField = clean(limitField);
         limits = qids(limits);
+        String primaryParent = parentField;
+        additionalParentFields = fields(additionalParentFields).stream()
+                .filter(name -> !name.equals(primaryParent)).toList();
+        entryFields = fields(entryFields);
     }
 
     Edge parentEdge(GeneratedProjectModel project) {
         return edge(project, project.findClassById(parentClassId), parentField);
+    }
+
+    private List<Edge> additionalParentEdges(GeneratedProjectModel project) {
+        var parent = project.findClassById(parentClassId);
+        return additionalParentFields.stream().map(field -> edge(project, parent, field)).distinct().toList();
+    }
+
+    public List<String> parentFields() {
+        return Stream.concat(Stream.of(parentField), additionalParentFields.stream()).toList();
+    }
+
+    /** Compile to the same parent traversal used by graph discovery without declaring a graph class. */
+    public GraphDiscoveryConfiguration configurationFor(GeneratedProjectModel project, GeneratedClassModel candidate) {
+        var parent = project.findClassById(parentClassId);
+        if (populateAncestors && (parent == null || parent.classKind() != ClassKind.SOURCE
+                || parent.materializedByTransformation() || parent == candidate)) {
+            throw new IllegalArgumentException("Choose a source class for the ancestor instances.");
+        }
+        return new GraphDiscoveryConfiguration("Hierarchy scope for " + candidate.className(),
+                new StartNode(candidate.className(), NodeUse.INTERMEDIATE_ONLY),
+                List.of(parentNode(project, candidate.className(), PopulationOperation.NARROW)),
+                resolve(project, candidate.className()));
+    }
+
+    NextNode parentNode(GeneratedProjectModel project, String outputClass, PopulationOperation operation) {
+        var parent = parentEdge(project);
+        return new NextNode(parent.property(), parent.direction(), NodeUse.CLASS_POPULATION,
+                outputClass, null, additionalParentEdges(project), operation, true);
     }
 
     HierarchyScope resolve(GeneratedProjectModel project, String candidateClass) {
@@ -34,7 +87,9 @@ public record HierarchyGraphInputs(String parentClassId, String parentField,
         }
         var roots = candidate.populationAncestorQids().stream().map(EntityRef::wikidata).toList();
         Edge valueField = limitField.isEmpty() ? null : edge(project, candidate, limitField);
-        return new HierarchyScope(roots, valueField, limits, depth);
+        var entryEdges = entryFields.stream().map(field -> edge(project, candidate, field)).toList();
+        return new HierarchyScope(roots, valueField, valueField == null && limits.isEmpty() ? roots : limits,
+                depth, entryEdges);
     }
 
     public static boolean isRelationshipField(GeneratedFieldModel field) {
@@ -68,4 +123,9 @@ public record HierarchyGraphInputs(String parentClassId, String parentField,
     }
 
     private static String clean(String value) { return value == null ? "" : value.trim(); }
+
+    private static List<String> fields(List<String> values) {
+        return values == null ? List.of() : values.stream().map(HierarchyGraphInputs::clean)
+                .filter(value -> !value.isEmpty()).distinct().toList();
+    }
 }

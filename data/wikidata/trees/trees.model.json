@@ -120,6 +120,17 @@
     } ] ],
     "seedQids" : [ "java.util.ArrayList", [ ] ],
     "populationAncestorQids" : [ "java.util.ArrayList", [ "Q27133" ] ],
+    "populationHierarchy" : {
+      "parentClassId" : "decl:e5331b48-ba5d-4611-a6e4-0d516d9222b9",
+      "parentField" : "parentTaxa",
+      "limitField" : "taxonomicRanks",
+      "limits" : [ "java.util.ImmutableCollections$ListN", [ {
+        "namespace" : "wikidata",
+        "id" : "Q7432"
+      } ] ],
+      "depth" : 2,
+      "populateAncestors" : true
+    },
     "populationSource" : {
       "providerId" : "wikidata",
       "operationId" : "statement-membership",
@@ -361,6 +372,17 @@
     } ] ],
     "seedQids" : [ "java.util.ArrayList", [ ] ],
     "populationAncestorQids" : [ "java.util.ArrayList", [ "Q27133" ] ],
+    "populationHierarchy" : {
+      "parentClassId" : "decl:e5331b48-ba5d-4611-a6e4-0d516d9222b9",
+      "parentField" : "parentTaxa",
+      "limitField" : "taxonomicRanks",
+      "limits" : [ "java.util.ImmutableCollections$ListN", [ {
+        "namespace" : "wikidata",
+        "id" : "Q7432"
+      } ] ],
+      "depth" : 2,
+      "populateAncestors" : true
+    },
     "populationSource" : {
       "providerId" : "wikidata",
       "operationId" : "statement-membership",
@@ -488,58 +510,11 @@
   "entityRepresentationRules" : [ "java.util.ArrayList", [ ] ],
   "imports" : [ "java.util.ArrayList", [ {
     "modelName" : "Taxonomy",
-    "classNames" : [ "java.util.ArrayList", [ "Taxon", "AncestorTaxonDiscovery", "TaxonSynonym", "TaxonDescendantDiscovery" ] ]
-  } ] ],
-  "importedGraphInputs" : [ "java.util.ArrayList", [ {
-    "graphId" : "decl:a9e80dbb-f100-432a-a668-994c3c1be6d8",
-    "start" : {
-      "qidSourceClass" : "Tree",
-      "populationSelection" : "",
-      "use" : "INTERMEDIATE_ONLY",
-      "populationSelectionId" : ""
-    },
-    "startClassId" : "decl:e74919b9-141f-4036-afee-bbd6d6ec1fbc",
-    "stopAt" : null,
-    "hierarchy" : {
-      "parentClassId" : "decl:e5331b48-ba5d-4611-a6e4-0d516d9222b9",
-      "parentField" : "parentTaxa",
-      "limitField" : "taxonomicRanks",
-      "limits" : [ "java.util.ImmutableCollections$ListN", [ {
-        "namespace" : "wikidata",
-        "id" : "Q7432"
-      } ] ],
-      "depth" : 2
-    }
-  }, {
-    "graphId" : "decl:34bca9e5-0e04-439c-bd6e-7f8590764b98",
-    "start" : null,
-    "startClassId" : "",
-    "stopAt" : null,
-    "filterUsingGraphId" : "decl:a9e80dbb-f100-432a-a668-994c3c1be6d8"
+    "classNames" : [ "java.util.ArrayList", [ "Taxon", "TaxonSynonym" ] ]
   } ] ],
   "buildOperations" : [ "java.util.ArrayList", [ {
     "declarationId" : "decl:bfdc0024-0af7-4088-80a4-cf6a29e57e71",
     "kind" : "GENERATE_PROJECT"
-  }, {
-    "declarationId" : "decl:abba8560-3f73-440a-92eb-80e50c8d8b28",
-    "kind" : "RUN_GRAPH_CONSTRAINT",
-    "targetDeclarationId" : "decl:a9e80dbb-f100-432a-a668-994c3c1be6d8"
-  }, {
-    "declarationId" : "decl:e242de44-9a7b-4b4c-ad39-84e58b56742e",
-    "kind" : "APPLY_GRAPH_DECISIONS",
-    "targetDeclarationId" : "decl:a9e80dbb-f100-432a-a668-994c3c1be6d8"
-  }, {
-    "declarationId" : "decl:36604604-3aee-4c1d-b38b-8271da516796",
-    "kind" : "LOAD_GRAPH_ADDITIONS",
-    "targetDeclarationId" : "decl:a9e80dbb-f100-432a-a668-994c3c1be6d8"
-  }, {
-    "declarationId" : "decl:076535da-1f25-4863-898c-517392d41f5e",
-    "kind" : "RUN_GRAPH_CONSTRAINT",
-    "targetDeclarationId" : "decl:34bca9e5-0e04-439c-bd6e-7f8590764b98"
-  }, {
-    "declarationId" : "decl:2c44d5a6-6015-4977-ab55-53f7cf046cad",
-    "kind" : "APPLY_GRAPH_DECISIONS",
-    "targetDeclarationId" : "decl:34bca9e5-0e04-439c-bd6e-7f8590764b98"
   }, {
     "declarationId" : "decl:b029f052-3665-4ed2-af2b-4775ff5a729d",
     "kind" : "SAVE_PROJECT_RESULT"

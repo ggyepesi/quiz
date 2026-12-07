@@ -281,7 +281,16 @@ public final class GraphResults {
                 .append(start).append('\n').append(nodes.stream()
                         .map(node -> signatureText(model, node))
                         .collect(java.util.stream.Collectors.joining(", ", "[", "]")));
-        if (scoped != null) text.append('\n').append(scoped.hierarchyScope());
+        if (scoped != null) {
+            var scope = scoped.hierarchyScope();
+            // Existing scopes with direct entry keep the identity of their saved result.
+            text.append("\nHierarchyScope[roots=").append(scope.roots())
+                    .append(", limitField=").append(scope.limitField())
+                    .append(", limits=").append(scope.limits())
+                    .append(", depth=").append(scope.depth());
+            if (!scope.entryFields().isEmpty()) text.append(", entryFields=").append(scope.entryFields());
+            text.append(']');
+        }
         java.util.Set<String> populations = new java.util.TreeSet<>();
         if (source.startNode() != null) populations.add(source.startNode().populationSelection());
         source.nextNodes().forEach(node -> populations.add(node.admissionPopulationSelection()));

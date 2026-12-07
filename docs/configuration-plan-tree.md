@@ -458,6 +458,25 @@ copy if the article has yet to be read. The snapshot keeps the selected text and
 **Save model** or **Save domain** writes the applied configuration to `.model.json` through the
 shared save guard. Reopening shows the saved recipe and the accepted values with their provenance.
 
+For a generated source class, **Population → Restrict population to a hierarchy** checks the
+generated candidates before saving. Choose the ancestor QIDs and the fields that lead from a
+hierarchy node to its parents. If the candidates are separate from the hierarchy, list their
+entry fields in order. A later field is used only when the earlier field was read successfully
+and had no values. Any value from the chosen field can qualify. An unread relationship leaves
+the scope incomplete and stops Build before Save.
+
+Open **Historical Positions — Spain** and select **Position → Population** for an example.
+The source finds positions. The scope starts from each position's jurisdiction, or country
+when there is no jurisdiction. It follows **located in** and **part of** to the configured
+historical states. Those states are also the limit nodes, with a depth of two parent links.
+Build for this pilot saves its own instances.
+
+**Trees → Tree → Population** uses the same restriction. Tree candidates enter directly
+on the taxon hierarchy. The scope follows **parent taxon** up to vascular plants, keeps
+species and candidates within two links below a species, and loads their selected ancestors
+as **Taxon** instances. These actions run within **Generate project**. The Wikidata and
+Wikipedia sources for Tree candidates use their existing configuration.
+
 To create a transformed class from a loaded project, open **Transform → Filter groups**.
 Choose the input class and field, set the condition, and use **Add filter group** to see the
 matching instances. Select that filter group, enter the output class name, and use

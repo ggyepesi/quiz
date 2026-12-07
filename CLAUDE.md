@@ -471,6 +471,15 @@ construct per thing produced:
    loaded instances of that class, while a saved population is one alternative input that
    already names its class.
 
+   A hierarchy restriction on a source class belongs to its population configuration.
+   Generate checks the generated class memberships with the shared hierarchy traversal.
+   Optional entry fields are tried in order, and fallback requires a successfully read
+   empty field. The scope may also load the ancestor paths of its accepted candidates
+   as instances of the class that declares the parent fields. It loads only missing
+   identities through ordinary class acquisition. Unread relationships or missing
+   selected ancestors leave the scope incomplete. Remap and Enrich keep the last
+   generated scope membership.
+
    A graph population result states whether it **narrows** its output class or **adds**
    memberships to it. Additive expansion preserves every existing member and stamps the
    reached generated instances with the output class; it never substitutes candidate

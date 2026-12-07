@@ -92,7 +92,7 @@ class PipelineFlowsCharacterizationTest {
 
         assertEquals(List.of("compile", "plan", "extract", "acquire-statements",
                         "construct-records+refresh-derived", "semantic",
-                        "external-evidence",
+                        "external-evidence", "refresh-derived",
                         "finalize", "materialize"),
                 order);
     }

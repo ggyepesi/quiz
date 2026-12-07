@@ -24,6 +24,7 @@ public final class GenerateDomainPipeline {
     public static final String CONSTRUCT = "construct";
     public static final String SEMANTIC = "semantic-worklist";
     public static final String EXTERNAL_EVIDENCE = "external-evidence";
+    public static final String HIERARCHY_SCOPE = "hierarchy-scope";
     public static final String LABELS = "labels";
     public static final String FINALIZE = "finalize";
     public static final String MATERIALIZE = "materialize";
@@ -61,7 +62,7 @@ public final class GenerateDomainPipeline {
         }
         var compiled = run.model();
         var external = externalSources(run.domainSources(), SourceEffect.Stage.GENERATE);
-        return new ProcessWorkflowPipeline(List.of(
+        var phases = new ArrayList<>(List.of(
                 phase(PLAN, "Validate & plan",
                         "Freeze the model, compile it and derive required operations.",
                         List.of(model.classes().size() + " configured classes")),
@@ -79,7 +80,13 @@ public final class GenerateDomainPipeline {
                 phase(SEMANTIC, "Resolve semantic worklist",
                         "Repeat role stamping, field/evidence acquisition, kind classification "
                                 + "and owned-value construction until stable.",
-                        semanticDetails(model), semanticExplanation(model)),
+                        semanticDetails(model), semanticExplanation(model))));
+        var scopes = hierarchyDetails(model);
+        if (!scopes.isEmpty() && run.request().scope().kind() != PipelineScope.Kind.EXPLICIT_POPULATION) {
+            phases.add(phase(HIERARCHY_SCOPE, "Apply population hierarchy scope",
+                    "Keep class candidates whose hierarchy paths match their population settings.", scopes));
+        }
+        phases.addAll(List.of(
                 phase(EXTERNAL_EVIDENCE, "Acquire external evidence",
                         "Acquire the field sources scheduled for Generate in reusable batches.",
                         externalDetails(external), externalExplanation(external)),
@@ -92,6 +99,16 @@ public final class GenerateDomainPipeline {
                 phase(MATERIALIZE, "Materialize instances",
                         "Compile and map the final shared object graph.",
                         List.of(model.classes().size() + " configured classes"))));
+        return new ProcessWorkflowPipeline(phases);
+    }
+
+    public static List<String> hierarchyDetails(GeneratedProjectModel model) {
+        return PopulationHierarchyAcquisition.configured(model).stream().map(clazz -> {
+            var scope = clazz.populationHierarchy();
+            var parent = model.findClassById(scope.parentClassId());
+            return scope.populateAncestors() && parent != null ? clazz.className()
+                    + " — load the selected ancestors as " + parent.className() : clazz.className();
+        }).toList();
     }
 
     /** The local replay recipe, built beside Generate so phase identity, wording and

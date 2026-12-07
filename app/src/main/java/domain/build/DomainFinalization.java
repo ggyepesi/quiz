@@ -3,6 +3,7 @@ package domain.build;
 import wikidata.api.WikidataApiClient;
 import domain.compile.CompiledProjectModel;
 import domain.compile.transform.ModelInverts;
+import domain.compile.transform.ReferencedClassMembers;
 import domain.compile.transform.StatementTransforms;
 import domain.runtime.GenerationLog;
 import domain.runtime.WikidataDynamicObject;
@@ -79,10 +80,13 @@ public final class DomainFinalization {
                 stage("field-types", "Enforce entity-field types",
                         () -> domain.compile.transform.EntityFieldTypeConstraints.apply(
                                 model, pool, log)),
-                // A forward field on an owned record can admit a typed member without
-                // adding it to the root list. Finalize it with the queried members.
-                stage("owned-inverse-targets", "Include referenced class members",
-                        () -> ModelInverts.includeOwnedTargets(model, compiled, pool)),
+                // Fields can supply members that never entered the pool by query.
+                // Include them before the same pruning and validation as other members.
+                stage("referenced-members", "Include referenced class members",
+                        () -> {
+                            ModelInverts.includeOwnedTargets(model, compiled, pool);
+                            ReferencedClassMembers.include(model, pool);
+                        }),
                 stage("canonicalize", "Canonicalize final names",
                         () -> domain.compile.transform.Canonicalization.apply(
                                 compiled, pool, log)),
