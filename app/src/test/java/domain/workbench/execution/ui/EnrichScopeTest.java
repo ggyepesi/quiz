@@ -24,8 +24,11 @@ import work.CancellationToken;
 
 import javax.swing.JPanel;
 import javax.swing.JRadioButton;
-import javax.swing.JScrollPane;
-import javax.swing.JTable;
+import javax.swing.JButton;
+import javax.swing.JComboBox;
+import domain.workbench.ui.OrderedChoiceList;
+import java.awt.Component;
+import java.awt.Container;
 import javax.swing.SwingUtilities;
 import java.io.File;
 import java.util.ArrayList;
@@ -68,22 +71,35 @@ class EnrichScopeTest {
             assertNull(picker.selection());
             assertTrue(action.plan().executable());
             assertEquals("Whole domain", action.process().plan().parameters().get("Scope"));
+            var external = action.pipeline().snapshot().stream().map(state -> state.phase())
+                    .filter(phase -> domain.build.GenerateDomainPipeline.EXTERNAL_EVIDENCE.equals(phase.id()))
+                    .findFirst().orElseThrow();
+            assertTrue(external.details().stream().anyMatch(line -> line.contains("TaxonSynonym")),
+                    "The whole-domain plan names the field sources it reads: " + external.details());
             var radios = (JPanel) picker.getComponent(0);
             var selectedFields = Arrays.stream(radios.getComponents()).filter(JRadioButton.class::isInstance)
                     .map(JRadioButton.class::cast).filter(button -> "Selected fields".equals(button.getText()))
                     .findFirst().orElseThrow();
             selectedFields.doClick();
             assertFalse(action.plan().executable());
-            var table = (JTable) ((JScrollPane) picker.getComponent(1)).getViewport().getView();
-            int selected = 0;
-            for (int row = 0; row < table.getRowCount(); row++) {
-                if ("Scientific synonym".equals(table.getValueAt(row, 1))
-                        && Set.of("English Name", "Hungarian Name").contains(table.getValueAt(row, 2))) {
-                    table.setValueAt(true, row, 0);
-                    selected++;
+            var list = (OrderedChoiceList<?>) picker.getComponent(1);
+            var available = find(list, JComboBox.class);
+            var add = Arrays.stream(allComponents(list)).filter(JButton.class::isInstance).map(JButton.class::cast)
+                    .filter(button -> "Add".equals(button.getText())).findFirst().orElseThrow();
+            var wanted = new ArrayList<Object>();
+            for (int i = 0; i < available.getItemCount(); i++) {
+                var item = available.getItemAt(i);
+                if (item instanceof SourceExecutionPlan.Field field
+                        && (picker.describe(field).startsWith("Scientific synonym · English Name")
+                        || picker.describe(field).startsWith("Scientific synonym · Hungarian Name"))) {
+                    wanted.add(item);
                 }
             }
-            assertEquals(2, selected);
+            assertEquals(2, wanted.size());
+            for (var item : wanted) {
+                available.setSelectedItem(item);
+                add.doClick();
+            }
             assertTrue(action.plan().executable());
             assertEquals(Set.of("TaxonSynonym.englishName", "TaxonSynonym.hungarianName"),
                     Set.of(action.process().plan().parameters().get("Scope").split(", ")));
@@ -130,5 +146,18 @@ class EnrichScopeTest {
                 result.runtime().close();
             }
         }
+    }
+
+    private static Component[] allComponents(Container root) {
+        var out = new ArrayList<Component>();
+        for (var child : root.getComponents()) {
+            out.add(child);
+            if (child instanceof Container container) out.addAll(List.of(allComponents(container)));
+        }
+        return out.toArray(Component[]::new);
+    }
+
+    private static <T> T find(Container root, Class<T> type) {
+        return Arrays.stream(allComponents(root)).filter(type::isInstance).map(type::cast).findFirst().orElseThrow();
     }
 }

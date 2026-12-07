@@ -303,7 +303,8 @@ public final class GenerationWorkflows {
         var compiled = CompiledPipelineRun.compile(
                 PipelineRequest.enrich(snapshot, previous.checkpoint(ledger)));
         if (compiled.blocked()) throw new IllegalArgumentException(compiled.explain());
-        var pipeline = GenerateDomainPipeline.configuredEnrich(List.of(previous.size() + " existing instances"));
+        var pipeline = GenerateDomainPipeline.configuredEnrich(compiled,
+                List.of(previous.size() + " existing instances"));
         var scope = new EnrichScopePanel(snapshot, compiled.domainSources());
         String title = "Enrich domain";
         String description = "Fill configured fields on the loaded instances.";

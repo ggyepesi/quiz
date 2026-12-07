@@ -180,7 +180,8 @@ public final class GenerateDomainPipeline {
         requirePlanned(run, PipelinePhase.REFRESH_DERIVED_VALUES);
         var sources = externalSources(run.domainSources(), SourceEffect.Stage.ENRICH);
         var external = phase(EXTERNAL_EVIDENCE, "External evidence",
-                "Acquire the field sources scheduled for Enrich.",
+                "Acquire the field sources scheduled for Enrich. With Selected fields, only "
+                        + "the chosen fields' sources run.",
                 externalDetails(sources), externalExplanation(sources));
         return configuredEnrich(details, external);
     }
