@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dataset.DomainStorage;
 import domain.build.CompiledPipelineRun;
+import domain.build.GenerateDomainPipeline;
 import domain.build.GenerationPipeline;
 import domain.build.GenerationRun;
 import domain.build.PipelineRequest;
@@ -17,6 +18,7 @@ import domain.runtime.GenerationLog;
 import domain.runtime.WikidataDynamicObject;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import process.ProcessWorkflowPipeline;
 import wikidata.WikidataBinding;
 import wikidata.WikidataSparqlClient;
 import wikidata.api.WikidataApiClient;
@@ -71,17 +73,16 @@ class EnrichScopeTest {
             assertNull(picker.selection());
             assertTrue(action.plan().executable());
             assertEquals("Whole domain", action.process().plan().parameters().get("Scope"));
-            var external = action.pipeline().snapshot().stream().map(state -> state.phase())
-                    .filter(phase -> domain.build.GenerateDomainPipeline.EXTERNAL_EVIDENCE.equals(phase.id()))
-                    .findFirst().orElseThrow();
-            assertTrue(external.details().stream().anyMatch(line -> line.contains("TaxonSynonym")),
-                    "The whole-domain plan names the field sources it reads: " + external.details());
+            var wholeExplanation = externalPhase(action).explanation();
+            assertTrue(wholeExplanation.examples().stream().anyMatch(example -> example.title().contains("Tree.description")),
+                    "The whole-domain plan includes Wikipedia descriptions");
             var radios = (JPanel) picker.getComponent(0);
             var selectedFields = Arrays.stream(radios.getComponents()).filter(JRadioButton.class::isInstance)
                     .map(JRadioButton.class::cast).filter(button -> "Selected fields".equals(button.getText()))
                     .findFirst().orElseThrow();
             selectedFields.doClick();
             assertFalse(action.plan().executable());
+            assertTrue(externalPhase(action).explanation().examples().isEmpty());
             var list = (OrderedChoiceList<?>) picker.getComponent(1);
             var available = find(list, JComboBox.class);
             var add = Arrays.stream(allComponents(list)).filter(JButton.class::isInstance).map(JButton.class::cast)
@@ -96,14 +97,25 @@ class EnrichScopeTest {
                 }
             }
             assertEquals(2, wanted.size());
-            for (var item : wanted) {
-                available.setSelectedItem(item);
+            for (int i = 0; i < wanted.size(); i++) {
+                available.setSelectedItem(wanted.get(i));
                 add.doClick();
+                assertEquals(i + 1, externalPhase(action).explanation().examples().size());
             }
             assertTrue(action.plan().executable());
             assertEquals(Set.of("TaxonSynonym.englishName", "TaxonSynonym.hungarianName"),
                     Set.of(action.process().plan().parameters().get("Scope").split(", ")));
+            var selectedExplanation = externalPhase(action).explanation();
+            assertEquals(Set.of("TaxonSynonym.englishName", "TaxonSynonym.hungarianName"),
+                    selectedExplanation.examples().stream()
+                            .map(example -> example.title().split(" ", 2)[0])
+                            .collect(Collectors.toSet()));
             chosen.set(picker.selection());
+            var wholeDomain = (JRadioButton) radios.getComponent(0);
+            wholeDomain.doClick();
+            assertEquals(wholeExplanation, externalPhase(action).explanation());
+            selectedFields.doClick();
+            assertEquals(selectedExplanation, externalPhase(action).explanation());
         });
         assertEquals(Set.of("englishName", "hungarianName"), chosen.get().steps().stream()
                 .map(step -> step.target().fieldPath()).collect(Collectors.toSet()));
@@ -146,6 +158,12 @@ class EnrichScopeTest {
                 result.runtime().close();
             }
         }
+    }
+
+    private static ProcessWorkflowPipeline.Phase externalPhase(GenerationWorkflows.Action action) {
+        return action.pipeline().snapshot().stream().map(ProcessWorkflowPipeline.PhaseState::phase)
+                .filter(phase -> GenerateDomainPipeline.EXTERNAL_EVIDENCE.equals(phase.id()))
+                .findFirst().orElseThrow();
     }
 
     private static Component[] allComponents(Container root) {

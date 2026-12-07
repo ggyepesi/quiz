@@ -243,20 +243,25 @@ class SemanticConvergenceTest {
     }
 
     /**
-     * A field-scoped Enrich used to skip remote kind classification altogether, so an entity
-     * its selected field reached stayed unclassified and the run reported nothing. It now
-     * settles the entities it reached itself and leaves those the previous run settled.
+     * A QID already in the graph as an untyped value can still become a new kind
+     * candidate. Existing candidates do not need another remote check.
      */
     @Test void aFieldScopedRunSettlesOnlyTheKindsOfEntitiesItReached() {
         GeneratedProjectModel model = kindModel();
         WikidataDynamicObject earlier = new WikidataDynamicObject("Q1", "an earlier nominee");
         earlier.type("Nominee");
         WikidataDynamicObject reached = new WikidataDynamicObject("Q2", "a newly reached nominee");
-        reached.type("Nominee");
         WikidataDynamicObject unknown = new WikidataDynamicObject("Q3", "an unavailable nominee");
         unknown.type("Nominee");
-        var records = new java.util.ArrayList<WikidataDynamicObject>();
-        for (var nominee : List.of(earlier, reached, unknown)) {
+        var previousRecord = new WikidataDynamicObject("N1", "previous nomination");
+        previousRecord.type("Nomination");
+        previousRecord.put("nominee", earlier);
+        previousRecord.put("untypedTag", reached);
+        var previousCandidates = domain.compile.transform.SnapshotEntityKindClassifier
+                .candidatesByKind(model, List.of(previousRecord));
+        assertEquals(java.util.Map.of("Person", java.util.Set.of("Q1")), previousCandidates);
+        var records = new java.util.ArrayList<WikidataDynamicObject>(List.of(previousRecord));
+        for (var nominee : List.of(reached, unknown)) {
             WikidataDynamicObject record = new WikidataDynamicObject("N" + nominee.qid(), "a nomination");
             record.type("Nomination");
             record.put("nominee", nominee);
@@ -280,9 +285,10 @@ class SemanticConvergenceTest {
         GenerationQualityTracker quality = new GenerationQualityTracker();
 
         SemanticConvergence.apply(model, pool, pool, api, null, List.of(), quality, plan,
-                java.util.Set.of("NQ1", "Q1"));
+                previousCandidates);
 
         assertEquals("Person", reached.typeName());
+        assertTrue(asked.contains("Q2"), "the previously untyped value needs kind evidence");
         assertEquals("Nominee", earlier.typeName(), "the previous run already settled it");
         assertFalse(asked.contains("Q1"), "the previous run already settled " + asked);
         assertFalse(quality.quality().complete(), "an entity whose kind could not be read is reported");

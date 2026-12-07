@@ -77,6 +77,22 @@ public final class DisambiguationPrune {
         return false;
     }
 
+    /** Entities that the previous graph already presented for vetting. */
+    public static Set<String> modeledQids(GeneratedProjectModel model,
+            Collection<WikidataDynamicObject> pool) {
+        var classes = new HashSet<String>();
+        model.classes().forEach(clazz -> classes.add(clazz.className()));
+        var qids = new HashSet<String>();
+        for (var object : collectReachable(pool)) {
+            if (isModeledEntity(object, classes)) qids.add(object.qid());
+        }
+        return Set.copyOf(qids);
+    }
+
+    private static boolean isModeledEntity(WikidataDynamicObject object, Set<String> classes) {
+        return WikidataIds.isQid(object.qid()) && classes.contains(object.typeName());
+    }
+
     /** @return the pruned top-level objects — the caller removes them from the served
      *  pool (nested ones simply become unreachable once references are scrubbed). */
     public static Set<WikidataDynamicObject> apply(
@@ -127,22 +143,15 @@ public final class DisambiguationPrune {
         LinkedHashSet<String> needFetch = new LinkedHashSet<>();
         List<WikidataDynamicObject> reachable = collectReachable(pool);
         for (WikidataDynamicObject o : reachable) {
+            if (!isModeledEntity(o, modeled)) continue;
             String qid = o.qid();
-            if (qid == null || !WikidataIds.isQid(qid) || alreadyVetted.contains(qid)) {
-                continue;
-            }
-            // Only vet STAMPED domain members; a wrong reference becomes one. Raw
-            // value entities (type/genre tags) are unstamped and skipped.
-            if (o.typeName() == null || !modeled.contains(o.typeName())) {
-                continue;
-            }
             String p31Field = p31FieldByClass.get(o.typeName());
             Object p31Value = p31Field == null ? null : o.get(p31Field);
             if (p31Value != null) {
                 if (hasOnlyInternalTypes(p31Value)) { // P31 already on the instance
                     badQids.add(qid);
                 }
-            } else {
+            } else if (!alreadyVetted.contains(qid)) {
                 needFetch.add(qid);
             }
         }

@@ -5,7 +5,9 @@ import wikidata.WikidataIds;
 import domain.compile.codegen.GeneratedViewableRuntimeBuilder;
 import domain.compile.codegen.GeneratedViewableRuntime;
 import domain.compile.codegen.GeneratedViewableMapper;
+import domain.compile.transform.DisambiguationPrune;
 import domain.compile.transform.ModelInverts;
+import domain.compile.transform.SnapshotEntityKindClassifier;
 import domain.runtime.WikidataDynamicObject;
 import domain.runtime.RuleTreeExtractor;
 import domain.runtime.GenerationLog;
@@ -26,6 +28,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Consumer;
 import wikidata.api.FactDemand;
 
@@ -834,6 +837,9 @@ public class GenerationPipeline {
         var existingQids = scopedFields ? domain.runtime.WikidataObjectGraph.reachable(pool).stream()
                 .map(WikidataDynamicObject::qid).filter(java.util.Objects::nonNull)
                 .collect(java.util.stream.Collectors.toUnmodifiableSet()) : java.util.Set.<String>of();
+        var previousCandidatesByKind = scopedFields
+                ? SnapshotEntityKindClassifier.candidatesByKind(snapshot, pool) : null;
+        var previouslyVettedQids = scopedFields ? DisambiguationPrune.modeledQids(snapshot, pool) : Set.<String>of();
         steps.completed(GenerateDomainPipeline.PLAN,
                 pool.size() + " object(s) staged");
         if (scopedFields) {
@@ -851,7 +857,7 @@ public class GenerationPipeline {
                 "Load newly declared properties, settle kinds and compose owned parts");
         SemanticConvergence.Result convergence = SemanticConvergence.apply(
                 snapshot, pool, pool, entityApi, log, previous.loadedDeclarations(), quality,
-                sourcePlan, scopedFields ? existingQids : null);
+                sourcePlan, previousCandidatesByKind);
         int loaded = convergence.loadedFields();
         steps.completed(GenerateDomainPipeline.SEMANTIC,
                 convergence.loadedFields() + " field value(s), "
@@ -883,7 +889,7 @@ public class GenerationPipeline {
                 sink, cancellation,
                 ExternalSourceAcquisition.FailurePolicy.CONTINUE_OPTIONAL,
                 convergence.completedDeclarations().values(), quality,
-                StandardExternalSourceFamilies.create(), null, scopedFields ? existingQids : null);
+                StandardExternalSourceFamilies.create(), null, previousCandidatesByKind);
         ExternalSourceAcquisition.Result external = acquired.sources();
         convergence = SemanticConvergence.combine(convergence, acquired.semantic());
         loaded = convergence.loadedFields();
@@ -922,18 +928,10 @@ public class GenerationPipeline {
         // it needs — the same step, doing more because it was given more.
         PipelineState tailState =
                 PipelineState.over(GraphCheckpoint.Stage.CONSTRUCTED_GRAPH, pool);
-        if (scopedFields) {
-            // Finalization runs without the client, so it does not vet the whole saved
-            // population again; the entities this run reached are vetted here instead.
-            var internal = domain.compile.transform.DisambiguationPrune.apply(
-                    snapshot, pool, entityApi, log, existingQids);
-            pool.removeIf(internal::contains);
-        }
-        PipelineContext tailContext =
-                new PipelineContext(run, scopedFields ? null : entityApi, log, cancellation);
+        PipelineContext tailContext = new PipelineContext(run, entityApi, log, cancellation);
         tailState.useRuntime(runtime);
         PopulationHierarchyAcquisition.preserveMembership(snapshot, pool, previous.dynamicObjects());
-        new PipelineExecutor().with(new FinalizeStep()).run(tailContext, tailState);
+        new PipelineExecutor().with(new FinalizeStep(previouslyVettedQids)).run(tailContext, tailState);
         DomainFinalization.Result finalization = tailState.finalization();
 
         steps.completed(GenerateDomainPipeline.FINALIZE,

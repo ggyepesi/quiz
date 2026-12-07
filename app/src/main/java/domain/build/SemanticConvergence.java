@@ -102,16 +102,17 @@ public final class SemanticConvergence {
     }
 
     /**
-     * {@code previousQids} names the entities a field-scoped Enrich started with; null for a
-     * whole run. A scoped run loads only the selected fields, and settles kinds remotely
-     * only for entities it reached itself: the previous run already settled the others.
+     * A field-scoped Enrich supplies the prior candidates for each kind and reads only the
+     * selected fields. Remote classification settles kinds that have become eligible.
+     * A whole run passes null and can complete every declaration and kind.
      */
     static Result apply(
             GeneratedProjectModel model, List<WikidataDynamicObject> pool,
             List<WikidataDynamicObject> evidence, WikidataApiClient api, GenerationLog log,
             Collection<LoadedDeclaration> alreadyLoaded, GenerationQualityTracker quality,
-            domain.datasource.api.SourceExecutionPlan sourcePlan, Set<String> previousQids) {
-        boolean scopedFields = previousQids != null;
+            domain.datasource.api.SourceExecutionPlan sourcePlan,
+            Map<String, Set<String>> previousCandidatesByKind) {
+        boolean scopedFields = previousCandidatesByKind != null;
         GenerationLog sink = log == null ? GenerationLog.NOOP : log;
         List<WikidataDynamicObject> retainedEvidence = evidence == null ? pool : evidence;
         Map<String, LoadedDeclaration> completed = new LinkedHashMap<>();
@@ -192,11 +193,9 @@ public final class SemanticConvergence {
             });
 
             SnapshotEntityKindClassifier.Result stored =
-                    SnapshotEntityKindClassifier.apply(model, pool, retainedEvidence, sink);
-            // Stored evidence is read locally above; only the entities that HAD none
-            // need asking about, and that is the part a forbidden run does without.
-            Set<String> withoutEvidence = new LinkedHashSet<>(stored.withoutStoredEvidenceQids());
-            if (scopedFields) withoutEvidence.removeAll(previousQids);
+                    SnapshotEntityKindClassifier.apply(model, pool, retainedEvidence, sink,
+                            scopedFields ? previousCandidatesByKind : Map.of());
+            Set<String> withoutEvidence = stored.withoutStoredEvidenceQids();
             ReferentKindClassifier.Result remote = api == null || withoutEvidence.isEmpty()
                     ? new ReferentKindClassifier.Result(0, 0, 0)
                     : ReferentKindClassifier.apply(

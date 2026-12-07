@@ -16,6 +16,7 @@ import javax.swing.JPanel;
 import javax.swing.JRadioButton;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -31,7 +32,7 @@ final class EnrichScopePanel extends JPanel {
     private final JRadioButton fields = new JRadioButton("Selected fields");
     private final OrderedChoiceList<SourceExecutionPlan.Field> chosen = new OrderedChoiceList<>(false);
     private final JLabel summary = new JLabel();
-    private Runnable onChange = () -> { };
+    private final List<Runnable> changeListeners = new ArrayList<>();
     private volatile SourceExecutionPlan selection;
 
     EnrichScopePanel(GeneratedProjectModel model, SourceExecutionPlan sources) {
@@ -92,8 +93,9 @@ final class EnrichScopePanel extends JPanel {
         return descriptions.getOrDefault(field, String.valueOf(field));
     }
 
-    void onChange(Runnable listener) { onChange = listener; }
+    void onChange(Runnable listener) { changeListeners.add(listener); }
     SourceExecutionPlan selection() { return selection; }
+    SourceExecutionPlan effectiveSources() { return selection == null ? sources : selection; }
     boolean executable() { return selection == null || !selection.steps().isEmpty(); }
 
     private void updateSelection() {
@@ -103,6 +105,6 @@ final class EnrichScopePanel extends JPanel {
         summary.setText(whole.isSelected() ? "Fill available values across the domain."
                 : picked.isEmpty() ? "Add the fields to enrich."
                 : "Fields selected for this run: " + picked.size());
-        onChange.run();
+        changeListeners.forEach(Runnable::run);
     }
 }

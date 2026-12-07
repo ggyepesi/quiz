@@ -306,6 +306,8 @@ public final class GenerationWorkflows {
         var pipeline = GenerateDomainPipeline.configuredEnrich(compiled,
                 List.of(previous.size() + " existing instances"));
         var scope = new EnrichScopePanel(snapshot, compiled.domainSources());
+        scope.onChange(() -> pipeline.describePendingPhase(
+                GenerateDomainPipeline.enrichExternalPhase(scope.effectiveSources())));
         String title = "Enrich domain";
         String description = "Fill configured fields on the loaded instances.";
         var query = new EnrichInstancesQuery(previous, compiled, settings, RunSteps.of(pipeline), scope::selection);

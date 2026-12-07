@@ -97,6 +97,15 @@ public final class ProcessWorkflowPipeline {
         listeners.remove(listener);
     }
 
+    /** Refresh a phase's explanation while the reader is still choosing the run inputs. */
+    public synchronized void describePendingPhase(Phase phase) {
+        PhaseState state = require(phase.id());
+        if (state.status() != Status.PENDING || state.phase().equals(phase)) return;
+        states.put(phase.id(), new PhaseState(phase, state.status(), state.summary(),
+                state.startedAtNanos(), state.elapsedMillis()));
+        changed();
+    }
+
     public synchronized void reset() {
         states.replaceAll((id, state) -> pending(state.phase()));
         activeId = null;

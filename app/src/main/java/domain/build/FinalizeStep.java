@@ -2,6 +2,8 @@ package domain.build;
 
 import domain.compile.CompiledProjectModel;
 
+import java.util.Set;
+
 /**
  * Canonicalize, prune dead stubs, validate, build vocabularies.
  *
@@ -10,6 +12,13 @@ import domain.compile.CompiledProjectModel;
  * the first as the second is how a run loses records it had asked for.
  */
 public final class FinalizeStep implements PipelineStep {
+    private final Set<String> previouslyVettedQids;
+
+    public FinalizeStep() { this(Set.of()); }
+
+    FinalizeStep(Set<String> previouslyVettedQids) {
+        this.previouslyVettedQids = previouslyVettedQids;
+    }
 
     @Override public PipelinePhase phase() {
         return PipelinePhase.FINALIZE;
@@ -33,7 +42,7 @@ public final class FinalizeStep implements PipelineStep {
         DomainFinalization.Result result = DomainFinalization.apply(
                 context.run().request().model(), compiled, state.pool(),
                 state.records(), state.vocabularyEvidence(), context.entityApi(),
-                context.log());
+                context.log(), previouslyVettedQids);
         state.finalized(result);
         return result.dead() + " dead, " + result.orphans() + " orphan(s), "
                 + result.requiredDropped() + " dropped for a missing required field";

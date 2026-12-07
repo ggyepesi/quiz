@@ -178,12 +178,14 @@ public final class GenerateDomainPipeline {
         requirePlanned(run, PipelinePhase.RESOLVE_SEMANTIC_WORKLIST);
         requirePlanned(run, PipelinePhase.ACQUIRE_EXTERNAL_EVIDENCE);
         requirePlanned(run, PipelinePhase.REFRESH_DERIVED_VALUES);
-        var sources = externalSources(run.domainSources(), SourceEffect.Stage.ENRICH);
-        var external = phase(EXTERNAL_EVIDENCE, "External evidence",
-                "Acquire the field sources scheduled for Enrich. With Selected fields, only "
-                        + "the chosen fields' sources run.",
+        return configuredEnrich(details, enrichExternalPhase(run.domainSources()));
+    }
+
+    public static ProcessWorkflowPipeline.Phase enrichExternalPhase(SourceExecutionPlan plan) {
+        var sources = externalSources(plan, SourceEffect.Stage.ENRICH);
+        return phase(EXTERNAL_EVIDENCE, "External evidence",
+                "Acquire the field sources scheduled for Enrich.",
                 externalDetails(sources), externalExplanation(sources));
-        return configuredEnrich(details, external);
     }
 
     private static void requirePlanned(CompiledPipelineRun run, PipelinePhase phase) {

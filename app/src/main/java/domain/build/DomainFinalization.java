@@ -2,6 +2,7 @@ package domain.build;
 
 import wikidata.api.WikidataApiClient;
 import domain.compile.CompiledProjectModel;
+import domain.compile.transform.DisambiguationPrune;
 import domain.compile.transform.ModelInverts;
 import domain.compile.transform.ReferencedClassMembers;
 import domain.compile.transform.StatementTransforms;
@@ -11,6 +12,7 @@ import domain.config.GeneratedProjectModel;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 
 /** Shared post-convergence stages for Generate, Enrich and Remap. */
 public final class DomainFinalization {
@@ -63,6 +65,18 @@ public final class DomainFinalization {
             Collection<WikidataDynamicObject> vocabularyEvidence,
             WikidataApiClient api,
             GenerationLog log) throws Exception {
+        return apply(model, compiled, pool, consistencyRecords, vocabularyEvidence, api, log, Set.of());
+    }
+
+    static Result apply(
+            GeneratedProjectModel model,
+            CompiledProjectModel compiled,
+            List<WikidataDynamicObject> pool,
+            Collection<WikidataDynamicObject> consistencyRecords,
+            Collection<WikidataDynamicObject> vocabularyEvidence,
+            WikidataApiClient api,
+            GenerationLog log,
+            Set<String> previouslyVettedQids) throws Exception {
         int[] counts = new int[7];
         // What EXPECTED found is the point of declaring it, so it leaves this stage as
         // a value rather than only a log line (#96).
@@ -103,8 +117,7 @@ public final class DomainFinalization {
                 }),
                 stage("disambiguation", "Prune Wikimedia internal entities", () -> {
                     if (api == null) return;
-                    var bad = domain.compile.transform.DisambiguationPrune.apply(
-                            model, pool, api, log);
+                    var bad = DisambiguationPrune.apply(model, pool, api, log, previouslyVettedQids);
                     counts[1] = bad.size();
                     pool.removeIf(bad::contains);
                 }),

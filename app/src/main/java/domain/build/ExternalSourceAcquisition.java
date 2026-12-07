@@ -63,7 +63,7 @@ public final class ExternalSourceAcquisition {
             SourceRuntimeServices services, GenerationLog log, work.CancellationToken cancellation,
             FailurePolicy failurePolicy, java.util.Collection<domain.runtime.LoadedDeclaration> alreadyLoaded,
             GenerationQualityTracker quality, ExternalSourceFamilyRegistry registry,
-            Set<String> selectedFamilyIds, Set<String> previousQids) throws Exception {
+            Set<String> selectedFamilyIds, Map<String, Set<String>> previousCandidatesByKind) throws Exception {
         Set<String> selected = selectedFamilyIds == null
                 ? registry.families().stream().map(ExternalSourceFamily::id)
                         .collect(java.util.stream.Collectors.toCollection(
@@ -90,7 +90,7 @@ public final class ExternalSourceAcquisition {
                     + round.values() + " reference(s); settling their configured classes "
                     + "and fields before checking for newly eligible owners.\n");
             SemanticConvergence.Result settled = SemanticConvergence.apply(
-                    model, pool, pool, api, log, loaded, quality, plan, previousQids);
+                    model, pool, pool, api, log, loaded, quality, plan, previousCandidatesByKind);
             semantic = SemanticConvergence.combine(semantic, settled);
             loaded = settled.completedDeclarations().values();
             if (pass == MAX_REFERENCE_PASSES) {

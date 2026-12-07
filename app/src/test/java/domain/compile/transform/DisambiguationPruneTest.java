@@ -76,16 +76,18 @@ class DisambiguationPruneTest {
         assertFalse(pool.contains(disambig));
     }
 
-    /** A field-scoped Enrich vets the entities it reached; those the previous run vetted
-     *  are not fetched again, even when they would not pass. */
-    @Test void entitiesAlreadyVettedAreNotCheckedAgain() {
+    @Test void aPreviouslyUntypedReferenceIsVettedWhenItBecomesAModeledEntity() {
         WikidataDynamicObject earlier = new WikidataDynamicObject("Q1209673", "1968 Academy Awards");
         earlier.type("Ceremony");
         WikidataDynamicObject reached = new WikidataDynamicObject("Q999", "Bad ceremony");
-        reached.type("Ceremony");
         WikidataDynamicObject first = new WikidataDynamicObject("Q9$s1", "first nomination");
         first.type("Nomination");
         first.put("ceremony", earlier);
+        first.put("untypedTag", reached);
+        var project = model();
+        var previouslyVetted = DisambiguationPrune.modeledQids(project, List.of(first));
+        assertEquals(Set.of("Q1209673"), previouslyVetted);
+        reached.type("Ceremony");
         WikidataDynamicObject second = new WikidataDynamicObject("Q9$s2", "second nomination");
         second.type("Nomination");
         second.put("ceremony", reached);
@@ -99,10 +101,11 @@ class DisambiguationPruneTest {
         }.entity("Q1209673", "1968 Academy Awards", Map.of("P31", List.of("Q4167410")))
                 .entity("Q999", "Bad ceremony", Map.of("P31", List.of("Q4167410")));
 
-        DisambiguationPrune.apply(model(), List.of(first, second), api, null, Set.of("Q1209673"));
+        DisambiguationPrune.apply(project, List.of(first, second), api, null, previouslyVetted);
 
         assertEquals(List.of("Q999"), asked);
-        assertNull(second.get("ceremony"), "the newly reached disambiguation link is scrubbed");
+        assertNull(second.get("ceremony"), "the disambiguation link is scrubbed");
+        assertNull(first.get("untypedTag"), "all references to the rejected QID are scrubbed");
         assertEquals(earlier, first.get("ceremony"));
     }
 

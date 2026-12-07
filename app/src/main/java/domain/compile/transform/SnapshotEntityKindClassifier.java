@@ -61,6 +61,23 @@ public final class SnapshotEntityKindClassifier {
             Collection<WikidataDynamicObject> targetPool,
             Collection<WikidataDynamicObject> evidencePool,
             GenerationLog log) {
+        return apply(model, targetPool, evidencePool, log, Map.of());
+    }
+
+    public static Map<String, Set<String>> candidatesByKind(GeneratedProjectModel model,
+            Collection<WikidataDynamicObject> pool) {
+        var admissions = EntityRepresentations.admissions(model);
+        return admissions.isEmpty() ? Map.of()
+                : EntityKindCandidates.compile(model, pool, admissions).qidsByKindClass();
+    }
+
+    /** Evaluate stored evidence everywhere, with remote work limited to newly eligible kinds. */
+    public static Result apply(
+            GeneratedProjectModel model,
+            Collection<WikidataDynamicObject> targetPool,
+            Collection<WikidataDynamicObject> evidencePool,
+            GenerationLog log,
+            Map<String, Set<String>> previousCandidatesByKind) {
         if (model == null || targetPool == null || evidencePool == null) {
             return new Result(0, 0, 0);
         }
@@ -171,7 +188,13 @@ public final class SnapshotEntityKindClassifier {
                 unknown++;
                 if (!hasEvidence) {
                     withoutEvidence++;
-                    withoutEvidenceQids.add(candidate.qid());
+                    boolean newlyEligible = admissions.stream()
+                            .filter(admission -> candidatePlan.eligible(candidate.qid(), admission))
+                            .map(EntityRepresentations.Admission::className)
+                            .anyMatch(kind -> !settledRepresentations.contains(kind)
+                                    && !previousCandidatesByKind.getOrDefault(kind, Set.of())
+                                            .contains(candidate.qid()));
+                    if (newlyEligible) withoutEvidenceQids.add(candidate.qid());
                 }
             }
         }
