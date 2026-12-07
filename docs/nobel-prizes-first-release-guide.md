@@ -50,10 +50,6 @@ The first stage is a Statement class. The second is an Aggregate class: aggregat
 changes the served domain shape without acquiring another source entity. Both are
 explicit model configuration and both replay during Remap.
 
-The isolated `nobel.api` experiment is not a configured ModelBuilder source. A
-domain-specific provider will be reconsidered only after ModelBuilder has a generic,
-explicit installation/configuration mechanism.
-
 ## Existing starting state
 
 - Domain: `NobelPrizes`

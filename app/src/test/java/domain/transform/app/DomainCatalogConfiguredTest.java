@@ -13,9 +13,11 @@ import domain.curation.CuratedInstance;
 import domain.curation.CuratedInstanceSink;
 import domain.curation.ManualCuration;
 import domain.datasource.schema.FieldType;
+import domain.legacy.LegacyDomains;
 import domain.runtime.WikidataDynamicObject;
 import domain.runtime.WikidataDynamicObjectJsonStore;
 import domain.runtime.SnapshotDomain;
+import domain.transform.ui.ProjectBacking;
 import domain.workbench.execution.ui.ProjectInstancesPresentation;
 import objectview.field.FieldPath;
 import objectview.field.FieldRole;
@@ -49,6 +51,19 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class DomainCatalogConfiguredTest {
 
     @TempDir Path temporary;
+
+    @Test void nobelUsesTheShippedConfiguredProject() throws Exception {
+        var storage = DomainStorage.in(Path.of("../data/wikidata").toFile());
+        var nobel = DomainCatalog.runBacked(storage).stream()
+                .filter(entry -> "nobelprizes".equals(DomainStorage.key(entry.name())))
+                .findFirst().orElseThrow().opener().open();
+        var model = nobel.capability(ProjectBacking.class).projectModel();
+        assertEquals("NobelPrize", model.rootClass().className());
+        assertTrue(model.findClass("Person").effectiveFields(model).stream()
+                .anyMatch(field -> "image".equals(field.name()) && "P18".equals(field.mapping().propertyPid())));
+        assertFalse(LegacyDomains.entries().stream()
+                .anyMatch(entry -> "nobelprizes".equals(DomainStorage.key(entry.name()))));
+    }
 
     @Test void openingASavedDomainRendersStoredAliasesWithoutAcquisition() throws Exception {
         var snapshot = temporary.resolve("deities.snapshot.json").toFile();

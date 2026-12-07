@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 /**
  * Saving a hand-written domain that holds live Swing {@link ImagePane} fields (State,
- * NobelPrize, …): {@link ViewableToWdo} must persist those as serializable
+ * other manual types): {@link ViewableToWdo} must persist those as serializable
  * {@link MediaValueData}s (label + source url + svg) instead of raw panels — which
  * previously blew up Jackson with "ImagePane not BeanSerializable".
  */
@@ -52,7 +52,7 @@ class ViewableToWdoMediaTest {
     @Test void imagePanesBecomeSerializableMediaValues() throws Exception {
         assumeFalse(GraphicsEnvironment.isHeadless(),
                 "ImagePane's static JFrame needs a display");
-        ImagePane portrait = pane("Portrait", "file:/nobel/portraits/germany.jpg", false);
+        ImagePane portrait = pane("Portrait", "file:/fixtures/portrait.jpg", false);
         ImagePane version = pane("Flag", "https://commons.example/germany.svg", true);
 
         List<WikidataDynamicObject> pool =
@@ -64,7 +64,7 @@ class ViewableToWdoMediaTest {
         Object p = wdo.get("portrait");
         assertInstanceOf(MediaValueData.class, p, "portrait should convert to a media value");
         MediaValueData pv = (MediaValueData) p;
-        assertEquals("file:/nobel/portraits/germany.jpg", pv.url());
+        assertEquals("file:/fixtures/portrait.jpg", pv.url());
         assertEquals("Portrait", pv.label());
         assertFalse(pv.svg());
 

@@ -4,7 +4,6 @@ import flag.SportTeams;
 import flag.States;
 import language.Languages;
 import mythology.MythologyEntities;
-import nobel.NobelPrizes;
 import objectview.viewconfig.DomainViews;
 import oscar.OscarNominations;
 import presidents.USPresidents;
@@ -25,7 +24,6 @@ public final class LegacyDomains {
             new Entry("🐉", "Mythology", new MythologyEntities()),
             new Entry("🏳️", "States", new States()),
             new Entry("⚽", "Sport Teams", new SportTeams()),
-            new Entry("🏅", "Nobel Prizes", new NobelPrizes()),
             new Entry("🇺🇸", "US Presidents", new USPresidents()),
             new Entry("🗣️", "Languages", new Languages()),
             new Entry("🎬", "Oscars", new OscarNominations()));

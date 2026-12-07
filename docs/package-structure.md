@@ -48,10 +48,10 @@ an explicit promotion writes domain configuration.
   root merely because it was the first consumer of the code.
 - Tests mirror the production package they test.
 
-These rules govern product entry points. The older hand-written importers and inspection
-programs under roots such as `flag`, `nobel`, `misc` and `aux` are legacy conversion tooling,
-not examples to copy. They move under `domain.legacy` only when their ownership is examined;
-they are not mechanically renamed into misleading product applications.
+These rules govern product entry points. Older hand-written importers and inspection
+programs under roots such as `flag`, `misc` and `aux` support legacy conversion. When a
+configured project takes over, remove its domain-specific legacy implementation and bundled
+assets from the application. Keep any shared tooling with the operation it supports.
 
 ## Lower-level conventions
 

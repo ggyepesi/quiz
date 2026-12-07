@@ -1,6 +1,10 @@
 # Nobel Prizes: manual domain and configured domain
 
-The hand-written `nobel` domain and the ModelBuilder walkthrough converge on nearly
+Open the configured [Nobel Prizes project](nobel-prizes-first-release-guide.md) in
+Unified Workbench. After you build and save it, QuizApp opens the saved domain.
+The hand-written domain and its bundled portraits were retired for the open-source release (#605).
+
+The former hand-written `nobel` domain and the ModelBuilder walkthrough converged on nearly
 the same served model. Comparing them makes the reusable configuration pattern
 visible: the manual implementation expresses it through Java classes and parser
 state; ModelBuilder expresses the source grain and field acquisition declaratively,
@@ -94,10 +98,9 @@ The two results are not automatically identical:
 
 ## The Nobel API experiment
 
-`nobel.api.NobelPrizeAward` independently confirms the same shape: category/year prize
-→ achievements grouped by motivation → laureate awards. It is useful as a comparison
-and possible corroborating source, but it is not part of the first configured domain
-until domain-specific providers have a generic installation/configuration contract.
+An earlier Nobel API experiment confirmed the same shape: category/year prize →
+achievements grouped by motivation → laureate awards. The experiment is preserved
+in the repository history. The configured project uses Wikidata.
 
 ## What this comparison should test
 

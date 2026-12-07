@@ -84,10 +84,10 @@ state and panels remain in the operation package or <code>.ui</code>.</li>
 root merely because it was the first consumer of the code.</li>
 <li>Tests mirror the production package they test.</li>
 </ul>
-<p>These rules govern product entry points. The older hand-written importers and inspection
-programs under roots such as <code>flag</code>, <code>nobel</code>, <code>misc</code> and <code>aux</code> are legacy conversion tooling,
-not examples to copy. They move under <code>domain.legacy</code> only when their ownership is examined;
-they are not mechanically renamed into misleading product applications.</p>
+<p>These rules govern product entry points. Older hand-written importers and inspection
+programs under roots such as <code>flag</code>, <code>misc</code> and <code>aux</code> support legacy conversion. When a
+configured project takes over, remove its domain-specific legacy implementation and bundled
+assets from the application. Keep any shared tooling with the operation it supports.</p>
 <h2 id="lower-level-conventions">Lower-level conventions</h2>
 <ul>
 <li>Package by the fact or operation that owns the code, not by the first screen that used it.

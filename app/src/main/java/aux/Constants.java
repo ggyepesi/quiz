@@ -9,8 +9,6 @@ public class Constants {
     public static final String wiki = "https://en.wikipedia.org/wiki/";
 
     public static final String flagDirectory = "flag/";
-    public static final String nobelDirectory = "nobel/";
-    public static final String nobelPortraitsDirectory = nobelDirectory + "portraits/";
 
     public static final String flagDataDirectory = "flag/txt/";
     public static final String flagSvgDirectory = "flag/svg/";
