@@ -77,12 +77,13 @@
         <a href="#wikipedia">Wikipedia</a>
         <a href="#dbpedia">DBpedia</a>
         <a href="#wikimedia-pageviews">Wikimedia Pageviews</a>
+        <a href="#natural-earth">Natural Earth</a>
         <a href="#met-collection">Metropolitan Museum of Art Collection</a>
       <a href="#inspection">Inspecting sources</a>
     </nav>
     <main>
       <section class="intro" id="orientation">
-        <h2>Six registered providers</h2>
+        <h2>Seven registered providers</h2>
         <p>The standard registry in this checkout has five built-in providers and one installed from configuration. A <strong>provider</strong> registers operations; a <strong>site</strong> is where an operation reads; a <strong>binding</strong> is the model’s choice to use an operation at a particular class or field.</p>
         <p><strong>Perseus is a datasource in the ordinary sense</strong>, like Wikisource. Neither needs its own registry entry for this workflow: both are site choices under <strong>Configured text sources</strong>. Apollodorus and the Prose Edda are the works, not the sites.</p>
         <p>Use <strong>Build → Sources</strong> to see the operations configured in the current project and which run during Build. Use the field’s <strong>Candidate evidence</strong> section and the <strong>Datasource</strong> tab for explicit review recipes. The Discovery tree shows available inspection actions, not a full inventory of registry entries.</p>
@@ -211,6 +212,25 @@
               <thead><tr><th scope="col">Operation</th><th scope="col">ID</th><th scope="col">Registry scope</th></tr></thead>
               <tbody>
               <tr><td>English Wikipedia article views</td><td><code>article-views</code></td><td>FIELD_VALUE</td></tr>
+              </tbody>
+            </table></div>
+          </details>
+        </section>
+        <section class="source" id="natural-earth">
+          <div class="source-top"><code>natural-earth</code><span class="tag">Image field</span></div>
+          <h2>Natural Earth</h2>
+          <p class="source-lede">A country’s outline, drawn from Natural Earth’s public-domain 1:10m map subunits and chosen by the instance’s ISO 3166-1 code.</p>
+          <div class="columns">
+            <div><h3>Configure it</h3><p>Choose <strong>Reads from → Natural Earth → Country outline</strong> on a single image field, then pick the <strong>ISO code field</strong>: another field of the same class holding the two-letter code, such as one read from Wikidata P297. The first run downloads the pinned release once into <code>.natural-earth-cache</code> beside the domain data.</p></div>
+            <div><h3>What happens to the result</h3><p>The outline is stored inside the value as an SVG image, so a saved domain shows it offline and on the web. The frame follows the land: a distant islet such as Clipperton Island is left out and named in the drawing. An instance without a code gets no outline; a code Natural Earth has no outline for is named in the run log.</p></div>
+          </div>
+          <p class="note"><a href="https://www.naturalearthdata.com/">Natural Earth</a> — made with Natural Earth, public domain.</p>
+          <details>
+            <summary>Registered operations (1)</summary>
+            <div class="table-wrap"><table>
+              <thead><tr><th scope="col">Operation</th><th scope="col">ID</th><th scope="col">Registry scope</th></tr></thead>
+              <tbody>
+              <tr><td>Country outline</td><td><code>country-outline</code></td><td>FIELD_VALUE</td></tr>
               </tbody>
             </table></div>
           </details>

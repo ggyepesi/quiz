@@ -53,6 +53,7 @@ public final class Datasources {
                 new WikipediaDatasourceProvider(),
                 new TextDatasourceProvider(),
                 new WikidataDatasourceProvider(),
-                new PageviewsDatasourceProvider());
+                new PageviewsDatasourceProvider(),
+                new domain.datasource.naturalearth.NaturalEarthDatasourceProvider());
     }
 }

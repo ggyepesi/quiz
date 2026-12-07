@@ -38,9 +38,22 @@ public interface DatasourceOperation {
      * model-layer inventory separately resolves prepared input requirements such as an
      * article correspondence.</p>
      */
-    default List<ModelConfigurationReference> configurationReferences(
-            SourceBinding binding) {
-        return List.of();
+    default List<ModelConfigurationReference> configurationReferences(SourceBinding binding) {
+        return modelFieldInputs(binding);
+    }
+
+    /** Fields of the binding's owning class named by its model-field parameters. */
+    default List<ModelConfigurationReference> modelFieldInputs(SourceBinding binding) {
+        return parameters().stream()
+                .filter(parameter -> parameter.kind() == ParameterDescriptor.Kind.MODEL_FIELD)
+                .flatMap(parameter -> {
+                    String path = parameter.effectiveValue(binding.recipe().parameter(parameter.key())).strip();
+                    if (path.isEmpty()) return java.util.stream.Stream.empty();
+                    return java.util.stream.Stream.of(ModelConfigurationReference.fieldParameterReference(
+                            binding.target().className(), path, parameter.label(), "", parameter.key(),
+                            parameter.required()));
+                })
+                .toList();
     }
 
     /**

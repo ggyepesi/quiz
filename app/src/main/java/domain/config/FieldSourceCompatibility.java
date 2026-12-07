@@ -2,6 +2,7 @@ package domain.config;
 
 import domain.datasource.api.DatasourceOperation;
 import domain.datasource.api.DatasourceRegistry;
+import domain.datasource.api.ModelConfigurationReference;
 import domain.datasource.api.SourceBinding;
 import domain.datasource.api.SourceExecutionPlan;
 
@@ -31,6 +32,23 @@ public final class FieldSourceCompatibility {
         }
         requireCompatible(binding, operation, field.type(),
                 field.cardinality().isCollection());
+        requireModelFieldInputs(project, binding, operation);
+    }
+
+    /** Resolve the same field inputs that the configuration tree records as dependencies. */
+    public static void requireModelFieldInputs(GeneratedProjectModel project,
+            SourceBinding binding, DatasourceOperation operation) {
+        for (ModelConfigurationReference input : operation.modelFieldInputs(binding)) {
+            String className = input.className();
+            String path = input.fieldPath();
+            if (ConfigurationReferenceInventory.resolveField(project, className, path) == null) {
+                throw new IllegalArgumentException(input.role() + " '" + className + "." + path
+                        + "' does not exist.");
+            }
+            if (path.equals(binding.target().fieldPath())) {
+                throw new IllegalArgumentException(input.role() + " must name another field.");
+            }
+        }
     }
 
     /**

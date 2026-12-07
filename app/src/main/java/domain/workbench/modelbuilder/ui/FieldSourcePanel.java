@@ -1236,6 +1236,7 @@ public class FieldSourcePanel extends JPanel {
         readsFrom.setName("field.source.reads-from");
         datasourceOperationForm.operationChooserVisible(false);
         datasourceOperationForm.wikipediaSectionInstances(this::sourceMembers);
+        datasourceOperationForm.classFields(this::siblingFieldNames);
         datasourceOperationForm.onOpenAdvanced(() -> configurationTree().selectDetail(FieldConfigurationProjection.ADVANCED));
         var legacyOperations = FieldSourceBindings.sourceTypeCoverage();
         var registeredOperations = datasourceOperationForm.choices();
@@ -1389,6 +1390,7 @@ public class FieldSourcePanel extends JPanel {
         domain.config.FieldSourceCompatibility.requireCompatible(binding, operation,
                 (FieldType) typeBox.getSelectedItem(),
                 shape != null && shape.isCollection());
+        domain.config.FieldSourceCompatibility.requireModelFieldInputs(projectModel, binding, operation);
         domain.datasource.api.SourceExecutionPlan.prepareStep(binding, operation, ignored -> null);
         return binding;
     }
@@ -3391,6 +3393,16 @@ public class FieldSourcePanel extends JPanel {
                 .filter(path -> dotted.stream().noneMatch(other ->
                         other.startsWith(path + ".")))
                 .distinct().toList();
+    }
+
+    /** The other declared fields of the class that owns the edited field. */
+    private List<String> siblingFieldNames() {
+        GeneratedClassModel owner = ownerClass();
+        if (owner == null) return List.of();
+        return owner.effectiveFields(projectModel).stream()
+                .map(GeneratedFieldModel::name)
+                .filter(name -> field == null || !name.equals(field.name()))
+                .toList();
     }
 
     private GeneratedClassModel ownerClass() {

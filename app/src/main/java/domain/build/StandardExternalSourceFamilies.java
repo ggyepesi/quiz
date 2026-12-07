@@ -26,6 +26,9 @@ public final class StandardExternalSourceFamilies {
                         wikidata.WikidataSparqlClient.class, dbpedia)
                 .put(domain.datasource.wikidata.WikidataDatasourceProvider.ID,
                         wikidata.api.WikidataApiClient.class, wikidata)
+                .put(domain.datasource.naturalearth.NaturalEarthDatasourceProvider.ID,
+                        domain.datasource.naturalearth.NaturalEarthData.class,
+                        domain.datasource.naturalearth.NaturalEarthData.standard())
                 .build();
     }
 
@@ -42,7 +45,7 @@ public final class StandardExternalSourceFamilies {
         return new ExternalSourceFamilyRegistry(List.of(
                 new WikidataRelationRoutes(), new WikidataComputed(), new Dbpedia(), new Categories(),
                 new ArticleIntroductions(), new WikipediaArticleSectionAcquisition(),
-                new Infobox(), new Pageviews()));
+                new Infobox(), new Pageviews(), new NaturalEarthOutlines()));
     }
 
     /** One instance lives for one orchestration call, so replay rounds share its graph
@@ -253,6 +256,29 @@ public final class StandardExternalSourceFamilies {
                             context.cancellation(), client, context.plan(), fetcher);
             return new Outcome(id(), result.values(),
                     result.values() + " introduction value(s)", summaryOrder());
+        }
+    }
+
+    private record NaturalEarthOutlines() implements ExternalSourceFamily {
+        @Override public String id() {
+            return domain.datasource.naturalearth.NaturalEarthDatasourceProvider.FAMILY_FIELD;
+        }
+        @Override public String displayName() { return "Natural Earth outlines"; }
+        @Override public int summaryOrder() { return 50; }
+        @Override public boolean configured(domain.datasource.api.SourceExecutionPlan plan) {
+            return plan != null && plan.acquires(id());
+        }
+        @Override public Outcome empty() {
+            return new Outcome(id(), 0, "0 outline(s)", summaryOrder());
+        }
+        @Override public Outcome acquire(Context context) throws Exception {
+            var data = context.services().find(
+                    domain.datasource.naturalearth.NaturalEarthDatasourceProvider.ID,
+                    domain.datasource.naturalearth.NaturalEarthData.class)
+                    .orElseGet(domain.datasource.naturalearth.NaturalEarthData::standard);
+            var result = NaturalEarthOutlineAcquisition.apply(
+                    context.model(), context.pool(), context.log(), data, context.plan());
+            return new Outcome(id(), result.values(), result.values() + " outline(s)", summaryOrder());
         }
     }
 

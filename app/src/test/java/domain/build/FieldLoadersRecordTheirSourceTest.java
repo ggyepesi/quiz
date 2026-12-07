@@ -30,7 +30,8 @@ class FieldLoadersRecordTheirSourceTest {
             "Infobox", "domain/build/WikipediaInfoboxAcquisition.java",
             "ArticleIntroductions", "domain/build/WikipediaArticleIntroductionAcquisition.java",
             "WikipediaArticleSectionAcquisition", "domain/build/WikipediaArticleSectionAcquisition.java",
-            "Pageviews", "domain/build/PageviewsFieldAcquisition.java");
+            "Pageviews", "domain/build/PageviewsFieldAcquisition.java",
+            "NaturalEarthOutlines", "domain/build/NaturalEarthOutlineAcquisition.java");
 
     @Test void everyRegisteredFamilyNamesTheLoaderThatWritesItsValues() {
         Set<String> registered = StandardExternalSourceFamilies.create().families().stream()

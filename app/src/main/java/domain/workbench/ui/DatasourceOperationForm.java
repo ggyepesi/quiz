@@ -53,6 +53,7 @@ public final class DatasourceOperationForm extends JPanel {
     private boolean separateAdvanced;
     private Runnable changed = () -> { };
     private Supplier<List<WikidataDynamicObject>> sectionInstances = List::of;
+    private Supplier<List<String>> classFields = List::of;
 
     /**
      * @param offered which field-value operations this host may bind; the rest of the
@@ -118,6 +119,11 @@ public final class DatasourceOperationForm extends JPanel {
 
     public void wikipediaSectionInstances(Supplier<List<WikidataDynamicObject>> instances) {
         sectionInstances = instances;
+    }
+
+    /** The fields a {@link ParameterDescriptor.Kind#MODEL_FIELD} parameter may name. */
+    public void classFields(Supplier<List<String>> fields) {
+        classFields = fields == null ? List::of : fields;
     }
 
     public boolean hasOperations() { return operations.getItemCount() > 0; }
@@ -283,6 +289,16 @@ public final class DatasourceOperationForm extends JPanel {
             case CHOICE -> {
                 JComboBox<String> box = new JComboBox<>(
                         parameter.options().toArray(String[]::new));
+                box.setSelectedItem(value.isBlank() ? null : value);
+                box.addActionListener(event -> parameterChanged());
+                yield box;
+            }
+            case MODEL_FIELD -> {
+                var names = new java.util.ArrayList<String>();
+                names.add(null);
+                names.addAll(classFields.get());
+                if (!value.isBlank() && !names.contains(value)) names.add(value);
+                JComboBox<String> box = new JComboBox<>(names.toArray(String[]::new));
                 box.setSelectedItem(value.isBlank() ? null : value);
                 box.addActionListener(event -> parameterChanged());
                 yield box;

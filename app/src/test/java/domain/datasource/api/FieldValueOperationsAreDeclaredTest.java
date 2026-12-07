@@ -23,6 +23,7 @@ class FieldValueOperationsAreDeclaredTest {
     /** provider/operation ids allowed in a primary or fallback field-value slot. */
     private static final Set<String> FILLS_FIELD_VALUES = Set.of(
             "dbpedia/property",
+            "natural-earth/country-outline",
             "wikidata/description",
             "wikidata/entity-label",
             "wikidata/incoming-relation-count",
