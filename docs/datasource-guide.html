@@ -120,9 +120,10 @@
             <div><h3>Configure it</h3><p>Start at the class: choose how to find its population (for example, a membership statement or explicit seed QIDs). Under the field’s <strong>Produced by</strong> settings, choose the property and direction, then any qualifier, bounds, or other options needed. Relation routes explicitly name their steps.</p></div>
             <div><h3>What happens to the result</h3><p>Generate or Build materializes the configured population and fields. Enrich fills configured fields for existing instances. Its plan can limit the run to selected fields. A route links values; it does not admit new members. Separate Wikidata identities, retained statements and route evidence can be inspected on the resulting objects.</p></div>
           </div>
+          <p>For a single numeric field with several dated figures, choose <strong>Latest dated numeric value</strong> and set the property and its date qualifier. Wikidata rank is applied first. Within that rank, the latest dated statement supplies the value. When all statements of that rank are undated, the first value in Wikidata's order is used.</p>
           
           <details>
-            <summary>Registered operations (13)</summary>
+            <summary>Registered operations (14)</summary>
             <div class="table-wrap"><table>
               <thead><tr><th scope="col">Operation</th><th scope="col">ID</th><th scope="col">Registry scope</th></tr></thead>
               <tbody>
@@ -131,6 +132,7 @@
               <tr><td>Also known as</td><td><code>aliases</code></td><td>CLASS_NAMES</td></tr>
               <tr><td>Description</td><td><code>description</code></td><td>FIELD_VALUE</td></tr>
               <tr><td>Statement property</td><td><code>property-value</code></td><td>FIELD_VALUE</td></tr>
+              <tr><td>Latest dated numeric value</td><td><code>latest-dated-quantity</code></td><td>FIELD_VALUE</td></tr>
               <tr><td>Label in a specific language</td><td><code>entity-label</code></td><td>FIELD_VALUE</td></tr>
               <tr><td>Bounded relation routes</td><td><code>relation-routes</code></td><td>FIELD_VALUE</td></tr>
               <tr><td>Sitelink count</td><td><code>sitelink-count</code></td><td>FIELD_VALUE</td></tr>

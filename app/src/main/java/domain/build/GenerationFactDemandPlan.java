@@ -67,15 +67,17 @@ public final class GenerationFactDemandPlan {
             if (clazz == null) continue;
             if (sourcePlan != null) {
                 Set<String> languages = new TreeSet<>();
+                Set<String> datedProperties = new TreeSet<>();
                 for (var step : sourcePlan.steps(BindingScope.FIELD_VALUE)) {
                     var spec = step.prepared().configuration(ComputedFieldSpec.class);
-                    if (spec != null && spec.kind() == ComputedFieldSpec.Kind.ENTITY_LABEL
-                            && !step.target().fieldPath().contains(".")
-                            && model.isSameOrSubclass(clazz.className(), step.target().className())) {
-                        languages.add(spec.language());
-                    }
+                    if (spec == null || step.target().fieldPath().contains(".")
+                            || !model.isSameOrSubclass(clazz.className(), step.target().className())) continue;
+                    if (spec.kind() == ComputedFieldSpec.Kind.ENTITY_LABEL) languages.add(spec.language());
+                    if (spec.kind() == ComputedFieldSpec.Kind.LATEST_QUANTITY) datedProperties.add(spec.propertyPid());
                 }
                 if (!languages.isEmpty()) planned.add(FactDemand.labels(clazz.className(), languages));
+                if (!datedProperties.isEmpty()) planned.add(FactDemand.of("dated numeric fields", clazz.className(),
+                        datedProperties, "read numeric statements together with their date qualifiers"));
             }
             if (articleClasses.contains(clazz.className())) {
                 planned.add(FactDemand.metadata(

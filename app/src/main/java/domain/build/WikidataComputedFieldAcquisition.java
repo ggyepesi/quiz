@@ -1,9 +1,12 @@
 package domain.build;
 
+import aux.FlexibleDate;
 import batch.BatchExecutor.BatchFailedException;
 import domain.datasource.api.BindingScope;
+import domain.datasource.api.SourceBindingSlot;
 import domain.datasource.api.SourceExecutionPlan;
 import domain.datasource.wikidata.WikidataDatasourceProvider;
+import wikidata.CalendarModelCodec;
 import wikidata.WikidataBinding;
 import wikidata.WikidataIds;
 import wikidata.WikidataSparqlClient;
@@ -13,18 +16,22 @@ import domain.runtime.WikidataDynamicObject;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedFieldModel;
 import domain.config.GeneratedProjectModel;
+import domain.config.RuleDirection;
 import wikidata.api.WikidataApiClient;
+import wikidata.api.WikidataApiClient.ApiEntity.ApiClaimValue;
 import work.CancellationToken;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/** Loads exact labels and Wikidata counts for already identified model instances. */
+/** Loads exact labels, dated numeric values and Wikidata counts for identified instances. */
 public final class WikidataComputedFieldAcquisition {
     private static final int BATCH = 50;
 
@@ -73,23 +80,28 @@ public final class WikidataComputedFieldAcquisition {
                     labels.add(new LabelField(field.name(), spec, targets));
                     continue;
                 }
-                if (client == null) {
+                boolean datedQuantity = spec.kind() == WikidataDatasourceProvider.ComputedFieldSpec.Kind.LATEST_QUANTITY;
+                if (client == null && !datedQuantity) {
                     sink.message("Skipped " + owner.className() + "." + field.name()
                             + ": no Wikidata SPARQL client.\n");
                     continue;
                 }
                 fields++;
                 try {
-                    int merged = spec.kind() == WikidataDatasourceProvider
-                            .ComputedFieldSpec.Kind.INHERITED_INCOMING_RELATION
-                            ? loadInherited(targets, List.copyOf((dependencies == pool ? targets
-                                    : targets(model, dependencies, owner, step.target())).keySet()),
-                                    field, spec, client, sink,
-                                    cancellation == null ? new work.CancellationToken()
-                                            : cancellation)
-                            : load(targets, field, spec, client, sink,
-                                    cancellation == null ? new work.CancellationToken()
-                                            : cancellation);
+                    var token = cancellation == null ? new CancellationToken() : cancellation;
+                    int merged = switch (spec.kind()) {
+                        case LATEST_QUANTITY -> {
+                            if (step.target().slot() == SourceBindingSlot.FALLBACK_FIELD_VALUE) {
+                                targets.values().removeIf(target -> target.get(field.name()) != null);
+                            }
+                            yield loadDatedQuantities(targets, field.name(), spec, api, sink, token);
+                        }
+                        case INHERITED_INCOMING_RELATION -> loadInherited(targets,
+                                List.copyOf((dependencies == pool ? targets
+                                        : targets(model, dependencies, owner, step.target())).keySet()),
+                                field, spec, client, sink, token);
+                        default -> load(targets, field, spec, client, sink, token);
+                    };
                     values += merged;
                     sink.message("  " + owner.className() + "." + field.name()
                             + ": " + merged + " computed value(s)\n");
@@ -168,6 +180,57 @@ public final class WikidataComputedFieldAcquisition {
         return answer != null && (answer.missing() || answer.exactLabels() != null);
     }
 
+    private static int loadDatedQuantities(Map<String, WikidataDynamicObject> targets, String field,
+            WikidataDatasourceProvider.ComputedFieldSpec source, WikidataApiClient api,
+            GenerationLog log, CancellationToken cancellation) throws Exception {
+        if (targets.isEmpty()) return 0;
+        if (api == null) throw new IOException("Dated numeric values require the Wikidata entity API");
+        cancellation.throwIfCancelled();
+        Map<String, WikidataApiClient.ApiEntity> answers;
+        try (GenerationLog.Group group = log.group("Read " + field + " with its statement dates for "
+                + targets.size() + " entities")) {
+            answers = api.getEntityClaimsPartial(List.copyOf(targets.keySet()), List.of(source.propertyPid()),
+                    Set.of(), group.batchSink()).entities();
+        } catch (BatchFailedException failed) {
+            throw new IOException("Wikidata could not supply " + field + " for "
+                    + String.join(", ", targets.keySet()) + ": " + failed.getMessage(), failed);
+        }
+        int values = 0;
+        for (var target : targets.entrySet()) {
+            cancellation.throwIfCancelled();
+            var answer = answers.get(target.getKey());
+            if (answer != null && mergeValue(target.getValue(), field, source, latestQuantity(answer, source))) {
+                values++;
+            }
+        }
+        List<String> unanswered = targets.keySet().stream().filter(qid -> !answers.containsKey(qid)).toList();
+        if (!unanswered.isEmpty()) {
+            throw new IOException("Wikidata could not supply " + field + " for " + String.join(", ", unanswered));
+        }
+        return values;
+    }
+
+    private static Number latestQuantity(WikidataApiClient.ApiEntity answer,
+            WikidataDatasourceProvider.ComputedFieldSpec source) {
+        // claims() applies the shared Wikidata rank rule first. Among equally ranked
+        // statements, dated values win and equal dates keep the source's order.
+        return answer.claims(source.propertyPid()).stream()
+                .max(Comparator.comparing((ApiClaimValue claim) -> claim.qualifier(source.dateQualifierPid()).stream()
+                                .map(CalendarModelCodec::readTime).filter(java.util.Objects::nonNull)
+                                .max(Comparator.naturalOrder()).orElse(null),
+                        Comparator.nullsFirst(Comparator.<FlexibleDate>naturalOrder())))
+                .map(claim -> numericAmount(claim.value())).orElse(null);
+    }
+
+    private static Number numericAmount(String value) {
+        BigDecimal amount = new BigDecimal(value);
+        try {
+            return amount.longValueExact();
+        } catch (ArithmeticException fractionalOrLarge) {
+            return amount.doubleValue();
+        }
+    }
+
     private static boolean mergeValue(WikidataDynamicObject target, String field,
             WikidataDatasourceProvider.ComputedFieldSpec source, Object value) {
         target.recordFieldAnswer(field, true);
@@ -177,8 +240,10 @@ public final class WikidataComputedFieldAcquisition {
             return false;
         }
         target.put(field, value);
-        AcquiredFieldSource.wikidata(target, field,
-                source.propertyPid(), source.kind().name(), source.language());
+        boolean datedQuantity = source.kind() == WikidataDatasourceProvider.ComputedFieldSpec.Kind.LATEST_QUANTITY;
+        AcquiredFieldSource.wikidata(target, field, source.propertyPid(),
+                datedQuantity ? "" : source.kind().name(),
+                datedQuantity ? RuleDirection.ROOT_TO_ITEM.name() : source.language());
         return true;
     }
 

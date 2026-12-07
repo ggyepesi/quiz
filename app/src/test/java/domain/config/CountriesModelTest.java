@@ -8,6 +8,7 @@ import domain.curation.CorrectionPolicy;
 import domain.curation.ManualCuration;
 import domain.datasource.naturalearth.NaturalEarthDatasourceProvider;
 import domain.datasource.schema.FieldType;
+import domain.datasource.wikidata.WikidataDatasourceProvider;
 import domain.runtime.WikidataDynamicObject;
 import domain.runtime.WikidataDynamicObjectJsonStore;
 import domain.transform.app.DomainCatalog;
@@ -28,8 +29,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * The configured Countries project replaces the hand-built States domain and its bundled
  * flags and shapes (#605). Its population is the current Wikidata item for each ISO code
- * in the application's list; where Wikidata has two current items for a code, the choice
- * agreed for the domain is pinned here.
+ * in the application's list; where Wikidata has two items for a code, the choice agreed for
+ * the domain is pinned here. A code with deprecated rank is not current: NL is on the kingdom.
  */
 class CountriesModelTest {
     private static final File MODEL = new File("../data/wikidata/countries/countries.model.json");
@@ -49,9 +50,10 @@ class CountriesModelTest {
         var country = new GeneratedProjectModelStore().load(MODEL).rootClass();
         var seeds = Set.copyOf(country.seedQids());
         assertEquals(250, seeds.size());
-        assertTrue(seeds.containsAll(Set.of("Q229", "Q35", "Q55", "Q6250", "Q1246")), seeds.toString());
+        assertTrue(seeds.containsAll(Set.of("Q229", "Q35", "Q29999", "Q6250", "Q1246")), seeds.toString());
         assertFalse(seeds.contains("Q756617"), "Denmark proper, not the Kingdom of Denmark");
-        assertFalse(seeds.contains("Q29999"), "the Netherlands, not the Kingdom of the Netherlands");
+        // Wikidata deprecates NL on the Netherlands (Q55); ISO 3166 names the kingdom.
+        assertFalse(seeds.contains("Q55"), "NL is the Kingdom of the Netherlands, which carries the code");
         assertFalse(seeds.contains("Q40362"), "Western Sahara the territory, not the Sahrawi Republic");
     }
 
@@ -74,8 +76,11 @@ class CountriesModelTest {
         for (String className : List.of("Country", "USState")) {
             var population = model.findClass(className).fields().stream()
                     .filter(field -> "population".equals(field.name())).findFirst().orElseThrow();
-            assertEquals("P1082", population.mapping().propertyPid(), className);
-            assertEquals(FieldSourceType.SPARQL, population.mapping().sourceType(), className);
+            var recipe = population.sourceBindings().getFirst().recipe();
+            assertEquals(WikidataDatasourceProvider.LATEST_DATED_QUANTITY, recipe.operationId(), className);
+            assertEquals("P1082", recipe.parameter("property"), className);
+            assertEquals("P585", recipe.parameter(WikidataDatasourceProvider.DATE_QUALIFIER), className);
+            assertEquals(FieldSourceType.DATASOURCE, population.mapping().sourceType(), className);
         }
         String curation = java.nio.file.Files.readString(
                 new File("../data/wikidata/countries/countries.curation.json").toPath());
@@ -100,7 +105,7 @@ class CountriesModelTest {
         var model = store.load(MODEL);
         var sources = ManualCuration.forSnapshot(new File(MODEL.getParentFile(), "countries.snapshot.json"));
         var corrections = sources.corrections();
-        assertEquals(234, corrections.stream().filter(correction -> "Country".equals(correction.type())).count());
+        assertEquals(233, corrections.stream().filter(correction -> "Country".equals(correction.type())).count());
         assertEquals(50, corrections.stream().filter(correction -> "USState".equals(correction.type())).count());
         assertTrue(corrections.stream().allMatch(correction -> correction.policy() == CorrectionPolicy.FILL_IF_EMPTY
                 && correction.qid().equals(correction.source().entityId())

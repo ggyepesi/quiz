@@ -6,6 +6,7 @@ import domain.config.FieldCardinality;
 import domain.config.FieldSourceBindings;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedProjectModel;
+import domain.config.ModelSourceExecutionPlan;
 import domain.datasource.Datasources;
 import domain.datasource.api.SourceBinding;
 import domain.datasource.api.SourceBindingSlot;
@@ -40,6 +41,100 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class WikidataComputedFieldAcquisitionTest {
+
+    @Test void theNewestDatedQuantityWinsWithinTheBestWikidataRank() throws Exception {
+        var model = datedQuantityModel();
+        var plan = ModelSourceExecutionPlan.synchronizeAndCompile(model, Datasources.standard());
+        var dated = country("Q1");
+        var undated = country("Q2");
+        var empty = country("Q3");
+        empty.put("population", 25L);
+        var demand = GenerationFactDemandPlan.compile(model, plan).forClass("Country");
+        assertTrue(demand.stream().anyMatch(need -> need.propertyPids().contains("P1082")));
+
+        var api = new WikidataApiClient("test") {
+            @Override protected JsonNode getEntitiesBatch(List<String> qids, boolean withClaims)
+                    throws IOException {
+                assertEquals(List.of("Q1", "Q2", "Q3"), qids);
+                assertTrue(withClaims);
+                return new ObjectMapper().readTree("""
+                        {"entities":{
+                          "Q1":{"id":"Q1","claims":{"P1082":[%s]}},
+                          "Q2":{"id":"Q2","claims":{"P1082":[%s]}},
+                          "Q3":{"id":"Q3","claims":{}}
+                        }}
+                        """.formatted(String.join(",",
+                                quantityClaim(400, "preferred", ""),
+                                quantityClaim(100, "preferred", "2020"),
+                                quantityClaim(200, "preferred", "2024"),
+                                quantityClaim(300, "normal", "2025"),
+                                quantityClaim(500, "deprecated", "2026")),
+                                quantityClaim(60, "normal", "")));
+            }
+        };
+        var pool = List.of(dated, undated, empty);
+        var result = ExternalSourceAcquisition.applySelected(model, pool, pool,
+                plan.fieldValues("Country", "population"), StandardExternalSourceFamilies.services(null, api),
+                GenerationLog.NOOP, new CancellationToken());
+
+        assertTrue(result.complete(), result.summary());
+        assertEquals(200L, dated.get("population"));
+        assertEquals("P1082", dated.capturedFieldSource().propertyId());
+        assertEquals(60L, undated.get("population"));
+        assertNull(empty.get("population"));
+        assertTrue(empty.capturedFieldAnswered());
+    }
+
+    @Test void populationAcquisitionFailurePreservesThePreviousNumber() throws Exception {
+        var model = datedQuantityModel();
+        var plan = ModelSourceExecutionPlan.synchronizeAndCompile(model, Datasources.standard());
+        var target = country("Q1");
+        target.put("population", 25L);
+        var api = new WikidataApiClient("test") {
+            @Override protected JsonNode getEntitiesBatch(List<String> qids, boolean withClaims) throws Exception {
+                throw new ApiHttpException(403, -1, "Wikidata unavailable", null);
+            }
+        };
+        var result = ExternalSourceAcquisition.applySelected(model, List.of(target), List.of(target),
+                plan.fieldValues("Country", "population"), StandardExternalSourceFamilies.services(null, api),
+                GenerationLog.NOOP, new CancellationToken());
+
+        assertFalse(result.complete());
+        assertTrue(result.failures().stream().anyMatch(failure -> failure.contains("Q1")),
+                result.failures().toString());
+        assertEquals(25L, target.get("population"));
+        assertFalse(target.capturedFieldAnswered());
+    }
+
+    private static GeneratedProjectModel datedQuantityModel() {
+        var model = new GeneratedProjectModel();
+        var country = new GeneratedClassModel("Country");
+        model.rootClass(country);
+        var field = country.addField("population", FieldType.NUMBER, FieldCardinality.SINGLE);
+        FieldSourceBindings.put(field, new SourceBinding(
+                SourceBindingTarget.fieldValue(country.className(), field.name(), SourceBindingSlot.PRIMARY_FIELD_VALUE),
+                new SourceRecipe(WikidataDatasourceProvider.ID, WikidataDatasourceProvider.LATEST_DATED_QUANTITY,
+                        Map.of("property", "P1082", WikidataDatasourceProvider.DATE_QUALIFIER, "P580"))));
+        return model;
+    }
+
+    private static WikidataDynamicObject country(String qid) {
+        var instance = new WikidataDynamicObject(qid, "Country " + qid);
+        instance.type("Country");
+        instance.captureFieldSource("population");
+        return instance;
+    }
+
+    private static String quantityClaim(int amount, String rank, String year) {
+        String qualifiers = year.isEmpty() ? "{}" : """
+                {"P580":[{"datavalue":{"type":"time","value":{
+                   "time":"+%s-00-00T00:00:00Z","precision":9}}}]}
+                """.formatted(year);
+        return """
+                {"rank":"%s","mainsnak":{"snaktype":"value","datavalue":{
+                    "type":"quantity","value":{"amount":"+%s","unit":"1"}}},"qualifiers":%s}
+                """.formatted(rank, amount, qualifiers);
+    }
 
     @Test void localizedNamesOnAnInheritedFieldReuseTheRootEntityBatch() throws Exception {
         var taxon = new GeneratedClassModel("Taxon");

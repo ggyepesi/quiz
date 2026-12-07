@@ -28,6 +28,7 @@ class FieldValueOperationsAreDeclaredTest {
             "wikidata/entity-label",
             "wikidata/incoming-relation-count",
             "wikidata/inherited-incoming-relation-count",
+            "wikidata/latest-dated-quantity",
             "wikidata/property-value",
             "wikidata/relation-routes",
             "wikidata/sitelink-count",

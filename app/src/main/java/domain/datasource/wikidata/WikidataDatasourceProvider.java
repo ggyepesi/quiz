@@ -49,6 +49,8 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
     public static final String DESCRIPTION = "description";
     /** A statement property read as the configured value of one model field. */
     public static final String PROPERTY_VALUE = "property-value";
+    public static final String LATEST_DATED_QUANTITY = "latest-dated-quantity";
+    public static final String DATE_QUALIFIER = "dateQualifier";
     public static final String SITELINK_COUNT = "sitelink-count";
     public static final String INCOMING_RELATION_COUNT = "incoming-relation-count";
     public static final String INHERITED_INCOMING_RELATION_COUNT =
@@ -164,6 +166,12 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
             "Language preference, most preferred first. mul is Wikidata's "
                     + "multilingual default and is many entities' only Latin-script name.");
 
+    private static final ParameterDescriptor QUANTITY_DATE = ParameterDescriptor.reference(
+            DATE_QUALIFIER, "Date qualifier", true, "P585",
+            "Within the best Wikidata rank, choose the newest value by this date. "
+                    + "Dated values take precedence over undated values of the same rank.",
+            new SourceReferenceSchema(ID, SourceReferenceSchema.Kind.PROPERTY, false));
+
     private final List<DatasourceOperation> operations = List.of(
             offering(IDENTIFIER, "Wikidata id (QID)", BindingScope.CLASS_IDENTITY,
                     new SourceValueSchema(SourceValueKind.ENTITY_REFERENCE, false, ID),
@@ -204,6 +212,11 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
                             new ParameterDescriptor("conditionValues", "Allowed qualifier values",
                                     ParameterDescriptor.Kind.TEXT, false, "", List.of(),
                                     "Space-separated QIDs the qualifier must have."))),
+            new ComputedFieldOffering(LATEST_DATED_QUANTITY, "Latest dated numeric value", List.of(
+                    ParameterDescriptor.reference("property", "Property", true, "",
+                            "Read a numeric value from this Wikidata property.",
+                            new SourceReferenceSchema(ID, SourceReferenceSchema.Kind.PROPERTY, false)),
+                    QUANTITY_DATE)),
             new RelationRoutesOffering(),
             new ComputedFieldOffering(SITELINK_COUNT, "Sitelink count", List.of()),
             new ComputedFieldOffering(INCOMING_RELATION_COUNT,
@@ -383,12 +396,16 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
         }
     }
 
-    public record ComputedFieldSpec(Kind kind, String propertyPid, String language) {
+    public record ComputedFieldSpec(Kind kind, String propertyPid, String language, String dateQualifierPid) {
+        public ComputedFieldSpec(Kind kind, String propertyPid, String language) {
+            this(kind, propertyPid, language, "");
+        }
+
         public ComputedFieldSpec(Kind kind, String propertyPid) {
             this(kind, propertyPid, "");
         }
 
-        public enum Kind { SITELINKS, INCOMING_RELATION, INHERITED_INCOMING_RELATION, ENTITY_LABEL }
+        public enum Kind { SITELINKS, INCOMING_RELATION, INHERITED_INCOMING_RELATION, ENTITY_LABEL, LATEST_QUANTITY }
     }
 
     private record RelationRoutesOffering() implements DatasourceOperation {
@@ -475,7 +492,11 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
             return new SourceValueSchema(ENTITY_LABEL_FIELD.equals(id)
                     ? SourceValueKind.LANGUAGE_TEXT : SourceValueKind.QUANTITY, false, "");
         }
-        @Override public PreparedSourceOperation prepare(domain.datasource.api.SourceBinding binding) {
+        @Override public String contributionInput(SourceBinding binding) {
+            if (!LATEST_DATED_QUANTITY.equals(id)) return DatasourceOperation.super.contributionInput(binding);
+            return binding.recipe().parameter("property") + " by date " + dateQualifier(binding);
+        }
+        @Override public PreparedSourceOperation prepare(SourceBinding binding) {
             String language = binding.recipe().parameter("language").trim();
             if (ENTITY_LABEL_FIELD.equals(id)) {
                 wikidata.query.LabelService.requireLanguageCode(language);
@@ -488,16 +509,30 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
                 throw new IllegalArgumentException("Invalid incoming relation property: "
                         + property);
             }
-            ComputedFieldSpec spec = new ComputedFieldSpec(
-                    SITELINK_COUNT.equals(id) ? ComputedFieldSpec.Kind.SITELINKS
-                            : ENTITY_LABEL_FIELD.equals(id) ? ComputedFieldSpec.Kind.ENTITY_LABEL
-                            : INHERITED_INCOMING_RELATION_COUNT.equals(id)
-                                    ? ComputedFieldSpec.Kind.INHERITED_INCOMING_RELATION
-                                    : ComputedFieldSpec.Kind.INCOMING_RELATION,
-                    property, language);
+            String dateQualifier = "";
+            if (LATEST_DATED_QUANTITY.equals(id)) {
+                dateQualifier = dateQualifier(binding);
+                if (!WikidataIds.isPid(property) || !WikidataIds.isPid(dateQualifier)) {
+                    throw new IllegalArgumentException("Choose a Wikidata property and a date qualifier.");
+                }
+                if (binding.target().contextual() || binding.target().fieldPath().contains(".")) {
+                    throw new IllegalArgumentException("The latest dated value needs a direct field of a Wikidata item.");
+                }
+            }
+            ComputedFieldSpec.Kind kind = switch (id) {
+                case SITELINK_COUNT -> ComputedFieldSpec.Kind.SITELINKS;
+                case ENTITY_LABEL_FIELD -> ComputedFieldSpec.Kind.ENTITY_LABEL;
+                case INCOMING_RELATION_COUNT -> ComputedFieldSpec.Kind.INCOMING_RELATION;
+                case INHERITED_INCOMING_RELATION_COUNT -> ComputedFieldSpec.Kind.INHERITED_INCOMING_RELATION;
+                case LATEST_DATED_QUANTITY -> ComputedFieldSpec.Kind.LATEST_QUANTITY;
+                default -> throw new IllegalArgumentException("Unknown Wikidata computed field: " + id);
+            };
+            var spec = new ComputedFieldSpec(kind, property, language, dateQualifier);
             String operation = switch (spec.kind()) {
                 case SITELINKS -> "Read wikibase:sitelinks";
                 case ENTITY_LABEL -> "Read the label in " + language;
+                case LATEST_QUANTITY -> "Read the best-ranked " + property
+                        + " value with the latest " + dateQualifier + " date";
                 case INCOMING_RELATION ->
                         "Count distinct incoming " + property + " entities";
                 case INHERITED_INCOMING_RELATION ->
@@ -509,6 +544,11 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
                     displayName, java.util.Map.of("operation", operation,
                             "output", binding.target().className() + "."
                                     + binding.target().fieldPath()), spec);
+        }
+
+        private static String dateQualifier(SourceBinding binding) {
+            return QUANTITY_DATE.effectiveValue(binding.recipe().parameter(DATE_QUALIFIER))
+                    .toUpperCase(java.util.Locale.ROOT);
         }
     }
 

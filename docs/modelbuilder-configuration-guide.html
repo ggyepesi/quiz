@@ -553,7 +553,7 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--rule);
       <article class="domain" id="countries">
         <h3>Countries</h3>
         <div class="uses"><span class="tag">source classes</span><span class="tag">population selections</span><span class="tag">saved curation</span></div>
-        <p>Countries starts with 250 Wikidata items for ISO codes and uses a separate USState class for the 50 US states. The hand-picked Flag objects groups, including Animals, Birds and Crescents, are saved as population selections by class and Wikidata ID. <b>Population</b> reads Wikidata P1082; saved figures from the legacy data fill it only where Wikidata has none, and keep their original Wikidata citations. Entries without an ID in the configured population remain in the legacy data.</p>
+        <p>Countries starts with 250 Wikidata items for ISO codes and uses a separate USState class for the 50 US states. The hand-picked Flag objects groups, including Animals, Birds and Crescents, are saved as population selections by class and Wikidata ID. <b>Population</b> reads Wikidata P1082 and uses the latest point in time (P585) among the best-ranked statements. Saved figures from the legacy data fill it only where Wikidata has no value and keep their original Wikidata citations. Entries without an ID in the configured population remain in the legacy data.</p>
         <p><b>Current flag</b> uses Wikidata's best-ranked P41 image. Dated flag history remains part of <a href="https://github.com/ggyepesi/quiz/issues/605">the Countries migration</a> and needs support for media-valued statements with qualifiers.</p>
       </article>
     </section>

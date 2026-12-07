@@ -337,22 +337,6 @@
     }
   }, {
     "type" : "Country",
-    "qid" : "Q55",
-    "field" : "population",
-    "value" : 17942942,
-    "origin" : "wikidata",
-    "valueKind" : null,
-    "policy" : "FILL_IF_EMPTY",
-    "source" : {
-      "kind" : "Wikidata",
-      "entityId" : "Q55",
-      "propertyId" : "P1082",
-      "propertyLabel" : "population",
-      "direction" : "ROOT_TO_ITEM",
-      "recordUrl" : "https://www.wikidata.org/wiki/Q55"
-    }
-  }, {
-    "type" : "Country",
     "qid" : "Q77",
     "field" : "population",
     "value" : 3444263,
