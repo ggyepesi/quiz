@@ -113,12 +113,13 @@ public final class DomainCatalog {
 
     private static List<DomainEntry> savedProjects(DomainStorage storage, boolean modelBackedOnly,
             ProjectOpener opener, ProjectOpener modelOnlyOpener) {
+        DatasetRegistry registry = DatasetRegistry.load(storage.registryFile());
         List<DomainEntry> out = new ArrayList<>(
-                registered(DatasetRegistry.load(storage.registryFile()), false, modelBackedOnly, storage, opener));
+                registered(registry, false, modelBackedOnly, storage, opener));
         java.util.Set<String> registeredNames = out.stream().map(DomainEntry::name)
                 .collect(java.util.stream.Collectors.toSet());
         out.addAll(unregisteredProjects(storage, registeredNames,
-                name -> DomainSaver.destination(storage, name), opener, modelOnlyOpener));
+                name -> DomainSaver.destination(storage, name), opener, modelOnlyOpener, registry));
         return out;
     }
 
@@ -169,7 +170,8 @@ public final class DomainCatalog {
                                 d.name(), candidate.name()))
                         .max(java.util.Comparator.comparing(
                                 DatasetRegistry.Dataset::savedAt)).orElse(null);
-                if (transformed != null) {
+                if (transformed != null && exportMatchesModel(
+                        storage.registeredFile(modelOwner.modelPath()), transformed)) {
                     snapshotOwner = transformed;
                     consumed.add(transformed);
                 }
@@ -402,27 +404,28 @@ public final class DomainCatalog {
      * a detached snapshot — and a working set opened that way has no owning project, so
      * saving it wrote another detached export instead of the project's own files.
      *
-     * <p>A same-named transform export remains usable as a fallback. Execution
+     * <p>A same-named transform export remains usable as a fallback when compatible. Execution
      * workbenches also list configuration-only projects so their first Build can
      * be planned without an instance snapshot.
      */
     static List<DomainEntry> unregisteredProjects(
             dataset.DomainStorage storage, java.util.Set<String> already,
             java.util.function.Function<String, File> exportFor) {
-        return unregisteredProjects(storage, already, exportFor, DomainCatalog::open, null);
+        return unregisteredProjects(storage, already, exportFor, DomainCatalog::open, null,
+                DatasetRegistry.load(storage.registryFile()));
     }
 
     private static List<DomainEntry> unregisteredProjects(DomainStorage storage,
             Set<String> already, Function<String, File> exportFor, ProjectOpener opener,
-            ProjectOpener modelOnlyOpener) {
+            ProjectOpener modelOnlyOpener, DatasetRegistry registry) {
         List<DomainEntry> out = new ArrayList<>();
         for (String name : storage.modelBackedNames()) {
             if (already.contains(name)) continue;
             File model = storage.modelFileOf(name);
             if (model == null || !model.isFile()) continue;
             File own = storage.snapshotFile(name);
-            File snapshot = own.isFile() ? own : exportFor.apply(name);
-            if (!snapshot.isFile()) {
+            File snapshot = own.isFile() ? own : detachedExport(storage, registry, model, exportFor.apply(name));
+            if (snapshot == null || !snapshot.isFile()) {
                 if (modelOnlyOpener != null) {
                     File destination = CuratableDomain.snapshotBeside(model);
                     out.add(new DomainEntry(name, "configuration only",
@@ -437,6 +440,28 @@ public final class DomainCatalog {
                     () -> opener.open(snapshot, model, storage)));
         }
         return out;
+    }
+
+    private static File detachedExport(DomainStorage storage, DatasetRegistry registry, File model, File export) {
+        if (export == null || !export.isFile() || registry == null) return export;
+        var exportPath = export.toPath().toAbsolutePath().normalize();
+        for (DatasetRegistry.Dataset dataset : registry.datasets()) {
+            File recorded = storage.registeredFile(dataset.snapshotPath());
+            if (recorded != null && exportPath.equals(recorded.toPath().toAbsolutePath().normalize())
+                    && !exportMatchesModel(model, dataset)) return null;
+        }
+        return export;
+    }
+
+    private static boolean exportMatchesModel(File model, DatasetRegistry.Dataset export) {
+        if (export.rootClass().isBlank()) return true;
+        if (model == null || !model.isFile()) return false;
+        try {
+            return new GeneratedProjectModelStore().load(model).findClass(export.rootClass()) != null;
+        } catch (IOException unreadableModel) {
+            // Opening the configuration directly will report the model error.
+            return false;
+        }
     }
 
     private static String savedProjectDescription(String name, File snapshot, File model) {

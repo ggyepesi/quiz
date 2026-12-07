@@ -1,6 +1,11 @@
 package domain.transform.app;
 
 import dataset.DomainStorage;
+import domain.config.GeneratedClassModel;
+import domain.config.GeneratedProjectModel;
+import domain.config.GeneratedProjectModelStore;
+import domain.persistence.DatasetRegistry;
+import domain.transform.ui.ProjectBacking;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import domain.transform.ui.DomainEntry;
@@ -68,6 +73,42 @@ class ASavedProjectIsListedWithoutARegistryRowTest {
         assertTrue(DomainCatalog.unregisteredProjects(storage, Set.of(),
                         name -> new File("nowhere.snapshot.json")).isEmpty(),
                 "there is nothing to open");
+    }
+
+    @Test void aConfiguredProjectOpensWithoutInstancesWhenTheRegisteredExportHasAnotherRootClass(
+            @TempDir Path workspace) throws Exception {
+        DomainStorage storage = DomainStorage.in(workspace.resolve("data/wikidata").toFile());
+        var model = new GeneratedProjectModel();
+        model.name("Countries");
+        var country = new GeneratedClassModel("Country");
+        country.seedQids().add("Q889");
+        model.rootClass(country);
+        File modelFile = storage.modelFile("Countries");
+        Files.createDirectories(modelFile.toPath().getParent());
+        new GeneratedProjectModelStore().save(model, modelFile);
+
+        File export = DomainSaver.destination(storage, "Countries");
+        Files.createDirectories(export.toPath().getParent());
+        Files.writeString(export.toPath(), "{}");
+        var legacy = new DatasetRegistry.Dataset();
+        legacy.name("Countries");
+        legacy.key("countries");
+        legacy.rootClass("State");
+        legacy.snapshotPath(export.getAbsolutePath());
+        var registry = new DatasetRegistry();
+        registry.upsert(legacy);
+        registry.save(storage.registryFile());
+
+        var entry = DomainCatalog.runBacked(storage).getFirst();
+        assertEquals("configuration only", entry.source());
+        var opened = entry.opener().open();
+        assertEquals("Country", opened.capability(ProjectBacking.class).projectModel().rootClass().className());
+        assertTrue(opened.instances().isEmpty());
+        assertTrue(DomainCatalog.registered(registry, true).getFirst().loadDescription().contains(export.getPath()));
+
+        legacy.rootClass("Country");
+        registry.save(storage.registryFile());
+        assertEquals("generated", DomainCatalog.runBacked(storage).getFirst().source());
     }
 
     @Test void aProjectTheCatalogAlreadyListedIsNotListedTwice(

@@ -1,0 +1,4547 @@
+{
+  "corrections" : [ {
+    "type" : "Country",
+    "qid" : "Q16",
+    "field" : "population",
+    "value" : 40000000,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q16",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q16"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q17",
+    "field" : "population",
+    "value" : 123802000,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q17",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q17"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q20",
+    "field" : "population",
+    "value" : 5627400,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q20",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q20"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q27",
+    "field" : "population",
+    "value" : 5149139,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q27",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q27"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q28",
+    "field" : "population",
+    "value" : 9489000,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q28",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q28"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q29",
+    "field" : "population",
+    "value" : 48592909,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q29",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q29"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q30",
+    "field" : "population",
+    "value" : 340110988,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q30",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q30"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q31",
+    "field" : "population",
+    "value" : 11825551,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q31",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q31"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q32",
+    "field" : "population",
+    "value" : 690959,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q32",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q32"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q33",
+    "field" : "population",
+    "value" : 5652881,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q33",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q33"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q34",
+    "field" : "population",
+    "value" : 10609460,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q34",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q34"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q35",
+    "field" : "population",
+    "value" : 5822863,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q35",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q35"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q36",
+    "field" : "population",
+    "value" : 37563071,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q36",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q36"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q37",
+    "field" : "population",
+    "value" : 2860002,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q37",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q37"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q38",
+    "field" : "population",
+    "value" : 58850717,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q38",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q38"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q39",
+    "field" : "population",
+    "value" : 9104063,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q39",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q39"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q40",
+    "field" : "population",
+    "value" : 8979894,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q40",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q40"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q41",
+    "field" : "population",
+    "value" : 10566531,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q41",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q41"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q43",
+    "field" : "population",
+    "value" : 85372377,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q43",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q43"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q45",
+    "field" : "population",
+    "value" : 10347892,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q45",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q45"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q51",
+    "field" : "population",
+    "value" : 1100,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q51",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q51"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q55",
+    "field" : "population",
+    "value" : 17942942,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q55",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q55"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q77",
+    "field" : "population",
+    "value" : 3444263,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q77",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q77"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q79",
+    "field" : "population",
+    "value" : 107476864,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q79",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q79"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q96",
+    "field" : "population",
+    "value" : 132274416,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q96",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q96"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q114",
+    "field" : "population",
+    "value" : 47564296,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q114",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q114"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q115",
+    "field" : "population",
+    "value" : 128691692,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q115",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q115"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q117",
+    "field" : "population",
+    "value" : 32833031,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q117",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q117"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q142",
+    "field" : "population",
+    "value" : 68605616,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q142",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q142"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q145",
+    "field" : "population",
+    "value" : 67326569,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q145",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q145"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q155",
+    "field" : "population",
+    "value" : 213421037,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q155",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q155"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q159",
+    "field" : "population",
+    "value" : 146119928,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q159",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q159"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q183",
+    "field" : "population",
+    "value" : 83577140,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q183",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q183"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q184",
+    "field" : "population",
+    "value" : 9056080,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q184",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q184"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q189",
+    "field" : "population",
+    "value" : 376248,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q189",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q189"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q191",
+    "field" : "population",
+    "value" : 1369995,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q191",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q191"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q211",
+    "field" : "population",
+    "value" : 1845096,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q211",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q211"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q212",
+    "field" : "population",
+    "value" : 41167335,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q212",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q212"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q213",
+    "field" : "population",
+    "value" : 10909500,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q213",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q213"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q214",
+    "field" : "population",
+    "value" : 5409407,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q214",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q214"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q215",
+    "field" : "population",
+    "value" : 2116972,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q215",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q215"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q217",
+    "field" : "population",
+    "value" : 2409207,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q217",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q217"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q218",
+    "field" : "population",
+    "value" : 19053815,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q218",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q218"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q219",
+    "field" : "population",
+    "value" : 6423207,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q219",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q219"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q221",
+    "field" : "population",
+    "value" : 1836713,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q221",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q221"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q222",
+    "field" : "population",
+    "value" : 2811655,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q222",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q222"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q223",
+    "field" : "population",
+    "value" : 56542,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q223",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q223"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q224",
+    "field" : "population",
+    "value" : 3871833,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q224",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q224"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q225",
+    "field" : "population",
+    "value" : 3816459,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q225",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q225"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q227",
+    "field" : "population",
+    "value" : 10180770,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q227",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q227"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q228",
+    "field" : "population",
+    "value" : 89752,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q228",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q228"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q229",
+    "field" : "population",
+    "value" : 1344976,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q229",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q229"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q232",
+    "field" : "population",
+    "value" : 20139914,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q232",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q232"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q233",
+    "field" : "population",
+    "value" : 553214,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q233",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q233"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q235",
+    "field" : "population",
+    "value" : 38857,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q235",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q235"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q236",
+    "field" : "population",
+    "value" : 617213,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q236",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q236"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q237",
+    "field" : "population",
+    "value" : 882,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q237",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q237"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q238",
+    "field" : "population",
+    "value" : 33600,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q238",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q238"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q241",
+    "field" : "population",
+    "value" : 10985974,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q241",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q241"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q242",
+    "field" : "population",
+    "value" : 411106,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q242",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q242"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q244",
+    "field" : "population",
+    "value" : 303431,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q244",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q244"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q252",
+    "field" : "population",
+    "value" : 275439000,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q252",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q252"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q258",
+    "field" : "population",
+    "value" : 62027503,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q258",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q258"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q262",
+    "field" : "population",
+    "value" : 46164219,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q262",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q262"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q265",
+    "field" : "population",
+    "value" : 34915100,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q265",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q265"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q298",
+    "field" : "population",
+    "value" : 19458000,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q298",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q298"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q334",
+    "field" : "population",
+    "value" : 5866139,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q334",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q334"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q347",
+    "field" : "population",
+    "value" : 38020,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q347",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q347"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q398",
+    "field" : "population",
+    "value" : 1569666,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q398",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q398"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q399",
+    "field" : "population",
+    "value" : 2930450,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q399",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q399"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q403",
+    "field" : "population",
+    "value" : 6605168,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q403",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q403"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q408",
+    "field" : "population",
+    "value" : 27614411,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q408",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q408"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q414",
+    "field" : "population",
+    "value" : 47327407,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q414",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q414"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q419",
+    "field" : "population",
+    "value" : 34157732,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q419",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q419"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q423",
+    "field" : "population",
+    "value" : 26418204,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q423",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q423"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q424",
+    "field" : "population",
+    "value" : 17423880,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q424",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q424"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q574",
+    "field" : "population",
+    "value" : 1400638,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q574",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q574"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q664",
+    "field" : "population",
+    "value" : 5307800,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q664",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q664"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q668",
+    "field" : "population",
+    "value" : 1326093247,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q668",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q668"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q672",
+    "field" : "population",
+    "value" : 10643,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q672",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q672"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q678",
+    "field" : "population",
+    "value" : 105697,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q678",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q678"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q683",
+    "field" : "population",
+    "value" : 200010,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q683",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q683"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q685",
+    "field" : "population",
+    "value" : 611343,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q685",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q685"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q686",
+    "field" : "population",
+    "value" : 300019,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q686",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q686"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q691",
+    "field" : "population",
+    "value" : 8935000,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q691",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q691"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q695",
+    "field" : "population",
+    "value" : 21729,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q695",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q695"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q702",
+    "field" : "population",
+    "value" : 75817,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q702",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q702"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q709",
+    "field" : "population",
+    "value" : 54366,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q709",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q709"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q710",
+    "field" : "population",
+    "value" : 134518,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q710",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q710"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q711",
+    "field" : "population",
+    "value" : 3409939,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q711",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q711"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q712",
+    "field" : "population",
+    "value" : 926276,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q712",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q712"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q717",
+    "field" : "population",
+    "value" : 31250306,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q717",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q717"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q730",
+    "field" : "population",
+    "value" : 563402,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q730",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q730"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q733",
+    "field" : "population",
+    "value" : 6811297,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q733",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q733"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q734",
+    "field" : "population",
+    "value" : 878674,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q734",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q734"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q736",
+    "field" : "population",
+    "value" : 16938986,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q736",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q736"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q739",
+    "field" : "population",
+    "value" : 52321152,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q739",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q739"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q750",
+    "field" : "population",
+    "value" : 12244159,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q750",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q750"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q754",
+    "field" : "population",
+    "value" : 1369125,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q754",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q754"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q757",
+    "field" : "population",
+    "value" : 100804,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q757",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q757"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q760",
+    "field" : "population",
+    "value" : 167591,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q760",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q760"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q763",
+    "field" : "population",
+    "value" : 46922,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q763",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q763"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q766",
+    "field" : "population",
+    "value" : 2734093,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q766",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q766"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q769",
+    "field" : "population",
+    "value" : 114299,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q769",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q769"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q774",
+    "field" : "population",
+    "value" : 17263239,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q774",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q774"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q781",
+    "field" : "population",
+    "value" : 101489,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q781",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q781"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q783",
+    "field" : "population",
+    "value" : 11002356,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q783",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q783"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q784",
+    "field" : "population",
+    "value" : 74656,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q784",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q784"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q785",
+    "field" : "population",
+    "value" : 103267,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q785",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q785"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q786",
+    "field" : "population",
+    "value" : 10760028,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q786",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q786"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q790",
+    "field" : "population",
+    "value" : 10981229,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q790",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q790"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q792",
+    "field" : "population",
+    "value" : 6029976,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q792",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q792"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q794",
+    "field" : "population",
+    "value" : 92417700,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q794",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q794"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q796",
+    "field" : "population",
+    "value" : 38274618,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q796",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q796"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q800",
+    "field" : "population",
+    "value" : 5265575,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q800",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q800"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q801",
+    "field" : "population",
+    "value" : 9840000,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q801",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q801"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q804",
+    "field" : "population",
+    "value" : 4570133,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q804",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q804"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q805",
+    "field" : "population",
+    "value" : 28250420,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q805",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q805"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q811",
+    "field" : "population",
+    "value" : 7005764,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q811",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q811"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q813",
+    "field" : "population",
+    "value" : 7281800,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q813",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q813"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q817",
+    "field" : "population",
+    "value" : 4464000,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q817",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q817"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q819",
+    "field" : "population",
+    "value" : 6858160,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q819",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q819"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q822",
+    "field" : "population",
+    "value" : 5261372,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q822",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q822"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q826",
+    "field" : "population",
+    "value" : 436330,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q826",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q826"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q833",
+    "field" : "population",
+    "value" : 34231700,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q833",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q833"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q836",
+    "field" : "population",
+    "value" : 53370609,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q836",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q836"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q837",
+    "field" : "population",
+    "value" : 29164578,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q837",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q837"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q842",
+    "field" : "population",
+    "value" : 4829480,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q842",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q842"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q843",
+    "field" : "population",
+    "value" : 223773700,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q843",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q843"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q846",
+    "field" : "population",
+    "value" : 2639211,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q846",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q846"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q851",
+    "field" : "population",
+    "value" : 33000000,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q851",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q851"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q854",
+    "field" : "population",
+    "value" : 22037000,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q854",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q854"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q863",
+    "field" : "population",
+    "value" : 9504000,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q863",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q863"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q865",
+    "field" : "population",
+    "value" : 23262544,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q865",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q865"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q869",
+    "field" : "population",
+    "value" : 66188503,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q869",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q869"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q874",
+    "field" : "population",
+    "value" : 6117933,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q874",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q874"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q878",
+    "field" : "population",
+    "value" : 9890400,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q878",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q878"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q881",
+    "field" : "population",
+    "value" : 96208984,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q881",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q881"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q884",
+    "field" : "population",
+    "value" : 51628117,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q884",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q884"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q889",
+    "field" : "population",
+    "value" : 41454761,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q889",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q889"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q902",
+    "field" : "population",
+    "value" : 171466990,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q902",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q902"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q912",
+    "field" : "population",
+    "value" : 22395489,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q912",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q912"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q916",
+    "field" : "population",
+    "value" : 36749906,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q916",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q916"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q917",
+    "field" : "population",
+    "value" : 787424,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q917",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q917"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q921",
+    "field" : "population",
+    "value" : 458949,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q921",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q921"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q924",
+    "field" : "population",
+    "value" : 61741120,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q924",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q924"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q928",
+    "field" : "population",
+    "value" : 112729484,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q928",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q928"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q929",
+    "field" : "population",
+    "value" : 5152421,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q929",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q929"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q945",
+    "field" : "population",
+    "value" : 9515240,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q945",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q945"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q948",
+    "field" : "population",
+    "value" : 11972169,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q948",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q948"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q953",
+    "field" : "population",
+    "value" : 19610769,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q953",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q953"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q954",
+    "field" : "population",
+    "value" : 15178979,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q954",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q954"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q958",
+    "field" : "population",
+    "value" : 12575714,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q958",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q958"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q962",
+    "field" : "population",
+    "value" : 14111034,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q962",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q962"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q963",
+    "field" : "population",
+    "value" : 2480244,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q963",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q963"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q965",
+    "field" : "population",
+    "value" : 23025776,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q965",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q965"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q967",
+    "field" : "population",
+    "value" : 13689450,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q967",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q967"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q970",
+    "field" : "population",
+    "value" : 902348,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q970",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q970"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q971",
+    "field" : "population",
+    "value" : 6278845,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q971",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q971"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q974",
+    "field" : "population",
+    "value" : 105789731,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q974",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q974"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q977",
+    "field" : "population",
+    "value" : 1152944,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q977",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q977"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q983",
+    "field" : "population",
+    "value" : 1847549,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q983",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q983"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q986",
+    "field" : "population",
+    "value" : 3497000,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q986",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q986"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q1000",
+    "field" : "population",
+    "value" : 2300000,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1000",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1000"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q1007",
+    "field" : "population",
+    "value" : 1861283,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1007",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1007"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q1008",
+    "field" : "population",
+    "value" : 31165654,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1008",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1008"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q1009",
+    "field" : "population",
+    "value" : 28372687,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1009",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1009"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q1011",
+    "field" : "population",
+    "value" : 555988,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1011",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1011"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q1013",
+    "field" : "population",
+    "value" : 2233339,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1013",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1013"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q1014",
+    "field" : "population",
+    "value" : 5214030,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1014",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1014"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q1016",
+    "field" : "population",
+    "value" : 7381023,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1016",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1016"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q1019",
+    "field" : "population",
+    "value" : 31964956,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1019",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1019"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q1020",
+    "field" : "population",
+    "value" : 17563749,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1020",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1020"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q1025",
+    "field" : "population",
+    "value" : 4736139,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1025",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1025"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q1027",
+    "field" : "population",
+    "value" : 1264613,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1027",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1027"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q1028",
+    "field" : "population",
+    "value" : 36828330,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1028",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1028"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q1029",
+    "field" : "population",
+    "value" : 29668834,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1029",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1029"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q1030",
+    "field" : "population",
+    "value" : 2533794,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1030",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1030"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q1032",
+    "field" : "population",
+    "value" : 21477348,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1032",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1032"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q1033",
+    "field" : "population",
+    "value" : 211400708,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1033",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1033"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q1036",
+    "field" : "population",
+    "value" : 47123531,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1036",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1036"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q1037",
+    "field" : "population",
+    "value" : 14569341,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1037",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1037"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q1039",
+    "field" : "population",
+    "value" : 204327,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1039",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1039"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q1041",
+    "field" : "population",
+    "value" : 16876720,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1041",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1041"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q1042",
+    "field" : "population",
+    "value" : 119773,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1042",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1042"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q1044",
+    "field" : "population",
+    "value" : 7557212,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1044",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1044"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q1045",
+    "field" : "population",
+    "value" : 11031386,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1045",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1045"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q1049",
+    "field" : "population",
+    "value" : 48945000,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1049",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1049"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q1050",
+    "field" : "population",
+    "value" : 1230506,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1050",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1050"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q1183",
+    "field" : "population",
+    "value" : 3285874,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1183",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1183"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q1246",
+    "field" : "population",
+    "value" : 1586659,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1246",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1246"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q1410",
+    "field" : "population",
+    "value" : 34003,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1410",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1410"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q3769",
+    "field" : "population",
+    "value" : 293996,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q3769",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q3769"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q4628",
+    "field" : "population",
+    "value" : 54149,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q4628",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q4628"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q5689",
+    "field" : "population",
+    "value" : 30836,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q5689",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q5689"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q5785",
+    "field" : "population",
+    "value" : 88833,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q5785",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q5785"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q8646",
+    "field" : "population",
+    "value" : 7413070,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q8646",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q8646"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q9648",
+    "field" : "population",
+    "value" : 4550,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q9648",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q9648"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q9676",
+    "field" : "population",
+    "value" : 84523,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q9676",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q9676"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q11703",
+    "field" : "population",
+    "value" : 104917,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q11703",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q11703"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q16635",
+    "field" : "population",
+    "value" : 153836,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q16635",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q16635"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q16641",
+    "field" : "population",
+    "value" : 49710,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q16641",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q16641"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q16644",
+    "field" : "population",
+    "value" : 51475,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q16644",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q16644"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q17012",
+    "field" : "population",
+    "value" : 384160,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q17012",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q17012"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q17054",
+    "field" : "population",
+    "value" : 360630,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q17054",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q17054"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q17063",
+    "field" : "population",
+    "value" : 320901,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q17063",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q17063"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q17070",
+    "field" : "population",
+    "value" : 889679,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q17070",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q17070"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q18221",
+    "field" : "population",
+    "value" : 44542,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q18221",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q18221"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q21203",
+    "field" : "population",
+    "value" : 106739,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q21203",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q21203"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q23408",
+    "field" : "population",
+    "value" : 0,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q23408",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q23408"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q23635",
+    "field" : "population",
+    "value" : 65024,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q23635",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q23635"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q25228",
+    "field" : "population",
+    "value" : 19079,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q25228",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q25228"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q25230",
+    "field" : "population",
+    "value" : 67787,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q25230",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q25230"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q25279",
+    "field" : "population",
+    "value" : 148925,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q25279",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q25279"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q25305",
+    "field" : "population",
+    "value" : 39369,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q25305",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q25305"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q25362",
+    "field" : "population",
+    "value" : 10124,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q25362",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q25362"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q26273",
+    "field" : "population",
+    "value" : 43847,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q26273",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q26273"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q26988",
+    "field" : "population",
+    "value" : 14222,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q26988",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q26988"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q30971",
+    "field" : "population",
+    "value" : 278786,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q30971",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q30971"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q31057",
+    "field" : "population",
+    "value" : 2188,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q31057",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q31057"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q33788",
+    "field" : "population",
+    "value" : 278500,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q33788",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q33788"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q34020",
+    "field" : "population",
+    "value" : 1821,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q34020",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q34020"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q34617",
+    "field" : "population",
+    "value" : 5974,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q34617",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q34617"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q35086",
+    "field" : "population",
+    "value" : 35,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q35086",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q35086"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q35555",
+    "field" : "population",
+    "value" : 11558,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q35555",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q35555"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q35672",
+    "field" : "population",
+    "value" : 50,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q35672",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q35672"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q36004",
+    "field" : "population",
+    "value" : 602,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q36004",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q36004"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q36823",
+    "field" : "population",
+    "value" : 1499,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q36823",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q36823"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q43448",
+    "field" : "population",
+    "value" : 3000,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q43448",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q43448"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q126125",
+    "field" : "population",
+    "value" : 32358,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q126125",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q126125"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q129003",
+    "field" : "population",
+    "value" : 196,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q129003",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q129003"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q131198",
+    "field" : "population",
+    "value" : 0,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q131198",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q131198"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q192184",
+    "field" : "population",
+    "value" : 5633,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q192184",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q192184"
+    }
+  }, {
+    "type" : "Country",
+    "qid" : "Q842829",
+    "field" : "population",
+    "value" : 2905,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q842829",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q842829"
+    }
+  }, {
+    "type" : "USState",
+    "qid" : "Q99",
+    "field" : "population",
+    "value" : 39538223,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q99",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q99"
+    }
+  }, {
+    "type" : "USState",
+    "qid" : "Q173",
+    "field" : "population",
+    "value" : 5024279,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q173",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q173"
+    }
+  }, {
+    "type" : "USState",
+    "qid" : "Q724",
+    "field" : "population",
+    "value" : 1362359,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q724",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q724"
+    }
+  }, {
+    "type" : "USState",
+    "qid" : "Q759",
+    "field" : "population",
+    "value" : 1377529,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q759",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q759"
+    }
+  }, {
+    "type" : "USState",
+    "qid" : "Q771",
+    "field" : "population",
+    "value" : 7029917,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q771",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q771"
+    }
+  }, {
+    "type" : "USState",
+    "qid" : "Q779",
+    "field" : "population",
+    "value" : 3605944,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q779",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q779"
+    }
+  }, {
+    "type" : "USState",
+    "qid" : "Q782",
+    "field" : "population",
+    "value" : 1455271,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q782",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q782"
+    }
+  }, {
+    "type" : "USState",
+    "qid" : "Q797",
+    "field" : "population",
+    "value" : 733391,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q797",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q797"
+    }
+  }, {
+    "type" : "USState",
+    "qid" : "Q812",
+    "field" : "population",
+    "value" : 21538187,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q812",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q812"
+    }
+  }, {
+    "type" : "USState",
+    "qid" : "Q816",
+    "field" : "population",
+    "value" : 7151502,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q816",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q816"
+    }
+  }, {
+    "type" : "USState",
+    "qid" : "Q824",
+    "field" : "population",
+    "value" : 4237256,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q824",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q824"
+    }
+  }, {
+    "type" : "USState",
+    "qid" : "Q829",
+    "field" : "population",
+    "value" : 3271616,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q829",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q829"
+    }
+  }, {
+    "type" : "USState",
+    "qid" : "Q1166",
+    "field" : "population",
+    "value" : 10077331,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1166",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1166"
+    }
+  }, {
+    "type" : "USState",
+    "qid" : "Q1204",
+    "field" : "population",
+    "value" : 12812508,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1204",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1204"
+    }
+  }, {
+    "type" : "USState",
+    "qid" : "Q1207",
+    "field" : "population",
+    "value" : 779094,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1207",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1207"
+    }
+  }, {
+    "type" : "USState",
+    "qid" : "Q1211",
+    "field" : "population",
+    "value" : 886667,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1211",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1211"
+    }
+  }, {
+    "type" : "USState",
+    "qid" : "Q1212",
+    "field" : "population",
+    "value" : 1084225,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1212",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1212"
+    }
+  }, {
+    "type" : "USState",
+    "qid" : "Q1214",
+    "field" : "population",
+    "value" : 576851,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1214",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1214"
+    }
+  }, {
+    "type" : "USState",
+    "qid" : "Q1221",
+    "field" : "population",
+    "value" : 1839106,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1221",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1221"
+    }
+  }, {
+    "type" : "USState",
+    "qid" : "Q1223",
+    "field" : "population",
+    "value" : 7705281,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1223",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1223"
+    }
+  }, {
+    "type" : "USState",
+    "qid" : "Q1227",
+    "field" : "population",
+    "value" : 3104614,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1227",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1227"
+    }
+  }, {
+    "type" : "USState",
+    "qid" : "Q1261",
+    "field" : "population",
+    "value" : 5773714,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1261",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1261"
+    }
+  }, {
+    "type" : "USState",
+    "qid" : "Q1370",
+    "field" : "population",
+    "value" : 8631393,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1370",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1370"
+    }
+  }, {
+    "type" : "USState",
+    "qid" : "Q1371",
+    "field" : "population",
+    "value" : 1793716,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1371",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1371"
+    }
+  }, {
+    "type" : "USState",
+    "qid" : "Q1384",
+    "field" : "population",
+    "value" : 20201249,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1384",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1384"
+    }
+  }, {
+    "type" : "USState",
+    "qid" : "Q1387",
+    "field" : "population",
+    "value" : 1097379,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1387",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1387"
+    }
+  }, {
+    "type" : "USState",
+    "qid" : "Q1391",
+    "field" : "population",
+    "value" : 6165129,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1391",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1391"
+    }
+  }, {
+    "type" : "USState",
+    "qid" : "Q1393",
+    "field" : "population",
+    "value" : 989948,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1393",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1393"
+    }
+  }, {
+    "type" : "USState",
+    "qid" : "Q1397",
+    "field" : "population",
+    "value" : 11799448,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1397",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1397"
+    }
+  }, {
+    "type" : "USState",
+    "qid" : "Q1400",
+    "field" : "population",
+    "value" : 13002700,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1400",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1400"
+    }
+  }, {
+    "type" : "USState",
+    "qid" : "Q1408",
+    "field" : "population",
+    "value" : 9288994,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1408",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1408"
+    }
+  }, {
+    "type" : "USState",
+    "qid" : "Q1415",
+    "field" : "population",
+    "value" : 6785528,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1415",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1415"
+    }
+  }, {
+    "type" : "USState",
+    "qid" : "Q1428",
+    "field" : "population",
+    "value" : 10711908,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1428",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1428"
+    }
+  }, {
+    "type" : "USState",
+    "qid" : "Q1439",
+    "field" : "population",
+    "value" : 29145505,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1439",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1439"
+    }
+  }, {
+    "type" : "USState",
+    "qid" : "Q1454",
+    "field" : "population",
+    "value" : 10439388,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1454",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1454"
+    }
+  }, {
+    "type" : "USState",
+    "qid" : "Q1456",
+    "field" : "population",
+    "value" : 5118425,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1456",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1456"
+    }
+  }, {
+    "type" : "USState",
+    "qid" : "Q1494",
+    "field" : "population",
+    "value" : 2961279,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1494",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1494"
+    }
+  }, {
+    "type" : "USState",
+    "qid" : "Q1509",
+    "field" : "population",
+    "value" : 6910840,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1509",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1509"
+    }
+  }, {
+    "type" : "USState",
+    "qid" : "Q1522",
+    "field" : "population",
+    "value" : 2117522,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1522",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1522"
+    }
+  }, {
+    "type" : "USState",
+    "qid" : "Q1527",
+    "field" : "population",
+    "value" : 5706494,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1527",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1527"
+    }
+  }, {
+    "type" : "USState",
+    "qid" : "Q1537",
+    "field" : "population",
+    "value" : 5893718,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1537",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1537"
+    }
+  }, {
+    "type" : "USState",
+    "qid" : "Q1546",
+    "field" : "population",
+    "value" : 3190369,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1546",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1546"
+    }
+  }, {
+    "type" : "USState",
+    "qid" : "Q1553",
+    "field" : "population",
+    "value" : 1961504,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1553",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1553"
+    }
+  }, {
+    "type" : "USState",
+    "qid" : "Q1558",
+    "field" : "population",
+    "value" : 2937880,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1558",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1558"
+    }
+  }, {
+    "type" : "USState",
+    "qid" : "Q1581",
+    "field" : "population",
+    "value" : 6154913,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1581",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1581"
+    }
+  }, {
+    "type" : "USState",
+    "qid" : "Q1588",
+    "field" : "population",
+    "value" : 4657757,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1588",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1588"
+    }
+  }, {
+    "type" : "USState",
+    "qid" : "Q1603",
+    "field" : "population",
+    "value" : 4505836,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1603",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1603"
+    }
+  }, {
+    "type" : "USState",
+    "qid" : "Q1612",
+    "field" : "population",
+    "value" : 3011524,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1612",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1612"
+    }
+  }, {
+    "type" : "USState",
+    "qid" : "Q1649",
+    "field" : "population",
+    "value" : 3959353,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1649",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1649"
+    }
+  }, {
+    "type" : "USState",
+    "qid" : "Q16551",
+    "field" : "population",
+    "value" : 643077,
+    "origin" : "wikidata",
+    "valueKind" : null,
+    "policy" : "FILL_IF_EMPTY",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q16551",
+      "propertyId" : "P1082",
+      "propertyLabel" : "population",
+      "direction" : "ROOT_TO_ITEM",
+      "recordUrl" : "https://www.wikidata.org/wiki/Q16551"
+    }
+  } ]
+}
