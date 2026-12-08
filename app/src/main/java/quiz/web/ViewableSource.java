@@ -12,7 +12,7 @@ import java.util.Collection;
  */
 public interface ViewableSource {
 
-    /** Stable type name used in URLs, e.g. "OscarNomination". */
+    /** Stable type name used in URLs, e.g. "Nomination". */
     String type();
 
     /** Loads (or fetches) the instances. May be slow; the store caches it. */

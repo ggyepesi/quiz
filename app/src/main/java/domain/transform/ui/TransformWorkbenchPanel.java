@@ -33,7 +33,7 @@ import domain.DomainModel;
 
 /**
  * Structural transform workbench over a {@link DomainModel} — a Wikidata snapshot or
- * a hand-written Viewable domain like Nobel / State / SportTeam
+ * a hand-written Viewable domain like States
  * ({@link ReflectionDomain}). Pick a member class, then build its group tree — facet
  * and filter groups — whose members (the derived subdomain) render live on the right
  * via the shared card content view.

@@ -65,6 +65,27 @@ class DomainCatalogConfiguredTest {
                 .anyMatch(entry -> "nobelprizes".equals(DomainStorage.key(entry.name()))));
     }
 
+    @Test void sportsTeamsUsesTheShippedConfiguredProject() throws Exception {
+        var storage = DomainStorage.in(Path.of("../data/wikidata").toFile());
+        var sportsTeams = DomainCatalog.runBacked(storage).stream()
+                .filter(entry -> "sportsteams".equals(DomainStorage.key(entry.name())))
+                .findFirst().orElseThrow().opener().open();
+        var model = sportsTeams.capability(ProjectBacking.class).projectModel();
+        assertEquals("SportTeam", model.rootClass().className());
+        assertTrue(model.rootClass().effectiveFields(model).stream()
+                .filter(field -> "logo".equals(field.name()))
+                .flatMap(field -> field.sourceBindings().stream())
+                .anyMatch(binding -> "wikipedia".equals(binding.recipe().providerId())
+                        && "infobox-image".equals(binding.recipe().operationId())));
+        assertFalse(LegacyDomains.entries().stream().map(entry -> DomainStorage.key(entry.name()))
+                .anyMatch(List.of("sportsteams", "majorleague", "majorleagues")::contains));
+    }
+
+    @Test void oscarsAndMythologyHaveNoHandWrittenConversionSources() {
+        assertFalse(LegacyDomains.entries().stream().map(entry -> DomainStorage.key(entry.name()))
+                .anyMatch(List.of("oscars", "oscarnominations", "mythology")::contains));
+    }
+
     @Test void openingASavedDomainRendersStoredAliasesWithoutAcquisition() throws Exception {
         var snapshot = temporary.resolve("deities.snapshot.json").toFile();
         var modelFile = temporary.resolve("deities.model.json").toFile();

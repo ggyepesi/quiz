@@ -18,7 +18,7 @@ import java.util.Set;
  * access and indexes its instances — <i>and every Viewable they reference</i>
  * — by {@code (type, id)}, so the HTTP layer can resolve a reference the
  * client asks to expand even when the referenced type has no source of its
- * own (e.g. the {@code WikidataEntity}s an {@code OscarNomination} points at).
+ * own (e.g. referenced entities that the domain does not serve as separate collections).
  */
 public class ViewableStore {
 

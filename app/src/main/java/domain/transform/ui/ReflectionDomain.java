@@ -21,8 +21,8 @@ import domain.DomainModel;
 import domain.DomainSchemas;
 
 /**
- * A {@link DomainModel} over hand-written {@code Viewable} domain objects (Nobel,
- * State, SportTeam, …) — the schema is derived by REFLECTION from the instance
+ * A {@link DomainModel} over hand-written {@code Viewable} domain objects. The schema
+ * is derived by reflection from the instance
  * classes ({@link ViewableAdapter#getAllFields}), a reference being a
  * {@code @Reference} field or a {@code Viewable}-typed field/element, a
  * collection being a {@code Collection}/{@code Map}. The transform engine reads
@@ -122,7 +122,7 @@ public final class ReflectionDomain implements DomainModel {
         }
     }
 
-    /** Build a domain from a {@link DomainViews} builder (e.g. {@code new SportTeams()}). */
+    /** Build a domain from a {@link DomainViews} builder. */
     public static ReflectionDomain of(DomainViews views) throws Exception {
         views.buildViews();
         // getViewables() is typed Viewable (objectview SPI); the elements are Viewables.

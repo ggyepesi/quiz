@@ -1,11 +1,8 @@
 package domain.legacy;
 
-import flag.SportTeams;
 import flag.States;
 import language.Languages;
-import mythology.MythologyEntities;
 import objectview.viewconfig.DomainViews;
-import oscar.OscarNominations;
 import presidents.USPresidents;
 
 import java.util.List;
@@ -21,12 +18,9 @@ public final class LegacyDomains {
     public record Entry(String icon, String name, DomainViews views) { }
 
     private static final List<Entry> ENTRIES = List.of(
-            new Entry("🐉", "Mythology", new MythologyEntities()),
             new Entry("🏳️", "States", new States()),
-            new Entry("⚽", "Sport Teams", new SportTeams()),
             new Entry("🇺🇸", "US Presidents", new USPresidents()),
-            new Entry("🗣️", "Languages", new Languages()),
-            new Entry("🎬", "Oscars", new OscarNominations()));
+            new Entry("🗣️", "Languages", new Languages()));
 
     private LegacyDomains() { }
 

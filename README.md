@@ -137,24 +137,6 @@ cd web && npm install && npm run dev
 See [docs/serving-the-web-app.md](docs/serving-the-web-app.md) for the order to start
 things in, and for running it over a LAN or a tunnel.
 
-### Local Sports Teams artwork
-
-After saving Sports Teams, you can fill missing logos from the old Major League SVGs
-for local use. Run `domain.curation.cli.LocalMediaFallbackMain` from the checkout root
-with these arguments:
-
-```text
-data/wikidata/sportsteams/sportsteams.snapshot.json SportTeam logo
-data/wikidata/sportsteams/legacy-logos.tsv app/src/main/resources/flag/logos/svg
-```
-
-Reopen Sports Teams to see the result. The command matches by Wikidata QID and writes a
-local `.autofix.json` beside the snapshot. It leaves existing logos in place. The file
-contains absolute paths, so rerun the command if you move the artwork. Removing this
-sidecar disables the fallback. The public demo launcher leaves out local overlays,
-and the Maven application build excludes the legacy SVGs. Any public Sports Teams
-snapshot needs its own review of image reuse rights and credits.
-
 ## Reading further
 
 The [documentation index](docs/index.html) links to the ModelBuilder and datasource guides,

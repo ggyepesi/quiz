@@ -11,8 +11,8 @@ import java.util.List;
  * A domain the transform workbench operates over: its instances plus the schema
  * (types and, per type, field names and shapes) the operation slots filter on.
  * Decoupled from any particular backing so the SAME workbench runs over a Wikidata
- * snapshot ({@link domain.runtime.SnapshotDomain}) or the hand-written {@code Viewable} domains —
- * Nobel, State, SportTeam — via reflection ({@link domain.transform.ui.ReflectionDomain}).
+ * snapshot ({@link domain.runtime.SnapshotDomain}) or hand-written {@code Viewable} domains
+ * via reflection ({@link domain.transform.ui.ReflectionDomain}).
  */
 public interface DomainModel {
     /** A field's declared closed value set. Observed suggestions are deliberately not

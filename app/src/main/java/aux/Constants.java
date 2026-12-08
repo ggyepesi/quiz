@@ -13,14 +13,10 @@ public class Constants {
     public static final String flagDataDirectory = "flag/txt/";
     public static final String flagSvgDirectory = "flag/svg/";
     public static final String groupDirectory = flagDataDirectory + "flaggroups/";
-    public static final String logoDirectory = flagDirectory + "logos/";
-    public static final String logoSvgDirectory = logoDirectory + "svg/";
     public static final String languageDirectory = "language/";
-    public static final String mythologyDir = "mythology/";
 
     public static final String dataDirectory = "data/";
     public static final String languageDataDirectory = dataDirectory + "language/";
-    public static final String oscarDataDirectory = dataDirectory + "oscar/";
     public static final String wikidataDataDirectory = dataDirectory + "wikidata/";
     public static final String constellationsDataDirectory = wikidataDataDirectory + "constellations/";
 
