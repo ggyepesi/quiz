@@ -1204,6 +1204,9 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
             return field.displayPath() + " cannot be edited here: it is not a field declared on "
                     + field.type() + " and loaded with its current definition.";
         }
+        if (selectedField != target && !configuration.resolveUnappliedEdits("opening Curate field")) {
+            return "Your unapplied edits are still open.";
+        }
         configuration.selectConstruct(target);
         if (selectedField != target) {
             return field.displayPath() + " could not be opened: the Project tree does not show it.";

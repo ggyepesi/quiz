@@ -1611,6 +1611,52 @@ class UnifiedWorkbenchPanelTest {
         }
     }
 
+    @Test void stayingOnADraftKeepsClassesOpenAndReportsThatTheEditsWereKept() throws Exception {
+        var opened = open();
+        var symbol = named(opened.working(), "symbol");
+        var consort = named(opened.working(), "consort");
+        SwingUtilities.invokeAndWait(() -> {
+            try (var workbench = new UnifiedWorkbenchPanel(opened.domain())) {
+                edit(workbench, symbol, "Rendered.Parents");
+                assertTrue(workbench.hasUnappliedEdits());
+                selectAction(workbench, "Classes");
+                var classes = find(workbench.transformView(), JPanel.class,
+                        panel -> "transform.classes".equals(panel.getName()));
+                find(classes, ViewConfigEditor.class, unused -> true).setSelectedPath(FieldPath.of("consort"));
+                var editField = find(classes, JButton.class, button -> "Edit field…".equals(button.getText()));
+                var status = find(classes, JLabel.class, label -> "transform.editFieldStatus".equals(label.getName()));
+                var projectTree = find(workbench, SingleRootClassModelPanel.class, unused -> true);
+                var decisions = new AtomicInteger();
+                workbench.unappliedDecision((construct, action) -> {
+                    assertEquals("opening Curate field", action);
+                    decisions.incrementAndGet();
+                    return process.swing.Dialogs.UnappliedEdits.STAY;
+                });
+
+                assertTrue(editField.isEnabled());
+                editField.doClick(0);
+                assertEquals(1, decisions.get());
+                assertSame(symbol, projectTree.selectedUserObject());
+                assertTrue(visibleWithin(classes, (Container) workbench.transformView()));
+                assertTrue(workbench.hasUnappliedEdits());
+                assertEquals("Rendered.Parents", property(workbench));
+                assertEquals("Your unapplied edits are still open.", status.getText());
+
+                workbench.unappliedDecision((construct, action) -> {
+                    decisions.incrementAndGet();
+                    return process.swing.Dialogs.UnappliedEdits.DISCARD;
+                });
+                editField.doClick(0);
+                assertEquals(2, decisions.get());
+                assertSame(consort, projectTree.selectedUserObject());
+                assertFalse(workbench.hasUnappliedEdits());
+                assertFalse(visibleWithin(classes, (Container) workbench.transformView()));
+                assertEquals("", status.getText());
+            }
+        });
+        assertEquals(opened.savedModel(), Files.readString(opened.modelPath()));
+    }
+
     @Test void fieldCorrectionsAndReviewedIdentityLinksSurviveSaveReopenAndBuild() throws Exception {
         var storage = DomainStorage.in(root.toFile());
         var model = new GeneratedProjectModel();
