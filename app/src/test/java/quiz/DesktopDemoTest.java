@@ -25,9 +25,16 @@ import objectview.render.TextRow;
 import objectview.virtual.VirtualizedCardList;
 import objectview.viewconfig.ViewConfigEditor;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIf;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import quiz.ui.ChoiceBoard;
 import quiz.ui.RoundShell;
+import quiz.web.QuizGenerator;
+import quiz.web.ViewableHttpServer;
+import quiz.web.ViewableStore;
+import quiz.web.sources.DomainModelSource;
 import wikidata.FakeWikidataSparqlClient;
 import wikidata.WikidataBinding;
 import wikidata.api.FakeWikidataApiClient;
@@ -48,6 +55,10 @@ import java.awt.Component;
 import java.awt.Container;
 import java.awt.Window;
 import java.awt.event.MouseEvent;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
@@ -74,8 +85,86 @@ class DesktopDemoTest {
     private static final String DEMO = "First Eight Elements";
     private static final FieldPath SYMBOL = FieldPath.of("symbol");
     private static final String EGYPTIAN_GODS = "Egyptian Gods";
+    private static final String COUNTRIES = "Countries";
     private static final FieldPath SCIENTIFIC_NAME = FieldPath.of("scientificName");
     private static final FieldPath DISPLAY = FieldPath.of(ViewableContractFieldSet.DISPLAY_KEY);
+
+    static boolean countriesSnapshotPresent() {
+        return countriesStorage().snapshotFile(COUNTRIES).isFile();
+    }
+
+    private static DomainStorage countriesStorage() {
+        return DomainStorage.in(Path.of("../data/wikidata").toFile());
+    }
+
+    private static DomainModel savedCountries() throws Exception {
+        var storage = countriesStorage();
+        return DomainCatalog.configured(storage).stream()
+                .filter(entry -> entry.name().equals(COUNTRIES))
+                .findFirst().orElseThrow().opener().open();
+    }
+
+    @EnabledIf("countriesSnapshotPresent")
+    @ParameterizedTest
+    @CsvSource({"Country, 250, isoCode", "USState, 50, population"})
+    void savedCountriesPlaysAnAbcdRoundForEitherClass(String type, int count, String queryField)
+            throws Exception {
+        var domain = savedCountries();
+        var answers = quizAnswers(domain, type, queryField);
+        assertTrue(answers.size() >= 4);
+        var quizFrame = new AtomicReference<JFrame>();
+        try {
+            SwingUtilities.invokeAndWait(() -> createAbcdQuiz(
+                    QuizFactory.domainSetupPanel(domain), type, count, FieldPath.of(queryField)));
+            awaitQuizFrame(quizFrame);
+            SwingUtilities.invokeAndWait(() ->
+                    playRound(quizFrame.get(), 1, answers.size(), queryField, answers));
+        } finally {
+            SwingUtilities.invokeAndWait(() -> {
+                if (quizFrame.get() != null) quizFrame.get().dispose();
+            });
+        }
+    }
+
+    @EnabledIf("countriesSnapshotPresent")
+    @Test void savedCountriesImageQuizzesUseTheirOwnMedia() throws Exception {
+        var store = new ViewableStore();
+        DomainModelSource.register(store, COUNTRIES, savedCountries());
+        for (String type : List.of("Country", "USState")) {
+            var address = new ViewableStore.Address(COUNTRIES, type);
+            var quiz = QuizGenerator.generate(store, address, "", List.of("currentFlag"),
+                    List.of(DISPLAY.dotted()), 4);
+            assertEquals(4, quiz.questions().size(), type);
+            for (var question : quiz.questions()) {
+                assertEquals(4, question.options().size(), type);
+                assertTrue(question.options().contains(question.answer()), type);
+                var flag = question.prompts().getFirst();
+                var urls = flag.values() == null ? List.of(flag.url()) : flag.values();
+                assertFalse(urls.isEmpty(), type);
+                assertTrue(urls.stream().allMatch(url -> url.startsWith("https://")), type);
+            }
+        }
+
+        var outlines = QuizGenerator.generate(store, new ViewableStore.Address(COUNTRIES, "Country"),
+                "", List.of("outline"), List.of(DISPLAY.dotted()), 4);
+        assertEquals(4, outlines.questions().size());
+        var server = new ViewableHttpServer(store);
+        server.start(0);
+        try (var client = HttpClient.newHttpClient()) {
+            for (var question : outlines.questions()) {
+                String path = question.prompts().getFirst().url();
+                assertTrue(path.startsWith("/api/image/"), path);
+                var request = HttpRequest.newBuilder(
+                        URI.create("http://127.0.0.1:" + server.port() + path)).build();
+                var response = client.send(request, HttpResponse.BodyHandlers.ofByteArray());
+                assertEquals(200, response.statusCode(), path);
+                assertEquals("image/png", response.headers().firstValue("Content-Type").orElseThrow(), path);
+                assertTrue(response.body().length > 8 && response.body()[0] == (byte) 0x89, path);
+            }
+        } finally {
+            server.stop();
+        }
+    }
 
     private record Element(String id, String label, String symbol, String number) {}
 

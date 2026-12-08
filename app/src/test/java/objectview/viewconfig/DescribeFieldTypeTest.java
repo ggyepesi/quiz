@@ -1,6 +1,6 @@
 package objectview.viewconfig;
 
-import flag.State;
+import domain.testing.State;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * The reflected type label ({@code describeFieldType}) now surfaces generic arguments
  * regardless of Viewable-ness — a {@code String} element is as informative as a
  * {@code String} field — and shows the Map KEY type, not just the value. Verified over
- * the real {@link State} fields that motivated the change.
+ * a fixture with the same field shapes that motivated the change.
  */
 class DescribeFieldTypeTest {
 

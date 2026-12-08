@@ -1,7 +1,7 @@
 package domain.transform.ui;
 
 import domain.DomainField;
-import flag.State;
+import domain.testing.State;
 import objectview.Viewable;
 import org.junit.jupiter.api.Test;
 import domain.transform.OperationGroup;

@@ -86,6 +86,11 @@ class DomainCatalogConfiguredTest {
                 .anyMatch(List.of("oscars", "oscarnominations", "mythology")::contains));
     }
 
+    @Test void statesHasNoHandWrittenConversionSource() {
+        assertFalse(LegacyDomains.entries().stream().map(entry -> DomainStorage.key(entry.name()))
+                .anyMatch(key -> key.equals("states") || key.equals("countries")));
+    }
+
     @Test void openingASavedDomainRendersStoredAliasesWithoutAcquisition() throws Exception {
         var snapshot = temporary.resolve("deities.snapshot.json").toFile();
         var modelFile = temporary.resolve("deities.model.json").toFile();

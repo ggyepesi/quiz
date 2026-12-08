@@ -1,6 +1,6 @@
 package objectview;
 
-import flag.State;
+import domain.testing.State;
 import language.Language;
 import objectview.field.ViewableFieldPaths;
 import objectview.search.SearchAndSort;

@@ -1,6 +1,5 @@
 package domain.legacy;
 
-import flag.States;
 import language.Languages;
 import objectview.viewconfig.DomainViews;
 import presidents.USPresidents;
@@ -18,7 +17,6 @@ public final class LegacyDomains {
     public record Entry(String icon, String name, DomainViews views) { }
 
     private static final List<Entry> ENTRIES = List.of(
-            new Entry("🏳️", "States", new States()),
             new Entry("🇺🇸", "US Presidents", new USPresidents()),
             new Entry("🗣️", "Languages", new Languages()));
 

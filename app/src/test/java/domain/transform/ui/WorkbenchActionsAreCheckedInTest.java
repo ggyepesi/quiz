@@ -1,6 +1,6 @@
 package domain.transform.ui;
 
-import flag.State;
+import domain.testing.State;
 import org.junit.jupiter.api.Test;
 import domain.workbench.execution.ui.SwingQueryRunner;
 import work.QueryContext;

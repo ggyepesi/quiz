@@ -661,4 +661,3 @@ enum QuizAnswerType {
         return disjointQuestionAndAnswerFields;
     }
 }
-//    INTERSECTION

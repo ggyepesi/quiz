@@ -1,6 +1,6 @@
 package quiz.web.sources;
 
-import flag.State;
+import domain.testing.State;
 import dataset.DomainStorage;
 import domain.transform.app.DomainCatalog;
 import objectview.ViewableAdapter;

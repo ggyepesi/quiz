@@ -3,7 +3,7 @@ package domain.transform.pipeline.ui;
 import domain.transform.FilterCondition;
 import domain.transform.FilterOperator;
 
-import flag.State;
+import domain.testing.State;
 import org.junit.jupiter.api.Test;
 import domain.curation.ScopeFilter;
 import domain.DomainField;

@@ -1,6 +1,6 @@
 package domain.transform.app;
 
-import flag.State;
+import domain.testing.State;
 import language.Language;
 import objectview.field.FieldRef;
 import objectview.field.FieldRole;
