@@ -9,6 +9,7 @@ import javax.swing.JSpinner;
 import javax.swing.SpinnerNumberModel;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
+import objectview.utils.swing.WrapLayout;
 import java.util.function.IntConsumer;
 
 /**
@@ -89,7 +90,7 @@ public final class RunSection extends JPanel {
         generateButton.setToolTipText("Generate the SELECTED class only.");
         generateDomainButton.setToolTipText("Generate EVERY class in the project "
                                                     + "into one local snapshot.");
-        JPanel runRow1 = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
+        JPanel runRow1 = new JPanel(new WrapLayout(FlowLayout.LEFT, 4, 2));
         runRow1.add(generateButton);
         runRow1.add(generateDomainButton);
         buildProjectButton.setToolTipText("Run every configured build step in order from the project overview.");
@@ -98,9 +99,9 @@ public final class RunSection extends JPanel {
         runRow1.add(depthSpinner);
 
         // Reusing what was already downloaded: its own row, and one that stays short.
-        // A FlowLayout row inside this fixed-height GridLayout WRAPS out of sight
-        // rather than growing, so a row that outgrows a narrow window loses buttons.
-        JPanel runRowReuse = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
+        // Rows wrap and report the wrapped height, so a row that outgrows a narrow pane
+        // or wider fonts grows instead of hiding its last controls.
+        JPanel runRowReuse = new JPanel(new WrapLayout(FlowLayout.LEFT, 4, 2));
         remapButton.setToolTipText("Re-materialize the last download with the "
                                            + "current model — applies display-name / canonicalization / mapping "
                                            + "edits without re-fetching from Wikidata.");
@@ -110,7 +111,7 @@ public final class RunSection extends JPanel {
                                            + "Remap cannot show a property nobody fetched.");
         runRowReuse.add(enrichButton);
 
-        JPanel runRow2 = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
+        JPanel runRow2 = new JPanel(new WrapLayout(FlowLayout.LEFT, 4, 2));
         if (actions.showInstances() != null) runRow2.add(showInstancesButton);
         runReportButton.setToolTipText(
                 "Inspect the kept and dropped self-reference decisions from the last run");
@@ -122,7 +123,7 @@ public final class RunSection extends JPanel {
 
         add(runRow1);
         if (actions.generateClassToAdd() != null) {
-            var addRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
+            var addRow = new JPanel(new WrapLayout(FlowLayout.LEFT, 4, 2));
             generateClassToAddButton.setToolTipText(
                     "Generate the selected class, keeping the loaded instances. Load instances first.");
             addRow.add(generateClassToAddButton);

@@ -1,6 +1,8 @@
 package domain.workbench.modelbuilder.ui;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import wikidata.ui.WikidataLabelsForTests;
 import javax.swing.JComponent;
 import javax.swing.JTextField;
 
@@ -10,6 +12,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** A single configured id is shown once as a labelled link and changed explicitly. */
 class WikidataIdLinesTest {
+
+    @BeforeEach void startWithNoKnownLabels() {
+        WikidataLabelsForTests.reset();
+    }
 
     @Test void aConfiguredIdIsNotAlsoPaintedAsTheBackingTextField() {
         JTextField field = new JTextField("Q5");

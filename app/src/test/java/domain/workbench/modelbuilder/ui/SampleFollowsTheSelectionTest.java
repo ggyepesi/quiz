@@ -243,6 +243,8 @@ class SampleFollowsTheSelectionTest {
         List<JButton> found = new ArrayList<>();
         for (Component child : root.getComponents()) {
             if (child instanceof JButton button) found.add(button);
+            // Some looks and feels draw scroll bar arrows as buttons; they are not actions.
+            if (child instanceof javax.swing.JScrollBar) continue;
             if (child instanceof Container container) found.addAll(buttonsIn(container));
         }
         return found;

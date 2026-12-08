@@ -20,7 +20,9 @@ import domain.workbench.ui.FieldDefinitionPanel;
 import domain.workbench.execution.ui.SwingQueryRunner;
 import objectview.field.LinkedTextSequence;
 import objectview.view.SearchableView;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import wikidata.ui.WikidataLabelsForTests;
 import wikidata.ui.WikidataLabels;
 import work.QueryContext;
 
@@ -52,6 +54,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * editor showed the recipe as "None".
  */
 class TextSourceEditingTest {
+
+    @AfterEach void forgetSeededLabels() {
+        WikidataLabelsForTests.reset();
+    }
 
     private static final String TEXT_PASSAGE_RECIPE =
             "One target instance per passage of the work's text sources";

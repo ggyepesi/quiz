@@ -1,6 +1,8 @@
 package domain.workbench.modelbuilder.ui;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import wikidata.ui.WikidataLabelsForTests;
 import wikidata.ui.WikidataLabels;
 
 import javax.swing.JLabel;
@@ -15,6 +17,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** A configured id list has one labelled-link representation and explicit edits. */
 class WikidataIdListEditorTest {
+
+    @AfterEach void forgetSeededLabels() {
+        WikidataLabelsForTests.reset();
+    }
 
     @Test void configuredQidsAreRowsAndNotASecondPaintedTextField() {
         JTextField storage = new JTextField("Q5 Q42");

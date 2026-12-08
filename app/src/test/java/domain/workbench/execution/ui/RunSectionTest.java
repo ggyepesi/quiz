@@ -61,6 +61,9 @@ class RunSectionTest {
             for (String kind : List.of("domain", "model")) {
                 section.showProject(kind.equals("model"), true);
                 // The default 1750px frame gives this pane 34% of the width, less its border.
+                // As a container does: the width first, then the height the rows need at it.
+                section.setSize(new Dimension(575, section.getPreferredSize().height));
+                section.doLayout();
                 section.setSize(new Dimension(575, section.getPreferredSize().height));
                 section.doLayout();
                 for (Component component : section.getComponents()) {
