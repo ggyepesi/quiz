@@ -35,6 +35,7 @@ class FieldValueOperationsAreDeclaredTest {
             "wikimedia-pageviews/article-views",
             "wikipedia/article-introduction",
             "wikipedia/article-section-text",
+            "wikipedia/infobox-image",
             "wikipedia/infobox-parameter");
 
     @Test void onlyTheDeclaredOperationsSupplyFieldValues() {

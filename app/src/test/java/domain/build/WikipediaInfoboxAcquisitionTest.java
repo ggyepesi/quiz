@@ -1,5 +1,9 @@
 package domain.build;
 
+import domain.config.GeneratedProjectModelStore;
+import domain.config.ModelSourceExecutionPlan;
+import domain.datasource.Datasources;
+import objectview.media.MediaValue;
 import org.junit.jupiter.api.Test;
 import domain.runtime.GenerationLog;
 import domain.runtime.WikidataDynamicObject;
@@ -9,6 +13,7 @@ import domain.datasource.schema.FieldType;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedProjectModel;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -26,6 +31,48 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * and then dropped the revid on the floor, writing bare values nothing could revalidate.
  */
 class WikipediaInfoboxAcquisitionTest {
+
+    @Test void sportsTeamsUsesTheWikipediaFileWithEitherConfiguredInfoboxParameter() throws Exception {
+        var model = new GeneratedProjectModelStore().load(
+                new File("../data/wikidata/sportsteams/sportsteams.model.json"));
+        var plan = ModelSourceExecutionPlan.synchronizeAndCompile(model, Datasources.standard());
+        var atlanta = team("Q272059", "Atlanta Falcons");
+        var devils = team("Q194268", "New Jersey Devils");
+        var missing = team("Q1", "Without logo");
+        var pages = """
+                {"query":{"pages":[
+                  {"title":"Atlanta Falcons","revisions":[{"revid":1386509420,"slots":{"main":{
+                    "content":"{{Infobox NFL team | logo = Atlanta Falcons logo.svg | logo_image = Other.svg }}"}}}]},
+                  {"title":"New Jersey Devils","revisions":[{"revid":8,"slots":{"main":{
+                    "content":"{{Infobox NHL team | logo_image = [[File:New Jersey Devils logo.svg|250px]] }}"}}}]},
+                  {"title":"Without logo","revisions":[{"revid":9,"slots":{"main":{
+                    "content":"{{Infobox NHL team | uniform_image = A different image.svg }}"}}}]}]}}
+                """;
+
+        var result = WikipediaInfoboxAcquisition.apply(model, List.of(atlanta, devils, missing),
+                GenerationLog.NOOP, new work.CancellationToken(), new SitelinkClient(), uri -> pages, plan);
+
+        assertEquals(2, result.values());
+        assertEquals(1, result.count(WikipediaInfoboxAcquisition.OutcomeState.ANSWERED_EMPTY));
+        assertEquals(1, result.batches());
+        var logo = (MediaValue) atlanta.get("logo");
+        assertTrue(logo.mediaSvg());
+        assertEquals("https://en.wikipedia.org/wiki/Special%3AFilePath/Atlanta_Falcons_logo.svg", logo.mediaUrl());
+        assertEquals("https://en.wikipedia.org/wiki/File%3AAtlanta_Falcons_logo.svg",
+                atlanta.capturedFieldSource().recordUrl());
+        assertEquals("1386509420", atlanta.capturedFieldDocument().revision());
+        assertEquals("New Jersey Devils logo.svg", ((MediaValue) devils.get("logo")).mediaLabel());
+        assertEquals("Infobox NHL team.logo_image", devils.capturedFieldSource().propertyId());
+        assertNull(missing.get("logo"));
+    }
+
+    private static WikidataDynamicObject team(String qid, String title) {
+        var team = new WikidataDynamicObject(qid, title);
+        team.type("SportTeam");
+        team.enwikiTitle(title);
+        team.captureFieldSource("logo");
+        return team;
+    }
 
     @Test void resolvedBindingDrivesAcquisitionWithoutReadingTheLegacyMapping()
             throws Exception {

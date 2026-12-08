@@ -41,6 +41,7 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
     public static final String INFOBOX = "infobox";
     /** One configured source parameter or rendered row interpreted as a model field value. */
     public static final String INFOBOX_PARAMETER = "infobox-parameter";
+    public static final String INFOBOX_IMAGE = "infobox-image";
     public static final String FAMILY_INFOBOX_FIELD = "wikipedia-infobox-field";
     /** Links retained in one rendered infobox row, proposed as typed references. */
     public static final String INFOBOX_ROW_LINKS = "infobox-row-links";
@@ -101,6 +102,7 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
             new WikipediaTablePopulationOperation(),
             new WikipediaCategoryDiscoveryOperation(),
             new InfoboxParameter(),
+            new InfoboxImage(),
             new InfoboxRowLinks(),
             new ArticleSentenceLinks(),
             new ArticleTableColumnLinks(),
@@ -165,6 +167,39 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
                             "operation", "Parse " + parameter + " from versioned infoboxes",
                             "output", "Fill values according to the configured source slot"),
                     new InfoboxValueSpec(parameter, true), articleCorrespondence());
+        }
+    }
+
+    private record InfoboxImage() implements DatasourceOperation {
+        @Override public String id() { return INFOBOX_IMAGE; }
+        @Override public String displayName() { return "Infobox image"; }
+        @Override public BindingScope scope() { return BindingScope.FIELD_VALUE; }
+        @Override public ContributionMethod contributionMethod() { return ARTICLE_VALUES; }
+        @Override public List<ParameterDescriptor> parameters() {
+            return List.of(new ParameterDescriptor("parameters", "Image parameters in order",
+                    ParameterDescriptor.Kind.TEXT, true, "", List.of(),
+                    "Comma-separated parameter names, for example logo, logo_image."));
+        }
+        @Override public SourceValueSchema outputSchema() {
+            return new SourceValueSchema(SourceValueKind.MEDIA, false, "");
+        }
+        @Override public String reads(SourceBinding binding) {
+            return "The first image file named by these English Wikipedia infobox parameters: "
+                    + binding.recipe().parameter("parameters");
+        }
+        @Override public PreparedSourceOperation prepare(SourceBinding binding) {
+            List<String> names = java.util.Arrays.stream(binding.recipe().parameter("parameters").split(","))
+                    .map(String::strip).filter(name -> !name.isEmpty()).distinct().toList();
+            if (names.isEmpty()) return new PreparedSourceOperation(FAMILY_INFOBOX_FIELD,
+                    displayName(), PreparedSourceOperation.Execution.RETAIN,
+                    "Choose at least one infobox image parameter", java.util.Map.of(), null);
+            return new PreparedSourceOperation(FAMILY_INFOBOX_FIELD, displayName(),
+                    PreparedSourceOperation.Execution.ACQUIRE,
+                    binding.target().className() + "." + binding.target().fieldPath()
+                            + " — " + String.join(", ", names),
+                    java.util.Map.of("input", "The linked English Wikipedia article",
+                            "operation", reads(binding), "output", "One image file"),
+                    new InfoboxImageSpec(names), articleCorrespondence());
         }
     }
 
@@ -574,6 +609,10 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
         public InfoboxValueSpec {
             key = key == null ? "" : key.trim();
         }
+    }
+
+    public record InfoboxImageSpec(List<String> parameters) {
+        public InfoboxImageSpec { parameters = List.copyOf(parameters); }
     }
 
     private record ArticleIntroduction() implements DatasourceOperation {

@@ -260,6 +260,7 @@ public final class WikipediaInfoboxClient {
         value = value.replaceAll("(?is)<!--.*?-->", "")
                 .replaceAll("(?is)<ref\\b[^>]*>.*?</ref>", "")
                 .replaceAll("(?is)<ref\\b[^>]*/>", "")
+                .replaceAll("(?i)\\[\\[((?:File|Image):[^]|]+)(?:\\|[^]]*)?]]", "$1")
                 .replaceAll("\\[\\[([^]|]+)\\|([^]]+)]]", "$2")
                 .replaceAll("\\[\\[([^]]+)]]", "$1")
                 .replaceAll("'{2,}", "")

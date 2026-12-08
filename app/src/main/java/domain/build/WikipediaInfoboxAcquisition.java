@@ -3,9 +3,14 @@ package domain.build;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import domain.datasource.evidence.InfoboxParameters;
+import domain.datasource.SourceRef;
 import domain.datasource.api.BindingScope;
+import domain.datasource.api.SourceBindingTarget;
 import domain.datasource.api.SourceExecutionPlan;
 import domain.datasource.wikipedia.WikipediaDatasourceProvider;
+import domain.datasource.wikipedia.WikipediaDatasourceProvider.InfoboxImageSpec;
+import domain.runtime.AcquiredFieldSource;
+import wikipedia.WikipediaInfoboxImage;
 import wikidata.WikidataIds;
 import domain.runtime.GenerationLog;
 import domain.runtime.WikidataDynamicObject;
@@ -202,11 +207,24 @@ public final class WikipediaInfoboxAcquisition {
             InfoboxParameters acquired) {
         List<String> filled = new ArrayList<>();
         for (Declaration declaration : pending) {
+            if (declaration.image() != null) {
+                var image = WikipediaInfoboxImage.first(acquired, declaration.image().parameters());
+                if (image == null) continue;
+                String field = declaration.field().name();
+                object.put(field, image.media());
+                if (object.capturesFieldSource(field)) {
+                    object.recordFieldSource(field, new SourceRef(acquired.document().kind(),
+                            image.fileTitle(), image.filePage(), acquired.template() + "." + image.parameter()),
+                            acquired.document());
+                }
+                filled.add(declarationKey(declaration));
+                continue;
+            }
             String value = acquired.valueOf(
                     InfoboxParameters.Key.parse(declaration.parameter()));
             if (value != null && !value.isBlank()) {
                 object.put(declaration.field().name(), value);
-                domain.runtime.AcquiredFieldSource.wikipedia(object, declaration.field().name(),
+                AcquiredFieldSource.wikipedia(object, declaration.field().name(),
                         declaration.parameter(), acquired.document());
                 filled.add(declarationKey(declaration));
             }
@@ -248,6 +266,9 @@ public final class WikipediaInfoboxAcquisition {
             @Override public String request() { return url(titles); }
             @Override public Map<String, Acquired> execute() throws Exception {
                 JsonNode root = JSON.readTree(fetcher.fetch(URI.create(url(titles))));
+                if (root == null || root.has("error") || !root.path("query").path("pages").isArray()) {
+                    throw new java.io.IOException("Wikipedia did not return the requested infobox articles");
+                }
                 Map<String, String> aliases = new LinkedHashMap<>();
                 for (JsonNode value : root.path("query").path("normalized"))
                     aliases.put(value.path("from").asText(""), value.path("to").asText(""));
@@ -340,7 +361,7 @@ public final class WikipediaInfoboxAcquisition {
                 if (field != null && source(field) != null
                         && InfoboxParameters.Key.parse(source(field).propertyPid()) != null) {
                     result.add(new Declaration(
-                            owner, field, source(field).propertyPid(), null, true));
+                            owner, field, source(field).propertyPid()));
                 }
             }
         }
@@ -357,11 +378,12 @@ public final class WikipediaInfoboxAcquisition {
             WikipediaDatasourceProvider.InfoboxValueSpec specification =
                     step.prepared().configuration(
                             WikipediaDatasourceProvider.InfoboxValueSpec.class);
+            InfoboxImageSpec image = step.prepared().configuration(InfoboxImageSpec.class);
             // Compatibility with plans prepared before InfoboxValueSpec recorded
             // whether a row fills a field or is retained only as candidate evidence.
             String legacy = step.prepared().configuration(String.class);
             String parameter = specification == null ? legacy : specification.key();
-            if (parameter == null) continue;
+            if (parameter == null && image == null) continue;
             GeneratedClassModel owner = model.findClass(step.target().className());
             GeneratedFieldModel field = domain.config.OwnedFieldSources
                     .declaredField(model, step.target().className(),
@@ -370,13 +392,13 @@ public final class WikipediaInfoboxAcquisition {
                 throw new IllegalArgumentException("Datasource plan targets unknown field "
                         + step.target().className() + "." + step.target().fieldPath());
             }
-            if (InfoboxParameters.Key.parse(parameter) == null) {
+            if (image == null && InfoboxParameters.Key.parse(parameter) == null) {
                 throw new IllegalArgumentException("Invalid Wikipedia infobox value for "
                         + step.target().className() + "." + step.target().fieldPath()
                         + ": " + parameter);
             }
             result.add(new Declaration(owner, field, parameter, step.target(),
-                    specification == null || specification.fillField()));
+                    specification == null || specification.fillField(), image));
         }
         return List.copyOf(result);
     }
@@ -422,10 +444,10 @@ public final class WikipediaInfoboxAcquisition {
     }
     private record Declaration(
             GeneratedClassModel owner, GeneratedFieldModel field, String parameter,
-            domain.datasource.api.SourceBindingTarget target, boolean fillField) {
+            SourceBindingTarget target, boolean fillField, InfoboxImageSpec image) {
         private Declaration(GeneratedClassModel owner, GeneratedFieldModel field,
                 String parameter) {
-            this(owner, field, parameter, null, true);
+            this(owner, field, parameter, null, true, null);
         }
 
         private boolean rendered() {

@@ -39,19 +39,6 @@
       "qualifierCondition" : null
     }, {
       "@class" : "domain.compile.rule.RuleIncludedField",
-      "fieldName" : "logo",
-      "propertyPid" : "P154",
-      "propertyLabel" : "logo image",
-      "kind" : "MEDIA",
-      "optional" : true,
-      "collection" : false,
-      "direction" : "ROOT_TO_ITEM",
-      "membershipPid" : "",
-      "membershipQid" : "",
-      "membershipQualifierCondition" : null,
-      "qualifierCondition" : null
-    }, {
-      "@class" : "domain.compile.rule.RuleIncludedField",
       "fieldName" : "homeVenues",
       "propertyPid" : "P115",
       "propertyLabel" : "home venue",
@@ -75,7 +62,11 @@
       "membershipPid" : "",
       "membershipQid" : "",
       "membershipQualifierCondition" : null,
-      "qualifierCondition" : null
+      "qualifierCondition" : {
+        "qualifierPid" : "P582",
+        "allowedQids" : [ "java.util.ImmutableCollections$ListN", [ ] ],
+        "absent" : true
+      }
     }, {
       "@class" : "domain.compile.rule.RuleIncludedField",
       "fieldName" : "country",

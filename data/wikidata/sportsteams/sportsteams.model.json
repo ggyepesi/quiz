@@ -139,8 +139,8 @@
         "@class" : "domain.config.FieldSourceMapping",
         "sourceQid" : "",
         "sourceLabel" : "",
-        "propertyPid" : "P154",
-        "propertyLabel" : "logo image",
+        "propertyPid" : "",
+        "propertyLabel" : "",
         "qualifierPid" : "",
         "qualifierLabel" : "",
         "subjectField" : "",
@@ -160,7 +160,7 @@
         "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
         "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
         "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
-        "sourceType" : "SPARQL"
+        "sourceType" : "DATASOURCE"
       },
       "sourceBindings" : [ "java.util.ArrayList", [ {
         "target" : {
@@ -174,14 +174,11 @@
           "contextClassDeclarationId" : ""
         },
         "recipe" : {
-          "providerId" : "wikidata",
-          "operationId" : "property-value",
+          "providerId" : "wikipedia",
+          "operationId" : "infobox-image",
           "parameters" : {
-            "@class" : "java.util.ImmutableCollections$MapN",
-            "label" : "logo image",
-            "property" : "P154",
-            "sourceType" : "SPARQL",
-            "valueLanguage" : ""
+            "@class" : "java.util.ImmutableCollections$Map1",
+            "parameters" : "logo, logo_image"
           }
         }
       } ] ],
@@ -633,8 +630,8 @@
         "@class" : "domain.config.FieldSourceMapping",
         "sourceQid" : "",
         "sourceLabel" : "",
-        "propertyPid" : "P154",
-        "propertyLabel" : "logo image",
+        "propertyPid" : "",
+        "propertyLabel" : "",
         "qualifierPid" : "",
         "qualifierLabel" : "",
         "subjectField" : "",
@@ -654,7 +651,7 @@
         "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
         "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
         "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
-        "sourceType" : "SPARQL"
+        "sourceType" : "DATASOURCE"
       },
       "sourceBindings" : [ "java.util.ArrayList", [ {
         "target" : {
@@ -668,14 +665,11 @@
           "contextClassDeclarationId" : ""
         },
         "recipe" : {
-          "providerId" : "wikidata",
-          "operationId" : "property-value",
+          "providerId" : "wikipedia",
+          "operationId" : "infobox-image",
           "parameters" : {
-            "@class" : "java.util.ImmutableCollections$MapN",
-            "label" : "logo image",
-            "property" : "P154",
-            "sourceType" : "SPARQL",
-            "valueLanguage" : ""
+            "@class" : "java.util.ImmutableCollections$Map1",
+            "parameters" : "logo, logo_image"
           }
         }
       } ] ],
