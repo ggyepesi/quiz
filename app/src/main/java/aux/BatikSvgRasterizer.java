@@ -9,7 +9,9 @@ import org.apache.batik.transcoder.TranscoderInput;
 import org.apache.batik.transcoder.TranscoderOutput;
 import org.apache.batik.transcoder.image.JPEGTranscoder;
 import org.apache.batik.transcoder.image.PNGTranscoder;
+import org.apache.batik.transcoder.SVGAbstractTranscoder;
 
+import javax.xml.parsers.DocumentBuilderFactory;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 
@@ -22,8 +24,18 @@ public final class BatikSvgRasterizer implements SvgRasterizer {
 
     @Override
     public byte[] rasterize(byte[] svg, boolean jpeg) throws Exception {
-        TranscoderInput input =
-                new TranscoderInput(new ByteArrayInputStream(svg));
+        return rasterize(new TranscoderInput(new ByteArrayInputStream(svg)), jpeg, false);
+    }
+
+    public byte[] rasterizeOffline(byte[] svg) throws Exception {
+        var factory = DocumentBuilderFactory.newDefaultInstance();
+        factory.setNamespaceAware(true);
+        factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+        var document = factory.newDocumentBuilder().parse(new ByteArrayInputStream(svg));
+        return rasterize(new TranscoderInput(document), false, true);
+    }
+
+    private byte[] rasterize(TranscoderInput input, boolean jpeg, boolean offline) throws Exception {
 
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         TranscoderOutput output = new TranscoderOutput(out);
@@ -36,8 +48,13 @@ public final class BatikSvgRasterizer implements SvgRasterizer {
         } else {
             transcoder = new PNGTranscoder();
         }
+        if (offline) {
+            transcoder.addTranscodingHint(SVGAbstractTranscoder.KEY_ALLOW_EXTERNAL_RESOURCES, false);
+            transcoder.addTranscodingHint(SVGAbstractTranscoder.KEY_EXECUTE_ONLOAD, false);
+        } else {
+            transcoder.setErrorHandler(ERROR_HANDLER);
+        }
 
-        transcoder.setErrorHandler(ERROR_HANDLER);
         transcoder.transcode(input, output);
 
         return out.toByteArray();

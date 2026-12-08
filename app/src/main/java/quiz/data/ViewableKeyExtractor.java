@@ -9,10 +9,12 @@ import objectview.field.FieldRef;
 import objectview.field.FieldSchema;
 import objectview.field.FieldSet;
 import objectview.field.LinkedTextSequence;
+import objectview.media.MediaValueData;
 import objectview.plan.LiteralPaths;
 import objectview.plan.TypeShape;
 import objectview.plan.ViewConfigDesugar;
 import objectview.viewconfig.ViewConfig;
+import quiz.ocr.QuizImageBlurrer;
 
 import java.util.AbstractList;
 import java.util.ArrayList;
@@ -182,6 +184,10 @@ public final class ViewableKeyExtractor {
             }
             Object raw = fields.read(name);
             if (raw == null) continue;
+            if (literal.isBlurImages()) {
+                var reviewed = QuizImageBlurrer.reviewedImage(source, raw);
+                if (reviewed != null) raw = new MediaValueData("", reviewed.toUri().toASCIIString(), false);
+            }
             Object value = projectSelectedValue(raw, literal.getFieldConfig(name));
             if (!isEmptyValue(value)) projected.put(name, value);
         }

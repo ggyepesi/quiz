@@ -16,8 +16,8 @@ import java.util.List;
 /**
  * Applies a {@link LogoMaskBlurEditor.MaskFile} (rectangles + polygons authored
  * in the editor) to an image — blurring inside the shapes, or outside them when
- * the mask's {@code blurComplement} flag is set. The headless counterpart to
- * the editor's live preview, used by the quiz blur resolver.
+ * the mask's {@code blurComplement} flag is set. The editor preview and quiz
+ * blur resolver share this implementation.
  */
 public final class MaskBlur {
 

@@ -155,6 +155,10 @@ sidecar disables the fallback. The public demo launcher leaves out local overlay
 and the Maven application build excludes the legacy SVGs. Any public Sports Teams
 snapshot needs its own review of image reuse rights and credits.
 
+When a quiz hides image text, the desktop and web use an available reviewed PNG from
+`data/masks/reviewed/` keyed to the instance and source image URL. Domain browsing shows
+the original image.
+
 ## Reading further
 
 The [documentation index](docs/index.html) links to the ModelBuilder and datasource guides,

@@ -1,6 +1,6 @@
 package quiz.ocr;
 
-import objectview.utils.swing.CachedImage;
+import process.swing.Dialogs;
 import aux.RememberingFileChooser;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
@@ -14,7 +14,7 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 
-public class LogoMaskBlurEditor extends JFrame {
+public class LogoMaskBlurEditor extends JPanel {
 
     private enum Mode {
         RECTANGLE,
@@ -55,13 +55,11 @@ public class LogoMaskBlurEditor extends JFrame {
     private final JTextField typeField = new JTextField("SportTeam", 10);
 
     public LogoMaskBlurEditor() {
-        super("Logo Mask Blur Editor");
-
-        setDefaultCloseOperation(EXIT_ON_CLOSE);
-        setSize(1500, 850);
+        super(new BorderLayout());
+        JButton previewButton = new JButton("Preview blur");
+        previewButton.setToolTipText("Draw a rectangle or polygon over the lettering on the original first.");
 
         JButton openButton = new JButton("Open Image");
-        JButton previewButton = new JButton("Preview Blur");
         JButton saveImageButton = new JButton("Save Blurred PNG");
         JButton saveMaskButton = new JButton("Save Mask JSON");
         JButton loadMaskButton = new JButton("Load Mask JSON");
@@ -81,11 +79,11 @@ public class LogoMaskBlurEditor extends JFrame {
         JPanel row1 = new JPanel(new FlowLayout(FlowLayout.LEFT));
         row1.add(openButton);
         row1.add(previewButton);
+        row1.add(clearButton);
         row1.add(saveImageButton);
         row1.add(saveMaskButton);
         row1.add(loadMaskButton);
-        row1.add(clearButton);
-        row1.add(new JLabel("Type:"));
+        row1.add(new JLabel("Type"));
         row1.add(typeField);
 
         JPanel row2 = new JPanel(new FlowLayout(FlowLayout.LEFT));
@@ -159,7 +157,7 @@ public class LogoMaskBlurEditor extends JFrame {
     }
 
     private void setupShortcuts() {
-        getRootPane().registerKeyboardAction(
+        registerKeyboardAction(
                 e -> saveMask(),
                 KeyStroke.getKeyStroke(
                         KeyEvent.VK_S,
@@ -167,7 +165,7 @@ public class LogoMaskBlurEditor extends JFrame {
                 JComponent.WHEN_IN_FOCUSED_WINDOW
                                             );
 
-        getRootPane().registerKeyboardAction(
+        registerKeyboardAction(
                 e -> previewBlur(),
                 KeyStroke.getKeyStroke(
                         KeyEvent.VK_B,
@@ -175,7 +173,7 @@ public class LogoMaskBlurEditor extends JFrame {
                 JComponent.WHEN_IN_FOCUSED_WINDOW
                                             );
 
-        getRootPane().registerKeyboardAction(
+        registerKeyboardAction(
                 e -> {
                     originalPanel.cancelCurrentPolygon();
                     originalPanel.repaint();
@@ -185,14 +183,14 @@ public class LogoMaskBlurEditor extends JFrame {
                                             );
 
         // Enter finishes the in-progress polygon cleanly (no stray vertex).
-        getRootPane().registerKeyboardAction(
+        registerKeyboardAction(
                 e -> originalPanel.finishCurrentPolygon(),
                 KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0),
                 JComponent.WHEN_IN_FOCUSED_WINDOW
                                             );
 
         // Ctrl+Z undoes the last vertex / last shape.
-        getRootPane().registerKeyboardAction(
+        registerKeyboardAction(
                 e -> originalPanel.undoLast(),
                 KeyStroke.getKeyStroke(KeyEvent.VK_Z, InputEvent.CTRL_DOWN_MASK),
                 JComponent.WHEN_IN_FOCUSED_WINDOW
@@ -209,21 +207,9 @@ public class LogoMaskBlurEditor extends JFrame {
         try {
             selectedFile = file;
 
-            CachedImage cached = new CachedImage(
-                    selectedFile.getName(),
-                    selectedFile.toURI().toString(),
-                    selectedFile.getName().toLowerCase().endsWith(".svg")
-            );
-
-            originalImage = toBufferedImage(cached.getFullImage());
-            blurredImage = null;
-
-            rectangles.clear();
-            polygons.clear();
-
+            originalImage = QuizArtworkFiles.readImage(selectedFile.toPath());
             originalPanel.setImage(originalImage);
-            blurredPanel.setImage(null);
-            blurredPanel.setFallbackSize(originalImage.getWidth(), originalImage.getHeight());
+            clearMask();
 
             // Auto-load a previously-saved mask for this image, if any.
             autoLoadMask();
@@ -236,42 +222,26 @@ public class LogoMaskBlurEditor extends JFrame {
     }
 
     private void previewBlur() {
-        if (originalImage == null) {
-            return;
-        }
-
+        if (originalImage == null) return;
         try {
-            blurredImage = deepCopy(originalImage);
-
-            int w = blurredImage.getWidth();
-            int h = blurredImage.getHeight();
-
-            // Combine all shapes into one mask, then blur either the mask
-            // itself or its complement (everything outside the shapes).
-            java.awt.geom.Area mask = new java.awt.geom.Area();
-            for (RelativeRect rr : rectangles) {
-                mask.add(new java.awt.geom.Area(clamp(rr.toPixels(w, h), w, h)));
-            }
-            for (RelativePolygon rp : polygons) {
-                mask.add(new java.awt.geom.Area(rp.toPixels(w, h)));
-            }
-
-            if (!mask.isEmpty()) {
-                Shape region = mask;
-                if (blurComplementCheck.isSelected()) {
-                    java.awt.geom.Area complement =
-                            new java.awt.geom.Area(new Rectangle(0, 0, w, h));
-                    complement.subtract(mask);
-                    region = complement;
-                }
-                blurShape(blurredImage, region, 12);
-            }
-
-            blurredPanel.setImage(blurredImage);
-
+            setPreview(MaskBlur.apply(originalImage, currentMask(), 12));
         } catch (Exception ex) {
             showError(ex);
         }
+    }
+
+    private void setPreview(BufferedImage preview) {
+        blurredImage = preview;
+        blurredPanel.setImage(preview);
+    }
+
+    private MaskFile currentMask() {
+        var mask = new MaskFile();
+        mask.image = selectedFile == null ? null : selectedFile.getName();
+        mask.rectangles = new ArrayList<>(rectangles);
+        mask.polygons = new ArrayList<>(polygons);
+        mask.blurComplement = blurComplementCheck.isSelected();
+        return mask;
     }
 
     private void saveBlurredImage() {
@@ -309,7 +279,7 @@ public class LogoMaskBlurEditor extends JFrame {
 
     private void saveMask() {
         if (rectangles.isEmpty() && polygons.isEmpty()) {
-            JOptionPane.showMessageDialog(
+            Dialogs.showMessage(
                     this,
                     "Draw at least one rectangle or polygon before saving.",
                     "Nothing to save",
@@ -332,15 +302,11 @@ public class LogoMaskBlurEditor extends JFrame {
             if (out.getParentFile() != null) {
                 out.getParentFile().mkdirs();
             }
-            MaskFile mf = new MaskFile();
-            mf.image = selectedFile == null ? null : selectedFile.getName();
-            mf.rectangles = new ArrayList<>(rectangles);
-            mf.polygons = new ArrayList<>(polygons);
-            mf.blurComplement = blurComplementCheck.isSelected();
-
-            mapper.writeValue(out, mf);
-            setTitle("Logo Mask Blur Editor — saved " + out.getPath());
-            JOptionPane.showMessageDialog(
+            mapper.writeValue(out, currentMask());
+            if (SwingUtilities.getWindowAncestor(this) instanceof JFrame frame) {
+                frame.setTitle("Logo Mask Blur Editor — saved " + out.getPath());
+            }
+            Dialogs.showMessage(
                     this,
                     "Saved mask to:\n" + out.getAbsolutePath(),
                     "Mask saved",
@@ -411,17 +377,12 @@ public class LogoMaskBlurEditor extends JFrame {
     private void clearMask() {
         rectangles.clear();
         polygons.clear();
-        blurredImage = null;
-
         originalPanel.cancelCurrentPolygon();
         originalPanel.repaint();
-        blurredPanel.setImage(null);
-
+        blurComplementCheck.setSelected(false);
+        setPreview(null);
         if (originalImage != null) {
-            blurredPanel.setFallbackSize(
-                    originalImage.getWidth(),
-                    originalImage.getHeight()
-                                        );
+            blurredPanel.setFallbackSize(originalImage.getWidth(), originalImage.getHeight());
         }
     }
 
@@ -1160,122 +1121,6 @@ public class LogoMaskBlurEditor extends JFrame {
         }
     }
 
-    private static void blurShape(
-            BufferedImage image,
-            Shape shape,
-            int radius
-                                 ) {
-        Rectangle bounds = clamp(
-                shape.getBounds(),
-                image.getWidth(),
-                image.getHeight()
-                                );
-
-        if (bounds.width <= 0 || bounds.height <= 0) {
-            return;
-        }
-
-        BufferedImage copy = deepCopy(image);
-
-        for (int y = bounds.y; y < bounds.y + bounds.height; y++) {
-            for (int x = bounds.x; x < bounds.x + bounds.width; x++) {
-
-                if (!shape.contains(x, y)) {
-                    continue;
-                }
-
-                long a = 0;
-                long r = 0;
-                long g = 0;
-                long b = 0;
-                int count = 0;
-
-                for (int yy = y - radius; yy <= y + radius; yy++) {
-                    for (int xx = x - radius; xx <= x + radius; xx++) {
-                        if (xx < 0 || yy < 0
-                                || xx >= copy.getWidth()
-                                || yy >= copy.getHeight()) {
-                            continue;
-                        }
-
-                        int argb = copy.getRGB(xx, yy);
-
-                        a += (argb >>> 24) & 0xff;
-                        r += (argb >>> 16) & 0xff;
-                        g += (argb >>> 8) & 0xff;
-                        b += argb & 0xff;
-                        count++;
-                    }
-                }
-
-                int aa = (int) (a / count);
-                int rr = (int) (r / count);
-                int gg = (int) (g / count);
-                int bb = (int) (b / count);
-
-                image.setRGB(
-                        x,
-                        y,
-                        (aa << 24) | (rr << 16) | (gg << 8) | bb
-                            );
-            }
-        }
-    }
-
-    private static Rectangle clamp(Rectangle r, int maxW, int maxH) {
-        int x1 = Math.max(0, r.x);
-        int y1 = Math.max(0, r.y);
-        int x2 = Math.min(maxW, r.x + r.width);
-        int y2 = Math.min(maxH, r.y + r.height);
-
-        return new Rectangle(
-                x1,
-                y1,
-                Math.max(0, x2 - x1),
-                Math.max(0, y2 - y1)
-        );
-    }
-
-    private static BufferedImage deepCopy(BufferedImage src) {
-        BufferedImage out = new BufferedImage(
-                src.getWidth(),
-                src.getHeight(),
-                BufferedImage.TYPE_INT_ARGB
-        );
-
-        Graphics2D g = out.createGraphics();
-
-        try {
-            g.drawImage(src, 0, 0, null);
-        } finally {
-            g.dispose();
-        }
-
-        return out;
-    }
-
-    private static BufferedImage toBufferedImage(Image image) {
-        if (image instanceof BufferedImage b) {
-            return b;
-        }
-
-        BufferedImage out = new BufferedImage(
-                image.getWidth(null),
-                image.getHeight(null),
-                BufferedImage.TYPE_INT_ARGB
-        );
-
-        Graphics2D g = out.createGraphics();
-
-        try {
-            g.drawImage(image, 0, 0, null);
-        } finally {
-            g.dispose();
-        }
-
-        return out;
-    }
-
     private static String stripExtension(String name) {
         int dot = name.lastIndexOf('.');
         return dot >= 0 ? name.substring(0, dot) : name;
@@ -1284,7 +1129,7 @@ public class LogoMaskBlurEditor extends JFrame {
     private void showError(Exception ex) {
         ex.printStackTrace();
 
-        JOptionPane.showMessageDialog(
+        Dialogs.showMessage(
                 this,
                 ex.toString(),
                 "Error",

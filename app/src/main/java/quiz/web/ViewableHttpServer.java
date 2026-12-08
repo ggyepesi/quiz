@@ -146,13 +146,7 @@ public class ViewableHttpServer {
         if (domain != null && !domain.isBlank()) {
             return new ViewableStore.Address(domain, type);
         }
-        // The address the client was handed, sent back whole.
-        int mark = type == null ? -1 : type.lastIndexOf(ViewableStore.Address.SEPARATOR);
-        if (mark > 0) {
-            return new ViewableStore.Address(
-                    type.substring(0, mark), type.substring(mark + 1));
-        }
-        return store.resolve(type);
+        return store.addressed(type);
     }
 
     private void handleTypes(HttpExchange ex) throws IOException {

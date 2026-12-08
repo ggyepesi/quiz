@@ -48,6 +48,7 @@ data/wikidata/**/charts/
 
 ### OCR-miss staging (regenerable by ChartBlurTool)
 data/masks/needs-mask/
+/data/masks/reviewed/
 
 ### Local run state — follows whatever snapshots this machine happens to have
 # The registry the app rewrites on every save; its entries point at snapshots

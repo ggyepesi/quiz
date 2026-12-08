@@ -139,6 +139,13 @@ public class ViewableStore {
         return matches.getFirst();
     }
 
+    /** Resolve the wire address carried by a client or a generated quiz image URL. */
+    Address addressed(String type) {
+        int separator = type == null ? -1 : type.lastIndexOf(Address.SEPARATOR);
+        return separator > 0 ? new Address(type.substring(0, separator), type.substring(separator + 1))
+                : resolve(type);
+    }
+
     public synchronized Collection<Viewable> list(String type) throws Exception {
         Address address = resolve(type);
         return address == null ? null : list(address);
