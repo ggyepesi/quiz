@@ -313,7 +313,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         loadInstancesDetail.add(loadInstancesStatus, BorderLayout.CENTER);
         SwingCancellationConfirmation.wire(cancelLoadInstances, this,
                 () -> loadingInstances && queries.runner().isRunning(), queries.runner()::cancel);
-        loadInstancesAction = buildActions.addAction(projectActions, "load-instances", "Load instances",
+        loadInstancesAction = buildActions.addAction(projectActions, "load-instances", "Saved instances",
                 loadInstancesDetail, null);
         loadInstances.addActionListener(event -> loadSavedInstances());
         graphRunAction = buildActions.addAction(projectActions, "run-graph", "Run graph", graphRunDetail, null);
@@ -352,7 +352,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
                 () -> startGeneration("generating the selected class", () -> generateClass(false)),
                 () -> startGeneration("generating the project", this::generateDomain),
                 // Build project, Show instances and Statements are already this workbench's
-                // own actions (Build → Project, Load instances, Discovery); no second route.
+                // own actions (Build → Project, Saved instances, Discovery); no second route.
                 null,
                 () -> startGeneration("remapping instances", () -> generationWorkflows.remap(
                         project.projectModel(), runState.current(), runState.graphLedger())),
@@ -882,7 +882,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         File snapshot = project.snapshotFile();
         String loaded = shownInstances == null ? "" : loadedInstancesMessage(shownInstances, snapshot)
                 + (hasInstancesToShow(shownInstances) ? " Show instances opens them; Load instances "
-                        + "reads them again.\n" : "\n");
+                        + "reads them again and opens the viewer.\n" : "\n");
         loadInstancesStatus.setText(!snapshot.isFile() ? missingInstancesMessage(snapshot)
                 : loaded + (hasPendingCuration() || !project.unsavedModelChanges().isEmpty()
                 ? "Use " + saveVerb + " to write " + savePaths() + " before loading instances."

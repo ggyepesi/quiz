@@ -26,7 +26,14 @@ import domain.config.EntityRepresentationRule;
 import domain.config.EntityKindRule;
 import domain.config.MembershipPattern;
 import domain.config.StatementClassSource;
+import domain.datasource.Datasources;
+import domain.datasource.api.BindingScope;
+import domain.datasource.api.SourceBinding;
 import domain.datasource.api.SourceBindingSlot;
+import domain.datasource.api.SourceBindingTarget;
+import domain.datasource.api.SourceRecipe;
+import domain.datasource.api.acquisition.AcquiringClassPopulationOperation;
+import domain.workbench.ui.DatasourceOperationForm;
 import domain.transform.pipeline.ui.TransformationConfigurationEditor;
 import wikidata.explore.query.logical.ClassSearchQuery;
 import wikidata.explore.query.result.TableQueryResult;
@@ -40,6 +47,7 @@ import javax.swing.table.DefaultTableModel;
 import java.awt.*;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 import wikidata.ui.WikidataLinks;
 
@@ -105,13 +113,12 @@ public class ClassSourcePanel extends JPanel {
                     recipe -> !domain.datasource.wikidata.WikidataDatasourceProvider.ID.equals(
                             recipe.providerId()));
     private final JComboBox<Object> populationSource = new JComboBox<>();
-    private final JCheckBox useAdditionalPopulation = new JCheckBox("Add candidates from another source");
-    private final domain.workbench.ui.DatasourceOperationForm additionalPopulation =
-            new domain.workbench.ui.DatasourceOperationForm(domain.datasource.Datasources.standard(),
-                    domain.datasource.api.BindingScope.CLASS_POPULATION,
-                    recipe -> domain.datasource.Datasources.standard().operation(
-                            recipe.providerId(), recipe.operationId(),
-                            domain.datasource.api.acquisition.AcquiringClassPopulationOperation.class).isPresent());
+    private final ConfiguredConstructList<SourceRecipe, DatasourceOperationForm.Choice> additionalPopulations =
+            new ConfiguredConstructList<>("Additional population sources");
+    private final DatasourceOperationForm additionalPopulation =
+            new DatasourceOperationForm(Datasources.standard(), BindingScope.CLASS_POPULATION,
+                    recipe -> Datasources.standard().operation(recipe.providerId(), recipe.operationId(),
+                            AcquiringClassPopulationOperation.class).isPresent());
     private FormRow populationSourceRow;
     private final JLabel populationReplaces = new JLabel();
     private final JLabel excludeTypesLabel = new JLabel("Exclude instances of:");
@@ -194,10 +201,20 @@ public class ClassSourcePanel extends JPanel {
         alternativePopulationSource.setName("class.alternativePopulationSource");
         alternativePopulationSource.operationChooserVisible(false);
         alternativePopulationSource.onChange(() -> configurationDirty = true);
+        additionalPopulations.setName("class.additionalPopulations");
+        additionalPopulations.kinds(additionalPopulation.choices());
+        additionalPopulations.factory(choice ->
+                new SourceRecipe(choice.provider().id(), choice.operation().id(), Map.of()));
+        additionalPopulations.describe(this::additionalPopulationDescription);
+        additionalPopulations.selectionChanged(recipe -> {
+            additionalPopulation.show(recipe);
+            additionalPopulation.setVisible(recipe != null);
+        });
+        additionalPopulations.onChange(() -> configurationDirty = true);
         additionalPopulation.setName("class.additionalPopulation");
-        additionalPopulation.onChange(() -> configurationDirty = true);
-        useAdditionalPopulation.addItemListener(event -> {
-            additionalPopulation.setVisible(useAdditionalPopulation.isSelected());
+        additionalPopulation.operationChooserVisible(false);
+        additionalPopulation.onChange(() -> {
+            additionalPopulations.replaceSelected(additionalPopulation.recipe());
             configurationDirty = true;
         });
         populationSource.setName("class.populationSource");
@@ -285,10 +302,8 @@ public class ClassSourcePanel extends JPanel {
         // — a saved relation must still show its name on load.
         triple.show(clazz, projectModel);
         showPopulationSource(ClassSourceBindings.alternativePopulationSource(clazz));
-        var additional = ClassSourceBindings.additionalPopulationSource(clazz);
-        useAdditionalPopulation.setVisible(clazz.classKind() == ClassKind.SOURCE);
-        additionalPopulation.show(additional);
-        useAdditionalPopulation.setSelected(additional != null);
+        additionalPopulations.setVisible(clazz.classKind() == ClassKind.SOURCE);
+        additionalPopulations.show(ClassSourceBindings.additionalPopulationSources(clazz));
         excludeTypesField.setText(String.join(" ", m.excludedTypeQids()));
 
         limitSpinner.setValue(Math.max(1, m.limit()));
@@ -580,7 +595,7 @@ public class ClassSourcePanel extends JPanel {
         usePopulationHierarchy.setVisible(false);
         GridBagUtils.wideRow(form, y++, usePopulationHierarchy);
         GridBagUtils.wideRow(form, y++, populationHierarchyForm);
-        GridBagUtils.wideRow(form, y++, useAdditionalPopulation);
+        GridBagUtils.wideRow(form, y++, additionalPopulations);
         GridBagUtils.wideRow(form, y++, additionalPopulation);
         additionalPopulation.setVisible(false);
         GridBagUtils.wideRow(form, y, summaryLabel);
@@ -1189,12 +1204,19 @@ public class ClassSourcePanel extends JPanel {
                         ? null : alternativePopulationSource.recipe();
         ClassSourceBindings.alternativePopulationSource(clazz, alternative);
         if (clazz.classKind() == ClassKind.SOURCE) {
-            var extra = useAdditionalPopulation.isSelected() ? additionalPopulation.recipe() : null;
-            if (draft && useAdditionalPopulation.isSelected() && extra == null) {
-                throw new IllegalArgumentException("Choose a source for the additional candidates.");
-            }
-            ClassSourceBindings.additionalPopulationSource(clazz, extra);
+            ClassSourceBindings.additionalPopulationSources(clazz, additionalPopulations.values());
         }
+    }
+
+    private String additionalPopulationDescription(SourceRecipe recipe) {
+        for (var choice : additionalPopulation.choices()) {
+            if (!choice.provider().id().equals(recipe.providerId())
+                    || !choice.operation().id().equals(recipe.operationId())) continue;
+            var target = SourceBindingTarget.additionalClassPopulation(clazz.className());
+            var detail = choice.operation().contributionInput(new SourceBinding(target, recipe));
+            return detail.isBlank() ? choice.toString() : choice.provider().displayName() + " · " + detail;
+        }
+        return recipe.providerId() + " · " + recipe.operationId();
     }
 
     // --- Identity & label (canonicalization) ---
@@ -1234,7 +1256,7 @@ public class ClassSourcePanel extends JPanel {
         aliasesBox.setEnabled(hasClass && clazz.classKind() == ClassKind.SOURCE);
         // Only a source class has an independent population to choose a source for.
         populationSource.setEnabled(hasClass && clazz.classKind() == ClassKind.SOURCE);
-        useAdditionalPopulation.setEnabled(hasClass && clazz.classKind() == ClassKind.SOURCE);
+        additionalPopulations.allowAdding(hasClass && clazz.classKind() == ClassKind.SOURCE);
         wikipediaArticleBox.setEnabled(
                 hasClass && clazz.classKind() == ClassKind.SOURCE);
     }
@@ -1306,9 +1328,8 @@ public class ClassSourcePanel extends JPanel {
         populationAncestorsRow.applicable(false);
         usePopulationHierarchy.setVisible(false);
         populationHierarchyForm.setVisible(false);
-        useAdditionalPopulation.setSelected(false);
-        useAdditionalPopulation.setVisible(false);
-        additionalPopulation.show(null);
+        additionalPopulations.show(List.of());
+        additionalPopulations.setVisible(false);
         triple.show(null, projectModel);
         showPopulationSource(null);
         representations.show(List.of(), List.of());

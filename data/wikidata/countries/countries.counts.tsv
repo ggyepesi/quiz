@@ -2,3 +2,4 @@
 # counts every saved entity by class membership (ids include statement ids); classes overlap, so columns may exceed total
 2026-12-07T09:58:49	total=979	Capital=295	Country=250	Language=215	Currency=169	USState=50
 2026-12-07T15:34:37	total=979	Capital=295	Country=250	Language=215	Currency=169	USState=50
+2026-12-08T23:36:26	total=996	Capital=300	Country=260	Language=215	Currency=171	USState=50

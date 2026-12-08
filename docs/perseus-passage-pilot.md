@@ -30,7 +30,7 @@ persist the change. Browsing does not generate passages, change Build, or run th
 ## Run a review
 
 1. Open **Mythology** in Unified Workbench. If your snapshot predates the pilot,
-   load the existing characters with **Build → Project → Load instances** if they
+   load the existing characters with **Load instances** in **Build → Project → Saved instances** if they
    are not already loaded. Select **ClassicalWork**, then choose **Build → Project →
    Run a single step → Generate class to add**. Click **Execute**, then **Add to loaded
    instances**. This adds *Library* (Q817383) in memory without regenerating the

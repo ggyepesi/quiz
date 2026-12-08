@@ -63,6 +63,7 @@ public final class DiscoveryWorkbench extends JPanel implements AutoCloseable {
 
     private final BoundedInstanceSelection selection;
     private final WikipediaDiscoveryPanel wikipedia;
+    private final WikipediaCategoryMatchPanel categoryMatches;
     private final CommonsDiscoveryPanel commons;
     private final PageviewsDiscoveryPanel pageviews;
     private final WikidataStatementDiscoveryPanel wikidata;
@@ -122,6 +123,7 @@ public final class DiscoveryWorkbench extends JPanel implements AutoCloseable {
                 }, MAXIMUM, DEFAULT_SAMPLE, "entities",
                 value -> WikidataIds.isQid(value.qid()), "have Wikidata QIDs");
         wikipedia = new WikipediaDiscoveryPanel(domain, selection);
+        categoryMatches = new WikipediaCategoryMatchPanel(domain::domain, selection, queries);
         commons = new CommonsDiscoveryPanel(domain, selection);
         pageviews = new PageviewsDiscoveryPanel(selection);
         wikidata = new WikidataStatementDiscoveryPanel(domain, selection, queries);
@@ -152,6 +154,7 @@ public final class DiscoveryWorkbench extends JPanel implements AutoCloseable {
         this.selection = java.util.Objects.requireNonNull(selection);
         List<String> unavailable = new java.util.ArrayList<>();
         wikipedia = new WikipediaDiscoveryPanel(domain, selection);
+        categoryMatches = new WikipediaCategoryMatchPanel(domain::domain, selection, queries);
         commons = new CommonsDiscoveryPanel(domain, selection);
         pageviews = new PageviewsDiscoveryPanel(selection);
         wikidata = new WikidataStatementDiscoveryPanel(domain, selection, queries);
@@ -247,6 +250,7 @@ public final class DiscoveryWorkbench extends JPanel implements AutoCloseable {
     /** Invalidate the old scope and results after the host replaces the loaded data. */
     public void refreshInstances() {
         wikipedia.refreshProject();
+        categoryMatches.refresh();
         membershipSources.refresh();
         manto.refresh();
         selection.resetInstances();
@@ -263,6 +267,8 @@ public final class DiscoveryWorkbench extends JPanel implements AutoCloseable {
                 WikipediaDiscoveryPanel.FETCH_ARTICLES,
                 "Fetch selected articles", wikipedia,
                 () -> wikipedia.selectAction(WikipediaDiscoveryPanel.FETCH_ARTICLES));
+        addAction(Source.WIKIPEDIA, wikipediaSource, WikipediaCategoryMatchPanel.ACTION,
+                WikipediaCategoryMatchPanel.TITLE, categoryMatches, null);
 
         var commonsSource = addSource(Source.COMMONS);
         addAction(Source.COMMONS, commonsSource,
@@ -331,6 +337,7 @@ public final class DiscoveryWorkbench extends JPanel implements AutoCloseable {
             }
         };
         wikipedia.setResultListener(listener);
+        categoryMatches.setResultListener(listener);
         membershipSources.setResultListener(listener);
         commons.setResultListener(listener);
         pageviews.setResultListener(listener);
@@ -403,7 +410,7 @@ public final class DiscoveryWorkbench extends JPanel implements AutoCloseable {
 
     /** Whether every running source may stop; keeping each is the default. */
     public boolean requestStopRun(Component owner) {
-        if (!(wikipedia.requestStopRun(owner) && commons.requestStopRun(owner)
+        if (!(wikipedia.requestStopRun(owner) && categoryMatches.requestStopRun(owner) && commons.requestStopRun(owner)
                 && pageviews.requestStopRun(owner)
                 && wikidata.requestStopRun(owner) && manto.requestStopRun(owner))) return false;
         for (RelatedRecordDiscoveryPanel panel : relatedRecords) {
@@ -414,7 +421,7 @@ public final class DiscoveryWorkbench extends JPanel implements AutoCloseable {
 
     /** Stops running sources, then asks about configuration this window owns. */
     public boolean requestClose(Component owner) {
-        if (!(commons.requestStopRun(owner) && pageviews.requestStopRun(owner)
+        if (!(categoryMatches.requestStopRun(owner) && commons.requestStopRun(owner) && pageviews.requestStopRun(owner)
                 && wikidata.requestStopRun(owner) && manto.requestStopRun(owner))) return false;
         for (RelatedRecordDiscoveryPanel panel : relatedRecords) {
             if (!panel.requestStopRun(owner)) return false;
@@ -426,6 +433,7 @@ public final class DiscoveryWorkbench extends JPanel implements AutoCloseable {
         if (closed) return;
         closed = true;
         wikipedia.close();
+        categoryMatches.close();
         membershipSources.close();
         commons.close();
         pageviews.close();

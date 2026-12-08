@@ -22,7 +22,7 @@ public enum SourceBindingSlot {
      *  from the primary value: accepting one is an explicit curation decision. */
     CANDIDATE_EVIDENCE("candidate-evidence", BindingScope.FIELD_VALUE, true),
     FALLBACK_FIELD_VALUE("additional-source", BindingScope.FIELD_VALUE),
-    ADDITIONAL_CLASS_POPULATION("additional-population", BindingScope.CLASS_POPULATION);
+    ADDITIONAL_CLASS_POPULATION("additional-population", BindingScope.CLASS_POPULATION, true);
 
     private final String id;
     private final BindingScope scope;

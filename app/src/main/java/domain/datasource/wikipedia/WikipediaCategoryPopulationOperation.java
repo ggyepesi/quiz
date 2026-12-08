@@ -86,6 +86,11 @@ public final class WikipediaCategoryPopulationOperation
                         category, limit, readers));
     }
 
+    /** Read the same bounded article evidence used for population acquisition, before projecting it to identities. */
+    List<WikiProjectArticle> articles(SourceRecipe recipe, QueryContext context) throws Exception {
+        return new CategoryMembersQuery(category(recipe), limit(recipe), readers).read(context).articles();
+    }
+
     public static String category(SourceRecipe recipe) {
         String value = recipe == null ? "" : recipe.parameter(CATEGORY).trim();
         if (value.isBlank()) {
@@ -134,6 +139,8 @@ public final class WikipediaCategoryPopulationOperation
                 qids.stream().map(EntityRef::wikidata).toList(), unresolved);
     }
 
+    private record CategoryRead(List<WikiProjectArticle> articles, AcquiredPopulation population) { }
+
     private record CategoryMembersQuery(
             String category,
             int limit,
@@ -159,6 +166,10 @@ public final class WikipediaCategoryPopulationOperation
         }
 
         @Override public AcquiredPopulation execute(QueryContext context) throws Exception {
+            return read(context).population();
+        }
+
+        private CategoryRead read(QueryContext context) throws Exception {
             context.cancellation().throwIfCancelled();
             return context.step(category, queryType(), skeleton(), parameters(), step -> {
                 WikiProjectCategoryReader reader = readers.get();
@@ -208,7 +219,7 @@ public final class WikipediaCategoryPopulationOperation
                         + result.members().size() + " resolved QID(s), "
                         + result.unresolvedSourceRecords().size()
                         + " article(s) without a Wikidata QID" + bound);
-                return result;
+                return new CategoryRead(articles, result);
             });
         }
 

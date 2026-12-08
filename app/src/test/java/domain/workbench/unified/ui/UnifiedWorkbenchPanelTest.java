@@ -256,7 +256,7 @@ class UnifiedWorkbenchPanelTest {
         try {
             SwingUtilities.invokeAndWait(() -> {
                 workbench.onInstancesShown(shown::set);
-                selectAction(workbench, "Load instances");
+                selectAction(workbench, "Saved instances");
                 var show = find(workbench, JButton.class, button -> "load.instances.show".equals(button.getName()));
                 assertTrue(show.isEnabled(), "the navigator already loaded the saved run");
                 show.doClick(0);
@@ -1113,7 +1113,7 @@ class UnifiedWorkbenchPanelTest {
             panel.set(workbench);
             workbench.onInstancesShown(shown::add);
             assertFalse(hasField(workbench, "rank"), "the open project predates the field");
-            selectAction(workbench, "Load instances");
+            selectAction(workbench, "Saved instances");
             var curation = ManualCuration.fileForSnapshot(snapshot.toFile());
             var autofix = CorrectionsSidecar.beside(snapshot.toFile(), ".autofix.json");
             String readiness = loadStatus(workbench);
@@ -1140,7 +1140,7 @@ class UnifiedWorkbenchPanelTest {
                 assertEquals(List.of(new UnifiedWorkbenchPanel.InstancesShown(
                         "Saved instances (2) — " + snapshot.getFileName(), true)), shown,
                         "Load instances opens the instances window, titled with what it holds");
-                assertEquals("Project", actionNode(workbench, "Load instances").getParent().toString());
+                assertEquals("Project", actionNode(workbench, "Saved instances").getParent().toString());
                 assertEquals("Run graph", actionNode(workbench, "Review graph decisions").getParent().toString());
                 assertEquals(List.of("Q1", "Q2"), cards.displayedObjectsByType().get("Position").stream()
                         .map(objectview.Viewable::getIdentifier).sorted().toList());
@@ -1151,10 +1151,10 @@ class UnifiedWorkbenchPanelTest {
                 assertTrue(find(runControls, JButton.class, b -> "Run report".equals(b.getText())).isEnabled());
                 assertEquals("2 saved instances loaded from " + snapshot + ".", loadStatus(workbench));
 
-                // Leaving and reselecting Load instances used to show the pre-load text, as
+                // Leaving and reselecting Saved instances used to show the pre-load text, as
                 // if nothing were loaded; the loaded state stays, and the window reopens.
                 selectAction(workbench, "Build project");
-                selectAction(workbench, "Load instances");
+                selectAction(workbench, "Saved instances");
                 assertTrue(loadStatus(workbench).startsWith("2 saved instances loaded from "
                         + snapshot + ". Show instances opens them"), loadStatus(workbench));
                 shown.clear();
@@ -1333,7 +1333,7 @@ class UnifiedWorkbenchPanelTest {
     }
 
     private static void startLoadingInstances(UnifiedWorkbenchPanel workbench) {
-        selectAction(workbench, "Load instances");
+        selectAction(workbench, "Saved instances");
         find(workbench, JButton.class, button -> "Load instances".equals(button.getText())).doClick();
     }
 
@@ -1559,7 +1559,7 @@ class UnifiedWorkbenchPanelTest {
         SwingUtilities.invokeAndWait(() -> {
             var workbench = new UnifiedWorkbenchPanel(opened.domain());
             panel.set(workbench);
-            selectAction(workbench, "Load instances");
+            selectAction(workbench, "Saved instances");
             find(workbench, JButton.class, button -> "Load instances".equals(button.getText())).doClick();
             assertTrue(loadStatus(workbench).contains("before loading instances."));
             assertTrue(loadStatus(workbench).contains(project.modelFile().getPath()));
@@ -1866,7 +1866,7 @@ class UnifiedWorkbenchPanelTest {
                 assertEquals(0, CurationStaging.pendingCount(curationOf(loaded)));
                 assertMergedPlace(loaded);
                 workbench.onInstancesShown(ignored -> {});
-                selectAction(workbench, "Load instances");
+                selectAction(workbench, "Saved instances");
                 find(workbench, JButton.class, button -> "load.instances.show".equals(button.getName())).doClick(0);
             });
             var workbench = window.get();

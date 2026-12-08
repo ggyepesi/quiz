@@ -85,7 +85,14 @@
     button: Find related objects…  (disabled)
     label: Matching subjects become instances of this class.
   check: Restrict population to a hierarchy
-  check: Add candidates from another source
+  box: Additional population sources
+    list
+    label: Add:
+    combo: 3 item(s)
+    button: Add  (disabled)
+    button: Remove  (disabled)
+    button: Up  (disabled)
+    button: Down  (disabled)
 
 == Source class / Population limits and filters ==
   box: Class settings
@@ -1246,17 +1253,25 @@ Members of group (Member-side claim): Related record → P463 → this record
     text: [2]
     check: Unlimited
     label: Keep candidates at a limit node or within 2 links below one.
-  check: Add candidates from another source
-  combo: 2 item(s)
+  box: Additional population sources
+    list
+    label: Add:
+    combo: 3 item(s)
+    button: Add  (disabled)
+    button: Remove
+    button: Up  (disabled)
+    button: Down  (disabled)
   label: Wikipedia article *:
   text: [List of trees and shrubs by taxonomic family]
   label: Table column *:
   text: [Scientific name]
   label: Filter column:
   text: []
-  label: Allowed cell values:
+  label: Filter comparison:
+  combo: 3 item(s)
+  label: Filter values:
   text: []
-  label: Wikipedia article: The English Wikipedia article title. Table column: Use the same column heading in every matching table. Filter column: Optional heading of the column that decides which rows to keep. Allowed cell values: Match the full cell text. Separate multiple values with |.
+  label: Wikipedia article: The English Wikipedia article title. Table column: Use the same column heading in every matching table. Filter column: Optional heading of the column that decides which rows to keep. Filter comparison: Keep matches by cell text or linked article title, or exclude matching cell text. Filter values: Separate multiple values with |.
 
 == TransformApp configuration / Population transformation ==
   box: Project
@@ -1762,7 +1777,7 @@ Members of group (Member-side claim): Related record → P463 → this record
   button: Open saved query log…
   button: Save domain…
 
-== Unified Workbench / Load instances ==
+== Unified Workbench / Saved instances ==
   box: Project
   button: Rename class  (disabled)
   button: Add class

@@ -13,6 +13,7 @@ import domain.datasource.EntityRef;
 import domain.datasource.api.DatasourceOperation;
 import domain.datasource.api.DatasourceProvider;
 import domain.datasource.api.DatasourceRegistry;
+import domain.datasource.api.SourceBinding;
 import domain.datasource.api.SourceBindingTarget;
 import domain.datasource.api.SourceExecutionPlan;
 import domain.datasource.api.SourceRecipe;
@@ -83,6 +84,56 @@ class WikipediaTablePopulationOperationTest {
         assertTrue(population.unresolvedSourceRecords().isEmpty());
     }
 
+    @Test void filtersByLinkedArticleOrExcludedCellTextAcrossWrappedHeaders() throws Exception {
+        var requested = new ArrayList<String>();
+        var operation = new WikipediaTablePopulationOperation(new WikipediaArticleClient(uri -> page("""
+                <table class="wikitable">
+                <tr><th>Common<br>name</th><th>Code</th></tr>
+                <tr><td><a href="/wiki/First">First country</a><sup>[1]</sup></td><td>AA</td></tr>
+                <tr><td><a href="/wiki/Name_in_the_standard">Second country</a></td><td>BB</td></tr>
+                <tr><td><a href="/wiki/Category_explainer">Other territories</a></td></tr>
+                </table>
+                """)), titles -> {
+            requested.addAll(titles);
+            return resolvedFixtureLinks();
+        });
+        var byCode = new SourceRecipe("wikipedia", operation.id(), Map.of(
+                "article", TITLE, "column", "Common name", "filterColumn", "Code",
+                "filterComparison", "Exclude cell text", "filterValues", "BB"));
+        var byTitle = new SourceRecipe("wikipedia", operation.id(), Map.of(
+                "article", TITLE, "column", "Common name", "filterColumn", "Common name",
+                "filterComparison", "Linked article title", "filterValues", "First"));
+        for (var recipe : List.of(byCode, byTitle)) {
+            var population = operation.acquisition(recipe).query().execute(new QueryContext());
+            assertEquals(List.of(EntityRef.wikidata("Q1")), population.members());
+        }
+        assertEquals(List.of("First", "First"), requested);
+    }
+
+    @Test void additionalRecipesMergeIdentityAndKeepBothCitations() throws Exception {
+        var model = new GeneratedProjectModelStore().load(new File("../data/wikidata/countries/countries.model.json"));
+        var country = model.rootClass();
+        var target = SourceBindingTarget.additionalClassPopulation(country.className());
+        var operation = new WikipediaTablePopulationOperation(new WikipediaArticleClient(uri ->
+                page(uri.toString().contains("First%20roster") ? 123 : 456, """
+                        <table class="wikitable"><tr><th>Names</th></tr>
+                        <tr><td><a href="/wiki/First">First</a></td></tr>
+                        </table>
+                        """)), titles -> resolvedFixtureLinks());
+        var plan = SourceExecutionPlan.compile(List.of("First roster", "Second roster").stream().map(title ->
+                new SourceBinding(target, new SourceRecipe("wikipedia", operation.id(),
+                        Map.of("article", title, "column", "Names")))).toList(), tableRegistry(operation));
+        var pipeline = new GenerationPipeline();
+        var additional = PopulationSourceExecution.additionalPopulation(country, plan, () -> pipeline.plan(model),
+                new QueryContext(), GenerationLog.NOOP);
+        assertEquals(1, additional.plans().size());
+        assertEquals(Set.of("Q1"), additional.plans().getFirst().includedQids());
+        assertEquals(List.of("https://en.wikipedia.org/wiki/Special:PermanentLink/123#:~:text=First",
+                        "https://en.wikipedia.org/wiki/Special:PermanentLink/456#:~:text=First"),
+                additional.sources().get(EntityRef.wikidata("Q1")).stream()
+                        .map(source -> source.url()).toList());
+    }
+
     @Test
     void theShippedSecondSourceSuppliesBunyaToTheExistingTreeHierarchy(@TempDir File directory) throws Exception {
         var model = new GeneratedProjectModelStore().load(new File("../data/wikidata/trees/trees.model.json"));
@@ -123,12 +174,7 @@ class WikipediaTablePopulationOperationTest {
                 }
             };
         });
-        var registry = new DatasourceRegistry(List.of(new DatasourceProvider() {
-            @Override public String id() { return "wikipedia"; }
-            @Override public String displayName() { return "Wikipedia"; }
-            @Override public List<DatasourceOperation> operations() { return List.of(operation); }
-        }));
-        var plan = SourceExecutionPlan.compile(List.of(binding), registry);
+        var plan = SourceExecutionPlan.compile(List.of(binding), tableRegistry(operation));
         assertEquals("Q10884", tree.membership().qids().getFirst());
         var pipeline = new GenerationPipeline();
         var log = new ArrayList<String>();
@@ -235,8 +281,30 @@ class WikipediaTablePopulationOperationTest {
         assertTrue(error.getMessage().contains("no table column named Scientific name"));
     }
 
+    private static Query<Map<String, String>> resolvedFixtureLinks() {
+        return new Query<>() {
+            @Override public String purpose() { return "Resolve fixture links"; }
+            @Override public String skeleton() { return "Fixture titles"; }
+            @Override public Map<String, String> parameters() { return Map.of(); }
+            @Override public int rowCount(Map<String, String> result) { return result.size(); }
+            @Override public Map<String, String> execute(QueryContext context) { return Map.of("First", "Q1"); }
+        };
+    }
+
+    private static DatasourceRegistry tableRegistry(WikipediaTablePopulationOperation operation) {
+        return new DatasourceRegistry(List.of(new DatasourceProvider() {
+            @Override public String id() { return "wikipedia"; }
+            @Override public String displayName() { return "Wikipedia"; }
+            @Override public List<DatasourceOperation> operations() { return List.of(operation); }
+        }));
+    }
+
     private static String page(String html) throws Exception {
+        return page(123, html);
+    }
+
+    private static String page(int revision, String html) throws Exception {
         return new ObjectMapper().writeValueAsString(Map.of("parse",
-                Map.of("title", TITLE, "text", html, "revid", 123)));
+                Map.of("title", TITLE, "text", html, "revid", revision)));
     }
 }

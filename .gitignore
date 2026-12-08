@@ -85,3 +85,6 @@ data/wikidata/.natural-earth-cache/
 
 # Local workspace created by the runnable demo.
 /.quiz-demo/
+
+# Written by PanelLayoutIsCheckedInTest when the layout differs from docs/panel-layout.txt.
+/docs/panel-layout.actual.txt

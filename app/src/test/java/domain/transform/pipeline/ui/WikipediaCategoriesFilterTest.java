@@ -46,9 +46,9 @@ class WikipediaCategoriesFilterTest {
         var store = new GeneratedProjectModelStore();
         store.save(store.load(saved.modelFile("Taxonomy")), storage.modelFile("Taxonomy"));
         var model = store.load(saved.modelFile("Trees"));
-        ClassSourceBindings.additionalPopulationSource(model.findClass("Tree"),
-                new SourceRecipe(WikipediaDatasourceProvider.ID, WikipediaTablePopulationOperation.ID,
-                        Map.of("article", "List of trees", "column", "Scientific name")));
+        ClassSourceBindings.additionalPopulationSources(model.findClass("Tree"),
+                List.of(new SourceRecipe(WikipediaDatasourceProvider.ID, WikipediaTablePopulationOperation.ID,
+                        Map.of("article", "List of trees", "column", "Scientific name"))));
         var modelFile = storage.modelFile("Trees");
         store.save(model, modelFile);
         var bunya = tree("Q782275", "Araucaria bidwillii");

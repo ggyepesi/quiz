@@ -2,16 +2,22 @@ package domain.compile.transform;
 
 import canonical.CanonicalizationPlan;
 import canonical.CanonicalizationEngine;
+import canonical.KeyComponent;
 import canonical.KeyedReduction;
+import canonical.StableKey;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import domain.compile.CanonicalizationPlans;
 import domain.runtime.WikidataDynamicObject;
-import domain.runtime.WikidataDynamicObjectJsonStore;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedProjectModel;
 import domain.config.GeneratedProjectModelStore;
+import domain.testing.SavedDomainSnapshot;
 
 import java.io.File;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -39,18 +45,13 @@ class KeyedReductionParityTest {
     private record Domain(GeneratedProjectModel model,
                           Map<String, List<WikidataDynamicObject>> byClass) { }
 
-    private static Domain load(String name) throws Exception {
-        File dir = new File("../data/wikidata/" + name);
-        GeneratedProjectModel model = new GeneratedProjectModelStore()
-                .load(new File(dir, name + ".model.json"));
-        List<WikidataDynamicObject> all = new WikidataDynamicObjectJsonStore()
-                .loadAll(new File(dir, name + ".snapshot.json"));
+    private static Domain load(SavedDomainSnapshot snapshot, Path workspace) throws Exception {
         Map<String, List<WikidataDynamicObject>> byClass = new LinkedHashMap<>();
-        for (WikidataDynamicObject object : all) {
+        for (WikidataDynamicObject object : snapshot.loadObjects()) {
             if (object == null || object.typeKey() == null) continue;
             byClass.computeIfAbsent(object.typeKey(), ignored -> new ArrayList<>()).add(object);
         }
-        return new Domain(model, byClass);
+        return new Domain(snapshot.loadModel(workspace), byClass);
     }
 
     /**
@@ -62,33 +63,29 @@ class KeyedReductionParityTest {
      * kept two records the model says are one; a split cannot happen without the key
      * meaning something different.
      */
-    @Test void reducingWhatTheOldPathsProducedChangesNothing() throws Exception {
+    @ParameterizedTest
+    @MethodSource("domain.testing.SavedDomainSnapshot#examples")
+    void reducingWhatTheSavedPathsProducedChangesNothing(SavedDomainSnapshot snapshot, @TempDir Path workspace)
+            throws Exception {
         List<String> disagreements = new ArrayList<>();
-        for (String name : List.of("history", "nobelprizes", "oscarnominations")) {
-            Domain domain = load(name);
-            for (GeneratedClassModel clazz : domain.model().classes()) {
-                List<WikidataDynamicObject> instances =
-                        domain.byClass().getOrDefault(clazz.className(), List.of());
-                if (instances.isEmpty()) continue;
+        Domain domain = load(snapshot, workspace);
+        for (GeneratedClassModel clazz : domain.model().classes()) {
+            List<WikidataDynamicObject> instances =
+                    domain.byClass().getOrDefault(clazz.className(), List.of());
+            if (instances.isEmpty()) continue;
 
-                CanonicalizationPlan plan = CanonicalizationPlans.of(clazz);
-                if (!plan.identified()) continue;
+            CanonicalizationPlan plan = CanonicalizationPlans.of(clazz);
+            if (!plan.identified()) continue;
 
-                KeyedReduction.Result result = CanonicalizationEngine.canonicalize(
-                        plan, WikidataCandidates.of(instances),
-                        WikidataCandidates.stableForm());
+            KeyedReduction.Result result = CanonicalizationEngine.canonicalize(
+                    plan, WikidataCandidates.of(instances), WikidataCandidates.stableForm());
 
-                // Every saved instance survives as exactly one — not "is accounted
-                // for". Counting an unkeyed candidate as produced would let a policy
-                // that DROPS records pass parity, which is how the default came to be
-                // REJECT_CANDIDATE and would have discarded 99 real ones.
-                if (result.instances().size() != instances.size()) {
-                    disagreements.add(name + "/" + clazz.className() + ": "
-                            + instances.size() + " saved became "
-                            + result.instances().size() + " instance(s), "
-                            + result.reducedPartitions() + " combined, "
-                            + result.unkeyed().size() + " missing a key component");
-                }
+            // Count produced instances. An unkeyed candidate can be reported and still be dropped.
+            if (result.instances().size() != instances.size()) {
+                disagreements.add(clazz.className() + ": " + instances.size() + " saved became "
+                        + result.instances().size() + " instance(s), "
+                        + result.reducedPartitions() + " combined, "
+                        + result.unkeyed().size() + " missing a key component");
             }
         }
         assertEquals(List.of(), disagreements,
@@ -100,22 +97,17 @@ class KeyedReductionParityTest {
      * An entity's identity is its QID, qualified; a part's is the owner-plus-site key
      * composed when it was produced.
      */
-    @Test void identitiesAreReadFromWhatProductionAlreadyDecided() throws Exception {
-        Domain history = load("history");
-        var person = history.byClass().get("Person").get(0);
-        assertTrue(WikidataCandidates.of(person)
-                        .structuralIdentity(canonical.KeyComponent.Kind.SOURCE_IDENTITY)
-                        .startsWith(WikidataCandidates.NAMESPACE + ":Q"),
+    @Test void identitiesAreReadFromWhatProductionAlreadyDecided() {
+        var person = record("Q42", "Person");
+        assertEquals("wikidata:Q42", WikidataCandidates.of(person)
+                        .structuralIdentity(KeyComponent.Kind.SOURCE_IDENTITY),
                 "provider-qualified, so no two datasources collide by accident");
 
-        List<WikidataDynamicObject> names = history.byClass().getOrDefault("Name", List.of());
-        if (!names.isEmpty()) {
-            assertEquals(canonical.StableKey.encode(List.of(
-                            names.get(0).typeKey(), names.get(0).getIdentifier())),
-                    WikidataCandidates.of(names.get(0))
-                            .structuralIdentity(canonical.KeyComponent.Kind.OWNER_SITE_IDENTITY),
-                    "a part's identity was composed at production; it is read, not remade");
-        }
+        var name = record("Person:Q42:birthName", "Name");
+        name.part(true);
+        assertEquals(StableKey.encode(List.of("Name", "Person:Q42:birthName")),
+                WikidataCandidates.of(name).structuralIdentity(KeyComponent.Kind.OWNER_SITE_IDENTITY),
+                "the part keeps the identity assigned when it was produced");
     }
 
     /**
@@ -127,24 +119,18 @@ class KeyedReductionParityTest {
      * "q76555$82129A1D-…" for a holding, "Q72717$67ADCA97-…" for a nomination. The gap
      * this was documenting did not exist.
      */
-    @Test void aStatementsOccurrenceIdentityIsItsStatementId() throws Exception {
-        Domain history = load("history");
-        var holding = history.byClass().get("OfficeHolding").get(0);
-
-        String occurrence = WikidataCandidates.of(holding)
-                .structuralIdentity(canonical.KeyComponent.Kind.SOURCE_OCCURRENCE);
-        assertTrue(occurrence.startsWith(WikidataCandidates.NAMESPACE + ":"), occurrence);
-        assertTrue(occurrence.contains("$"),
-                "one claim on one entity, which is what an occurrence is: " + occurrence);
+    @Test void aStatementsOccurrenceIdentityIsItsStatementId() {
+        String statement = "Q42$82129a1d-4044-4af6-b1a7-032b12574320";
+        var holding = record(statement, "OfficeHolding");
+        assertEquals("wikidata:" + statement,
+                WikidataCandidates.of(holding).structuralIdentity(KeyComponent.Kind.SOURCE_OCCURRENCE));
     }
 
     /** An entity has no occurrence: it is not one assertion, it is a thing. */
-    @Test void anEntityHasNoOccurrenceIdentity() throws Exception {
-        Domain history = load("history");
-        var person = history.byClass().get("Person").get(0);
-
+    @Test void anEntityHasNoOccurrenceIdentity() {
+        var person = record("Q42", "Person");
         assertEquals("", WikidataCandidates.of(person)
-                .structuralIdentity(canonical.KeyComponent.Kind.SOURCE_OCCURRENCE));
+                .structuralIdentity(KeyComponent.Kind.SOURCE_OCCURRENCE));
     }
 
     /**
@@ -158,18 +144,31 @@ class KeyedReductionParityTest {
      * decision rather than a default.
      */
     @Test void recordsMissingAKeyComponentAreKeptAndCounted() throws Exception {
-        Domain oscars = load("oscarnominations");
-        GeneratedClassModel nomination = oscars.model().findClass("Nomination");
-        List<WikidataDynamicObject> saved = oscars.byClass().get("Nomination");
+        GeneratedProjectModel oscars = new GeneratedProjectModelStore().load(new File(
+                "../data/wikidata/oscarnominations/oscarnominations.model.json"));
+        GeneratedClassModel nomination = oscars.findClass("Nomination");
+        var complete = record("Q1$67adca97-2ff9-43ad-a4dc-0349086680ac", "Nomination");
+        complete.put("category", record("Q2", "Category"));
+        complete.put("forWork", record("Q3", "Work"));
+        complete.put("nominee", record("Q4", "Nominee"));
+        var withoutCeremony = record("Q1$67adca97-2ff9-43ad-a4dc-0349086680ad", "Nomination");
+        withoutCeremony.put("category", complete.get("category"));
+        withoutCeremony.put("forWork", complete.get("forWork"));
+        withoutCeremony.put("nominee", complete.get("nominee"));
+        complete.put("ceremony", record("Q5", "Ceremony"));
 
         KeyedReduction.Result result = CanonicalizationEngine.canonicalize(
                 CanonicalizationPlans.of(nomination),
-                WikidataCandidates.of(saved), WikidataCandidates.stableForm());
+                WikidataCandidates.of(List.of(complete, withoutCeremony)), WikidataCandidates.stableForm());
 
-        assertEquals(saved.size(), result.instances().size(),
-                "nothing is dropped for lacking a component");
-        assertTrue(result.unkeyed().size() > 0,
-                "and what lacked one is counted rather than passed over silently");
+        assertEquals(2, result.instances().size(), "a missing component does not drop the record");
+        assertEquals(1, result.unkeyed().size(), "the configured ceremony is missing on one record");
         assertTrue(result.report().contains("could not be keyed"), result.report());
+    }
+
+    private static WikidataDynamicObject record(String id, String type) {
+        var record = new WikidataDynamicObject(id, id);
+        record.type(type);
+        return record;
     }
 }

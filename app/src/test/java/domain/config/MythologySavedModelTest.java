@@ -1,10 +1,19 @@
 package domain.config;
 
+import domain.compile.transform.ProductCompiler;
 import domain.datasource.api.SourceBindingSlot;
 import domain.datasource.schema.FieldType;
+import domain.provenance.InstanceSources;
+import domain.provenance.WikidataSource;
+import domain.provenance.WikidataStatementSource;
+import domain.runtime.WikidataDynamicObject;
+import domain.runtime.WikidataDynamicObjectJsonStore;
+import objectview.field.FieldSet;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.File;
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -134,39 +143,57 @@ class MythologySavedModelTest {
                         .collect(java.util.stream.Collectors.joining(", "))).toList());
     }
 
-    @Test void savedRouteEvidenceDoesNotReplaceACharactersEntitySource()
+    @Test void savedRouteEvidenceDoesNotReplaceACharactersEntitySource(@TempDir File directory)
             throws Exception {
-        var loaded = new domain.runtime.WikidataDynamicObjectJsonStore()
-                .loadAllWithFieldGraph(new File(
-                        "../data/wikidata/mythology/mythology.snapshot.json"));
-        var selected = new java.util.ArrayList<>(loaded.objects().stream()
-                .filter(value -> List.of("Q22878", "Q27921410", "Q2666563",
-                        "Q21547808").contains(value.getIdentifier()))
-                .toList());
-        assertEquals(4, selected.size(), "the fixture contains Laocoön and three Acoetes");
         GeneratedProjectModel model = new GeneratedProjectModelStore().load(
                 new File("../data/wikidata/mythology/mythology.model.json"));
+        var laocoon = character("Q22878", "Laocoön");
+        laocoon.wikidataStatementSources(List.of(
+                statement("Q22878", "P40", "Q12748409"),
+                statement("Q12748409", "P22", "Q22878"),
+                statement("Q22878", "P40", ""),
+                statement("Q37737651", "P527", "Q12748409"),
+                statement("Q37737651", "P527", "Q3991395")));
+        var routedAcoetes = character("Q27921410", "Acoetes");
+        routedAcoetes.wikidataStatementSources(List.of(
+                statement("Q27921410", "P40", "Q22878"),
+                statement("Q22878", "P22", "Q27921410")));
+        var store = new WikidataDynamicObjectJsonStore();
+        var snapshot = new File(directory, "mythology.snapshot.json");
+        store.saveWithFieldGraph(List.of(laocoon, routedAcoetes,
+                character("Q2666563", "Acoetes"), character("Q21547808", "Acoetes")), snapshot, model);
+        var selected = new ArrayList<>(store.loadAllWithFieldGraph(snapshot).objects());
+        assertEquals(4, selected.size(), "the fixture contains Laocoön and three Acoetes");
 
-        domain.compile.transform.ProductCompiler.compile(model, selected);
+        ProductCompiler.compile(model, selected);
 
         for (var character : selected) {
-            var fields = objectview.field.FieldSet.of(character);
-            assertEquals(List.of(new domain.provenance.WikidataSource(
-                            character.getIdentifier())),
-                    domain.provenance.InstanceSources.backing(fields).read("wikidataSource"),
+            var fields = FieldSet.of(character);
+            assertEquals(List.of(new WikidataSource(character.getIdentifier())),
+                    InstanceSources.backing(fields).read("wikidataSource"),
                     character.getDisplayName() + " keeps its one QID source");
         }
-        var laocoon = selected.stream()
+        var reloadedLaocoon = selected.stream()
                 .filter(value -> "Q22878".equals(value.getIdentifier()))
                 .findFirst().orElseThrow();
-        assertEquals(5, ((List<?>) objectview.field.FieldSet.of(laocoon)
+        assertEquals(5, ((List<?>) FieldSet.of(reloadedLaocoon)
                 .read("wikidataStatements")).size(),
                 "route evidence remains separately inspectable");
-        var routedAcoetes = selected.stream()
+        var reloadedAcoetes = selected.stream()
                 .filter(value -> "Q27921410".equals(value.getIdentifier()))
                 .findFirst().orElseThrow();
-        assertEquals(2, ((List<?>) objectview.field.FieldSet.of(routedAcoetes)
+        assertEquals(2, ((List<?>) FieldSet.of(reloadedAcoetes)
                 .read("wikidataStatements")).size());
     }
 
+    private static WikidataDynamicObject character(String qid, String name) {
+        var character = new WikidataDynamicObject(qid, name);
+        character.type("Character");
+        return character;
+    }
+
+    private static WikidataStatementSource statement(String subject, String property, String object) {
+        return new WikidataStatementSource(subject + "$" + property + "-" + object,
+                subject, property, object, "");
+    }
 }

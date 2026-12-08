@@ -144,8 +144,7 @@ public final class SourceExecutionPlan {
         return target == null ? null : byTarget.get(target);
     }
 
-    /** Every step at a target. Candidate evidence is deliberately additive; all other
-     * targets contain at most one. */
+    /** Every prepared recipe at a target, in declaration order. */
     public List<Step> steps(SourceBindingTarget target) {
         if (target == null) return List.of();
         return steps.stream().filter(step -> target.equals(step.target())).toList();

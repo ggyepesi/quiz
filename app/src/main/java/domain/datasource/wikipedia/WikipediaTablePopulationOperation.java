@@ -39,6 +39,7 @@ public final class WikipediaTablePopulationOperation implements AcquiringClassPo
     public static final String COLUMN = "column";
     public static final String FILTER_COLUMN = "filterColumn";
     public static final String FILTER_VALUES = "filterValues";
+    public static final String FILTER_COMPARISON = "filterComparison";
     public static final String SOURCE_FIELD = "wikipediaPopulationSources";
     private static final int MAX_TITLES = 5_000;
 
@@ -87,7 +88,18 @@ public final class WikipediaTablePopulationOperation implements AcquiringClassPo
     private static String describes(SourceRecipe recipe) {
         return recipe.parameter(ARTICLE).strip() + " · " + recipe.parameter(COLUMN).strip()
                 + (recipe.parameter(FILTER_COLUMN).isBlank() ? ""
-                        : " · " + recipe.parameter(FILTER_COLUMN).strip() + " matches " + recipe.parameter(FILTER_VALUES).strip());
+                        : " · " + recipe.parameter(FILTER_COLUMN).strip() + " "
+                                + filterDescription(WikipediaTableRows.FilterComparison.configured(
+                                        recipe.parameter(FILTER_COMPARISON))) + " "
+                                + recipe.parameter(FILTER_VALUES).strip());
+    }
+
+    private static String filterDescription(WikipediaTableRows.FilterComparison comparison) {
+        return switch (comparison) {
+            case CELL_TEXT -> "matches";
+            case EXCLUDE_CELL_TEXT -> "excludes";
+            case LINKED_ARTICLE -> "links to";
+        };
     }
 
     @Override public List<ParameterDescriptor> parameters() {
@@ -98,8 +110,13 @@ public final class WikipediaTablePopulationOperation implements AcquiringClassPo
                         true, "", List.of(), "Use the same column heading in every matching table."),
                 new ParameterDescriptor(FILTER_COLUMN, "Filter column", ParameterDescriptor.Kind.TEXT,
                         false, "", List.of(), "Optional heading of the column that decides which rows to keep."),
-                new ParameterDescriptor(FILTER_VALUES, "Allowed cell values", ParameterDescriptor.Kind.TEXT,
-                        false, "", List.of(), "Match the full cell text. Separate multiple values with |."));
+                new ParameterDescriptor(FILTER_COMPARISON, "Filter comparison", ParameterDescriptor.Kind.CHOICE,
+                        false, WikipediaTableRows.FilterComparison.CELL_TEXT.label,
+                        java.util.Arrays.stream(WikipediaTableRows.FilterComparison.values())
+                                .map(value -> value.label).toList(),
+                        "Keep matches by cell text or linked article title, or exclude matching cell text."),
+                new ParameterDescriptor(FILTER_VALUES, "Filter values", ParameterDescriptor.Kind.TEXT,
+                        false, "", List.of(), "Separate multiple values with |."));
     }
 
     @Override public SourceValueSchema outputSchema() {
@@ -110,13 +127,14 @@ public final class WikipediaTablePopulationOperation implements AcquiringClassPo
         String title = recipe.parameter(ARTICLE).strip();
         String column = recipe.parameter(COLUMN).strip();
         String filterColumn = recipe.parameter(FILTER_COLUMN).strip();
+        var comparison = WikipediaTableRows.FilterComparison.configured(recipe.parameter(FILTER_COMPARISON));
         List<String> filterValues = java.util.Arrays.stream(recipe.parameter(FILTER_VALUES).split("\\|"))
                 .map(String::strip).filter(value -> !value.isEmpty()).distinct().toList();
         if (title.isBlank() || column.isBlank()) {
             throw new IllegalArgumentException("Enter a Wikipedia article and table column.");
         }
         if (filterColumn.isBlank() != filterValues.isEmpty()) {
-            throw new IllegalArgumentException("Enter both the filter column and its allowed cell values.");
+            throw new IllegalArgumentException("Enter both the filter column and its values.");
         }
         Query<AcquiredPopulation> query = new Query<>() {
             @Override public String purpose() { return "Find candidates in a Wikipedia table column"; }
@@ -130,7 +148,7 @@ public final class WikipediaTablePopulationOperation implements AcquiringClassPo
                 var article = page.article().structuredArticle();
                 var selection = filterValues.isEmpty()
                         ? WikipediaTableRows.selectColumn(article, column)
-                        : WikipediaTableRows.selectColumn(article, column, filterColumn, filterValues);
+                        : WikipediaTableRows.selectColumn(article, column, filterColumn, filterValues, comparison);
                 if (selection.matchingTables() == 0) {
                     String missing = filterValues.isEmpty() ? "no table column named " + column
                             : "no table with both " + column + " and " + filterColumn;
@@ -139,7 +157,7 @@ public final class WikipediaTablePopulationOperation implements AcquiringClassPo
                 var titles = selection.rows().stream().flatMap(row -> row.displayLinks().stream())
                         .map(link -> link.targetTitle()).distinct().toList();
                 if (!filterValues.isEmpty() && titles.isEmpty()) {
-                    throw new IOException("No linked entries in " + column + " match the allowed values in "
+                    throw new IOException("No linked entries in " + column + " pass the filter on "
                             + filterColumn + " in " + title);
                 }
                 if (titles.size() > MAX_TITLES) {

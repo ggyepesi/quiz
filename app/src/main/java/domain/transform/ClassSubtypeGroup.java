@@ -19,13 +19,13 @@ public final class ClassSubtypeGroup extends EditableGroup
     private final java.util.function.BiPredicate<Viewable, String> membership;
 
     public ClassSubtypeGroup(String subtype, DomainModel domain) {
-        this(subtype, java.util.Objects.requireNonNull(domain, "domain")::isInstanceOf);
+        this(subtype, subtype, java.util.Objects.requireNonNull(domain, "domain")::isInstanceOf);
     }
 
     ClassSubtypeGroup(
-            String subtype,
+            String subtype, String caption,
             java.util.function.BiPredicate<Viewable, String> membership) {
-        super(subtype);
+        super(caption);
         this.subtype = java.util.Objects.requireNonNull(subtype, "subtype");
         this.membership = java.util.Objects.requireNonNull(membership, "membership");
         setRole(Role.BUCKET);

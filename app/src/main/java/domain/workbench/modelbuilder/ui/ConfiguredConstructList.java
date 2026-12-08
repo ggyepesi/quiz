@@ -37,6 +37,7 @@ final class ConfiguredConstructList<T, K> extends JPanel {
     private Function<K, T> factory = ignored -> null;
     private Consumer<T> beforeSelectionChanges = ignored -> { };
     private Consumer<T> selectionChanged = ignored -> { };
+    private Runnable changed = () -> { };
     private boolean addingEnabled = true;
     private boolean updating;
 
@@ -94,6 +95,10 @@ final class ConfiguredConstructList<T, K> extends JPanel {
 
     void selectionChanged(Consumer<T> value) {
         selectionChanged = value == null ? ignored -> { } : value;
+    }
+
+    void onChange(Runnable value) {
+        changed = value == null ? () -> { } : value;
     }
 
     void describe(Function<T, String> value) {
@@ -189,6 +194,7 @@ final class ConfiguredConstructList<T, K> extends JPanel {
         model.addElement(value);
         configured.setSelectedIndex(model.size() - 1);
         kind.setSelectedItem(null);
+        changed.run();
     }
 
     private void removeSelected() {
@@ -199,6 +205,7 @@ final class ConfiguredConstructList<T, K> extends JPanel {
         if (!model.isEmpty()) configured.setSelectedIndex(Math.min(index, model.size() - 1));
         else selectionChanged.accept(null);
         refreshButtons();
+        changed.run();
     }
 
     /** The children are an ordered list: their order is authored (written back with the
@@ -218,6 +225,7 @@ final class ConfiguredConstructList<T, K> extends JPanel {
             updating = false;
         }
         refreshButtons();
+        changed.run();
     }
 
     private void refreshButtons() {

@@ -270,10 +270,11 @@ class DiscoveryWorkbenchTest {
                         children(tree, root(tree)));
                 DefaultMutableTreeNode wikipedia = child(root(tree), "Wikipedia");
                 assertEquals(List.of("Analyze retained articles",
-                                "Fetch selected articles"),
+                                "Fetch selected articles", "Preview category matches"),
                         children(tree, wikipedia));
                 assertEquals(0, child(wikipedia, "Fetch selected articles").getChildCount(),
                         "result views appear only after the explicit action completes");
+                assertEquals(0, child(wikipedia, "Preview category matches").getChildCount());
             } finally {
                 workbench.close();
             }

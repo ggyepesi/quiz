@@ -1,13 +1,12 @@
 package domain.compile.transform;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIf;
 import domain.compile.ProjectModelCompiler;
 import domain.runtime.WikidataDynamicObject;
-import domain.runtime.WikidataDynamicObjectJsonStore;
 import domain.config.GeneratedProjectModel;
-import domain.config.GeneratedProjectModelStore;
+import domain.testing.SavedDomainSnapshot;
 
-import java.io.File;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -33,16 +32,20 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 class AggregateUsesTheCommonEngineTest {
 
+    private static final SavedDomainSnapshot NOBEL = SavedDomainSnapshot.local("nobelprizes");
+
     private static int size(Object value) {
         return value instanceof Collection<?> many ? many.size() : value == null ? 0 : 1;
     }
 
+    static boolean nobelSnapshotPresent() {
+        return NOBEL.exists();
+    }
+
+    @EnabledIf("nobelSnapshotPresent")
     @Test void nobelsPrizesAreTheSameAfterGroupingMovedToTheEngine() throws Exception {
-        File dir = new File("../data/wikidata/nobelprizes");
-        GeneratedProjectModel model = new GeneratedProjectModelStore()
-                .load(new File(dir, "nobelprizes.model.json"));
-        List<WikidataDynamicObject> all = new WikidataDynamicObjectJsonStore()
-                .loadAll(new File(dir, "nobelprizes.snapshot.json"));
+        GeneratedProjectModel model = NOBEL.loadModel();
+        List<WikidataDynamicObject> all = NOBEL.loadObjects();
 
         Map<String, WikidataDynamicObject> saved = new TreeMap<>();
         for (WikidataDynamicObject object : all) {

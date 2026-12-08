@@ -15,8 +15,10 @@ import domain.datasource.api.SourceBindingSlot;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
+import javax.swing.JList;
 import javax.swing.JSpinner;
 import javax.swing.JTextArea;
+import javax.swing.JTextField;
 import javax.imageio.ImageIO;
 import java.awt.Component;
 import java.awt.Container;
@@ -36,6 +38,31 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 // statement source. Everything it cannot see must survive its apply, because the
 // Statement editor is the single editor of those declarations.
 class ClassSourcePanelTest {
+
+    @Test void editingOneAdditionalPopulationPreservesEveryOtherSource() throws Exception {
+        var model = new GeneratedProjectModelStore().load(new File(
+                "../data/wikidata/countries/countries.model.json"));
+        var country = model.rootClass();
+        var before = ClassSourceBindings.additionalPopulationSources(country);
+        var panel = new ClassSourcePanel();
+        panel.setProjectModel(model);
+        panel.edit(country);
+        var sources = named(panel, "class.additionalPopulations", Container.class);
+        var configured = named(sources, "configured.constructs", JList.class);
+        var details = named(panel, "class.additionalPopulation", Container.class);
+        assertEquals(3, configured.getModel().getSize());
+        var values = named(details, "domain.datasource.parameter.filterValues", JTextField.class);
+        assertEquals(before.getFirst().parameter("filterValues"), values.getText());
+        values.setText("Kosovo");
+        configured.setSelectedIndex(2);
+        assertEquals("SH-AC | SH-HL | SH-TA",
+                named(details, "domain.datasource.parameter.filterValues", JTextField.class).getText());
+        assertEquals(before, ClassSourceBindings.additionalPopulationSources(country));
+        panel.applyEdits();
+        var after = ClassSourceBindings.additionalPopulationSources(country);
+        assertEquals("Kosovo", after.getFirst().parameter("filterValues"));
+        assertEquals(before.subList(1, 3), after.subList(1, 3));
+    }
 
     @Test void theSpainPopulationEditorLoadsAndAppliesTheScope() throws Exception {
         var model = new GeneratedProjectModelStore().load(new File(

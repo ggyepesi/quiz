@@ -109,13 +109,9 @@ public final class ClassSourceBindings {
         }
         // Synchronization removes/re-adds the population slot. Without one canonical
         // order, a freshly authored model and that same model after load hash
-        // differently even though every binding is identical.
+        // differently. The stable sort preserves the authored order within a slot.
         clazz.sourceBindings().sort(java.util.Comparator
-                .comparingInt((SourceBinding value) -> value.target().slot().ordinal())
-                .thenComparing(value -> value.target().scope().name())
-                .thenComparing(value -> value.target().fieldPath())
-                .thenComparing(value -> value.recipe().providerId())
-                .thenComparing(value -> value.recipe().operationId()));
+                .comparingInt(value -> value.target().slot().ordinal()));
     }
 
     /** Banks pending class edits and returns their bindings after storage validation. */
@@ -187,15 +183,17 @@ public final class ClassSourceBindings {
         return binding(clazz, SourceBindingSlot.ARTICLE_CORRESPONDENCE);
     }
 
-    public static SourceRecipe additionalPopulationSource(GeneratedClassModel clazz) {
-        var stored = binding(clazz, SourceBindingSlot.ADDITIONAL_CLASS_POPULATION);
-        return stored == null ? null : stored.recipe();
+    public static List<SourceRecipe> additionalPopulationSources(GeneratedClassModel clazz) {
+        return clazz.sourceBindings().stream()
+                .filter(binding -> binding.target().slot() == SourceBindingSlot.ADDITIONAL_CLASS_POPULATION)
+                .map(SourceBinding::recipe).toList();
     }
 
-    public static void additionalPopulationSource(GeneratedClassModel clazz, SourceRecipe recipe) {
-        replace(clazz, SourceBindingSlot.ADDITIONAL_CLASS_POPULATION,
-                recipe == null ? null : new SourceBinding(
-                        SourceBindingTarget.additionalClassPopulation(clazz.className()), recipe));
+    public static void additionalPopulationSources(GeneratedClassModel clazz, List<SourceRecipe> recipes) {
+        remove(clazz, SourceBindingSlot.ADDITIONAL_CLASS_POPULATION);
+        var target = SourceBindingTarget.additionalClassPopulation(clazz.className());
+        recipes.stream().distinct().map(recipe -> new SourceBinding(target, recipe))
+                .forEach(clazz.sourceBindings()::add);
     }
 
     /** The explicitly chosen non-Wikidata population producer, if any. */

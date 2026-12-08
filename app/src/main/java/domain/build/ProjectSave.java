@@ -195,6 +195,8 @@ public final class ProjectSave {
             Set<String> writtenTypes = WikidataDynamicObjectJsonStore
                     .rootClassNames(this.roots, this.groups, input.model());
             List<String> dropped = DomainSave.droppedClasses(writtenTypes, savedRootTypes).stream()
+                    .filter(type -> writtenTypes.stream()
+                            .noneMatch(written -> input.model().isSameOrSubclass(written, type)))
                     .filter(type -> !MembershipPattern.schemaOnlyBase(input.model().findClass(type), input.model()))
                     .toList();
             if (!dropped.isEmpty()) {

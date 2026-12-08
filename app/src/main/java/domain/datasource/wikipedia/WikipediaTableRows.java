@@ -13,6 +13,7 @@ import java.util.stream.Collectors;
 public final class WikipediaTableRows {
     private WikipediaTableRows() { }
 
+    private static final Pattern TABLE_WHITESPACE = Pattern.compile("(?U)\\s+");
     private static final Pattern LETTERED_ENTRY = Pattern.compile("(?<!\\S)([a-z])\\)\\s+");
     private static final Pattern EMPTY_ENTRY = Pattern.compile("[/—–-]+");
 
@@ -75,9 +76,27 @@ public final class WikipediaTableRows {
         return select(article, null, "", column, "");
     }
 
+    enum FilterComparison {
+        CELL_TEXT("Cell text"),
+        EXCLUDE_CELL_TEXT("Exclude cell text"),
+        LINKED_ARTICLE("Linked article title");
+
+        final String label;
+
+        FilterComparison(String label) { this.label = label; }
+
+        static FilterComparison configured(String value) {
+            if (value.isBlank()) return CELL_TEXT;
+            for (var comparison : values()) {
+                if (comparison.label.equals(value)) return comparison;
+            }
+            throw new IllegalArgumentException("Unknown table filter comparison: " + value);
+        }
+    }
+
     static Selection selectColumn(WikipediaArticle article, String column,
-            String filterColumn, List<String> allowedValues) {
-        return select(article, null, "", column, "", new RowFilter(filterColumn, allowedValues));
+            String filterColumn, List<String> values, FilterComparison comparison) {
+        return select(article, null, "", column, "", new RowFilter(filterColumn, values, comparison));
     }
 
     private static Selection select(WikipediaArticle article, String sectionPath,
@@ -304,7 +323,11 @@ public final class WikipediaTableRows {
     }
 
     private static boolean same(String left, String right) {
-        return clean(left).equalsIgnoreCase(clean(right));
+        return comparisonText(left).equalsIgnoreCase(comparisonText(right));
+    }
+
+    private static String comparisonText(String value) {
+        return TABLE_WHITESPACE.matcher(clean(value)).replaceAll(" ").strip();
     }
 
     private static String clean(String value) {
@@ -316,16 +339,23 @@ public final class WikipediaTableRows {
     private record Row(WikipediaArticle.TableRow source, List<PlacedCell> cells, List<PlacedCell> carried) { }
     private record SpannedCell(PlacedCell cell, int remaining) { }
 
-    private record RowFilter(String column, List<String> values) {
+    private record RowFilter(String column, List<String> values, FilterComparison comparison) {
         boolean matches(Row row, List<Column> columns) {
             // A carried cell can still describe this row. Only the links authored in this
             // row's own display cell are candidates.
-            return columns.stream().anyMatch(column ->
+            var cells = columns.stream().flatMap(column ->
                     java.util.stream.Stream.concat(
                             dataCells(row, column).stream(),
                             cellsAt(row.carried(), column.startColumn(), column.endColumn()).stream()
-                                    .filter(cell -> !cell.columnHeader()))
-                            .anyMatch(cell -> values.stream().anyMatch(value -> same(cell.value(), value))));
+                                    .filter(cell -> !cell.columnHeader()))).toList();
+            var candidates = comparison == FilterComparison.LINKED_ARTICLE
+                    ? cells.stream().flatMap(cell -> cell.links().stream())
+                            .map(WikipediaArticle.ArticleLink::targetTitle)
+                    : cells.stream().map(WikipediaArticle.TableCell::value);
+            boolean matched = candidates.anyMatch(candidate ->
+                    values.stream().anyMatch(value -> same(candidate, value)));
+            return comparison == FilterComparison.EXCLUDE_CELL_TEXT
+                    ? !cells.isEmpty() && !matched : matched;
         }
     }
     private record PlacedCell(

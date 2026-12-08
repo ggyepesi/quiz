@@ -180,9 +180,15 @@ class FieldSourceTypeRegistryCoverageTest {
         assertNotNull(mapping, location);
         FieldSourceBindings.LegacySourceCoverage coverage =
                 FieldSourceBindings.coverage(mapping.sourceType());
+        // A manual field runs no datasource; its values come from curation. It is valid
+        // only while nothing would run for it.
         if (coverage.kind() == FieldSourceBindings.LegacySourceKind.NO_BINDING) {
-            failures.add(model + " — " + location
-                    + " persists a manual source instead of curation");
+            long stored = bindings.stream()
+                    .filter(binding -> binding != null && binding.target().slot() == slot).count();
+            if (stored != 0) {
+                failures.add(model + " — " + location + " is manual but has " + stored
+                        + " datasource bindings in " + slot.id());
+            }
             return;
         }
         if (coverage.kind() != FieldSourceBindings.LegacySourceKind.REGISTRY_BINDING) return;

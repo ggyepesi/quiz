@@ -185,18 +185,27 @@ public final class PopulationSourceExecution {
             Supplier<RuleNode> compileRoot, work.QueryContext context, domain.runtime.GenerationLog log)
             throws Exception {
         if (clazz.isImported() || plan == null) return AdditionalPopulation.empty();
-        var step = plan.step(SourceBindingTarget.additionalClassPopulation(clazz.className()));
-        if (step == null) return AdditionalPopulation.empty();
-        var acquired = context == null ? null : context.optional(BuildCandidates.class);
-        var population = acquired == null ? acquirePopulation(step, context, log) : acquired.population(step, context, log);
-        var qids = qidsOf(population);
-        var allowed = clazz.instanceMapping().allowedQids();
+        var steps = plan.steps(SourceBindingTarget.additionalClassPopulation(clazz.className()));
+        if (steps.isEmpty()) return AdditionalPopulation.empty();
+        var cache = context == null ? null : context.optional(BuildCandidates.class);
+        var members = new LinkedHashSet<String>();
+        var sources = new LinkedHashMap<EntityRef, LinkedHashSet<PopulationSource>>();
+        var mapping = clazz.instanceMapping();
+        for (var step : steps) {
+            var population = cache == null
+                    ? acquirePopulation(step, context, log) : cache.population(step, context, log);
+            for (var member : population.members()) {
+                if (!mapping.allowedQids().isEmpty() && !mapping.allowedQids().contains(member.id())) continue;
+                members.add(member.id());
+                sources.computeIfAbsent(member, ignored -> new LinkedHashSet<>())
+                        .addAll(population.sources().getOrDefault(member, List.of()));
+            }
+        }
+        var qids = List.copyOf(members);
         var result = new ArrayList<RuleNode>();
         final int batchSize = 250;
         for (int first = 0; first < qids.size(); first += batchSize) {
-            var candidates = qids.subList(first, Math.min(first + batchSize, qids.size())).stream()
-                    .filter(qid -> allowed.isEmpty() || allowed.contains(qid)).toList();
-            if (candidates.isEmpty()) continue;
+            var candidates = qids.subList(first, Math.min(first + batchSize, qids.size()));
             var root = compileRoot.get();
             clearSourceRelation(root);
             root.propertyPid("");
@@ -205,7 +214,9 @@ public final class PopulationSourceExecution {
             root.limit(Integer.MAX_VALUE);
             result.add(root);
         }
-        return new AdditionalPopulation(List.copyOf(result), population.sources());
+        var citations = new LinkedHashMap<EntityRef, List<PopulationSource>>();
+        sources.forEach((member, records) -> citations.put(member, List.copyOf(records)));
+        return new AdditionalPopulation(List.copyOf(result), Map.copyOf(citations));
     }
 
     /** Keeps one set of additional candidates across the Generate passes of a single Build. */

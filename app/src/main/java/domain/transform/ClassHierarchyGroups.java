@@ -3,6 +3,7 @@ package domain.transform;
 import domain.DomainModel;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedProjectModel;
+import domain.transform.ui.ProjectBacking;
 import objectview.Viewable;
 import objectview.group.StrictMemberHierarchy;
 import objectview.viewconfig.DomainGroupRoot;
@@ -42,13 +43,13 @@ public final class ClassHierarchyGroups {
                             ? null : clazz.baseClassName();
                 },
                 (value, type) -> isInstanceOf(model, value, type),
-                instances);
+                captions(model), instances);
     }
 
     public static List<DomainGroupRoot> rootBindings(DomainModel domain) {
         if (domain == null) return List.of();
         return rootBindings(domain.types(), domain::baseType, domain::isInstanceOf,
-                domain.instances());
+                captions(domain), domain.instances());
     }
 
     /** Adds any hierarchy nodes not already present under an authored/configured root. */
@@ -61,7 +62,7 @@ public final class ClassHierarchyGroups {
                 types, domain::baseType, domain::isInstanceOf, pool, baseType);
         removeClassChildren(root);
         addChildren(root, baseType, types, parents,
-                domain::isInstanceOf, new HashSet<>());
+                domain::isInstanceOf, captions(domain), new HashSet<>());
         root.reproduceDescendants(domain);
     }
 
@@ -69,6 +70,7 @@ public final class ClassHierarchyGroups {
             Collection<String> types,
             Function<String, String> baseType,
             BiPredicate<Viewable, String> membership,
+            Function<String, String> caption,
             Collection<? extends Viewable> instances) {
         List<String> declared = declaredTypes(types);
         List<Viewable> pool = instancePool(instances);
@@ -80,7 +82,7 @@ public final class ClassHierarchyGroups {
             EditableGroup root = new EditableGroup("All " + type);
             root.replaceMembers(pool.stream()
                     .filter(value -> membership.test(value, type)).toList());
-            addChildren(root, type, declared, parents, membership, new HashSet<>());
+            addChildren(root, type, declared, parents, membership, caption, new HashSet<>());
             root.reproduceDescendants();
             result.add(new DomainGroupRoot(type, root));
         }
@@ -93,13 +95,27 @@ public final class ClassHierarchyGroups {
             Collection<String> types,
             Map<String, String> parentByType,
             BiPredicate<Viewable, String> membership,
+            Function<String, String> caption,
             Set<String> visited) {
         if (!visited.add(baseType)) return;
         for (String subtype : directSubtypes(baseType, types, parentByType)) {
-            EditableGroup child = new ClassSubtypeGroup(subtype, membership);
+            EditableGroup child = new ClassSubtypeGroup(subtype, caption.apply(subtype), membership);
             parent.addGroup(child);
-            addChildren(child, subtype, types, parentByType, membership, visited);
+            addChildren(child, subtype, types, parentByType, membership, caption, visited);
         }
+    }
+
+    private static Function<String, String> captions(DomainModel domain) {
+        var backing = domain.capability(ProjectBacking.class);
+        return captions(backing == null ? null : backing.projectModel());
+    }
+
+    private static Function<String, String> captions(GeneratedProjectModel model) {
+        if (model == null) return Function.identity();
+        return type -> {
+            var clazz = model.findClass(type);
+            return clazz == null ? type : clazz.displayClassName();
+        };
     }
 
     private static List<String> directSubtypes(

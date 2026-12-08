@@ -7,6 +7,7 @@ import domain.provenance.Source;
 import domain.provenance.SourceIdentities;
 import domain.provenance.WikidataRelationRouteMatch;
 import domain.runtime.WikidataDynamicObject;
+import domain.testing.DemoWorkspace;
 import domain.workbench.execution.ui.QueryObjectResultPanel;
 import domain.transform.app.DomainCatalog;
 import domain.workbench.execution.ui.SwingQuerySession;
@@ -106,8 +107,8 @@ class DesktopDemoTest {
 
     @EnabledIf("countriesSnapshotPresent")
     @ParameterizedTest
-    @CsvSource({"Country, 250, isoCode", "USState, 50, population"})
-    void savedCountriesPlaysAnAbcdRoundForEitherClass(String type, int count, String queryField)
+    @CsvSource({"Country, isoCode", "USState, population"})
+    void savedCountriesPlaysAnAbcdRoundForEitherClass(String type, String queryField)
             throws Exception {
         var domain = savedCountries();
         var answers = quizAnswers(domain, type, queryField);
@@ -115,7 +116,8 @@ class DesktopDemoTest {
         var quizFrame = new AtomicReference<JFrame>();
         try {
             SwingUtilities.invokeAndWait(() -> createAbcdQuiz(
-                    QuizFactory.domainSetupPanel(domain), type, count, FieldPath.of(queryField)));
+                    QuizFactory.domainSetupPanel(domain), type, domain.instancesOf(type).size(),
+                    FieldPath.of(queryField)));
             awaitQuizFrame(quizFrame);
             SwingUtilities.invokeAndWait(() ->
                     playRound(quizFrame.get(), 1, answers.size(), queryField, answers));
@@ -463,15 +465,7 @@ class DesktopDemoTest {
         Files.createDirectories(distribution.resolve(propertyLabels.getParent()));
         Files.copy(Path.of("..").resolve(propertyLabels), distribution.resolve(propertyLabels));
 
-        Path workspace = directory.resolve("workspace");
-        var prepare = new ProcessBuilder("bash", launcher.toString(), "prepare")
-                .redirectErrorStream(true);
-        prepare.environment().put("QUIZ_DEMO_DIR", workspace.toString());
-        var setup = prepare.start();
-        assertTrue(setup.waitFor(10, TimeUnit.SECONDS), "Preparing the local demo should finish quickly");
-        assertEquals(0, setup.exitValue(), new String(setup.getInputStream().readAllBytes()));
-
-        return DomainStorage.in(workspace.resolve("data/wikidata").toFile());
+        return DemoWorkspace.prepare(launcher, directory.resolve("workspace"));
     }
 
     private static void showSavedInstances(DomainModel project, AtomicReference<UnifiedWorkbenchPanel> workbench,
@@ -481,7 +475,7 @@ class DesktopDemoTest {
             var panel = new UnifiedWorkbenchPanel(project);
             workbench.set(panel);
             panel.onInstancesShown(shown::set);
-            selectBuildAction(panel, "Load instances");
+            selectBuildAction(panel, "Saved instances");
             var show = component(panel, JButton.class, button -> "load.instances.show".equals(button.getName()));
             assertTrue(show.isEnabled());
             show.doClick(0);

@@ -606,9 +606,13 @@ public final class ProductCompiler {
         List<String> out = new ArrayList<>();
         Set<String> seen = new LinkedHashSet<>();
         for (GeneratedClassModel c : model.classes()) {
-            if (c != null && seen.add(c.className())
-                    && stamped.contains(c.className())) {
-                out.add(c.className());
+            if (c == null || !seen.add(c.className())) continue;
+            String name = c.className();
+            // An independently populated class is still available when every member
+            // has been classified into a subtype.
+            if (stamped.contains(name) || c.populationSource() != null
+                    && stamped.stream().anyMatch(type -> model.isSameOrSubclass(type, name))) {
+                out.add(name);
             }
         }
         return out;

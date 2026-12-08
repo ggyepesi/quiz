@@ -1,6 +1,8 @@
 package domain.workbench.execution.ui;
 
+import domain.testing.SavedDomainSnapshot;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIf;
 
 import javax.imageio.ImageIO;
 import javax.swing.JLabel;
@@ -15,6 +17,12 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class GenerationResultSourceLinkTest {
+    private static final SavedDomainSnapshot NOBEL = SavedDomainSnapshot.local("nobelprizes");
+
+    static boolean nobelSnapshotPresent() {
+        return NOBEL.exists();
+    }
+
     @Test void resultCardsLeaveTheTitleForTheConfiguredDisplayLabel() {
         var statement = new domain.runtime.WikidataDynamicObject(
                 "modeled-key", "Nomination");
@@ -59,12 +67,10 @@ class GenerationResultSourceLinkTest {
                 "the configured display label keeps title space");
     }
 
+    @EnabledIf("nobelSnapshotPresent")
     @Test void savedMultiLaureateNobelCardKeepsItsLabelAndSourceField()
             throws Exception {
-        File snapshot = new File(
-                "../data/wikidata/nobelprizes/nobelprizes.snapshot.json");
-        var storedRecord = new domain.runtime.WikidataDynamicObjectJsonStore()
-                .loadAll(snapshot).stream()
+        var storedRecord = NOBEL.loadObjects().stream()
                 .filter(value -> "LaureatesWithMotivation".equals(value.typeName()))
                 .filter(value -> "Le Duc Tho — Nobel Peace Prize"
                         .equals(value.getDisplayName()))
@@ -72,8 +78,7 @@ class GenerationResultSourceLinkTest {
         assertEquals(2, assertInstanceOf(List.class, storedRecord.get("laureates")).size(),
                 "the fixture is the reported multi-laureate record");
 
-        var model = new domain.config.GeneratedProjectModelStore().load(
-                new File("../data/wikidata/nobelprizes/nobelprizes.model.json"));
+        var model = NOBEL.loadModel();
         var product = domain.compile.transform.ProductCompiler.compile(
                 model, new java.util.ArrayList<>(List.of(storedRecord)));
         var controller = new domain.transform.ui.TransformController(product, null);
@@ -142,12 +147,11 @@ class GenerationResultSourceLinkTest {
         ImageIO.write(image, "png", artifact);
     }
 
+    @EnabledIf("nobelSnapshotPresent")
     @Test void savedMultiLaureateRecordIsFoundByEveryLaureatesDisplayName()
             throws Exception {
-        File snapshot = new File(
-                "../data/wikidata/nobelprizes/nobelprizes.snapshot.json");
         var loaded = new domain.runtime.WikidataDynamicObjectJsonStore()
-                .loadAllWithFieldGraph(snapshot);
+                .loadAllWithFieldGraph(NOBEL.file());
         domain.DomainModel domain = new domain.runtime.SnapshotDomain(
                 loaded.objects(), loaded.fieldGraph());
         List<objectview.Viewable> records = domain.instances().stream()
@@ -185,12 +189,10 @@ class GenerationResultSourceLinkTest {
                 "laureates → Display label searches every member of the list");
     }
 
+    @EnabledIf("nobelSnapshotPresent")
     @Test void savedRequiredYearExcludesOnlyIncompleteAwardRecords()
             throws Exception {
-        File snapshot = new File(
-                "../data/wikidata/nobelprizes/nobelprizes.snapshot.json");
-        var objects = new domain.runtime.WikidataDynamicObjectJsonStore()
-                .loadAll(snapshot);
+        var objects = NOBEL.loadObjects();
 
         List<domain.runtime.WikidataDynamicObject> awardRecords = objects.stream()
                 .filter(value -> "LaureatesWithMotivation".equals(value.typeName()))

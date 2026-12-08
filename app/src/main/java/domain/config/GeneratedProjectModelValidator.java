@@ -1,5 +1,9 @@
 package domain.config;
 
+import domain.datasource.Datasources;
+import domain.datasource.api.BindingScope;
+import domain.datasource.api.SourceRecipe;
+import domain.datasource.api.acquisition.AcquiringClassPopulationOperation;
 import domain.datasource.text.TextDatasourceProvider;
 import domain.datasource.schema.FieldType;
 import domain.datasource.wikipedia.WikipediaDatasourceProvider;
@@ -128,16 +132,21 @@ public final class GeneratedProjectModelValidator {
 
     private static void validateAdditionalPopulationSource(GeneratedProjectModel project,
             GeneratedClassModel clazz, List<Problem> problems) {
-        var recipe = ClassSourceBindings.additionalPopulationSource(clazz);
-        if (recipe == null || clazz.isImported()) return;
+        if (clazz.isImported()) return;
+        for (var recipe : ClassSourceBindings.additionalPopulationSources(clazz)) {
+            validateAdditionalPopulationRecipe(project, clazz, recipe, problems);
+        }
+    }
+
+    private static void validateAdditionalPopulationRecipe(GeneratedProjectModel project,
+            GeneratedClassModel clazz, SourceRecipe recipe, List<Problem> problems) {
         try {
             if (clazz.classKind() != ClassKind.SOURCE || clazz.materializedByTransformation()
                     || MembershipPattern.of(clazz, project).classifiedLocally()) {
                 throw new IllegalArgumentException("Only a source class can find additional candidates.");
             }
-            if (!(recipe.resolve(domain.datasource.Datasources.standard(),
-                    domain.datasource.api.BindingScope.CLASS_POPULATION)
-                    instanceof domain.datasource.api.acquisition.AcquiringClassPopulationOperation operation)) {
+            if (!(recipe.resolve(Datasources.standard(), BindingScope.CLASS_POPULATION)
+                    instanceof AcquiringClassPopulationOperation operation)) {
                 throw new IllegalArgumentException("Choose a datasource that supplies additional candidate identities.");
             }
             operation.acquisition(recipe);

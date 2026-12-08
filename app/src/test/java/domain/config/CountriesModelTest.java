@@ -4,9 +4,14 @@ import dataset.DomainStorage;
 import domain.build.CompiledPipelineRun;
 import domain.build.PipelineRequest;
 import domain.build.ProjectBuild;
+import domain.build.ProjectSave;
+import domain.compile.transform.PopulationSubclassClassifier;
 import domain.curation.CorrectionPolicy;
 import domain.curation.ManualCuration;
+import domain.datasource.api.SourceBindingTarget;
+import domain.datasource.Datasources;
 import domain.datasource.naturalearth.NaturalEarthDatasourceProvider;
+import domain.datasource.wikipedia.WikipediaTablePopulationOperation;
 import domain.datasource.schema.FieldType;
 import domain.datasource.wikidata.WikidataDatasourceProvider;
 import domain.runtime.WikidataDynamicObject;
@@ -14,23 +19,29 @@ import domain.runtime.WikidataDynamicObjectJsonStore;
 import domain.transform.app.DomainCatalog;
 import objectview.Viewable;
 import objectview.field.FieldSet;
+import objectview.group.ViewableGroup;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.File;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * The configured Countries project replaces the hand-built States domain and its bundled
- * flags and shapes (#605). Its population is the current Wikidata item for each ISO code
- * in the application's list; where Wikidata has two items for a code, the choice agreed for
- * the domain is pinned here. A code with deprecated rank is not current: NL is on the kingdom.
+ * flags and shapes (#605). The Country population comes from Wikipedia's ISO tables
+ * and selected entries in its continent tables.
  */
 class CountriesModelTest {
     private static final File MODEL = new File("../data/wikidata/countries/countries.model.json");
@@ -42,19 +53,104 @@ class CountriesModelTest {
         assertFalse(CompiledPipelineRun.compile(PipelineRequest.generateDomain(model)).blocked());
         assertEquals(List.of("Generate project", "Save project"), ProjectBuild.plan(model, DomainStorage.in(directory))
                 .stream().map(ProjectBuild.Step::description).toList());
-        assertEquals(Set.of("Country", "USState", "Capital", "Currency", "Language"),
+        assertEquals(Set.of("Country", "USState", "Capital", "Currency", "Language",
+                        "UNMemberCountry", "OtherCountry", "TerritoryOrSpecialArea"),
                 Set.copyOf(model.classes().stream().map(GeneratedClassModel::className).toList()));
     }
 
-    @Test void countriesAreTheAgreedItemsForTheIsoCodes() throws Exception {
-        var country = new GeneratedProjectModelStore().load(MODEL).rootClass();
-        var seeds = Set.copyOf(country.seedQids());
-        assertEquals(250, seeds.size());
-        assertTrue(seeds.containsAll(Set.of("Q229", "Q35", "Q29999", "Q6250", "Q1246")), seeds.toString());
-        assertFalse(seeds.contains("Q756617"), "Denmark proper, not the Kingdom of Denmark");
-        // Wikidata deprecates NL on the Netherlands (Q55); ISO 3166 names the kingdom.
-        assertFalse(seeds.contains("Q55"), "NL is the Kingdom of the Netherlands, which carries the code");
-        assertFalse(seeds.contains("Q40362"), "Western Sahara the territory, not the Sahrawi Republic");
+    @Test void thePopulationPlanCompilesAllFourTableSources() throws Exception {
+        var model = new GeneratedProjectModelStore().load(MODEL);
+        assertTrue(model.rootClass().seedQids().isEmpty());
+        var plan = ModelSourceExecutionPlan.compileStored(model, Datasources.standard());
+        var baseline = plan.step(SourceBindingTarget.classPopulation("Country"));
+        var additional = plan.steps(SourceBindingTarget.additionalClassPopulation("Country"));
+        assertEquals(WikipediaTablePopulationOperation.ID, baseline.recipe().operationId());
+        assertEquals("ISO 3166-1", baseline.recipe().parameter("article"));
+        assertEquals("Exclude cell text", baseline.recipe().parameter("filterComparison"));
+        assertEquals("TW", baseline.recipe().parameter("filterValues"));
+        assertEquals(List.of("List of sovereign states and dependent territories by continent",
+                "ISO 3166-2:BQ", "ISO 3166-2:SH"), additional.stream()
+                .map(step -> step.recipe().parameter("article")).toList());
+        assertEquals("Linked article title", additional.getFirst().recipe().parameter("filterComparison"));
+        assertEquals(List.of("Taiwan", "Kosovo", "Akrotiri and Dhekelia", "Ashmore and Cartier Islands",
+                "Coral Sea Islands", "Clipperton Island"),
+                List.of(additional.getFirst().recipe().parameter("filterValues").split(" \\| ")));
+        assertEquals(List.of("BQ-BO | BQ-SA | BQ-SE", "SH-AC | SH-HL | SH-TA"),
+                additional.subList(1, 3).stream().map(step -> step.recipe().parameter("filterValues")).toList());
+        assertTrue(additional.stream().allMatch(step ->
+                step.recipe().operationId().equals(WikipediaTablePopulationOperation.ID)));
+    }
+
+    @Test void classifiedGroupsAndTerritoryReferencesSurviveSaveAndOpen(@TempDir File directory)
+            throws Exception {
+        var store = new GeneratedProjectModelStore();
+        var model = store.load(MODEL);
+        var groupTypes = List.of("UNMemberCountry", "OtherCountry", "TerritoryOrSpecialArea");
+        var roster = groupTypes.stream().flatMap(type -> {
+            var condition = model.findClass(type).subclassCondition();
+            return ((PopulationSelection) model.findSelection(condition.selectionName())).instanceQids().stream();
+        }).toList();
+        assertEquals(260, roster.size());
+        assertEquals(260, Set.copyOf(roster).size(), "groups partition the roster");
+        var countries = roster.stream().collect(Collectors.toMap(id -> id, id -> {
+            var country = new WikidataDynamicObject(id, id);
+            country.type("Country");
+            return country;
+        }));
+        var pool = new ArrayList<>(countries.values());
+        var storage = DomainStorage.in(directory);
+        var snapshot = storage.snapshotFile(model.name());
+        var modelFile = storage.modelFile(model.name());
+        var snapshots = new WikidataDynamicObjectJsonStore();
+        snapshots.saveWithFieldGraph(pool, snapshot, model);
+        assertEquals(260, PopulationSubclassClassifier.apply(model, pool).changed());
+        assertEquals("UNMemberCountry", countries.get("Q29999").typeName());
+        assertEquals("OtherCountry", countries.get("Q865").typeName());
+        assertEquals("TerritoryOrSpecialArea", countries.get("Q51").typeName());
+
+        var field = model.rootClass().fields().stream().filter(value -> "territories".equals(value.name()))
+                .findFirst().orElseThrow();
+        assertEquals("Country", field.entityClassName());
+        assertEquals(FieldRenderMode.REFERENCE, field.renderMode());
+
+        var run = new ProjectSave.Run(pool, List.of(), null, model);
+        assertFalse(ProjectSave.plan(new ProjectSave.Input(model, run, null, List.of()), storage)
+                .warnings().stream().anyMatch(warning -> warning.kind() == ProjectSave.Warning.Kind.TYPES_DROPPED));
+        Files.copy(new File(MODEL.getParentFile(), "countries.curation.json").toPath(),
+                ManualCuration.fileForSnapshot(snapshot).toPath());
+        store.save(model, modelFile);
+        snapshots.saveWithFieldGraph(pool, snapshot, model);
+        var reopened = DomainCatalog.openProject(snapshot, modelFile, storage);
+        assertEquals(260, reopened.instancesOf("Country").size());
+        assertTrue(reopened.servedTypes().contains("Country"));
+        var root = reopened.groupRoot("Country");
+        assertEquals(Map.of("UN members", 193, "Other countries", 6, "Territories and special areas", 61),
+                root.getChildren().stream().collect(Collectors.toMap(ViewableGroup::getDisplayName,
+                        group -> group.getMembers().size())));
+
+        var byId = reopened.instancesOf("Country").stream().collect(Collectors.toMap(Viewable::getIdentifier,
+                value -> value));
+        var allTerritories = reopened.instancesOf("Country").stream()
+                .flatMap(country -> {
+                    var value = FieldSet.of(country, reopened.fieldSchema("Country")).read("territories");
+                    return value instanceof List<?> values ? values.stream() : Stream.empty();
+                })
+                .map(Viewable.class::cast).map(Viewable::getIdentifier).toList();
+        assertEquals(59, allTerritories.size());
+        assertEquals(59, Set.copyOf(allTerritories).size());
+        for (var pair : Map.of("Q408", Set.of("Q133888", "Q31063", "Q36004", "Q172216", "Q131198", "Q31057"),
+                "Q27561", Set.of("Q25396", "Q25528", "Q26180"),
+                "Q192184", Set.of("Q34497", "Q46197", "Q220982"),
+                "Q35", Set.of("Q223", "Q4628")).entrySet()) {
+            var fields = FieldSet.of(byId.get(pair.getKey()), reopened.fieldSchema("Country"));
+            List<?> links = assertInstanceOf(List.class, fields.read("territories"));
+            assertEquals(pair.getValue(), Set.copyOf(links.stream().map(Viewable.class::cast)
+                    .map(Viewable::getIdentifier).toList()));
+            for (Object link : links) {
+                var member = assertInstanceOf(Viewable.class, link);
+                assertSame(byId.get(member.getIdentifier()), member);
+            }
+        }
     }
 
     @Test void theOutlineIsReadFromNaturalEarthByTheIsoCodeField() throws Exception {
@@ -99,24 +195,31 @@ class CountriesModelTest {
         }
     }
 
+    @Test void sharedFlagsAreKeptAsSourceData() {
+        var curation = ManualCuration.forSnapshot(new File(MODEL.getParentFile(), "countries.snapshot.json"));
+        var territories = Set.of("Q37362", "Q133888", "Q172216", "Q161258");
+        assertFalse(curation.corrections().stream().anyMatch(correction ->
+                "currentFlag".equals(correction.field()) && territories.contains(correction.qid())
+                        && correction.authoritative()
+                        && (correction.value() == null || List.of().equals(correction.value()))));
+    }
+
     @Test void handPickedFlagSelectionsAndPopulationCorrectionsWorkOnAReopenedSnapshot(
             @TempDir File directory) throws Exception {
         var store = new GeneratedProjectModelStore();
         var model = store.load(MODEL);
         var sources = ManualCuration.forSnapshot(new File(MODEL.getParentFile(), "countries.snapshot.json"));
-        var corrections = sources.corrections();
+        var corrections = sources.corrections().stream()
+                .filter(correction -> correction.field().equals("population")).toList();
         assertEquals(233, corrections.stream().filter(correction -> "Country".equals(correction.type())).count());
         assertEquals(50, corrections.stream().filter(correction -> "USState".equals(correction.type())).count());
         assertTrue(corrections.stream().allMatch(correction -> correction.policy() == CorrectionPolicy.FILL_IF_EMPTY
                 && correction.qid().equals(correction.source().entityId())
                 && "P1082".equals(correction.source().propertyId())));
-        assertTrue(corrections.stream().filter(correction -> "Country".equals(correction.type()))
-                .allMatch(correction -> model.rootClass().seedQids().contains(correction.qid())));
-
         String birds = "Flag objects / Birds";
         String crescents = "Flag objects / Crescents";
         String stateDesign = "Flag objects / Design (US states)";
-        assertEquals(304, model.selections().size());
+        assertEquals(307, model.selections().size());
         assertTrue(model.selections().stream().allMatch(PopulationSelection.class::isInstance));
         assertTrue(((PopulationSelection) model.findSelection(birds)).instanceQids().contains("Q79"));
         assertTrue(((PopulationSelection) model.findSelection(crescents)).instanceQids().contains("Q43"));

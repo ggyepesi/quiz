@@ -632,6 +632,8 @@ construct per thing produced:
 
 - **Build features by assembling pieces that already exist.** Defer new automation until
   something really forces it.
+- **The quiz generator handles question and answer ambiguity.** Keep source values
+  intact in Build and saved domain curation when they are unsuitable for a particular quiz.
 - **Quiz types share selection semantics.** Question/answer indexing, correctness and
   exhaustion are common quiz-domain processing; a quiz type owns only its genuinely distinct
   layout and interaction. A fixed-size choice set is constructed once and rendering never

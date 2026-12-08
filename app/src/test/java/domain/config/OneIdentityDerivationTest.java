@@ -2,16 +2,18 @@ package domain.config;
 
 import canonical.KeyComponent;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import domain.compile.CanonicalizationPlans;
 import domain.runtime.WikidataDynamicObject;
-import domain.runtime.WikidataDynamicObjectJsonStore;
+import domain.testing.SavedDomainSnapshot;
 
-import java.io.File;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * What identifies an instance is worked out in one place.
@@ -38,31 +40,22 @@ class OneIdentityDerivationTest {
      * And the identifiers it produces are the ones already in the shipped snapshots.
      *
      * <p>Identity is joined from a key's values in order, so a change in how the key is
-     * derived would show up as a changed identifier — on 30,000 instances, that is a
-     * strong check that the two derivations really were the same one.
+     * derived would show up as a changed identifier.
      */
-    @Test void everyShippedIdentifierStillFollowsFromItsKey() throws Exception {
+    @ParameterizedTest
+    @MethodSource("domain.testing.SavedDomainSnapshot#examples")
+    void everySavedIdentifierStillFollowsFromItsKey(SavedDomainSnapshot snapshot, @TempDir Path workspace)
+            throws Exception {
         List<String> wrong = new ArrayList<>();
-        for (String name : List.of("history", "nobelprizes", "oscarnominations")) {
-            File dir = new File("../data/wikidata/" + name);
-            GeneratedProjectModel model = new GeneratedProjectModelStore()
-                    .load(new File(dir, name + ".model.json"));
-            List<WikidataDynamicObject> all = new WikidataDynamicObjectJsonStore()
-                    .loadAll(new File(dir, name + ".snapshot.json"));
-
-            for (GeneratedClassModel clazz : model.classes()) {
-                var key = CanonicalizationPlans.of(clazz).key();
-                if (key.size() != 1
-                        || key.get(0).kind() != KeyComponent.Kind.SOURCE_IDENTITY) {
-                    continue;
-                }
-                // A source-identified class's instances are identified by their QID.
-                for (WikidataDynamicObject object : all) {
-                    if (object == null || !clazz.className().equals(object.typeKey())) continue;
-                    if (!object.getIdentifier().equals(object.qid()) && !object.qid().isBlank()) {
-                        wrong.add(name + "/" + clazz.className() + ": "
-                                + object.getIdentifier() + " vs " + object.qid());
-                    }
+        GeneratedProjectModel model = snapshot.loadModel(workspace);
+        List<WikidataDynamicObject> all = snapshot.loadObjects();
+        for (GeneratedClassModel clazz : model.classes()) {
+            var key = CanonicalizationPlans.of(clazz).key();
+            if (key.size() != 1 || key.get(0).kind() != KeyComponent.Kind.SOURCE_IDENTITY) continue;
+            for (WikidataDynamicObject object : all) {
+                if (object == null || !clazz.className().equals(object.typeKey())) continue;
+                if (!object.getIdentifier().equals(object.qid()) && !object.qid().isBlank()) {
+                    wrong.add(clazz.className() + ": " + object.getIdentifier() + " vs " + object.qid());
                 }
             }
         }

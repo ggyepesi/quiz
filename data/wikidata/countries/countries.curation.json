@@ -4527,5 +4527,1067 @@
       "direction" : "ROOT_TO_ITEM",
       "recordUrl" : "https://www.wikidata.org/wiki/Q16551"
     }
+  }, {
+    "type" : "Country",
+    "qid" : "Q30",
+    "field" : "territories",
+    "value" : "Q11703",
+    "origin" : "manual",
+    "valueKind" : "reference[]",
+    "policy" : "ADD_TO_COLLECTION",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q11703",
+      "propertyId" : "P17",
+      "propertyLabel" : "Territory association",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q11703#q11703$7242A688-2769-47DB-BB00-63A53786AE41",
+      "evidence" : [ ]
+    },
+    "referenceType" : "Country"
+  }, {
+    "type" : "Country",
+    "qid" : "Q30",
+    "field" : "territories",
+    "value" : "Q1183",
+    "origin" : "manual",
+    "valueKind" : "reference[]",
+    "policy" : "ADD_TO_COLLECTION",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1183",
+      "propertyId" : "P17",
+      "propertyLabel" : "Territory association",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1183#Q1183$680133d7-442a-475c-6787-269a40f625a0",
+      "evidence" : [ ]
+    },
+    "referenceType" : "Country"
+  }, {
+    "type" : "Country",
+    "qid" : "Q142",
+    "field" : "territories",
+    "value" : "Q126125",
+    "origin" : "manual",
+    "valueKind" : "reference[]",
+    "policy" : "ADD_TO_COLLECTION",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q126125",
+      "propertyId" : "P17",
+      "propertyLabel" : "Territory association",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q126125#q126125$26C6FF5E-6C91-455B-9DE8-54E9EB768B78",
+      "evidence" : [ ]
+    },
+    "referenceType" : "Country"
+  }, {
+    "type" : "Country",
+    "qid" : "Q142",
+    "field" : "territories",
+    "value" : "Q129003",
+    "origin" : "manual",
+    "valueKind" : "reference[]",
+    "policy" : "ADD_TO_COLLECTION",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q129003",
+      "propertyId" : "P17",
+      "propertyLabel" : "Territory association",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q129003#q129003$735A3A2A-49F7-4235-B1D2-224AFC87AAF6",
+      "evidence" : [ ]
+    },
+    "referenceType" : "Country"
+  }, {
+    "type" : "Country",
+    "qid" : "Q408",
+    "field" : "territories",
+    "value" : "Q131198",
+    "origin" : "manual",
+    "valueKind" : "reference[]",
+    "policy" : "ADD_TO_COLLECTION",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q131198",
+      "propertyId" : "P17",
+      "propertyLabel" : "Territory association",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q131198#q131198$1DB6EF8A-27CF-479F-AAEE-B87877651817",
+      "evidence" : [ ]
+    },
+    "referenceType" : "Country"
+  }, {
+    "type" : "Country",
+    "qid" : "Q145",
+    "field" : "territories",
+    "value" : "Q13353",
+    "origin" : "manual",
+    "valueKind" : "reference[]",
+    "policy" : "ADD_TO_COLLECTION",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q13353",
+      "propertyId" : "P17",
+      "propertyLabel" : "Territory association",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q13353#q13353$4C5AAF4B-3E90-4E3D-8E71-ABD045503BA1",
+      "evidence" : [ ]
+    },
+    "referenceType" : "Country"
+  }, {
+    "type" : "Country",
+    "qid" : "Q408",
+    "field" : "territories",
+    "value" : "Q133888",
+    "origin" : "manual",
+    "valueKind" : "reference[]",
+    "policy" : "ADD_TO_COLLECTION",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q133888",
+      "propertyId" : "P17",
+      "propertyLabel" : "Territory association",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q133888#q133888$8777C73F-7DF5-4BF3-B54B-95A17024561C",
+      "evidence" : [ ]
+    },
+    "referenceType" : "Country"
+  }, {
+    "type" : "Country",
+    "qid" : "Q145",
+    "field" : "territories",
+    "value" : "Q1410",
+    "origin" : "manual",
+    "valueKind" : "reference[]",
+    "policy" : "ADD_TO_COLLECTION",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q1410",
+      "propertyId" : "P17",
+      "propertyLabel" : "Territory association",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q1410#Q1410$c3f8cd68-4c9b-2baf-a6ec-f36fe621cf11",
+      "evidence" : [ ]
+    },
+    "referenceType" : "Country"
+  }, {
+    "type" : "Country",
+    "qid" : "Q148",
+    "field" : "territories",
+    "value" : "Q14773",
+    "origin" : "manual",
+    "valueKind" : "reference[]",
+    "policy" : "ADD_TO_COLLECTION",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q14773",
+      "propertyId" : "P17",
+      "propertyLabel" : "Territory association",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q14773#q14773$D5DAC981-A1C7-433F-95BE-C90F69CCBCED",
+      "evidence" : [ ]
+    },
+    "referenceType" : "Country"
+  }, {
+    "type" : "Country",
+    "qid" : "Q142",
+    "field" : "territories",
+    "value" : "Q161258",
+    "origin" : "manual",
+    "valueKind" : "reference[]",
+    "policy" : "ADD_TO_COLLECTION",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q161258",
+      "propertyId" : "P17",
+      "propertyLabel" : "Territory association",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q161258#Q161258$877523fe-4175-9e1d-ebbe-9af2e2fb8c67",
+      "evidence" : [ ]
+    },
+    "referenceType" : "Country"
+  }, {
+    "type" : "Country",
+    "qid" : "Q30",
+    "field" : "territories",
+    "value" : "Q16635",
+    "origin" : "manual",
+    "valueKind" : "reference[]",
+    "policy" : "ADD_TO_COLLECTION",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q16635",
+      "propertyId" : "P17",
+      "propertyLabel" : "Territory association",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q16635#q16635$9E4F2A51-766F-49CC-8493-4BC41B3269F1",
+      "evidence" : [ ]
+    },
+    "referenceType" : "Country"
+  }, {
+    "type" : "Country",
+    "qid" : "Q30",
+    "field" : "territories",
+    "value" : "Q16641",
+    "origin" : "manual",
+    "valueKind" : "reference[]",
+    "policy" : "ADD_TO_COLLECTION",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q16641",
+      "propertyId" : "P17",
+      "propertyLabel" : "Territory association",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q16641#q16641$437602CA-12EB-421A-AEE0-F4AAC2494062",
+      "evidence" : [ ]
+    },
+    "referenceType" : "Country"
+  }, {
+    "type" : "Country",
+    "qid" : "Q30",
+    "field" : "territories",
+    "value" : "Q16644",
+    "origin" : "manual",
+    "valueKind" : "reference[]",
+    "policy" : "ADD_TO_COLLECTION",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q16644",
+      "propertyId" : "P17",
+      "propertyLabel" : "Territory association",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q16644#q16644$EF9AB448-CD8A-47DE-A9CB-3BE9935BFFC6",
+      "evidence" : [ ]
+    },
+    "referenceType" : "Country"
+  }, {
+    "type" : "Country",
+    "qid" : "Q30",
+    "field" : "territories",
+    "value" : "Q16645",
+    "origin" : "manual",
+    "valueKind" : "reference[]",
+    "policy" : "ADD_TO_COLLECTION",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q16645",
+      "propertyId" : "P17",
+      "propertyLabel" : "Territory association",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q16645#q16645$FDA08695-9BC3-473B-A6AC-FEA01BAB02ED",
+      "evidence" : [ ]
+    },
+    "referenceType" : "Country"
+  }, {
+    "type" : "Country",
+    "qid" : "Q142",
+    "field" : "territories",
+    "value" : "Q17012",
+    "origin" : "manual",
+    "valueKind" : "reference[]",
+    "policy" : "ADD_TO_COLLECTION",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q17012",
+      "propertyId" : "P17",
+      "propertyLabel" : "Territory association",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q17012#q17012$1F884426-E721-4241-9760-AA0217EC6953",
+      "evidence" : [ ]
+    },
+    "referenceType" : "Country"
+  }, {
+    "type" : "Country",
+    "qid" : "Q142",
+    "field" : "territories",
+    "value" : "Q17054",
+    "origin" : "manual",
+    "valueKind" : "reference[]",
+    "policy" : "ADD_TO_COLLECTION",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q17054",
+      "propertyId" : "P17",
+      "propertyLabel" : "Territory association",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q17054#q17054$6B99458C-FEFC-4431-B037-530665326B41",
+      "evidence" : [ ]
+    },
+    "referenceType" : "Country"
+  }, {
+    "type" : "Country",
+    "qid" : "Q142",
+    "field" : "territories",
+    "value" : "Q17063",
+    "origin" : "manual",
+    "valueKind" : "reference[]",
+    "policy" : "ADD_TO_COLLECTION",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q17063",
+      "propertyId" : "P17",
+      "propertyLabel" : "Territory association",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q17063#q17063$D5554B94-AB4E-4413-8F6C-C6C687EC427D",
+      "evidence" : [ ]
+    },
+    "referenceType" : "Country"
+  }, {
+    "type" : "Country",
+    "qid" : "Q142",
+    "field" : "territories",
+    "value" : "Q17070",
+    "origin" : "manual",
+    "valueKind" : "reference[]",
+    "policy" : "ADD_TO_COLLECTION",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q17070",
+      "propertyId" : "P17",
+      "propertyLabel" : "Territory association",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q17070#q17070$4E742368-6502-4117-946C-295D2CBB635F",
+      "evidence" : [ ]
+    },
+    "referenceType" : "Country"
+  }, {
+    "type" : "Country",
+    "qid" : "Q408",
+    "field" : "territories",
+    "value" : "Q172216",
+    "origin" : "manual",
+    "valueKind" : "reference[]",
+    "policy" : "ADD_TO_COLLECTION",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q172216",
+      "propertyId" : "P17",
+      "propertyLabel" : "Territory association",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q172216#q172216$F2520480-D9C5-464A-A411-4AA426023792",
+      "evidence" : [ ]
+    },
+    "referenceType" : "Country"
+  }, {
+    "type" : "Country",
+    "qid" : "Q145",
+    "field" : "territories",
+    "value" : "Q18221",
+    "origin" : "manual",
+    "valueKind" : "reference[]",
+    "policy" : "ADD_TO_COLLECTION",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q18221",
+      "propertyId" : "P17",
+      "propertyLabel" : "Territory association",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q18221#q18221$CE83E252-E036-4557-B47A-9AE1AE4586AE",
+      "evidence" : [ ]
+    },
+    "referenceType" : "Country"
+  }, {
+    "type" : "Country",
+    "qid" : "Q145",
+    "field" : "territories",
+    "value" : "Q192184",
+    "origin" : "manual",
+    "valueKind" : "reference[]",
+    "policy" : "ADD_TO_COLLECTION",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q192184",
+      "propertyId" : "P17",
+      "propertyLabel" : "Territory association",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q192184#q192184$459949BB-2FA4-4769-9DE4-A222FA00176F",
+      "evidence" : [ ]
+    },
+    "referenceType" : "Country"
+  }, {
+    "type" : "Country",
+    "qid" : "Q29999",
+    "field" : "territories",
+    "value" : "Q21203",
+    "origin" : "manual",
+    "valueKind" : "reference[]",
+    "policy" : "ADD_TO_COLLECTION",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q21203",
+      "propertyId" : "P17",
+      "propertyLabel" : "Territory association",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q21203#Q21203$81963e5d-463e-1f22-5c00-1ee3629012ae",
+      "evidence" : [ ]
+    },
+    "referenceType" : "Country"
+  }, {
+    "type" : "Country",
+    "qid" : "Q192184",
+    "field" : "territories",
+    "value" : "Q220982",
+    "origin" : "manual",
+    "valueKind" : "reference[]",
+    "policy" : "ADD_TO_COLLECTION",
+    "source" : {
+      "kind" : "Wikipedia",
+      "entityId" : "ISO 3166-2:SH",
+      "propertyId" : null,
+      "propertyLabel" : "Territory association",
+      "direction" : null,
+      "recordUrl" : "https://en.wikipedia.org/wiki/Special:PermanentLink/1334166164#Current_codes",
+      "evidence" : [ ]
+    },
+    "referenceType" : "Country"
+  }, {
+    "type" : "Country",
+    "qid" : "Q35",
+    "field" : "territories",
+    "value" : "Q223",
+    "origin" : "manual",
+    "valueKind" : "reference[]",
+    "policy" : "ADD_TO_COLLECTION",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q223",
+      "propertyId" : "P17",
+      "propertyLabel" : "Territory association",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q223#P17",
+      "evidence" : [ ]
+    },
+    "referenceType" : "Country"
+  }, {
+    "type" : "Country",
+    "qid" : "Q20",
+    "field" : "territories",
+    "value" : "Q23408",
+    "origin" : "manual",
+    "valueKind" : "reference[]",
+    "policy" : "ADD_TO_COLLECTION",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q23408",
+      "propertyId" : "P17",
+      "propertyLabel" : "Territory association",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q23408#Q23408$f0f565bc-4f36-04e8-77c7-94c5230a3645",
+      "evidence" : [ ]
+    },
+    "referenceType" : "Country"
+  }, {
+    "type" : "Country",
+    "qid" : "Q145",
+    "field" : "territories",
+    "value" : "Q23635",
+    "origin" : "manual",
+    "valueKind" : "reference[]",
+    "policy" : "ADD_TO_COLLECTION",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q23635",
+      "propertyId" : "P17",
+      "propertyLabel" : "Territory association",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q23635#q23635$4986391A-5F84-44DF-85DC-EEE1DB9238A1",
+      "evidence" : [ ]
+    },
+    "referenceType" : "Country"
+  }, {
+    "type" : "Country",
+    "qid" : "Q145",
+    "field" : "territories",
+    "value" : "Q25228",
+    "origin" : "manual",
+    "valueKind" : "reference[]",
+    "policy" : "ADD_TO_COLLECTION",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q25228",
+      "propertyId" : "P17",
+      "propertyLabel" : "Territory association",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q25228#q25228$AABD1B1B-9BE2-4D4F-AFF6-B138979E23E4",
+      "evidence" : [ ]
+    },
+    "referenceType" : "Country"
+  }, {
+    "type" : "Country",
+    "qid" : "Q145",
+    "field" : "territories",
+    "value" : "Q25230",
+    "origin" : "manual",
+    "valueKind" : "reference[]",
+    "policy" : "ADD_TO_COLLECTION",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q25230",
+      "propertyId" : "P17",
+      "propertyLabel" : "Territory association",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q25230#Q25230$557D6621-31D6-4B17-B501-EEE1378B3F71",
+      "evidence" : [ ]
+    },
+    "referenceType" : "Country"
+  }, {
+    "type" : "Country",
+    "qid" : "Q29999",
+    "field" : "territories",
+    "value" : "Q25279",
+    "origin" : "manual",
+    "valueKind" : "reference[]",
+    "policy" : "ADD_TO_COLLECTION",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q25279",
+      "propertyId" : "P17",
+      "propertyLabel" : "Territory association",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q25279#q25279$E5B9B378-BA65-4B29-ACFD-E02C348E40BF",
+      "evidence" : [ ]
+    },
+    "referenceType" : "Country"
+  }, {
+    "type" : "Country",
+    "qid" : "Q145",
+    "field" : "territories",
+    "value" : "Q25305",
+    "origin" : "manual",
+    "valueKind" : "reference[]",
+    "policy" : "ADD_TO_COLLECTION",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q25305",
+      "propertyId" : "P17",
+      "propertyLabel" : "Territory association",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q25305#q25305$61E3A36D-D782-4293-BBEF-B58832199EDF",
+      "evidence" : [ ]
+    },
+    "referenceType" : "Country"
+  }, {
+    "type" : "Country",
+    "qid" : "Q142",
+    "field" : "territories",
+    "value" : "Q25362",
+    "origin" : "manual",
+    "valueKind" : "reference[]",
+    "policy" : "ADD_TO_COLLECTION",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q25362",
+      "propertyId" : "P17",
+      "propertyLabel" : "Territory association",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q25362#q25362$F7F4C9FE-E1F9-41BB-948D-4287CE266757",
+      "evidence" : [ ]
+    },
+    "referenceType" : "Country"
+  }, {
+    "type" : "Country",
+    "qid" : "Q27561",
+    "field" : "territories",
+    "value" : "Q25396",
+    "origin" : "manual",
+    "valueKind" : "reference[]",
+    "policy" : "ADD_TO_COLLECTION",
+    "source" : {
+      "kind" : "Wikipedia",
+      "entityId" : "ISO 3166-2:BQ",
+      "propertyId" : null,
+      "propertyLabel" : "Territory association",
+      "direction" : null,
+      "recordUrl" : "https://en.wikipedia.org/wiki/Special:PermanentLink/1385933564#Current_codes",
+      "evidence" : [ ]
+    },
+    "referenceType" : "Country"
+  }, {
+    "type" : "Country",
+    "qid" : "Q27561",
+    "field" : "territories",
+    "value" : "Q25528",
+    "origin" : "manual",
+    "valueKind" : "reference[]",
+    "policy" : "ADD_TO_COLLECTION",
+    "source" : {
+      "kind" : "Wikipedia",
+      "entityId" : "ISO 3166-2:BQ",
+      "propertyId" : null,
+      "propertyLabel" : "Territory association",
+      "direction" : null,
+      "recordUrl" : "https://en.wikipedia.org/wiki/Special:PermanentLink/1385933564#Current_codes",
+      "evidence" : [ ]
+    },
+    "referenceType" : "Country"
+  }, {
+    "type" : "Country",
+    "qid" : "Q27561",
+    "field" : "territories",
+    "value" : "Q26180",
+    "origin" : "manual",
+    "valueKind" : "reference[]",
+    "policy" : "ADD_TO_COLLECTION",
+    "source" : {
+      "kind" : "Wikipedia",
+      "entityId" : "ISO 3166-2:BQ",
+      "propertyId" : null,
+      "propertyLabel" : "Territory association",
+      "direction" : null,
+      "recordUrl" : "https://en.wikipedia.org/wiki/Special:PermanentLink/1385933564#Current_codes",
+      "evidence" : [ ]
+    },
+    "referenceType" : "Country"
+  }, {
+    "type" : "Country",
+    "qid" : "Q29999",
+    "field" : "territories",
+    "value" : "Q26273",
+    "origin" : "manual",
+    "valueKind" : "reference[]",
+    "policy" : "ADD_TO_COLLECTION",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q26273",
+      "propertyId" : "P17",
+      "propertyLabel" : "Territory association",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q26273#Q26273$406e6ad8-4a9e-bead-67e3-656cb5bb750a",
+      "evidence" : [ ]
+    },
+    "referenceType" : "Country"
+  }, {
+    "type" : "Country",
+    "qid" : "Q29999",
+    "field" : "territories",
+    "value" : "Q27561",
+    "origin" : "manual",
+    "valueKind" : "reference[]",
+    "policy" : "ADD_TO_COLLECTION",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q27561",
+      "propertyId" : "P17",
+      "propertyLabel" : "Territory association",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q27561#Q27561$e30630a4-40ac-5fba-118c-e7327cb84425",
+      "evidence" : [ ]
+    },
+    "referenceType" : "Country"
+  }, {
+    "type" : "Country",
+    "qid" : "Q142",
+    "field" : "territories",
+    "value" : "Q30971",
+    "origin" : "manual",
+    "valueKind" : "reference[]",
+    "policy" : "ADD_TO_COLLECTION",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q30971",
+      "propertyId" : "P17",
+      "propertyLabel" : "Territory association",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q30971#q30971$3B438FE1-558D-44D6-9C1B-932C27CBFFF5",
+      "evidence" : [ ]
+    },
+    "referenceType" : "Country"
+  }, {
+    "type" : "Country",
+    "qid" : "Q408",
+    "field" : "territories",
+    "value" : "Q31057",
+    "origin" : "manual",
+    "valueKind" : "reference[]",
+    "policy" : "ADD_TO_COLLECTION",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q31057",
+      "propertyId" : "P17",
+      "propertyLabel" : "Territory association",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q31057#q31057$7342BEDD-A7A9-4E70-86C1-ADEF8F4D928D",
+      "evidence" : [ ]
+    },
+    "referenceType" : "Country"
+  }, {
+    "type" : "Country",
+    "qid" : "Q408",
+    "field" : "territories",
+    "value" : "Q31063",
+    "origin" : "manual",
+    "valueKind" : "reference[]",
+    "policy" : "ADD_TO_COLLECTION",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q31063",
+      "propertyId" : "P17",
+      "propertyLabel" : "Territory association",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q31063#q31063$4A92DFB5-0FCC-4E80-983A-C1D0F5ECF48E",
+      "evidence" : [ ]
+    },
+    "referenceType" : "Country"
+  }, {
+    "type" : "Country",
+    "qid" : "Q142",
+    "field" : "territories",
+    "value" : "Q33788",
+    "origin" : "manual",
+    "valueKind" : "reference[]",
+    "policy" : "ADD_TO_COLLECTION",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q33788",
+      "propertyId" : "P17",
+      "propertyLabel" : "Territory association",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q33788#q33788$1FE759DD-55B3-4285-928E-4C5A0352D671",
+      "evidence" : [ ]
+    },
+    "referenceType" : "Country"
+  }, {
+    "type" : "Country",
+    "qid" : "Q192184",
+    "field" : "territories",
+    "value" : "Q34497",
+    "origin" : "manual",
+    "valueKind" : "reference[]",
+    "policy" : "ADD_TO_COLLECTION",
+    "source" : {
+      "kind" : "Wikipedia",
+      "entityId" : "ISO 3166-2:SH",
+      "propertyId" : null,
+      "propertyLabel" : "Territory association",
+      "direction" : null,
+      "recordUrl" : "https://en.wikipedia.org/wiki/Special:PermanentLink/1334166164#Current_codes",
+      "evidence" : [ ]
+    },
+    "referenceType" : "Country"
+  }, {
+    "type" : "Country",
+    "qid" : "Q142",
+    "field" : "territories",
+    "value" : "Q34617",
+    "origin" : "manual",
+    "valueKind" : "reference[]",
+    "policy" : "ADD_TO_COLLECTION",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q34617",
+      "propertyId" : "P17",
+      "propertyLabel" : "Territory association",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q34617#q34617$31BD0EE5-33A4-4DB4-AAAE-31F8432CF3BE",
+      "evidence" : [ ]
+    },
+    "referenceType" : "Country"
+  }, {
+    "type" : "Country",
+    "qid" : "Q145",
+    "field" : "territories",
+    "value" : "Q35086",
+    "origin" : "manual",
+    "valueKind" : "reference[]",
+    "policy" : "ADD_TO_COLLECTION",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q35086",
+      "propertyId" : "P17",
+      "propertyLabel" : "Territory association",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q35086#q35086$8966DEBD-92DD-496C-B8EC-2E26C32DC639",
+      "evidence" : [ ]
+    },
+    "referenceType" : "Country"
+  }, {
+    "type" : "Country",
+    "qid" : "Q142",
+    "field" : "territories",
+    "value" : "Q35555",
+    "origin" : "manual",
+    "valueKind" : "reference[]",
+    "policy" : "ADD_TO_COLLECTION",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q35555",
+      "propertyId" : "P17",
+      "propertyLabel" : "Territory association",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q35555#q35555$B8C9803B-B1D4-4F10-945E-8B31E81D8811",
+      "evidence" : [ ]
+    },
+    "referenceType" : "Country"
+  }, {
+    "type" : "Country",
+    "qid" : "Q145",
+    "field" : "territories",
+    "value" : "Q35672",
+    "origin" : "manual",
+    "valueKind" : "reference[]",
+    "policy" : "ADD_TO_COLLECTION",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q35672",
+      "propertyId" : "P17",
+      "propertyLabel" : "Territory association",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q35672#q35672$4DBA184E-84E6-4D27-938F-0A0BEF062735",
+      "evidence" : [ ]
+    },
+    "referenceType" : "Country"
+  }, {
+    "type" : "Country",
+    "qid" : "Q408",
+    "field" : "territories",
+    "value" : "Q36004",
+    "origin" : "manual",
+    "valueKind" : "reference[]",
+    "policy" : "ADD_TO_COLLECTION",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q36004",
+      "propertyId" : "P17",
+      "propertyLabel" : "Territory association",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q36004#q36004$E93FB105-AC16-4755-B02E-B0CA3493CA83",
+      "evidence" : [ ]
+    },
+    "referenceType" : "Country"
+  }, {
+    "type" : "Country",
+    "qid" : "Q664",
+    "field" : "territories",
+    "value" : "Q36823",
+    "origin" : "manual",
+    "valueKind" : "reference[]",
+    "policy" : "ADD_TO_COLLECTION",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q36823",
+      "propertyId" : "P17",
+      "propertyLabel" : "Territory association",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q36823#q36823$F8C382D0-FCA1-4547-94A5-38FDA83D3557",
+      "evidence" : [ ]
+    },
+    "referenceType" : "Country"
+  }, {
+    "type" : "Country",
+    "qid" : "Q145",
+    "field" : "territories",
+    "value" : "Q37362",
+    "origin" : "manual",
+    "valueKind" : "reference[]",
+    "policy" : "ADD_TO_COLLECTION",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q37362",
+      "propertyId" : "P17",
+      "propertyLabel" : "Territory association",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q37362#Q37362$20B13300-73E9-4FA5-A7FE-94B07F1A17EF",
+      "evidence" : [ ]
+    },
+    "referenceType" : "Country"
+  }, {
+    "type" : "Country",
+    "qid" : "Q142",
+    "field" : "territories",
+    "value" : "Q3769",
+    "origin" : "manual",
+    "valueKind" : "reference[]",
+    "policy" : "ADD_TO_COLLECTION",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q3769",
+      "propertyId" : "P17",
+      "propertyLabel" : "Territory association",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q3769#q3769$08BDFCA8-13FA-42EE-B9D7-B11F2D89C563",
+      "evidence" : [ ]
+    },
+    "referenceType" : "Country"
+  }, {
+    "type" : "Country",
+    "qid" : "Q145",
+    "field" : "territories",
+    "value" : "Q43448",
+    "origin" : "manual",
+    "valueKind" : "reference[]",
+    "policy" : "ADD_TO_COLLECTION",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q43448",
+      "propertyId" : "P17",
+      "propertyLabel" : "Territory association",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q43448#q43448$B1D4DC61-D478-47D2-98AA-1DC54D23B5C6",
+      "evidence" : [ ]
+    },
+    "referenceType" : "Country"
+  }, {
+    "type" : "Country",
+    "qid" : "Q192184",
+    "field" : "territories",
+    "value" : "Q46197",
+    "origin" : "manual",
+    "valueKind" : "reference[]",
+    "policy" : "ADD_TO_COLLECTION",
+    "source" : {
+      "kind" : "Wikipedia",
+      "entityId" : "ISO 3166-2:SH",
+      "propertyId" : null,
+      "propertyLabel" : "Territory association",
+      "direction" : null,
+      "recordUrl" : "https://en.wikipedia.org/wiki/Special:PermanentLink/1334166164#Current_codes",
+      "evidence" : [ ]
+    },
+    "referenceType" : "Country"
+  }, {
+    "type" : "Country",
+    "qid" : "Q35",
+    "field" : "territories",
+    "value" : "Q4628",
+    "origin" : "manual",
+    "valueKind" : "reference[]",
+    "policy" : "ADD_TO_COLLECTION",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q4628",
+      "propertyId" : "P17",
+      "propertyLabel" : "Territory association",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q4628#Q4628$33162713-9FC2-4678-94B8-EDB058401032",
+      "evidence" : [ ]
+    },
+    "referenceType" : "Country"
+  }, {
+    "type" : "Country",
+    "qid" : "Q33",
+    "field" : "territories",
+    "value" : "Q5689",
+    "origin" : "manual",
+    "valueKind" : "reference[]",
+    "policy" : "ADD_TO_COLLECTION",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q5689",
+      "propertyId" : "P17",
+      "propertyLabel" : "Territory association",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q5689#q5689$A432F845-3F7D-473B-9C72-85E4658FBFFA",
+      "evidence" : [ ]
+    },
+    "referenceType" : "Country"
+  }, {
+    "type" : "Country",
+    "qid" : "Q145",
+    "field" : "territories",
+    "value" : "Q5785",
+    "origin" : "manual",
+    "valueKind" : "reference[]",
+    "policy" : "ADD_TO_COLLECTION",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q5785",
+      "propertyId" : "P17",
+      "propertyLabel" : "Territory association",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q5785#q5785$0CCEB6A3-45F8-40BD-B499-7B32FC55AC0E",
+      "evidence" : [ ]
+    },
+    "referenceType" : "Country"
+  }, {
+    "type" : "Country",
+    "qid" : "Q145",
+    "field" : "territories",
+    "value" : "Q785",
+    "origin" : "manual",
+    "valueKind" : "reference[]",
+    "policy" : "ADD_TO_COLLECTION",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q785",
+      "propertyId" : "P17",
+      "propertyLabel" : "Territory association",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q785#Q785$4f464a36-432f-b2b8-a494-2e7d6ec83556",
+      "evidence" : [ ]
+    },
+    "referenceType" : "Country"
+  }, {
+    "type" : "Country",
+    "qid" : "Q20",
+    "field" : "territories",
+    "value" : "Q842829",
+    "origin" : "manual",
+    "valueKind" : "reference[]",
+    "policy" : "ADD_TO_COLLECTION",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q842829",
+      "propertyId" : "P17",
+      "propertyLabel" : "Territory association",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q842829#Q842829$5C6D8A4A-E20F-4539-AEEB-0D3C74D92E27",
+      "evidence" : [ ]
+    },
+    "referenceType" : "Country"
+  }, {
+    "type" : "Country",
+    "qid" : "Q148",
+    "field" : "territories",
+    "value" : "Q8646",
+    "origin" : "manual",
+    "valueKind" : "reference[]",
+    "policy" : "ADD_TO_COLLECTION",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q8646",
+      "propertyId" : "P17",
+      "propertyLabel" : "Territory association",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q8646#q8646$677F5C49-AFCB-4015-BD48-C79D6CE9D230",
+      "evidence" : [ ]
+    },
+    "referenceType" : "Country"
+  }, {
+    "type" : "Country",
+    "qid" : "Q145",
+    "field" : "territories",
+    "value" : "Q9648",
+    "origin" : "manual",
+    "valueKind" : "reference[]",
+    "policy" : "ADD_TO_COLLECTION",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q9648",
+      "propertyId" : "P17",
+      "propertyLabel" : "Territory association",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q9648#Q9648$06c7f42a-46bc-7060-0097-f22e014de72a",
+      "evidence" : [ ]
+    },
+    "referenceType" : "Country"
+  }, {
+    "type" : "Country",
+    "qid" : "Q145",
+    "field" : "territories",
+    "value" : "Q9676",
+    "origin" : "manual",
+    "valueKind" : "reference[]",
+    "policy" : "ADD_TO_COLLECTION",
+    "source" : {
+      "kind" : "Wikidata",
+      "entityId" : "Q9676",
+      "propertyId" : "P17",
+      "propertyLabel" : "Territory association",
+      "direction" : null,
+      "recordUrl" : "https://www.wikidata.org/wiki/Q9676#Q9676$ad1cba0e-455e-8b34-f40e-39ab8610095a",
+      "evidence" : [ ]
+    },
+    "referenceType" : "Country"
   } ]
 }

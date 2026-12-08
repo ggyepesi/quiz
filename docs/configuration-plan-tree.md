@@ -503,7 +503,8 @@ build, progress view and report as ModelBuilder. A completed build reloads its s
 snapshot into the open workbench before publishing **Instances**, **Steps** and **Files written**
 in the action tree. The results are for inspection.
 
-**Build → Project → Load instances** reads the saved project snapshot and opens the shared
+In **Build → Project → Saved instances**, **Load instances** reads the saved project
+snapshot and opens the shared
 instances viewer in a separate window. It does not put the instances in the action pane.
 A completed build refreshes that same viewer without opening it, as ModelBuilder does; its
 **Instances** result offers **Show instances** rather than a second copy of the cards. The
