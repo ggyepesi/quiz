@@ -75,15 +75,25 @@ public final class WikipediaTableRows {
         return select(article, null, "", column, "");
     }
 
+    static Selection selectColumn(WikipediaArticle article, String column,
+            String filterColumn, List<String> allowedValues) {
+        return select(article, null, "", column, "", new RowFilter(filterColumn, allowedValues));
+    }
+
     private static Selection select(WikipediaArticle article, String sectionPath,
             String tableName, String displayColumn, String contextColumn) {
+        return select(article, sectionPath, tableName, displayColumn, contextColumn, null);
+    }
+
+    private static Selection select(WikipediaArticle article, String sectionPath,
+            String tableName, String displayColumn, String contextColumn, RowFilter filter) {
         if (article == null || sectionPath != null && clean(sectionPath).isBlank()
                 || clean(displayColumn).isBlank()) {
             return new Selection(List.of(), 0, 0);
         }
         Mutable result = new Mutable();
         for (WikipediaArticle.Section section : article.sections()) {
-            select(section, "", sectionPath, tableName, displayColumn, contextColumn, result);
+            select(section, "", sectionPath, tableName, displayColumn, contextColumn, filter, result);
         }
         return new Selection(result.rows, result.sections, result.tables);
     }
@@ -95,6 +105,7 @@ public final class WikipediaTableRows {
             String configuredTable,
             String displayColumn,
             String contextColumn,
+            RowFilter filter,
             Mutable result) {
         String path = parentPath.isBlank()
                 ? section.heading() : parentPath + " > " + section.heading();
@@ -106,6 +117,8 @@ public final class WikipediaTableRows {
                 List<Row> grid = grid(table);
                 Header header = header(grid, displayColumn);
                 if (header == null) continue;
+                List<Column> filters = filter == null ? List.of() : columns(header, filter.column());
+                if (filter != null && filters.isEmpty()) continue;
                 if (!contextColumn.isBlank()) {
                     List<Column> names = columns(header, displayColumn);
                     List<Column> contexts = columns(header, contextColumn);
@@ -124,6 +137,7 @@ public final class WikipediaTableRows {
                 result.tables++;
                 for (int index = header.rowIndex() + 1; index < grid.size(); index++) {
                     Row row = grid.get(index);
+                    if (filter != null && !filter.matches(row, filters)) continue;
                     List<SelectedCell> selectedCells = new ArrayList<>();
                     for (Column column : header.columns()) {
                         var cell = selectedCell(dataCells(row, column), column.label());
@@ -140,7 +154,7 @@ public final class WikipediaTableRows {
             }
         }
         for (WikipediaArticle.Section child : section.sections()) {
-            select(child, path, configuredSection, configuredTable, displayColumn, contextColumn, result);
+            select(child, path, configuredSection, configuredTable, displayColumn, contextColumn, filter, result);
         }
     }
 
@@ -148,7 +162,7 @@ public final class WikipediaTableRows {
     public static List<SelectedCell> linkedColumns(WikipediaArticle.ArticleTable table) {
         var rows = grid(table);
         return table.rows().stream().flatMap(row -> row.cells().stream())
-                .filter(WikipediaArticle.TableCell::header).map(WikipediaArticle.TableCell::value)
+                .filter(WikipediaArticle.TableCell::columnHeader).map(WikipediaArticle.TableCell::value)
                 .filter(label -> !label.isBlank()).distinct().map(label -> {
                     Header header = header(rows, label);
                     var cells = rows.subList(header.rowIndex() + 1, rows.size()).stream()
@@ -165,7 +179,7 @@ public final class WikipediaTableRows {
 
     private static List<WikipediaArticle.TableCell> dataCells(Row row, Column column) {
         return cellsAt(row.cells(), column.startColumn(), column.endColumn()).stream()
-                .filter(cell -> !cell.header()).toList();
+                .filter(cell -> !cell.columnHeader()).toList();
     }
 
     private static SelectedCell selectedCell(List<WikipediaArticle.TableCell> cells, String label) {
@@ -218,7 +232,7 @@ public final class WikipediaTableRows {
     private static Header header(List<Row> rows, String displayColumn) {
         for (int rowIndex = 0; rowIndex < rows.size(); rowIndex++) {
             List<Column> columns = rows.get(rowIndex).cells().stream()
-                    .filter(placed -> placed.cell().header())
+                    .filter(placed -> placed.cell().columnHeader())
                     .map(placed -> new Column(placed.startColumn(), placed.endColumn(),
                             placed.cell().value()))
                     .toList();
@@ -243,7 +257,7 @@ public final class WikipediaTableRows {
     /** Places cells in their logical columns, including authored row/column spans. */
     private static List<Row> grid(WikipediaArticle.ArticleTable table) {
         ArrayList<Row> rows = new ArrayList<>();
-        Map<Integer, Integer> occupied = Map.of();
+        Map<Integer, SpannedCell> occupied = Map.of();
         for (WikipediaArticle.TableRow source : table.rows()) {
             ArrayList<PlacedCell> placed = new ArrayList<>();
             int column = 0;
@@ -253,17 +267,18 @@ public final class WikipediaTableRows {
                 placed.add(new PlacedCell(column, column + width, cell));
                 column += width;
             }
-            rows.add(new Row(source, List.copyOf(placed)));
+            rows.add(new Row(source, List.copyOf(placed), occupied.values().stream()
+                    .map(SpannedCell::cell).distinct().toList()));
 
-            LinkedHashMap<Integer, Integer> next = new LinkedHashMap<>();
-            occupied.forEach((index, remaining) -> {
-                if (remaining > 1) next.put(index, remaining - 1);
+            LinkedHashMap<Integer, SpannedCell> next = new LinkedHashMap<>();
+            occupied.forEach((index, value) -> {
+                if (value.remaining() > 1) next.put(index, new SpannedCell(value.cell(), value.remaining() - 1));
             });
             for (PlacedCell value : placed) {
                 int remaining = Math.max(1, value.cell().rowSpan()) - 1;
                 if (remaining == 0) continue;
                 for (int index = value.startColumn(); index < value.endColumn(); index++) {
-                    next.merge(index, remaining, Math::max);
+                    next.put(index, new SpannedCell(value, remaining));
                 }
             }
             occupied = Map.copyOf(next);
@@ -271,9 +286,9 @@ public final class WikipediaTableRows {
         return List.copyOf(rows);
     }
 
-    private static boolean free(Map<Integer, Integer> occupied, int start, int width) {
+    private static boolean free(Map<Integer, SpannedCell> occupied, int start, int width) {
         for (int index = start; index < start + width; index++) {
-            if (occupied.getOrDefault(index, 0) > 0) return false;
+            if (occupied.containsKey(index)) return false;
         }
         return true;
     }
@@ -298,7 +313,21 @@ public final class WikipediaTableRows {
 
     private record Header(int rowIndex, List<Column> columns) { }
     private record Column(int startColumn, int endColumn, String label) { }
-    private record Row(WikipediaArticle.TableRow source, List<PlacedCell> cells) { }
+    private record Row(WikipediaArticle.TableRow source, List<PlacedCell> cells, List<PlacedCell> carried) { }
+    private record SpannedCell(PlacedCell cell, int remaining) { }
+
+    private record RowFilter(String column, List<String> values) {
+        boolean matches(Row row, List<Column> columns) {
+            // A carried cell can still describe this row. Only the links authored in this
+            // row's own display cell are candidates.
+            return columns.stream().anyMatch(column ->
+                    java.util.stream.Stream.concat(
+                            dataCells(row, column).stream(),
+                            cellsAt(row.carried(), column.startColumn(), column.endColumn()).stream()
+                                    .filter(cell -> !cell.columnHeader()))
+                            .anyMatch(cell -> values.stream().anyMatch(value -> same(cell.value(), value))));
+        }
+    }
     private record PlacedCell(
             int startColumn, int endColumn, WikipediaArticle.TableCell cell) { }
 

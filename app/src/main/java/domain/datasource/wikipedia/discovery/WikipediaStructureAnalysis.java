@@ -122,7 +122,7 @@ public final class WikipediaStructureAnalysis {
                     tableRows.add(new TableRowContent(instance, article, path,
                             block.table().getDisplayName(), row));
                     for (WikipediaArticle.TableCell cell : row.cells()) {
-                        if (!cell.header() || cell.value().isBlank()) continue;
+                        if (!cell.columnHeader() || cell.value().isBlank()) continue;
                         String headerKey = normalized(cell.value());
                         tableHeaders.computeIfAbsent(headerKey,
                                 ignored -> new TableHeaderAccumulator(cell.value()))

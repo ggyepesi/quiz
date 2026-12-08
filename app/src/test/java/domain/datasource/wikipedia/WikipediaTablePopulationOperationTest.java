@@ -57,6 +57,32 @@ class WikipediaTablePopulationOperationTest {
     private static final EntityRef VASCULAR_PLANTS = EntityRef.wikidata("Q27133");
     private static final EntityRef SPECIES = EntityRef.wikidata("Q7432");
 
+    @Test void filtersRowsUsingAnExactCellValueEvenWhenItSpansSeveralRows() throws Exception {
+        var operation = new WikipediaTablePopulationOperation(new WikipediaArticleClient(uri -> page("""
+                <h2>Entries</h2>
+                <table class="wikitable">
+                <tr><th scope="col">Name</th><th scope="col">Status</th></tr>
+                <tr><th scope="row"><a href="/wiki/First">First</a></th><td rowspan="2">Current</td></tr>
+                <tr><th scope="row"><a href="/wiki/Second">Second</a></th></tr>
+                <tr><th scope="row"><a href="/wiki/Third">Third</a></th><td>Formerly current</td></tr>
+                </table>
+                """)), requested -> new Query<>() {
+            @Override public String purpose() { return "Resolve fixture links"; }
+            @Override public String skeleton() { return "Fixture titles"; }
+            @Override public Map<String, String> parameters() { return Map.of(); }
+            @Override public int rowCount(Map<String, String> result) { return result.size(); }
+            @Override public Map<String, String> execute(QueryContext context) {
+                assertEquals(List.of("First", "Second"), List.copyOf(requested));
+                return Map.of("First", "Q1", "Second", "Q2");
+            }
+        });
+        var recipe = new SourceRecipe("wikipedia", WikipediaTablePopulationOperation.ID, Map.of(
+                "article", "Roster", "column", "Name", "filterColumn", "Status", "filterValues", "current"));
+        var population = operation.acquisition(recipe).query().execute(new QueryContext());
+        assertEquals(List.of(EntityRef.wikidata("Q1"), EntityRef.wikidata("Q2")), population.members());
+        assertTrue(population.unresolvedSourceRecords().isEmpty());
+    }
+
     @Test
     void theShippedSecondSourceSuppliesBunyaToTheExistingTreeHierarchy(@TempDir File directory) throws Exception {
         var model = new GeneratedProjectModelStore().load(new File("../data/wikidata/trees/trees.model.json"));
@@ -74,7 +100,7 @@ class WikipediaTablePopulationOperationTest {
                     <caption>Conifer species</caption>
                     <tr><th>Scientific name</th><th>Common name</th><th>Family</th></tr>
                     <tr><th colspan="3"><a href="/wiki/Araucaria">Araucaria</a></th></tr>
-                    <tr><td><a href="/wiki/Araucaria_bidwillii">Araucaria bidwillii</a></td>
+                    <tr><th scope="row"><a href="/wiki/Araucaria_bidwillii">Araucaria bidwillii</a></th>
                         <td>bunya-bunya</td><td><a href="/wiki/Araucariaceae">Araucariaceae</a></td></tr>
                     <tr><td><a href="/wiki/Araucaria_bidwillii">Araucaria bidwillii</a></td>
                         <td>bunya pine</td><td><a href="/wiki/Araucariaceae">Araucariaceae</a></td></tr>

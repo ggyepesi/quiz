@@ -1252,7 +1252,11 @@ Members of group (Member-side claim): Related record → P463 → this record
   text: [List of trees and shrubs by taxonomic family]
   label: Table column *:
   text: [Scientific name]
-  label: Wikipedia article: The English Wikipedia article title. Table column: Use the same column heading in every matching table.
+  label: Filter column:
+  text: []
+  label: Allowed cell values:
+  text: []
+  label: Wikipedia article: The English Wikipedia article title. Table column: Use the same column heading in every matching table. Filter column: Optional heading of the column that decides which rows to keep. Allowed cell values: Match the full cell text. Separate multiple values with |.
 
 == TransformApp configuration / Population transformation ==
   box: Project

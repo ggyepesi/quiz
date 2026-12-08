@@ -2,3 +2,4 @@
 # counts every saved entity by class membership (ids include statement ids); classes overlap, so columns may exceed total
 2026-12-07T13:53:24	total=460	Coach=143	SportTeam=124	Venue=113	Place=74	League=4	Country=2
 2026-12-07T23:10:43	total=439	SportTeam=124	Coach=122	Venue=113	Place=74	League=4	Country=2
+2026-12-08T16:18:22	total=439	SportTeam=124	Coach=122	Venue=113	Place=74	League=4	Country=2

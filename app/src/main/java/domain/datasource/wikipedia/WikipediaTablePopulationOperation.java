@@ -37,6 +37,8 @@ public final class WikipediaTablePopulationOperation implements AcquiringClassPo
     public static final String ID = "table-column-population";
     public static final String ARTICLE = "article";
     public static final String COLUMN = "column";
+    public static final String FILTER_COLUMN = "filterColumn";
+    public static final String FILTER_VALUES = "filterValues";
     public static final String SOURCE_FIELD = "wikipediaPopulationSources";
     private static final int MAX_TITLES = 5_000;
 
@@ -79,7 +81,13 @@ public final class WikipediaTablePopulationOperation implements AcquiringClassPo
     }
 
     @Override public String contributionInput(SourceBinding binding) {
-        return binding.recipe().parameter(ARTICLE) + " · " + binding.recipe().parameter(COLUMN);
+        return describes(binding.recipe());
+    }
+
+    private static String describes(SourceRecipe recipe) {
+        return recipe.parameter(ARTICLE).strip() + " · " + recipe.parameter(COLUMN).strip()
+                + (recipe.parameter(FILTER_COLUMN).isBlank() ? ""
+                        : " · " + recipe.parameter(FILTER_COLUMN).strip() + " matches " + recipe.parameter(FILTER_VALUES).strip());
     }
 
     @Override public List<ParameterDescriptor> parameters() {
@@ -87,7 +95,11 @@ public final class WikipediaTablePopulationOperation implements AcquiringClassPo
                 new ParameterDescriptor(ARTICLE, "Wikipedia article", ParameterDescriptor.Kind.TEXT,
                         true, "", List.of(), "The English Wikipedia article title."),
                 new ParameterDescriptor(COLUMN, "Table column", ParameterDescriptor.Kind.TEXT,
-                        true, "", List.of(), "Use the same column heading in every matching table."));
+                        true, "", List.of(), "Use the same column heading in every matching table."),
+                new ParameterDescriptor(FILTER_COLUMN, "Filter column", ParameterDescriptor.Kind.TEXT,
+                        false, "", List.of(), "Optional heading of the column that decides which rows to keep."),
+                new ParameterDescriptor(FILTER_VALUES, "Allowed cell values", ParameterDescriptor.Kind.TEXT,
+                        false, "", List.of(), "Match the full cell text. Separate multiple values with |."));
     }
 
     @Override public SourceValueSchema outputSchema() {
@@ -97,25 +109,39 @@ public final class WikipediaTablePopulationOperation implements AcquiringClassPo
     @Override public PopulationAcquisition acquisition(SourceRecipe recipe) {
         String title = recipe.parameter(ARTICLE).strip();
         String column = recipe.parameter(COLUMN).strip();
+        String filterColumn = recipe.parameter(FILTER_COLUMN).strip();
+        List<String> filterValues = java.util.Arrays.stream(recipe.parameter(FILTER_VALUES).split("\\|"))
+                .map(String::strip).filter(value -> !value.isEmpty()).distinct().toList();
         if (title.isBlank() || column.isBlank()) {
             throw new IllegalArgumentException("Enter a Wikipedia article and table column.");
+        }
+        if (filterColumn.isBlank() != filterValues.isEmpty()) {
+            throw new IllegalArgumentException("Enter both the filter column and its allowed cell values.");
         }
         Query<AcquiredPopulation> query = new Query<>() {
             @Override public String purpose() { return "Find candidates in a Wikipedia table column"; }
             @Override public String skeleton() { return "structured table cells → article titles → Wikidata QIDs"; }
             @Override public String queryType() { return "Wikipedia API"; }
-            @Override public Map<String, String> parameters() { return Map.of("article", title, "column", column); }
+            @Override public Map<String, String> parameters() { return recipe.parameters(); }
 
             @Override public AcquiredPopulation execute(QueryContext context) throws Exception {
                 var page = articles.structuredByTitle(title).execute(context);
                 if (page == null) throw new IOException("Wikipedia article is unavailable: " + title);
                 var article = page.article().structuredArticle();
-                var selection = WikipediaTableRows.selectColumn(article, column);
+                var selection = filterValues.isEmpty()
+                        ? WikipediaTableRows.selectColumn(article, column)
+                        : WikipediaTableRows.selectColumn(article, column, filterColumn, filterValues);
                 if (selection.matchingTables() == 0) {
-                    throw new IOException("Wikipedia article has no table column named " + column + ": " + title);
+                    String missing = filterValues.isEmpty() ? "no table column named " + column
+                            : "no table with both " + column + " and " + filterColumn;
+                    throw new IOException("Wikipedia article has " + missing + ": " + title);
                 }
                 var titles = selection.rows().stream().flatMap(row -> row.displayLinks().stream())
                         .map(link -> link.targetTitle()).distinct().toList();
+                if (!filterValues.isEmpty() && titles.isEmpty()) {
+                    throw new IOException("No linked entries in " + column + " match the allowed values in "
+                            + filterColumn + " in " + title);
+                }
                 if (titles.size() > MAX_TITLES) {
                     throw new IOException("Wikipedia table column has more than " + MAX_TITLES + " linked titles.");
                 }
@@ -130,7 +156,7 @@ public final class WikipediaTablePopulationOperation implements AcquiringClassPo
 
             @Override public int rowCount(AcquiredPopulation result) { return result.members().size(); }
         };
-        return new PopulationAcquisition(EntityRef.WIKIDATA, title + " · " + column, query);
+        return new PopulationAcquisition(EntityRef.WIKIDATA, describes(recipe), query);
     }
 
     private static Map<EntityRef, List<PopulationSource>> sources(WikipediaArticle article,
@@ -164,7 +190,7 @@ public final class WikipediaTablePopulationOperation implements AcquiringClassPo
             String text = table.caption();
             if (!uniqueIn(articleText, text)) {
                 text = table.rows().stream().flatMap(row -> row.cells().stream())
-                        .filter(cell -> !cell.header()).map(WikipediaArticle.TableCell::value)
+                        .filter(cell -> !cell.columnHeader()).map(WikipediaArticle.TableCell::value)
                         .filter(value -> uniqueIn(articleText, value)).findFirst().orElse("");
             }
             if (!text.isBlank()) url += "#:~:text=" + encode(text.replaceAll("\\s+", " ").strip());

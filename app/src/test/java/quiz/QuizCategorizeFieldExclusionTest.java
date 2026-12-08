@@ -123,9 +123,15 @@ class QuizCategorizeFieldExclusionTest {
         var storage = DomainStorage.in(dir.toFile());
         var store = new GeneratedProjectModelStore();
         var model = store.load(Path.of("../data/wikidata/sportsteams/sportsteams.model.json").toFile());
-        var seeds = Set.copyOf(model.rootClass().seedQids());
-        assertEquals(124, seeds.size());
-        assertTrue(seeds.containsAll(Set.of("Q125520712", "Q504339")), "Utah Mammoth and Athletics are active");
+        assertTrue(model.rootClass().seedQids().isEmpty());
+        var roster = model.rootClass().populationSource();
+        assertEquals("wikipedia", roster.providerId());
+        assertEquals("table-column-population", roster.operationId());
+        assertEquals("Team", roster.parameter("column"));
+        assertEquals("League", roster.parameter("filterColumn"));
+        assertEquals("NFL | NBA | MLB | NHL", roster.parameter("filterValues"));
+        assertEquals(Set.of("Q1215884", "Q155223", "Q1163715", "Q1215892"),
+                Set.copyOf(model.findClass("League").seedQids()));
         assertEquals(List.of("Generate project", "Save project"), ProjectBuild.plan(model, storage)
                 .stream().map(ProjectBuild.Step::description).toList());
         assertFalse(CompiledPipelineRun.compile(PipelineRequest.generateDomain(model)).blocked());

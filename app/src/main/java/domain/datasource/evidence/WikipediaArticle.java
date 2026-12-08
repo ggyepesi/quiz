@@ -361,6 +361,9 @@ public final class WikipediaArticle extends ViewableAdapter {
 
         public boolean header() { return header; }
         public String scope() { return scope; }
+        public boolean columnHeader() {
+            return header && !"row".equalsIgnoreCase(scope) && !"rowgroup".equalsIgnoreCase(scope);
+        }
         public int rowSpan() { return rowSpan; }
         public int columnSpan() { return columnSpan; }
         public String value() { return value; }
