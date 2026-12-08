@@ -583,7 +583,7 @@ final class GraphConstraintsPanel extends JPanel {
             var replacement = readGraph();
             int edited = appliedNodeIndex(replacement);
             boolean changed = !java.util.Objects.equals(clazz.graphSource(), replacement);
-            header.applyEdits();
+            if (!header.applyEdits()) return;
             displayNameEditor.applyEdits();
             clazz.graphSource(replacement);
             if (changed) clearCompletedPopulation();

@@ -27,7 +27,7 @@
     button: Restore Order
     button: View Config...
     button: Highlight Fields
-  box: Search group names
+  box: Search
   button: ◀  (disabled)
   button: ▶  (disabled)
   button: Sort groups by name
@@ -82,7 +82,7 @@
     button: Restore Order
     button: View Config...
     button: Highlight Fields
-  box: Search group names
+  box: Search
   button: ◀  (disabled)
   button: ▶  (disabled)
   button: Sort groups by name

@@ -263,8 +263,13 @@ public final class ConfiguredGroups {
     public static List<DomainGroupRoot> rootBindings(
             GeneratedProjectModel model,
             Collection<? extends Viewable> instances) {
+        return rootBindings(model, instances, materialize(model, instances));
+    }
+
+    private static List<DomainGroupRoot> rootBindings(GeneratedProjectModel model,
+            Collection<? extends Viewable> instances, List<Binding> configured) {
         Map<String, List<ViewableGroup<?>>> byMember = new java.util.LinkedHashMap<>();
-        for (Binding binding : materialize(model, instances)) {
+        for (Binding binding : configured) {
             byMember.computeIfAbsent(binding.memberClass(), ignored -> new ArrayList<>())
                     .add(binding.root());
         }
@@ -281,15 +286,29 @@ public final class ConfiguredGroups {
     }
 
     /**
-     * The group presentation for every class section in an instances window.
-     * Group classes use their configured members; ordinary base classes use the same
-     * hierarchy roots returned by {@link #rootBindings(GeneratedProjectModel, Collection)}.
+     * Show groupings of the same member class together under its "All" outline.
+     * A group class supplies its own outline when the member class has no section
+     * or itself acts as a group class.
      */
     public static List<Binding> presentationBindings(
             GeneratedProjectModel model,
-            Collection<? extends Viewable> instances) {
-        List<Binding> result = new ArrayList<>(materialize(model, instances));
-        for (DomainGroupRoot root : rootBindings(model, instances)) {
+            Collection<? extends Viewable> instances,
+            Collection<? extends Viewable> sectionInstances) {
+        Set<String> sectionTypes = new HashSet<>();
+        sectionInstances.forEach(instance -> sectionTypes.add(instance.typeName()));
+        List<Binding> configured = materialize(model, instances);
+        List<Binding> result = new ArrayList<>();
+        List<Binding> memberClassGroups = new ArrayList<>();
+        Set<String> groupClasses = new HashSet<>();
+        configured.forEach(binding -> groupClasses.add(binding.groupClass()));
+        for (Binding binding : configured) {
+            if (sectionTypes.contains(binding.memberClass()) && !groupClasses.contains(binding.memberClass())) {
+                memberClassGroups.add(binding);
+            } else {
+                result.add(binding);
+            }
+        }
+        for (DomainGroupRoot root : rootBindings(model, instances, memberClassGroups)) {
             if (result.stream().noneMatch(binding ->
                     root.memberType().equals(binding.groupClass()))) {
                 result.add(new Binding(root.memberType(), root.memberType(), "", root.root()));

@@ -216,8 +216,12 @@ class ClassSourcePanelTest {
         panel.edit(group);
         JComboBox<?> choice = named(panel, "class.groupMembersField", JComboBox.class);
 
-        assertEquals("(not a group)", choice.getSelectedItem());
-        choice.setSelectedItem("members");
+        assertFalse(choice.isVisible());
+        named(panel, "class.group", JCheckBox.class).doClick();
+        assertTrue(choice.isVisible());
+        assertEquals("members", choice.getSelectedItem(), "an existing list is offered before a new field");
+        assertFalse(named(panel, "class.newMembersFieldName", javax.swing.JTextField.class).getParent().isVisible(),
+                "no new field is proposed while an existing one is chosen");
         panel.applyEdits();
 
         assertEquals("members", group.groupSpec().membersField());
@@ -236,6 +240,7 @@ class ClassSourcePanelTest {
         JComboBox<?> members = named(panel, "class.groupMembersField", JComboBox.class);
         var rollUp = named(panel, "class.childGroupMembers", javax.swing.JCheckBox.class);
 
+        named(panel, "class.group", JCheckBox.class).doClick();
         members.setSelectedItem("species");
         assertFalse(rollUp.isVisible(), "groups of another class have no child groups");
         members.setSelectedItem("childTaxa");

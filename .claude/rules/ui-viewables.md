@@ -132,7 +132,14 @@ The instances viewer opts into ObjectView's shared tab layout with four panel sl
 tab by default. A group takes two slots, keeping its outline and member pane side by side
 with their divider controls. The member pane initially shows the root group's instances and
 then follows group selection without a separate Show instances action. Its heading names
-the displayed group and the member class when the caller has a declared class.
+the displayed group and the member class when the caller has a declared class. In **Show
+instances**, the pane has **Members** and **Group fields** tabs. **Children** appears only
+for a selected group with child groups. The fields card uses the pane's full height and
+omits the membership and subgroup lists already presented by the other tabs.
+Configured groupings of the same member class are branches of its single **All** outline.
+For example, league and stadium groups share **All SportTeam**. Their own class sections
+show their ordinary cards. When the member class has no section or is itself a group
+class, the grouping uses its own section.
 **Focus on group** makes the selected group the outline's root and remembers it for
 that project's group section. **Focus on common group** finds the lowest shared
 group for the selected instances. With no instance selection, it uses members
@@ -150,9 +157,9 @@ that field. References to instances that form groups appear as children in the o
 The remaining references are direct members. A self-referencing group configured to
 use only direct class instances as groups may also show members with children as
 branches. A branch and its instance remain independently navigable. The shared right
-pane shows children and members as tabs with independent Search, Sort and View settings.
-The third tab, **Group fields**,
-hosts the selected group's ordinary card and stays selected while browsing the outline.
+pane shows children and members as tabs with their own Search, Sort and View configuration.
+**Group fields** hosts the selected group's ordinary card and stays selected while browsing
+the outline.
 A child caption opens that tab for the child group. A member caption opens its main
 instance card. The group still uses two panel slots.
 A reference to a loaded instance stays clickable even when its class is unchecked.
@@ -160,7 +167,11 @@ Following it checks that class in **Classes shown**, reveals its tab, and focuse
 through the existing navigation registry (#584). Hiding a class still excludes it from the
 shared search until it is shown again. Instance tabs and hit-navigation tabs with search matches
 get the same marker from their existing search engines, without re-running the search or changing tabs.
-Clearing the search clears the markers. The shared Back action restores the originating tab and
+In a multi-instance view the shared search query follows the selected group's displayed children
+or members. Changing the instance page selects a navigator on that page, and
+choosing a hit-navigation tab reveals its instance page. Search, Sort and View Config open on the
+class selected in hit navigation. Clearing the search clears the markers.
+The shared Back action restores the originating tab and
 scroll position; manual tab changes and search-hit navigation do not create a Back entry.
 In the workbench, **To window** moves one whole section, including both panes of a group.
 A detached section has its own search and does not participate in the docked search. It stays

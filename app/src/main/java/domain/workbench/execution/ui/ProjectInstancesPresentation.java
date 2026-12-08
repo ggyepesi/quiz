@@ -25,9 +25,10 @@ public final class ProjectInstancesPresentation {
         var schemas = ProductCompiler.classSchemas(model);
         viewer.schemaDomain(new ProductDomain(schemas.withMembers(schemas.allClassNames()),
                 result.objects(), Viewable.class, null));
-        viewer.configuredGroups(ConfiguredGroups.presentationBindings(model, result.objects()));
+        var visible = ConstructInventory.of(model).visibleInstances(result.objects());
+        viewer.configuredGroups(ConfiguredGroups.presentationBindings(model, result.objects(), visible));
         viewer.acceptGrouped(new ObjectQueryResult(
-                ConstructInventory.of(model).visibleInstances(result.objects()), result.primaryClass(),
+                visible, result.primaryClass(),
                 result.generatedSource(), result.typeOrder(), result.partTypes()), sections(graphs, review));
     }
 
@@ -40,9 +41,10 @@ public final class ProjectInstancesPresentation {
     public static void showSaved(QueryObjectResultPanel viewer, GeneratedProjectModel model,
             DomainModel domain, Collection<GraphDiscoveryResultStore.Artifact> graphs,
             Function<GraphDiscoveryResultStore.Artifact, QueryObjectResultPanel.GroupedSection> review) {
-        viewer.configuredGroups(ConfiguredGroups.presentationBindings(model, domain.instances()));
+        var visible = ConstructInventory.of(model).visibleInstances(domain.memberRoots());
+        viewer.configuredGroups(ConfiguredGroups.presentationBindings(model, domain.instances(), visible));
         viewer.schemaDomain(domain);
-        viewer.acceptSavedRoots(ConstructInventory.of(model).visibleInstances(domain.memberRoots()),
+        viewer.acceptSavedRoots(visible,
                 sections(graphs, review));
     }
 

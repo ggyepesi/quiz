@@ -127,7 +127,7 @@ class ConfiguredGroupsTest {
         List<WikidataDynamicObject> instances = List.of(ymir, thrym);
 
         objectview.group.ViewableGroup<?> modelBuilderRoot =
-                ConfiguredGroups.presentationBindings(model, instances).stream()
+                ConfiguredGroups.presentationBindings(model, instances, instances).stream()
                         .filter(binding -> "NorseGiant".equals(binding.groupClass()))
                         .findFirst().orElseThrow().root();
         objectview.group.ViewableGroup<?> compiledRoot =

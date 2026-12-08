@@ -173,7 +173,7 @@ final class AggregateClassPanel extends JPanel {
 
     void applyEdits() {
         if (clazz == null) return;
-        header.applyEdits();
+        if (!header.applyEdits()) return;
         writeProduction(clazz);
         identityEditor.showFixedKey(clazz);
         displayNameEditor.applyEdits();

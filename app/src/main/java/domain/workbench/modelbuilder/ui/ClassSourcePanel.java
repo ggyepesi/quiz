@@ -1059,7 +1059,7 @@ public class ClassSourcePanel extends JPanel {
         if (usePopulationHierarchy.isVisible() && usePopulationHierarchy.isSelected()) {
             populationHierarchyEditor.readScope();
         }
-        header.applyEdits();
+        if (!header.applyEdits()) return;
         try {
             limitSpinner.commitEdit();
         } catch (java.text.ParseException ignore) {

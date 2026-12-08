@@ -39,6 +39,7 @@
     text: []
     label: Superclass:
     combo: 4 item(s)
+    check: Group
     label: QuizApp:
     check: Hide as quiz input
   label: How do we find instances of this class?
@@ -95,6 +96,7 @@
     text: []
     label: Superclass:
     combo: 4 item(s)
+    check: Group
     label: QuizApp:
     check: Hide as quiz input
   label: Exclude instances of:
@@ -123,6 +125,7 @@
     text: []
     label: Superclass:
     combo: 4 item(s)
+    check: Group
     label: QuizApp:
     check: Hide as quiz input
   piece: ClassIdentityEditor  [Identity]
@@ -158,6 +161,7 @@
     text: []
     label: Superclass:
     combo: 4 item(s)
+    check: Group
     label: QuizApp:
     check: Hide as quiz input
   piece: DisplayNameEditor  [Display name]
@@ -179,6 +183,7 @@
     text: []
     label: Superclass:
     combo: 4 item(s)
+    check: Group
     label: QuizApp:
     check: Hide as quiz input
   label: Represent matching entities as:
@@ -200,6 +205,7 @@
     text: []
     label: Superclass:
     combo: 4 item(s)
+    check: Group
     label: QuizApp:
     check: Hide as quiz input
   label: Source links:
@@ -214,6 +220,7 @@
     text: []
     label: Superclass:
     combo: 4 item(s)
+    check: Group
     label: QuizApp:
     check: Hide as quiz input
   label: Select a reference to open it.
@@ -228,6 +235,7 @@
     text: []
     label: Superclass:
     combo: 4 item(s)
+    check: Group
     label: QuizApp:
     check: Hide as quiz input
   piece: TripleEditor  [Triple — subject · property · object]
@@ -267,6 +275,7 @@ subjects from Person
     text: []
     label: Superclass:
     combo: 4 item(s)
+    check: Group
     label: QuizApp:
     check: Hide as quiz input
   piece: ClassIdentityEditor  [Identity]
@@ -300,6 +309,7 @@ subjects from Person
     text: []
     label: Superclass:
     combo: 4 item(s)
+    check: Group
     label: QuizApp:
     check: Hide as quiz input
   piece: DisplayNameEditor  [Display name]
@@ -322,6 +332,7 @@ subjects from Person
     text: []
     label: Superclass:
     combo: 4 item(s)
+    check: Group
     label: QuizApp:
     check: Hide as quiz input
   box: Graph discovery
@@ -339,6 +350,7 @@ subjects from Person
     text: []
     label: Superclass:
     combo: 4 item(s)
+    check: Group
     label: QuizApp:
     check: Hide as quiz input
   box: Derived runtime recipe
@@ -361,6 +373,7 @@ subjects from Person
     text: []
     label: Superclass:
     combo: 4 item(s)
+    check: Group
     label: QuizApp:
     check: Hide as quiz input
   label: Select a reference to open it.
@@ -375,6 +388,7 @@ subjects from Person
     text: []
     label: Superclass:
     combo: 4 item(s)
+    check: Group
     label: QuizApp:
     check: Hide as quiz input
   label: Select a reference to open it.
@@ -389,6 +403,7 @@ subjects from Person
     text: []
     label: Superclass:
     combo: 1 item(s)
+    check: Group
     label: QuizApp:
     check: Hide as quiz input
   piece: TripleEditor  [Triple — subject · property · object]
@@ -407,6 +422,7 @@ subjects from Person
     text: []
     label: Superclass:
     combo: 1 item(s)
+    check: Group
     label: QuizApp:
     check: Hide as quiz input
   piece: ClassIdentityEditor  [Identity]
@@ -434,6 +450,7 @@ subjects from Person
     text: []
     label: Superclass:
     combo: 1 item(s)
+    check: Group
     label: QuizApp:
     check: Hide as quiz input
   piece: DisplayNameEditor  [Display name]
@@ -455,6 +472,7 @@ subjects from Person
     text: []
     label: Superclass:
     combo: 1 item(s)
+    check: Group
     label: QuizApp:
     check: Hide as quiz input
   label: Select a reference to open it.
@@ -469,8 +487,7 @@ subjects from Person
     text: []
     label: Superclass:
     combo: 4 item(s)
-    label: Group members field:
-    combo: 2 item(s)
+    check: Group
     label: QuizApp:
     check: Hide as quiz input
   label: From class:
@@ -500,8 +517,7 @@ subjects from Person
     text: []
     label: Superclass:
     combo: 4 item(s)
-    label: Group members field:
-    combo: 2 item(s)
+    check: Group
     label: QuizApp:
     check: Hide as quiz input
   piece: ClassIdentityEditor  [Identity]
@@ -529,8 +545,7 @@ subjects from Person
     text: []
     label: Superclass:
     combo: 4 item(s)
-    label: Group members field:
-    combo: 2 item(s)
+    check: Group
     label: QuizApp:
     check: Hide as quiz input
   piece: DisplayNameEditor  [Display name]
@@ -553,8 +568,7 @@ subjects from Person
     text: []
     label: Superclass:
     combo: 4 item(s)
-    label: Group members field:
-    combo: 2 item(s)
+    check: Group
     label: QuizApp:
     check: Hide as quiz input
   label: Select a reference to open it.
@@ -569,8 +583,7 @@ subjects from Person
     text: []
     label: Superclass:
     combo: 4 item(s)
-    label: Group members field:
-    combo: 2 item(s)
+    check: Group
     label: QuizApp:
     check: Hide as quiz input
   label: Select a reference to open it.
@@ -885,6 +898,7 @@ Members of group (Member-side claim): Related record → P463 → this record
     text: []
     label: Superclass:
     combo: 2 item(s)
+    check: Group
     label: QuizApp:
     check: Hide as quiz input  (disabled)
   box: Start node
@@ -909,6 +923,7 @@ Members of group (Member-side claim): Related record → P463 → this record
     text: []
     label: Superclass:
     combo: 2 item(s)
+    check: Group
     label: QuizApp:
     check: Hide as quiz input  (disabled)
   box: Path after the start node
@@ -930,6 +945,7 @@ Members of group (Member-side claim): Related record → P463 → this record
     text: []
     label: Superclass:
     combo: 2 item(s)
+    check: Group
     label: QuizApp:
     check: Hide as quiz input  (disabled)
   box: Incoming edge of next node
@@ -965,6 +981,7 @@ Members of group (Member-side claim): Related record → P463 → this record
     text: []
     label: Superclass:
     combo: 2 item(s)
+    check: Group
     label: QuizApp:
     check: Hide as quiz input  (disabled)
   box: Selected path node
@@ -991,6 +1008,7 @@ Members of group (Member-side claim): Related record → P463 → this record
     text: []
     label: Superclass:
     combo: 2 item(s)
+    check: Group
     label: QuizApp:
     check: Hide as quiz input  (disabled)
   box: Evidence for selected node
@@ -1039,6 +1057,7 @@ Members of group (Member-side claim): Related record → P463 → this record
     text: []
     label: Superclass:
     combo: 2 item(s)
+    check: Group
     label: QuizApp:
     check: Hide as quiz input  (disabled)
   piece: ClassIdentityEditor  [Identity]
@@ -1069,6 +1088,7 @@ Members of group (Member-side claim): Related record → P463 → this record
     text: []
     label: Superclass:
     combo: 2 item(s)
+    check: Group
     label: QuizApp:
     check: Hide as quiz input  (disabled)
   piece: DisplayNameEditor  [Display name]
@@ -1094,6 +1114,7 @@ Members of group (Member-side claim): Related record → P463 → this record
     text: []
     label: Superclass:
     combo: 2 item(s)
+    check: Group
     label: QuizApp:
     check: Hide as quiz input  (disabled)
   box: Selected path node
@@ -1136,8 +1157,7 @@ Members of group (Member-side claim): Related record → P463 → this record
     text: []
     label: Superclass:
     combo: 3 item(s)
-    label: Group members field:
-    combo: 4 item(s)
+    check: Group
     label: QuizApp:
     check: Hide as quiz input
   label: How do we find instances of this class?
@@ -1250,6 +1270,7 @@ Members of group (Member-side claim): Related record → P463 → this record
     text: []
     label: Superclass:
     combo: 3 item(s)  (disabled)
+    check: Group  (disabled)
     label: QuizApp:
     check: Hide as quiz input  (disabled)
   label: Input class: Position
@@ -1331,6 +1352,7 @@ Members of group (Member-side claim): Related record → P463 → this record
     text: []
     label: Superclass:
     combo: 3 item(s)  (disabled)
+    check: Group  (disabled)
     label: QuizApp:
     check: Hide as quiz input  (disabled)
   label: Input class: Position
@@ -1477,6 +1499,7 @@ Members of group (Member-side claim): Related record → P463 → this record
     text: []
     label: Superclass:
     combo: 3 item(s)  (disabled)
+    check: Group  (disabled)
     label: QuizApp:
     check: Hide as quiz input  (disabled)
   label: Input class: Position
@@ -1529,6 +1552,7 @@ Members of group (Member-side claim): Related record → P463 → this record
     text: []
     label: Superclass:
     combo: 3 item(s)  (disabled)
+    check: Group  (disabled)
     label: QuizApp:
     check: Hide as quiz input  (disabled)
   label: Input class: Position

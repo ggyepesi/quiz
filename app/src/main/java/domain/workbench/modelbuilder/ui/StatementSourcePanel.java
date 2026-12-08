@@ -202,7 +202,7 @@ public class StatementSourcePanel extends JPanel {
             return;
         }
 
-        header.applyEdits();
+        if (!header.applyEdits()) return;
 
         writeProduction(clazz, false);
         triple.refreshConfigurationStatus(clazz, projectModel);

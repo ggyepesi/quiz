@@ -9,6 +9,7 @@ import domain.config.GeneratedProjectModelStore;
 import domain.config.CanonicalSpec;
 import domain.config.GeneratedClassModel;
 
+import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import java.io.File;
 import java.util.Arrays;
@@ -31,6 +32,10 @@ class AggregateEditorOffersWhatItCanTest {
                 .filter(component -> "class.groupMembersField".equals(component.getName()))
                 .map(JComboBox.class::cast).findFirst().orElseThrow();
 
+        var group = Arrays.stream(header.getComponents())
+                .filter(component -> "class.group".equals(component.getName()))
+                .map(JCheckBox.class::cast).findFirst().orElseThrow();
+        if (!group.isSelected()) group.doClick();
         members.setSelectedItem("laureatesWithMotivation");
         panel.applyEdits();
 

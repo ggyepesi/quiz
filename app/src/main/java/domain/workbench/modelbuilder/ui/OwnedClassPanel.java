@@ -59,7 +59,7 @@ final class OwnedClassPanel extends JPanel {
 
     void applyEdits() {
         if (clazz == null) return;
-        header.applyEdits();
+        if (!header.applyEdits()) return;
         writeProduction(clazz);
         displayName.applyEdits();
         refreshSites();

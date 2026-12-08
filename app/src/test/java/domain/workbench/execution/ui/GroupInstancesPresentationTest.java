@@ -29,6 +29,7 @@ import objectview.render.GroupMembersView;
 import objectview.render.GroupView;
 import objectview.render.TextBlock;
 import objectview.render.TextRow;
+import objectview.search.MultiSearchBar;
 import objectview.view.SearchableView;
 import objectview.virtual.VirtualizedCardList;
 import org.junit.jupiter.api.Test;
@@ -60,6 +61,7 @@ import java.util.function.Predicate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -311,8 +313,12 @@ class GroupInstancesPresentationTest {
 
         SwingUtilities.invokeAndWait(() -> {
             var group = find(panel, GroupView.class,
-                    value -> value.getRootGroup().getDisplayName().equals("TaxonGroup groups"));
+                    value -> value.getRootGroup().getDisplayName().equals("All Taxon"));
             assertNotNull(group);
+            var groupings = group.getRootGroup().getChildren().stream()
+                    .filter(child -> "TaxonGroup groups".equals(child.getDisplayName())).findFirst().orElseThrow();
+            var family = groupings.getChildren().iterator().next();
+            assertTrue(find(group, GroupMembersView.class, value -> true).selectGroup(family, true));
             var members = find(group, SearchableView.class, value -> true);
             assertNotNull(members);
             var view = members.configState().view();
@@ -396,7 +402,7 @@ class GroupInstancesPresentationTest {
 
             var family = find(panel, javax.swing.JTextField.class, f -> f.getColumns() == 16
                     && f.getBorder() instanceof TitledBorder border
-                    && "Search group names".equals(border.getTitle()));
+                    && "Search".equals(border.getTitle()));
             assertNotNull(family);
             family.setText("Abietoideae");
             assertEquals("Q2821616", group.selectedGroup().getIdentifier());
@@ -409,33 +415,35 @@ class GroupInstancesPresentationTest {
             // The saved snapshot follows the current Trees build, so it may hold more genera.
             if (saved) assertTrue(children.containsAll(Set.of("Q25350", "Q158771")), children.toString());
             else assertEquals(Set.of("Q25350", "Q158771"), children);
-            assertTrue(!(tabs.getComponentAt(1) instanceof SearchableView));
-            childView.restoreInteraction("Abies", false);
+            // An empty tab is still the group's searchable view, so the shared search keeps a navigator.
+            assertEmptyTab(tabs, 1, "This group has no members.");
+            var search = find(panel, MultiSearchBar.class, value -> true);
+            var query = find(search, javax.swing.JTextField.class, f -> f.getColumns() == 30);
+            query.setText("Abies");
             clickCaption(childCards, "Q25350", "Abies");
             assertEquals("Q25350", group.selectedGroup().getIdentifier());
             assertTrue(host.groups().isGroupDetailsExpanded(group.selectedGroup()));
-            assertEquals(2, tabs.getSelectedIndex());
+            assertEquals("Group fields", tabs.getTitleAt(tabs.getSelectedIndex()));
             assertGroupCardInTab(tabs, "Q25350");
             assertNull(find(group.getMainPanel(), Card.class, value -> true));
-            // In the fixture Abies has no child taxa, so it has no child view. The saved
-            // Trees build may give it some.
-            if (!saved) assertTrue(!(tabs.getComponentAt(0) instanceof SearchableView));
+            assertEquals(group.selectedGroup().getChildren().isEmpty() ? -1 : 0, tabs.indexOfTab("Child Taxa"));
 
             family.setText("Abietoideae");
-            assertEquals(2, tabs.getSelectedIndex(), "Group fields stays open when selection changes");
+            assertEquals("Group fields", tabs.getTitleAt(tabs.getSelectedIndex()));
             assertGroupCardInTab(tabs, "Q2821616");
-            assertEquals("Abies", ((SearchableView) tabs.getComponentAt(0)).searchText());
+            assertEquals("Abies", query.getText());
             family.setText("Abies");
-            assertEquals(2, tabs.getSelectedIndex());
+            assertEquals("Group fields", tabs.getTitleAt(tabs.getSelectedIndex()));
             assertGroupCardInTab(tabs, "Q25350");
 
-            tabs.setSelectedIndex(1);
+            int memberTab = tabs.indexOfTab("Tree members");
+            tabs.setSelectedIndex(memberTab);
             layout(panel);
 
-            var memberView = (SearchableView) tabs.getComponentAt(1);
+            var memberView = (SearchableView) tabs.getComponentAt(memberTab);
             var memberCards = memberView.cardList().getVirtualList();
             assertTrue(memberCards.items().stream().allMatch(item -> "Tree".equals(item.typeName())));
-            assertEquals("", memberView.searchText(), "The child query must not reach members");
+            assertEquals("Abies", memberView.searchText(), "The shared query follows the displayed member view");
             assertTrue(!panel.displayedObjectsByType().containsKey("Tree"));
             clickCaption(memberCards, "Q147434", "Abies grandis");
             assertTrue(panel.displayedObjectsByType().containsKey("Tree"),
@@ -443,12 +451,13 @@ class GroupInstancesPresentationTest {
 
             family.setText("");
             family.setText("Abietoideae");
+            tabs.setSelectedIndex(0);
             assertEquals("Abies", ((SearchableView) tabs.getComponentAt(0)).searchText());
         });
     }
 
     private static void assertGroupCardInTab(JTabbedPane tabs, String id) {
-        var card = find((Container) tabs.getComponentAt(2), Card.class, value -> true);
+        var card = find((Container) tabs.getComponentAt(tabs.indexOfTab("Group fields")), Card.class, value -> true);
         assertNotNull(card);
         assertEquals(id, card.getViewable().getIdentifier());
     }
@@ -465,12 +474,72 @@ class GroupInstancesPresentationTest {
                 0, 0, 2, 2, 1, false, MouseEvent.BUTTON1));
     }
 
+    @Test void leagueAndStadiumGroupingsShareOneTeamOutline() throws Exception {
+        var storage = DomainStorage.in(new File("../data/wikidata"));
+        var model = new GeneratedProjectModelStore().load(storage.modelFileOf("sportsteams"));
+        var stadiumClass = new GeneratedClassModel("Stadium");
+        stadiumClass.addField("teams", FieldType.ENTITY, FieldCardinality.COLLECTION)
+                .entityClassName("SportTeam");
+        stadiumClass.groupSpec(new GroupClassSpec("teams"));
+        model.addClass(stadiumClass);
+        var team = instance("Q1", "SportTeam", "A team");
+        var league = instance("Q2", "League", "A league");
+        var otherTeam = instance("Q3", "SportTeam", "Another team");
+        var stadium = instance("Q4", "Stadium", "A stadium");
+        league.put("teams", List.of(team, otherTeam));
+        stadium.put("teams", List.of(team));
+        var panel = new QueryObjectResultPanel();
+        var domain = new SnapshotDomain(List.of(team, otherTeam, league, stadium));
+        SwingUtilities.invokeAndWait(() -> ProjectInstancesPresentation.showSaved(panel, model, domain, List.of()));
+        SwingUtilities.invokeAndWait(() -> {
+            var outline = find(panel, GroupView.class,
+                    view -> "All SportTeam".equals(view.getRootGroup().getDisplayName()));
+            assertNotNull(outline);
+            assertNull(find(panel, GroupView.class, view -> view != outline));
+            assertEquals(List.of(team, otherTeam), List.copyOf(outline.getRootGroup().getMembers()));
+            var branches = outline.getRootGroup().getChildren().stream().toList();
+            assertEquals(List.of("League groups", "Stadium groups"),
+                    branches.stream().map(Viewable::getDisplayName).toList());
+            var host = find(outline, GroupMembersView.class, value -> true);
+            assertNotNull(host);
+            var groupTabs = find(host, JTabbedPane.class, value -> "objectview.group.tabs".equals(value.getName()));
+            assertNotNull(groupTabs);
+            assertEquals("Members", groupTabs.getTitleAt(groupTabs.getSelectedIndex()));
+            var childGroups = assertInstanceOf(SearchableView.class,
+                    groupTabs.getComponentAt(groupTabs.indexOfTab("Children")));
+            assertEquals(branches, childGroups.cardList().getVirtualList().items());
+            assertNull(find(host, javax.swing.JToggleButton.class, b -> "Show group fields".equals(b.getText())));
+            groupTabs.setSelectedIndex(groupTabs.indexOfTab("Group fields"));
+            var rootCard = find((Container) groupTabs.getSelectedComponent(), Card.class, value -> true);
+            assertNotNull(rootCard);
+            assertNull(find(rootCard, CollectionHeader.class, header -> Set.of(FieldPath.of("children"),
+                    FieldPath.of("members")).contains(header.getClientProperty(FieldProperties.FIELD_PATH_PROPERTY))));
+            assertNull(find(rootCard, TextRow.class, row -> row.represents(FieldPath.of("children"))));
+            groupTabs.setSelectedIndex(groupTabs.indexOfTab("Children"));
+            assertTrue(host.selectGroup(branches.getFirst().getChildren().iterator().next(), true));
+            assertEquals(-1, groupTabs.indexOfTab("Children"));
+            assertEquals("Members", groupTabs.getTitleAt(groupTabs.getSelectedIndex()));
+            assertEquals(List.of(team, otherTeam), find(host, VirtualizedCardList.class, value -> true).items());
+            assertTrue(host.selectGroup(branches.getLast().getChildren().iterator().next(), true));
+            assertEquals(List.of(team), find(host, VirtualizedCardList.class, value -> true).items());
+            assertTrue(host.selectGroup(outline.getRootGroup(), true));
+            assertTrue(groupTabs.indexOfTab("Children") >= 0);
+            for (var group : List.of(league, stadium)) {
+                assertNotNull(find(panel, SearchableView.class, view ->
+                        !SwingUtilities.isDescendingFrom(view, outline)
+                                && view.cardList().getVirtualList().items().equals(List.of(group))));
+            }
+        });
+    }
+
     @Test void groupsUseTwoSlotsAndTheirMembersAndDividerArrowsWork() throws Exception {
         var model = new GeneratedProjectModel();
         model.rootClass().className("Character");
+        model.rootClass().baseClassName("CharacterGroupMember");
+        model.addClass(new GeneratedClassModel("CharacterGroupMember"));
         var groupClass = new GeneratedClassModel("CharacterGroup");
         groupClass.addField("members", FieldType.ENTITY, FieldCardinality.COLLECTION)
-                .entityClassName("Character");
+                .entityClassName("CharacterGroupMember");
         groupClass.groupSpec(new GroupClassSpec("members"));
         model.addClass(groupClass);
         for (String type : List.of("Relic", "Event", "Location")) {
@@ -503,7 +572,7 @@ class GroupInstancesPresentationTest {
                             && b.getTitle().startsWith("Relic"));
             assertNotNull(groupView);
             assertNotNull(relic);
-            var initialCards = find(groupView, VirtualizedCardList.class, value -> true);
+            var initialCards = memberCards(groupView);
             assertNotNull(initialCards, "The initial group's members are shown without a click.");
             assertEquals(List.of(member, secondMember), initialCards.items());
             assertTrue(Math.abs(groupView.getWidth() - 2 * relic.getWidth()) < 30,
@@ -518,11 +587,11 @@ class GroupInstancesPresentationTest {
                     "selection replaces the separate button");
             groupView.getTree().setSelectionRow(1);
             assertEquals(List.of(member), find(groupView, VirtualizedCardList.class, value -> true).items());
-            assertEquals("Members of A group — Character", memberHeading(split));
+            assertEquals("Members of A group — CharacterGroupMember", memberHeading(split));
             groupView.getTree().setSelectionRow(2);
             assertEquals(List.of(secondMember),
                     find(groupView, VirtualizedCardList.class, value -> true).items());
-            assertEquals("Members of Another group — Character", memberHeading(split));
+            assertEquals("Members of Another group — CharacterGroupMember", memberHeading(split));
             assertTrue(!panel.displayedObjectsByType().containsKey("Character"),
                     "the group's own members can be inspected without reopening the member class");
             layout(panel);
@@ -605,7 +674,7 @@ class GroupInstancesPresentationTest {
             while (page.getParent() != tabs) page = page.getParent();
             tabs.setSelectedComponent(page);
             layout(panel);
-            var cards = find(group, VirtualizedCardList.class, value -> true);
+            var cards = memberCards(group);
             assertNotNull(cards, "The NorseGroup tab starts with its root members visible.");
             assertEquals(group.getRootGroup().getMembers().size(), cards.items().size());
             assertTrue(!cards.items().isEmpty(), "Saved Norse groups contain members.");
@@ -753,4 +822,16 @@ class GroupInstancesPresentationTest {
         }
         return null;
     }
+
+    private static void assertEmptyTab(JTabbedPane tabs, int index, String message) {
+        var view = assertInstanceOf(SearchableView.class, tabs.getComponentAt(index));
+        assertNotNull(find(view, javax.swing.JLabel.class, label -> message.equals(label.getText().strip())));
+    }
+
+    private static VirtualizedCardList memberCards(GroupView group) {
+        var tabs = find(group, JTabbedPane.class, value -> "objectview.group.tabs".equals(value.getName()));
+        return find((Container) tabs.getComponentAt(tabs.indexOfTab("Members")),
+                VirtualizedCardList.class, value -> true);
+    }
+
 }
