@@ -1,7 +1,6 @@
 package quiz.web;
 
 import objectview.Viewable;
-import objectview.field.FieldSet;
 import quiz.data.FixedChoiceOptions;
 import quiz.ocr.QuizImageBlurrer;
 
@@ -246,8 +245,7 @@ public final class QuizGenerator {
         // object, so those are left as their direct image URL.
         if ("image".equals(fv.kind())
                 && field.indexOf('.') < 0
-                && (QuizImageBlurrer.reviewedImage(q, FieldSet.of(q).read(field)) != null
-                    || QuizImageBlurrer.blurs(type, q.getDisplayName()))) {
+                && QuizImageBlurrer.blurs(type, q.getDisplayName())) {
             return ViewableView.Field.image(
                     fv.name(), BlurredImageService.blurUrl(type, q.getIdentifier(), field));
         }

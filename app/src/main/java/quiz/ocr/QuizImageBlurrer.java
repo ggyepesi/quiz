@@ -1,17 +1,12 @@
 package quiz.ocr;
 
 import aux.Constants;
-import domain.datasource.evidence.ContentDigest;
-import objectview.Viewable;
-import objectview.media.MediaValue;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -24,8 +19,8 @@ import java.util.concurrent.ConcurrentHashMap;
  *       at runtime ({@link ChartTextBlurrer});</li>
  *   <li>else the original.</li>
  * </ol>
- * Both quiz renderers check for reviewed, source-specific images before using
- * these legacy name-keyed masks or chart OCR. Domain views use the original media.
+ * Keyed by entity name. Used by the desktop quizzes (via the panel) and the web
+ * blur service. Best-effort: any failure returns the original.
  */
 public final class QuizImageBlurrer {
 
@@ -44,28 +39,6 @@ public final class QuizImageBlurrer {
     private static final ConcurrentHashMap<String, BufferedImage> CACHE = new ConcurrentHashMap<>();
 
     private QuizImageBlurrer() {}
-
-    /** A reviewed image is tied to both the source instance and the exact artwork URL. */
-    public static String reviewedName(Viewable owner, MediaValue media) {
-        return ContentDigest.sha256(owner.identityTypeName() + "\n" + owner.getIdentifier()
-                + "\n" + media.mediaUrl()).value() + ".png";
-    }
-
-    public static Path reviewedDirectory() {
-        return Path.of(MASK_DIR, "reviewed");
-    }
-
-    public static Path reviewedPath(Viewable owner, MediaValue media) {
-        return reviewedDirectory().resolve(reviewedName(owner, media));
-    }
-
-    public static Path reviewedImage(Viewable owner, Object value) {
-        if (owner == null || !(value instanceof MediaValue media)
-                || owner.getIdentifier() == null || owner.getIdentifier().isBlank()
-                || media.mediaUrl() == null || media.mediaUrl().isBlank()) return null;
-        Path image = reviewedPath(owner, media);
-        return Files.isRegularFile(image) ? image.toAbsolutePath() : null;
-    }
 
     /** The mask file for a (type, name), whether or not it exists. */
     public static File maskFile(String type, String name) {

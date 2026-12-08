@@ -5,7 +5,6 @@ import objectview.media.ImageRef;
 
 import objectview.Viewable;
 import objectview.ViewableAdapter;
-import objectview.field.FieldSet;
 import quiz.ocr.ChartTextBlurrer;
 import quiz.ocr.QuizImageBlurrer;
 
@@ -15,15 +14,14 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Serves quiz images with the answer text blurred out, on demand and cached.
  *
- * <p>Serves a reviewed replacement for the exact media URL when one exists. The
- * other paths use a hand mask or the existing constellation chart cache and OCR.
+ * <p>Uses a hand-authored mask when one exists, else the constellation chart
+ * cache and OCR; anything else is served unchanged.
  */
 public class BlurredImageService {
 
@@ -62,10 +60,6 @@ public class BlurredImageService {
     /** Blurred PNG bytes for an image field, or null if it can't be produced. */
     public byte[] blurred(String type, String id, String field) throws Exception {
         Viewable mq = store.get(store.addressed(type), id);
-        if (mq != null) {
-            var reviewed = QuizImageBlurrer.reviewedImage(mq, FieldSet.of(mq).read(field));
-            if (reviewed != null) return Files.readAllBytes(reviewed);
-        }
         String key = type + "\0" + id + "\0" + field;
         byte[] cached = blurredCache.get(key);
         if (cached != null) {
