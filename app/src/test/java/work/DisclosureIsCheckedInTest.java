@@ -10,6 +10,8 @@ import objectview.plan.MockSink;
 import objectview.plan.ViewDefaults;
 import objectview.render.RenderContext;
 import objectview.viewconfig.ViewConfig;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -37,6 +39,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class DisclosureIsCheckedInTest {
 
     private static final Path GOLDEN = Path.of("../docs/disclosure-layout.txt");
+
+    // Request links are installed once per JVM by whichever code first opens Wikidata, so
+    // the layout would otherwise depend on which tests ran before this one.
+    @BeforeEach @AfterEach void noRequestLinksInstalled() {
+        LogNode.linksProvidedBy(null);
+    }
 
     @Test void cardsFirstRenderAsTheCheckedInLayout() throws IOException {
         StringBuilder actual = new StringBuilder();
