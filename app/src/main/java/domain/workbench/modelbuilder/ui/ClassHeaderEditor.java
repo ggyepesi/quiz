@@ -14,6 +14,7 @@ import domain.datasource.schema.FieldType;
 import process.swing.Dialogs;
 
 import javax.swing.BorderFactory;
+import javax.swing.DefaultComboBoxModel;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
@@ -44,6 +45,7 @@ import java.util.function.Supplier;
 final class ClassHeaderEditor extends JPanel {
 
     private static final String NO_BASE = "(none)";
+    private static final String CHOOSE_MEMBERS_FIELD = "(choose a field)";
     private static final String CREATE_MEMBERS_FIELD = "Create a members field…";
 
     private final JTextField className = new JTextField(18);
@@ -91,9 +93,14 @@ final class ClassHeaderEditor extends JPanel {
                 + "identity everything references, so aliasing never breaks the "
                 + "model.</html>");
         GridBagUtils.labeledRow(this, c, 1, "Alias:", alias);
+        baseClass.setName("class.superclass");
         baseClass.setToolTipText("<html>Extend another class: this class inherits its "
                 + "fields and adds its own.</html>");
-        baseClass.addActionListener(event -> baseSelectionChanged.accept(hasSelectedBase()));
+        baseClass.addActionListener(event -> {
+            baseSelectionChanged.accept(hasSelectedBase());
+            String members = groupClass.isSelected() ? (String) groupMembersField.getSelectedItem() : null;
+            showMemberFields(members, false);
+        });
         GridBagUtils.labeledRow(this, c, 2, ClassConfigurationProjection.SUPERCLASS_LABEL + ":", baseClass);
 
         groupClass.setName("class.group");
@@ -146,8 +153,12 @@ final class ClassHeaderEditor extends JPanel {
     }
 
     boolean hasSelectedBase() {
+        return !selectedBase().isEmpty();
+    }
+
+    private String selectedBase() {
         Object selected = baseClass.getSelectedItem();
-        return selected != null && !NO_BASE.equals(selected);
+        return selected == null || NO_BASE.equals(selected) ? "" : selected.toString();
     }
 
     void show(GeneratedClassModel value) {
@@ -155,20 +166,22 @@ final class ClassHeaderEditor extends JPanel {
         className.setText(value == null ? "" : value.className());
         alias.setText(value == null ? "" : value.alias());
 
-        baseClass.removeAllItems();
-        baseClass.addItem(NO_BASE);
+        var bases = new DefaultComboBoxModel<String>();
+        bases.addElement(NO_BASE);
         String self = value == null ? "" : value.className();
         for (GeneratedClassModel candidate :
                 ClassExtensionRules.candidates(project.get(), value)) {
             String name = candidate.className();
-            if (!name.isBlank() && !name.equals(self)) baseClass.addItem(name);
+            if (!name.isBlank() && !name.equals(self)) bases.addElement(name);
         }
         String base = value == null ? "" : value.baseClassName();
-        baseClass.setSelectedItem(base.isBlank() ? NO_BASE : base);
+        bases.setSelectedItem(base.isBlank() ? NO_BASE : base);
+        baseClass.setModel(bases);
+        baseSelectionChanged.accept(hasSelectedBase());
 
         var spec = value == null ? null : value.groupSpec();
         groupClass.setSelected(spec != null);
-        showMemberFields();
+        showMemberFields(spec == null ? null : spec.membersField(), true);
         newMembersName.setText("members");
         newMembersClass.removeAllItems();
         newMembersClass.addItem("");
@@ -184,20 +197,35 @@ final class ClassHeaderEditor extends JPanel {
         refreshQuizAvailability();
     }
 
-    private void showMemberFields() {
-        var spec = clazz == null ? null : clazz.groupSpec();
-        var memberFields = clazz == null ? List.<String>of() : clazz.effectiveFields(project.get()).stream()
+    private void showMemberFields(String selected, boolean preserveMissingField) {
+        var memberFields = fieldsWithSelectedBase(clazz).stream()
                 .filter(GroupClassSpec::acceptsMembersField).map(GeneratedFieldModel::name).toList();
-        // An existing list of entities is the likelier members field than a new one.
-        String configured = spec != null ? spec.membersField()
-                : memberFields.isEmpty() ? CREATE_MEMBERS_FIELD : memberFields.getFirst();
-        groupMembersField.removeAllItems();
-        groupMembersField.addItem(CREATE_MEMBERS_FIELD);
-        memberFields.forEach(groupMembersField::addItem);
-        if (spec != null && !memberFields.contains(configured)) {
-            groupMembersField.addItem(configured);
+        var choices = new DefaultComboBoxModel<String>();
+        choices.addElement(CHOOSE_MEMBERS_FIELD);
+        memberFields.forEach(choices::addElement);
+        choices.addElement(CREATE_MEMBERS_FIELD);
+        if (selected == null) {
+            selected = switch (memberFields.size()) {
+                case 0 -> CREATE_MEMBERS_FIELD;
+                case 1 -> memberFields.getFirst();
+                default -> CHOOSE_MEMBERS_FIELD;
+            };
+        } else if (choices.getIndexOf(selected) < 0) {
+            if (preserveMissingField) choices.addElement(selected);
+            else selected = CHOOSE_MEMBERS_FIELD;
         }
-        groupMembersField.setSelectedItem(configured);
+        choices.setSelectedItem(selected);
+        groupMembersField.setModel(choices);
+        refreshGroupScope();
+    }
+
+    private List<GeneratedFieldModel> fieldsWithSelectedBase(GeneratedClassModel target) {
+        if (target == null) return List.of();
+        String base = selectedBase();
+        if (base.equals(target.baseClassName())) return target.effectiveFields(project.get());
+        var draft = target.copy();
+        draft.baseClassName(base);
+        return draft.effectiveFields(project.get());
     }
 
     void refreshQuizAvailability() {
@@ -214,7 +242,7 @@ final class ClassHeaderEditor extends JPanel {
         newMembersField.setVisible(group && creating);
         directGroupInstances.setVisible(group);
         directGroupInstances.setEnabled(clazz != null && !clazz.isImported());
-        var field = clazz == null || members == null ? null : clazz.effectiveFields(project.get()).stream()
+        var field = fieldsWithSelectedBase(clazz).stream()
                 .filter(candidate -> candidate.name().equals(members)).findFirst().orElse(null);
         String memberClass = creating ? (String) newMembersClass.getSelectedItem()
                 : field == null ? null : field.entityClassName();
@@ -235,7 +263,9 @@ final class ClassHeaderEditor extends JPanel {
         try {
             boolean creating = groupClass.isSelected() && CREATE_MEMBERS_FIELD.equals(groupMembersField.getSelectedItem());
             writeEdits(clazz);
-            if (creating) showMemberFields();
+            if (creating && clazz != null && clazz.groupSpec() != null) {
+                showMemberFields(clazz.groupSpec().membersField(), true);
+            }
             return true;
         } catch (IllegalArgumentException invalid) {
             Dialogs.showMessage(this, invalid.getMessage(), "Class settings", JOptionPane.WARNING_MESSAGE);
@@ -245,9 +275,8 @@ final class ClassHeaderEditor extends JPanel {
 
     void writeEdits(GeneratedClassModel clazz) {
         if (clazz == null || clazz.isImported()) return;
-        Object base = baseClass.getSelectedItem();
-        String selectedBase = base == null || NO_BASE.equals(base) ? "" : base.toString();
-        clazz.groupSpec(writeGroup(clazz, selectedBase));
+        String selectedBase = selectedBase();
+        clazz.groupSpec(writeGroup(clazz));
         clazz.alias(alias.getText());
         if (!selectedBase.equals(clazz.baseClassName())) {
             clazz.baseClassName(selectedBase);
@@ -260,16 +289,19 @@ final class ClassHeaderEditor extends JPanel {
         }
     }
 
-    private GroupClassSpec writeGroup(GeneratedClassModel clazz, String base) {
+    private GroupClassSpec writeGroup(GeneratedClassModel clazz) {
         if (!groupClass.isSelected()) return null;
         String members = (String) groupMembersField.getSelectedItem();
-        if (CREATE_MEMBERS_FIELD.equals(members)) members = createMembersField(clazz, base);
+        if (members == null || CHOOSE_MEMBERS_FIELD.equals(members)) {
+            throw new IllegalArgumentException("Choose a group members field or create one.");
+        }
+        if (CREATE_MEMBERS_FIELD.equals(members)) members = createMembersField(clazz);
         return new GroupClassSpec(members, directGroupInstances.isSelected(),
                 childGroupMembers.isVisible() && childGroupMembers.isSelected(),
                 memberBranches.isVisible() && memberBranches.isSelected());
     }
 
-    private String createMembersField(GeneratedClassModel clazz, String base) {
+    private String createMembersField(GeneratedClassModel clazz) {
         String name = newMembersName.getText().trim();
         if (!SourceVersion.isIdentifier(name) || SourceVersion.isKeyword(name)
                 || GeneratedClassModel.isReservedFieldName(name)) {
@@ -278,9 +310,7 @@ final class ClassHeaderEditor extends JPanel {
         var model = project.get();
         var memberClass = model == null ? null : model.findClass((String) newMembersClass.getSelectedItem());
         if (memberClass == null) throw new IllegalArgumentException("Choose a class for the group members.");
-        var proposed = clazz.copy();
-        proposed.baseClassName(base);
-        if (proposed.effectiveFields(model).stream().anyMatch(field -> name.equals(field.name()))) {
+        if (fieldsWithSelectedBase(clazz).stream().anyMatch(field -> name.equals(field.name()))) {
             throw new IllegalArgumentException("A field named “" + name + "” already exists. "
                     + "Choose it from Group members field or enter a new name.");
         }

@@ -112,6 +112,68 @@ class ModelSourceWorkbenchPanelTest {
         assertEquals(FieldSourceType.MANUAL, members.mapping().sourceType());
     }
 
+    @Test void aGroupWithSeveralEligibleFieldsRequiresAnExplicitChoice() throws Exception {
+        var model = new GeneratedProjectModel();
+        var team = model.rootClass();
+        team.className("SportTeam");
+        team.addField("coaches", FieldType.ENTITY, FieldCardinality.COLLECTION)
+                .entityClassName(model.getOrCreateClass("Person").className());
+        team.addField("venues", FieldType.ENTITY, FieldCardinality.COLLECTION)
+                .entityClassName(model.getOrCreateClass("Venue").className());
+
+        SwingUtilities.invokeAndWait(() -> {
+            try (var editor = new ModelSourceWorkbenchPanel(model)) {
+                editor.editWorkingConfiguration(null, ignored -> { });
+                editor.edit(team);
+                namedComponent(editor, JCheckBox.class, "class.group").doClick();
+                var members = namedComponent(editor, JComboBox.class, "class.groupMembersField");
+                assertEquals("(choose a field)", members.getSelectedItem());
+                assertFalse(editor.applyUnappliedEdits());
+                assertNull(team.groupSpec());
+                assertTrue(editor.hasUnappliedEdits());
+
+                members.setSelectedItem("venues");
+                assertTrue(editor.applyUnappliedEdits());
+                assertEquals("venues", team.groupSpec().membersField());
+                assertEquals(2, team.fields().size());
+            }
+        });
+    }
+
+    @Test void theMembersPickerTracksTheDraftSuperclass() throws Exception {
+        var model = new GeneratedProjectModel();
+        var star = model.rootClass();
+        star.className("Star");
+        var team = model.getOrCreateClass("SportTeam");
+        team.addField("coaches", FieldType.ENTITY, FieldCardinality.COLLECTION)
+                .entityClassName(model.getOrCreateClass("Person").className());
+        var school = model.getOrCreateClass("School");
+        school.addField("teachers", FieldType.ENTITY, FieldCardinality.COLLECTION).entityClassName("Person");
+
+        SwingUtilities.invokeAndWait(() -> {
+            try (var editor = new ModelSourceWorkbenchPanel(model)) {
+                editor.editWorkingConfiguration(null, ignored -> { });
+                editor.edit(star);
+                var superclass = namedComponent(editor, JComboBox.class, "class.superclass");
+                var members = namedComponent(editor, JComboBox.class, "class.groupMembersField");
+                superclass.setSelectedItem(team.className());
+                namedComponent(editor, JCheckBox.class, "class.group").doClick();
+                assertEquals("coaches", members.getSelectedItem());
+                assertEquals("", star.baseClassName());
+
+                superclass.setSelectedItem(school.className());
+                assertEquals("(choose a field)", members.getSelectedItem());
+                members.setSelectedItem("coaches");
+                assertEquals("(choose a field)", members.getSelectedItem());
+                members.setSelectedItem("teachers");
+                assertTrue(editor.applyUnappliedEdits());
+                assertEquals("School", star.baseClassName());
+                assertEquals("teachers", star.groupSpec().membersField());
+                assertTrue(star.fields().isEmpty(), "an inherited membership field is reused");
+            }
+        });
+    }
+
     @Test void reviewMovesTheActualFieldEditorAndReturnsItWhenEitherWindowCloses() throws Exception {
         var host = new AtomicReference<ModelSourceWorkbenchPanel>();
         var editor = new AtomicReference<FieldSourcePanel>();

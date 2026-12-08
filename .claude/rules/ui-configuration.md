@@ -96,8 +96,10 @@ kind they are rather than leaving it to be inferred.
 **Group** is an explicit choice on the class even before it has fields. It describes what
 its instances represent, while the class kind governs their production. Choosing **Group**
 opens the membership settings. The reader can select an existing list of entities or
-declare one by entering its field name and member class in the same editor. Applying the
-class declares the group and any new field together.
+declare one by entering its field name and member class in the same editor. The field choices
+include fields inherited from the superclass currently selected in the editor. Automatic
+selection of an existing field requires a single eligible option. Applying the class
+declares the group and any new field together.
 
 ## Field count is explicit; sampling only inspects
 
