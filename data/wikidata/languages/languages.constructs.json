@@ -1,0 +1,25 @@
+{
+  "version" : 1,
+  "constructs" : [ {
+    "declarationId" : "decl:6a3797f1-a16c-4937-8469-fdff203041ca",
+    "name" : "Language",
+    "kind" : "CLASS",
+    "artifact" : "languages.snapshot.json"
+  }, {
+    "declarationId" : "decl:98340940-2cb8-4605-b72d-939dbca2c636",
+    "name" : "LanguageFamily",
+    "kind" : "CLASS",
+    "artifact" : "languages.snapshot.json"
+  }, {
+    "declarationId" : "decl:59649ffb-c106-46d5-84fe-396e99379499",
+    "name" : "Reviewed legacy languages",
+    "kind" : "POPULATION",
+    "artifact" : "languages.model.json"
+  }, {
+    "declarationId" : "decl:061249fc-8b86-460f-8ff2-b18aa6b30664",
+    "name" : "Wikidata family branches of the legacy roster",
+    "kind" : "POPULATION",
+    "artifact" : "languages.model.json"
+  } ],
+  "snapshotSignature" : "model-v2:d09b0d3242ec0e05114ea8968e7c71995561d0ca5ba2465187e5a14143583ba7"
+}

@@ -452,8 +452,7 @@
       "@class" : "domain.config.GeneratedFieldModel",
       "name" : "officialLanguage",
       "type" : "ENTITY",
-      "entityClassName" : "Language",
-      "entityDeclarationId" : "decl:ad1d215e-3439-4f39-8907-86b0c5059362",
+      "entityClassName" : "Languages:Language",
       "unclassedEntity" : false,
       "cardinality" : "COLLECTION",
       "renderMode" : "AUTO",
@@ -1251,8 +1250,7 @@
       "@class" : "domain.config.GeneratedFieldModel",
       "name" : "officialLanguage",
       "type" : "ENTITY",
-      "entityClassName" : "Language",
-      "entityDeclarationId" : "decl:ad1d215e-3439-4f39-8907-86b0c5059362",
+      "entityClassName" : "Languages:Language",
       "unclassedEntity" : false,
       "cardinality" : "COLLECTION",
       "renderMode" : "AUTO",
@@ -2368,129 +2366,6 @@
         "fieldPath" : "",
         "slot" : "CLASS_ALIASES",
         "classDeclarationId" : "decl:0040d69a-6f64-45b6-9bd1-8783e5fec953",
-        "contextClassName" : "",
-        "contextFieldPath" : "",
-        "contextClassDeclarationId" : ""
-      },
-      "recipe" : {
-        "providerId" : "wikidata",
-        "operationId" : "aliases",
-        "parameters" : {
-          "@class" : "java.util.ImmutableCollections$MapN"
-        }
-      }
-    } ] ],
-    "canonical" : {
-      "@class" : "domain.config.CanonicalSpec",
-      "keyFields" : [ "java.util.ArrayList", [ ] ],
-      "reductions" : {
-        "@class" : "java.util.LinkedHashMap"
-      },
-      "missingKeyPolicy" : "INCOMPLETE_GROUP",
-      "duplicatePolicy" : [ "domain.config.CanonicalSpec$DuplicatePolicy", "KEEP_ONE" ],
-      "displayNameMode" : "LABEL",
-      "displayNameField" : "",
-      "displayNameTemplate" : "",
-      "labelLanguage" : "en",
-      "primaryListField" : ""
-    }
-  }, {
-    "@class" : "domain.config.GeneratedClassModel",
-    "declarationId" : "decl:ad1d215e-3439-4f39-8907-86b0c5059362",
-    "className" : "Language",
-    "baseClassName" : "",
-    "discriminatorPid" : "",
-    "discriminatorQid" : "",
-    "subclassCondition" : {
-      "kind" : "NONE",
-      "includeDescendants" : false
-    },
-    "alias" : "",
-    "importedFrom" : "",
-    "classKind" : "SOURCE",
-    "graphSource" : null,
-    "generationDepth" : 1,
-    "instanceMapping" : {
-      "@class" : "domain.config.FieldSourceMapping",
-      "sourceQid" : "",
-      "sourceLabel" : "",
-      "propertyPid" : "",
-      "propertyLabel" : "",
-      "qualifierPid" : "",
-      "qualifierLabel" : "",
-      "subjectField" : "",
-      "matchValueField" : "",
-      "matchRoleField" : "",
-      "inverseField" : "",
-      "direction" : "ITEM_TO_ROOT",
-      "requireLabel" : true,
-      "labelLanguage" : "en",
-      "valueLanguage" : "",
-      "requireSitelink" : false,
-      "limit" : 200,
-      "rankBy" : "",
-      "rankDescending" : true,
-      "productionKind" : "AUTO",
-      "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
-      "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
-      "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
-      "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
-      "sourceType" : "SPARQL"
-    },
-    "membership" : {
-      "kind" : "UNBOUNDED",
-      "qids" : [ "java.util.ImmutableCollections$ListN", [ ] ],
-      "relationPid" : "",
-      "selectionName" : "",
-      "selectionId" : "",
-      "includeDescendants" : false
-    },
-    "fields" : [ "java.util.ArrayList", [ ] ],
-    "seedQids" : [ "java.util.ArrayList", [ ] ],
-    "populationMode" : "GENERATED",
-    "sourceBindings" : [ "java.util.ArrayList", [ {
-      "target" : {
-        "scope" : "CLASS_IDENTITY",
-        "className" : "Language",
-        "fieldPath" : "",
-        "slot" : "CLASS_IDENTITY",
-        "classDeclarationId" : "decl:ad1d215e-3439-4f39-8907-86b0c5059362",
-        "contextClassName" : "",
-        "contextFieldPath" : "",
-        "contextClassDeclarationId" : ""
-      },
-      "recipe" : {
-        "providerId" : "wikidata",
-        "operationId" : "identifier",
-        "parameters" : {
-          "@class" : "java.util.ImmutableCollections$MapN"
-        }
-      }
-    }, {
-      "target" : {
-        "scope" : "CLASS_NAMES",
-        "className" : "Language",
-        "fieldPath" : "",
-        "slot" : "CLASS_LABEL",
-        "classDeclarationId" : "decl:ad1d215e-3439-4f39-8907-86b0c5059362",
-        "contextClassName" : "",
-        "contextFieldPath" : "",
-        "contextClassDeclarationId" : ""
-      },
-      "recipe" : {
-        "providerId" : "wikidata",
-        "operationId" : "label",
-        "parameters" : {
-          "@class" : "java.util.ImmutableCollections$MapN"
-        }
-      }
-    }, {
-      "target" : {
-        "scope" : "CLASS_NAMES",
-        "className" : "Language",
-        "fieldPath" : "",
-        "slot" : "CLASS_ALIASES",
-        "classDeclarationId" : "decl:ad1d215e-3439-4f39-8907-86b0c5059362",
         "contextClassName" : "",
         "contextFieldPath" : "",
         "contextClassDeclarationId" : ""

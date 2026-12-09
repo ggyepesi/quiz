@@ -22,6 +22,7 @@ import objectview.render.ReferenceRow;
 import objectview.render.TextRow;
 import objectview.viewconfig.ViewConfig;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.io.TempDir;
 import quiz.web.ViewableHttpServer;
 import quiz.web.ViewableJson;
@@ -66,6 +67,49 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** Builds both reciprocal domains offline and follows the saved links from their actual cards. */
 class CrossDomainReferenceContractTest {
     @TempDir Path root;
+
+    @Test void theCountriesAndLanguagesModelsDeclareReciprocalSavedReferences() throws Exception {
+        var storage = savedProjectStorage();
+        var store = new GeneratedProjectModelStore();
+        var countries = store.load(storage.modelFile("Countries"));
+        var languages = store.load(storage.modelFile("Languages"));
+
+        var officialLanguage = countries.findClass("Country").fields().stream()
+                .filter(field -> field.name().equals("officialLanguage")).findFirst().orElseThrow();
+        assertEquals("Languages:Language", officialLanguage.entityClassName());
+        assertEquals("P37", officialLanguage.mapping().propertyPid());
+        assertTrue(countries.findClass(officialLanguage.entityClassName()).isReferenced());
+        assertNull(countries.findClass("Language"), "Countries no longer declares a second Language class");
+
+        var country = languages.findClass("Language").fields().stream()
+                .filter(field -> field.name().equals("countries")).findFirst().orElseThrow();
+        assertEquals("Countries:Country", country.entityClassName());
+        assertEquals("P17", country.mapping().propertyPid());
+        assertTrue(languages.findClass(country.entityClassName()).isReferenced());
+    }
+
+    @Test
+    @EnabledIfSystemProperty(named = "cross.domain.saved", matches = "true")
+    void realSavedProjectsOpenJapanAndJapaneseInUnifiedWorkbench() throws Exception {
+        var projects = DomainCatalog.runBacked(savedProjectStorage());
+        var countries = projects.stream().filter(entry -> entry.name().equals("Countries"))
+                .findFirst().orElseThrow().opener().open();
+        var languages = projects.stream().filter(entry -> entry.name().equals("Languages"))
+                .findFirst().orElseThrow().opener().open();
+        var japan = countries.instancesOf("Country").stream()
+                .filter(value -> value.getIdentifier().equals("Q17")).findFirst().orElseThrow();
+        var japanese = languages.instancesOf("Language").stream()
+                .filter(value -> value.getIdentifier().equals("Q5287")).findFirst().orElseThrow();
+
+        assertLink(japan, "officialLanguage", "Languages:Language", "Q5287");
+        assertLink(japanese, "countries", "Countries:Country", "Q17");
+        assertWorkbenchClick(countries, japan, "officialLanguage", "Languages", "Japanese", "iso6391", List.of("ja"));
+        assertWorkbenchClick(languages, japanese, "countries", "Countries", "Japan", "isoCode", "JP");
+    }
+
+    private static DomainStorage savedProjectStorage() {
+        return DomainStorage.in(Path.of("../data/wikidata").toFile());
+    }
 
     @Test void linksSurviveIndependentBuildsAndOpenTheSavedCardInBothClients() throws Exception {
         var storage = DomainStorage.in(root.toFile());
@@ -239,7 +283,7 @@ class CrossDomainReferenceContractTest {
     /** The linked domain opens in its own tab; following the link selects it and focuses
      *  the target card, and Back returns to the tab the link was followed from. */
     private static void assertWorkbenchClick(DomainModel domain, Viewable owner, String relation,
-            String targetDomain, String expectedName, String field, String expectedValue) throws Exception {
+            String targetDomain, String expectedName, String field, Object expectedValue) throws Exception {
         var workbench = new AtomicReference<UnifiedWorkbenchPanel>();
         try {
             SwingUtilities.invokeAndWait(() -> {
@@ -250,16 +294,14 @@ class CrossDomainReferenceContractTest {
             awaitLoaded(workbench.get());
             SwingUtilities.invokeAndWait(() -> {
                 var viewer = workbench.get().instancesView();
-                assertEquals(List.of(owner), viewer.displayedObjectsByType().get(owner.typeName()));
                 var tabs = (JTabbedPane) SwingUtilities.getAncestorOfClass(JTabbedPane.class, viewer);
                 assertNotNull(tabs, () -> "the linked domain is shown beside the project; status: "
                         + status(top(viewer)));
                 assertEquals(2, tabs.getTabCount());
                 assertEquals(targetDomain, tabs.getTitleAt(1));
-                // A card inside the project's own tab, so Back has a place to return to.
-                var card = new Card(owner, ViewConfig.allWithMinorFields(owner.getClass()),
-                        viewer.activeRenderContext(), true);
-                viewer.add(card, java.awt.BorderLayout.NORTH);
+                assertTrue(viewer.activeRenderContext().focusTopLevel(owner), "the origin has an instance card");
+                var card = findCard(viewer, owner);
+                assertNotNull(card, owner::getDisplayName);
                 click(find(card, ReferenceRow.class, relation));
 
                 var target = (QueryObjectResultPanel) tabs.getSelectedComponent();
@@ -273,6 +315,17 @@ class CrossDomainReferenceContractTest {
         } finally {
             SwingUtilities.invokeAndWait(() -> workbench.get().close());
         }
+    }
+
+    private static Card findCard(Component root, Viewable owner) {
+        if (root instanceof Card card && card.renderedInstance() == owner) return card;
+        if (root instanceof Container container) {
+            for (Component child : container.getComponents()) {
+                var found = findCard(child, owner);
+                if (found != null) return found;
+            }
+        }
+        return null;
     }
 
     /** Linked domains load off the Swing thread; wait until the view's status has cleared. */

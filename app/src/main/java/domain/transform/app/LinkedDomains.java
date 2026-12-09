@@ -50,9 +50,7 @@ public final class LinkedDomains {
     /** The domains {@code project}'s classes link to, by the name each link states. */
     public static Set<String> referencedBy(GeneratedProjectModel project) {
         Set<String> names = new LinkedHashSet<>();
-        if (project != null) project.classes().stream()
-                .filter(clazz -> clazz != null && clazz.isReferenced())
-                .forEach(clazz -> names.add(clazz.importedFrom()));
+        DomainReference.declaredBy(project).forEach(reference -> names.add(reference.domainName()));
         return names;
     }
 

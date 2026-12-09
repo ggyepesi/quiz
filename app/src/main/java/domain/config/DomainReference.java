@@ -3,10 +3,13 @@ package domain.config;
 import objectview.Viewable;
 
 import java.util.ArrayDeque;
+import java.util.Collection;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * A class of another domain that this project's fields link to, named {@code Domain:Class}
@@ -52,6 +55,13 @@ public record DomainReference(String domainName, String className) {
 
     public String qualifiedName() { return domainName + SEPARATOR + className; }
 
+    /** References declared in the fields and superclasses, even before a target model can be read. */
+    public static Set<DomainReference> declaredBy(GeneratedProjectModel project) {
+        var references = new LinkedHashSet<DomainReference>();
+        if (project != null) project.classes().forEach(clazz -> collect(clazz, references));
+        return references;
+    }
+
     /**
      * Adds to {@code project} a read-only copy of every class of another domain that one of
      * its fields names, and of the classes those copies' fields lead to. A domain or class
@@ -59,13 +69,11 @@ public record DomainReference(String domainName, String className) {
      */
     public static void resolve(GeneratedProjectModel project, Repository repository) {
         if (project == null || repository == null) return;
-        var pending = new ArrayDeque<String>();
-        project.classes().forEach(clazz -> enqueue(project, clazz, pending));
+        var pending = new ArrayDeque<>(declaredBy(project));
         Map<String, Optional<GeneratedProjectModel>> domains = new HashMap<>();
         while (!pending.isEmpty()) {
-            String name = pending.removeFirst();
-            if (project.findClass(name) != null) continue;
-            var reference = of(name).orElseThrow();
+            var reference = pending.removeFirst();
+            if (project.findClass(reference.qualifiedName()) != null) continue;
             var domain = domains.computeIfAbsent(reference.domainName().toLowerCase(Locale.ROOT),
                     key -> {
                         try {
@@ -78,28 +86,21 @@ public record DomainReference(String domainName, String className) {
             if (source == null) continue;
             var copy = copyOf(source, domain.name(), project.name());
             project.addClass(copy);
-            enqueue(project, copy, pending);
+            collect(copy, pending);
         }
         project.reconcileSourceBindingTargets();
     }
 
-    private static void enqueue(GeneratedProjectModel project, GeneratedClassModel clazz,
-                                ArrayDeque<String> pending) {
+    private static void collect(GeneratedClassModel clazz, Collection<DomainReference> references) {
         if (clazz == null) return;
-        enqueue(project, clazz.baseClassName(), pending);
-        for (var field : clazz.fields()) enqueue(project, field, pending);
+        of(clazz.baseClassName()).ifPresent(references::add);
+        for (var field : clazz.fields()) collect(field, references);
     }
 
-    private static void enqueue(GeneratedProjectModel project, GeneratedFieldModel field,
-                                ArrayDeque<String> pending) {
+    private static void collect(GeneratedFieldModel field, Collection<DomainReference> references) {
         if (field == null) return;
-        enqueue(project, field.entityClassName(), pending);
-        field.fields().forEach(child -> enqueue(project, child, pending));
-    }
-
-    private static void enqueue(GeneratedProjectModel project, String target,
-                                ArrayDeque<String> pending) {
-        if (of(target).isPresent() && project.findClass(target) == null) pending.add(target);
+        of(field.entityClassName()).ifPresent(references::add);
+        field.fields().forEach(child -> collect(child, references));
     }
 
     /** Only the schema crosses the domain boundary. Build does not interpret the

@@ -67,3 +67,26 @@ test('an absent target shows its caption as plain text and works again when the 
   await english.click();
   await expect(page.getByText('en', { exact: true })).toBeVisible();
 });
+
+test('Japan and Japanese open each other from the saved projects', async ({ page }) => {
+  test.skip(process.env.QUIZ_SAVED_PROJECTS !== 'true', 'Requires the saved Countries and Languages projects on the Java server');
+
+  await page.goto('/');
+  await page.locator('label.domain[title="Countries"] select').selectOption('Countries:Country');
+  await page.getByPlaceholder('Search…').fill('Japan');
+  await page.getByRole('button', { name: 'Japan', exact: true }).click();
+
+  const openedLanguage = page.waitForResponse(response =>
+    decodeURIComponent(new URL(response.url()).pathname) === '/api/viewable/Languages:Language/Q5287');
+  await page.locator('.field:has(> dt[title="officialLanguage"])')
+    .getByRole('button', { name: 'Japanese' }).click();
+  expect((await openedLanguage).ok()).toBe(true);
+  await expect(page.getByText('ja', { exact: true })).toBeVisible();
+
+  const openedCountry = page.waitForResponse(response =>
+    decodeURIComponent(new URL(response.url()).pathname) === '/api/viewable/Countries:Country/Q17');
+  await page.locator('.field:has(> dt[title="countries"])')
+    .getByRole('button', { name: 'Japan' }).click();
+  expect((await openedCountry).ok()).toBe(true);
+  await expect(page.getByText('JP', { exact: true })).toHaveCount(2);
+});

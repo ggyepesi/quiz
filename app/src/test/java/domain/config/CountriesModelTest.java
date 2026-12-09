@@ -51,8 +51,13 @@ class CountriesModelTest {
         assertFalse(CompiledPipelineRun.compile(PipelineRequest.generateDomain(model)).blocked());
         assertEquals(List.of("Generate project", "Save project"), ProjectBuild.plan(model, DomainStorage.in(directory))
                 .stream().map(ProjectBuild.Step::description).toList());
-        assertEquals(Set.of("Country", "USState", "Capital", "Currency", "Language", "CountryGroup"),
-                Set.copyOf(model.classes().stream().map(GeneratedClassModel::className).toList()));
+        assertEquals(Set.of("Country", "USState", "Capital", "Currency", "CountryGroup"),
+                Set.copyOf(model.classes().stream().filter(clazz -> !clazz.isReferenced())
+                        .map(GeneratedClassModel::className).toList()));
+        assertEquals(Set.of("Languages:Language", "Languages:LanguageFamily"),
+                Set.copyOf(model.classes().stream().filter(GeneratedClassModel::isReferenced)
+                        .map(GeneratedClassModel::className).toList()),
+                "Languages owns the language cards; Countries links to them");
     }
 
     @Test void thePopulationPlanCompilesAllFourTableSources() throws Exception {

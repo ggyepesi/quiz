@@ -48,6 +48,33 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class LinkedDomainTabsTest {
     @TempDir Path root;
 
+    @Test void restoringAMissingTargetModelMakesTheLinkWorkInTheSameWindow() throws Exception {
+        var storage = DomainStorage.in(root.toFile());
+        var countries = project("Countries", "Country");
+        reference(countries.rootClass(), "language", "Languages:Language");
+        save(storage, project("Languages", "Language"), instance("Q1860", "English", "Language"));
+        var targetModel = storage.modelFile("Languages").toPath();
+        var backup = Files.move(targetModel, root.resolve("unavailable.model.json"));
+        var model = effective(storage, countries);
+        assertNull(model.findClass("Languages:Language"));
+        var link = WikidataDynamicObject.typedReference("Q1860", "English", "Languages:Language");
+        var tabs = onEdt(() -> new LinkedDomainTabs(new QueryObjectResultPanel()));
+
+        refresh(tabs, model, storage);
+        SwingUtilities.invokeAndWait(() -> assertFalse(tabs.available(link)));
+
+        Files.move(backup, targetModel);
+        refresh(tabs, model, storage);
+        SwingUtilities.invokeAndWait(() -> {
+            assertTrue(tabs.available(link));
+            var languages = panel(tabs, "Languages");
+            var pane = find(tabs.component(), JTabbedPane.class);
+            assertTrue(tabs.open(link, null, () -> { throw new AssertionError("the target is saved"); }));
+            assertSame(languages, pane.getSelectedComponent());
+            assertEquals("English", languages.displayedObjectsByType().get("Language").getFirst().getDisplayName());
+        });
+    }
+
     @Test void restoringAndRemovingASnapshotUpdatesTheSameWindowAndKeepsUnchangedTabs() throws Exception {
         var storage = DomainStorage.in(root.toFile());
         var countries = project("Countries", "Country");
