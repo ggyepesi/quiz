@@ -108,6 +108,38 @@ class ConfiguredGroupsTest {
         assertEquals(on, mapper.readValue(mapper.writeValueAsString(on), GroupClassSpec.class));
     }
 
+    @Test void childGroupsAndMembersCanBeDifferentDeclaredClasses() throws Exception {
+        var model = new GeneratedProjectModel();
+        model.rootClass(new GeneratedClassModel("Language"));
+        var family = new GeneratedClassModel("LanguageFamily");
+        model.addClass(family);
+        family.addField("members", FieldType.ENTITY, FieldCardinality.COLLECTION).entityClassName("Language");
+        family.addField("subfamilies", FieldType.ENTITY, FieldCardinality.COLLECTION)
+                .entityClassName("LanguageFamily");
+        var spec = new GroupClassSpec("members", false, true, false, List.of(), "subfamilies");
+        var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+        family.groupSpec(mapper.readValue(mapper.writeValueAsString(spec), GroupClassSpec.class));
+
+        var finnish = new WikidataDynamicObject("Q1412", "Finnish");
+        finnish.type("Language");
+        var finnic = new WikidataDynamicObject("Q33328", "Finnic");
+        finnic.type("LanguageFamily");
+        finnic.put("members", List.of(finnish));
+        var uralic = new WikidataDynamicObject("Q34113", "Uralic");
+        uralic.type("LanguageFamily");
+        uralic.put("subfamilies", List.of(finnic));
+
+        var instances = List.of(uralic, finnic, finnish);
+        var binding = ConfiguredGroups.presentationBindings(model, instances, instances).getFirst();
+        assertEquals("LanguageFamily", binding.groupClass());
+        assertEquals("Language", binding.memberClass());
+        assertEquals("subfamilies", binding.outlineField());
+        var parent = binding.root().getChildren().iterator().next();
+        assertEquals(List.of("Finnic"), names(parent));
+        assertEquals(List.of(finnish), List.copyOf(parent.getMembers()));
+        assertEquals(List.of(finnish), List.copyOf(parent.getChildren().iterator().next().getMembers()));
+    }
+
     @Test void declaredInheritanceDoesNotProduceGroupsForAnyConsumer() {
         var model = new GeneratedProjectModel();
         model.rootClass().className("NorseCharacter");

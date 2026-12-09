@@ -156,7 +156,9 @@ A modeled group whose member field targets its own class takes its child groups 
 that field. References to instances that form groups appear as children in the outline.
 The remaining references are direct members. A self-referencing group configured to
 use only direct class instances as groups may also show members with children as
-branches. A branch and its instance remain independently navigable. The shared right
+branches. A group whose members are a different class can name a separate collection
+of child groups of its own class. A branch and its instance remain independently
+navigable. The shared right
 pane shows children and members as tabs with their own Search, Sort and View configuration.
 **Group fields** hosts the selected group's ordinary card and stays selected while browsing
 the outline.

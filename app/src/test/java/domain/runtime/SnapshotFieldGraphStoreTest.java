@@ -10,14 +10,12 @@ import domain.provenance.InstanceSources;
 import domain.provenance.Source;
 import org.junit.jupiter.api.io.TempDir;
 import domain.DomainField;
+import domain.compile.transform.ProductCompiler;
 import domain.config.FieldCardinality;
 import domain.datasource.schema.FieldType;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedProjectModel;
-import domain.config.FieldCardinality;
-import domain.datasource.schema.FieldType;
-import domain.config.GeneratedClassModel;
-import domain.config.GeneratedProjectModel;
+import domain.config.GroupClassSpec;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -29,6 +27,38 @@ import static org.junit.jupiter.api.Assertions.*;
 class SnapshotFieldGraphStoreTest {
 
     @TempDir File dir;
+
+    @Test void separateChildGroupsAreStructuralInTheGroupSchemaWhenTheFieldIsInherited() throws Exception {
+        var model = new GeneratedProjectModel();
+        model.rootClass(new GeneratedClassModel("Language"));
+        var base = new GeneratedClassModel("FamilyBase");
+        base.addField("subfamilies", FieldType.ENTITY, FieldCardinality.COLLECTION)
+                .entityClassName("LanguageFamily");
+        model.addClass(base);
+        var family = new GeneratedClassModel("LanguageFamily");
+        family.baseClassName(base.className());
+        family.addField("members", FieldType.ENTITY, FieldCardinality.COLLECTION)
+                .entityClassName("Language");
+        family.groupSpec(new GroupClassSpec("members", false, false, false, List.of(), "subfamilies"));
+        model.addClass(family);
+        var subgroup = new GeneratedClassModel("FamilyExtension");
+        subgroup.baseClassName(family.className());
+        model.addClass(subgroup);
+
+        var product = ProductCompiler.classSchemas(model);
+        assertTrue(product.structuralFields("LanguageFamily").contains("subfamilies"));
+        assertTrue(product.structuralFields("FamilyExtension").contains("subfamilies"));
+        assertFalse(product.structuralFields("FamilyBase").contains("subfamilies"));
+
+        var file = new File(dir, "child-groups.snapshot.json");
+        var store = new WikidataDynamicObjectJsonStore();
+        store.saveWithFieldGraph(List.of(wdo("Q1", "LanguageFamily", false)), file, model);
+        var graph = store.loadAllWithFieldGraph(file).fieldGraph();
+        assertTrue(graph.types.get("LanguageFamily").fields.get("subfamilies").structural);
+        assertTrue(graph.types.get("FamilyExtension").fields.get("subfamilies").structural);
+        assertFalse(graph.types.get("FamilyBase").fields.get("subfamilies").structural);
+        assertFalse(graph.types.get("LanguageFamily").fields.get("members").structural);
+    }
 
     @Test void relationRouteCoverageAndItsNestedOperationSchemaRoundTrip()
             throws Exception {

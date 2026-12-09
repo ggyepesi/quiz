@@ -49,9 +49,10 @@ public final class ConfiguredGroups {
             String groupClass,
             String memberClass,
             String membersField,
+            String outlineField,
             ViewableGroup<?> root) {
         public boolean usesDirectChildGroups() {
-            return !membersField.isBlank() && GroupClassSpec.nestsChildGroups(groupClass, memberClass);
+            return !outlineField.isBlank();
         }
     }
 
@@ -146,6 +147,7 @@ public final class ConfiguredGroups {
 
             SourceRecipe recipe = ClassSourceBindings.alternativePopulationSource(groupClass);
             String category = populationCategory(recipe);
+            String outlineField = spec.outlineField(groupClass.className(), memberField.entityClassName());
             Map<NodeKey, ConfiguredViewableGroup> groups = new LinkedHashMap<>();
             for (Viewable instance : instances) {
                 if (instance == null) continue;
@@ -156,13 +158,13 @@ public final class ConfiguredGroups {
                         && isInstanceOf(model, instance, groupClass.className());
                 if (!formsGroup && !memberBranch) continue;
                 ConfiguredViewableGroup group =
-                        new ConfiguredViewableGroup(instance, groupClass.className(), memberField,
+                        new ConfiguredViewableGroup(instance, groupClass.className(), memberField, outlineField,
                                 category, memberBranch);
                 if (memberBranch && group.configuredMembers().isEmpty()) continue;
                 groups.putIfAbsent(NodeKey.of(instance), group);
             }
             if (groups.isEmpty()) continue;
-            if (GroupClassSpec.nestsChildGroups(groupClass.className(), memberField.entityClassName())) {
+            if (!outlineField.isBlank()) {
                 organizeChildGroups(groups, spec.includeChildGroupMembers());
             }
             List<ViewableGroup<Viewable>> roots = new ArrayList<>();
@@ -178,25 +180,26 @@ public final class ConfiguredGroups {
             String groupingField = mapping.productionKind() == FieldProductionKind.INVERT
                     ? mapping.inverseField() : "";
             result.add(new Binding(groupClass.className(), memberField.entityClassName(),
-                    spec.membersField(),
+                    spec.membersField(), outlineField,
                     new ConfiguredClassGroup(
                             identity, rootName(groupClass, recipe), groupClass.className(),
-                            memberField.entityClassName(), spec.membersField(), groupingField, roots,
+                            memberField.entityClassName(), spec.membersField(), outlineField, groupingField, roots,
                             List.copyOf(allMembers))));
         }
         return List.copyOf(result);
     }
 
-    /** A self-referencing member field links both child groups and ordinary members. */
+    /** A configured collection links child groups. It may also be the members field. */
     private static void organizeChildGroups(Map<NodeKey, ConfiguredViewableGroup> groups,
             boolean includeChildGroupMembers) {
         for (ConfiguredViewableGroup group : groups.values()) {
             group.includeChildGroupMembers = includeChildGroupMembers;
-            var members = new ArrayList<Viewable>();
+            boolean sharedField = group.membersField.equals(group.outlineField);
+            var members = sharedField ? new ArrayList<Viewable>() : group.configuredMembers();
             var children = new LinkedHashSet<ConfiguredViewableGroup>();
-            for (Viewable value : group.configuredMembers()) {
+            for (Viewable value : group.readCollection(group.outlineField)) {
                 ConfiguredViewableGroup child = groups.get(NodeKey.of(value));
-                if (child == null || child.memberBranch) members.add(value);
+                if (sharedField && (child == null || child.memberBranch)) members.add(value);
                 if (child != null) children.add(child);
             }
             group.directMembers = List.copyOf(members);
@@ -246,7 +249,7 @@ public final class ConfiguredGroups {
         if (group instanceof ConfiguredClassGroup configured
                 && groupClass.equals(configured.groupClass)) {
             return new Binding(configured.groupClass, configured.memberClass,
-                    configured.membersField, configured);
+                    configured.membersField, configured.outlineField, configured);
         }
         for (ViewableGroup<?> child : group.getChildren()) {
             Binding found = findBinding(child, groupClass, seen);
@@ -301,7 +304,8 @@ public final class ConfiguredGroups {
         Set<String> groupClasses = new HashSet<>();
         configured.forEach(binding -> groupClasses.add(binding.groupClass()));
         for (Binding binding : configured) {
-            if (sectionTypes.contains(binding.memberClass()) && !groupClasses.contains(binding.memberClass())) {
+            if (!binding.usesDirectChildGroups() && sectionTypes.contains(binding.memberClass())
+                    && !groupClasses.contains(binding.memberClass())) {
                 memberClassGroups.add(binding);
             } else {
                 result.add(binding);
@@ -309,7 +313,7 @@ public final class ConfiguredGroups {
         }
         for (DomainGroupRoot root : rootBindings(model, instances, memberClassGroups)) {
             String type = root.memberType();
-            result.add(new Binding(type, type, "", root.root()));
+            result.add(new Binding(type, type, "", "", root.root()));
         }
         return List.copyOf(result);
     }
@@ -407,6 +411,7 @@ public final class ConfiguredGroups {
         private final String groupClass;
         private final GeneratedFieldModel memberField;
         private final String membersField;
+        private final String outlineField;
         private final LinkedTextSequence groupSource;
         private final boolean memberBranch;
         private final List<ConfiguredViewableGroup> children = new ArrayList<>();
@@ -418,11 +423,12 @@ public final class ConfiguredGroups {
         private String memberSources;
 
         private ConfiguredViewableGroup(Viewable entity, String groupClass,
-                GeneratedFieldModel memberField, String category, boolean memberBranch) {
+                GeneratedFieldModel memberField, String outlineField, String category, boolean memberBranch) {
             this.entity = entity;
             this.groupClass = groupClass;
             this.memberField = memberField;
             this.membersField = memberField.name();
+            this.outlineField = outlineField;
             this.groupSource = groupSource(entity, category);
             this.memberBranch = memberBranch;
         }
@@ -469,7 +475,11 @@ public final class ConfiguredGroups {
         @Override public boolean inferParentsFromMembers() { return directMembers == null; }
 
         private List<Viewable> configuredMembers() {
-            Object value = entity.fields().read(membersField);
+            return readCollection(membersField);
+        }
+
+        private List<Viewable> readCollection(String field) {
+            Object value = entity.fields().read(field);
             Collection<?> values = value instanceof Map<?, ?> map
                     ? map.values() : value instanceof Collection<?> collection
                     ? collection : value == null ? List.of() : List.of(value);
@@ -497,7 +507,8 @@ public final class ConfiguredGroups {
             FieldSet withoutConfiguredMembers = new FieldSet() {
                 @Override public List<FieldRef> fields() {
                     var visible = new ArrayList<>(source.fields().stream()
-                            .filter(field -> !membersField.equals(field.name())).toList());
+                            .filter(field -> !membersField.equals(field.name()) && !outlineField.equals(field.name()))
+                            .toList());
                     if (groupSource != null) visible.add(GROUP_SOURCE);
                     if (!memberSummary.isEmpty()) visible.add(MEMBER_SOURCES);
                     if (!evidence.isEmpty()) visible.add(MEMBERSHIP_EVIDENCE);
@@ -512,7 +523,7 @@ public final class ConfiguredGroups {
                     if (GROUP_SOURCE.name().equals(name)) return groupSource != null;
                     if (MEMBER_SOURCES.name().equals(name)) return !memberSummary.isEmpty();
                     if (MEMBERSHIP_EVIDENCE.name().equals(name)) return !evidence.isEmpty();
-                    return !membersField.equals(name) && source.has(name);
+                    return !membersField.equals(name) && !outlineField.equals(name) && source.has(name);
                 }
                 @Override public void write(String name, Object value) {
                     if (GROUP_SOURCE.name().equals(name) || MEMBER_SOURCES.name().equals(name)
@@ -534,19 +545,21 @@ public final class ConfiguredGroups {
         private final String groupClass;
         private final String memberClass;
         private final String membersField;
+        private final String outlineField;
         private final String groupingField;
         private final List<ViewableGroup<Viewable>> groups;
         private final List<Viewable> members;
 
         private ConfiguredClassGroup(
                 String identity, String label, String groupClass, String memberClass,
-                String membersField, String groupingField,
+                String membersField, String outlineField, String groupingField,
                 List<ViewableGroup<Viewable>> groups, List<Viewable> members) {
             this.identity = identity;
             this.label = label;
             this.groupClass = groupClass;
             this.memberClass = memberClass;
             this.membersField = membersField;
+            this.outlineField = outlineField;
             this.groupingField = groupingField;
             this.groups = List.copyOf(groups);
             this.members = List.copyOf(members);

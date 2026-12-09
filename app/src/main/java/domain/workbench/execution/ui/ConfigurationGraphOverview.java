@@ -71,6 +71,11 @@ final class ConfigurationGraphOverview {
                                     + (policy ? "\n\n" + paths.path(path).membershipPolicy() : ""),
                             policy ? new ConfigurationPathsView.MembershipPolicy(path) : path);
                 }
+                case GROUP_CHILDREN_FIELD -> {
+                    groupFields.add(new Endpoints(from.className(), to.displayName()));
+                    connect(from.className(), to.displayName(), EdgeKind.FIELD, "uses as child groups",
+                            "This field holds the group's child groups.", fieldPath(to.className(), to.fieldPath()));
+                }
                 case AGGREGATE_SOURCE, TRANSFORMATION_INPUT -> connect(to.className(), from.className(),
                         EdgeKind.DEFAULT, reference.relation() == ConfigurationReferenceInventory.Relation.TRANSFORMATION_INPUT
                                 ? "supplies transformation input" : "supplies rows",

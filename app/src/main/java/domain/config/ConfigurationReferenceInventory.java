@@ -92,6 +92,7 @@ public final class ConfigurationReferenceInventory {
         AGGREGATE_TARGET_FIELD,
         AGGREGATE_SOURCE_FIELD,
         GROUP_MEMBERS_FIELD,
+        GROUP_CHILDREN_FIELD,
         GENERATED_GROUP_MEMBER_CLASS,
         CANONICAL_KEY_FIELD,
         CANONICAL_REDUCTION_FIELD,
@@ -412,6 +413,11 @@ public final class ConfigurationReferenceInventory {
                 addField(entries, owner, fieldTarget(project, clazz.className(),
                                 group.membersField()), Relation.GROUP_MEMBERS_FIELD,
                         "group members field", true, null);
+                if (!group.childGroupsField().isBlank()) {
+                    addField(entries, owner, fieldTarget(project, clazz.className(),
+                                    group.childGroupsField()), Relation.GROUP_CHILDREN_FIELD,
+                            "child groups field", true, null);
+                }
                 for (var rule : group.generatedGroups()) {
                     String memberClass = rule.population().className();
                     add(entries, owner, classTarget(project, "", memberClass),

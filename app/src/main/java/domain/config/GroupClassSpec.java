@@ -3,7 +3,9 @@ package domain.config;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import domain.datasource.schema.FieldType;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Declares that each instance of a class is a group whose members are held by one
@@ -15,8 +17,9 @@ import java.util.List;
  * not infer group semantics from a class name or from a field that happens to be a
  * collection.
  *
- * <p>When the members field targets the group class itself, referenced instances that
- * form groups are child groups and the rest are direct members. Whether a group's
+ * <p>A separate child groups field can link instances of the same group class. When
+ * the members field itself targets the group class, referenced instances that form
+ * groups are child groups and the rest are direct members. Whether a group's
  * members also include its child groups' members is the stored
  * {@code includeChildGroupMembers} decision; it is never inferred.
  */
@@ -24,7 +27,8 @@ public record GroupClassSpec(String membersField,
                              @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean directInstancesOnly,
                              @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean includeChildGroupMembers,
                              @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean includeMemberBranches,
-                             @JsonInclude(JsonInclude.Include.NON_EMPTY) List<GeneratedGroupRule> generatedGroups) {
+                             @JsonInclude(JsonInclude.Include.NON_EMPTY) List<GeneratedGroupRule> generatedGroups,
+                             @JsonInclude(JsonInclude.Include.NON_EMPTY) String childGroupsField) {
     public GroupClassSpec(String membersField) {
         this(membersField, false, false);
     }
@@ -42,9 +46,14 @@ public record GroupClassSpec(String membersField,
         this(membersField, directInstancesOnly, includeChildGroupMembers, includeMemberBranches, List.of());
     }
 
+    public GroupClassSpec(String membersField, boolean directInstancesOnly, boolean includeChildGroupMembers,
+                          boolean includeMemberBranches, List<GeneratedGroupRule> generatedGroups) {
+        this(membersField, directInstancesOnly, includeChildGroupMembers, includeMemberBranches, generatedGroups, "");
+    }
+
     public GroupClassSpec withGeneratedGroups(List<GeneratedGroupRule> rules) {
         return new GroupClassSpec(membersField, directInstancesOnly, includeChildGroupMembers,
-                includeMemberBranches, rules);
+                includeMemberBranches, rules, childGroupsField);
     }
 
     public GroupClassSpec renameMemberClass(String from, String to) {
@@ -59,12 +68,30 @@ public record GroupClassSpec(String membersField,
         return groupClass != null && !groupClass.isBlank() && groupClass.equals(memberClass);
     }
 
-    /** A self-referencing membership supplies the outline and Children tab, including on inherited cards. */
-    public static boolean isChildOutlineField(GeneratedProjectModel project, GeneratedFieldModel field) {
-        GeneratedClassModel owner = project.declaringClass(field);
-        return owner != null && owner.groupSpec() != null
-                && owner.groupSpec().membersField().equals(field.name())
-                && nestsChildGroups(owner.className(), field.entityClassName());
+    public String outlineField(String groupClass, String memberClass) {
+        return nestsChildGroups(groupClass, memberClass) ? membersField : childGroupsField;
+    }
+
+    public static boolean acceptsChildGroupsField(GeneratedFieldModel field, String groupClass) {
+        return acceptsMembersField(field) && nestsChildGroups(groupClass, field.entityClassName());
+    }
+
+    /** The outline fields used on this class, including those configured on a base group. */
+    public static Set<String> childOutlineFields(GeneratedProjectModel project, GeneratedClassModel clazz) {
+        var seen = new HashSet<String>();
+        var outlines = new HashSet<String>();
+        for (var group = clazz; group != null && seen.add(group.className());
+                group = project.findClass(group.baseClassName())) {
+            var spec = group.groupSpec();
+            if (spec == null) continue;
+            for (var field : group.effectiveFields(project)) {
+                if (!spec.membersField().equals(field.name())) continue;
+                String outline = spec.outlineField(group.className(), field.entityClassName());
+                if (!outline.isBlank()) outlines.add(outline);
+                break;
+            }
+        }
+        return outlines;
     }
 
     public GroupClassSpec {
@@ -73,6 +100,7 @@ public record GroupClassSpec(String membersField,
             throw new IllegalArgumentException("A group members field is required");
         }
         generatedGroups = generatedGroups == null ? List.of() : List.copyOf(generatedGroups);
+        childGroupsField = clean(childGroupsField);
     }
 
     public static boolean acceptsMembersField(GeneratedFieldModel field) {

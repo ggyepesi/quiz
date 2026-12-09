@@ -331,6 +331,7 @@ public final class SnapshotFieldGraph {
                 String baseType = generatedClass.baseClassName();
                 type.baseType = WikidataDynamicObject.isInternalClassName(baseType)
                         ? null : baseType;
+                var outlineFields = GroupClassSpec.childOutlineFields(model, generatedClass);
                 for (GeneratedFieldModel generatedField
                         : generatedClass.effectiveFields(model)) {
                     if (generatedField == null || generatedField.name() == null
@@ -339,7 +340,7 @@ public final class SnapshotFieldGraph {
                     }
                     FieldRef declared = domain.transform.ui.FieldDefinitions.toFieldRef(
                             generatedField.definition());
-                    if (GroupClassSpec.isChildOutlineField(model, generatedField)) {
+                    if (outlineFields.contains(generatedField.name())) {
                         declared = FieldRef.withStructural(declared, true);
                     }
                     FieldShape shape = type.fields.computeIfAbsent(

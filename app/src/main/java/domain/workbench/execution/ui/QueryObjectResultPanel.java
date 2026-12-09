@@ -461,7 +461,7 @@ public class QueryObjectResultPanel
                     .distinct().limit(2).toList();
             boolean singleType = memberTypes.size() == 1;
             if (singleType) memberClass = memberTypes.getFirst();
-            tabs = new GroupView.GroupTabs(FieldLabels.humanize(group.membersField()),
+            tabs = new GroupView.GroupTabs(FieldLabels.humanize(group.outlineField()),
                     singleType ? FieldLabels.humanize(memberClass) + " members" : "Members",
                     schemaDomain == null ? null : schemaDomain.configSample(group.groupClass()),
                     schemaDomain == null ? null : schemaDomain.fieldTypes(group.groupClass()));

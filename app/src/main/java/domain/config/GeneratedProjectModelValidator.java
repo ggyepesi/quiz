@@ -216,6 +216,16 @@ public final class GeneratedProjectModelValidator {
                     "Group members field '" + spec.membersField()
                             + "' must be a list of instances of a configured class."));
         }
+        if (!spec.childGroupsField().isBlank()) {
+            var children = clazz.effectiveFields(project).stream()
+                    .filter(field -> spec.childGroupsField().equals(field.name())).findFirst().orElse(null);
+            if (!GroupClassSpec.acceptsChildGroupsField(children, clazz.className())
+                    || GroupClassSpec.nestsChildGroups(clazz.className(), members.entityClassName())) {
+                problems.add(Problem.error(clazz.className(),
+                        "A separate child groups field must be a list of this group's class. "
+                                + "Choose it when the members field holds a different class."));
+            }
+        }
         if (spec.includeMemberBranches() && (!spec.directInstancesOnly()
                 || !GroupClassSpec.nestsChildGroups(clazz.className(), members.entityClassName()))) {
             problems.add(Problem.error(clazz.className(),

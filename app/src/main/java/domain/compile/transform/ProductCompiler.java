@@ -279,11 +279,12 @@ public final class ProductCompiler {
                                              GeneratedClassModel c) {
         List<ProductField> fields = new ArrayList<>();
         Set<String> names = new LinkedHashSet<>();
+        Set<String> outlineFields = GroupClassSpec.childOutlineFields(model, c);
         for (GeneratedFieldModel f : c.effectiveFields(model)) {
             if (f == null || !names.add(f.name())) {
                 continue;
             }
-            fields.add(compileField(model, c, f));
+            fields.add(compileField(model, c, f, outlineFields.contains(f.name())));
         }
         // Datasource-contributed fields are ordinary declared fields here exactly as
         // in generated ModelBuilder classes. Model-derived fields (including an owned
@@ -311,7 +312,7 @@ public final class ProductCompiler {
 
     private static ProductField compileField(
             GeneratedProjectModel model, GeneratedClassModel owner,
-            GeneratedFieldModel f) {
+            GeneratedFieldModel f, boolean structural) {
         FieldType type = f.type();
         String target = f.entityClassName();
         boolean targetDeclared = type == FieldType.ENTITY
@@ -324,7 +325,6 @@ public final class ProductCompiler {
 
         String label = label(model, type, target, reference, collection);
         String nested = reference ? target : null;
-        boolean structural = GroupClassSpec.isChildOutlineField(model, f);
         ProductField field = new ProductField(f.name(), label, reference, collection, nested, structural,
                 type == FieldType.ENTITY);
         return field.withDeclaration(f.renderMode().describe(field.asFieldRef(), ownerReference

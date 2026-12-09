@@ -55,6 +55,8 @@ final class ClassHeaderEditor extends JPanel {
     private final JCheckBox groupClass = new JCheckBox("Group");
     private final JLabel groupMembersLabel = new JLabel("Group members field:");
     private final JComboBox<String> groupMembersField = new JComboBox<>();
+    private final JLabel groupChildrenLabel = new JLabel("Child groups field:");
+    private final JComboBox<String> groupChildrenField = new JComboBox<>();
     private final JPanel newMembersField = new JPanel(new GridBagLayout());
     private final JTextField newMembersName = new JTextField(18);
     private final JComboBox<String> newMembersClass = new JComboBox<>();
@@ -105,6 +107,8 @@ final class ClassHeaderEditor extends JPanel {
             baseSelectionChanged.accept(hasSelectedBase());
             String members = groupClass.isSelected() ? (String) groupMembersField.getSelectedItem() : null;
             showMemberFields(members, false);
+            showChildGroupFields((String) groupChildrenField.getSelectedItem());
+            refreshGroupScope();
         });
         GridBagUtils.labeledRow(this, c, 2, ClassConfigurationProjection.SUPERCLASS_LABEL + ":", baseClass);
 
@@ -118,6 +122,10 @@ final class ClassHeaderEditor extends JPanel {
                 + "taking its members from the selected collection field.");
         groupMembersField.addActionListener(event -> refreshGroupScope());
         GridBagUtils.labeledRow(this, c, 4, groupMembersLabel, groupMembersField);
+        groupChildrenField.setName("class.groupChildrenField");
+        groupChildrenField.setToolTipText("Choose the collection of child groups when members are a different class.");
+        groupChildrenField.addActionListener(event -> refreshGroupScope());
+        GridBagUtils.labeledRow(this, c, 6, groupChildrenLabel, groupChildrenField);
 
         newMembersName.setName("class.newMembersFieldName");
         newMembersClass.setName("class.newMembersClass");
@@ -137,20 +145,20 @@ final class ClassHeaderEditor extends JPanel {
         directGroupInstances.setName("class.directGroupInstances");
         directGroupInstances.setToolTipText("Use this class’s own instances as groups. Subclass instances can still be members.");
         directGroupInstances.addItemListener(event -> refreshGroupScope());
-        GridBagUtils.labeledRow(this, c, 6, "", directGroupInstances);
+        GridBagUtils.labeledRow(this, c, 7, "", directGroupInstances);
 
         childGroupMembers.setName("class.childGroupMembers");
         childGroupMembers.setToolTipText("When on, a group's members also include every member of its child "
                 + "groups, at any depth. When off, a group has only the members it lists itself.");
-        GridBagUtils.labeledRow(this, c, 7, "", childGroupMembers);
+        GridBagUtils.labeledRow(this, c, 8, "", childGroupMembers);
 
         memberBranches.setName("class.memberBranches");
         memberBranches.setToolTipText("Members with children also appear as branches of this outline.");
-        GridBagUtils.labeledRow(this, c, 8, "", memberBranches);
+        GridBagUtils.labeledRow(this, c, 9, "", memberBranches);
 
         excludeFromQuiz.setName("class.excludeFromQuiz");
         excludeFromQuiz.setToolTipText("Hide this class in desktop QuizApp. Its instances, fields and groups stay available elsewhere.");
-        GridBagUtils.labeledRow(this, c, 9, "QuizApp:", excludeFromQuiz);
+        GridBagUtils.labeledRow(this, c, 10, "QuizApp:", excludeFromQuiz);
         generatedGroups.setName("class.generatedGroups");
         generatedGroups.setToolTipText("Named groups of this class that Build creates or fills "
                 + "from the chosen member population.");
@@ -160,8 +168,8 @@ final class ClassHeaderEditor extends JPanel {
                 + " · " + rule.population().description());
         generatedGroups.selectionChanged(generatedGroup::show);
         generatedGroup.onChange(generatedGroups::replaceSelected);
-        GridBagUtils.wideRow(this, 10, generatedGroups);
-        GridBagUtils.wideRow(this, 11, generatedGroup);
+        GridBagUtils.wideRow(this, 11, generatedGroups);
+        GridBagUtils.wideRow(this, 12, generatedGroup);
     }
 
     /** Adding, removing or reordering a generated group changes the class's configuration. */
@@ -212,6 +220,7 @@ final class ClassHeaderEditor extends JPanel {
         if (model != null) model.classes().stream().map(GeneratedClassModel::className)
                 .filter(name -> !name.isBlank()).forEach(newMembersClass::addItem);
         directGroupInstances.setSelected(spec != null && spec.directInstancesOnly());
+        showChildGroupFields(spec == null ? NO_BASE : spec.childGroupsField());
         childGroupMembers.setSelected(spec != null && spec.includeChildGroupMembers());
         memberBranches.setSelected(spec != null && spec.includeMemberBranches());
         refreshGroupScope();
@@ -251,6 +260,21 @@ final class ClassHeaderEditor extends JPanel {
         return draft.effectiveFields(project.get());
     }
 
+    private void showChildGroupFields(String selected) {
+        var choices = new DefaultComboBoxModel<String>();
+        choices.addElement(NO_BASE);
+        if (clazz != null) {
+            fieldsWithSelectedBase(clazz).stream()
+                    .filter(field -> GroupClassSpec.acceptsChildGroupsField(field, clazz.className()))
+                    .map(GeneratedFieldModel::name).forEach(choices::addElement);
+        }
+        if (selected != null && !selected.isBlank()) {
+            if (choices.getIndexOf(selected) < 0) choices.addElement(selected);
+            choices.setSelectedItem(selected);
+        }
+        groupChildrenField.setModel(choices);
+    }
+
     void refreshQuizAvailability() {
         excludeFromQuiz.setEnabled(clazz != null && !clazz.isImported()
                 && !clazz.classKind().identityFromClassifiedCandidate());
@@ -276,9 +300,14 @@ final class ClassHeaderEditor extends JPanel {
         String memberClass = creating ? (String) newMembersClass.getSelectedItem()
                 : field == null ? null : field.entityClassName();
         boolean nests = clazz != null && GroupClassSpec.nestsChildGroups(clazz.className(), memberClass);
+        boolean separateChildren = group && !nests && groupChildrenField.getItemCount() > 1;
+        boolean childrenChosen = separateChildren && !NO_BASE.equals(groupChildrenField.getSelectedItem());
+        groupChildrenLabel.setVisible(separateChildren);
+        groupChildrenField.setVisible(separateChildren);
+        groupChildrenField.setEnabled(editable);
         // A stored choice stays visible so it is never hidden while it still applies.
         childGroupMembers.setVisible(directGroupInstances.isVisible()
-                && (nests || childGroupMembers.isSelected()));
+                && (nests || childrenChosen || childGroupMembers.isSelected()));
         childGroupMembers.setEnabled(clazz != null && !clazz.isImported());
         memberBranches.setVisible(group && nests && directGroupInstances.isSelected());
         memberBranches.setEnabled(clazz != null && !clazz.isImported());
@@ -327,9 +356,11 @@ final class ClassHeaderEditor extends JPanel {
             throw new IllegalArgumentException("Choose a group members field or create one.");
         }
         if (CREATE_MEMBERS_FIELD.equals(members)) members = createMembersField(clazz);
+        String children = groupChildrenField.isVisible() ? (String) groupChildrenField.getSelectedItem() : "";
+        boolean hasChildrenField = children != null && !children.isBlank() && !NO_BASE.equals(children);
         return new GroupClassSpec(members, directGroupInstances.isSelected(),
                 childGroupMembers.isVisible() && childGroupMembers.isSelected(),
-                memberBranches.isVisible() && memberBranches.isSelected(), rules);
+                memberBranches.isVisible() && memberBranches.isSelected(), rules, hasChildrenField ? children : "");
     }
 
     private String createMembersField(GeneratedClassModel clazz) {

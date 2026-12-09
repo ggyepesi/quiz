@@ -256,7 +256,7 @@ class ClassSourcePanelTest {
         assertEquals("members", choice.getSelectedItem());
     }
 
-    @Test void onlyASelfNestingGroupClassOffersTheChildMemberChoice() {
+    @Test void aGroupCanUseItsMembersOrASeparateFieldForChildren() {
         var taxon = new GeneratedClassModel("Taxon");
         taxon.addField("childTaxa", domain.datasource.schema.FieldType.ENTITY,
                 domain.config.FieldCardinality.COLLECTION).entityClassName("Taxon");
@@ -265,12 +265,23 @@ class ClassSourcePanelTest {
         ClassSourcePanel panel = panelFor(taxon);
         panel.edit(taxon);
         JComboBox<?> members = named(panel, "class.groupMembersField", JComboBox.class);
+        JComboBox<?> children = named(panel, "class.groupChildrenField", JComboBox.class);
         var rollUp = named(panel, "class.childGroupMembers", javax.swing.JCheckBox.class);
 
         named(panel, "class.group", JCheckBox.class).doClick();
         members.setSelectedItem("species");
-        assertFalse(rollUp.isVisible(), "groups of another class have no child groups");
+        assertTrue(children.isVisible());
+        assertFalse(rollUp.isVisible(), "the option applies once a children field is chosen");
+        children.setSelectedItem("childTaxa");
+        assertTrue(rollUp.isVisible());
+        panel.applyEdits();
+        assertEquals("species", taxon.groupSpec().membersField());
+        assertEquals("childTaxa", taxon.groupSpec().childGroupsField());
+        panel.edit(taxon.copy());
+        assertEquals("childTaxa", children.getSelectedItem());
+        panel.edit(taxon);
         members.setSelectedItem("childTaxa");
+        assertFalse(children.isVisible());
         assertTrue(rollUp.isVisible());
         assertFalse(rollUp.isSelected(), "groups keep their own members unless chosen");
         rollUp.doClick();
