@@ -129,7 +129,7 @@ public final class MembershipBuild {
             var curated = Corrections.authoritativeTargets(owners, curation.corrections(), field.name());
             for (var owner : owners) {
                 context.cancellation().throwIfCancelled();
-                if (!FieldSourceTargeting.applies(model, owner, configured.owner(), null)) continue;
+                if (!usesPolicy(model, configured, owner)) continue;
                 var site = site(model, owner, field.name());
                 if (curated.contains(owner)) {
                     result.add(new Inspection(owner, CorroboratedMembership.keptByCuration(site),
@@ -250,13 +250,19 @@ public final class MembershipBuild {
                 var curated = Corrections.authoritativeTargets(owners, curation.corrections(), field);
                 for (var owner : owners) {
                     if (curated.contains(owner) || owner.wikipediaArticleAnswered()
-                            || !FieldSourceTargeting.applies(model, owner, configured.owner(), null)) continue;
+                            || !usesPolicy(model, configured, owner)) continue;
                     var site = site(model, owner, field);
                     if (choices.containsKey(site) && articleFor(site, owner) == null) unread.add(owner);
                 }
             }
             return List.copyOf(unread);
         }
+    }
+
+    private static boolean usesPolicy(GeneratedProjectModel model, Field configured,
+            WikidataDynamicObject owner) {
+        return FieldSourceTargeting.applies(model, owner, configured.owner(), null)
+                && !GeneratedGroups.manages(model, owner, configured.field().name());
     }
 
     private static Evidence wikipediaList(GeneratedProjectModel model, GeneratedClassModel memberClass,

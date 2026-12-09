@@ -45,6 +45,12 @@ public final class WikipediaArticleAcquisition {
 
     static List<WikidataDynamicObject> targets(GeneratedProjectModel model,
             Collection<WikidataDynamicObject> pool, List<SourceBinding> bindings) {
+        return targets(model, pool, bindings, (object, binding) -> true);
+    }
+
+    static List<WikidataDynamicObject> targets(GeneratedProjectModel model,
+            Collection<WikidataDynamicObject> pool, List<SourceBinding> bindings,
+            java.util.function.BiPredicate<WikidataDynamicObject, SourceBinding> include) {
         List<Predicate<WikidataDynamicObject>> scopes = new ArrayList<>();
         for (var binding : bindings) {
             var required = WikipediaDatasourceProvider.structuredArticleScope(binding);
@@ -53,7 +59,8 @@ public final class WikipediaArticleAcquisition {
             if (owner == null) continue;
             String qid = required.get();
             scopes.add(object -> (qid.isEmpty() || qid.equals(object.qid()))
-                    && FieldSourceTargeting.applies(model, object, owner, binding.target()));
+                    && FieldSourceTargeting.applies(model, object, owner, binding.target())
+                    && include.test(object, binding));
         }
         return pool.stream().filter(object -> scopes.stream().anyMatch(scope -> scope.test(object)))
                 .toList();

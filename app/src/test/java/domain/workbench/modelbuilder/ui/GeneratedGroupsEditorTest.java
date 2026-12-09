@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 
 import javax.swing.JButton;
 import javax.swing.JComboBox;
+import javax.swing.JList;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import java.awt.Component;
@@ -18,7 +19,7 @@ import java.awt.Container;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -52,6 +53,47 @@ class GeneratedGroupsEditorTest {
             assertEquals(existing.population(), rules.getFirst().population());
             assertEquals(new GeneratedGroupRule.MemberPopulation("Character", null), rules.get(1).population());
             assertTrue(!rules.get(1).id().isBlank() && !rules.get(1).id().equals(existing.id()));
+        });
+    }
+
+    @Test void switchingRulesPreservesAnIncompleteStatementDraft() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            var project = project();
+            var people = project.findClass("People");
+            var editor = new ClassHeaderEditor(() -> project);
+            editor.show(people);
+            text(editor, "generatedGroup.values").setText("");
+            text(editor, "generatedGroup.property").setText("P361");
+            var kinds = (JComboBox<?>) find(editor, "configured.construct.kind");
+            kinds.setSelectedItem(GeneratedGroupRuleForm.Members.ALL);
+            ((JButton) find(editor, "configured.construct.add")).doClick(0);
+            ((JList<?>) find(editor, "configured.constructs")).setSelectedIndex(0);
+
+            var members = (JComboBox<?>) find(editor, "generatedGroup.members");
+            assertEquals(GeneratedGroupRuleForm.Members.STATEMENT, members.getSelectedItem());
+            assertEquals("P361", text(editor, "generatedGroup.property").getText());
+            assertEquals("", text(editor, "generatedGroup.values").getText());
+        });
+    }
+
+    @Test void applyRefusesTheWholeRuleWhenOneMemberIdIsInvalid() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            var project = project();
+            var people = project.findClass("People");
+            var editor = new ClassHeaderEditor(() -> project);
+            editor.show(people);
+            var values = text(editor, "generatedGroup.values");
+            values.setText("Q42, typoo");
+
+            var refusal = assertThrows(IllegalArgumentException.class, () -> editor.writeEdits(people));
+            assertTrue(refusal.getMessage().contains("typoo"));
+            assertEquals(List.of("Q24267081"),
+                    people.groupSpec().generatedGroups().getFirst().population().matching().qids());
+            assertEquals("Q42, typoo", values.getText());
+            values.setText("Q42, Q43");
+            editor.writeEdits(people);
+            assertEquals(List.of("Q42", "Q43"),
+                    people.groupSpec().generatedGroups().getFirst().population().matching().qids());
         });
     }
 

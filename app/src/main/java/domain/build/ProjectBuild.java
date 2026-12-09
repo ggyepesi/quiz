@@ -199,13 +199,15 @@ public final class ProjectBuild {
             Map<String, String> misordered = orderProblems(model);
             boolean hasInstances = saved.projection() != null;
             boolean generated = false;
+            boolean fillsGroups = GeneratedGroups.configured(model);
             for (BuildOperation operation : model.buildOperations()) {
                 String description = operation.describe(model);
-                if (operation.kind() == BuildOperation.Kind.SAVE_PROJECT_RESULT
-                        && GeneratedGroups.configured(model)) {
-                    description = "Fill generated groups and save project";
-                }
                 String problem = misordered.get(operation.declarationId());
+                if (fillsGroups && operation.kind() == BuildOperation.Kind.SAVE_PROJECT_RESULT) {
+                    var fill = BuildOperation.fillGeneratedGroupsBefore(operation);
+                    steps.add(planStep(fill, fill.describe(model), model, storage, saved, planning,
+                            graphsRun, hasInstances, generated, graphsApplied));
+                }
                 Step step = problem == null
                         ? planStep(operation, description, model, storage, saved, planning,
                                 graphsRun, hasInstances, generated, graphsApplied)
@@ -232,7 +234,8 @@ public final class ProjectBuild {
     private static boolean mutatesRun(BuildOperation operation) {
         return operation.kind() == BuildOperation.Kind.APPLY_GRAPH_DECISIONS
                 || operation.kind() == BuildOperation.Kind.LOAD_GRAPH_ADDITIONS
-                || operation.kind() == BuildOperation.Kind.RUN_TRANSFORMATION;
+                || operation.kind() == BuildOperation.Kind.RUN_TRANSFORMATION
+                || operation.kind() == BuildOperation.Kind.FILL_GENERATED_GROUPS;
     }
 
     /** Place link work before the first Save or Publish of each working run. */
@@ -334,7 +337,7 @@ public final class ProjectBuild {
                         });
                     }
                 }
-                case BUILD_DEPENDENCY -> { }
+                case BUILD_DEPENDENCY, FILL_GENERATED_GROUPS -> { }
             }
         }
         boolean savedAfter = false;
@@ -389,6 +392,7 @@ public final class ProjectBuild {
                 yield result != null && GraphResults.matchesConfiguration(model, target, result)
                         ? null : "no matching saved result of " + target.className() + "; run that graph first";
             }
+            case FILL_GENERATED_GROUPS -> requiresInstances(hasInstances);
             case GENERATE_PROJECT, SAVE_PROJECT_RESULT -> null;
         };
         return problem == null ? new Step(operation, description, State.READY, List.of())
@@ -732,24 +736,27 @@ public final class ProjectBuild {
                         if (acquired.result() != null) acquired.result().runtime().close();
                     }
                 }
-                case SAVE_PROJECT_RESULT -> {
-                    List<WikidataDynamicObject> pool;
+                case FILL_GENERATED_GROUPS -> {
+                    run = run != null ? run : loaded(model, storage, snapshot, say);
+                    GeneratedGroups.Result filled;
                     try {
-                        if (run == null && GeneratedGroups.configured(model)) {
-                            run = loaded(model, storage, snapshot, say);
-                        }
-                        pool = run == null ? List.of()
-                                : GeneratedGroups.apply(model, run.dynamicObjects(), context, say);
-                    } catch (Exception failure) {
-                        if (context.cancellation() != null) context.cancellation().throwIfCancelled();
+                        filled = GeneratedGroups.apply(model, run, context, say);
+                    } catch (java.io.IOException | IllegalStateException
+                             | batch.BatchExecutor.BatchFailedException failure) {
+                        context.cancellation().throwIfCancelled();
                         outcome = State.INCOMPLETE;
                         record(done, new Done(step, Action.STOPPED,
                                 "Could not fill generated groups: " + failure.getMessage()),
                                 outcome, observer, model.name());
                         continue;
                     }
+                    run = replace(run, filled.run());
+                    record(done, new Done(step, Action.RAN, filled.summary()), outcome,
+                            observer, model.name());
+                }
+                case SAVE_PROJECT_RESULT -> {
                     ProjectSave save = ProjectSave.plan(new ProjectSave.Input(model,
-                            run == null ? null : new ProjectSave.Run(pool,
+                            run == null ? null : new ProjectSave.Run(run.dynamicObjects(),
                                     run.loadedDeclarations(),
                                     run.selfReferenceAudit().ledger(), run.modelSnapshot(),
                                     run.generatedFromSignature()),

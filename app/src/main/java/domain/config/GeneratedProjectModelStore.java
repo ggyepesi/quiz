@@ -202,6 +202,10 @@ public final class GeneratedProjectModelStore {
         JsonNode tree = mapper.readTree(file);
         migrateRemovedCanonicalKind(tree);
         GeneratedProjectModel model = mapper.treeToValue(tree, GeneratedProjectModel.class);
+        if (model.buildOperations().stream().anyMatch(operation -> operation != null
+                && operation.kind() == BuildOperation.Kind.FILL_GENERATED_GROUPS)) {
+            model.buildOperations(new java.util.ArrayList<>(model.buildOperations()));
+        }
         OwnedClassSemantics.migrateLegacy(model);
         model.ensureDeclarationIdentities();
         model.reconcileSourceBindingTargets();

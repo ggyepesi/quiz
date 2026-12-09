@@ -5,6 +5,7 @@ import domain.config.GeneratedClassModel;
 import domain.config.GeneratedGroupRule;
 import domain.config.GeneratedProjectModel;
 import objectview.utils.swing.GridBagUtils;
+import wikidata.WikidataIds;
 
 import javax.swing.BorderFactory;
 import javax.swing.JCheckBox;
@@ -43,6 +44,39 @@ final class GeneratedGroupRuleForm extends JPanel {
         }
     }
 
+    private record MemberDraft(Members mode, String property, String items, boolean descendants) {
+        static MemberDraft from(EntityBound matching) {
+            return new MemberDraft(Members.of(matching), matching == null ? "" : matching.relationPid(),
+                    matching == null ? "" : String.join(", ", matching.qids()),
+                    matching != null && matching.includeDescendants());
+        }
+
+        private List<String> ids() {
+            return Arrays.stream(items.strip().split("[,\\s]+"))
+                    .filter(value -> !value.isBlank()).distinct().toList();
+        }
+
+        String problem() {
+            if (mode == Members.ALL) return "";
+            if (mode == Members.STATEMENT && !WikidataIds.isPid(property.strip())) {
+                return "Enter a valid Wikidata property ID, such as P31.";
+            }
+            var ids = ids();
+            if (ids.isEmpty()) return "Enter at least one Wikidata item ID, such as Q42.";
+            var invalid = ids.stream().filter(id -> !WikidataIds.isQid(id)).toList();
+            return invalid.isEmpty() ? "" : "Invalid Wikidata item IDs: " + String.join(", ", invalid);
+        }
+
+        EntityBound matching() {
+            if (!problem().isEmpty()) return EntityBound.unbounded();
+            return switch (mode) {
+                case ALL -> null;
+                case STATEMENT -> EntityBound.relation(property.strip(), ids(), descendants);
+                case SELECTED -> EntityBound.explicit(ids());
+            };
+        }
+    }
+
     private final JTextField name = new JTextField(24);
     private final JTextField existingQid = new JTextField(16);
     private final JComboBox<String> memberClass = new JComboBox<>();
@@ -51,12 +85,11 @@ final class GeneratedGroupRuleForm extends JPanel {
     private final JTextField values = new JTextField(24);
     private final JCheckBox descendants = new JCheckBox("Include subclasses of the matching values");
     private final Supplier<GeneratedProjectModel> project;
-    /** A rule whose statement or selection is not filled in yet stores no matching kind;
-     *  the choice made for it is kept here for as long as the editor is open. */
-    private final Map<String, Members> unfinished = new HashMap<>();
+    private final Map<String, MemberDraft> drafts = new HashMap<>();
     private Consumer<GeneratedGroupRule> changed = ignored -> { };
     private GeneratedGroupRule shown;
     private boolean updating;
+    private boolean editable = true;
 
     GeneratedGroupRuleForm(Supplier<GeneratedProjectModel> project) {
         super(new GridBagLayout());
@@ -91,7 +124,6 @@ final class GeneratedGroupRuleForm extends JPanel {
         }
         memberClass.addActionListener(event -> write());
         members.addActionListener(event -> {
-            if (shown != null && !updating) unfinished.put(shown.id(), (Members) members.getSelectedItem());
             showModeRows();
             write();
         });
@@ -107,8 +139,22 @@ final class GeneratedGroupRuleForm extends JPanel {
     GeneratedGroupRule create(Members kind) {
         var rule = new GeneratedGroupRule("", "", new GeneratedGroupRule.MemberPopulation("",
                 kind == Members.ALL ? null : EntityBound.unbounded()));
-        unfinished.put(rule.id(), kind);
+        drafts.put(rule.id(), new MemberDraft(kind, "", "", false));
         return rule;
+    }
+
+    void resetDrafts() { drafts.clear(); }
+
+    void validateDrafts(List<GeneratedGroupRule> rules) {
+        for (var rule : rules) {
+            var draft = drafts.get(rule.id());
+            if (draft == null) continue;
+            String problem = draft.problem();
+            if (!problem.isEmpty()) {
+                throw new IllegalArgumentException((rule.name().isBlank() ? "Generated group" : rule.name())
+                        + " — " + problem);
+            }
+        }
     }
 
     void show(GeneratedGroupRule rule) {
@@ -127,12 +173,12 @@ final class GeneratedGroupRuleForm extends JPanel {
             existingQid.setText(rule == null ? "" : rule.existingQid());
             memberClass.setSelectedItem(population == null || population.className().isBlank()
                     ? null : population.className());
-            Members mode = match != null && match.kind() == EntityBound.Kind.UNBOUNDED && rule != null
-                    ? unfinished.getOrDefault(rule.id(), Members.SELECTED) : Members.of(match);
-            members.setSelectedItem(mode);
-            property.setText(match == null ? "" : match.relationPid());
-            values.setText(match == null ? "" : String.join(", ", match.qids()));
-            descendants.setSelected(match != null && match.includeDescendants());
+            var draft = rule == null ? MemberDraft.from(null)
+                    : drafts.getOrDefault(rule.id(), MemberDraft.from(match));
+            members.setSelectedItem(draft.mode());
+            property.setText(draft.property());
+            values.setText(draft.items());
+            descendants.setSelected(draft.descendants());
             showModeRows();
         } finally {
             updating = false;
@@ -141,32 +187,28 @@ final class GeneratedGroupRuleForm extends JPanel {
     }
 
     void setEditable(boolean editable) {
-        for (var component : List.of(name, existingQid, memberClass, members, property, values, descendants)) {
+        this.editable = editable;
+        for (var component : List.of(name, existingQid, memberClass, members)) {
             component.setEnabled(editable);
         }
+        showModeRows();
     }
 
     private void showModeRows() {
         var mode = (Members) members.getSelectedItem();
-        property.setEnabled(mode == Members.STATEMENT);
-        descendants.setEnabled(mode == Members.STATEMENT);
-        values.setEnabled(mode != Members.ALL);
+        property.setEnabled(editable && mode == Members.STATEMENT);
+        descendants.setEnabled(editable && mode == Members.STATEMENT);
+        values.setEnabled(editable && mode != Members.ALL);
     }
 
     private void write() {
-        if (updating || shown == null) return;
-        var ids = Arrays.stream(values.getText().strip().split("[,\\s]+"))
-                .filter(value -> !value.isBlank()).distinct().toList();
-        String pid = property.getText().strip();
-        EntityBound matching = switch ((Members) members.getSelectedItem()) {
-            case ALL -> null;
-            case STATEMENT -> wikidata.WikidataIds.isPid(pid)
-                    ? EntityBound.relation(pid, ids, descendants.isSelected()) : EntityBound.unbounded();
-            case SELECTED -> EntityBound.explicit(ids);
-        };
+        if (updating || shown == null || !editable) return;
+        var draft = new MemberDraft((Members) members.getSelectedItem(), property.getText(),
+                values.getText(), descendants.isSelected());
+        drafts.put(shown.id(), draft);
         String chosen = (String) memberClass.getSelectedItem();
         shown = new GeneratedGroupRule(shown.id(), name.getText(), existingQid.getText(),
-                new GeneratedGroupRule.MemberPopulation(chosen == null ? "" : chosen, matching));
+                new GeneratedGroupRule.MemberPopulation(chosen == null ? "" : chosen, draft.matching()));
         changed.accept(shown);
     }
 }

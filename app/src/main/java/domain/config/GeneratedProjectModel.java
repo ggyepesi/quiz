@@ -346,6 +346,7 @@ public class GeneratedProjectModel {
         buildOperations.clear();
         if (operations != null) {
             operations.stream().filter(java.util.Objects::nonNull)
+                    .filter(operation -> operation.kind() != BuildOperation.Kind.FILL_GENERATED_GROUPS)
                     .map(BuildOperation::copy).forEach(buildOperations::add);
         }
     }

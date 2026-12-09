@@ -26,6 +26,7 @@ public final class BuildOperation {
         RUN_GRAPH_CONSTRAINT("Run graph", Target.GRAPH),
         APPLY_GRAPH_DECISIONS("Apply graph decisions", Target.GRAPH),
         LOAD_GRAPH_ADDITIONS("Load missing graph instances", Target.GRAPH),
+        FILL_GENERATED_GROUPS("Fill generated groups", Target.NONE),
         SAVE_PROJECT_RESULT("Save project", Target.NONE);
 
         public enum Target { NONE, PROJECT, CLASS, GRAPH, SELECTION }
@@ -80,6 +81,13 @@ public final class BuildOperation {
         BuildOperation operation = new BuildOperation(Kind.BUILD_DEPENDENCY, "");
         operation.targetProjectName(projectName);
         return operation;
+    }
+
+    /** A planned step derived from the save it prepares, with a stable plan identity. */
+    public static BuildOperation fillGeneratedGroupsBefore(BuildOperation save) {
+        var fill = new BuildOperation(Kind.FILL_GENERATED_GROUPS, "");
+        fill.declarationId = "fill-generated-groups:" + save.declarationId();
+        return fill;
     }
 
     /** The class this operation targets in {@code project}, or null when it names none or

@@ -201,6 +201,7 @@ final class ClassHeaderEditor extends JPanel {
         baseSelectionChanged.accept(hasSelectedBase());
 
         var spec = value == null ? null : value.groupSpec();
+        generatedGroup.resetDrafts();
         generatedGroups.show(spec == null ? List.of() : spec.generatedGroups());
         groupClass.setSelected(spec != null);
         showMemberFields(spec == null ? null : spec.membersField(), true);
@@ -319,6 +320,8 @@ final class ClassHeaderEditor extends JPanel {
 
     private GroupClassSpec writeGroup(GeneratedClassModel clazz) {
         if (!groupClass.isSelected()) return null;
+        var rules = generatedGroups.values();
+        generatedGroup.validateDrafts(rules);
         String members = (String) groupMembersField.getSelectedItem();
         if (members == null || CHOOSE_MEMBERS_FIELD.equals(members)) {
             throw new IllegalArgumentException("Choose a group members field or create one.");
@@ -326,7 +329,7 @@ final class ClassHeaderEditor extends JPanel {
         if (CREATE_MEMBERS_FIELD.equals(members)) members = createMembersField(clazz);
         return new GroupClassSpec(members, directGroupInstances.isSelected(),
                 childGroupMembers.isVisible() && childGroupMembers.isSelected(),
-                memberBranches.isVisible() && memberBranches.isSelected(), generatedGroups.values());
+                memberBranches.isVisible() && memberBranches.isSelected(), rules);
     }
 
     private String createMembersField(GeneratedClassModel clazz) {

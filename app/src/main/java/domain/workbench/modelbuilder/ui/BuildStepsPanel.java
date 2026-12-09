@@ -52,7 +52,8 @@ public final class BuildStepsPanel extends JPanel {
         return switch (step.kind()) {
             // A later Generate can acquire graph additions. Rebuilding can require applying
             // graph decisions and running a transformation again within the same build.
-            case GENERATE_PROJECT, APPLY_GRAPH_DECISIONS, LOAD_GRAPH_ADDITIONS, RUN_TRANSFORMATION -> null;
+            case GENERATE_PROJECT, APPLY_GRAPH_DECISIONS, LOAD_GRAPH_ADDITIONS, RUN_TRANSFORMATION,
+                 FILL_GENERATED_GROUPS -> null;
             case BUILD_DEPENDENCY -> new BuildChoice(step.kind(), step.targetProjectName());
             case RUN_GRAPH_CONSTRAINT, PUBLISH_POPULATION -> new BuildChoice(step.kind(), step.targetDeclarationId());
             case SAVE_PROJECT_RESULT -> new BuildChoice(step.kind(), "");

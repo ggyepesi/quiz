@@ -96,15 +96,17 @@ public final class WikipediaBuildLinks {
         GenerationLog sink = GenerationLog.of(log);
         // A generated or explicitly loaded run may lack the rendered evidence. Use the
         // same acquisition when a configured owner still needs it.
-        if (infoboxBindings.stream().anyMatch(binding -> pool.stream().anyMatch(object ->
+        var unreadInfoboxOwners = pool.stream().filter(object ->
                 WikidataIds.isQid(object.qid()) && !object.renderedInfoboxAnswered()
-                        && applies(model, object, binding)))) {
+                        && infoboxBindings.stream().anyMatch(binding ->
+                                applies(model, object, binding) && !generated(model, object, binding))).toList();
+        if (!unreadInfoboxOwners.isEmpty()) {
             var plan = SourceExecutionPlan.compile(infoboxBindings, Datasources.standard());
             var api = WikidataAccess.api(context);
             var fetcher = context.optional(WikipediaInfoboxAcquisition.Fetcher.class);
             var acquisition = fetcher == null
-                    ? WikipediaInfoboxAcquisition.apply(model, pool, sink, context.cancellation(), api, plan)
-                    : WikipediaInfoboxAcquisition.apply(model, pool, sink, context.cancellation(), api, fetcher, plan);
+                    ? WikipediaInfoboxAcquisition.apply(model, unreadInfoboxOwners, sink, context.cancellation(), api, plan)
+                    : WikipediaInfoboxAcquisition.apply(model, unreadInfoboxOwners, sink, context.cancellation(), api, fetcher, plan);
             if (!acquisition.complete()) {
                 return new Result(ProjectBuild.State.INCOMPLETE, "Wikipedia infobox fetch failed for "
                         + acquisition.outcomes().stream().filter(outcome ->
@@ -113,7 +115,8 @@ public final class WikipediaBuildLinks {
                                 .distinct().toList());
             }
         }
-        var articleOwners = WikipediaArticleAcquisition.targets(model, pool, bindings);
+        var articleOwners = WikipediaArticleAcquisition.targets(model, pool, bindings,
+                (owner, binding) -> !generated(model, owner, binding));
         if (!articleOwners.isEmpty()) {
             var retained = WikipediaArticleAcquisition.retain(articleOwners, pool, context);
             log.accept(retained.summary());
@@ -155,7 +158,7 @@ public final class WikipediaBuildLinks {
             }
             for (var owner : pool) {
                 context.cancellation().throwIfCancelled();
-                if (!applies(model, owner, binding)
+                if (!applies(model, owner, binding) || generated(model, owner, binding)
                         || sentence != null && !sentence.ownerQid().equals(owner.qid())) continue;
                 boolean replace = !authoritative.isEmpty() && authoritative.equals(owner.qid());
                 Evidence evidence;
@@ -311,6 +314,11 @@ public final class WikipediaBuildLinks {
             SourceBinding binding) {
         return FieldSourceTargeting.applies(model, owner, model.findClass(binding.target().className()),
                 binding.target());
+    }
+
+    private static boolean generated(GeneratedProjectModel model, WikidataDynamicObject owner,
+            SourceBinding binding) {
+        return GeneratedGroups.manages(model, owner, binding.target().fieldPath());
     }
 
     private static List<Object> currentValues(WikidataDynamicObject owner, String field) {

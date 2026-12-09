@@ -363,7 +363,10 @@ derived from their declarations.
 one, select its group class: its settings list the class's **Generated groups**, and the selected
 group's name, member class and member choice (all, a Wikidata statement, or selected items) are
 edited below the list. Each group keeps a stored identity, so renaming it keeps the same group.
-Build fills the group's existing members field before saving the instances.
+The Build plan automatically places **Fill generated groups** before **Save project**.
+The step fills the group's members field. Only a Wikidata statement match sends requests.
+For each named group, this rule supplies membership. Existing membership policies still
+apply to other groups.
 
 Select a field under **Classes** and click **Edit field…** to correct text, numbers or booleans
 on loaded instances. You can also select a field in the **Project** tree and open **Curate field**

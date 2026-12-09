@@ -176,7 +176,8 @@ public class WikidataDynamicObject extends objectview.ViewableAdapter
     }
 
     public void membershipDecision(String field, domain.membership.CorroboratedMembership.Decision value) {
-        membershipDecisions.put(field, value);
+        if (value == null) membershipDecisions.remove(field);
+        else membershipDecisions.put(field, value);
     }
 
     /** Acquired source facts, kept outside the rendered field graph until a configured
