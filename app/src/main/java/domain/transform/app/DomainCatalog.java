@@ -83,6 +83,11 @@ public final class DomainCatalog {
         return savedProjects(storage, true);
     }
 
+    /** Uses the same catalog and exact saved paths with a caller-provided opener. */
+    static List<DomainEntry> modelBacked(DomainStorage storage, ProjectOpener opener) {
+        return savedProjects(storage, true, opener, null);
+    }
+
     /** Every saved project an execution workbench can build, with its saved run when present. */
     public static List<DomainEntry> runBacked() {
         return runBacked(DomainStorage.inDefaultLocation());
@@ -103,7 +108,7 @@ public final class DomainCatalog {
     public record SavedRun(ProjectLoad.Loaded loaded) implements DomainCapability { }
 
     @FunctionalInterface
-    private interface ProjectOpener {
+    interface ProjectOpener {
         DomainModel open(File snapshot, File model, DomainStorage storage) throws Exception;
     }
 

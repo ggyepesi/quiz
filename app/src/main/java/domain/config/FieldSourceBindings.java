@@ -666,7 +666,8 @@ public final class FieldSourceBindings {
     private static void visit(GeneratedProjectModel project, Visitor visitor) {
         if (project == null) return;
         for (GeneratedClassModel owner : project.classes()) {
-            if (owner == null) continue;
+            // A referenced domain's fields are acquired there, never by this project.
+            if (owner == null || owner.isReferenced()) continue;
             for (GeneratedFieldModel field : owner.fields()) {
                 visit(owner.className(), "", field, visitor);
             }

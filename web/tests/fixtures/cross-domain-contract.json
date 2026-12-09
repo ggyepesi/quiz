@@ -1,0 +1,70 @@
+{
+  "domains" : [ {
+    "name" : "Countries",
+    "types" : [ "Countries:Country" ]
+  }, {
+    "name" : "Languages",
+    "types" : [ "Languages:Language" ]
+  } ],
+  "list" : [ {
+    "id" : "Q30",
+    "name" : "United States",
+    "type" : "Countries:Country"
+  } ],
+  "details" : {
+    "Countries:Country/Q30" : {
+      "id" : "Q30",
+      "name" : "United States",
+      "type" : "Countries:Country",
+      "fields" : [ {
+        "name" : "officialLanguage",
+        "kind" : "ref",
+        "ref" : {
+          "id" : "Q1860",
+          "name" : "English",
+          "type" : "Languages:Language"
+        }
+      }, {
+        "name" : "isoCode",
+        "kind" : "text",
+        "value" : "US"
+      }, {
+        "name" : "@instance-sources",
+        "kind" : "linked-text",
+        "value" : "Wikidata: Q30",
+        "links" : [ {
+          "text" : "Wikidata: Q30",
+          "url" : "https://www.wikidata.org/wiki/Q30"
+        } ],
+        "heading" : "Sources"
+      } ]
+    },
+    "Languages:Language/Q1860" : {
+      "id" : "Q1860",
+      "name" : "English",
+      "type" : "Languages:Language",
+      "fields" : [ {
+        "name" : "countries",
+        "kind" : "ref",
+        "ref" : {
+          "id" : "Q30",
+          "name" : "United States",
+          "type" : "Countries:Country"
+        }
+      }, {
+        "name" : "isoCode",
+        "kind" : "text",
+        "value" : "en"
+      }, {
+        "name" : "@instance-sources",
+        "kind" : "linked-text",
+        "value" : "Wikidata: Q1860",
+        "links" : [ {
+          "text" : "Wikidata: Q1860",
+          "url" : "https://www.wikidata.org/wiki/Q1860"
+        } ],
+        "heading" : "Sources"
+      } ]
+    }
+  }
+}

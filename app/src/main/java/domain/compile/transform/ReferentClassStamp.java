@@ -63,7 +63,7 @@ public final class ReferentClassStamp {
         domain.config.ReferenceCycles cycles =
                 domain.config.ReferenceCycles.of(model);
         for (GeneratedClassModel c : model.classes()) {
-            if (c == null) {
+            if (c == null || c.isReferenced()) {
                 continue;
             }
             Map<String, String> byField = new LinkedHashMap<>();
@@ -72,9 +72,10 @@ public final class ReferentClassStamp {
                     continue;
                 }
                 String target = f.entityClassName();
+                var declaration = model.findClass(target);
                 if (target == null || target.isBlank()
-                        || (model.findClass(target) == null
-                                && model.findSelection(target) == null)) {
+                        || (declaration == null && model.findSelection(target) == null)
+                        || (declaration != null && declaration.isReferenced())) {
                     continue;
                 }
                 byField.put(f.name(), target);
@@ -163,6 +164,7 @@ public final class ReferentClassStamp {
                              Map<WikidataDynamicObject, Boolean> originallyTyped,
                              boolean onCycle) {
         if (value instanceof WikidataDynamicObject w) {
+            if (w.navigationOnly()) return 0;
             if (w.qid() != null && WikidataIds.isQid(w.qid())) {
                 originallyTyped.putIfAbsent(w, w.hasTypeStamp());
             }

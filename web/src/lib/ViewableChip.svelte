@@ -12,14 +12,18 @@
 
   async function toggle() {
     open = !open;
-    if (open && !child && !missing) {
+    if (open && !child && !loading) {
       if (ref.inline) {
         child = ref.inline;   // a value object — contents embedded, no fetch
       } else {
         loading = true;
-        child = await getViewable(ref.type, ref.id, ref.via);
-        missing = child === null;
-        loading = false;
+        try {
+          child = await getViewable(ref.type, ref.id, ref.via, () => { missing = true; });
+        } catch {
+          child = null;
+        } finally {
+          loading = false;
+        }
       }
     }
   }
@@ -27,7 +31,9 @@
 
 <!-- With neither an id to fetch nor embedded content, nothing is ticked below the
      caption: the chip is the caption alone and does not open. -->
-{#if !ref.id && !ref.inline}
+{#if missing}
+<span class="chip plain" role="status">{ref.name} (not available)</span>
+{:else if !ref.id && !ref.inline}
 <span class="chip plain">
   {#if ref.thumb}<img class="avatar" src={assetUrl(ref.thumb)} alt="" loading="lazy" />{/if}
   {#if ref.links?.length}
@@ -69,7 +75,7 @@
       {:else if child}
         <ViewableCard view={child} depth={depth} />
       {:else}
-        <span class="hint">no detail available</span>
+        <span class="hint">Could not load the card</span>
       {/if}
     </div>
   {/if}

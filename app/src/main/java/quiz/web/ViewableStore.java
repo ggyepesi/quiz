@@ -170,7 +170,12 @@ public class ViewableStore {
         // indexed while another was loaded — request order used to decide which domain's
         // copy of Person won, which is what the domain in the key now settles.
         ensureLoaded(address);
-        return index.get(key(address, id));
+        var exact = index.get(key(address, id));
+        if (exact != null) return exact;
+        // A declared base class collection can contain concrete subclass cards.
+        var matches = topByType.getOrDefault(address, List.of()).stream()
+                .filter(value -> id.equals(value.getIdentifier())).limit(2).toList();
+        return matches.size() == 1 ? matches.getFirst() : null;
     }
 
     private void ensureLoaded(Address address) throws Exception {
@@ -326,10 +331,10 @@ public class ViewableStore {
         pending.push(start);
         while (!pending.isEmpty()) {
             Viewable q = pending.pop();
-            if (q == null || !visited.add(q)) continue;
+            if (q == null || q.navigationOnly() || !visited.add(q)) continue;
 
-            // Reached from a value this domain owns, so it is this domain's: a domain
-            // owns its instances, and nothing references across domains.
+            // Reachable local values can have a card without a collection of their own.
+            // Address-only links have no card to index in this domain.
             index.putIfAbsent(key(new Address(domain, q.typeName()), q.getIdentifier()), q);
 
             List<Viewable> children = children(q);

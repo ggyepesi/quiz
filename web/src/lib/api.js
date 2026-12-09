@@ -15,11 +15,12 @@ export function assetUrl(path) {
   return `${apiBase()}${path}`;
 }
 
-async function json(url) {
+async function json(url, onMissing) {
   const r = await fetch(url, {
     cache: 'no-store',
     headers: { 'ngrok-skip-browser-warning': '1' }
   });
+  if (r.status === 404) onMissing?.();
   if (!r.ok) return null;
   return r.json();
 }
@@ -81,11 +82,11 @@ export function getCoverage(type) {
 /** A card, or — with `via` from a collection member's chip — that member as its
  *  collection's config projects it ({type, id} of the owning card, config `path`).
  *  @returns {Promise<object|null>} full ViewableView */
-export function getViewable(type, id, via = null) {
+export function getViewable(type, id, via = null, onMissing) {
   const base = `${apiBase()}/api/viewable/${encodeURIComponent(type)}/${encodeURIComponent(id)}`;
-  if (!via) return json(base);
+  if (!via) return json(base, onMissing);
   const p = new URLSearchParams({ root: via.type, rootId: via.id, path: via.path });
-  return json(`${base}?${p}`);
+  return json(`${base}?${p}`, onMissing);
 }
 
 /** Fields of a type, or — with a dotted `path` — the fields available under a

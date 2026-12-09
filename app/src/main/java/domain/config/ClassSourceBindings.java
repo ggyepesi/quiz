@@ -48,7 +48,7 @@ public final class ClassSourceBindings {
      * class without silently opting it into optional alias acquisition.
      */
     public static void declareRequiredNameSources(GeneratedClassModel clazz) {
-        if (clazz == null || clazz.classKind() != ClassKind.SOURCE) return;
+        if (clazz == null || clazz.isReferenced() || clazz.classKind() != ClassKind.SOURCE) return;
         REQUIRED_NAME_SOURCES.forEach((slot, operation) ->
                 putDefault(clazz, classBinding(clazz, slot, operation)));
     }
@@ -65,7 +65,7 @@ public final class ClassSourceBindings {
      * model on the way past.
      */
     public static List<SourceBinding> effectiveNameBindings(GeneratedClassModel clazz) {
-        if (clazz == null || clazz.classKind() != ClassKind.SOURCE) return List.of();
+        if (clazz == null || clazz.isReferenced() || clazz.classKind() != ClassKind.SOURCE) return List.of();
         List<SourceBinding> effective = new ArrayList<>();
         REQUIRED_NAME_SOURCES.forEach((slot, operation) -> {
             SourceBinding stored = binding(clazz, slot);
@@ -78,7 +78,7 @@ public final class ClassSourceBindings {
 
     private static void synchronize(
             GeneratedClassModel clazz, GeneratedProjectModel project) {
-        if (clazz == null) return;
+        if (clazz == null || clazz.isReferenced()) return;
         // Only a project can say what a class's population is, because membership can be
         // inherited and a class alone cannot see its base. The project-less form serves
         // an editor that needs the identity/label/alias defaults and never reads this

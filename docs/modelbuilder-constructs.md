@@ -270,6 +270,29 @@ instances silently discards every field that was acquired.
 
 See [[graph-relation-constraints.md]] for the traversal and evidence model.
 
+### Links to saved instances in another domain
+
+An entity field can name a class owned by another domain, such as
+`Languages:Language` for a country's official languages. Build reads the
+configured relationship on the country and saves the target's domain, class,
+identifier and caption. The language's own fields and curation are those its
+domain saved. The target domain supplies a read-only
+schema, including inherited fields. Each domain builds and saves its own instances
+independently, so a language can also link back to a country.
+
+**Show instances** loads the saved domains reachable from the project over these
+links and shows each in its own tab beside the project. The status above the
+tabs names each snapshot as it is read. Countries loads Languages, and a link
+from Languages to Countries uses the open project's tab. Following a link
+focuses the target card. **Back** returns to the card the link was followed from.
+
+Reopening or refreshing the instances window checks the saved files again and
+reuses tabs whose files are current. A missing target reads as plain text
+ending in “(not available)”. If a snapshot fails to load, its error appears
+above the tabs and other linked domains stay available. On the web, the target
+domain must also be served. A link that finds no card uses the same
+“(not available)” caption.
+
 ## Statement (reified class — `StatementClassSource` + `ReifyConstruct`)
 
 A **statement class** (e.g. `Nomination`) is the promotion of a property's

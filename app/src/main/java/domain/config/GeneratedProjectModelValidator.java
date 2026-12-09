@@ -76,7 +76,8 @@ public final class GeneratedProjectModelValidator {
                         Problem.warning(problem.location(), problem.message())));
 
         for (GeneratedClassModel clazz : project.classes()) {
-            if (clazz == null) {
+            // A class of another domain is validated where it is configured.
+            if (clazz == null || clazz.isReferenced()) {
                 continue;
             }
 

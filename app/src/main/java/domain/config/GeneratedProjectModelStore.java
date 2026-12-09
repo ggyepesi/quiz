@@ -183,18 +183,29 @@ public final class GeneratedProjectModelStore {
 
         GeneratedProjectModel authored = loadRaw(file);
         File root = file.getParentFile() == null ? null : file.getParentFile().getParentFile();
+        ModelImportResolver.Repository models = name -> {
+            if (root == null) throw new IOException("Model directory is unavailable");
+            File source = dataset.DomainStorage.in(root).modelFileOf(name);
+            if (source == null || !source.isFile()) {
+                throw new IOException("Saved model not found: " + name);
+            }
+            return loadRaw(source);
+        };
+        GeneratedProjectModel effective;
         try {
-            return ModelImportResolver.resolve(authored, name -> {
-                if (root == null) throw new IOException("Model directory is unavailable");
-                File source = dataset.DomainStorage.in(root).modelFileOf(name);
-                if (source == null || !source.isFile()) {
-                    throw new IOException("Saved model not found: " + name);
-                }
-                return loadRaw(source);
-            });
+            effective = ModelImportResolver.resolve(authored, models);
         } catch (IllegalStateException failure) {
             throw new IOException(failure.getMessage(), failure);
         }
+        // A referenced domain's own configuration, with its imports, makes its classes
+        // visible here. Its own references are not followed: only the classes reached
+        // from this project are copied, so a cycle of references ends here.
+        DomainReference.resolve(effective, name -> {
+            File source = root == null ? null : dataset.DomainStorage.in(root).modelFileOf(name);
+            if (source == null || !source.isFile()) return null;
+            return ModelImportResolver.resolve(loadRaw(source), models);
+        });
+        return effective;
     }
 
     GeneratedProjectModel loadRaw(File file) throws IOException {

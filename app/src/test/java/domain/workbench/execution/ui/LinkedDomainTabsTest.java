@@ -1,0 +1,273 @@
+package domain.workbench.execution.ui;
+
+import dataset.DomainStorage;
+import domain.build.ProjectSave;
+import domain.config.FieldCardinality;
+import domain.config.GeneratedClassModel;
+import domain.config.GeneratedProjectModel;
+import domain.config.GeneratedProjectModelStore;
+import domain.config.GroupClassSpec;
+import domain.datasource.schema.FieldType;
+import domain.runtime.WikidataDynamicObject;
+import domain.transform.app.DomainCatalog;
+import objectview.Viewable;
+import objectview.ViewableAdapter;
+import objectview.render.GroupView;
+import objectview.render.ReferenceRow;
+import objectview.render.RenderContext;
+import objectview.render.RenderingMode;
+import objectview.search.SearchPanel;
+import objectview.view.SearchableView;
+import objectview.viewconfig.ViewConfig;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import javax.swing.JLabel;
+import javax.swing.JTabbedPane;
+import javax.swing.SwingUtilities;
+import java.awt.Component;
+import java.awt.Container;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** Linked tabs follow the current saved files and reveal the same cards as the owner view. */
+class LinkedDomainTabsTest {
+    @TempDir Path root;
+
+    @Test void restoringAndRemovingASnapshotUpdatesTheSameWindowAndKeepsUnchangedTabs() throws Exception {
+        var storage = DomainStorage.in(root.toFile());
+        var countries = project("Countries", "Country");
+        reference(countries.rootClass(), "language", "Languages:Language");
+        var languages = project("Languages", "Language");
+        new GeneratedProjectModelStore().save(languages, storage.modelFile("Languages"));
+        var model = effective(storage, countries);
+        var link = WikidataDynamicObject.typedReference("Q1860", "English", "Languages:Language");
+        var main = new QueryObjectResultPanel();
+        var tabs = onEdt(() -> new LinkedDomainTabs(main));
+
+        refresh(tabs, model, storage);
+        SwingUtilities.invokeAndWait(() -> assertFalse(tabs.available(link)));
+
+        save(storage, languages, instance("Q1860", "English", "Language"));
+        refresh(tabs, model, storage);
+        var originalPanel = onEdt(() -> {
+            assertTrue(tabs.available(link));
+            return panel(tabs, "Languages");
+        });
+
+        refresh(tabs, model, storage);
+        SwingUtilities.invokeAndWait(() -> assertSame(originalPanel, panel(tabs, "Languages")));
+
+        save(storage, languages, instance("Q1860", "Modern English", "Language"));
+        refresh(tabs, model, storage);
+        SwingUtilities.invokeAndWait(() -> {
+            var updated = panel(tabs, "Languages");
+            assertNotSame(originalPanel, updated);
+            assertEquals("Modern English", updated.displayedObjectsByType().get("Language")
+                    .getFirst().getDisplayName());
+        });
+
+        Files.move(storage.snapshotFile("Languages").toPath(), root.resolve("unpublished.json"));
+        refresh(tabs, model, storage);
+        SwingUtilities.invokeAndWait(() -> {
+            assertFalse(tabs.available(link));
+            assertNull(find(tabs.component(), JTabbedPane.class), "the linked snapshot was removed");
+        });
+    }
+
+    @Test void oneUnreadableSnapshotLeavesTheHealthyGroupsAndTheirLinksAvailable() throws Exception {
+        var storage = DomainStorage.in(root.toFile());
+        var countries = project("Countries", "Country");
+        reference(countries.rootClass(), "broken", "Broken:Language");
+        reference(countries.rootClass(), "healthy", "Languages:Language");
+        var broken = project("Broken", "Language");
+        save(storage, broken, instance("Q1", "Unavailable language", "Language"));
+        Path brokenSnapshot = storage.snapshotFile("Broken").toPath();
+        byte[] intact = Files.readAllBytes(brokenSnapshot);
+        Files.writeString(brokenSnapshot, "invalid snapshot");
+
+        var languages = project("Languages", "Language");
+        var family = new GeneratedClassModel("LanguageFamily");
+        reference(family, "members", "Language");
+        family.groupSpec(new GroupClassSpec("members"));
+        languages.addClass(family);
+        var english = instance("Q1860", "English", "Language");
+        var familyInstance = instance("Q2", "Family", "LanguageFamily");
+        familyInstance.put("members", List.of(english));
+        save(storage, languages, english, familyInstance);
+
+        var model = effective(storage, countries);
+        var tabs = onEdt(() -> new LinkedDomainTabs(new QueryObjectResultPanel()));
+        refresh(tabs, model, storage);
+        SwingUtilities.invokeAndWait(() -> {
+            assertTrue(status(tabs.component()).getText().contains("Could not load Broken instances"));
+            assertNotNull(find(panel(tabs, "Languages"), GroupView.class), "linked groups use the ordinary view");
+            assertTrue(tabs.available(WikidataDynamicObject.typedReference(
+                    "Q1860", "English", "Languages:Language")));
+            assertTrue(tabs.available(WikidataDynamicObject.typedReference(
+                    "Q1", "Unknown language", "Broken:Language")), "failed reads leave availability unknown");
+        });
+
+        Files.write(brokenSnapshot, intact);
+        refresh(tabs, model, storage);
+        SwingUtilities.invokeAndWait(() -> {
+            assertEquals("", status(tabs.component()).getText());
+            assertNotNull(panel(tabs, "Broken"));
+        });
+    }
+
+    @Test void aLinkToABaseClassRevealsItsHiddenConcreteCardInTheMainTab() throws Exception {
+        var storage = DomainStorage.in(root.toFile());
+        var countries = project("Countries", "Country");
+        countries.addClass(new GeneratedClassModel("Place"));
+        countries.rootClass().baseClassName("Place");
+        countries.addClass(new GeneratedClassModel("Region"));
+        reference(countries.rootClass(), "language", "Languages:Language");
+        save(storage, project("Languages", "Language"), instance("Q1860", "English", "Language"));
+        save(storage, countries, instance("Q30", "United States", "Country"),
+                instance("Q46", "Europe", "Region"));
+        var model = effective(storage, countries);
+        var domain = DomainCatalog.open(storage.snapshotFile("Countries"), storage.modelFile("Countries"), storage);
+        var main = new QueryObjectResultPanel();
+        var tabs = onEdt(() -> {
+            var linked = new LinkedDomainTabs(main);
+            main.hiddenClassSections(Set.of("Country"));
+            ProjectInstancesPresentation.showSaved(main, model, domain, List.of());
+            return linked;
+        });
+
+        refresh(tabs, model, storage);
+        SwingUtilities.invokeAndWait(() -> {
+            var pane = find(tabs.component(), JTabbedPane.class);
+            pane.setSelectedComponent(panel(tabs, "Languages"));
+            assertFalse(main.displayedObjectsByType().containsKey("Country"));
+            var link = WikidataDynamicObject.typedReference("Q30", "United States", "Countries:Place");
+            assertTrue(tabs.available(link));
+            assertTrue(tabs.open(link, null, () -> { throw new AssertionError("card is present"); }));
+            assertSame(main, pane.getSelectedComponent());
+            assertEquals("United States", main.displayedObjectsByType().get("Country").getFirst().getDisplayName());
+        });
+    }
+
+    @Test void completionRefreshesATableRowAlreadyPaintedWhileLoading() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            var available = new AtomicBoolean(true);
+            var view = new Country();
+            var context = new RenderContext();
+            context.setReferenceOpener(new RenderContext.ReferenceOpener() {
+                @Override public boolean available(Viewable target) { return available.get(); }
+
+                @Override public boolean open(Viewable target, Component source, Runnable unavailable) {
+                    return true;
+                }
+            });
+            var browser = SearchableView.builder(List.of(view)).sample(view)
+                    .mode(RenderingMode.TABLE).renderContext(context)
+                    .configState(new SearchPanel.ConfigState(null, null, ViewConfig.of(Country.class)))
+                    .build();
+            var table = browser.table();
+            var row = table.row(view);
+            assertNotNull(find(row, ReferenceRow.class));
+
+            available.set(false);
+            LinkedDomainTabs.refreshRenderedInstances(row);
+            assertNull(find(table.row(view), ReferenceRow.class));
+        });
+    }
+
+    public static final class Country extends ViewableAdapter {
+        private final Viewable language =
+                WikidataDynamicObject.typedReference("Q1860", "English", "Languages:Language");
+
+        @Override public String getIdentifier() { return "Q30"; }
+        @Override public String getDisplayName() { return "United States"; }
+    }
+
+    private static void reference(GeneratedClassModel owner, String field, String target) {
+        owner.addField(field, FieldType.ENTITY, FieldCardinality.COLLECTION).entityClassName(target);
+    }
+
+    private static GeneratedProjectModel project(String name, String className) {
+        var project = new GeneratedProjectModel();
+        project.name(name);
+        project.rootClass().className(className);
+        return project;
+    }
+
+    private static WikidataDynamicObject instance(String id, String label, String type) {
+        var object = new WikidataDynamicObject(id, label);
+        object.type(type);
+        return object;
+    }
+
+    private static void save(DomainStorage storage, GeneratedProjectModel model,
+                             WikidataDynamicObject... roots) throws Exception {
+        var run = new ProjectSave.Run(new ArrayList<>(List.of(roots)), List.of(), null, model);
+        ProjectSave.plan(new ProjectSave.Input(model, run, null, List.of()), storage).write();
+    }
+
+    private static GeneratedProjectModel effective(DomainStorage storage, GeneratedProjectModel model)
+            throws Exception {
+        var store = new GeneratedProjectModelStore();
+        store.save(model, storage.modelFile(model.name()));
+        return store.load(storage.modelFile(model.name()));
+    }
+
+    private static void refresh(LinkedDomainTabs tabs, GeneratedProjectModel project, DomainStorage storage)
+            throws Exception {
+        SwingUtilities.invokeAndWait(() -> tabs.use(project, storage));
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(15);
+        while (onEdt(() -> status(tabs.component()).getText().startsWith("Loading"))) {
+            assertTrue(System.nanoTime() < deadline, "linked domains finish loading");
+            Thread.sleep(25);
+        }
+    }
+
+    private static QueryObjectResultPanel panel(LinkedDomainTabs tabs, String name) {
+        var pane = find(tabs.component(), JTabbedPane.class);
+        assertNotNull(pane);
+        int index = pane.indexOfTab(name);
+        assertTrue(index >= 0, "linked tab exists for " + name);
+        return (QueryObjectResultPanel) pane.getComponentAt(index);
+    }
+
+    private static JLabel status(Container root) {
+        for (Component child : root.getComponents()) {
+            if (child instanceof JLabel label && "linked.domains.status".equals(label.getName())) {
+                return label;
+            }
+        }
+        throw new AssertionError("No linked-domain status");
+    }
+
+    private static <T> T onEdt(java.util.function.Supplier<T> action) throws Exception {
+        var result = new AtomicReference<T>();
+        SwingUtilities.invokeAndWait(() -> result.set(action.get()));
+        return result.get();
+    }
+
+    private static <T extends Component> T find(Component root, Class<T> type) {
+        if (type.isInstance(root)) return type.cast(root);
+        if (root instanceof Container container) {
+            for (Component child : container.getComponents()) {
+                var value = find(child, type);
+                if (value != null) return value;
+            }
+        }
+        return null;
+    }
+}

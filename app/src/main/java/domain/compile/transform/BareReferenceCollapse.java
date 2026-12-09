@@ -49,7 +49,7 @@ public final class BareReferenceCollapse {
     }
 
     private static boolean isBare(WikidataDynamicObject w) {
-        if (w.hasTypeStamp()) {
+        if (w.hasTypeStamp() || w.navigationOnly()) {
             return false;
         }
         Set<String> fields = w.dynamicFields().keySet();

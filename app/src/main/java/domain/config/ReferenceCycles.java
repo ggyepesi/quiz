@@ -56,9 +56,10 @@ public final class ReferenceCycles {
             ConfigurationReferenceInventory inventory =
                     ConfigurationReferenceInventory.of(project);
             for (GeneratedClassModel clazz : project.classes()) {
-                if (clazz == null) continue;
+                if (clazz == null || clazz.isReferenced()) continue;
                 for (ClassDependencies.Edge edge
                         : ClassDependencies.dependenciesOf(clazz, project, inventory)) {
+                    if (edge.dependency().isReferenced()) continue;
                     String from = edge.dependent().className();
                     String to = edge.dependency().className();
                     if (edge.kind() == ClassDependencies.Kind.EXTENDS) {

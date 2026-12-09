@@ -1,0 +1,194 @@
+package domain.workbench.execution.ui;
+
+import dataset.DomainStorage;
+import domain.config.DomainReference;
+import domain.config.GeneratedProjectModel;
+import domain.transform.app.LinkedDomains;
+import objectview.Viewable;
+import objectview.render.RenderContext;
+import objectview.render.RenderRefreshHost;
+
+import javax.swing.JComponent;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JTabbedPane;
+import javax.swing.SwingWorker;
+import java.awt.BorderLayout;
+import java.awt.Component;
+import java.awt.Container;
+import java.nio.file.Path;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ExecutionException;
+
+/** Displays linked saved domains beside a project's instances and follows links between tabs. */
+final class LinkedDomainTabs implements RenderContext.ReferenceOpener {
+    private record Scope(String project, Path registry, Set<String> domains) { }
+
+    private final QueryObjectResultPanel main;
+    private final JPanel holder = new JPanel(new BorderLayout());
+    private final JTabbedPane tabs = new JTabbedPane();
+    private final JLabel status = new JLabel();
+    private final Map<String, QueryObjectResultPanel> panels = new LinkedHashMap<>();
+    private LinkedDomains linked = LinkedDomains.none();
+    private Scope scope;
+    private SwingWorker<LinkedDomains, String> worker;
+
+    LinkedDomainTabs(QueryObjectResultPanel main) {
+        this.main = main;
+        main.indexReferenceTargets();
+        main.referenceOpener(this);
+        status.setName("linked.domains.status");
+        holder.add(status, BorderLayout.NORTH);
+        holder.add(main, BorderLayout.CENTER);
+    }
+
+    JComponent component() { return holder; }
+
+    /** Rechecks the saved domains on refresh. Multiple requests during one load share it. */
+    void use(GeneratedProjectModel project, DomainStorage storage) {
+        Set<String> names = LinkedDomains.referencedBy(project);
+        if (names.isEmpty() || storage == null) {
+            clear();
+            return;
+        }
+        var next = new Scope(project.name(), storage.registryFile().toPath().toAbsolutePath().normalize(),
+                Set.copyOf(names));
+        if (!next.equals(scope)) {
+            clear();
+            scope = next;
+        }
+        if (worker != null) return;
+
+        status.setText("Loading linked domains: " + String.join(", ", names));
+        GeneratedProjectModel snapshot = project.copy();
+        LinkedDomains previous = linked;
+        worker = new SwingWorker<>() {
+            @Override protected LinkedDomains doInBackground() throws Exception {
+                return LinkedDomains.load(snapshot, storage, previous, this::publish);
+            }
+
+            @Override protected void process(List<String> steps) {
+                if (worker == this) status.setText(steps.getLast());
+            }
+
+            @Override protected void done() {
+                if (worker != this) return;
+                worker = null;
+                try {
+                    install(get());
+                    status.setText(linked.failureSummary());
+                } catch (ExecutionException failed) {
+                    status.setText("Could not check the linked domains: " + failed.getCause().getMessage());
+                } catch (InterruptedException stopped) {
+                    Thread.currentThread().interrupt();
+                }
+                refreshRenderedInstances(holder);
+            }
+        };
+        worker.execute();
+    }
+
+    void clear() {
+        if (worker != null) {
+            var pending = worker;
+            worker = null;
+            pending.cancel(true);
+        }
+        scope = null;
+        install(LinkedDomains.none());
+        status.setText("");
+    }
+
+    private void install(LinkedDomains result) {
+        var previous = linked;
+        linked = result;
+        if (previous.domains().equals(result.domains())) return;
+
+        Component selected = tabs.getSelectedComponent();
+        var nextPanels = new LinkedHashMap<String, QueryObjectResultPanel>();
+        for (var domain : result.domains()) {
+            String name = domain.model().name();
+            var existing = panels.get(key(name));
+            if (existing != null && previous.domain(name).orElse(null) == domain) {
+                nextPanels.put(key(name), existing);
+                continue;
+            }
+            var panel = new QueryObjectResultPanel();
+            panel.referenceOpener(this);
+            ProjectInstancesPresentation.showSaved(panel, domain.model(), domain.domain(), List.of());
+            nextPanels.put(key(name), panel);
+        }
+
+        panels.clear();
+        panels.putAll(nextPanels);
+        tabs.removeAll();
+        holder.removeAll();
+        holder.add(status, BorderLayout.NORTH);
+        if (panels.isEmpty()) {
+            holder.add(main, BorderLayout.CENTER);
+        } else {
+            tabs.addTab(scope.project(), main);
+            result.domains().forEach(domain -> tabs.addTab(domain.model().name(),
+                    panels.get(key(domain.model().name()))));
+            if (tabs.indexOfComponent(selected) >= 0) tabs.setSelectedComponent(selected);
+            holder.add(tabs, BorderLayout.CENTER);
+        }
+        holder.revalidate();
+        holder.repaint();
+    }
+
+    @Override public boolean open(Viewable link, Component origin, Runnable unavailable) {
+        var target = DomainReference.targetOf(link).orElse(null);
+        if (target == null) return false;
+        if (worker != null) return true;
+        var failure = linked.failure(target.domainName());
+        if (failure.isPresent()) {
+            status.setText(failure.get());
+            return true;
+        }
+        var found = locate(target, link.getIdentifier());
+        if (found == null) {
+            unavailable.run();
+            return true;
+        }
+        if (tabs.indexOfComponent(found.panel()) >= 0) tabs.setSelectedComponent(found.panel());
+        var context = found.panel().activeRenderContext();
+        if (context != null) context.focusTopLevel(found.instance(), origin);
+        return true;
+    }
+
+    @Override public boolean available(Viewable link) {
+        var target = DomainReference.targetOf(link).orElse(null);
+        // An unreadable snapshot leaves availability unknown. Its load error is shown
+        // separately and the address can work on a later refresh.
+        return target == null || scope == null || worker != null
+                || linked.failure(target.domainName()).isPresent()
+                || locate(target, link.getIdentifier()) != null;
+    }
+
+    private record Found(QueryObjectResultPanel panel, Viewable instance) { }
+
+    private Found locate(DomainReference target, String id) {
+        if (scope == null) return null;
+        if (target.domainName().equalsIgnoreCase(scope.project())) {
+            return main.referenceTarget(target.className(), id).map(value -> new Found(main, value)).orElse(null);
+        }
+        var panel = panels.get(key(target.domainName()));
+        return panel == null ? null : linked.find(target, id).map(value -> new Found(panel, value)).orElse(null);
+    }
+
+    /** Both cards and table rows implement the same rendering boundary. */
+    static void refreshRenderedInstances(Component root) {
+        if (root instanceof RenderRefreshHost host) {
+            host.refreshRenderedContent();
+        } else if (root instanceof Container container) {
+            for (Component child : container.getComponents()) refreshRenderedInstances(child);
+        }
+    }
+
+    private static String key(String name) { return name.toLowerCase(Locale.ROOT); }
+}

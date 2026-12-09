@@ -520,10 +520,12 @@ public class GeneratedViewableMapper {
             // objectview.Viewable field — drop it rather than crash the run.
             if (raw instanceof WikidataDynamicObject dyn) {
                 String expected = fieldModel.entityClassName();
-                boolean modeledEntityField = expected != null && !expected.isBlank()
-                        && runtime.project() != null
-                        && runtime.project().findClass(expected) != null;
-                if (modeledEntityField && (!dyn.hasTypeStamp()
+                var target = runtime.project() == null ? null : runtime.project().findClass(expected);
+                if (dyn.navigationOnly()) {
+                    return target != null && target.isReferenced()
+                            && target.className().equals(dyn.identityTypeName()) ? dyn : null;
+                }
+                if (target != null && (!dyn.hasTypeStamp()
                         || !domain.config.EntityRepresentations.fieldAccepts(
                                 runtime.project(), expected, dyn.directClassNames()))) {
                     refusedReferences.merge(

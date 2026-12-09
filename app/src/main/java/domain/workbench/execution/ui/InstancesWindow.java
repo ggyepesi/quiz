@@ -1,5 +1,7 @@
 package domain.workbench.execution.ui;
 
+import dataset.DomainStorage;
+import domain.transform.ui.ProjectBacking;
 import domain.DomainModel;
 import domain.build.GenerationRun;
 import domain.build.GraphDiscoveryResultStore;
@@ -51,7 +53,7 @@ import java.util.stream.Collectors;
  * Show instances for an open project's accepted run. The window owns the toolbar,
  * ordinary class and graph-annotation views, and their presentation state. The host
  * still owns applying graph results, starting workflows and changing the working model.
- * This viewer never loads or saves a project.
+ * Linked-domain tabs browse saved cards while the active project owns the working state.
  */
 public final class InstancesWindow implements AutoCloseable {
     // Both workbenches read the same choices from this location.
@@ -67,6 +69,7 @@ public final class InstancesWindow implements AutoCloseable {
     private final Consumer<PopulationSelection> populationCreated;
 
     private final QueryObjectResultPanel instances = new QueryObjectResultPanel();
+    private final LinkedDomainTabs linkedDomains = new LinkedDomainTabs(instances);
     private final JPanel toolbar = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
     private final JButton nameCollisionsButton = new JButton("Name collisions");
     private final JButton graphFrontierButton = new JButton("Graph frontier");
@@ -130,7 +133,8 @@ public final class InstancesWindow implements AutoCloseable {
 
     /** Raise the already refreshed view without rebuilding its cards or resetting search. */
     public void reveal() {
-        if (window == null) window = create(instances, toolbar);
+        linkedDomains.use(model, storage(modelFile.get()));
+        if (window == null) window = create(linkedDomains.component(), toolbar);
         refreshTitle();
         SwingWindowActivation.showAndFocus(window);
     }
@@ -140,6 +144,7 @@ public final class InstancesWindow implements AutoCloseable {
         GenerationRun run = runState.current();
         if (run == null && instanceDomain == null) return;
         File projectFile = modelFile.get();
+        linkedDomains.use(model, storage(projectFile));
         instances.groupFocusPreferences(groupClass -> groupFocusPreferences(projectFile, groupClass));
         // The window has one projection: the accepted run plus every graph result still
         // owned by its named graph class. Sending the run on its own would remove valid
@@ -154,6 +159,16 @@ public final class InstancesWindow implements AutoCloseable {
         } else {
             ProjectInstancesPresentation.show(instances, model, run.objectResult(), graphs, review);
         }
+    }
+
+    /** Where the project's saved neighbours are: its own storage, or the folder above its model. */
+    private DomainStorage storage(File projectFile) {
+        ProjectBacking backing = instanceDomain == null ? null : instanceDomain.capability(ProjectBacking.class);
+        var guard = backing == null ? null : backing.saveGuard();
+        if (guard != null) return guard.storage();
+        var folder = projectFile == null ? null : projectFile.getAbsoluteFile().getParentFile();
+        var root = folder == null ? null : folder.getParentFile();
+        return root == null ? null : DomainStorage.in(root);
     }
 
     static Preferences groupFocusPreferences(File projectFile, String groupClass) {
@@ -233,6 +248,7 @@ public final class InstancesWindow implements AutoCloseable {
 
     /** Called after the host replaces the open project. */
     public void reset() {
+        linkedDomains.clear();
         instanceDomain = null;
         nameCollisionsChanged();
         instances.clear();
@@ -240,6 +256,7 @@ public final class InstancesWindow implements AutoCloseable {
     }
 
     @Override public void close() {
+        linkedDomains.clear();
         if (window != null) window.dispose();
         discardNameCollisionInspection();
     }
@@ -464,7 +481,7 @@ public final class InstancesWindow implements AutoCloseable {
     }
 
     /** Window shell for the saved-domain viewer, which has no GenerationRun yet. */
-    public static JFrame create(QueryObjectResultPanel instances, JComponent toolbar) {
+    public static JFrame create(JComponent instances, JComponent toolbar) {
         var window = new JFrame("Generated instances");
         window.setDefaultCloseOperation(JFrame.HIDE_ON_CLOSE);
         if (toolbar != null) window.add(toolbar, BorderLayout.NORTH);

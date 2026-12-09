@@ -64,9 +64,9 @@ public final class EntityFieldTypeConstraints {
                                 .filter(field -> field != null && field.type() == FieldType.ENTITY)
                                 .toList());
                 for (GeneratedFieldModel field : fields) {
-                    if (!checkedFields.add(field.name())
-                            || project.findClass(field.entityClassName()) == null) continue;
-                    removed += normalizeField(owner, field, project, targetsByQid, prune);
+                    var target = project.findClass(field.entityClassName());
+                    if (!checkedFields.add(field.name()) || target == null) continue;
+                    removed += normalizeField(owner, field, target, project, targetsByQid, prune);
                 }
             }
         }
@@ -74,18 +74,17 @@ public final class EntityFieldTypeConstraints {
     }
 
     private static int normalizeField(WikidataDynamicObject owner, GeneratedFieldModel field,
-                                      GeneratedProjectModel project,
+                                      GeneratedClassModel target, GeneratedProjectModel project,
                                       Map<String, List<WikidataDynamicObject>> targetsByQid,
                                       boolean prune) {
         String fieldName = field.name();
-        String expected = field.entityClassName();
         Object value = owner.get(fieldName);
         if (value instanceof Collection<?> values) {
             List<Object> kept = new ArrayList<>(values.size());
             int removed = 0;
             boolean rebound = false;
             for (Object item : values) {
-                Object normalized = normalizeValue(item, expected, project, targetsByQid, prune);
+                Object normalized = normalizeValue(item, target, project, targetsByQid, prune);
                 if (normalized == null && prune) {
                     removed++;
                 } else {
@@ -102,7 +101,7 @@ public final class EntityFieldTypeConstraints {
             return removed;
         }
         if (value == null) return 0;
-        Object normalized = normalizeValue(value, expected, project, targetsByQid, prune);
+        Object normalized = normalizeValue(value, target, project, targetsByQid, prune);
         if (normalized == null) {
             owner.remove(fieldName);
             return 1;
@@ -111,11 +110,27 @@ public final class EntityFieldTypeConstraints {
         return 0;
     }
 
-    private static Object normalizeValue(Object value, String expected,
+    private static Object normalizeValue(Object value, GeneratedClassModel target,
                                          GeneratedProjectModel project,
                                          Map<String, List<WikidataDynamicObject>> targetsByQid,
                                          boolean prune) {
         if (value instanceof WikidataDynamicObject entity) {
+            String expected = target.className();
+            if (target.isReferenced()) {
+                // A reference carries this field's foreign address. Never stamp or
+                // repurpose the source entity, which may have a local card of its own.
+                if (entity.navigationOnly()) {
+                    return expected.equals(entity.typeKey()) || !prune ? entity : null;
+                }
+                if (!entity.getIdentifier().isBlank() && !entity.isPart() && !entity.isValueObject()) {
+                    return WikidataDynamicObject.typedReference(
+                            entity.getIdentifier(), entity.getDisplayName(), expected);
+                }
+                return prune ? null : value;
+            }
+            if (entity.navigationOnly()) {
+                return prune ? null : value;
+            }
             if (entity.hasTypeStamp()) {
                 return !prune || EntityRepresentations.fieldAccepts(
                         project, expected, entity.directClassNames()) ? entity : null;

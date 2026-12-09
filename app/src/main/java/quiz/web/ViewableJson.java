@@ -1,5 +1,6 @@
 package quiz.web;
 
+import domain.config.DomainReference;
 import domain.runtime.SnapshotDomain;
 
 import domain.runtime.WikidataDynamicObject;
@@ -610,12 +611,14 @@ public final class ViewableJson {
 
         private static ViewableView.Ref navigation(RenderExecutor.Level object) {
             Viewable target = object.target();
+            String type = DomainReference.targetOf(target)
+                    .map(ref -> new ViewableStore.Address(ref.domainName(), ref.className()).toString())
+                    .orElseGet(target::typeName);
             return new ViewableView.Ref(target.getIdentifier(),
                     object.caption() == null
                             ? objectview.render.ReferenceRow.NAVIGATION_LABEL
                             : object.caption(),
-                    target.typeName(), thumb(object), null, null, object.captionUrl(),
-                    linkParts(object));
+                    type, thumb(object), null, null, object.captionUrl(), linkParts(object));
         }
 
         private static ViewableView.Field backReference(String name,

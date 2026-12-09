@@ -52,6 +52,13 @@ public class GeneratedClassModel {
      *  not a claim. */
     private String importedFrom = "";
 
+    /** This class's instances belong to the domain it comes from ({@link #importedFrom()}):
+     *  the class is named {@code Domain:Class}, its configuration is shown read-only, and
+     *  this project stores only the identity and label of each linked instance. Resolved
+     *  on load from the referenced domain's configuration and never saved here. */
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private boolean referenced;
+
     /** Explicit population kind for a component class. The owner is intentionally
      * not stored here: every ENTITY field targeting this class is a production site. */
     @JsonInclude(JsonInclude.Include.NON_DEFAULT)
@@ -194,7 +201,7 @@ public class GeneratedClassModel {
      * so no stored qualified name can fall out of step with this one.
      */
     public String qualifiedClassName() {
-        return isImported() ? importedFrom() + "." + className : className;
+        return isImported() && !referenced ? importedFrom() + "." + className : className;
     }
 
     /**
@@ -207,6 +214,15 @@ public class GeneratedClassModel {
      */
     public boolean isImported() {
         return !importedFrom().isBlank();
+    }
+
+    /** Whether this class belongs to another domain whose saved instances it links to. */
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public boolean isReferenced() { return referenced && isImported(); }
+
+    void referencedFrom(String domainName) {
+        importedFrom(domainName);
+        referenced = true;
     }
 
     public String displayClassName() {
@@ -659,6 +675,7 @@ public class GeneratedClassModel {
         copy.alias = alias;
         copy.excludeFromQuiz = excludeFromQuiz;
         copy.importedFrom = importedFrom;
+        copy.referenced = referenced;
         copy.classKind = classKind;
 
         copy.statementSource =

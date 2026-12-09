@@ -1,5 +1,6 @@
 package domain.runtime;
 
+import domain.config.DomainReference;
 import domain.provenance.InstanceSources;
 import domain.datasource.api.acquisition.PopulationSource;
 import domain.datasource.SourceRef;
@@ -807,6 +808,10 @@ public class WikidataDynamicObject extends objectview.ViewableAdapter
     private boolean typedReference;
 
     boolean hasTypedReferenceIdentity() { return typedReference; }
+
+    @Override public boolean navigationOnly() {
+        return typedReference && DomainReference.of(typeKey()).isPresent();
+    }
 
     public void typeKey(String typeKey) { this.typeKey = typeKey; }
 

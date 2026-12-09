@@ -252,6 +252,9 @@ public class GeneratedViewableSourceGenerator {
         String ownerClass = sanitizeClassName(owner.className());
         String type = field.entityClassName();
 
+        var target = project == null ? null : project.findClass(type);
+        if (target != null && target.isReferenced()) return "objectview.Viewable";
+
         // A model subclass is flattened into an independent generated Java class. A
         // field declared against its base must therefore accept the final subclass
         // carrier, just as a referenced role accepts its classified representation.
@@ -280,7 +283,6 @@ public class GeneratedViewableSourceGenerator {
         // ViewableFieldPaths recurse into the referenced class's fields for
         // nested search/sort/config.
         if (project != null && type != null && !type.isBlank()) {
-            GeneratedClassModel target = project.findClass(type);
             // A target with contextual representations is a semantic ROLE, not the
             // final entity kind. The representation may come from type evidence
             // (Nominee -> Person/Film) or from the declared production site of an

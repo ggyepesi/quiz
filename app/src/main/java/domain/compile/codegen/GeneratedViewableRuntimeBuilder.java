@@ -51,6 +51,7 @@ public class GeneratedViewableRuntimeBuilder {
         Map<String, String> sources = new LinkedHashMap<>();           // qcn -> source
         Map<String, GeneratedClassModel> modelByQcn = new LinkedHashMap<>();
         for (GeneratedClassModel cls : project.classes()) {
+            if (cls.isReferenced()) continue;
             String qcn = gen.qualifiedClassName(cls);
             sources.put(qcn, gen.sourceFor(cls, project));
             modelByQcn.put(qcn, cls);

@@ -303,7 +303,7 @@ public final class ReferentFieldLoad {
         return plan.steps().stream().filter(ReferentFieldLoad::isClaimStep).anyMatch(step -> {
             var target = step.target();
             var owner = model.findClass(target.className());
-            if (owner == null || !loadsHere(MembershipPattern.of(owner, model))
+            if (!loadsHere(owner, model)
                     || target.fieldPath().contains(".")) return false;
             var field = target.contextual()
                     ? domain.config.OwnedFieldSources.effectiveField(model, owner,
@@ -335,11 +335,10 @@ public final class ReferentFieldLoad {
         // Classes never extracted as roots, and their declared property-fields.
         Map<String, List<GeneratedFieldModel>> byClass = new LinkedHashMap<>();
         for (GeneratedClassModel c : model.classes()) {
-            MembershipPattern pattern = c == null ? MembershipPattern.UNCONFIGURED
-                    : MembershipPattern.of(c, model);
-            if (c == null || !loadsHere(pattern)) {
+            if (!loadsHere(c, model)) {
                 continue;
             }
+            MembershipPattern pattern = MembershipPattern.of(c, model);
             List<GeneratedFieldModel> fields = new ArrayList<>();
             for (GeneratedFieldModel f : c.effectiveFields(model)) {
                 if (f != null && loadableType(f.type())
@@ -638,8 +637,12 @@ public final class ReferentFieldLoad {
      * non-statement class participates; populated fields and declaration coverage make
      * this incremental. Statement classes remain on the qualifier/reification path.
      */
-    private static boolean loadsHere(MembershipPattern pattern) {
-        return pattern != MembershipPattern.REIFIED;
+    /** A statement class is reified rather than loaded, and a class of another domain
+     *  keeps only the identity and label of each linked instance: its fields are that
+     *  domain's to acquire. */
+    private static boolean loadsHere(GeneratedClassModel clazz, GeneratedProjectModel model) {
+        return clazz != null && !clazz.isReferenced()
+                && MembershipPattern.of(clazz, model) != MembershipPattern.REIFIED;
     }
 
     /** Entity refs, literals and Commons media load onto referents; other kinds
@@ -825,7 +828,7 @@ public final class ReferentFieldLoad {
         List<FactDemand> out = new ArrayList<>();
         if (model == null) return out;
         for (GeneratedClassModel clazz : model.classes()) {
-            if (clazz == null || !loadsHere(MembershipPattern.of(clazz, model))) continue;
+            if (!loadsHere(clazz, model)) continue;
             Set<String> pids = prospectivePids(model, clazz.className());
             if (!pids.isEmpty()) {
                 out.add(FactDemand.of(

@@ -4,6 +4,7 @@ import domain.DomainModel;
 import domain.DomainSchemas;
 import domain.workbench.ui.InstanceMultiView;
 import domain.transform.app.ConfiguredGroups;
+import domain.transform.app.LinkedDomains.CardIndex;
 import wikidata.ui.WikidataLinks;
 
 import objectview.demo.MultiView;
@@ -30,6 +31,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.prefs.Preferences;
@@ -51,6 +53,9 @@ public class QueryObjectResultPanel
             new JPanel(new BorderLayout());
 
     private RenderContext activeContext;
+    private RenderContext.ReferenceOpener referenceOpener;
+    private boolean indexReferenceTargets;
+    private CardIndex referenceTargets;
     private final List<JButton> resultActions = new ArrayList<>();
     private boolean resultActionsEnabled = true;
     /** The sections this panel currently shows, not a selection owned by its caller. */
@@ -75,6 +80,18 @@ public class QueryObjectResultPanel
     public QueryObjectResultPanel() {
         super(new BorderLayout());
         add(holder, BorderLayout.CENTER);
+    }
+
+    void referenceOpener(RenderContext.ReferenceOpener opener) {
+        referenceOpener = opener;
+        if (activeContext != null) activeContext.setReferenceOpener(opener);
+    }
+
+    /** The owning project's targets include cards in hidden class sections. */
+    void indexReferenceTargets() { indexReferenceTargets = true; }
+
+    Optional<Viewable> referenceTarget(String type, String id) {
+        return referenceTargets == null ? Optional.empty() : referenceTargets.find(type, id);
     }
 
     public RenderContext activeRenderContext() {
@@ -127,6 +144,7 @@ public class QueryObjectResultPanel
     public void clear() {
         resultActions.clear();
         activeContext = null;
+        referenceTargets = null;
         displayedObjectsByType = Map.of();
         hiddenClassSections.clear();
         holder.removeAll();
@@ -193,12 +211,6 @@ public class QueryObjectResultPanel
     @Override
     public void accept(ObjectQueryResult result) {
         acceptGrouped(result, Map.of());
-    }
-
-    /** Opens the ordinary roots of a saved domain in the shared multi-instance view. */
-    public void acceptDomain(domain.DomainModel domain) {
-        schemaDomain(domain);
-        acceptSavedRoots(domain.memberRoots(), Map.of());
     }
 
     /** Saved roots are already classified; unlike query results, they need no reference walk. */
@@ -328,6 +340,7 @@ public class QueryObjectResultPanel
             holder.setVisible(false);
             holder.removeAll();
             activeContext = null;
+            referenceTargets = null;
             resultActions.clear();
 
             if ((savedRoots == null ? result == null || result.objects() == null || result.objects().isEmpty()
@@ -369,6 +382,10 @@ public class QueryObjectResultPanel
         Map<String, List<Viewable>> byType = savedRoots == null
                 ? sections(result, peers) : new LinkedHashMap<>(savedRoots);
         if (savedRoots != null) byType.putAll(peers);
+        if (indexReferenceTargets) {
+            referenceTargets = new CardIndex(schemaDomain,
+                    byType.values().stream().flatMap(List::stream).toList());
+        }
         if (savedRoots == null && peerSections.isEmpty() && byType.size() <= 1
                 && byType.keySet().stream().noneMatch(configuredGroups::containsKey)) {
             showAllInDisplayedObjects(byType);
@@ -382,6 +399,7 @@ public class QueryObjectResultPanel
         Set<String> shownClasses = visibleClassesFor(byType.keySet());
         showInDisplayedObjects(byType, shownClasses);
         MultiView multi = new InstanceMultiView();
+        multi.context().setReferenceOpener(referenceOpener);
         if (schemaDomain != null) multi.context().setSchemas(schemaDomain::fieldSchema);
         Map<Viewable, java.util.function.Function<Viewable, JComponent>> peerDecorations =
                 new IdentityHashMap<>();
@@ -651,6 +669,7 @@ public class QueryObjectResultPanel
         }
         SearchableView browser = builder.build();
         activeContext = browser.renderContext();
+        activeContext.setReferenceOpener(referenceOpener);
 
         JPanel wrapped = new JPanel(new BorderLayout());
 
