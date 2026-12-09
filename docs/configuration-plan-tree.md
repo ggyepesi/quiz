@@ -359,7 +359,7 @@ Group edits appear immediately, and Save writes them in the project snapshot. A 
 saved local groups and rebinds their members to the new instances. Model-configured groups are
 derived from their declarations.
 
-**Generated groups** lists the groups Build fills from configured member populations. To edit
+A group class may declare **generated groups**, which Build fills from configured member populations. To edit
 one, select its group class: its settings list the class's **Generated groups**, and the selected
 group's name, member class and member choice (all, a Wikidata statement, or selected items) are
 edited below the list. Each group keeps a stored identity, so renaming it keeps the same group.

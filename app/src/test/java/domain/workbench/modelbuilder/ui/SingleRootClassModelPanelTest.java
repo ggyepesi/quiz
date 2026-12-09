@@ -72,10 +72,6 @@ class SingleRootClassModelPanelTest {
             assertTrue(baseSettings.children().stream().filter(node -> node.caption().equals("Used by"))
                     .flatMap(node -> node.children().stream())
                     .anyMatch(node -> node.caption().equals("Subclass: NorseCharacter")));
-            assertEquals(List.of("Jötnar", "Norse dwarfs", "Norse giants", "Norse deities", "Norse realms"),
-                    java.util.Collections.list(nodeFor(root,
-                            SingleRootClassModelPanel.ConfigurationSection.GENERATED_GROUPS).children()).stream()
-                            .map(Object::toString).toList());
             var wolf = project.findClass("NorseAnimal");
             assertTrue(renderedTextOf(panel, wolf).contains("Superclass: NorseCreature"));
             var work = project.findClass("NorseLiteraryWork");
