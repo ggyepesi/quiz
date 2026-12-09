@@ -2,7 +2,6 @@ package domain.legacy;
 
 import language.Languages;
 import objectview.viewconfig.DomainViews;
-import presidents.USPresidents;
 
 import java.util.List;
 
@@ -17,7 +16,6 @@ public final class LegacyDomains {
     public record Entry(String icon, String name, DomainViews views) { }
 
     private static final List<Entry> ENTRIES = List.of(
-            new Entry("🇺🇸", "US Presidents", new USPresidents()),
             new Entry("🗣️", "Languages", new Languages()));
 
     private LegacyDomains() { }

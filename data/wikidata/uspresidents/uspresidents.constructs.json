@@ -1,0 +1,45 @@
+{
+  "version" : 1,
+  "constructs" : [ {
+    "declarationId" : "decl:155d7e37-db72-4d85-99c5-aa8285a35772",
+    "name" : "President",
+    "kind" : "CLASS",
+    "artifact" : "uspresidents.snapshot.json"
+  }, {
+    "declarationId" : "decl:40e07bca-57f0-4dd9-b547-e462e2184b24",
+    "name" : "PresidentialTerm",
+    "kind" : "CLASS",
+    "artifact" : "uspresidents.snapshot.json"
+  }, {
+    "declarationId" : "decl:0e64c0f6-3280-4801-872a-79383d94f2ba",
+    "name" : "PresidentialOffice",
+    "kind" : "CLASS",
+    "artifact" : "uspresidents.snapshot.json"
+  }, {
+    "declarationId" : "decl:ff16f270-d85f-437c-aeb5-6bca47f31418",
+    "name" : "PoliticalParty",
+    "kind" : "CLASS",
+    "artifact" : "uspresidents.snapshot.json"
+  }, {
+    "declarationId" : "decl:8e8dcf87-20f3-42c0-845c-e39dc8360114",
+    "name" : "OfficeHolder",
+    "kind" : "CLASS",
+    "artifact" : "uspresidents.snapshot.json"
+  }, {
+    "declarationId" : "decl:8bc9f38d-d5bf-4c60-a752-7e70331b6613",
+    "name" : "Person",
+    "kind" : "CLASS",
+    "artifact" : "uspresidents.snapshot.json"
+  }, {
+    "declarationId" : "decl:9bd23022-231c-30ce-b125-183ee2d31295",
+    "name" : "Name",
+    "kind" : "CLASS",
+    "artifact" : "uspresidents.snapshot.json"
+  }, {
+    "declarationId" : "decl:ce3dbb2a-eaa2-4d46-8855-882feb594488",
+    "name" : "CountryOfCitizenship",
+    "kind" : "SELECTION",
+    "artifact" : "uspresidents.model.json"
+  } ],
+  "snapshotSignature" : "model-v2:b99c9eadb60891d1279bb2e967660df9bc9de45bd6d83a6a100252fedc0967f4"
+}
