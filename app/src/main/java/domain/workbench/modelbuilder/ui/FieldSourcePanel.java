@@ -595,7 +595,10 @@ public class FieldSourcePanel extends JPanel {
             qualifierPidField.setEnabled(false);
             typeBox.setSelectedItem(FieldType.ENTITY);
             shapeBox.setSelectedItem(FieldCardinality.COLLECTION);
-            renderModeBox.setSelectedItem(FieldRenderMode.REFERENCE);
+            // The inverse's members may open with their owner; any other mode shows them as links.
+            if (!(renderModeBox.getSelectedItem() instanceof FieldRenderMode mode) || !mode.inline()) {
+                renderModeBox.setSelectedItem(FieldRenderMode.REFERENCE);
+            }
             propertyPidField.setText("");
             qualifierPidField.setText("");
             requiredBox.setSelected(false);
@@ -2934,7 +2937,7 @@ public class FieldSourcePanel extends JPanel {
         } else if (inverse) {
             field.type(FieldType.ENTITY);
             field.cardinality(FieldCardinality.COLLECTION);
-            field.renderMode(FieldRenderMode.REFERENCE);
+            if (!field.renderInline()) field.renderMode(FieldRenderMode.REFERENCE);
         } else if (union) {
             field.cardinality(FieldCardinality.COLLECTION);
         } else if (statementSubject) {

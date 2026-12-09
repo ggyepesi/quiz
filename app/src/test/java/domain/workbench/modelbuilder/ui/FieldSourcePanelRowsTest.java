@@ -545,6 +545,24 @@ class FieldSourcePanelRowsTest {
                 "an INVERT field must be asked the one thing it needs");
     }
 
+    /** US Presidents shows a president's terms opened inside the card. Opening and applying
+     *  the inverse field once rewrote that to Reference, so saving changed the model. An
+     *  inverse with no inline choice still shows its members as links. */
+    @Test void anInverseFieldKeepsInlineDetailsAndOtherwiseShowsLinks() {
+        GeneratedFieldModel terms = field("terms", FieldType.ENTITY,
+                FieldProductionKind.INVERT, "Person");
+        terms.renderMode(domain.config.FieldRenderMode.INLINE_DETAILS);
+        FieldSourcePanel panel = editing(terms);
+        panel.applyEdits();
+        assertEquals(domain.config.FieldRenderMode.INLINE_DETAILS, terms.renderMode());
+
+        GeneratedFieldModel holders = field("holders", FieldType.ENTITY,
+                FieldProductionKind.INVERT, "Person");
+        panel = editing(holders);
+        panel.applyEdits();
+        assertEquals(domain.config.FieldRenderMode.REFERENCE, holders.renderMode());
+    }
+
     /** A union's sources are picked from the owning class's declared fields, the way
      *  a quiz key's paths are, and never typed. */
     @Test void aFieldUnionPicksItsSourcePathsFromTheOwnersFieldsAndIsNotAnInverse()
