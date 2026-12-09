@@ -3,6 +3,8 @@ package domain.config;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import domain.datasource.schema.FieldType;
 
+import java.util.List;
+
 /**
  * Declares that each instance of a class is a group whose members are held by one
  * ordinary collection field.
@@ -21,7 +23,8 @@ import domain.datasource.schema.FieldType;
 public record GroupClassSpec(String membersField,
                              @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean directInstancesOnly,
                              @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean includeChildGroupMembers,
-                             @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean includeMemberBranches) {
+                             @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean includeMemberBranches,
+                             @JsonInclude(JsonInclude.Include.NON_EMPTY) List<GeneratedGroupRule> generatedGroups) {
     public GroupClassSpec(String membersField) {
         this(membersField, false, false);
     }
@@ -32,6 +35,23 @@ public record GroupClassSpec(String membersField,
 
     public GroupClassSpec(String membersField, boolean directInstancesOnly, boolean includeChildGroupMembers) {
         this(membersField, directInstancesOnly, includeChildGroupMembers, false);
+    }
+
+    public GroupClassSpec(String membersField, boolean directInstancesOnly,
+                          boolean includeChildGroupMembers, boolean includeMemberBranches) {
+        this(membersField, directInstancesOnly, includeChildGroupMembers, includeMemberBranches, List.of());
+    }
+
+    public GroupClassSpec withGeneratedGroups(List<GeneratedGroupRule> rules) {
+        return new GroupClassSpec(membersField, directInstancesOnly, includeChildGroupMembers,
+                includeMemberBranches, rules);
+    }
+
+    public GroupClassSpec renameMemberClass(String from, String to) {
+        return withGeneratedGroups(generatedGroups.stream().map(rule ->
+                from.equals(rule.population().className()) ? rule.withPopulation(
+                        new GeneratedGroupRule.MemberPopulation(to, rule.population().matching()))
+                        : rule).toList());
     }
 
     /** Whether a group class with this member class can have child groups. */
@@ -52,6 +72,7 @@ public record GroupClassSpec(String membersField,
         if (membersField.isBlank()) {
             throw new IllegalArgumentException("A group members field is required");
         }
+        generatedGroups = generatedGroups == null ? List.of() : List.copyOf(generatedGroups);
     }
 
     public static boolean acceptsMembersField(GeneratedFieldModel field) {

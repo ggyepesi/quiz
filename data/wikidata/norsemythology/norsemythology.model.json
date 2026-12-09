@@ -22,9 +22,9 @@
     "instanceMapping" : {
       "@class" : "domain.config.FieldSourceMapping",
       "sourceQid" : "",
-      "sourceLabel" : "Norse mythical character",
+      "sourceLabel" : "Norse characters, deities, jötnar and dwarfs",
       "propertyPid" : "",
-      "propertyLabel" : "instance of",
+      "propertyLabel" : "",
       "qualifierPid" : "",
       "qualifierLabel" : "",
       "subjectField" : "",
@@ -48,7 +48,7 @@
     },
     "membership" : {
       "kind" : "RELATION",
-      "qids" : [ "java.util.ImmutableCollections$ListN", [ "Q16513904", "Q131087", "Q4466392" ] ],
+      "qids" : [ "java.util.ImmutableCollections$ListN", [ "Q16513904", "Q131087", "Q4466392", "Q16513881", "Q24267081", "Q2738581" ] ],
       "relationPid" : "P31",
       "selectionName" : "",
       "selectionId" : "",
@@ -107,7 +107,7 @@
         "@class" : "java.util.ImmutableCollections$MapN",
         "includeSubclasses" : "true",
         "property" : "P31",
-        "values" : "Q16513904,Q131087,Q4466392"
+        "values" : "Q16513904,Q131087,Q4466392,Q16513881,Q24267081,Q2738581"
       }
     },
     "populationMode" : "GENERATED",
@@ -129,7 +129,7 @@
           "@class" : "java.util.ImmutableCollections$MapN",
           "includeSubclasses" : "true",
           "property" : "P31",
-          "values" : "Q16513904,Q131087,Q4466392"
+          "values" : "Q16513904,Q131087,Q4466392,Q16513881,Q24267081,Q2738581"
         }
       }
     }, {
@@ -223,9 +223,9 @@
     "instanceMapping" : {
       "@class" : "domain.config.FieldSourceMapping",
       "sourceQid" : "",
-      "sourceLabel" : "Norse mythical character",
+      "sourceLabel" : "Norse characters, deities, jötnar and dwarfs",
       "propertyPid" : "",
-      "propertyLabel" : "instance of",
+      "propertyLabel" : "",
       "qualifierPid" : "",
       "qualifierLabel" : "",
       "subjectField" : "",
@@ -249,7 +249,7 @@
     },
     "membership" : {
       "kind" : "RELATION",
-      "qids" : [ "java.util.ImmutableCollections$ListN", [ "Q16513904", "Q131087", "Q4466392" ] ],
+      "qids" : [ "java.util.ImmutableCollections$ListN", [ "Q16513904", "Q131087", "Q4466392", "Q16513881", "Q24267081", "Q2738581" ] ],
       "relationPid" : "P31",
       "selectionName" : "",
       "selectionId" : "",
@@ -308,7 +308,7 @@
         "@class" : "java.util.ImmutableCollections$MapN",
         "includeSubclasses" : "true",
         "property" : "P31",
-        "values" : "Q16513904,Q131087,Q4466392"
+        "values" : "Q16513904,Q131087,Q4466392,Q16513881,Q24267081,Q2738581"
       }
     },
     "populationMode" : "GENERATED",
@@ -330,7 +330,7 @@
           "@class" : "java.util.ImmutableCollections$MapN",
           "includeSubclasses" : "true",
           "property" : "P31",
-          "values" : "Q16513904,Q131087,Q4466392"
+          "values" : "Q16513904,Q131087,Q4466392,Q16513881,Q24267081,Q2738581"
         }
       }
     }, {
@@ -376,618 +376,6 @@
         "fieldPath" : "",
         "slot" : "CLASS_ALIASES",
         "classDeclarationId" : "decl:44a3fc15-b391-4fae-9a7d-f50c7bd1c507",
-        "contextClassName" : "",
-        "contextFieldPath" : "",
-        "contextClassDeclarationId" : ""
-      },
-      "recipe" : {
-        "providerId" : "wikidata",
-        "operationId" : "aliases",
-        "parameters" : {
-          "@class" : "java.util.ImmutableCollections$MapN"
-        }
-      }
-    } ] ],
-    "canonical" : {
-      "@class" : "domain.config.CanonicalSpec",
-      "keyFields" : [ "java.util.ArrayList", [ ] ],
-      "reductions" : {
-        "@class" : "java.util.LinkedHashMap"
-      },
-      "missingKeyPolicy" : "INCOMPLETE_GROUP",
-      "duplicatePolicy" : [ "domain.config.CanonicalSpec$DuplicatePolicy", "KEEP_ONE" ],
-      "displayNameMode" : "LABEL",
-      "displayNameField" : "",
-      "displayNameTemplate" : "",
-      "labelLanguage" : "en",
-      "primaryListField" : ""
-    }
-  }, {
-    "@class" : "domain.config.GeneratedClassModel",
-    "declarationId" : "decl:405bc35f-7a0d-4e26-9119-680939b34566",
-    "className" : "NorseDeity",
-    "baseClassName" : "NorseCharacter",
-    "baseClassId" : "decl:44a3fc15-b391-4fae-9a7d-f50c7bd1c507",
-    "discriminatorPid" : "",
-    "discriminatorQid" : "",
-    "subclassCondition" : {
-      "kind" : "NONE",
-      "includeDescendants" : false
-    },
-    "alias" : "",
-    "importedFrom" : "",
-    "classKind" : "SOURCE",
-    "graphSource" : null,
-    "generationDepth" : 1,
-    "instanceMapping" : {
-      "@class" : "domain.config.FieldSourceMapping",
-      "sourceQid" : "",
-      "sourceLabel" : "Norse deity",
-      "propertyPid" : "",
-      "propertyLabel" : "instance of",
-      "qualifierPid" : "",
-      "qualifierLabel" : "",
-      "subjectField" : "",
-      "matchValueField" : "",
-      "matchRoleField" : "",
-      "inverseField" : "",
-      "direction" : "ITEM_TO_ROOT",
-      "requireLabel" : true,
-      "labelLanguage" : "en",
-      "valueLanguage" : "",
-      "requireSitelink" : false,
-      "limit" : 500,
-      "rankBy" : "",
-      "rankDescending" : true,
-      "productionKind" : "AUTO",
-      "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
-      "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
-      "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
-      "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
-      "sourceType" : "SPARQL"
-    },
-    "membership" : {
-      "kind" : "RELATION",
-      "qids" : [ "java.util.ImmutableCollections$List12", [ "Q16513881" ] ],
-      "relationPid" : "P31",
-      "selectionName" : "",
-      "selectionId" : "",
-      "includeDescendants" : true
-    },
-    "fields" : [ "java.util.ArrayList", [ ] ],
-    "seedQids" : [ "java.util.ArrayList", [ ] ],
-    "populationSource" : {
-      "providerId" : "wikidata",
-      "operationId" : "statement-membership",
-      "parameters" : {
-        "@class" : "java.util.ImmutableCollections$MapN",
-        "includeSubclasses" : "true",
-        "property" : "P31",
-        "values" : "Q16513881"
-      }
-    },
-    "populationMode" : "GENERATED",
-    "sourceBindings" : [ "java.util.ArrayList", [ {
-      "target" : {
-        "scope" : "CLASS_POPULATION",
-        "className" : "NorseDeity",
-        "fieldPath" : "",
-        "slot" : "CLASS_POPULATION",
-        "classDeclarationId" : "decl:405bc35f-7a0d-4e26-9119-680939b34566",
-        "contextClassName" : "",
-        "contextFieldPath" : "",
-        "contextClassDeclarationId" : ""
-      },
-      "recipe" : {
-        "providerId" : "wikidata",
-        "operationId" : "statement-membership",
-        "parameters" : {
-          "@class" : "java.util.ImmutableCollections$MapN",
-          "includeSubclasses" : "true",
-          "property" : "P31",
-          "values" : "Q16513881"
-        }
-      }
-    }, {
-      "target" : {
-        "scope" : "CLASS_IDENTITY",
-        "className" : "NorseDeity",
-        "fieldPath" : "",
-        "slot" : "CLASS_IDENTITY",
-        "classDeclarationId" : "decl:405bc35f-7a0d-4e26-9119-680939b34566",
-        "contextClassName" : "",
-        "contextFieldPath" : "",
-        "contextClassDeclarationId" : ""
-      },
-      "recipe" : {
-        "providerId" : "wikidata",
-        "operationId" : "identifier",
-        "parameters" : {
-          "@class" : "java.util.ImmutableCollections$MapN"
-        }
-      }
-    }, {
-      "target" : {
-        "scope" : "CLASS_NAMES",
-        "className" : "NorseDeity",
-        "fieldPath" : "",
-        "slot" : "CLASS_LABEL",
-        "classDeclarationId" : "decl:405bc35f-7a0d-4e26-9119-680939b34566",
-        "contextClassName" : "",
-        "contextFieldPath" : "",
-        "contextClassDeclarationId" : ""
-      },
-      "recipe" : {
-        "providerId" : "wikidata",
-        "operationId" : "label",
-        "parameters" : {
-          "@class" : "java.util.ImmutableCollections$MapN"
-        }
-      }
-    }, {
-      "target" : {
-        "scope" : "CLASS_NAMES",
-        "className" : "NorseDeity",
-        "fieldPath" : "",
-        "slot" : "CLASS_ALIASES",
-        "classDeclarationId" : "decl:405bc35f-7a0d-4e26-9119-680939b34566",
-        "contextClassName" : "",
-        "contextFieldPath" : "",
-        "contextClassDeclarationId" : ""
-      },
-      "recipe" : {
-        "providerId" : "wikidata",
-        "operationId" : "aliases",
-        "parameters" : {
-          "@class" : "java.util.ImmutableCollections$MapN"
-        }
-      }
-    } ] ],
-    "canonical" : {
-      "@class" : "domain.config.CanonicalSpec",
-      "keyFields" : [ "java.util.ArrayList", [ ] ],
-      "reductions" : {
-        "@class" : "java.util.LinkedHashMap"
-      },
-      "missingKeyPolicy" : "INCOMPLETE_GROUP",
-      "duplicatePolicy" : [ "domain.config.CanonicalSpec$DuplicatePolicy", "KEEP_ONE" ],
-      "displayNameMode" : "LABEL",
-      "displayNameField" : "",
-      "displayNameTemplate" : "",
-      "labelLanguage" : "en",
-      "primaryListField" : ""
-    }
-  }, {
-    "@class" : "domain.config.GeneratedClassModel",
-    "declarationId" : "decl:e1486c2b-ab50-4756-b834-53f86889feeb",
-    "className" : "Jotunn",
-    "baseClassName" : "NorseGiant",
-    "baseClassId" : "decl:0a68c036-7e7a-46ce-b2ad-22bed0bbcbbe",
-    "discriminatorPid" : "",
-    "discriminatorQid" : "",
-    "subclassCondition" : {
-      "kind" : "NONE",
-      "includeDescendants" : false
-    },
-    "alias" : "",
-    "importedFrom" : "",
-    "classKind" : "SOURCE",
-    "graphSource" : null,
-    "generationDepth" : 1,
-    "instanceMapping" : {
-      "@class" : "domain.config.FieldSourceMapping",
-      "sourceQid" : "",
-      "sourceLabel" : "Jötunn",
-      "propertyPid" : "",
-      "propertyLabel" : "instance of",
-      "qualifierPid" : "",
-      "qualifierLabel" : "",
-      "subjectField" : "",
-      "matchValueField" : "",
-      "matchRoleField" : "",
-      "inverseField" : "",
-      "direction" : "ITEM_TO_ROOT",
-      "requireLabel" : true,
-      "labelLanguage" : "en",
-      "valueLanguage" : "",
-      "requireSitelink" : false,
-      "limit" : 500,
-      "rankBy" : "",
-      "rankDescending" : true,
-      "productionKind" : "AUTO",
-      "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
-      "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
-      "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
-      "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
-      "sourceType" : "SPARQL"
-    },
-    "membership" : {
-      "kind" : "RELATION",
-      "qids" : [ "java.util.ImmutableCollections$List12", [ "Q24267081" ] ],
-      "relationPid" : "P31",
-      "selectionName" : "",
-      "selectionId" : "",
-      "includeDescendants" : true
-    },
-    "fields" : [ "java.util.ArrayList", [ ] ],
-    "seedQids" : [ "java.util.ArrayList", [ ] ],
-    "populationSource" : {
-      "providerId" : "wikidata",
-      "operationId" : "statement-membership",
-      "parameters" : {
-        "@class" : "java.util.ImmutableCollections$MapN",
-        "includeSubclasses" : "true",
-        "property" : "P31",
-        "values" : "Q24267081"
-      }
-    },
-    "populationMode" : "GENERATED",
-    "sourceBindings" : [ "java.util.ArrayList", [ {
-      "target" : {
-        "scope" : "CLASS_POPULATION",
-        "className" : "Jotunn",
-        "fieldPath" : "",
-        "slot" : "CLASS_POPULATION",
-        "classDeclarationId" : "decl:e1486c2b-ab50-4756-b834-53f86889feeb",
-        "contextClassName" : "",
-        "contextFieldPath" : "",
-        "contextClassDeclarationId" : ""
-      },
-      "recipe" : {
-        "providerId" : "wikidata",
-        "operationId" : "statement-membership",
-        "parameters" : {
-          "@class" : "java.util.ImmutableCollections$MapN",
-          "includeSubclasses" : "true",
-          "property" : "P31",
-          "values" : "Q24267081"
-        }
-      }
-    }, {
-      "target" : {
-        "scope" : "CLASS_IDENTITY",
-        "className" : "Jotunn",
-        "fieldPath" : "",
-        "slot" : "CLASS_IDENTITY",
-        "classDeclarationId" : "decl:e1486c2b-ab50-4756-b834-53f86889feeb",
-        "contextClassName" : "",
-        "contextFieldPath" : "",
-        "contextClassDeclarationId" : ""
-      },
-      "recipe" : {
-        "providerId" : "wikidata",
-        "operationId" : "identifier",
-        "parameters" : {
-          "@class" : "java.util.ImmutableCollections$MapN"
-        }
-      }
-    }, {
-      "target" : {
-        "scope" : "CLASS_NAMES",
-        "className" : "Jotunn",
-        "fieldPath" : "",
-        "slot" : "CLASS_LABEL",
-        "classDeclarationId" : "decl:e1486c2b-ab50-4756-b834-53f86889feeb",
-        "contextClassName" : "",
-        "contextFieldPath" : "",
-        "contextClassDeclarationId" : ""
-      },
-      "recipe" : {
-        "providerId" : "wikidata",
-        "operationId" : "label",
-        "parameters" : {
-          "@class" : "java.util.ImmutableCollections$MapN"
-        }
-      }
-    }, {
-      "target" : {
-        "scope" : "CLASS_NAMES",
-        "className" : "Jotunn",
-        "fieldPath" : "",
-        "slot" : "CLASS_ALIASES",
-        "classDeclarationId" : "decl:e1486c2b-ab50-4756-b834-53f86889feeb",
-        "contextClassName" : "",
-        "contextFieldPath" : "",
-        "contextClassDeclarationId" : ""
-      },
-      "recipe" : {
-        "providerId" : "wikidata",
-        "operationId" : "aliases",
-        "parameters" : {
-          "@class" : "java.util.ImmutableCollections$MapN"
-        }
-      }
-    } ] ],
-    "canonical" : {
-      "@class" : "domain.config.CanonicalSpec",
-      "keyFields" : [ "java.util.ArrayList", [ ] ],
-      "reductions" : {
-        "@class" : "java.util.LinkedHashMap"
-      },
-      "missingKeyPolicy" : "INCOMPLETE_GROUP",
-      "duplicatePolicy" : [ "domain.config.CanonicalSpec$DuplicatePolicy", "KEEP_ONE" ],
-      "displayNameMode" : "LABEL",
-      "displayNameField" : "",
-      "displayNameTemplate" : "",
-      "labelLanguage" : "en",
-      "primaryListField" : ""
-    }
-  }, {
-    "@class" : "domain.config.GeneratedClassModel",
-    "declarationId" : "decl:0a68c036-7e7a-46ce-b2ad-22bed0bbcbbe",
-    "className" : "NorseGiant",
-    "baseClassName" : "NorseCharacter",
-    "baseClassId" : "decl:44a3fc15-b391-4fae-9a7d-f50c7bd1c507",
-    "discriminatorPid" : "P31",
-    "discriminatorQid" : "Q3707571",
-    "subclassCondition" : {
-      "kind" : "PROPERTY_VALUE",
-      "propertyPid" : "P31",
-      "qid" : "Q3707571",
-      "includeDescendants" : true
-    },
-    "alias" : "",
-    "importedFrom" : "",
-    "classKind" : "SOURCE",
-    "graphSource" : null,
-    "generationDepth" : 1,
-    "instanceMapping" : {
-      "@class" : "domain.config.FieldSourceMapping",
-      "sourceQid" : "",
-      "sourceLabel" : "Norse giant",
-      "propertyPid" : "",
-      "propertyLabel" : "instance of",
-      "qualifierPid" : "",
-      "qualifierLabel" : "",
-      "subjectField" : "",
-      "matchValueField" : "",
-      "matchRoleField" : "",
-      "inverseField" : "",
-      "direction" : "ITEM_TO_ROOT",
-      "requireLabel" : true,
-      "labelLanguage" : "en",
-      "valueLanguage" : "",
-      "requireSitelink" : false,
-      "limit" : 500,
-      "rankBy" : "",
-      "rankDescending" : true,
-      "productionKind" : "AUTO",
-      "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
-      "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
-      "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
-      "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
-      "sourceType" : "SPARQL"
-    },
-    "membership" : {
-      "kind" : "UNBOUNDED",
-      "qids" : [ "java.util.ImmutableCollections$ListN", [ ] ],
-      "relationPid" : "",
-      "selectionName" : "",
-      "selectionId" : "",
-      "includeDescendants" : false
-    },
-    "fields" : [ "java.util.ArrayList", [ ] ],
-    "seedQids" : [ "java.util.ArrayList", [ ] ],
-    "populationMode" : "GENERATED",
-    "sourceBindings" : [ "java.util.ArrayList", [ {
-      "target" : {
-        "scope" : "CLASS_POPULATION",
-        "className" : "NorseGiant",
-        "fieldPath" : "",
-        "slot" : "CLASS_POPULATION",
-        "classDeclarationId" : "decl:0a68c036-7e7a-46ce-b2ad-22bed0bbcbbe",
-        "contextClassName" : "",
-        "contextFieldPath" : "",
-        "contextClassDeclarationId" : ""
-      },
-      "recipe" : {
-        "providerId" : "wikidata",
-        "operationId" : "statement-membership",
-        "parameters" : {
-          "@class" : "java.util.ImmutableCollections$MapN",
-          "includeSubclasses" : "true",
-          "property" : "P31",
-          "values" : "Q16513904,Q131087,Q4466392"
-        }
-      }
-    }, {
-      "target" : {
-        "scope" : "CLASS_IDENTITY",
-        "className" : "NorseGiant",
-        "fieldPath" : "",
-        "slot" : "CLASS_IDENTITY",
-        "classDeclarationId" : "decl:0a68c036-7e7a-46ce-b2ad-22bed0bbcbbe",
-        "contextClassName" : "",
-        "contextFieldPath" : "",
-        "contextClassDeclarationId" : ""
-      },
-      "recipe" : {
-        "providerId" : "wikidata",
-        "operationId" : "identifier",
-        "parameters" : {
-          "@class" : "java.util.ImmutableCollections$MapN"
-        }
-      }
-    }, {
-      "target" : {
-        "scope" : "CLASS_NAMES",
-        "className" : "NorseGiant",
-        "fieldPath" : "",
-        "slot" : "CLASS_LABEL",
-        "classDeclarationId" : "decl:0a68c036-7e7a-46ce-b2ad-22bed0bbcbbe",
-        "contextClassName" : "",
-        "contextFieldPath" : "",
-        "contextClassDeclarationId" : ""
-      },
-      "recipe" : {
-        "providerId" : "wikidata",
-        "operationId" : "label",
-        "parameters" : {
-          "@class" : "java.util.ImmutableCollections$MapN"
-        }
-      }
-    }, {
-      "target" : {
-        "scope" : "CLASS_NAMES",
-        "className" : "NorseGiant",
-        "fieldPath" : "",
-        "slot" : "CLASS_ALIASES",
-        "classDeclarationId" : "decl:0a68c036-7e7a-46ce-b2ad-22bed0bbcbbe",
-        "contextClassName" : "",
-        "contextFieldPath" : "",
-        "contextClassDeclarationId" : ""
-      },
-      "recipe" : {
-        "providerId" : "wikidata",
-        "operationId" : "aliases",
-        "parameters" : {
-          "@class" : "java.util.ImmutableCollections$MapN"
-        }
-      }
-    } ] ],
-    "canonical" : {
-      "@class" : "domain.config.CanonicalSpec",
-      "keyFields" : [ "java.util.ArrayList", [ ] ],
-      "reductions" : {
-        "@class" : "java.util.LinkedHashMap"
-      },
-      "missingKeyPolicy" : "INCOMPLETE_GROUP",
-      "duplicatePolicy" : [ "domain.config.CanonicalSpec$DuplicatePolicy", "KEEP_ONE" ],
-      "displayNameMode" : "LABEL",
-      "displayNameField" : "",
-      "displayNameTemplate" : "",
-      "labelLanguage" : "en",
-      "primaryListField" : ""
-    }
-  }, {
-    "@class" : "domain.config.GeneratedClassModel",
-    "declarationId" : "decl:6deaa4bc-9029-4a6b-8e4f-9035ff95f853",
-    "className" : "NorseDwarf",
-    "baseClassName" : "NorseCharacter",
-    "baseClassId" : "decl:44a3fc15-b391-4fae-9a7d-f50c7bd1c507",
-    "discriminatorPid" : "",
-    "discriminatorQid" : "",
-    "subclassCondition" : {
-      "kind" : "NONE",
-      "includeDescendants" : false
-    },
-    "alias" : "",
-    "importedFrom" : "",
-    "classKind" : "SOURCE",
-    "graphSource" : null,
-    "generationDepth" : 1,
-    "instanceMapping" : {
-      "@class" : "domain.config.FieldSourceMapping",
-      "sourceQid" : "",
-      "sourceLabel" : "Norse dwarves",
-      "propertyPid" : "",
-      "propertyLabel" : "instance of",
-      "qualifierPid" : "",
-      "qualifierLabel" : "",
-      "subjectField" : "",
-      "matchValueField" : "",
-      "matchRoleField" : "",
-      "inverseField" : "",
-      "direction" : "ITEM_TO_ROOT",
-      "requireLabel" : true,
-      "labelLanguage" : "en",
-      "valueLanguage" : "",
-      "requireSitelink" : false,
-      "limit" : 500,
-      "rankBy" : "",
-      "rankDescending" : true,
-      "productionKind" : "AUTO",
-      "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
-      "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
-      "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
-      "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
-      "sourceType" : "SPARQL"
-    },
-    "membership" : {
-      "kind" : "RELATION",
-      "qids" : [ "java.util.ImmutableCollections$List12", [ "Q2738581" ] ],
-      "relationPid" : "P31",
-      "selectionName" : "",
-      "selectionId" : "",
-      "includeDescendants" : true
-    },
-    "fields" : [ "java.util.ArrayList", [ ] ],
-    "seedQids" : [ "java.util.ArrayList", [ ] ],
-    "populationSource" : {
-      "providerId" : "wikidata",
-      "operationId" : "statement-membership",
-      "parameters" : {
-        "@class" : "java.util.ImmutableCollections$MapN",
-        "includeSubclasses" : "true",
-        "property" : "P31",
-        "values" : "Q2738581"
-      }
-    },
-    "populationMode" : "GENERATED",
-    "sourceBindings" : [ "java.util.ArrayList", [ {
-      "target" : {
-        "scope" : "CLASS_POPULATION",
-        "className" : "NorseDwarf",
-        "fieldPath" : "",
-        "slot" : "CLASS_POPULATION",
-        "classDeclarationId" : "decl:6deaa4bc-9029-4a6b-8e4f-9035ff95f853",
-        "contextClassName" : "",
-        "contextFieldPath" : "",
-        "contextClassDeclarationId" : ""
-      },
-      "recipe" : {
-        "providerId" : "wikidata",
-        "operationId" : "statement-membership",
-        "parameters" : {
-          "@class" : "java.util.ImmutableCollections$MapN",
-          "includeSubclasses" : "true",
-          "property" : "P31",
-          "values" : "Q2738581"
-        }
-      }
-    }, {
-      "target" : {
-        "scope" : "CLASS_IDENTITY",
-        "className" : "NorseDwarf",
-        "fieldPath" : "",
-        "slot" : "CLASS_IDENTITY",
-        "classDeclarationId" : "decl:6deaa4bc-9029-4a6b-8e4f-9035ff95f853",
-        "contextClassName" : "",
-        "contextFieldPath" : "",
-        "contextClassDeclarationId" : ""
-      },
-      "recipe" : {
-        "providerId" : "wikidata",
-        "operationId" : "identifier",
-        "parameters" : {
-          "@class" : "java.util.ImmutableCollections$MapN"
-        }
-      }
-    }, {
-      "target" : {
-        "scope" : "CLASS_NAMES",
-        "className" : "NorseDwarf",
-        "fieldPath" : "",
-        "slot" : "CLASS_LABEL",
-        "classDeclarationId" : "decl:6deaa4bc-9029-4a6b-8e4f-9035ff95f853",
-        "contextClassName" : "",
-        "contextFieldPath" : "",
-        "contextClassDeclarationId" : ""
-      },
-      "recipe" : {
-        "providerId" : "wikidata",
-        "operationId" : "label",
-        "parameters" : {
-          "@class" : "java.util.ImmutableCollections$MapN"
-        }
-      }
-    }, {
-      "target" : {
-        "scope" : "CLASS_NAMES",
-        "className" : "NorseDwarf",
-        "fieldPath" : "",
-        "slot" : "CLASS_ALIASES",
-        "classDeclarationId" : "decl:6deaa4bc-9029-4a6b-8e4f-9035ff95f853",
         "contextClassName" : "",
         "contextFieldPath" : "",
         "contextClassDeclarationId" : ""
@@ -1450,153 +838,6 @@
     }
   }, {
     "@class" : "domain.config.GeneratedClassModel",
-    "declarationId" : "decl:590be49d-9028-4728-8d52-84c91abfc2cc",
-    "className" : "NorseRealm",
-    "baseClassName" : "NorseLocation",
-    "baseClassId" : "decl:f1512696-4799-4f5e-be39-ddda0d23fdff",
-    "discriminatorPid" : "P361",
-    "discriminatorQid" : "Q1798538",
-    "subclassCondition" : {
-      "kind" : "PROPERTY_VALUE",
-      "propertyPid" : "P361",
-      "qid" : "Q1798538",
-      "includeDescendants" : false
-    },
-    "alias" : "",
-    "importedFrom" : "",
-    "classKind" : "SOURCE",
-    "graphSource" : null,
-    "generationDepth" : 1,
-    "instanceMapping" : {
-      "@class" : "domain.config.FieldSourceMapping",
-      "sourceQid" : "",
-      "sourceLabel" : "",
-      "propertyPid" : "",
-      "propertyLabel" : "",
-      "qualifierPid" : "",
-      "qualifierLabel" : "",
-      "subjectField" : "",
-      "matchValueField" : "",
-      "matchRoleField" : "",
-      "inverseField" : "",
-      "direction" : "ITEM_TO_ROOT",
-      "requireLabel" : true,
-      "labelLanguage" : "en",
-      "valueLanguage" : "",
-      "requireSitelink" : false,
-      "limit" : 500,
-      "rankBy" : "",
-      "rankDescending" : true,
-      "productionKind" : "AUTO",
-      "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
-      "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
-      "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
-      "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
-      "sourceType" : "SPARQL"
-    },
-    "membership" : {
-      "kind" : "UNBOUNDED",
-      "qids" : [ "java.util.ImmutableCollections$ListN", [ ] ],
-      "relationPid" : "",
-      "selectionName" : "",
-      "selectionId" : "",
-      "includeDescendants" : false
-    },
-    "fields" : [ "java.util.ArrayList", [ ] ],
-    "seedQids" : [ "java.util.ArrayList", [ ] ],
-    "populationMode" : "GENERATED",
-    "sourceBindings" : [ "java.util.ArrayList", [ {
-      "target" : {
-        "scope" : "CLASS_POPULATION",
-        "className" : "NorseRealm",
-        "fieldPath" : "",
-        "slot" : "CLASS_POPULATION",
-        "classDeclarationId" : "decl:590be49d-9028-4728-8d52-84c91abfc2cc",
-        "contextClassName" : "",
-        "contextFieldPath" : "",
-        "contextClassDeclarationId" : ""
-      },
-      "recipe" : {
-        "providerId" : "wikidata",
-        "operationId" : "statement-membership",
-        "parameters" : {
-          "@class" : "java.util.ImmutableCollections$MapN",
-          "includeSubclasses" : "true",
-          "property" : "P31",
-          "values" : "Q24334976"
-        }
-      }
-    }, {
-      "target" : {
-        "scope" : "CLASS_IDENTITY",
-        "className" : "NorseRealm",
-        "fieldPath" : "",
-        "slot" : "CLASS_IDENTITY",
-        "classDeclarationId" : "decl:590be49d-9028-4728-8d52-84c91abfc2cc",
-        "contextClassName" : "",
-        "contextFieldPath" : "",
-        "contextClassDeclarationId" : ""
-      },
-      "recipe" : {
-        "providerId" : "wikidata",
-        "operationId" : "identifier",
-        "parameters" : {
-          "@class" : "java.util.ImmutableCollections$MapN"
-        }
-      }
-    }, {
-      "target" : {
-        "scope" : "CLASS_NAMES",
-        "className" : "NorseRealm",
-        "fieldPath" : "",
-        "slot" : "CLASS_LABEL",
-        "classDeclarationId" : "decl:590be49d-9028-4728-8d52-84c91abfc2cc",
-        "contextClassName" : "",
-        "contextFieldPath" : "",
-        "contextClassDeclarationId" : ""
-      },
-      "recipe" : {
-        "providerId" : "wikidata",
-        "operationId" : "label",
-        "parameters" : {
-          "@class" : "java.util.ImmutableCollections$MapN"
-        }
-      }
-    }, {
-      "target" : {
-        "scope" : "CLASS_NAMES",
-        "className" : "NorseRealm",
-        "fieldPath" : "",
-        "slot" : "CLASS_ALIASES",
-        "classDeclarationId" : "decl:590be49d-9028-4728-8d52-84c91abfc2cc",
-        "contextClassName" : "",
-        "contextFieldPath" : "",
-        "contextClassDeclarationId" : ""
-      },
-      "recipe" : {
-        "providerId" : "wikidata",
-        "operationId" : "aliases",
-        "parameters" : {
-          "@class" : "java.util.ImmutableCollections$MapN"
-        }
-      }
-    } ] ],
-    "canonical" : {
-      "@class" : "domain.config.CanonicalSpec",
-      "keyFields" : [ "java.util.ArrayList", [ ] ],
-      "reductions" : {
-        "@class" : "java.util.LinkedHashMap"
-      },
-      "missingKeyPolicy" : "INCOMPLETE_GROUP",
-      "duplicatePolicy" : [ "domain.config.CanonicalSpec$DuplicatePolicy", "KEEP_ONE" ],
-      "displayNameMode" : "LABEL",
-      "displayNameField" : "",
-      "displayNameTemplate" : "",
-      "labelLanguage" : "en",
-      "primaryListField" : ""
-    }
-  }, {
-    "@class" : "domain.config.GeneratedClassModel",
     "declarationId" : "decl:446c9be5-633e-4b32-a78a-9dc5a49272db",
     "className" : "NorseArtifact",
     "baseClassName" : "MythologicalArtifact",
@@ -1922,7 +1163,79 @@
     "classKind" : "SOURCE",
     "graphSource" : null,
     "groupSpec" : {
-      "membersField" : "members"
+      "membersField" : "members",
+      "generatedGroups" : [ "java.util.ImmutableCollections$ListN", [ {
+        "id" : "decl:5c958803-fe9a-4246-8588-613ea031d230",
+        "name" : "Jötnar",
+        "existingQid" : "Q210053",
+        "population" : {
+          "className" : "NorseCharacter",
+          "matching" : {
+            "kind" : "RELATION",
+            "qids" : [ "java.util.ImmutableCollections$List12", [ "Q24267081" ] ],
+            "relationPid" : "P31",
+            "selectionName" : "",
+            "selectionId" : "",
+            "includeDescendants" : true
+          }
+        }
+      }, {
+        "id" : "decl:6ae73b39-014b-4ca4-a869-5b722efb7d16",
+        "name" : "Norse dwarfs",
+        "population" : {
+          "className" : "NorseCharacter",
+          "matching" : {
+            "kind" : "RELATION",
+            "qids" : [ "java.util.ImmutableCollections$List12", [ "Q2738581" ] ],
+            "relationPid" : "P31",
+            "selectionName" : "",
+            "selectionId" : "",
+            "includeDescendants" : true
+          }
+        }
+      }, {
+        "id" : "decl:7a91b10b-098a-4489-9041-705e0d144006",
+        "name" : "Norse giants",
+        "population" : {
+          "className" : "NorseCharacter",
+          "matching" : {
+            "kind" : "RELATION",
+            "qids" : [ "java.util.ImmutableCollections$List12", [ "Q3707571", "Q24267081" ] ],
+            "relationPid" : "P31",
+            "selectionName" : "",
+            "selectionId" : "",
+            "includeDescendants" : true
+          }
+        }
+      }, {
+        "id" : "decl:65da1bbb-2e9d-41b9-ab86-1e028ed3faad",
+        "name" : "Norse deities",
+        "population" : {
+          "className" : "NorseCharacter",
+          "matching" : {
+            "kind" : "RELATION",
+            "qids" : [ "java.util.ImmutableCollections$List12", [ "Q16513881" ] ],
+            "relationPid" : "P31",
+            "selectionName" : "",
+            "selectionId" : "",
+            "includeDescendants" : true
+          }
+        }
+      }, {
+        "id" : "decl:a2c431af-5949-4029-bfa1-c89ad0db7962",
+        "name" : "Norse realms",
+        "population" : {
+          "className" : "NorseLocation",
+          "matching" : {
+            "kind" : "RELATION",
+            "qids" : [ "java.util.ImmutableCollections$List12", [ "Q1798538" ] ],
+            "relationPid" : "P361",
+            "selectionName" : "",
+            "selectionId" : "",
+            "includeDescendants" : false
+          }
+        }
+      } ] ]
     },
     "generationDepth" : 1,
     "instanceMapping" : {

@@ -201,6 +201,10 @@ public final class ProjectBuild {
             boolean generated = false;
             for (BuildOperation operation : model.buildOperations()) {
                 String description = operation.describe(model);
+                if (operation.kind() == BuildOperation.Kind.SAVE_PROJECT_RESULT
+                        && GeneratedGroups.configured(model)) {
+                    description = "Fill generated groups and save project";
+                }
                 String problem = misordered.get(operation.declarationId());
                 Step step = problem == null
                         ? planStep(operation, description, model, storage, saved, planning,
@@ -729,8 +733,23 @@ public final class ProjectBuild {
                     }
                 }
                 case SAVE_PROJECT_RESULT -> {
+                    List<WikidataDynamicObject> pool;
+                    try {
+                        if (run == null && GeneratedGroups.configured(model)) {
+                            run = loaded(model, storage, snapshot, say);
+                        }
+                        pool = run == null ? List.of()
+                                : GeneratedGroups.apply(model, run.dynamicObjects(), context, say);
+                    } catch (Exception failure) {
+                        if (context.cancellation() != null) context.cancellation().throwIfCancelled();
+                        outcome = State.INCOMPLETE;
+                        record(done, new Done(step, Action.STOPPED,
+                                "Could not fill generated groups: " + failure.getMessage()),
+                                outcome, observer, model.name());
+                        continue;
+                    }
                     ProjectSave save = ProjectSave.plan(new ProjectSave.Input(model,
-                            run == null ? null : new ProjectSave.Run(run.dynamicObjects(),
+                            run == null ? null : new ProjectSave.Run(pool,
                                     run.loadedDeclarations(),
                                     run.selfReferenceAudit().ledger(), run.modelSnapshot(),
                                     run.generatedFromSignature()),

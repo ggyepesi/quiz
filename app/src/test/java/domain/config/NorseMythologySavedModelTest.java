@@ -137,27 +137,21 @@ class NorseMythologySavedModelTest {
         // Valkyries (Q131087) and the Norse-specific Thurse branch (Q4466392) are
         // character carriers that the broad Norse-character class alone misses.
         assertPopulation(model, "NorseCharacter", "MythologicalCharacter",
-                "Q16513904", "Q131087", "Q4466392");
-        assertPopulation(model, "NorseDeity", "NorseCharacter", "Q16513881");
-        // Wikidata does not place Jötunn under "giant"; the model does: every jötunn is a
-        // NorseGiant, while Jotunn keeps its own Jötunn population, not narrowed by the
-        // giant condition.
-        assertPopulation(model, "Jotunn", "NorseGiant", "Q24267081");
-        assertTrue(model.isSameOrSubclass("Jotunn", "NorseCharacter"));
-        GeneratedClassModel giant = model.findClass("NorseGiant");
-        assertNotNull(giant);
-        assertEquals("NorseCharacter", giant.baseClassName());
-        assertEquals(EntityBound.Kind.UNBOUNDED, giant.membership().kind());
-        assertEquals(SubclassCondition.propertyValue("P31", "Q3707571", true),
-                giant.subclassCondition());
-        assertEquals(MembershipPattern.CONDITIONED_SUBCLASS,
-                MembershipPattern.of(giant, model));
-        String giantQuery = RuleNodeQueryBuilder.valuesQuery(
-                domain.compile.rule.RuleTreeCompiler.compileClass(giant, model));
-        for (String qid : List.of("Q16513904", "Q131087", "Q4466392", "Q3707571")) {
-            assertTrue(giantQuery.contains("wd:" + qid), giantQuery);
+                "Q16513904", "Q131087", "Q4466392", "Q16513881", "Q24267081", "Q2738581");
+        for (String formerClass : List.of("Jotunn", "NorseDwarf", "NorseGiant", "NorseDeity", "NorseRealm")) {
+            assertNull(model.findClass(formerClass), formerClass);
         }
-        assertPopulation(model, "NorseDwarf", "NorseCharacter", "Q2738581");
+        var groups = model.findClass("NorseGroup").groupSpec().generatedGroups();
+        assertEquals(List.of("Jötnar", "Norse dwarfs", "Norse giants", "Norse deities", "Norse realms"),
+                groups.stream().map(GeneratedGroupRule::name).toList());
+        assertEquals("Q210053", groups.getFirst().existingQid());
+        assertEquals(List.of("Q24267081"), groups.getFirst().population().matching().qids());
+        assertEquals(List.of("Q2738581"), groups.get(1).population().matching().qids());
+        assertEquals(List.of("Q3707571", "Q24267081"), groups.get(2).population().matching().qids());
+        assertEquals(List.of("Q16513881"), groups.get(3).population().matching().qids());
+        assertEquals("NorseLocation", groups.getLast().population().className());
+        assertEquals(EntityBound.relation("P361", List.of("Q1798538"), false),
+                groups.getLast().population().matching());
         GeneratedClassModel creature = model.findClass("NorseCreature");
         assertNotNull(creature);
         assertEquals("MythologicalCreature", creature.baseClassName());
@@ -167,29 +161,6 @@ class NorseMythologySavedModelTest {
         assertPopulation(model, "NorseAnimal", "NorseCreature",
                 "Q16514343", "Q24336784");
         assertPopulation(model, "NorseLocation", "MythologicalLocation", "Q24334976");
-        GeneratedClassModel realm = model.findClass("NorseRealm");
-        assertNotNull(realm);
-        assertEquals("NorseLocation", realm.baseClassName());
-        assertEquals(EntityBound.Kind.UNBOUNDED, realm.membership().kind());
-        // A realm is a Norse location that Wikidata states is part of Norse cosmology
-        // (Q1798538): a condition on the location population, not a hand-kept QID list.
-        // An entity-kind rule cannot do this: it only types entities whose class is not
-        // already known, and every world is already a NorseLocation.
-        assertTrue(realm.seedQids().isEmpty(), "no hand-kept world list");
-        assertEquals(SubclassCondition.propertyValue("P361", "Q1798538"),
-                realm.subclassCondition());
-        assertTrue(model.entityKindRules().stream()
-                .noneMatch(rule -> rule.className().equals("NorseRealm")));
-        String realmQuery = RuleNodeQueryBuilder.valuesQuery(
-                domain.compile.rule.RuleTreeCompiler.compileClass(realm, model));
-        assertTrue(realmQuery.contains("wdt:P361 wd:Q1798538"), realmQuery);
-        assertTrue(realmQuery.contains("wd:Q24334976"), realmQuery);
-        // It has a population (its base's, narrowed), so it is neither "Unconfigured" in
-        // the editor nor a schema-only base whose members a save may drop unguarded.
-        assertEquals(MembershipPattern.CONDITIONED_SUBCLASS, MembershipPattern.of(realm, model));
-        assertEquals("Subclass by condition (P361 = Q1798538)",
-                MembershipPattern.describe(realm, model));
-        assertFalse(MembershipPattern.schemaOnlyBase(realm, model));
         assertPopulation(model, "NorseArtifact", "MythologicalArtifact", "Q16521098");
         assertPopulation(model, "NorseEvent", "MythologicalEvent", "Q24336490");
         // These are deliberately Norse-specific work classes. The global literary-work
@@ -229,16 +200,6 @@ class NorseMythologySavedModelTest {
         assertEquals("members", model.findClass("NorseGroup").groupSpec().membersField());
         var sourcePlan = ModelSourceExecutionPlan.compileStored(
                 model, domain.datasource.Datasources.standard());
-        // A conditioned subclass runs its base's location query, narrowed by its own
-        // P361 = Norse cosmology condition (asserted on the compiled query above): the
-        // 2026-11-24 build produced exactly 12 realms. Evidence-derived kinds, which must
-        // not inherit a query, are covered by PopulationSourceExecutionTest.
-        assertNotNull(sourcePlan.step(
-                        domain.datasource.api.SourceBindingTarget
-                                .classPopulation("NorseRealm")),
-                "a conditioned subclass is acquired through its base's population");
-        assertTrue(domain.build.PopulationSourceExecution.resolve(
-                        model, realm, sourcePlan).available());
         assertTrue(sourcePlan.steps().stream().anyMatch(step ->
                 step.target().className().equals("MythologicalGroup")
                         && step.target().fieldPath().equals("members")

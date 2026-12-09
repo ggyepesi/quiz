@@ -72,21 +72,23 @@ class SingleRootClassModelPanelTest {
             assertTrue(baseSettings.children().stream().filter(node -> node.caption().equals("Used by"))
                     .flatMap(node -> node.children().stream())
                     .anyMatch(node -> node.caption().equals("Subclass: NorseCharacter")));
-            var giant = project.findClass("NorseGiant");
-            assertTrue(renderedTextOf(panel, giant).contains("Superclass: NorseCharacter"));
-            var jotunn = project.findClass("Jotunn");
-            assertTrue(renderedTextOf(panel, jotunn).contains("Superclass: NorseGiant"));
+            assertEquals(List.of("Jötnar", "Norse dwarfs", "Norse giants", "Norse deities", "Norse realms"),
+                    java.util.Collections.list(nodeFor(root,
+                            SingleRootClassModelPanel.ConfigurationSection.GENERATED_GROUPS).children()).stream()
+                            .map(Object::toString).toList());
+            var wolf = project.findClass("NorseAnimal");
+            assertTrue(renderedTextOf(panel, wolf).contains("Superclass: NorseCreature"));
             var work = project.findClass("NorseLiteraryWork");
             assertSame(root, nodeFor(root, work).getParent());
             assertTrue(renderedTextOf(panel, work).contains("Superclass: MythologicalWork"));
             panel.selectClass(base);
             assertFalse(button(panel, "Rename class").isEnabled());
             assertFalse(button(panel, "Add field").isEnabled());
-            panel.selectClass(jotunn);
-            assertSame(jotunn, panel.selectedUserObject());
+            panel.selectClass(wolf);
+            assertSame(wolf, panel.selectedUserObject());
             assertTrue(button(panel, "Rename class").isEnabled());
             panel.refresh();
-            assertSame(jotunn, panel.selectedUserObject());
+            assertSame(wolf, panel.selectedUserObject());
         });
     }
 

@@ -7,6 +7,7 @@ import domain.config.FieldRenderMode;
 import domain.config.FieldSourceType;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedFieldModel;
+import domain.config.GeneratedGroupRule;
 import domain.config.GeneratedProjectModel;
 import domain.config.ClassExtensionRules;
 import domain.config.GroupClassSpec;
@@ -61,6 +62,9 @@ final class ClassHeaderEditor extends JPanel {
     private final JCheckBox childGroupMembers = new JCheckBox("Groups include their child groups’ members");
     private final JCheckBox memberBranches = new JCheckBox("Show members with children as branches");
     private final JCheckBox excludeFromQuiz = new JCheckBox("Hide as quiz input");
+    private final ConfiguredConstructList<GeneratedGroupRule, GeneratedGroupRuleForm.Members> generatedGroups =
+            new ConfiguredConstructList<>("Generated groups");
+    private final GeneratedGroupRuleForm generatedGroup;
 
     private final Supplier<GeneratedProjectModel> project;
     private Consumer<Boolean> baseSelectionChanged = ignored -> { };
@@ -72,6 +76,7 @@ final class ClassHeaderEditor extends JPanel {
     ClassHeaderEditor(Supplier<GeneratedProjectModel> project) {
         super(new GridBagLayout());
         this.project = project == null ? () -> null : project;
+        generatedGroup = new GeneratedGroupRuleForm(this.project);
         buildUi();
         refreshGroupScope();
     }
@@ -146,6 +151,22 @@ final class ClassHeaderEditor extends JPanel {
         excludeFromQuiz.setName("class.excludeFromQuiz");
         excludeFromQuiz.setToolTipText("Hide this class in desktop QuizApp. Its instances, fields and groups stay available elsewhere.");
         GridBagUtils.labeledRow(this, c, 9, "QuizApp:", excludeFromQuiz);
+        generatedGroups.setName("class.generatedGroups");
+        generatedGroups.setToolTipText("Named groups of this class that Build creates or fills "
+                + "from the chosen member population.");
+        generatedGroups.kinds(List.of(GeneratedGroupRuleForm.Members.values()));
+        generatedGroups.factory(generatedGroup::create);
+        generatedGroups.describe(rule -> (rule.name().isBlank() ? "(unnamed)" : rule.name())
+                + " · " + rule.population().description());
+        generatedGroups.selectionChanged(generatedGroup::show);
+        generatedGroup.onChange(generatedGroups::replaceSelected);
+        GridBagUtils.wideRow(this, 10, generatedGroups);
+        GridBagUtils.wideRow(this, 11, generatedGroup);
+    }
+
+    /** Adding, removing or reordering a generated group changes the class's configuration. */
+    void onGeneratedGroupsChanged(Runnable listener) {
+        generatedGroups.onChange(listener);
     }
 
     void onBaseSelectionChanged(Consumer<Boolean> listener) {
@@ -180,6 +201,7 @@ final class ClassHeaderEditor extends JPanel {
         baseSelectionChanged.accept(hasSelectedBase());
 
         var spec = value == null ? null : value.groupSpec();
+        generatedGroups.show(spec == null ? List.of() : spec.generatedGroups());
         groupClass.setSelected(spec != null);
         showMemberFields(spec == null ? null : spec.membersField(), true);
         newMembersName.setText("members");
@@ -241,6 +263,12 @@ final class ClassHeaderEditor extends JPanel {
         groupMembersField.setVisible(group);
         newMembersField.setVisible(group && creating);
         directGroupInstances.setVisible(group);
+        boolean editable = clazz != null && !clazz.isImported();
+        generatedGroups.setVisible(group);
+        generatedGroups.setEnabled(editable);
+        generatedGroups.allowAdding(editable);
+        generatedGroup.setEditable(editable);
+        generatedGroup.setVisible(group && generatedGroups.selected() != null);
         directGroupInstances.setEnabled(clazz != null && !clazz.isImported());
         var field = fieldsWithSelectedBase(clazz).stream()
                 .filter(candidate -> candidate.name().equals(members)).findFirst().orElse(null);
@@ -298,7 +326,7 @@ final class ClassHeaderEditor extends JPanel {
         if (CREATE_MEMBERS_FIELD.equals(members)) members = createMembersField(clazz);
         return new GroupClassSpec(members, directGroupInstances.isSelected(),
                 childGroupMembers.isVisible() && childGroupMembers.isSelected(),
-                memberBranches.isVisible() && memberBranches.isSelected());
+                memberBranches.isVisible() && memberBranches.isSelected(), generatedGroups.values());
     }
 
     private String createMembersField(GeneratedClassModel clazz) {

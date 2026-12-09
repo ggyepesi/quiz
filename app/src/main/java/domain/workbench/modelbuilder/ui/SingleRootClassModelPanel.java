@@ -21,6 +21,7 @@ public class SingleRootClassModelPanel extends JPanel {
     public enum ConfigurationSection {
         VOCABULARIES("Vocabularies / populations"),
         TEXT_SOURCES("Text sources"),
+        GENERATED_GROUPS("Generated groups"),
         USES("Uses");
         private final String label;
         ConfigurationSection(String label) { this.label = label; }
@@ -587,6 +588,7 @@ public class SingleRootClassModelPanel extends JPanel {
 
         var usesNode = new DefaultMutableTreeNode(ConfigurationSection.USES);
         Map<String, DefaultMutableTreeNode> imports = new LinkedHashMap<>();
+        var groupsNode = new DefaultMutableTreeNode(ConfigurationSection.GENERATED_GROUPS);
         for (ModelUse use : ModelUse.of(projectModel)) {
             var node = new DefaultMutableTreeNode(use);
             imports.put(use.modelName(), node);
@@ -616,8 +618,17 @@ public class SingleRootClassModelPanel extends JPanel {
                 importedModel.add(classNode);
             } else {
                 projectNode.add(classNode);
+                if (cls.groupSpec() != null) {
+                    for (var group : cls.groupSpec().generatedGroups()) {
+                        var groupNode = new DefaultMutableTreeNode(group.name());
+                        groupNode.add(new DefaultMutableTreeNode("Group class: " + cls.className()));
+                        groupNode.add(new DefaultMutableTreeNode("Members from: " + group.population().description()));
+                        groupsNode.add(groupNode);
+                    }
+                }
             }
         }
+        if (groupsNode.getChildCount() != 0) projectNode.add(groupsNode);
 
         // Always present: this is also how an empty domain creates its FIRST
         // vocabulary now that configuration lives in the tree rather than a header button.

@@ -92,6 +92,7 @@ public final class ConfigurationReferenceInventory {
         AGGREGATE_TARGET_FIELD,
         AGGREGATE_SOURCE_FIELD,
         GROUP_MEMBERS_FIELD,
+        GENERATED_GROUP_MEMBER_CLASS,
         CANONICAL_KEY_FIELD,
         CANONICAL_REDUCTION_FIELD,
         DISPLAY_NAME_FIELD,
@@ -411,6 +412,13 @@ public final class ConfigurationReferenceInventory {
                 addField(entries, owner, fieldTarget(project, clazz.className(),
                                 group.membersField()), Relation.GROUP_MEMBERS_FIELD,
                         "group members field", true, null);
+                for (var rule : group.generatedGroups()) {
+                    String memberClass = rule.population().className();
+                    add(entries, owner, classTarget(project, "", memberClass),
+                            Relation.GENERATED_GROUP_MEMBER_CLASS, "members of " + rule.name(),
+                            true, (id, name) -> clazz.groupSpec(
+                                    clazz.groupSpec().renameMemberClass(memberClass, name)));
+                }
             }
             SubclassCondition subclass = clazz.subclassCondition();
             EntityBound membership = clazz.membership();

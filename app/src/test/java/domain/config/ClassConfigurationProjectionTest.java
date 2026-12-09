@@ -9,7 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * The population node used to ask only whether a class had a catalogue population recipe,
- * so NorseGiant and NorseRealm (subclass by condition), every class filled by being
+ * so a subclass by condition, every class filled by being
  * referenced, and DeityGroup (a Wikipedia category population) were offered
  * "+ Configure population source" as if nothing were set. Blank means unset, and nothing
  * else: the node reads the same membership decision generation uses.
@@ -18,9 +18,11 @@ class ClassConfigurationProjectionTest {
 
     @Test void aConfiguredPopulationIsNeverOfferedAsAnEmptySlot() throws Exception {
         GeneratedProjectModel norse = load("norsemythology");
-        assertPopulation(norse, "NorseGiant", ConfigurationNode.Kind.STORED_CONFIGURATION,
-                "Population: Subclass by condition");
-        assertPopulation(norse, "NorseRealm", ConfigurationNode.Kind.STORED_CONFIGURATION,
+        var conditioned = new GeneratedClassModel("ConditionedPlace");
+        conditioned.baseClassName("NorseLocation");
+        conditioned.subclassCondition(SubclassCondition.propertyValue("P361", "Q1798538"));
+        norse.addClass(conditioned);
+        assertPopulation(norse, conditioned.className(), ConfigurationNode.Kind.STORED_CONFIGURATION,
                 "Population: Subclass by condition");
         assertPopulation(norse, "NorseLiteraryWork", ConfigurationNode.Kind.STORED_CONFIGURATION,
                 "Population: Seeded");

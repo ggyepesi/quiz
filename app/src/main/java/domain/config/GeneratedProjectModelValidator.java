@@ -210,6 +210,32 @@ public final class GeneratedProjectModelValidator {
                     "Member branches require a group members field of this class's type "
                             + "and ‘Only this class forms groups’ enabled."));
         }
+        var groupIds = new java.util.HashSet<String>();
+        var groupNames = new java.util.HashSet<String>();
+        var ruleIds = new java.util.HashSet<String>();
+        for (var rule : spec.generatedGroups()) {
+            var population = rule.population();
+            var match = population.matching();
+            String location = clazz.className() + " → " + rule.name();
+            if (rule.id().isBlank() || !ruleIds.add(rule.id())) {
+                problems.add(Problem.error(location, "Each generated group needs its own stored identity."));
+            }
+            if (rule.name().isBlank() || !groupNames.add(rule.name())) {
+                problems.add(Problem.error(location, "Each generated group needs a distinct name."));
+            }
+            if (!rule.existingQid().isBlank() && (!wikidata.WikidataIds.isQid(rule.existingQid())
+                    || !groupIds.add(rule.existingQid()))) {
+                problems.add(Problem.error(location, "Each reused group item must be a distinct Wikidata item."));
+            }
+            if (!project.isSameOrSubclass(population.className(), members.entityClassName())) {
+                problems.add(Problem.error(location,
+                        "Choose a member class accepted by " + clazz.className() + "." + members.name() + "."));
+            }
+            if (match != null && match.kind() != EntityBound.Kind.EXPLICIT
+                    && match.kind() != EntityBound.Kind.RELATION) {
+                problems.add(Problem.error(location, "Choose explicit members or a Wikidata statement to match."));
+            }
+        }
     }
 
     private static void validateAlternativePopulationSource(
