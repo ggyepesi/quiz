@@ -1108,10 +1108,18 @@ class UnifiedWorkbenchPanelTest {
 
         var panel = new AtomicReference<UnifiedWorkbenchPanel>();
         var shown = new java.util.concurrent.CopyOnWriteArrayList<UnifiedWorkbenchPanel.InstancesShown>();
+        var idsAtReveal = new AtomicReference<List<String>>();
         SwingUtilities.invokeAndWait(() -> {
             var workbench = new UnifiedWorkbenchPanel(domain);
             panel.set(workbench);
-            workbench.onInstancesShown(shown::add);
+            workbench.onInstancesShown(event -> {
+                shown.add(event);
+                if (event.reveal()) {
+                    idsAtReveal.set(workbench.instancesView().displayedObjectsByType()
+                            .getOrDefault("Position", List.of()).stream()
+                            .map(objectview.Viewable::getIdentifier).sorted().toList());
+                }
+            });
             assertFalse(hasField(workbench, "rank"), "the open project predates the field");
             selectAction(workbench, "Saved instances");
             var curation = ManualCuration.fileForSnapshot(snapshot.toFile());
@@ -1140,6 +1148,8 @@ class UnifiedWorkbenchPanelTest {
                 assertEquals(List.of(new UnifiedWorkbenchPanel.InstancesShown(
                         "Saved instances (2) — " + snapshot.getFileName(), true)), shown,
                         "Load instances opens the instances window, titled with what it holds");
+                assertEquals(List.of("Q1", "Q2"), idsAtReveal.get(),
+                        "the first Load instances click opens a window with the cards ready");
                 assertEquals("Project", actionNode(workbench, "Saved instances").getParent().toString());
                 assertEquals("Run graph", actionNode(workbench, "Review graph decisions").getParent().toString());
                 assertEquals(List.of("Q1", "Q2"), cards.displayedObjectsByType().get("Position").stream()

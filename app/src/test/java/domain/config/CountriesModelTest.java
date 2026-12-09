@@ -4,9 +4,8 @@ import dataset.DomainStorage;
 import domain.build.CompiledPipelineRun;
 import domain.build.PipelineRequest;
 import domain.build.ProjectBuild;
-import domain.build.ProjectSave;
-import domain.compile.transform.PopulationSubclassClassifier;
 import domain.curation.CorrectionPolicy;
+import domain.curation.CuratedInstance;
 import domain.curation.ManualCuration;
 import domain.datasource.api.SourceBindingTarget;
 import domain.datasource.Datasources;
@@ -25,7 +24,6 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.io.File;
 import java.nio.file.Files;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -53,8 +51,7 @@ class CountriesModelTest {
         assertFalse(CompiledPipelineRun.compile(PipelineRequest.generateDomain(model)).blocked());
         assertEquals(List.of("Generate project", "Save project"), ProjectBuild.plan(model, DomainStorage.in(directory))
                 .stream().map(ProjectBuild.Step::description).toList());
-        assertEquals(Set.of("Country", "USState", "Capital", "Currency", "Language",
-                        "UNMemberCountry", "OtherCountry", "TerritoryOrSpecialArea"),
+        assertEquals(Set.of("Country", "USState", "Capital", "Currency", "Language", "CountryGroup"),
                 Set.copyOf(model.classes().stream().map(GeneratedClassModel::className).toList()));
     }
 
@@ -81,52 +78,53 @@ class CountriesModelTest {
                 step.recipe().operationId().equals(WikipediaTablePopulationOperation.ID)));
     }
 
-    @Test void classifiedGroupsAndTerritoryReferencesSurviveSaveAndOpen(@TempDir File directory)
+    @Test void configuredGroupRecordsAndTerritoryLinksResolveToTheSavedCountryCards(@TempDir File directory)
             throws Exception {
         var store = new GeneratedProjectModelStore();
         var model = store.load(MODEL);
-        var groupTypes = List.of("UNMemberCountry", "OtherCountry", "TerritoryOrSpecialArea");
-        var roster = groupTypes.stream().flatMap(type -> {
-            var condition = model.findClass(type).subclassCondition();
-            return ((PopulationSelection) model.findSelection(condition.selectionName())).instanceQids().stream();
-        }).toList();
+        var groupClass = model.findClass("CountryGroup");
+        assertEquals("members", groupClass.groupSpec().membersField());
+        var memberField = groupClass.fields().stream().filter(field -> "members".equals(field.name()))
+                .findFirst().orElseThrow();
+        assertEquals("Country", memberField.entityClassName());
+        assertEquals(FieldCardinality.COLLECTION, memberField.cardinality());
+
+        var curationFile = new File(MODEL.getParentFile(), "countries.curation.json");
+        var curation = new ManualCuration(curationFile).load();
+        var roster = curation.instances().stream()
+                .flatMap(group -> group.fields().stream())
+                .flatMap(field -> field.references().stream()).map(CuratedInstance.Reference::id).toList();
         assertEquals(260, roster.size());
         assertEquals(260, Set.copyOf(roster).size(), "groups partition the roster");
-        var countries = roster.stream().collect(Collectors.toMap(id -> id, id -> {
+        var pool = roster.stream().map(id -> {
             var country = new WikidataDynamicObject(id, id);
             country.type("Country");
             return country;
-        }));
-        var pool = new ArrayList<>(countries.values());
-        var storage = DomainStorage.in(directory);
-        var snapshot = storage.snapshotFile(model.name());
-        var modelFile = storage.modelFile(model.name());
-        var snapshots = new WikidataDynamicObjectJsonStore();
-        snapshots.saveWithFieldGraph(pool, snapshot, model);
-        assertEquals(260, PopulationSubclassClassifier.apply(model, pool).changed());
-        assertEquals("UNMemberCountry", countries.get("Q29999").typeName());
-        assertEquals("OtherCountry", countries.get("Q865").typeName());
-        assertEquals("TerritoryOrSpecialArea", countries.get("Q51").typeName());
+        }).toList();
 
         var field = model.rootClass().fields().stream().filter(value -> "territories".equals(value.name()))
                 .findFirst().orElseThrow();
         assertEquals("Country", field.entityClassName());
         assertEquals(FieldRenderMode.REFERENCE, field.renderMode());
 
-        var run = new ProjectSave.Run(pool, List.of(), null, model);
-        assertFalse(ProjectSave.plan(new ProjectSave.Input(model, run, null, List.of()), storage)
-                .warnings().stream().anyMatch(warning -> warning.kind() == ProjectSave.Warning.Kind.TYPES_DROPPED));
-        Files.copy(new File(MODEL.getParentFile(), "countries.curation.json").toPath(),
-                ManualCuration.fileForSnapshot(snapshot).toPath());
+        var storage = DomainStorage.in(directory);
+        var snapshot = storage.snapshotFile(model.name());
+        var modelFile = storage.modelFile(model.name());
         store.save(model, modelFile);
-        snapshots.saveWithFieldGraph(pool, snapshot, model);
+        Files.copy(curationFile.toPath(), ManualCuration.fileForSnapshot(snapshot).toPath());
+        new WikidataDynamicObjectJsonStore().saveWithFieldGraph(pool, snapshot, model);
         var reopened = DomainCatalog.openProject(snapshot, modelFile, storage);
         assertEquals(260, reopened.instancesOf("Country").size());
-        assertTrue(reopened.servedTypes().contains("Country"));
-        var root = reopened.groupRoot("Country");
+        assertTrue(reopened.instancesOf("Country").stream().allMatch(card ->
+                card.directClassNames().equals(Set.of("Country"))));
+        assertEquals(3, reopened.instancesOf("CountryGroup").size());
+        var outline = reopened.groupRoot("Country").getChildren().iterator().next();
         assertEquals(Map.of("UN members", 193, "Other countries", 6, "Territories and special areas", 61),
-                root.getChildren().stream().collect(Collectors.toMap(ViewableGroup::getDisplayName,
+                outline.getChildren().stream().collect(Collectors.toMap(ViewableGroup::getDisplayName,
                         group -> group.getMembers().size())));
+        for (var group : outline.getChildren()) {
+            assertTrue(reopened.instancesOf("CountryGroup").contains(group.groupCardTarget()));
+        }
 
         var byId = reopened.instancesOf("Country").stream().collect(Collectors.toMap(Viewable::getIdentifier,
                 value -> value));
@@ -219,7 +217,7 @@ class CountriesModelTest {
         String birds = "Flag objects / Birds";
         String crescents = "Flag objects / Crescents";
         String stateDesign = "Flag objects / Design (US states)";
-        assertEquals(307, model.selections().size());
+        assertEquals(304, model.selections().size());
         assertTrue(model.selections().stream().allMatch(PopulationSelection.class::isInstance));
         assertTrue(((PopulationSelection) model.findSelection(birds)).instanceQids().contains("Q79"));
         assertTrue(((PopulationSelection) model.findSelection(crescents)).instanceQids().contains("Q43"));

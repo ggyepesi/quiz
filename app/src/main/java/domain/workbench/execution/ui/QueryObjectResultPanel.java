@@ -324,7 +324,7 @@ public class QueryObjectResultPanel
             });
         }
         Map<String, GroupedSection> shownSections = Collections.unmodifiableMap(copied);
-        SwingUtilities.invokeLater(() -> {
+        Runnable installView = () -> {
             holder.setVisible(false);
             holder.removeAll();
             activeContext = null;
@@ -347,7 +347,10 @@ public class QueryObjectResultPanel
             holder.validate();
             holder.repaint();
             displayedObjectsListener.run();
-        });
+        };
+        // A workbench loading on the EDT can open the window as soon as its cards are installed.
+        if (SwingUtilities.isEventDispatchThread()) installView.run();
+        else SwingUtilities.invokeLater(installView);
     }
 
     private JComponent buildView(ObjectQueryResult result, Map<String, List<Viewable>> savedRoots,

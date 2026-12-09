@@ -5589,5 +5589,840 @@
       "evidence" : [ ]
     },
     "referenceType" : "Country"
+  } ],
+  "instances" : [ {
+    "type" : "CountryGroup",
+    "id" : "countries:un-members",
+    "displayName" : "UN members",
+    "fields" : [ {
+      "field" : "members",
+      "value" : null,
+      "references" : [ {
+        "type" : "Country",
+        "id" : "Q16"
+      }, {
+        "type" : "Country",
+        "id" : "Q17"
+      }, {
+        "type" : "Country",
+        "id" : "Q20"
+      }, {
+        "type" : "Country",
+        "id" : "Q27"
+      }, {
+        "type" : "Country",
+        "id" : "Q28"
+      }, {
+        "type" : "Country",
+        "id" : "Q29"
+      }, {
+        "type" : "Country",
+        "id" : "Q30"
+      }, {
+        "type" : "Country",
+        "id" : "Q31"
+      }, {
+        "type" : "Country",
+        "id" : "Q32"
+      }, {
+        "type" : "Country",
+        "id" : "Q33"
+      }, {
+        "type" : "Country",
+        "id" : "Q34"
+      }, {
+        "type" : "Country",
+        "id" : "Q35"
+      }, {
+        "type" : "Country",
+        "id" : "Q36"
+      }, {
+        "type" : "Country",
+        "id" : "Q37"
+      }, {
+        "type" : "Country",
+        "id" : "Q38"
+      }, {
+        "type" : "Country",
+        "id" : "Q39"
+      }, {
+        "type" : "Country",
+        "id" : "Q40"
+      }, {
+        "type" : "Country",
+        "id" : "Q41"
+      }, {
+        "type" : "Country",
+        "id" : "Q43"
+      }, {
+        "type" : "Country",
+        "id" : "Q45"
+      }, {
+        "type" : "Country",
+        "id" : "Q77"
+      }, {
+        "type" : "Country",
+        "id" : "Q79"
+      }, {
+        "type" : "Country",
+        "id" : "Q96"
+      }, {
+        "type" : "Country",
+        "id" : "Q114"
+      }, {
+        "type" : "Country",
+        "id" : "Q115"
+      }, {
+        "type" : "Country",
+        "id" : "Q117"
+      }, {
+        "type" : "Country",
+        "id" : "Q142"
+      }, {
+        "type" : "Country",
+        "id" : "Q145"
+      }, {
+        "type" : "Country",
+        "id" : "Q148"
+      }, {
+        "type" : "Country",
+        "id" : "Q155"
+      }, {
+        "type" : "Country",
+        "id" : "Q159"
+      }, {
+        "type" : "Country",
+        "id" : "Q183"
+      }, {
+        "type" : "Country",
+        "id" : "Q184"
+      }, {
+        "type" : "Country",
+        "id" : "Q189"
+      }, {
+        "type" : "Country",
+        "id" : "Q191"
+      }, {
+        "type" : "Country",
+        "id" : "Q211"
+      }, {
+        "type" : "Country",
+        "id" : "Q212"
+      }, {
+        "type" : "Country",
+        "id" : "Q213"
+      }, {
+        "type" : "Country",
+        "id" : "Q214"
+      }, {
+        "type" : "Country",
+        "id" : "Q215"
+      }, {
+        "type" : "Country",
+        "id" : "Q217"
+      }, {
+        "type" : "Country",
+        "id" : "Q218"
+      }, {
+        "type" : "Country",
+        "id" : "Q219"
+      }, {
+        "type" : "Country",
+        "id" : "Q221"
+      }, {
+        "type" : "Country",
+        "id" : "Q222"
+      }, {
+        "type" : "Country",
+        "id" : "Q224"
+      }, {
+        "type" : "Country",
+        "id" : "Q225"
+      }, {
+        "type" : "Country",
+        "id" : "Q227"
+      }, {
+        "type" : "Country",
+        "id" : "Q228"
+      }, {
+        "type" : "Country",
+        "id" : "Q229"
+      }, {
+        "type" : "Country",
+        "id" : "Q230"
+      }, {
+        "type" : "Country",
+        "id" : "Q232"
+      }, {
+        "type" : "Country",
+        "id" : "Q233"
+      }, {
+        "type" : "Country",
+        "id" : "Q235"
+      }, {
+        "type" : "Country",
+        "id" : "Q236"
+      }, {
+        "type" : "Country",
+        "id" : "Q238"
+      }, {
+        "type" : "Country",
+        "id" : "Q241"
+      }, {
+        "type" : "Country",
+        "id" : "Q242"
+      }, {
+        "type" : "Country",
+        "id" : "Q244"
+      }, {
+        "type" : "Country",
+        "id" : "Q252"
+      }, {
+        "type" : "Country",
+        "id" : "Q258"
+      }, {
+        "type" : "Country",
+        "id" : "Q262"
+      }, {
+        "type" : "Country",
+        "id" : "Q265"
+      }, {
+        "type" : "Country",
+        "id" : "Q298"
+      }, {
+        "type" : "Country",
+        "id" : "Q334"
+      }, {
+        "type" : "Country",
+        "id" : "Q347"
+      }, {
+        "type" : "Country",
+        "id" : "Q398"
+      }, {
+        "type" : "Country",
+        "id" : "Q399"
+      }, {
+        "type" : "Country",
+        "id" : "Q403"
+      }, {
+        "type" : "Country",
+        "id" : "Q408"
+      }, {
+        "type" : "Country",
+        "id" : "Q414"
+      }, {
+        "type" : "Country",
+        "id" : "Q419"
+      }, {
+        "type" : "Country",
+        "id" : "Q423"
+      }, {
+        "type" : "Country",
+        "id" : "Q424"
+      }, {
+        "type" : "Country",
+        "id" : "Q574"
+      }, {
+        "type" : "Country",
+        "id" : "Q657"
+      }, {
+        "type" : "Country",
+        "id" : "Q664"
+      }, {
+        "type" : "Country",
+        "id" : "Q668"
+      }, {
+        "type" : "Country",
+        "id" : "Q672"
+      }, {
+        "type" : "Country",
+        "id" : "Q678"
+      }, {
+        "type" : "Country",
+        "id" : "Q683"
+      }, {
+        "type" : "Country",
+        "id" : "Q685"
+      }, {
+        "type" : "Country",
+        "id" : "Q686"
+      }, {
+        "type" : "Country",
+        "id" : "Q691"
+      }, {
+        "type" : "Country",
+        "id" : "Q695"
+      }, {
+        "type" : "Country",
+        "id" : "Q697"
+      }, {
+        "type" : "Country",
+        "id" : "Q702"
+      }, {
+        "type" : "Country",
+        "id" : "Q709"
+      }, {
+        "type" : "Country",
+        "id" : "Q710"
+      }, {
+        "type" : "Country",
+        "id" : "Q711"
+      }, {
+        "type" : "Country",
+        "id" : "Q712"
+      }, {
+        "type" : "Country",
+        "id" : "Q717"
+      }, {
+        "type" : "Country",
+        "id" : "Q730"
+      }, {
+        "type" : "Country",
+        "id" : "Q733"
+      }, {
+        "type" : "Country",
+        "id" : "Q734"
+      }, {
+        "type" : "Country",
+        "id" : "Q736"
+      }, {
+        "type" : "Country",
+        "id" : "Q739"
+      }, {
+        "type" : "Country",
+        "id" : "Q750"
+      }, {
+        "type" : "Country",
+        "id" : "Q754"
+      }, {
+        "type" : "Country",
+        "id" : "Q757"
+      }, {
+        "type" : "Country",
+        "id" : "Q760"
+      }, {
+        "type" : "Country",
+        "id" : "Q763"
+      }, {
+        "type" : "Country",
+        "id" : "Q766"
+      }, {
+        "type" : "Country",
+        "id" : "Q769"
+      }, {
+        "type" : "Country",
+        "id" : "Q774"
+      }, {
+        "type" : "Country",
+        "id" : "Q778"
+      }, {
+        "type" : "Country",
+        "id" : "Q781"
+      }, {
+        "type" : "Country",
+        "id" : "Q783"
+      }, {
+        "type" : "Country",
+        "id" : "Q784"
+      }, {
+        "type" : "Country",
+        "id" : "Q786"
+      }, {
+        "type" : "Country",
+        "id" : "Q790"
+      }, {
+        "type" : "Country",
+        "id" : "Q792"
+      }, {
+        "type" : "Country",
+        "id" : "Q794"
+      }, {
+        "type" : "Country",
+        "id" : "Q796"
+      }, {
+        "type" : "Country",
+        "id" : "Q800"
+      }, {
+        "type" : "Country",
+        "id" : "Q801"
+      }, {
+        "type" : "Country",
+        "id" : "Q804"
+      }, {
+        "type" : "Country",
+        "id" : "Q805"
+      }, {
+        "type" : "Country",
+        "id" : "Q810"
+      }, {
+        "type" : "Country",
+        "id" : "Q811"
+      }, {
+        "type" : "Country",
+        "id" : "Q813"
+      }, {
+        "type" : "Country",
+        "id" : "Q817"
+      }, {
+        "type" : "Country",
+        "id" : "Q819"
+      }, {
+        "type" : "Country",
+        "id" : "Q822"
+      }, {
+        "type" : "Country",
+        "id" : "Q826"
+      }, {
+        "type" : "Country",
+        "id" : "Q833"
+      }, {
+        "type" : "Country",
+        "id" : "Q836"
+      }, {
+        "type" : "Country",
+        "id" : "Q837"
+      }, {
+        "type" : "Country",
+        "id" : "Q842"
+      }, {
+        "type" : "Country",
+        "id" : "Q843"
+      }, {
+        "type" : "Country",
+        "id" : "Q846"
+      }, {
+        "type" : "Country",
+        "id" : "Q851"
+      }, {
+        "type" : "Country",
+        "id" : "Q854"
+      }, {
+        "type" : "Country",
+        "id" : "Q858"
+      }, {
+        "type" : "Country",
+        "id" : "Q863"
+      }, {
+        "type" : "Country",
+        "id" : "Q869"
+      }, {
+        "type" : "Country",
+        "id" : "Q874"
+      }, {
+        "type" : "Country",
+        "id" : "Q878"
+      }, {
+        "type" : "Country",
+        "id" : "Q881"
+      }, {
+        "type" : "Country",
+        "id" : "Q884"
+      }, {
+        "type" : "Country",
+        "id" : "Q889"
+      }, {
+        "type" : "Country",
+        "id" : "Q902"
+      }, {
+        "type" : "Country",
+        "id" : "Q912"
+      }, {
+        "type" : "Country",
+        "id" : "Q916"
+      }, {
+        "type" : "Country",
+        "id" : "Q917"
+      }, {
+        "type" : "Country",
+        "id" : "Q921"
+      }, {
+        "type" : "Country",
+        "id" : "Q924"
+      }, {
+        "type" : "Country",
+        "id" : "Q928"
+      }, {
+        "type" : "Country",
+        "id" : "Q929"
+      }, {
+        "type" : "Country",
+        "id" : "Q945"
+      }, {
+        "type" : "Country",
+        "id" : "Q948"
+      }, {
+        "type" : "Country",
+        "id" : "Q953"
+      }, {
+        "type" : "Country",
+        "id" : "Q954"
+      }, {
+        "type" : "Country",
+        "id" : "Q958"
+      }, {
+        "type" : "Country",
+        "id" : "Q962"
+      }, {
+        "type" : "Country",
+        "id" : "Q963"
+      }, {
+        "type" : "Country",
+        "id" : "Q965"
+      }, {
+        "type" : "Country",
+        "id" : "Q967"
+      }, {
+        "type" : "Country",
+        "id" : "Q970"
+      }, {
+        "type" : "Country",
+        "id" : "Q971"
+      }, {
+        "type" : "Country",
+        "id" : "Q974"
+      }, {
+        "type" : "Country",
+        "id" : "Q977"
+      }, {
+        "type" : "Country",
+        "id" : "Q983"
+      }, {
+        "type" : "Country",
+        "id" : "Q986"
+      }, {
+        "type" : "Country",
+        "id" : "Q1000"
+      }, {
+        "type" : "Country",
+        "id" : "Q1005"
+      }, {
+        "type" : "Country",
+        "id" : "Q1006"
+      }, {
+        "type" : "Country",
+        "id" : "Q1007"
+      }, {
+        "type" : "Country",
+        "id" : "Q1008"
+      }, {
+        "type" : "Country",
+        "id" : "Q1009"
+      }, {
+        "type" : "Country",
+        "id" : "Q1011"
+      }, {
+        "type" : "Country",
+        "id" : "Q1013"
+      }, {
+        "type" : "Country",
+        "id" : "Q1014"
+      }, {
+        "type" : "Country",
+        "id" : "Q1016"
+      }, {
+        "type" : "Country",
+        "id" : "Q1019"
+      }, {
+        "type" : "Country",
+        "id" : "Q1020"
+      }, {
+        "type" : "Country",
+        "id" : "Q1025"
+      }, {
+        "type" : "Country",
+        "id" : "Q1027"
+      }, {
+        "type" : "Country",
+        "id" : "Q1028"
+      }, {
+        "type" : "Country",
+        "id" : "Q1029"
+      }, {
+        "type" : "Country",
+        "id" : "Q1030"
+      }, {
+        "type" : "Country",
+        "id" : "Q1032"
+      }, {
+        "type" : "Country",
+        "id" : "Q1033"
+      }, {
+        "type" : "Country",
+        "id" : "Q1036"
+      }, {
+        "type" : "Country",
+        "id" : "Q1037"
+      }, {
+        "type" : "Country",
+        "id" : "Q1039"
+      }, {
+        "type" : "Country",
+        "id" : "Q1041"
+      }, {
+        "type" : "Country",
+        "id" : "Q1042"
+      }, {
+        "type" : "Country",
+        "id" : "Q1044"
+      }, {
+        "type" : "Country",
+        "id" : "Q1045"
+      }, {
+        "type" : "Country",
+        "id" : "Q1049"
+      }, {
+        "type" : "Country",
+        "id" : "Q1050"
+      }, {
+        "type" : "Country",
+        "id" : "Q29999"
+      } ]
+    } ],
+    "source" : {
+      "kind" : "Wikipedia (English)",
+      "entityId" : "List of sovereign states and dependent territories by continent",
+      "propertyId" : null,
+      "propertyLabel" : "Reviewed country roster",
+      "direction" : null,
+      "recordUrl" : "https://en.wikipedia.org/wiki/Special:PermanentLink/1390259286",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "CountryGroup",
+    "id" : "countries:other-countries",
+    "displayName" : "Other countries",
+    "fields" : [ {
+      "field" : "members",
+      "value" : null,
+      "references" : [ {
+        "type" : "Country",
+        "id" : "Q237"
+      }, {
+        "type" : "Country",
+        "id" : "Q865"
+      }, {
+        "type" : "Country",
+        "id" : "Q1246"
+      }, {
+        "type" : "Country",
+        "id" : "Q26988"
+      }, {
+        "type" : "Country",
+        "id" : "Q34020"
+      }, {
+        "type" : "Country",
+        "id" : "Q219060"
+      } ]
+    } ],
+    "source" : {
+      "kind" : "Wikipedia (English)",
+      "entityId" : "List of sovereign states and dependent territories by continent",
+      "propertyId" : null,
+      "propertyLabel" : "Reviewed country roster",
+      "direction" : null,
+      "recordUrl" : "https://en.wikipedia.org/wiki/Special:PermanentLink/1390259286",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "CountryGroup",
+    "id" : "countries:territories",
+    "displayName" : "Territories and special areas",
+    "fields" : [ {
+      "field" : "members",
+      "value" : null,
+      "references" : [ {
+        "type" : "Country",
+        "id" : "Q51"
+      }, {
+        "type" : "Country",
+        "id" : "Q223"
+      }, {
+        "type" : "Country",
+        "id" : "Q785"
+      }, {
+        "type" : "Country",
+        "id" : "Q1183"
+      }, {
+        "type" : "Country",
+        "id" : "Q1410"
+      }, {
+        "type" : "Country",
+        "id" : "Q3769"
+      }, {
+        "type" : "Country",
+        "id" : "Q4628"
+      }, {
+        "type" : "Country",
+        "id" : "Q5689"
+      }, {
+        "type" : "Country",
+        "id" : "Q5785"
+      }, {
+        "type" : "Country",
+        "id" : "Q6250"
+      }, {
+        "type" : "Country",
+        "id" : "Q8646"
+      }, {
+        "type" : "Country",
+        "id" : "Q9648"
+      }, {
+        "type" : "Country",
+        "id" : "Q9676"
+      }, {
+        "type" : "Country",
+        "id" : "Q11703"
+      }, {
+        "type" : "Country",
+        "id" : "Q13353"
+      }, {
+        "type" : "Country",
+        "id" : "Q14773"
+      }, {
+        "type" : "Country",
+        "id" : "Q16635"
+      }, {
+        "type" : "Country",
+        "id" : "Q16641"
+      }, {
+        "type" : "Country",
+        "id" : "Q16644"
+      }, {
+        "type" : "Country",
+        "id" : "Q16645"
+      }, {
+        "type" : "Country",
+        "id" : "Q17012"
+      }, {
+        "type" : "Country",
+        "id" : "Q17054"
+      }, {
+        "type" : "Country",
+        "id" : "Q17063"
+      }, {
+        "type" : "Country",
+        "id" : "Q17070"
+      }, {
+        "type" : "Country",
+        "id" : "Q18221"
+      }, {
+        "type" : "Country",
+        "id" : "Q21203"
+      }, {
+        "type" : "Country",
+        "id" : "Q23408"
+      }, {
+        "type" : "Country",
+        "id" : "Q23635"
+      }, {
+        "type" : "Country",
+        "id" : "Q25228"
+      }, {
+        "type" : "Country",
+        "id" : "Q25230"
+      }, {
+        "type" : "Country",
+        "id" : "Q25279"
+      }, {
+        "type" : "Country",
+        "id" : "Q25305"
+      }, {
+        "type" : "Country",
+        "id" : "Q25362"
+      }, {
+        "type" : "Country",
+        "id" : "Q25396"
+      }, {
+        "type" : "Country",
+        "id" : "Q25528"
+      }, {
+        "type" : "Country",
+        "id" : "Q26180"
+      }, {
+        "type" : "Country",
+        "id" : "Q26273"
+      }, {
+        "type" : "Country",
+        "id" : "Q27561"
+      }, {
+        "type" : "Country",
+        "id" : "Q30971"
+      }, {
+        "type" : "Country",
+        "id" : "Q31057"
+      }, {
+        "type" : "Country",
+        "id" : "Q31063"
+      }, {
+        "type" : "Country",
+        "id" : "Q33788"
+      }, {
+        "type" : "Country",
+        "id" : "Q34497"
+      }, {
+        "type" : "Country",
+        "id" : "Q34617"
+      }, {
+        "type" : "Country",
+        "id" : "Q35086"
+      }, {
+        "type" : "Country",
+        "id" : "Q35555"
+      }, {
+        "type" : "Country",
+        "id" : "Q35672"
+      }, {
+        "type" : "Country",
+        "id" : "Q36004"
+      }, {
+        "type" : "Country",
+        "id" : "Q36823"
+      }, {
+        "type" : "Country",
+        "id" : "Q37362"
+      }, {
+        "type" : "Country",
+        "id" : "Q43448"
+      }, {
+        "type" : "Country",
+        "id" : "Q46197"
+      }, {
+        "type" : "Country",
+        "id" : "Q126125"
+      }, {
+        "type" : "Country",
+        "id" : "Q129003"
+      }, {
+        "type" : "Country",
+        "id" : "Q131198"
+      }, {
+        "type" : "Country",
+        "id" : "Q133888"
+      }, {
+        "type" : "Country",
+        "id" : "Q161258"
+      }, {
+        "type" : "Country",
+        "id" : "Q172216"
+      }, {
+        "type" : "Country",
+        "id" : "Q192184"
+      }, {
+        "type" : "Country",
+        "id" : "Q220982"
+      }, {
+        "type" : "Country",
+        "id" : "Q842829"
+      } ]
+    } ],
+    "source" : {
+      "kind" : "Wikipedia (English)",
+      "entityId" : "List of sovereign states and dependent territories by continent",
+      "propertyId" : null,
+      "propertyLabel" : "Reviewed country roster",
+      "direction" : null,
+      "recordUrl" : "https://en.wikipedia.org/wiki/Special:PermanentLink/1390259286",
+      "evidence" : [ ]
+    }
   } ]
 }
