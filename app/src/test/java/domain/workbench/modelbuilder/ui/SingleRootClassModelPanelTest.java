@@ -53,6 +53,10 @@ class SingleRootClassModelPanelTest {
             var panel = new SingleRootClassModelPanel(project);
             JTree tree = find(panel, JTree.class);
             var root = (DefaultMutableTreeNode) tree.getModel().getRoot();
+            assertEquals("Classes", renderedTextOf(panel, project));
+            for (var localClass : project.classes().stream().filter(c -> !c.isImported()).toList()) {
+                assertSame(root, nodeFor(root, localClass).getParent(), localClass.className());
+            }
             var base = project.findClass("MythologicalCharacter");
             assertTrue(base.isImported());
             var uses = nodeFor(root, SingleRootClassModelPanel.ConfigurationSection.USES);
@@ -68,9 +72,10 @@ class SingleRootClassModelPanelTest {
             assertTrue(baseSettings.children().stream().filter(node -> node.caption().equals("Used by"))
                     .flatMap(node -> node.children().stream())
                     .anyMatch(node -> node.caption().equals("Subclass: NorseCharacter")));
-            assertNestedClass(root, project.findClass("NorseCharacter"), project.findClass("NorseGiant"));
+            var giant = project.findClass("NorseGiant");
+            assertTrue(renderedTextOf(panel, giant).contains("Superclass: NorseCharacter"));
             var jotunn = project.findClass("Jotunn");
-            assertNestedClass(root, project.findClass("NorseGiant"), jotunn);
+            assertTrue(renderedTextOf(panel, jotunn).contains("Superclass: NorseGiant"));
             var work = project.findClass("NorseLiteraryWork");
             assertSame(root, nodeFor(root, work).getParent());
             assertTrue(renderedTextOf(panel, work).contains("Superclass: MythologicalWork"));
@@ -85,7 +90,7 @@ class SingleRootClassModelPanelTest {
         });
     }
 
-    @Test void egyptianGodsShowsTheGroupMemberBaseOnlyAsASuperclass() throws Exception {
+    @Test void egyptianGodsKeepsLocallyDeclaredSuperclassesInTheClassList() throws Exception {
         var project = new GeneratedProjectModelStore().load(
                 new File("../data/wikidata/egyptiangods/egyptiangods.model.json"));
         SwingUtilities.invokeAndWait(() -> {
@@ -94,8 +99,7 @@ class SingleRootClassModelPanelTest {
             var base = project.findClass("DeityGroupMember");
             var deity = project.findClass("EgyptianDeity");
             assertFalse(base.isImported());
-            assertSame(nodeFor(root, SingleRootClassModelPanel.ConfigurationSection.USES),
-                    nodeFor(root, base).getParent());
+            assertSame(root, nodeFor(root, base).getParent());
             assertSame(root, nodeFor(root, deity).getParent());
             assertTrue(renderedTextOf(panel, deity).contains("Superclass: DeityGroupMember"));
             panel.selectConstruct(base);
@@ -115,16 +119,6 @@ class SingleRootClassModelPanelTest {
         var root = (DefaultMutableTreeNode) find(panel, JTree.class).getModel().getRoot();
         assertSame(root, nodeFor(root, first).getParent());
         assertSame(root, nodeFor(root, second).getParent());
-    }
-
-    private static void assertNestedClass(DefaultMutableTreeNode root,
-            GeneratedClassModel base, GeneratedClassModel child) {
-        var node = nodeFor(root, child);
-        assertNotNull(node, child.className());
-        var branch = (DefaultMutableTreeNode) node.getParent();
-        assertSame(SingleRootClassModelPanel.ConfigurationSection.SUBCLASSES, branch.getUserObject());
-        assertSame(nodeFor(root, base), branch.getParent());
-        assertFalse(SingleRootClassModelPanel.isConfigurable(branch.getUserObject()));
     }
 
     @Test void consecutiveExplicitRenamesUpdateTheSelectedClassNode() {
@@ -346,7 +340,7 @@ class SingleRootClassModelPanelTest {
      * through New… was labelled as the kind the dialog had just been used to reject. The
      * kind names itself; nothing else should spell it.
      */
-    @Test void theTreeRootNamesTheProjectKindItActuallyIs() {
+    @Test void classesIsTheRootForBothProjectKinds() {
         for (GeneratedProjectModel.ProjectKind kind
                 : GeneratedProjectModel.ProjectKind.values()) {
             GeneratedProjectModel project = new GeneratedProjectModel();
@@ -355,13 +349,9 @@ class SingleRootClassModelPanelTest {
             project.rootClass(new GeneratedClassModel("Person"));
 
             SingleRootClassModelPanel panel = new SingleRootClassModelPanel(project);
-            JTree tree = find(panel, JTree.class);
-            DefaultMutableTreeNode root =
-                    (DefaultMutableTreeNode) tree.getModel().getRoot();
-            java.awt.Component rendered = tree.getCellRenderer()
-                    .getTreeCellRendererComponent(tree, root, false, false, false, 0, false);
-
-            assertEquals(kind + ": People", ((javax.swing.JLabel) rendered).getText());
+            assertEquals("Classes", renderedTextOf(panel, project));
+            panel.selectConstruct(project);
+            assertSame(project, panel.selectedUserObject(), "project settings remain reachable");
         }
     }
 

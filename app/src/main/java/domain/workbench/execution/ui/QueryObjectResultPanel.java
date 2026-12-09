@@ -366,29 +366,12 @@ public class QueryObjectResultPanel
         Map<String, List<Viewable>> byType = savedRoots == null
                 ? sections(result, peers) : new LinkedHashMap<>(savedRoots);
         if (savedRoots != null) byType.putAll(peers);
-        byType = withGroupedBases(byType);
         if (savedRoots == null && peerSections.isEmpty() && byType.size() <= 1
                 && byType.keySet().stream().noneMatch(configuredGroups::containsKey)) {
             showAllInDisplayedObjects(byType);
             return searchPanelView(result);
         }
         return multiView(byType, peerSections);
-    }
-
-    /** A group outline can represent a base whose cards all have concrete subtypes. */
-    private Map<String, List<Viewable>> withGroupedBases(Map<String, List<Viewable>> byType) {
-        if (configuredGroups.isEmpty()) return byType;
-        Set<Viewable> visible = Collections.newSetFromMap(new IdentityHashMap<>());
-        byType.values().forEach(visible::addAll);
-        Map<String, List<Viewable>> result = new LinkedHashMap<>();
-        for (var group : configuredGroups.values()) {
-            if (!group.membersField().isBlank() || byType.containsKey(group.groupClass())) continue;
-            var members = group.root().getMembers().stream().filter(visible::contains)
-                    .map(Viewable.class::cast).toList();
-            if (!members.isEmpty()) result.put(group.groupClass(), members);
-        }
-        result.putAll(byType);
-        return result;
     }
 
     private JComponent multiView(Map<String, List<Viewable>> byType,

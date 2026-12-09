@@ -281,8 +281,7 @@ public final class ConfiguredGroups {
             result.add(new DomainGroupRoot(memberClass,
                     MultiRootGroup.container(roots, "All " + memberClass, all)));
         });
-        return combine(domain.transform.ClassHierarchyGroups.rootBindings(model, instances),
-                result);
+        return List.copyOf(result);
     }
 
     /**
@@ -310,14 +309,7 @@ public final class ConfiguredGroups {
         }
         for (DomainGroupRoot root : rootBindings(model, instances, memberClassGroups)) {
             String type = root.memberType();
-            // An independently populated base can have every card classified into a
-            // subtype. Keep its outline without exposing schema-only bases as sections.
-            GeneratedClassModel memberClass = model.findClass(type);
-            boolean hasSection = sectionTypes.contains(type)
-                    || memberClass != null && memberClass.populationSource() != null;
-            if (hasSection && result.stream().noneMatch(binding -> type.equals(binding.groupClass()))) {
-                result.add(new Binding(type, type, "", root.root()));
-            }
+            result.add(new Binding(type, type, "", root.root()));
         }
         return List.copyOf(result);
     }

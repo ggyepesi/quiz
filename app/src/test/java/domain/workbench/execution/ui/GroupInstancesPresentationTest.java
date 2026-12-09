@@ -266,7 +266,7 @@ class GroupInstancesPresentationTest {
 
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
-    void aPopulatedBaseHasAnOutlineWhenEveryCardIsClassified(boolean reopened) throws Exception {
+    void aPopulatedBaseCreatesNoOutlineWhenCardsAreClassifiedIntoSubclasses(boolean reopened) throws Exception {
         var model = new GeneratedProjectModel();
         var base = model.rootClass();
         base.className("Country");
@@ -295,14 +295,10 @@ class GroupInstancesPresentationTest {
                 }
             });
             SwingUtilities.invokeAndWait(() -> {
-                var outline = find(panel, GroupView.class,
-                        view -> "All Country".equals(view.getRootGroup().getDisplayName()));
-                assertNotNull(outline, "All Country owns a group view even without a direct Country card");
-                var groups = outline.getRootGroup().getChildren();
-                assertEquals(Set.of("UNMember", "OtherCountry", "Territory"), Set.copyOf(groups.stream()
-                        .map(Viewable::getDisplayName).toList()));
-                assertEquals(3, panel.displayedObjectsByType().get("Country").size());
-                assertTrue(groups.stream().allMatch(group -> group.getMembers().size() == 1));
+                assertNull(find(panel, GroupView.class, view -> true));
+                assertEquals(Set.of("UNMember", "OtherCountry", "Territory"),
+                        panel.displayedObjectsByType().keySet());
+                assertTrue(panel.displayedObjectsByType().values().stream().allMatch(cards -> cards.size() == 1));
             });
         } finally {
             if (runtime != null) runtime.close();

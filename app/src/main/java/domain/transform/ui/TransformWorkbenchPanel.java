@@ -1477,13 +1477,11 @@ public final class TransformWorkbenchPanel extends JPanel implements AutoCloseab
         JButton ruleDetails = groups.addControl(
                 "Show group rule", this::showSelectedGroupRule);
         ruleDetails.setEnabled(false);
-        JButton[] createSubclass = { null };
         grouped.setSelectionHandler(group -> {
             selectedGroup = group instanceof domain.transform.EditableGroup editable
                     ? editable : null;
             groups.setStatusText(selectedGroupStatus(group));
             ruleDetails.setEnabled(group instanceof domain.transform.ProducedGroup);
-            updateCreateSubclassAction(createSubclass[0], group);
             updateClosurePathAction();
         });
         groups.addControl("Show type spec", this::showSelectedTypeSpec);
@@ -1497,7 +1495,7 @@ public final class TransformWorkbenchPanel extends JPanel implements AutoCloseab
                         render();
                     });
             editGroups.addCreationControls(groups, selectedType, root);
-            createSubclass[0] = groups.addControl(
+            groups.addControl(
                     "Create subclass from group", this::createSubclassFromSelection);
             editGroups.addRemoveControl(groups, selectedType, root);
         }
@@ -1688,17 +1686,6 @@ public final class TransformWorkbenchPanel extends JPanel implements AutoCloseab
             objectview.group.ViewableGroup<?> root) {
         return selectedGroup != null ? selectedGroup
                 : root instanceof domain.transform.EditableGroup editable ? editable : null;
-    }
-
-    /** A class node in the group tree already IS a class: offering to turn it into one
-     *  would only end in a refusal. */
-    private static void updateCreateSubclassAction(
-            JButton action, objectview.group.ViewableGroup<?> group) {
-        if (action == null) return;
-        boolean isClass = group instanceof domain.transform.ClassSubtypeGroup;
-        action.setEnabled(!isClass);
-        action.setToolTipText(isClass && group instanceof domain.transform.ClassSubtypeGroup cls
-                ? cls.subtype() + " is already a class" : null);
     }
 
     private void createSubclassFromSelection() {

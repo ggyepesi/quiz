@@ -90,6 +90,11 @@ decision point or lifecycle merely to make the implementation feel more complete
 anything, ask whether the existing owner can perform the required operation directly. If a simple
 defect survives one attempted fix, stop layering fixes: trace the complete existing path from
 input through mutation to visible result, find the missing boundary, and fix it there.
+
+Choose the simplest configuration and view that express the construct's meaning. Reuse a
+component when its behavior matches the user's task. A flat class list shows each class's
+superclass in its settings. A group view shows groups with modeled or authored membership.
+The shape of a hierarchy alone does not establish group membership.
 *(Trigger: explaining an intrinsically simple construct requires a vocabulary of implementation
 terms, or a fix introduces a new concept instead of removing the cause.)*
 

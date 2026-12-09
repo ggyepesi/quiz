@@ -108,93 +108,29 @@ class ConfiguredGroupsTest {
         assertEquals(on, mapper.readValue(mapper.writeValueAsString(on), GroupClassSpec.class));
     }
 
-    @Test void modelBuilderAndCompiledDomainsReceiveTheSameClassHierarchyGroups() {
-        GeneratedProjectModel model = new GeneratedProjectModel();
+    @Test void declaredInheritanceDoesNotProduceGroupsForAnyConsumer() {
+        var model = new GeneratedProjectModel();
         model.rootClass().className("NorseCharacter");
-        GeneratedClassModel giant = new GeneratedClassModel("NorseGiant");
+        var giant = new GeneratedClassModel("NorseGiant");
         giant.baseClassName("NorseCharacter");
         model.addClass(giant);
-        GeneratedClassModel jotunn = new GeneratedClassModel("Jotunn");
+        var jotunn = new GeneratedClassModel("Jotunn");
         jotunn.baseClassName("NorseGiant");
         model.addClass(jotunn);
 
-        WikidataDynamicObject ymir = new WikidataDynamicObject("Q1", "Ymir");
+        var ymir = new WikidataDynamicObject("Q1", "Ymir");
         ymir.type("NorseGiant");
-        ymir.directClasses(java.util.Set.of("NorseGiant"));
-        WikidataDynamicObject thrym = new WikidataDynamicObject("Q2", "Thrym");
+        var thrym = new WikidataDynamicObject("Q2", "Thrym");
         thrym.type("Jotunn");
-        thrym.directClasses(java.util.Set.of("Jotunn"));
-        List<WikidataDynamicObject> instances = List.of(ymir, thrym);
+        var instances = List.of(ymir, thrym);
+        var compiled = domain.compile.transform.ProductCompiler.compile(model, instances);
 
-        objectview.group.ViewableGroup<?> modelBuilderRoot =
-                ConfiguredGroups.presentationBindings(model, instances, instances).stream()
-                        .filter(binding -> "NorseGiant".equals(binding.groupClass()))
-                        .findFirst().orElseThrow().root();
-        objectview.group.ViewableGroup<?> compiledRoot =
-                domain.compile.transform.ProductCompiler.compile(model, instances)
-                        .groupRoot("NorseGiant");
-
-        assertEquals(List.of("Ymir", "Thrym"), modelBuilderRoot.getMembers().stream()
-                .map(objectview.Viewable::getDisplayName).toList());
-        assertEquals(List.of("Jotunn"), names(modelBuilderRoot));
-        assertEquals(List.of("Thrym"), modelBuilderRoot.getChildren().iterator().next()
-                .getMembers().stream().map(objectview.Viewable::getDisplayName).toList());
-        assertEquals(names(modelBuilderRoot), names(compiledRoot));
-    }
-
-    @Test void aStrictlyContainedSiblingClassBecomesASemanticSubgroup() {
-        GeneratedProjectModel model = new GeneratedProjectModel();
-        model.rootClass().className("Character");
-        GeneratedClassModel giant = new GeneratedClassModel("Giant");
-        giant.baseClassName("Character");
-        model.addClass(giant);
-        GeneratedClassModel jotunn = new GeneratedClassModel("Jotunn");
-        jotunn.baseClassName("Character");
-        model.addClass(jotunn);
-
-        WikidataDynamicObject ymir = new WikidataDynamicObject("Q1", "Ymir");
-        ymir.type("Giant");
-        ymir.directClasses(java.util.Set.of("Giant"));
-        WikidataDynamicObject thrym = new WikidataDynamicObject("Q2", "Thrym");
-        thrym.type("Jotunn");
-        thrym.directClasses(java.util.Set.of("Giant", "Jotunn"));
-
-        objectview.group.ViewableGroup<?> root =
-                domain.transform.ClassHierarchyGroups.rootBindings(
-                                model, List.of(ymir, thrym)).stream()
-                        .filter(binding -> "Character".equals(binding.memberType()))
-                        .findFirst().orElseThrow().root();
-        objectview.group.ViewableGroup<?> giantGroup = root.getChildren().stream()
-                .filter(group -> "Giant".equals(group.getDisplayName()))
-                .findFirst().orElseThrow();
-
-        assertEquals(List.of("Giant"), names(root));
-        assertEquals(List.of("Jotunn"), names(giantGroup));
-        assertEquals(List.of("Thrym"), giantGroup.getChildren().iterator().next()
-                .getMembers().stream().map(objectview.Viewable::getDisplayName).toList());
-    }
-
-    @Test void equalSiblingPopulationsDoNotInventAnArbitraryHierarchy() {
-        GeneratedProjectModel model = new GeneratedProjectModel();
-        model.rootClass().className("Character");
-        GeneratedClassModel first = new GeneratedClassModel("FirstKind");
-        first.baseClassName("Character");
-        model.addClass(first);
-        GeneratedClassModel second = new GeneratedClassModel("SecondKind");
-        second.baseClassName("Character");
-        model.addClass(second);
-        WikidataDynamicObject same = new WikidataDynamicObject("Q1", "Same member");
-        same.type("FirstKind");
-        same.directClasses(java.util.Set.of("FirstKind", "SecondKind"));
-
-        objectview.group.ViewableGroup<?> root =
-                domain.transform.ClassHierarchyGroups.rootBindings(
-                                model, List.of(same)).stream()
-                        .filter(binding -> "Character".equals(binding.memberType()))
-                        .findFirst().orElseThrow().root();
-
-        assertEquals(List.of("FirstKind", "SecondKind"), names(root));
-        assertTrue(root.getChildren().stream().allMatch(group -> group.getChildren().isEmpty()));
+        assertTrue(ConfiguredGroups.presentationBindings(model, instances, instances).isEmpty());
+        assertTrue(compiled.groupRootBindings().isEmpty());
+        assertEquals(List.of("Ymir", "Thrym"), compiled.instancesOf("NorseGiant").stream()
+                .map(Viewable::getDisplayName).toList());
+        assertEquals(List.of("Thrym"), compiled.instancesOf("Jotunn").stream()
+                .map(Viewable::getDisplayName).toList());
     }
 
     @Test void aConfiguredMemberFieldProducesAGroupWithThoseInstances() {

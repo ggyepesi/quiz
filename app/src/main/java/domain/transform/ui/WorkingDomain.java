@@ -417,11 +417,9 @@ public final class WorkingDomain extends DelegatingDomainModel
         objectview.group.ViewableGroup<?> declared = base.groupRoot(type);
         // Members + produced descendants are (re)derived by editableGroupRoot's refresh;
         // this only reconstructs the declared/empty tree shape.
-        domain.transform.EditableGroup root = declared == null
+        return declared == null
                 ? new domain.transform.EditableGroup("All " + type)
                 : domain.transform.EditableGroup.copyOf(declared, this);
-        domain.transform.ClassHierarchyGroups.addChildren(root, type, this);
-        return root;
     }
 
     @Override public List<String> types() {

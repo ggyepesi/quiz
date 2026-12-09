@@ -41,45 +41,22 @@ class SubclassDomainTest {
         assertEquals(List.of(alabama), onlySubtype.instancesOf("State"));
     }
 
-    /** A class node already is a class: turning it into one is refused with that
-     *  reason, not as an unimplemented "group rule". */
-    @Test void aClassNodeIsNotOfferedAsTheSourceOfANewSubclass() {
-        WikidataDynamicObject ymir = state("Ymir");
-        WikidataDynamicObject thrym = state("Thrym");
-        WorkingDomain domain = new WorkingDomain(
-                new SnapshotDomain(List.of(ymir, thrym)));
+    @Test void declaringASubclassKeepsAuthoredGroupsWithoutCreatingAClassGroup() {
+        var ymir = state("Ymir");
+        var thrym = state("Thrym");
+        var domain = new WorkingDomain(new SnapshotDomain(List.of(ymir, thrym)));
         domain.defineSubclass("NorseGiant", "State", List.of(ymir, thrym));
-        domain.defineSubclass("Jotunn", "NorseGiant", List.of(thrym));
-        objectview.group.ViewableGroup<?> jotunn = domain.editableGroupRoot("NorseGiant")
-                .getChildren().stream()
-                .filter(group -> "Jotunn".equals(group.getDisplayName()))
-                .findFirst().orElseThrow();
+        var root = domain.editableGroupRoot("NorseGiant");
+        var authored = new domain.transform.EditableGroup("Authored group");
+        authored.replaceMembers(List.of(ymir));
+        root.addGroup(authored);
 
-        IllegalArgumentException refused = org.junit.jupiter.api.Assertions.assertThrows(
-                IllegalArgumentException.class, () -> new TransformController(domain, null)
-                        .createSubclassFromGroup("Copy", "NorseGiant", jotunn));
-        assertTrue(refused.getMessage().startsWith("Jotunn is already a class"),
-                refused.getMessage());
-    }
-
-    @Test void classHierarchyAppearsAsReadOnlyNestedGroups() {
-        WikidataDynamicObject ymir = state("Ymir");
-        WikidataDynamicObject thrym = state("Thrym");
-        WorkingDomain domain = new WorkingDomain(
-                new SnapshotDomain(List.of(ymir, thrym)));
-        domain.defineSubclass("NorseGiant", "State", List.of(ymir, thrym));
         domain.defineSubclass("Jotunn", "NorseGiant", List.of(thrym));
 
-        objectview.group.ViewableGroup<?> root =
-                domain.editableGroupRoot("NorseGiant");
-        objectview.group.ViewableGroup<?> jotunn = root.getChildren().stream()
-                .filter(group -> "Jotunn".equals(group.getDisplayName()))
-                .findFirst().orElseThrow();
-
-        assertInstanceOf(domain.transform.ClassSubtypeGroup.class, jotunn);
-        assertInstanceOf(domain.transform.ConfiguredGroup.class, jotunn);
-        assertEquals(List.of("Thrym"), jotunn.getMembers().stream()
-                .map(objectview.Viewable::getIdentifier).toList());
+        assertSame(root, domain.editableGroupRoot("NorseGiant"));
+        assertEquals(List.of(authored), List.copyOf(root.getChildren()));
+        assertEquals(List.of(ymir, thrym), domain.instancesOf("NorseGiant"));
+        assertEquals(List.of(thrym), domain.instancesOf("Jotunn"));
     }
 
     @Test void directClassClaimsAndBaseClassRoundTripInSnapshot() throws Exception {
@@ -206,36 +183,6 @@ class SubclassDomainTest {
         assertTrue(maps.collection());
         assertEquals(objectview.field.FieldKind.MEDIA, maps.valueKind());
         assertTrue(maps.inline());
-    }
-
-    /** A class's group root refines only its own declared branch. Testing every class
-     *  over the whole pool for every root made the projection types x instances per
-     *  root, which large domains (History ~130k entities) would pay on each load. */
-    @Test void aClassRootComputesHierarchyMembershipOnlyWithinItsBranch() {
-        WikidataDynamicObject ymir = state("Ymir");
-        WikidataDynamicObject thrym = state("Thrym");
-        WikidataDynamicObject iceland = state("Iceland");
-        WorkingDomain working = new WorkingDomain(
-                new SnapshotDomain(List.of(ymir, thrym, iceland)));
-        working.defineSubclass("NorseGiant", "State", List.of(ymir, thrym));
-        working.defineSubclass("Jotunn", "NorseGiant", List.of(thrym));
-        working.defineSubclass("Island", "State", List.of(iceland));
-        java.util.Set<String> asked = new java.util.TreeSet<>();
-        domain.DomainModel counting = new domain.DelegatingDomainModel(working) {
-            @Override public boolean isInstanceOf(objectview.Viewable value, String type) {
-                asked.add(type);
-                return working.isInstanceOf(value, type);
-            }
-        };
-        domain.transform.EditableGroup root = new domain.transform.EditableGroup("All NorseGiant");
-        root.replaceMembers(List.of(ymir, thrym));
-
-        domain.transform.ClassHierarchyGroups.addChildren(root, "NorseGiant", counting);
-
-        assertEquals(java.util.Set.of("Jotunn", "NorseGiant"), asked,
-                "classes outside the NorseGiant branch are never tested");
-        assertEquals(List.of("Jotunn"), root.getChildren().stream()
-                .map(objectview.Viewable::getDisplayName).toList());
     }
 
     private static WikidataDynamicObject state(String name) {

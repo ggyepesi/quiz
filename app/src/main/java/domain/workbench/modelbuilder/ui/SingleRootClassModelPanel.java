@@ -12,18 +12,15 @@ import javax.swing.tree.DefaultTreeModel;
 import javax.swing.tree.TreePath;
 import java.awt.*;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 public class SingleRootClassModelPanel extends JPanel {
 
     public enum ConfigurationSection {
         VOCABULARIES("Vocabularies / populations"),
         TEXT_SOURCES("Text sources"),
-        SUBCLASSES("Subclasses"),
         USES("Uses");
         private final String label;
         ConfigurationSection(String label) { this.label = label; }
@@ -170,8 +167,8 @@ public class SingleRootClassModelPanel extends JPanel {
         return n == null ? null : n.getUserObject();
     }
 
-    /** Only model leaves have configuration editors. The domain and grouping rows
-     * are navigation context and selecting them must not blank or flush an editor. */
+    /** Project settings and editable constructs have editors. Inspection headings
+     * such as Uses must not blank or flush an editor. */
     public static boolean isConfigurable(Object value) {
         return value instanceof GeneratedClassModel
                 || value instanceof GeneratedFieldModel
@@ -228,11 +225,6 @@ public class SingleRootClassModelPanel extends JPanel {
 
             if (selDomain) {
                 selectNode(rootTreeNode);
-            } else if (selSection == ConfigurationSection.SUBCLASSES) {
-                selectClassByName(selClassName);
-                var owner = (DefaultMutableTreeNode) tree.getLastSelectedPathComponent();
-                var branch = findNodeForUserObject(owner, ConfigurationSection.SUBCLASSES);
-                if (branch != null) selectNode(branch);
             } else if (selSection != null) {
                 selectSection(selSection);
             } else if (selSelectionName != null) {
@@ -274,7 +266,7 @@ public class SingleRootClassModelPanel extends JPanel {
         if (selected instanceof GeneratedClassModel c) {
             return c.className();
         }
-        if (selected instanceof GeneratedFieldModel || selected == ConfigurationSection.SUBCLASSES) {
+        if (selected instanceof GeneratedFieldModel) {
             javax.swing.tree.TreePath path = tree.getSelectionPath();
             if (path != null && path.getPathCount() >= 2) {
                 Object parent = ((DefaultMutableTreeNode)
@@ -593,8 +585,13 @@ public class SingleRootClassModelPanel extends JPanel {
         DefaultMutableTreeNode projectNode =
                 new DefaultMutableTreeNode(projectModel);
 
-        Map<GeneratedClassModel, DefaultMutableTreeNode> classes = new LinkedHashMap<>();
-        Map<GeneratedClassModel, GeneratedClassModel> declaredBases = new LinkedHashMap<>();
+        var usesNode = new DefaultMutableTreeNode(ConfigurationSection.USES);
+        Map<String, DefaultMutableTreeNode> imports = new LinkedHashMap<>();
+        for (ModelUse use : ModelUse.of(projectModel)) {
+            var node = new DefaultMutableTreeNode(use);
+            imports.put(use.modelName(), node);
+            usesNode.add(node);
+        }
         for (GeneratedClassModel cls : projectModel.classes()) {
             DefaultMutableTreeNode classNode =
                     new DefaultMutableTreeNode(cls);
@@ -610,49 +607,17 @@ public class SingleRootClassModelPanel extends JPanel {
                 classNode.add(fieldNode);
             }
 
-            classes.put(cls, classNode);
-            declaredBases.put(cls, projectModel.resolveClass(cls.baseClassId(), cls.baseClassName()));
-        }
-        var usesNode = new DefaultMutableTreeNode(ConfigurationSection.USES);
-        Map<String, DefaultMutableTreeNode> imports = new LinkedHashMap<>();
-        for (ModelUse use : ModelUse.of(projectModel)) {
-            var node = new DefaultMutableTreeNode(use);
-            imports.put(use.modelName(), node);
-            usesNode.add(node);
-        }
-        var superclasses = classes.keySet().stream()
-                .filter(clazz -> clazz != projectModel.rootClass() && MembershipPattern.superclassOnlyInConfiguration(
-                        clazz, projectModel) && !inheritanceCycleContains(clazz, declaredBases))
-                .collect(java.util.stream.Collectors.toSet());
-
-        Map<GeneratedClassModel, DefaultMutableTreeNode> branches = new LinkedHashMap<>();
-        classes.forEach((clazz, node) -> {
-            if (clazz.isImported()) {
-                var importedModel = imports.computeIfAbsent(clazz.importedFrom(), name -> {
+            if (cls.isImported()) {
+                var importedModel = imports.computeIfAbsent(cls.importedFrom(), name -> {
                     var model = new DefaultMutableTreeNode(new ModelUse(name, List.of()));
                     usesNode.add(model);
                     return model;
                 });
-                importedModel.add(node);
-                return;
+                importedModel.add(classNode);
+            } else {
+                projectNode.add(classNode);
             }
-            if (superclasses.contains(clazz)) {
-                usesNode.add(node);
-                return;
-            }
-            GeneratedClassModel base = declaredBases.get(clazz);
-            if (!classes.containsKey(base) || base.isImported() || superclasses.contains(base)
-                    || inheritanceCycleContains(clazz, declaredBases)) {
-                // Invalid declarations remain reachable so the editor can repair them.
-                projectNode.add(node);
-                return;
-            }
-            branches.computeIfAbsent(base, owner -> {
-                var branch = new DefaultMutableTreeNode(ConfigurationSection.SUBCLASSES);
-                classes.get(owner).add(branch);
-                return branch;
-            }).add(node);
-        });
+        }
 
         // Always present: this is also how an empty domain creates its FIRST
         // vocabulary now that configuration lives in the tree rather than a header button.
@@ -674,15 +639,6 @@ public class SingleRootClassModelPanel extends JPanel {
         if (usesNode.getChildCount() != 0) projectNode.add(usesNode);
 
         return projectNode;
-    }
-
-    private static boolean inheritanceCycleContains(GeneratedClassModel clazz,
-            Map<GeneratedClassModel, GeneratedClassModel> bases) {
-        Set<GeneratedClassModel> seen = new HashSet<>();
-        for (var base = bases.get(clazz); base != null && seen.add(base); base = bases.get(base)) {
-            if (base == clazz) return true;
-        }
-        return false;
     }
 
     private void renameClass() {
@@ -1097,11 +1053,8 @@ public class SingleRootClassModelPanel extends JPanel {
                     tree, value, sel, expanded, leaf, row, focus);
             Object uo = value instanceof DefaultMutableTreeNode dn
                     ? dn.getUserObject() : null;
-            if (uo instanceof GeneratedProjectModel model) {
-                // The kind names itself. Spelling it here made the tree call every
-                // project a Domain, including the models the New… dialog had just
-                // asked the user to choose.
-                setText(model.projectKind() + ": " + model.name());
+            if (uo instanceof GeneratedProjectModel) {
+                setText("Classes");
                 setFont(getFont().deriveFont(Font.BOLD));
             } else if (uo instanceof GeneratedClassModel cls) {
                 StringBuilder t = new StringBuilder(cls.className());
@@ -1115,10 +1068,7 @@ public class SingleRootClassModelPanel extends JPanel {
                 if (cls.isImported()) {
                     t.append("   imported from ").append(cls.importedFrom()).append(" (read-only)");
                 }
-                boolean superclassEntry = value instanceof DefaultMutableTreeNode node
-                        && node.getParent() instanceof DefaultMutableTreeNode parent
-                        && parent.getUserObject() == ConfigurationSection.USES && !cls.isImported();
-                t.append("   [").append(superclassEntry ? ClassConfigurationProjection.SUPERCLASS_LABEL : MembershipPattern.describe(cls, project)).append(']');
+                t.append("   [").append(MembershipPattern.describe(cls, project)).append(']');
                 setText(t.toString());
                 setForeground(sel ? getTextSelectionColor()
                         : new Color(60, 90, 120));
