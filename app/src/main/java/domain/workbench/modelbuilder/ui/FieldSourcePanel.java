@@ -577,6 +577,7 @@ public class FieldSourcePanel extends JPanel {
         directionBox.setEnabled(acquired);
         requiredBox.setEnabled(acquired);
         onlyRelatedOfTypeBox.setEnabled(acquired);
+        edgeMembershipBox.setEnabled(acquired);
         FieldSourceType selectedSource = selectedSourceType();
         propertyPidField.setEnabled(acquired && (selectedSource == null
                 || selectedSource.usesPropertyInput()));
@@ -1035,6 +1036,7 @@ public class FieldSourcePanel extends JPanel {
         requiredBox.setSelected(field.required());
         requiredBox.setEnabled(!field.isNameField());
         edgeMembershipBox.setSelectedItem(field.edgeMembership());
+        refreshEdgeMembershipControl();
         onlyRelatedOfTypeBox.setSelected(field.edgeMembership()
                                                  != domain.config.EdgeMembershipMode.NONE);
         refreshSortFieldBox(field.entityClassName());
@@ -2366,7 +2368,15 @@ public class FieldSourcePanel extends JPanel {
         onlyRelatedOfTypeBox.setToolTipText("<html>When this field refers to a "
                                                     + "class, keep only related items that ARE that class (P31), "
                                                     + "dropping off-type values reached by the same property.</html>");
+        onlyRelatedOfTypeBox.addActionListener(event -> edgeMembershipBox.setSelectedItem(
+                onlyRelatedOfTypeBox.isSelected() ? domain.config.EdgeMembershipMode.INHERIT
+                        : domain.config.EdgeMembershipMode.NONE));
         GridBagUtils.wideRow(form, y++, onlyRelatedOfTypeBox);
+        edgeMembershipBox.setToolTipText("Choose which related items this field accepts.");
+        edgeMembershipBox.addActionListener(event -> onlyRelatedOfTypeBox.setSelected(
+                edgeMembershipBox.getSelectedItem() != domain.config.EdgeMembershipMode.NONE));
+        edgeMembershipBox.setVisible(false);
+        GridBagUtils.wideRow(form, y++, edgeMembershipBox);
         assignRows(detailForRow, refineStart, y, FieldConfigurationProjection.REFINE);
 
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
@@ -2499,6 +2509,7 @@ public class FieldSourcePanel extends JPanel {
         renderModeBox.addActionListener(e -> updateRecommendation());
         typeBox.addActionListener(e -> refreshGraphExpansionControl());
         objectTypeBox.addActionListener(e -> refreshGraphExpansionControl());
+        objectTypeBox.addActionListener(e -> refreshEdgeMembershipControl());
         typeBox.addActionListener(e -> refreshMembershipPolicyControl());
         objectTypeBox.addActionListener(e -> refreshMembershipPolicyControl());
         shapeBox.addActionListener(e -> refreshMembershipPolicyControl());
@@ -2948,7 +2959,9 @@ public class FieldSourcePanel extends JPanel {
         // and a flush must not turn "not applicable" into NONE: that rewrote INHERIT on
         // every statement end merely by selecting it.
         if (acquiredFromOwnProperty()) {
-            field.edgeMembership(onlyRelatedOfTypeBox.isSelected()
+            field.edgeMembership(edgeMembershipBox.isVisible()
+                    ? (domain.config.EdgeMembershipMode) edgeMembershipBox.getSelectedItem()
+                    : onlyRelatedOfTypeBox.isSelected()
                     ? domain.config.EdgeMembershipMode.INHERIT
                     : domain.config.EdgeMembershipMode.NONE);
         }
@@ -3759,6 +3772,15 @@ public class FieldSourcePanel extends JPanel {
             return "";
         }
         return (String) sel;
+    }
+
+    private void refreshEdgeMembershipControl() {
+        boolean exact = domain.config.EdgeMembershipMode.exactPopulation(projectModel, selectedEntityClass()).kind()
+                == domain.config.EntityBound.Kind.EXPLICIT;
+        boolean showChoices = exact
+                || edgeMembershipBox.getSelectedItem() == domain.config.EdgeMembershipMode.SELECTED_POPULATION;
+        edgeMembershipBox.setVisible(showChoices);
+        onlyRelatedOfTypeBox.setVisible(!showChoices);
     }
 
     private void clear() {

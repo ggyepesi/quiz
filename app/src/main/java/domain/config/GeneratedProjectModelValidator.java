@@ -109,6 +109,17 @@ public final class GeneratedProjectModelValidator {
             validateCanonical(project, clazz, problems);
             validateStatementSubjectFields(project, clazz, problems);
             validateValueLanguages(clazz, problems);
+            for (var field : clazz.fields()) {
+                if (field != null && field.edgeMembership() == EdgeMembershipMode.SELECTED_POPULATION
+                        && (field.type() != FieldType.ENTITY
+                        || EdgeMembershipMode.exactPopulation(project, field.entityClassName()).kind()
+                                != EntityBound.Kind.EXPLICIT)) {
+                    String target = field.entityClassName();
+                    problems.add(Problem.error(path(clazz, field), target.isBlank()
+                            ? "Choose an entity class with an exact selected population."
+                            : "The selected target class " + target + " must have an exact selected population."));
+                }
+            }
             validateQualifierConditions(clazz, problems);
             validateArticlePassageInstances(project, clazz, problems);
             validateArticleTableRowInstances(project, clazz, problems);

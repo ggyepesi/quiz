@@ -17,5 +17,23 @@ public enum EdgeMembershipMode {
     INHERIT,
 
     /** Drop the class membership for this edge (no P31 constraint on values). */
-    NONE
+    NONE,
+
+    /** Link only values listed in the target class's exact population. */
+    SELECTED_POPULATION;
+
+    public static EntityBound exactPopulation(GeneratedProjectModel project, String type) {
+        var target = project == null ? null : project.findClass(type);
+        if (target == null) return EntityBound.unbounded();
+        var bound = target.effectiveMembership(project);
+        return bound.resolved(project.findSelection(bound.selectionName()));
+    }
+
+    @Override public String toString() {
+        return switch (this) {
+            case INHERIT -> "Use class membership";
+            case NONE -> "All related items";
+            case SELECTED_POPULATION -> "Only items in the class's selected population";
+        };
+    }
 }

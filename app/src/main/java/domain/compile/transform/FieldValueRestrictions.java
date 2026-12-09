@@ -9,6 +9,8 @@ import domain.runtime.WikidataDynamicObject;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedFieldModel;
 import domain.config.GeneratedProjectModel;
+import domain.config.EdgeMembershipMode;
+import domain.config.EntityBound;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -36,7 +38,7 @@ public final class FieldValueRestrictions {
         }
         for (GeneratedClassModel clazz : project.classes()) {
             for (GeneratedFieldModel f : clazz.fields()) {
-                Set<String> allowed = allowedQids(f);
+                Set<String> allowed = allowedQids(project, f);
                 if (allowed.isEmpty()) {
                     continue;
                 }
@@ -58,7 +60,15 @@ public final class FieldValueRestrictions {
         }
         for (CompiledClass clazz : project.classes()) {
             for (CompiledField f : clazz.ownFields()) {
-                Set<String> allowed = clean(f.source().allowedQids());
+                Set<String> allowed;
+                if (f.edgeMembership() == EdgeMembershipMode.SELECTED_POPULATION) {
+                    var target = project.findClass(f.configuredEntityClassName()).orElseThrow();
+                    var bound = target.membership();
+                    allowed = exactQids(bound.resolved(project.findSelection(bound.selectionName()).orElse(null)),
+                            clazz.className() + "." + f.name(), target.className());
+                } else {
+                    allowed = clean(f.source().allowedQids());
+                }
                 if (allowed.isEmpty()) {
                     continue;
                 }
@@ -102,9 +112,23 @@ public final class FieldValueRestrictions {
      * acquisition path applies the same restriction before publishing a value; a
      * semantic reload must not restore values that this transform already removed.
      */
-    static Set<String> allowedQids(GeneratedFieldModel field) {
+    static Set<String> allowedQids(GeneratedProjectModel project, GeneratedFieldModel field) {
+        if (field != null && field.edgeMembership() == EdgeMembershipMode.SELECTED_POPULATION) {
+            return exactQids(EdgeMembershipMode.exactPopulation(project, field.entityClassName()),
+                    field.name(), field.entityClassName());
+        }
         return field == null || field.mapping() == null
                 ? Set.of() : clean(field.mapping().allowedQids());
+    }
+
+    /** The validator refuses this configuration before Build; the message still names
+     *  the field and class in case an unvalidated model gets here. */
+    private static Set<String> exactQids(EntityBound bound, String field, String className) {
+        if (bound.kind() != EntityBound.Kind.EXPLICIT) {
+            throw new IllegalStateException(field + " accepts only the selected population of "
+                    + className + ", but " + className + " has no exact selected population.");
+        }
+        return Set.copyOf(bound.qids());
     }
 
     private static Set<String> clean(Set<String> qids) {

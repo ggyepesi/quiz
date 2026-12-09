@@ -520,7 +520,7 @@ public final class ReferentFieldLoad {
                             .filter(obj -> !coveredQids.contains(obj.qid()))
                             .toList();
                     LoadOutcome outcome = loadField(
-                            loadKey, uncovered, f, sink, entityBatch, literalBatch);
+                            model, loadKey, uncovered, f, sink, entityBatch, literalBatch);
                     if (selection != null) {
                         for (var object : uncovered) {
                             if (object.get(f.name()) == null) {
@@ -665,12 +665,13 @@ public final class ReferentFieldLoad {
     }
 
     private static LoadOutcome loadField(
+            GeneratedProjectModel model,
             String className,
             List<WikidataDynamicObject> objs,
             GeneratedFieldModel field, GenerationLog log,
             EntityFieldBatch entityBatch, LiteralFieldBatch literalBatch) {
         return field.type() == FieldType.ENTITY
-                ? loadEntityField(className, objs, field, log, entityBatch)
+                ? loadEntityField(model, className, objs, field, log, entityBatch)
                 : loadLiteralField(className, objs, field, log, literalBatch);
     }
 
@@ -1141,6 +1142,7 @@ public final class ReferentFieldLoad {
     }
 
     private static LoadOutcome loadEntityField(
+            GeneratedProjectModel model,
             String className,
             List<WikidataDynamicObject> objs,
             GeneratedFieldModel field, GenerationLog log,
@@ -1156,7 +1158,7 @@ public final class ReferentFieldLoad {
 
         boolean collection = field.cardinality() != null
                 && field.cardinality().isCollection();
-        Set<String> allowedQids = FieldValueRestrictions.allowedQids(field);
+        Set<String> allowedQids = FieldValueRestrictions.allowedQids(model, field);
         int loaded = 0;
         for (WikidataDynamicObject o : objs) {
             WikidataApiClient.ApiEntity e = batch.entities().get(o.qid());
