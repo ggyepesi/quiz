@@ -772,8 +772,15 @@ construct per thing produced:
   acquisition remain distinct named actions; both enter their existing shared workbench rather
   than adding a group-specific fetch path. A modeled group class explicitly names the ordinary
   collection field that holds its members; neither a class name nor the mere presence of a
-  collection implies group semantics. That declaration changes presentation only—the class's
-  normal configured population producer still decides which group instances exist.
+  collection implies group semantics. Naming that field changes presentation only — the class's
+  configured population producer still decides which group instances exist. A group class may
+  also declare **generated groups**. Each has a stored identity: it reuses a loaded Wikidata item
+  or is created under that identity, never under its name. Each also names a member class and a
+  member choice: all, a Wikidata statement, or selected items. Build fills them in **Fill
+  generated groups**, which the plan places before each **Save project**. For each generated
+  group, that rule alone fills the members field; membership policies and Wikipedia recipes
+  leave it alone. A group is not a subclass: a subclass classifies instances, a group holds
+  members.
   A group with zero known members remains in the domain. A consumer that needs members, such
   as a quiz, may filter empty groups for that operation without changing the saved domain.
   Finding no members is not a reason to remove the group or invent a member.
