@@ -266,6 +266,51 @@ class GroupInstancesPresentationTest {
 
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
+    void aPopulatedBaseHasAnOutlineWhenEveryCardIsClassified(boolean reopened) throws Exception {
+        var model = new GeneratedProjectModel();
+        var base = model.rootClass();
+        base.className("Country");
+        base.seedQids().addAll(List.of("Q1", "Q2", "Q3"));
+        for (var name : List.of("UNMember", "OtherCountry", "Territory")) {
+            var subclass = new GeneratedClassModel(name);
+            subclass.baseClassName(base.className());
+            model.addClass(subclass);
+        }
+        var members = List.of(instance("Q1", "UNMember", "First Country"),
+                instance("Q2", "OtherCountry", "Second Country"),
+                instance("Q3", "Territory", "Territory"));
+        var panel = new QueryObjectResultPanel();
+        var pipeline = new GenerationPipeline();
+        var runtime = reopened ? null : pipeline.buildRuntime(model);
+        try {
+            var generated = reopened ? List.<Viewable>of() : pipeline.materialize(runtime, members);
+            SwingUtilities.invokeAndWait(() -> {
+                if (reopened) {
+                    var domain = ProductCompiler.compile(model, members);
+                    ProjectInstancesPresentation.showSaved(panel, model, domain, List.of());
+                } else {
+                    ProjectInstancesPresentation.show(panel, model,
+                            new ObjectQueryResult(generated, runtime.generatedClass(), runtime.source()),
+                            List.of(), null);
+                }
+            });
+            SwingUtilities.invokeAndWait(() -> {
+                var outline = find(panel, GroupView.class,
+                        view -> "All Country".equals(view.getRootGroup().getDisplayName()));
+                assertNotNull(outline, "All Country owns a group view even without a direct Country card");
+                var groups = outline.getRootGroup().getChildren();
+                assertEquals(Set.of("UNMember", "OtherCountry", "Territory"), Set.copyOf(groups.stream()
+                        .map(Viewable::getDisplayName).toList()));
+                assertEquals(3, panel.displayedObjectsByType().get("Country").size());
+                assertTrue(groups.stream().allMatch(group -> group.getMembers().size() == 1));
+            });
+        } finally {
+            if (runtime != null) runtime.close();
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
     void groupMemberFieldsComeFromTheDeclaredClassWithEmptyFieldsHidden(boolean reopened) throws Exception {
         var model = new GeneratedProjectModel();
         var taxon = model.rootClass();
