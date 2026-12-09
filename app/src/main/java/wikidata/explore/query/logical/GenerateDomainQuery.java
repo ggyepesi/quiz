@@ -130,18 +130,7 @@ public class GenerateDomainQuery implements Query<GenerationRun> {
 
                     GenerationPipeline pipeline = new GenerationPipeline();
                     WikidataObjectRegistry shared = new WikidataObjectRegistry();
-                    wikidata.api.WikidataApiClient entityApi =
-                            new wikidata.api.WikidataApiClient(
-                                    wikidata.api.WikidataApiClient.DEFAULT_USER_AGENT)
-                                    .facts(executionSettings.newFactStore())
-                                    .entityConcurrency(executionSettings.concurrency())
-                                    .cancellation(context.cancellation());
-                    // This client is created for the run rather than bound in
-                    // WikidataAccess, so logRequests(...) cannot discover it. Without
-                    // this explicit attachment the HTTP/2 version/header/body metrics
-                    // are printed nowhere and the saved log can only show batch time.
-                    entityApi.log(WikidataAccess.structuredRequestLog(
-                            Datasource.WIKIDATA, genLog));
+                    var entityApi = executionSettings.openApi(context, genLog);
 
                     // ONE runtime for the whole domain — every class compiled
                     // together in one package/loader, so typed cross-references

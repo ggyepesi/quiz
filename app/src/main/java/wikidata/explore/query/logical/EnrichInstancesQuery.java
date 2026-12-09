@@ -110,17 +110,7 @@ public class EnrichInstancesQuery implements Query<GenerationRun> {
                             wikidata.query.core.WikidataAccess.logRequests(
                                     context, genLog)) {
                     genLog.message(executionSettings.resolvedDescription());
-                    wikidata.api.WikidataApiClient entityApi =
-                            new wikidata.api.WikidataApiClient(
-                                    wikidata.api.WikidataApiClient.DEFAULT_USER_AGENT)
-                                    .facts(executionSettings.newFactStore())
-                                    .entityConcurrency(executionSettings.concurrency())
-                                    .cancellation(context.cancellation());
-                    // The run owns this action-API client, so it is not among the
-                    // process-bound SPARQL clients logRequests(...) can attach.
-                    entityApi.log(wikidata.query.core.WikidataAccess
-                            .structuredRequestLog(
-                                    wikidata.query.core.Datasource.WIKIDATA, genLog));
+                    var entityApi = executionSettings.openApi(context, genLog);
 
                     // Also teed to stdout: a fetch over thousands of entities is
                     // I/O-bound — near-zero CPU for minutes — so the process itself

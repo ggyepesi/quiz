@@ -1,6 +1,11 @@
 package domain.build;
 
+import domain.runtime.GenerationLog;
+import wikidata.api.WikidataApiClient;
 import wikidata.api.WikidataFactStore;
+import wikidata.query.core.Datasource;
+import wikidata.query.core.WikidataAccess;
+import work.QueryContext;
 
 import java.util.prefs.Preferences;
 
@@ -73,6 +78,18 @@ public final class GenerationExecutionSettings {
 
     public WikidataFactStore newFactStore() {
         return new WikidataFactStore(resolvedMemoryMb() * 1024L * 1024L);
+    }
+
+    /** Start a run with the bound datasource transport and a private fact store. */
+    public WikidataApiClient openApi(QueryContext context, GenerationLog log) {
+        var bound = WikidataAccess.of(context).api();
+        var client = bound == null ? new WikidataApiClient(WikidataApiClient.DEFAULT_USER_AGENT)
+                : bound.newRunClient();
+        client.facts(newFactStore())
+                .entityConcurrency(concurrency())
+                .cancellation(context.cancellation());
+        client.log(WikidataAccess.structuredRequestLog(Datasource.WIKIDATA, log));
+        return client;
     }
 
     /** The effective policy written into the durable run log. Profiles alone are not

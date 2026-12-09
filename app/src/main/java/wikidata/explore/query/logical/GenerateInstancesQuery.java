@@ -128,14 +128,7 @@ public class GenerateInstancesQuery
                             WikidataAccess.logRequests(context, genLog)) {
 
                     genLog.message(executionSettings.resolvedDescription());
-                    wikidata.api.WikidataApiClient entityApi =
-                            new wikidata.api.WikidataApiClient(
-                                    wikidata.api.WikidataApiClient.DEFAULT_USER_AGENT)
-                                    .facts(executionSettings.newFactStore())
-                                    .entityConcurrency(executionSettings.concurrency())
-                                    .cancellation(context.cancellation());
-                    entityApi.log(WikidataAccess.structuredRequestLog(
-                            Datasource.WIKIDATA, genLog));
+                    var entityApi = executionSettings.openApi(context, genLog);
 
                     GenerationRun run =
                             pipeline.fullRun(

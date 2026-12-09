@@ -195,6 +195,11 @@ public class WikidataApiClient {
                 ? domain.datasource.http.SharedHttpTransport.standard() : transport;
     }
 
+    /** Reuse the transport with independent facts, log and cancellation for a run. */
+    public WikidataApiClient newRunClient() {
+        return new WikidataApiClient(userAgent, transport);
+    }
+
     public void log(java.util.function.Consumer<String> log) {
         this.log = log == null ? s -> {} : log;
     }
