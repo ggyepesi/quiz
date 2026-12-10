@@ -11,6 +11,8 @@ import domain.DomainModel;
 import domain.persistence.DatasetRegistry;
 import domain.transform.app.ConfiguredGroups;
 import domain.transform.app.DomainCatalog;
+import domain.workbench.execution.ui.LinkedInstancesWindow;
+import objectview.render.RenderContext;
 import domain.transform.FacetGroup;
 import domain.transform.ui.DomainEntry;
 import process.swing.Dialogs;
@@ -55,6 +57,7 @@ public class QuizFactory {
 
     private final String type;
     private final DomainModel domain;
+    private final RenderContext.ReferenceOpener links;
     private final boolean configuredGrouping;
     private final Map<String, ? extends Viewable> viewables;
     private final GroupView rootView;
@@ -210,8 +213,9 @@ public class QuizFactory {
         return buttonPanel;
     }
 
-    private QuizFactory(DomainModel domain, String type) {
+    private QuizFactory(DomainModel domain, String type, RenderContext.ReferenceOpener links) {
         this.domain = java.util.Objects.requireNonNull(domain, "domain");
+        this.links = links;
         QuizSource source = sourceFor(domain, type);
         this.type = source.type();
         this.viewables = source.viewables();
@@ -349,7 +353,8 @@ public class QuizFactory {
 
     private static JFrame showQuizzes(String domainName, DomainModel domain) {
         JFrame frame = new JFrame("Quiz - " + domainName);
-        frame.setContentPane(domainSetupPanel(domain));
+        frame.setContentPane(domainSetupPanel(domain,
+                LinkedInstancesWindow.forDomain(domainName, domain)));
         frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
         frame.setPreferredSize(new Dimension(1400, 900));
         frame.pack();
@@ -359,6 +364,12 @@ public class QuizFactory {
     }
 
     static JPanel domainSetupPanel(DomainModel domain) {
+        return domainSetupPanel(domain, null);
+    }
+
+    /** {@code links} follows links to other domains from every quiz of this domain; it
+     *  is shared so one inspection window serves them all. */
+    static JPanel domainSetupPanel(DomainModel domain, RenderContext.ReferenceOpener links) {
         JPanel panel = new JPanel(new BorderLayout());
         List<QuizClass> classes = quizClasses(domain);
         JComboBox<QuizClass> picker = new JComboBox<>(classes.toArray(QuizClass[]::new));
@@ -381,7 +392,7 @@ public class QuizFactory {
                 configuration.add(new JLabel("  No quiz input classes with saved instances in this domain."),
                         BorderLayout.NORTH);
             } else {
-                configuration.add(new QuizFactory(domain, selected.name()).classSetupPanel(picker));
+                configuration.add(new QuizFactory(domain, selected.name(), links).classSetupPanel(picker));
             }
             configuration.revalidate();
             configuration.repaint();
@@ -640,6 +651,7 @@ public class QuizFactory {
             default -> throw new IllegalArgumentException();
         };
         quiz.setSchemas(this::fieldSchemaFor, domain::fieldSchema);
+        quiz.setReferenceOpener(links);
         return quiz;
     }
 }

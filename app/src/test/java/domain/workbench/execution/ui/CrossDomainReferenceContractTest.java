@@ -139,6 +139,7 @@ class CrossDomainReferenceContractTest {
         assertWorkbenchClick(countries, country, "officialLanguage", "Languages", "English", "isoCode", "en");
         assertWorkbenchClick(languages, language, "countries", "Countries", "United States", "isoCode", "US");
         assertWebLinks(countries, languages);
+        assertQuizClick(countries, country, "officialLanguage", "Languages", "English", "isoCode", "en");
     }
 
     private static void buildProjects(DomainStorage storage) throws Exception {
@@ -317,6 +318,44 @@ class CrossDomainReferenceContractTest {
         }
     }
 
+    /** A quiz has no domain tabs: its card's link opens one inspection window holding the
+     *  same tabs, selects the target domain and focuses the card. The first click starts
+     *  loading, so it is followed once loading finishes rather than dropped. */
+    private static void assertQuizClick(DomainModel domain, Viewable owner, String relation,
+            String targetDomain, String expectedName, String field, Object expectedValue) throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeFalse(java.awt.GraphicsEnvironment.isHeadless());
+        var links = LinkedInstancesWindow.forDomain("Countries", domain);
+        assertNotNull(links, "a domain with links to another domain gets a link handler");
+        var factory = new quiz.ui.QuizCardFactory(List.of(owner));
+        factory.setReferenceOpener(links);
+        try {
+            SwingUtilities.invokeAndWait(() -> {
+                var card = factory.create(owner, ViewConfig.allWithMinorFields(owner.getClass()),
+                        quiz.ui.QuizCardRole.PROMPT);
+                click(find(card, ReferenceRow.class, relation));
+                assertNotNull(links.window(), "the link opens the inspection window");
+                assertTrue(links.window().isVisible());
+            });
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
+            var shown = new AtomicReference<Viewable>();
+            while (System.nanoTime() < deadline && shown.get() == null) {
+                SwingUtilities.invokeAndWait(() -> {
+                    var tabs = any(links.window().getContentPane(), JTabbedPane.class);
+                    if (tabs == null || !targetDomain.equals(tabs.getTitleAt(tabs.getSelectedIndex()))) return;
+                    var target = (QueryObjectResultPanel) tabs.getSelectedComponent();
+                    target.displayedObjectsByType().values().stream().flatMap(List::stream)
+                            .filter(value -> value.getDisplayName().equals(expectedName))
+                            .findFirst().ifPresent(shown::set);
+                });
+                if (shown.get() == null) Thread.sleep(50);
+            }
+            assertNotNull(shown.get(), "the click made while loading selects " + targetDomain);
+            assertEquals(expectedValue, FieldSet.of(shown.get()).read(field));
+        } finally {
+            SwingUtilities.invokeAndWait(() -> { if (links.window() != null) links.window().dispose(); });
+        }
+    }
+
     private static Card findCard(Component root, Viewable owner) {
         if (root instanceof Card card && card.renderedInstance() == owner) return card;
         if (root instanceof Container container) {
@@ -366,6 +405,17 @@ class CrossDomainReferenceContractTest {
             for (Component child : container.getComponents()) if (isLoading(child)) return true;
         }
         return false;
+    }
+
+    private static <T extends Component> T any(Component root, Class<T> type) {
+        if (type.isInstance(root)) return type.cast(root);
+        if (root instanceof Container container) {
+            for (Component child : container.getComponents()) {
+                var value = any(child, type);
+                if (value != null) return value;
+            }
+        }
+        return null;
     }
 
     private static <T extends Component> T find(Component root, Class<T> type, String name) {

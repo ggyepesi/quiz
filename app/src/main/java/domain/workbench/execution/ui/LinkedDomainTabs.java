@@ -28,6 +28,9 @@ import java.util.concurrent.ExecutionException;
 final class LinkedDomainTabs implements RenderContext.ReferenceOpener {
     private record Scope(String project, Path registry, Set<String> domains) { }
 
+    /** A link followed while the linked domains were still loading. */
+    private record Pending(Viewable link, Runnable unavailable) { }
+
     private final QueryObjectResultPanel main;
     private final JPanel holder = new JPanel(new BorderLayout());
     private final JTabbedPane tabs = new JTabbedPane();
@@ -36,6 +39,7 @@ final class LinkedDomainTabs implements RenderContext.ReferenceOpener {
     private LinkedDomains linked = LinkedDomains.none();
     private Scope scope;
     private SwingWorker<LinkedDomains, String> worker;
+    private Pending pending;
 
     LinkedDomainTabs(QueryObjectResultPanel main) {
         this.main = main;
@@ -87,6 +91,9 @@ final class LinkedDomainTabs implements RenderContext.ReferenceOpener {
                     Thread.currentThread().interrupt();
                 }
                 refreshRenderedInstances(holder);
+                var followed = pending;
+                pending = null;
+                if (followed != null) open(followed.link(), null, followed.unavailable());
             }
         };
         worker.execute();
@@ -99,6 +106,7 @@ final class LinkedDomainTabs implements RenderContext.ReferenceOpener {
             pending.cancel(true);
         }
         scope = null;
+        pending = null;
         install(LinkedDomains.none());
         status.setText("");
     }
@@ -144,7 +152,11 @@ final class LinkedDomainTabs implements RenderContext.ReferenceOpener {
     @Override public boolean open(Viewable link, Component origin, Runnable unavailable) {
         var target = DomainReference.targetOf(link).orElse(null);
         if (target == null) return false;
-        if (worker != null) return true;
+        if (worker != null) {
+            // Followed once loading finishes; the status already names what is being read.
+            pending = new Pending(link, unavailable);
+            return true;
+        }
         var failure = linked.failure(target.domainName());
         if (failure.isPresent()) {
             status.setText(failure.get());

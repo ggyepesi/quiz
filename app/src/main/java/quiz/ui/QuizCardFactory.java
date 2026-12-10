@@ -26,6 +26,13 @@ public final class QuizCardFactory {
     private java.util.function.Function<String, objectview.field.FieldSchema>
             typeSchemas = ignored -> null;
 
+    private RenderContext.ReferenceOpener referenceOpener;
+
+    /** Follows links to other domains; a link within the quiz stays with the card. */
+    public void setReferenceOpener(RenderContext.ReferenceOpener opener) {
+        referenceOpener = opener;
+    }
+
     public void setSchemas(
             java.util.function.Function<Viewable, objectview.field.FieldSchema> valueSchemas,
             java.util.function.Function<String, objectview.field.FieldSchema> typeSchemas) {
@@ -93,6 +100,7 @@ public final class QuizCardFactory {
         RenderContext context = new RenderContext(contextItems);
         context.setFieldSchemaResolver(fieldSchemas);
         context.setTypeSchemaResolver(typeSchemas);
+        context.setReferenceOpener(referenceOpener);
         if (reveal != null) {
             for (FieldPath path : reveal) context.revealPath(viewable, path);
         }

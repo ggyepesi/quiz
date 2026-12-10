@@ -293,6 +293,10 @@ above the tabs and other linked domains stay available. On the web, the target
 domain must also be served. A link that finds no card uses the same
 “(not available)” caption.
 
+A quiz card has no domain tabs. Following its link opens one **Linked instances**
+window beside the quiz with the same tabs; loading starts with that first link,
+and the link is followed when loading finishes.
+
 ## Statement (reified class — `StatementClassSource` + `ReifyConstruct`)
 
 A **statement class** (e.g. `Nomination`) is the promotion of a property's

@@ -407,6 +407,11 @@ public abstract class Quiz extends Thread {
         keyExtractor.setSchemas(valueSchemas, typeSchemas);
     }
 
+    /** Follows links to other domains from this quiz's cards. */
+    void setReferenceOpener(objectview.render.RenderContext.ReferenceOpener opener) {
+        cardFactory.setReferenceOpener(opener);
+    }
+
     /** Renders the exact object that supplied this selected query key with the
      * corresponding (possibly re-rooted) query ViewConfig. */
     protected Card createQueryPanel(List<Object> queryKey) {
