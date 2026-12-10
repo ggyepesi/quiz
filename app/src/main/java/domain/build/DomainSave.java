@@ -76,7 +76,7 @@ public final class DomainSave {
     private static final java.util.Set<String> DECLARATION_IDENTITY_FIELDS = java.util.Set.of(
             "declarationId", "classDeclarationId", "contextClassDeclarationId",
             "entityDeclarationId",
-            "baseClassId", "classId", "ownerClassId", "sourceClassId",
+            "baseClassId", "classId", "ownerClassId", "sourceClassId", "memberClassId",
             // "selectionId" is where a vocabulary reference's identity now lives: the
             // object's bound stopped being a pair of valueSelection fields and became
             // an EntityBound, which the subject carries too. The name followed the
@@ -102,7 +102,7 @@ public final class DomainSave {
      */
     private static final java.util.Set<String> OUTSIDE_GENERATION =
             java.util.Set.of("graphSource", "importedGraphInputs", "transformationSource", "buildOperations",
-                    "excludeFromQuiz", "includeMemberBranches", "publishInstances", "populationInputIds");
+                    "excludeFromQuiz", "publishInstances", "populationInputIds");
 
     /**
      * Values used while mapping raw snapshot data, but not while acquiring or storing it.

@@ -21,6 +21,7 @@ import domain.datasource.wikipedia.WikipediaSentenceLinks;
 import domain.enrichment.WikimediaEntityLookup;
 import domain.enrichment.WikipediaLinkedReferenceResolver;
 import domain.provenance.WikipediaCorrespondence;
+import domain.runtime.BuiltGroupMembership;
 import domain.runtime.GenerationLog;
 import domain.runtime.WikidataDynamicObject;
 import objectview.Viewable;
@@ -75,8 +76,8 @@ public final class WikipediaBuildLinks {
     }
     private static final ObjectMapper ROW_JSON = new ObjectMapper();
 
-    private record Addition(WikidataDynamicObject owner, String field, Viewable member) {}
-    private record Replacement(WikidataDynamicObject owner, String field, List<Viewable> members,
+    private record Addition(WikidataDynamicObject owner, String sourceClass, String field, Viewable member) {}
+    private record Replacement(WikidataDynamicObject owner, String sourceClass, String field, List<Viewable> members,
                                String row, String article) {}
 
     static List<SourceBinding> configured(GeneratedProjectModel model) {
@@ -89,7 +90,7 @@ public final class WikipediaBuildLinks {
     static Result apply(GeneratedProjectModel model, List<SourceBinding> bindings,
             List<WikidataDynamicObject> pool,
             ManualCuration curation, QueryContext context, Consumer<String> log,
-            Consumer<String> written) throws Exception {
+            Consumer<String> written, BuiltGroupMembership groups) throws Exception {
         log.accept("Apply configured Wikipedia links to loaded compatible instances.");
         var infoboxBindings = bindings.stream()
                 .filter(WikipediaDatasourceProvider::applyInfoboxLinksDuringBuild).toList();
@@ -144,7 +145,9 @@ public final class WikipediaBuildLinks {
                 throw new IllegalArgumentException("Build Wikipedia links require a declared reference-list "
                         + "field, not " + target.className() + "." + path);
             }
-            var targetClass = model.findClass(field.entityClassName());
+            var groupTemplate = groups.template(target.className(), path);
+            var targetClass = groupTemplate == null ? model.findClass(field.entityClassName())
+                    : groupTemplate.memberClass(model);
             var key = InfoboxParameters.Key.parse(WikipediaDatasourceProvider.infoboxRowLinks(binding));
             var sentence = WikipediaDatasourceProvider.articleSentenceLinks(binding);
             if (sentence != null && !sentence.configured()) {
@@ -195,7 +198,7 @@ public final class WikipediaBuildLinks {
                         (link, member) -> member instanceof WikidataDynamicObject candidate
                                 && FieldSourceTargeting.applies(model, candidate, targetClass, null));
                 unresolved += resolution.unresolvedLinks().size();
-                var current = currentValues(owner, path);
+                var current = groups.currentMembers(target.className(), owner, path, currentValues(owner, path));
                 var ownerEdits = authored.getOrDefault(owner.getIdentifier(), List.of()).stream()
                         .filter(c -> c.field().equals(path)
                                 && (c.type() == null || c.type().equals(owner.identityTypeName())
@@ -220,7 +223,7 @@ public final class WikipediaBuildLinks {
                             replacement.owner() == owner && replacement.field().equals(path))) {
                         return incomplete(owner, path, key, "more than one row is configured to replace this list");
                     }
-                    replacements.add(new Replacement(owner, path, exact,
+                    replacements.add(new Replacement(owner, target.className(), path, exact,
                             evidence.location(), evidence.article()));
                     continue;
                 }
@@ -234,7 +237,7 @@ public final class WikipediaBuildLinks {
                         }
                         continue;
                     }
-                    additions.add(new Addition(owner, path, match.candidate()));
+                    additions.add(new Addition(owner, target.className(), path, match.candidate()));
                     if (sentence != null) {
                         log.accept(owner.getDisplayName() + " (" + owner.qid() + ")." + path
                                 + ": matched " + match.candidate().getDisplayName() + " ("
@@ -252,7 +255,7 @@ public final class WikipediaBuildLinks {
                                     && names(edit, candidate))).toList();
                     if (chosen.size() == 1) allowed = chosen;
                     if (allowed.size() == 1) {
-                        additions.add(new Addition(owner, path, allowed.getFirst()));
+                        additions.add(new Addition(owner, target.className(), path, allowed.getFirst()));
                         continue;
                     }
                     var conflict = conflict(owner, path, evidence, ambiguity.link().targetTitle(),
@@ -262,7 +265,7 @@ public final class WikipediaBuildLinks {
                                                     + value.getIdentifier()).toList(), allowed);
                     int choice = reviews.decide(owner, evidence, ambiguity.candidates(), conflict);
                     if (choice == Review.STOP) return awaiting(conflict);
-                    if (choice != Review.SKIP) additions.add(new Addition(owner, path, allowed.get(choice)));
+                    if (choice != Review.SKIP) additions.add(new Addition(owner, target.className(), path, allowed.get(choice)));
                 }
             }
         }
@@ -272,23 +275,28 @@ public final class WikipediaBuildLinks {
             if (replacements.stream().anyMatch(replacement ->
                     replacement.owner() == addition.owner()
                             && replacement.field().equals(addition.field()))) continue;
-            var current = currentValues(addition.owner(), addition.field());
+            var current = groups.currentMembers(addition.sourceClass(), addition.owner(), addition.field(),
+                    currentValues(addition.owner(), addition.field()));
             if (contains(current, addition.member())) continue;
             var values = new ArrayList<>(current);
             values.add(addition.member());
-            addition.owner().put(addition.field(), values);
+            if (!groups.write(addition.sourceClass(), addition.owner(), addition.field(), values, null)) {
+                addition.owner().put(addition.field(), values);
+            }
             changed++;
         }
+        var changedFields = new java.util.LinkedHashSet<WikidataDynamicObject>();
         for (var replacement : replacements) {
-            replacement.owner().put(replacement.field(), replacement.members());
+            if (!groups.write(replacement.sourceClass(), replacement.owner(), replacement.field(), replacement.members(), null)) {
+                replacement.owner().put(replacement.field(), replacement.members());
+                changedFields.add(replacement.owner());
+            }
             log.accept("Replaced " + replacement.owner().getDisplayName() + " ("
                     + replacement.owner().qid() + ")." + replacement.field() + " with "
                     + replacement.members().size() + " links from " + replacement.row()
                     + " in " + replacement.article() + ".");
         }
-        if (!replacements.isEmpty()) {
-            WikidataRelationRouteCoverage.settle(replacements.stream().map(Replacement::owner).distinct().toList());
-        }
+        WikidataRelationRouteCoverage.settle(changedFields);
         return new Result(ProjectBuild.State.CURRENT, "Wikipedia links: added " + changed
                 + (replacements.isEmpty() ? "" : "; replaced " + replacements.size() + " owner list(s)")
                 + "; " + withoutEvidence + " without the configured row or sentence; " + unresolved

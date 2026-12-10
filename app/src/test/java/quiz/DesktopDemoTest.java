@@ -8,8 +8,9 @@ import domain.provenance.SourceIdentities;
 import domain.provenance.WikidataRelationRouteMatch;
 import domain.runtime.WikidataDynamicObject;
 import domain.testing.DemoWorkspace;
-import domain.workbench.execution.ui.QueryObjectResultPanel;
+import domain.transform.app.ConfiguredGroups;
 import domain.transform.app.DomainCatalog;
+import domain.workbench.execution.ui.QueryObjectResultPanel;
 import domain.workbench.execution.ui.SwingQuerySession;
 import domain.workbench.ui.WorkbenchActionResultNavigator;
 import domain.workbench.unified.ui.UnifiedWorkbenchPanel;
@@ -18,6 +19,7 @@ import objectview.field.FieldPath;
 import objectview.field.FieldSet;
 import objectview.field.LinkedTextSequence;
 import objectview.field.ViewableContractFieldSet;
+import objectview.group.ViewableGroup;
 import objectview.render.Card;
 import objectview.render.GroupMembersView;
 import objectview.render.GroupView;
@@ -78,6 +80,7 @@ import java.util.stream.Stream;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -327,7 +330,7 @@ class DesktopDemoTest {
                         "https://en.wikipedia.org/wiki/Anubis"));
 
                 var groups = component(view, GroupView.class, group -> group.getRootGroup().getChildren().stream()
-                        .anyMatch(child -> child.getIdentifier().equals("Q233458")));
+                        .anyMatch(child -> hasSourceIdentity(child, "Q233458")));
                 showMembershipEvidence(view, groups, "Q233458", 9,
                         "https://en.wikipedia.org/wiki/Special:PermanentLink/1386983355");
                 assertTrue(groups.selectedGroup().getMembers().stream()
@@ -347,7 +350,7 @@ class DesktopDemoTest {
                 component(ogdoad, TextRow.class, row -> row.linkedUrls().contains(statement));
 
                 var assessors = groups.getRootGroup().getChildren().stream()
-                        .filter(group -> group.getIdentifier().equals("Q9133532")).findFirst().orElseThrow();
+                        .filter(group -> hasSourceIdentity(group, "Q9133532")).findFirst().orElseThrow();
                 assertEquals(42, assessors.getMembers().size(), "the saved table curation is installed");
             });
 
@@ -367,9 +370,10 @@ class DesktopDemoTest {
     private static Card showMembershipEvidence(QueryObjectResultPanel view, GroupView groups,
             String qid, int count, String sourceUrl) {
         var group = groups.getRootGroup().getChildren().stream()
-                .filter(value -> value.getIdentifier().equals(qid)).findFirst().orElseThrow();
+                .filter(value -> hasSourceIdentity(value, qid)).findFirst().orElseThrow();
+        assertNotEquals(qid, group.getIdentifier(), "The group has an identity separate from its source record");
         var host = component(groups, GroupMembersView.class, unused -> true);
-        assertTrue(host.groups().setGroupDetailsExpanded(group, true));
+        assertTrue(host.selectGroup(group, true));
         assertEquals(count, group.getMembers().size());
         var fields = FieldSet.of(group);
         var field = fields.fields().stream().filter(value -> value.label().equals("Membership evidence"))
@@ -390,6 +394,11 @@ class DesktopDemoTest {
         card.refresh();
         component(card, TextRow.class, row -> row.linkedUrls().contains(sourceUrl));
         return card;
+    }
+
+    private static boolean hasSourceIdentity(ViewableGroup<?> group, String qid) {
+        var source = ConfiguredGroups.sourceRecord(group);
+        return source != null && qid.equals(source.getIdentifier());
     }
 
     @Test void buildsTheCheckedInModelAndPlaysAllEightRounds(@TempDir Path directory) throws Exception {

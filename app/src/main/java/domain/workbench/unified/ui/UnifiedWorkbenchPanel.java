@@ -335,6 +335,12 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
                     configuration.showNewConstruct(population);
                     declarationChanged();
                 });
+        instancesWindow.view().editGroupMembership(
+                () -> !busy() && configuration.resolveUnappliedEdits("editing group members"),
+                () -> {
+                    discardTransformPanels();
+                    if (buildPlanOpen) resetBuild("");
+                });
         instancesWindow.instanceDomain(domain);
         generationWorkflows = new GenerationWorkflows(run -> installAcceptedRun(run, true),
                 () -> { }); // the accepted result is revealed once its curation view is ready
@@ -1446,7 +1452,8 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
                     + " needs instances built with its current field definition."), BorderLayout.NORTH);
             return detail;
         }
-        var panel = new ValidationPanel(domain, null, queries.runner(), null, null, WorkbenchPurpose.DATASOURCE);
+        var panel = new ValidationPanel(domain, null, queries.runner(), this::curationChanged, null,
+                WorkbenchPurpose.DATASOURCE);
         panel.useConfiguredEvidenceTarget(owner.className(), path, "Select cards to limit the search",
                 recipe, () -> {
                     if (busy() || !configuration.resolveUnappliedEdits("finding field evidence")) return false;
@@ -1770,7 +1777,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         var guard = project.saveGuard();
         if (run == null || guard == null) throw new IllegalStateException("There is no accepted run to save.");
         var raw = new ProjectSave.Run(PoolCopy.deepCopy(run.dynamicObjects()), run.loadedDeclarations(),
-                run.selfReferenceAudit().ledger(), run.modelSnapshot(), run.generatedFromSignature());
+                run.selfReferenceAudit().ledger(), run.modelSnapshot(), run.generatedFromSignature(), run.templateGroups());
         return ProjectSave.plan(new ProjectSave.Input(project.projectModel().copy(), raw,
                 runState.graphLedger(), graphReview.annotations(), List.of(),
                 transform.editedGroupRoots(editedGroupTypes)), guard.storage(), guard);

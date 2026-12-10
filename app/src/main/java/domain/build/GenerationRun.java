@@ -7,6 +7,7 @@ import wikidata.explore.query.result.ObjectQueryResult;
 import domain.compile.codegen.GeneratedViewableRuntime;
 import domain.compile.rule.RuleNode;
 import domain.runtime.WikidataDynamicObject;
+import domain.runtime.TemplateGroupSnapshot;
 
 import java.util.List;
 import java.util.Map;
@@ -34,7 +35,8 @@ public record GenerationRun(
         OwnedCompositionAudit ownedCompositionAudit,
         KindClassificationAudit kindClassificationAudit,
         ProjectionAudit projectionAudit,
-        String generatedFrom) {
+        String generatedFrom,
+        List<TemplateGroupSnapshot> templateGroups) {
 
     /** {@link #generatedFrom} for a run whose instances came from a snapshot that does not
      *  record which model produced it. It makes no claim either way. */
@@ -55,7 +57,7 @@ public record GenerationRun(
                          ProjectionAudit projectionAudit) {
         this(modelSnapshot, depth, plan, dynamicObjects, runtime, instances, remapState,
                 loadedDeclarations, quality, fieldCoverage, selfReferenceAudit,
-                ownedCompositionAudit, kindClassificationAudit, projectionAudit, "");
+                ownedCompositionAudit, kindClassificationAudit, projectionAudit, "", null);
     }
 
     /** A hierarchy scopes declared class memberships, including secondary roles. */
@@ -86,7 +88,8 @@ public record GenerationRun(
     public GenerationRun producedLike(GenerationRun previous) {
         if (previous == null) return this;
         return generatedFrom(previous.generatedFrom.isBlank()
-                ? DomainSave.signature(previous.modelSnapshot) : previous.generatedFrom);
+                ? DomainSave.signature(previous.modelSnapshot) : previous.generatedFrom)
+                .withTemplateGroups(previous.templateGroups);
     }
 
     /** This run, recorded as generated from the model with {@code signature}; blank
@@ -96,11 +99,19 @@ public record GenerationRun(
                 instances, remapState, loadedDeclarations, quality, fieldCoverage,
                 selfReferenceAudit, ownedCompositionAudit, kindClassificationAudit,
                 projectionAudit,
-                signature == null || signature.isBlank() ? UNRECORDED : signature);
+                signature == null || signature.isBlank() ? UNRECORDED : signature, templateGroups);
+    }
+
+    public GenerationRun withTemplateGroups(List<TemplateGroupSnapshot> groups) {
+        return new GenerationRun(modelSnapshot, depth, plan, dynamicObjects, runtime,
+                instances, remapState, loadedDeclarations, quality, fieldCoverage,
+                selfReferenceAudit, ownedCompositionAudit, kindClassificationAudit,
+                projectionAudit, generatedFrom, groups);
     }
 
     public GenerationRun {
         generatedFrom = generatedFrom == null ? "" : generatedFrom;
+        templateGroups = templateGroups == null ? null : List.copyOf(templateGroups);
         loadedDeclarations = loadedDeclarations == null
                 ? List.of() : List.copyOf(loadedDeclarations);
         quality = quality == null ? Quality.completeQuality() : quality;

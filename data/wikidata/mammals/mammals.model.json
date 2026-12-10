@@ -1113,6 +1113,19 @@
       "primaryListField" : ""
     }
   } ] ],
+  "groupTemplates" : [ "java.util.ArrayList", [
+    {
+      "id" : "decl:8c4a5aa8-c296-5dd1-a105-64237670b06b",
+      "name" : "Taxon groups",
+      "sourceClassId" : "decl:e5331b48-ba5d-4611-a6e4-0d516d9222b9",
+      "membersField" : "childTaxa",
+      "memberClassId" : "decl:1c998ccc-1104-4d40-b7fd-688cfcbd1916",
+      "memberClassName" : "Mammal",
+      "parentField" : "parentTaxa",
+      "populationSelectionId" : "decl:846bf19b-d574-43f9-be71-195a15562911",
+      "populationSelectionName" : "Felidae and Canidae taxonomy"
+    }
+  ] ],
   "selections" : [ "java.util.ArrayList", [ {
     "@class" : "domain.config.VocabularySelection",
     "name" : "CountryOfCitizenship",

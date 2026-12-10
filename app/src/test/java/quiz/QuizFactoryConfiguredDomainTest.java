@@ -1,24 +1,41 @@
 package quiz;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import dataset.DomainStorage;
 import domain.DelegatingDomainModel;
 import domain.DomainModel;
+import domain.transform.app.DomainCatalog;
 import objectview.Viewable;
 import objectview.ViewableAdapter;
 import objectview.field.FieldPath;
+import objectview.group.ViewableGroup;
 import objectview.viewconfig.DomainGroupRoot;
 import objectview.viewconfig.ViewConfig;
 import objectview.viewconfig.ViewConfigEditor;
 import org.junit.jupiter.api.Test;
 import quiz.data.ViewableKeyExtractor;
 import domain.transform.ui.ReflectionDomain;
+import quiz.web.ViewableHttpServer;
+import quiz.web.ViewableJson;
+import quiz.web.ViewableStore;
+import quiz.web.sources.DomainModelSource;
 
 import javax.swing.JButton;
 import javax.swing.JRadioButton;
 import javax.swing.SwingUtilities;
 import java.awt.Component;
 import java.awt.Container;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -27,10 +44,69 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /** The selected domain class, not a Java constant in QuizFactory, owns the quiz's
  * instances, fields and saved grouping. */
 class QuizFactoryConfiguredDomainTest {
+
+    @Test void savedGroupTemplatesSupplyTheSameScopesToQuizAppAndTheWebServer() throws Exception {
+        var storage = DomainStorage.in(Path.of("../data/wikidata").toFile());
+        var store = new ViewableStore();
+        var domains = new LinkedHashMap<String, List<String>>();
+        var expected = new LinkedHashMap<String, Map<String, Integer>>();
+        for (var entry : Map.of("Countries", "Country", "Languages", "Language").entrySet()) {
+            var name = entry.getKey();
+            var type = entry.getValue();
+            assumeTrue(storage.snapshotFile(name).isFile(), "The local saved project is not checked in");
+            var domain = DomainCatalog.open(storage.snapshotFile(name), storage.modelFile(name), storage);
+            var quiz = QuizFactory.sourceFor(domain, type);
+            assertTrue(quiz.configuredGrouping());
+            var groups = new LinkedHashMap<String, Integer>();
+            collectGroups(quiz.root(), groups);
+            if (name.equals("Countries")) assertEquals(193, groups.get("UN members"));
+            else assertTrue(groups.get("Indo-European") > 2, "members roll up from the child families");
+            expected.put(name + ":" + type, groups);
+            domains.put(name, DomainModelSource.register(store, name, domain));
+        }
+        var server = new ViewableHttpServer(store).domains(domains);
+        server.start(0);
+        try (var http = HttpClient.newHttpClient()) {
+            String base = "http://127.0.0.1:" + server.port();
+            for (var entry : expected.entrySet()) {
+                var type = URLEncoder.encode(entry.getKey(), StandardCharsets.UTF_8);
+                var uri = URI.create(base + "/api/groups?type=" + type);
+                var reply = http.send(HttpRequest.newBuilder(uri).GET().build(), HttpResponse.BodyHandlers.ofString());
+                assertEquals(200, reply.statusCode(), reply.body());
+                var tree = ViewableJson.mapper().readTree(reply.body());
+                var groups = new LinkedHashMap<String, Integer>();
+                collectGroups(tree, groups);
+                assertEquals(entry.getValue(), groups);
+                if (entry.getKey().equals("Languages:Language")) {
+                    var description = tree.findValues("ref").stream()
+                            .filter(ref -> "Indo-European".equals(ref.path("name").asText()))
+                            .findFirst().orElseThrow();
+                    assertEquals("Languages:LanguageFamily", description.path("type").asText());
+                    var card = URI.create(base + "/api/viewable/Languages:LanguageFamily/" + description.path("id").asText());
+                    var detail = http.send(HttpRequest.newBuilder(card).GET().build(), HttpResponse.BodyHandlers.ofString());
+                    assertEquals(200, detail.statusCode(), detail.body());
+                    assertEquals("Indo-European", ViewableJson.mapper().readTree(detail.body()).path("name").asText());
+                }
+            }
+        } finally {
+            server.stop();
+        }
+    }
+
+    private static void collectGroups(ViewableGroup<?> group, Map<String, Integer> result) {
+        result.put(group.getFullName(), (int) group.getMembers().stream().map(Viewable::getIdentifier).distinct().count());
+        group.getChildren().forEach(child -> collectGroups(child, result));
+    }
+
+    private static void collectGroups(JsonNode group, Map<String, Integer> result) {
+        result.put(group.path("fullName").asText(), group.path("count").asInt());
+        group.path("children").forEach(child -> collectGroups(child, result));
+    }
 
     static final class Person extends ViewableAdapter {
         final String label;

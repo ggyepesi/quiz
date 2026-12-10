@@ -7,6 +7,7 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.LinkedHashSet;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -60,7 +61,7 @@ public final class CurationStaging implements CorrectionSource {
     private static CorrectionKey key(Correction correction) {
         return new CorrectionKey(
                 correction.type(), correction.qid(), correction.field(),
-                correction.additive() ? new AdditiveContribution(
+                correction.changesCollectionMembers() ? new AdditiveContribution(
                         correction.value(), correction.valueKind(),
                         correction.referenceType()) : null);
     }
@@ -145,39 +146,29 @@ public final class CurationStaging implements CorrectionSource {
      * the user can retry.
      */
     public synchronized void apply() throws IOException {
-        commit(Set.copyOf(corrections.keySet()), Set.copyOf(identities.keySet()),
-                Set.copyOf(instances.keySet()), Set.copyOf(merges.keySet()));
+        commit(new LinkedHashSet<>(corrections.keySet()), new LinkedHashSet<>(identities.keySet()),
+                new LinkedHashSet<>(instances.keySet()), new LinkedHashSet<>(merges.keySet()));
     }
 
-    /**
-     * Persist exactly the records of one accepted batch and save once, leaving every
-     * other pending record staged. Accepting a review must not also save manual edits
-     * another curation surface is deliberately collecting. On failure the durable model
-     * is restored and the batch stays pending, so it can be retried.
-     */
+    /** Save one reviewed batch independently of any staged work. A write failure
+     * leaves the open review and existing staging session available for retry. */
     public synchronized void applyBatch(List<Correction> batchCorrections,
                                         List<IdentityLink> batchIdentities,
-                                        List<CuratedInstance> batchInstances)
-            throws IOException {
-        Set<CorrectionKey> correctionKeys = new LinkedHashSet<>();
-        if (batchCorrections != null) {
-            batchCorrections.stream().filter(java.util.Objects::nonNull)
-                    .map(CurationStaging::key).filter(corrections::containsKey)
-                    .forEach(correctionKeys::add);
-        }
-        Set<IdentityKey> identityKeys = new LinkedHashSet<>();
-        if (batchIdentities != null) {
-            batchIdentities.stream().filter(java.util.Objects::nonNull)
-                    .map(CurationStaging::key).filter(identities::containsKey)
-                    .forEach(identityKeys::add);
-        }
-        Set<InstanceKey> instanceKeys = new LinkedHashSet<>();
-        if (batchInstances != null) {
-            batchInstances.stream().filter(java.util.Objects::nonNull)
-                    .map(CurationStaging::key).filter(instances::containsKey)
-                    .forEach(instanceKeys::add);
-        }
-        commit(correctionKeys, identityKeys, instanceKeys, Set.of());
+                                        List<CuratedInstance> batchInstances) throws IOException {
+        List<Correction> acceptedCorrections = nonNullEntries(batchCorrections);
+        List<IdentityLink> acceptedIdentities = nonNullEntries(batchIdentities);
+        List<CuratedInstance> acceptedInstances = nonNullEntries(batchInstances);
+        write(acceptedCorrections, acceptedIdentities, acceptedInstances, List.of());
+        corrections.values().removeIf(pending -> acceptedCorrections.stream()
+                .anyMatch(accepted -> accepted.replacesExisting(pending)));
+        acceptedIdentities.stream().map(CurationStaging::key).forEach(identities::remove);
+        acceptedInstances.stream().map(CurationStaging::key).forEach(instances::remove);
+        changed();
+        releaseIfUnused();
+    }
+
+    private static <T> List<T> nonNullEntries(List<T> entries) {
+        return entries == null ? List.of() : entries.stream().filter(Objects::nonNull).toList();
     }
 
     private void commit(Set<CorrectionKey> correctionKeys, Set<IdentityKey> identityKeys,
@@ -189,9 +180,19 @@ public final class CurationStaging implements CorrectionSource {
         List<CuratedInstance> pendingInstances = instanceKeys.stream()
                 .map(instances::get).toList();
         List<Merge> pendingMerges = mergeKeys.stream().map(merges::get).toList();
+        write(pendingCorrections, pendingIdentities, pendingInstances, pendingMerges);
+        correctionKeys.forEach(corrections::remove);
+        identityKeys.forEach(identities::remove);
+        instanceKeys.forEach(instances::remove);
+        mergeKeys.forEach(merges::remove);
+        changed();
+        releaseIfUnused();
+    }
+
+    private void write(List<Correction> pendingCorrections, List<IdentityLink> pendingIdentities,
+                       List<CuratedInstance> pendingInstances, List<Merge> pendingMerges) throws IOException {
         if (pendingCorrections.isEmpty() && pendingIdentities.isEmpty()
                 && pendingInstances.isEmpty() && pendingMerges.isEmpty()) return;
-
         List<Correction> previousCorrections = target.corrections();
         List<IdentityLink> previousIdentities = target.identityLinks();
         List<CuratedInstance> previousInstances = target.instances();
@@ -218,12 +219,6 @@ public final class CurationStaging implements CorrectionSource {
             throw failure;
         }
 
-        correctionKeys.forEach(corrections::remove);
-        identityKeys.forEach(identities::remove);
-        instanceKeys.forEach(instances::remove);
-        mergeKeys.forEach(merges::remove);
-        changed();
-        releaseIfUnused();
     }
 
     /** Persist only pending identity links. An identity review must not commit unrelated

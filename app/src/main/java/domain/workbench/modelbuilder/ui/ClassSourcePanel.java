@@ -227,7 +227,6 @@ public class ClassSourcePanel extends JPanel {
         });
         showChosenPopulationSource();
         watchConfiguration(header);
-        header.onGeneratedGroupsChanged(() -> configurationDirty = true);
         watchConfiguration(triple);
         watchConfiguration(representations);
         watchConfiguration(excludeTypesField);

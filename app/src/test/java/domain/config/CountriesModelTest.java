@@ -33,6 +33,7 @@ import java.util.stream.Stream;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -88,7 +89,9 @@ class CountriesModelTest {
         var store = new GeneratedProjectModelStore();
         var model = store.load(MODEL);
         var groupClass = model.findClass("CountryGroup");
-        assertEquals("members", groupClass.groupSpec().membersField());
+        var template = model.groupTemplates().stream()
+                .filter(value -> value.source(model) == groupClass).findFirst().orElseThrow();
+        assertEquals("members", template.membersField());
         var memberField = groupClass.fields().stream().filter(field -> "members".equals(field.name()))
                 .findFirst().orElseThrow();
         assertEquals("Country", memberField.entityClassName());
@@ -128,7 +131,8 @@ class CountriesModelTest {
                 outline.getChildren().stream().collect(Collectors.toMap(ViewableGroup::getDisplayName,
                         group -> group.getMembers().size())));
         for (var group : outline.getChildren()) {
-            assertTrue(reopened.instancesOf("CountryGroup").contains(group.groupCardTarget()));
+            assertTrue(reopened.instancesOf("CountryGroup").contains(group.description()));
+            assertNotSame(group.description(), group.groupCardTarget());
         }
 
         var byId = reopened.instancesOf("Country").stream().collect(Collectors.toMap(Viewable::getIdentifier,

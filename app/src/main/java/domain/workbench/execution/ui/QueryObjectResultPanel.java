@@ -1,5 +1,8 @@
 package domain.workbench.execution.ui;
 
+import domain.curation.Curatable;
+import domain.transform.ui.GroupEditingActions;
+import java.util.function.BooleanSupplier;
 import domain.DomainModel;
 import domain.DomainSchemas;
 import domain.workbench.ui.InstanceMultiView;
@@ -71,6 +74,8 @@ public class QueryObjectResultPanel
             ignored -> null;
     private Map<String, ConfiguredGroups.Binding> configuredGroups = Map.of();
     private Function<String, Preferences> groupFocusPreferences;
+    private BooleanSupplier mayEditGroupMembership;
+    private Runnable groupMembershipChanged;
     /** The domain whose class schemas type the shown sections; when set, each section's
      *  fields are enumerated from its class schema, never from an instance or the Java
      *  carrier class (WikidataDynamicObject). */
@@ -174,6 +179,12 @@ public class QueryObjectResultPanel
     DomainModel schemaDomain() { return schemaDomain; }
 
     /** Opts a project instances window into the shared group focus controls. */
+    /** Only the owning project exposes edits, while linked tabs remain inspectors. */
+    public void editGroupMembership(BooleanSupplier mayEdit, Runnable changed) {
+        mayEditGroupMembership = mayEdit;
+        groupMembershipChanged = changed;
+    }
+
     void groupFocusPreferences(Function<String, Preferences> preferences) {
         groupFocusPreferences = preferences;
     }
@@ -191,12 +202,14 @@ public class QueryObjectResultPanel
         if (bindings != null) {
             for (ConfiguredGroups.Binding binding : bindings) {
                 if (binding != null && binding.root() != null) {
-                    byClass.put(binding.groupClass(), binding);
+                    byClass.put(groupSectionKey(binding.memberClass()), binding);
                 }
             }
         }
         configuredGroups = Collections.unmodifiableMap(byClass);
     }
+
+    static String groupSectionKey(String memberClass) { return "groups:" + memberClass; }
 
     /**
      * A result on its own, with no peer sections beside it.
@@ -386,8 +399,7 @@ public class QueryObjectResultPanel
             referenceTargets = new CardIndex(schemaDomain,
                     byType.values().stream().flatMap(List::stream).toList());
         }
-        if (savedRoots == null && peerSections.isEmpty() && byType.size() <= 1
-                && byType.keySet().stream().noneMatch(configuredGroups::containsKey)) {
+        if (savedRoots == null && peerSections.isEmpty() && byType.size() <= 1 && configuredGroups.isEmpty()) {
             showAllInDisplayedObjects(byType);
             return searchPanelView(result);
         }
@@ -396,7 +408,9 @@ public class QueryObjectResultPanel
 
     private JComponent multiView(Map<String, List<Viewable>> byType,
                                  Map<String, GroupedSection> peerSections) {
-        Set<String> shownClasses = visibleClassesFor(byType.keySet());
+        Set<String> sections = new LinkedHashSet<>(byType.keySet());
+        sections.addAll(configuredGroups.keySet());
+        Set<String> shownClasses = visibleClassesFor(sections);
         showInDisplayedObjects(byType, shownClasses);
         MultiView multi = new InstanceMultiView();
         multi.context().setReferenceOpener(referenceOpener);
@@ -410,13 +424,13 @@ public class QueryObjectResultPanel
             return decoration == null ? cardDecorator.apply(value) : decoration.apply(value);
         });
         multi.context().setValueLinker(WikidataLinks.valueLinker());
-        multi.sectionNoun("Classes");
+        multi.sectionNoun(configuredGroups.isEmpty() ? "Classes" : "Panels");
         multi.sectionsPerTab(classesPerTab);
         multi.onSectionsPerTabChanged(count -> classesPerTab = count);
         multi.visibleSections(shownClasses);
         multi.onVisibleSectionsChanged(selected -> {
-            hiddenClassSections.removeAll(byType.keySet());
-            byType.keySet().stream().filter(name -> !selected.contains(name))
+            hiddenClassSections.removeAll(sections);
+            sections.stream().filter(name -> !selected.contains(name))
                     .forEach(hiddenClassSections::add);
             showInDisplayedObjects(byType, selected);
             hiddenClassSectionsListener.accept(hiddenClassSections());
@@ -426,14 +440,9 @@ public class QueryObjectResultPanel
             List<Viewable> values = entry.getValue();
             if (values.isEmpty()) continue;
             GroupedSection peer = peerSections.get(entry.getKey());
-            ConfiguredGroups.Binding group = configuredGroups.get(entry.getKey());
             if (peer != null) {
                 multi.addDedicatedTab(entry.getKey(), sectionTitle(entry.getKey(), values.size()),
                         () -> groupedBrowser(peer, multi.context()), capped(values));
-            } else if (group != null) {
-                multi.addWideSection(entry.getKey(), sectionTitle(entry.getKey(), values.size()),
-                        () -> groupView(group, multi.context()),
-                        capped(values));
             } else if (schemaDomain != null) {
                 String type = entry.getKey();
                 multi.addSection(type, sectionTitle(type, values.size()),
@@ -446,6 +455,9 @@ public class QueryObjectResultPanel
                         sample.getClass(), capped(values), sample, null, null, null, null);
             }
         }
+        configuredGroups.forEach((key, group) -> multi.addWideSection(key,
+                FieldLabels.humanize(group.memberClass()) + " groups",
+                () -> groupView(group, multi.context()), group.independentTargets()));
         multi.build(1);
         activeContext = multi.context();
         return multi;
@@ -466,13 +478,25 @@ public class QueryObjectResultPanel
                     schemaDomain == null ? null : schemaDomain.configSample(group.groupClass()),
                     schemaDomain == null ? null : schemaDomain.fieldTypes(group.groupClass()));
         }
-        var view = new GroupView(group.root(), context, memberClass,
+        var view = GroupView.forest(group.root(), context, memberClass,
                 schemaDomain == null ? null : schemaDomain.configSample(memberClass),
                 schemaDomain == null ? null : schemaDomain.fieldTypes(memberClass),
                 schemaDomain == null ? List.of() : DomainSchemas.subtypeConfigs(schemaDomain, memberClass),
                 tabs);
         if (groupFocusPreferences != null) {
-            view.enableFocus(groupFocusPreferences.apply(group.groupClass()));
+            view.enableFocus(groupFocusPreferences.apply(group.groupClass().isBlank()
+                    ? group.memberClass() : group.groupClass()));
+        }
+        var viewed = schemaDomain;
+        if (mayEditGroupMembership != null && viewed != null && viewed.capability(Curatable.class) != null) {
+            var actions = new GroupEditingActions.MembershipActions(view, viewed, view::addControl,
+                    () -> schemaDomain == viewed && mayEditGroupMembership.getAsBoolean(), () -> {
+                        view.showSelectedGroup();
+                        view.getTree().repaint();
+                        groupMembershipChanged.run();
+                    });
+            view.setSelectionHandler(actions::selectionChanged);
+            actions.selectionChanged(view.selectedGroup());
         }
         return view;
     }

@@ -88,7 +88,9 @@ class DeityGroupSavedModelsTest {
         assertNotNull(group);
         assertEquals(List.of(), group.seedQids(),
                 "group population is discovered, not a hand-maintained QID list");
-        assertEquals("members", group.groupSpec().membersField(),
+        var template = project.groupTemplates().stream()
+                .filter(value -> value.source(project) == group).findFirst().orElseThrow();
+        assertEquals("members", template.membersField(),
                 "the model explicitly declares group semantics");
         if (category.isBlank()) {
             assertNull(group.populationSource());

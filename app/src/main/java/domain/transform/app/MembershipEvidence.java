@@ -1,6 +1,9 @@
 package domain.transform.app;
 
+import domain.config.CorroboratedMembershipInputs;
 import domain.config.FieldSourceBindings;
+import domain.curation.Correction;
+import domain.curation.CorrectionPolicy;
 import domain.config.GeneratedFieldModel;
 import domain.datasource.api.SourceBinding;
 import domain.datasource.api.SourceBindingSlot;
@@ -13,6 +16,7 @@ import domain.datasource.wikipedia.WikipediaDatasourceProvider;
 import domain.datasource.wikipedia.WikipediaSentenceLinks;
 import domain.enrichment.WikipediaLinkedReferenceResolver;
 import domain.membership.CorroboratedMembership;
+import domain.membership.CorroboratedMembership.Decision;
 import domain.provenance.SourceIdentities;
 import domain.provenance.WikidataRelationRouteMatch;
 import domain.provenance.WikipediaCorrespondence;
@@ -53,8 +57,13 @@ final class MembershipEvidence extends ViewableAdapter {
 
     static List<MembershipEvidence> of(Viewable group, String groupClass,
             GeneratedFieldModel field, Collection<? extends Viewable> members) {
+        return of(group, groupClass, field, members, null);
+    }
+
+    static List<MembershipEvidence> of(Viewable group, String groupClass,
+            GeneratedFieldModel field, Collection<? extends Viewable> members, Decision built) {
         if (!(group instanceof WikidataDynamicObject owner)) return List.of();
-        var decision = owner.membershipDecisions().get(field.name());
+        var decision = built == null ? owner.membershipDecisions().get(field.name()) : built;
         if (decision != null) return decision.evidence().stream()
                 .map(item -> savedEvidence(owner, groupClass, field, item, members)).toList();
         if (members.isEmpty()) return List.of();
@@ -65,14 +74,50 @@ final class MembershipEvidence extends ViewableAdapter {
         return List.copyOf(evidence);
     }
 
+    static List<MembershipEvidence> reviewed(List<Correction> decisions, List<Viewable> members) {
+        Map<LinkedTextSequence, List<Viewable>> bySource = new LinkedHashMap<>();
+        for (var decision : decisions) {
+            if (decision.source() == null || decision.effectivePolicy() == CorrectionPolicy.REMOVE_FROM_COLLECTION) {
+                continue;
+            }
+            var link = decision.source().recordLink();
+            if (link == null) continue;
+            for (var member : members) {
+                if (references(decision, member)) {
+                    var supported = bySource.computeIfAbsent(link, ignored -> new ArrayList<>());
+                    if (!supported.contains(member)) supported.add(member);
+                }
+            }
+        }
+        var result = new ArrayList<MembershipEvidence>();
+        bySource.forEach((source, supported) -> result.add(new MembershipEvidence(
+                "reviewed:" + result.size(), source, supported.stream().map(Member::new).toList())));
+        return List.copyOf(result);
+    }
+
+    private static boolean references(Correction decision, Viewable member) {
+        String type = member.identityTypeName();
+        String id = member.getIdentifier();
+        if (decision.value() instanceof List<?> values) {
+            return values.stream().anyMatch(value -> value instanceof Map<?, ?> identity
+                    && type.equals(identity.get("type")) && id.equals(identity.get("id")));
+        }
+        return id.equals(decision.value()) && type.equals(decision.referenceType());
+    }
+
     /** Explain what the saved artifacts establish, including a missing member list. */
     static String describeSources(Viewable group, String groupClass, GeneratedFieldModel field,
             Collection<? extends Viewable> members, List<MembershipEvidence> evidence) {
+        return describeSources(group, groupClass, field, members, evidence, null);
+    }
+
+    static String describeSources(Viewable group, String groupClass, GeneratedFieldModel field,
+            Collection<? extends Viewable> members, List<MembershipEvidence> evidence, Decision built) {
         if (!(group instanceof WikidataDynamicObject owner)) return "";
-        var decision = owner.membershipDecisions().get(field.name());
+        var decision = built == null ? owner.membershipDecisions().get(field.name()) : built;
         var sources = new ArrayList<String>();
         // A saved decision says which rule applied; the source checks still say what was found.
-        if (decision != null) sources.add("Saved membership: " + decision.rule().label()
+        if (decision != null) sources.add("Build membership evidence: " + decision.rule().label()
                 + " (" + decision.members().size() + " members).");
         var infobox = owner.infoboxParameters();
         for (var key : FieldSourceBindings.bindings(field, SourceBindingSlot.CANDIDATE_EVIDENCE)
@@ -81,7 +126,7 @@ final class MembershipEvidence extends ViewableAdapter {
             String rowName = "“" + key.parameter() + "”";
             var row = infobox == null ? null : infobox.renderedFragment(key);
             boolean decided = decision != null && decision.evidence().stream().anyMatch(item ->
-                    item.key().equals(domain.config.CorroboratedMembershipInputs.rowEvidenceKey(key)));
+                    item.key().equals(CorroboratedMembershipInputs.rowEvidenceKey(key)));
             if (decided || evidence.stream().anyMatch(item -> infobox != null
                     && item.id.equals(infobox.document().versionId() + ":" + key))) {
                 sources.add("Wikipedia: the " + rowName + " infobox row supplies the saved member list.");
@@ -116,9 +161,12 @@ final class MembershipEvidence extends ViewableAdapter {
             var matches = owner.wikidataRelationRouteMatches(groupClass, field.name());
             var memberQids = members.stream().map(SourceIdentities::wikidataQid)
                     .filter(Objects::nonNull).collect(java.util.stream.Collectors.toSet());
-            if (matches.stream().anyMatch(match ->
-                    match.status() == WikidataRelationRouteMatch.Status.RETAINED
-                            && memberQids.contains(match.terminal().qid()))) {
+            boolean supportsMembers = decision == null
+                    ? matches.stream().anyMatch(match -> match.status() == WikidataRelationRouteMatch.Status.RETAINED
+                            && memberQids.contains(match.terminal().qid()))
+                    : evidence.stream().anyMatch(item -> CorroboratedMembershipInputs.routeId(item.id) != null
+                            && !item.members.isEmpty());
+            if (supportsMembers) {
                 sources.add("Wikidata: the configured relation routes support saved member links.");
             } else if (!matches.isEmpty()) {
                 sources.add("Wikidata: the configured relation routes found candidates, "
@@ -148,14 +196,14 @@ final class MembershipEvidence extends ViewableAdapter {
         var named = members.stream().filter(member -> ids.contains(member.getIdentifier())).toList();
         var caption = new ArrayList<LinkedTextSequence.Part>();
         List<Member> supported;
-        String routeId = domain.config.CorroboratedMembershipInputs.routeId(evidence.key());
+        String routeId = CorroboratedMembershipInputs.routeId(evidence.key());
         var route = routeId == null ? null : routes(owner, field).stream()
                 .filter(value -> value.id().equals(routeId)).findFirst().orElse(null);
         if (route != null) {
             caption.addAll(routeCaption(owner, route, false).parts());
-            supported = routeMembers(owner, groupClass, field, route, named);
+            supported = routeMembers(owner, groupClass, field, route, named, false);
         } else {
-            String name = domain.config.CorroboratedMembershipInputs.wikipediaSourceName(evidence.key());
+            String name = CorroboratedMembershipInputs.wikipediaSourceName(evidence.key());
             caption.add(evidence.sources().size() == 1 ? link(name, evidence.sources().getFirst()) : text(name));
             supported = named.stream().map(Member::new).toList();
         }
@@ -212,7 +260,7 @@ final class MembershipEvidence extends ViewableAdapter {
         var binding = wikidataRoutes(owner, field);
         if (binding == null) return;
         for (var route : routes(owner, field)) {
-            var supported = routeMembers(owner, groupClass, field, route, members);
+            var supported = routeMembers(owner, groupClass, field, route, members, true);
             if (!supported.isEmpty()) {
                 evidence.add(new MembershipEvidence("wikidata:" + route.id(),
                         routeCaption(owner, route, corroboration), supported));
@@ -229,10 +277,12 @@ final class MembershipEvidence extends ViewableAdapter {
     /** The executor's own record: which route reached which member, and the statements that
      *  made that path true (#590). Nothing here re-derives a claim from properties. */
     private static List<Member> routeMembers(WikidataDynamicObject owner, String groupClass,
-            GeneratedFieldModel field, RelationRoute route, Collection<? extends Viewable> members) {
+            GeneratedFieldModel field, RelationRoute route, Collection<? extends Viewable> members,
+            boolean retainedInSourceOnly) {
         Map<String, WikidataRelationRouteMatch> reached = new LinkedHashMap<>();
         for (var match : owner.wikidataRelationRouteMatches(groupClass, field.name())) {
-            if (match.status() == WikidataRelationRouteMatch.Status.RETAINED && route.id().equals(match.routeId())) {
+            if (route.id().equals(match.routeId())
+                    && (!retainedInSourceOnly || match.status() == WikidataRelationRouteMatch.Status.RETAINED)) {
                 reached.putIfAbsent(match.terminal().qid(), match);
             }
         }

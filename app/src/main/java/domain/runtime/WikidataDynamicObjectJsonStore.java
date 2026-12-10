@@ -1,14 +1,17 @@
 package domain.runtime;
 
 import com.fasterxml.jackson.annotation.JsonAutoDetect;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.PropertyAccessor;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
 import domain.DomainModel;
+import domain.compile.transform.SelfReferenceLedger;
 import domain.config.GeneratedProjectModel;
 import domain.provenance.InstanceSources;
 import domain.datasource.api.acquisition.PopulationSource;
+import domain.datasource.graph.GraphDiscoveryState;
 import objectview.field.FieldSchema;
 
 import java.io.File;
@@ -183,11 +186,20 @@ public class WikidataDynamicObjectJsonStore {
             domain.datasource.graph.GraphDiscoveryState graphDiscovery,
             domain.compile.transform.SelfReferenceLedger selfReferences,
             List<GroupRootBinding> groups) throws IOException {
+        return saveWithFieldGraph(objects, file, schema, loadedDeclarations, graphDiscovery,
+                selfReferences, groups, null);
+    }
+
+    public SnapshotFieldGraph saveWithFieldGraph(
+            List<WikidataDynamicObject> objects, File file, GeneratedProjectModel schema,
+            List<LoadedDeclaration> loadedDeclarations, GraphDiscoveryState graphDiscovery,
+            SelfReferenceLedger selfReferences, List<GroupRootBinding> groups,
+            List<TemplateGroupSnapshot> templateGroups) throws IOException {
         this.pendingGraphDiscovery = graphDiscovery == null
                 ? domain.datasource.graph.GraphDiscoveryState.EMPTY : graphDiscovery;
         this.pendingSelfReferences = selfReferences == null
                 ? domain.compile.transform.SelfReferenceLedger.EMPTY : selfReferences;
-        return saveWithFieldGraphInternal(objects, file, schema, loadedDeclarations, groups);
+        return saveWithFieldGraphInternal(objects, file, schema, loadedDeclarations, groups, templateGroups);
     }
 
     /** …recording which declarations have been FETCHED, so a later enrich asks only for
@@ -201,7 +213,7 @@ public class WikidataDynamicObjectJsonStore {
         this.pendingGraphDiscovery =
                 domain.build.WikidataGraphDiscoveryState.compute(
                         schema, objects);
-        return saveWithFieldGraphInternal(objects, file, schema, loadedDeclarations, List.of());
+        return saveWithFieldGraphInternal(objects, file, schema, loadedDeclarations, List.of(), null);
     }
 
     private SnapshotFieldGraph saveWithFieldGraphInternal(
@@ -209,7 +221,8 @@ public class WikidataDynamicObjectJsonStore {
             File file,
             domain.config.GeneratedProjectModel schema,
             List<LoadedDeclaration> loadedDeclarations,
-            List<GroupRootBinding> groups)
+            List<GroupRootBinding> groups,
+            List<TemplateGroupSnapshot> templateGroups)
             throws IOException {
         this.pendingDeclarations = loadedDeclarations == null
                 ? List.of() : List.copyOf(loadedDeclarations);
@@ -217,7 +230,7 @@ public class WikidataDynamicObjectJsonStore {
             return saveWithGroupRootBindingsInternal(
                     objects, groups, file,
                     builder -> builder.declare(schema),
-                    domain.compile.transform.RoleSelections.materialize(schema, objects));
+                    domain.compile.transform.RoleSelections.materialize(schema, objects), templateGroups);
         } finally {
             this.pendingDeclarations = List.of();
             this.pendingGraphDiscovery = domain.datasource.graph.GraphDiscoveryState.EMPTY;
@@ -272,10 +285,14 @@ public class WikidataDynamicObjectJsonStore {
             File file,
             DomainModel schema)
             throws IOException {
+        return saveWithGroupRootBindings(memberRoots, groupRootBindings, file, schema, null);
+    }
 
-        return saveWithGroupRootBindingsInternal(
-                memberRoots, groupRootBindings, file,
-                builder -> builder.declare(schema), selectionMap(schema));
+    public SnapshotFieldGraph saveWithGroupRootBindings(List<WikidataDynamicObject> memberRoots,
+            List<GroupRootBinding> groupRootBindings, File file, DomainModel schema,
+            List<TemplateGroupSnapshot> templateGroups) throws IOException {
+        return saveWithGroupRootBindingsInternal(memberRoots, groupRootBindings, file,
+                builder -> builder.declare(schema), selectionMap(schema), templateGroups);
     }
 
     private SnapshotFieldGraph saveWithGroupRootBindingsInternal(
@@ -283,7 +300,8 @@ public class WikidataDynamicObjectJsonStore {
             List<GroupRootBinding> groupRootBindings,
             File file,
             java.util.function.Consumer<SnapshotFieldGraph.Builder> declareSchema,
-            Map<String, ? extends List<? extends objectview.Viewable>> selections)
+            Map<String, ? extends List<? extends objectview.Viewable>> selections,
+            List<TemplateGroupSnapshot> templateGroups)
             throws IOException {
 
         if (memberRoots == null) memberRoots = List.of();
@@ -300,6 +318,7 @@ public class WikidataDynamicObjectJsonStore {
         snapshot.loadedDeclarations = new ArrayList<>(pendingDeclarations);
         snapshot.graphDiscovery = pendingGraphDiscovery;
         snapshot.selfReferences = pendingSelfReferences;
+        snapshot.templateGroups = templateGroups == null ? null : new ArrayList<>(templateGroups);
         snapshot.fieldGraph = records.fieldGraph();
         snapshot.roots.addAll(records.roots());
         for (GroupRootBinding binding : groupRootBindings) {
@@ -760,7 +779,8 @@ public class WikidataDynamicObjectJsonStore {
                         : snapshot.graphDiscovery,
                 snapshot.selfReferences == null
                         ? domain.compile.transform.SelfReferenceLedger.EMPTY
-                        : snapshot.selfReferences);
+                        : snapshot.selfReferences,
+                snapshot.templateGroups);
     }
 
     /**
@@ -790,6 +810,8 @@ public class WikidataDynamicObjectJsonStore {
                     case "groupRoots" -> snapshot.groupRoots = readList(parser, String.class);
                     case "groupRootBindings" -> snapshot.groupRootBindings =
                             readList(parser, GroupRootRef.class);
+                    case "templateGroups" -> snapshot.templateGroups =
+                            readList(parser, TemplateGroupSnapshot.class);
                     case "roleSelections" -> snapshot.roleSelections =
                             readList(parser, RoleSelectionRef.class);
                     case "entities" -> readEntities(parser, entities, file);
@@ -1338,6 +1360,8 @@ public class WikidataDynamicObjectJsonStore {
         public List<String> roots = new ArrayList<>();
         public List<String> groupRoots = new ArrayList<>();
         public List<GroupRootRef> groupRootBindings = new ArrayList<>();
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        public List<TemplateGroupSnapshot> templateGroups;
         public List<RoleSelectionRef> roleSelections = new ArrayList<>();
         public List<Entity> entities = new ArrayList<>();
         /** Declarations already fetched — see {@link LoadedDeclaration}. */
@@ -1360,7 +1384,8 @@ public class WikidataDynamicObjectJsonStore {
             Map<String, List<WikidataDynamicObject>> roleSelections,
             List<LoadedDeclaration> loadedDeclarations,
             domain.datasource.graph.GraphDiscoveryState graphDiscovery,
-            domain.compile.transform.SelfReferenceLedger selfReferences) {
+            domain.compile.transform.SelfReferenceLedger selfReferences,
+            List<TemplateGroupSnapshot> templateGroups) {
 
         public LoadedSnapshot(
                 List<WikidataDynamicObject> objects, SnapshotFieldGraph fieldGraph,
@@ -1370,7 +1395,7 @@ public class WikidataDynamicObjectJsonStore {
                 Map<String, List<WikidataDynamicObject>> roleSelections) {
             this(objects, fieldGraph, memberRoots, groupRoots, groupRootBindings,
                     roleSelections, List.of(), domain.datasource.graph.GraphDiscoveryState.EMPTY,
-                    domain.compile.transform.SelfReferenceLedger.EMPTY);
+                    domain.compile.transform.SelfReferenceLedger.EMPTY, null);
         }
     }
 

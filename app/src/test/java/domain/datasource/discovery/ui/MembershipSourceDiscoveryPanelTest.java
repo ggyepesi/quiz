@@ -4,7 +4,6 @@ import dataset.DomainStorage;
 import domain.build.ProjectSave;
 import domain.config.FieldCardinality;
 import domain.config.GeneratedProjectModel;
-import domain.config.GroupClassSpec;
 import domain.datasource.schema.FieldType;
 import domain.runtime.WikidataDynamicObject;
 import domain.transform.app.DomainCatalog;
@@ -38,7 +37,7 @@ class MembershipSourceDiscoveryPanelTest {
         model.getOrCreateClass("Member");
         var members = group.addField("members", FieldType.ENTITY, FieldCardinality.COLLECTION);
         members.entityClassName("Member");
-        group.groupSpec(new GroupClassSpec(members.name()));
+        model.putGroupTemplate(new domain.config.GroupTemplate(group.className() + " groups", group, "", members.name(), ""));
         var owner = new WikidataDynamicObject("Q1", "Example group");
         owner.type("Group");
         ProjectSave.plan(new ProjectSave.Input(model,

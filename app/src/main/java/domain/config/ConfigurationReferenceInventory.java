@@ -92,7 +92,10 @@ public final class ConfigurationReferenceInventory {
         AGGREGATE_TARGET_FIELD,
         AGGREGATE_SOURCE_FIELD,
         GROUP_MEMBERS_FIELD,
+        GROUP_MEMBER_CLASS,
         GROUP_CHILDREN_FIELD,
+        GROUP_PARENT_FIELD,
+        GROUP_POPULATION,
         GENERATED_GROUP_MEMBER_CLASS,
         CANONICAL_KEY_FIELD,
         CANONICAL_REDUCTION_FIELD,
@@ -408,22 +411,37 @@ public final class ConfigurationReferenceInventory {
                             "transformation field", true, null);
                 }
             }
-            GroupClassSpec group = clazz.groupSpec();
-            if (group != null) {
-                addField(entries, owner, fieldTarget(project, clazz.className(),
-                                group.membersField()), Relation.GROUP_MEMBERS_FIELD,
-                        "group members field", true, null);
-                if (!group.childGroupsField().isBlank()) {
-                    addField(entries, owner, fieldTarget(project, clazz.className(),
-                                    group.childGroupsField()), Relation.GROUP_CHILDREN_FIELD,
-                            "child groups field", true, null);
+            for (var template : project.groupTemplates()) {
+                if (!template.sourceClassId().equals(clazz.declarationId())) continue;
+                addField(entries, owner, fieldTarget(project, clazz.className(), template.membersField()),
+                        Relation.GROUP_MEMBERS_FIELD, template.name() + " members", true, null);
+                if (!template.childrenField().isBlank() && !template.childrenField().equals(template.membersField())) {
+                    addField(entries, owner, fieldTarget(project, clazz.className(), template.childrenField()),
+                            Relation.GROUP_CHILDREN_FIELD, template.name() + " children", true, null);
                 }
-                for (var rule : group.generatedGroups()) {
+                if (!template.parentField().isBlank()) {
+                    addField(entries, owner, fieldTarget(project, clazz.className(), template.parentField()),
+                            Relation.GROUP_PARENT_FIELD, template.name() + " parent links", true, null);
+                }
+                if (template.hasMemberClass()) {
+                    add(entries, owner, classTarget(project, template.memberClassId(), template.memberClassName()),
+                            Relation.GROUP_MEMBER_CLASS, template.name() + " member class", true,
+                            (id, name) -> project.putGroupTemplate(project.findGroupTemplate(template.id())
+                                    .withMemberClass(id, name)));
+                }
+                if (!template.populationSelectionId().isBlank() || !template.populationSelectionName().isBlank()) {
+                    add(entries, owner, selectionTarget(project, template.populationSelectionId(),
+                                    template.populationSelectionName()), Relation.GROUP_POPULATION,
+                            template.name() + " population", true,
+                            (id, name) -> project.putGroupTemplate(project.findGroupTemplate(template.id())
+                                    .withPopulation(id, name)));
+                }
+                for (var rule : template.generatedGroups()) {
                     String memberClass = rule.population().className();
                     add(entries, owner, classTarget(project, "", memberClass),
-                            Relation.GENERATED_GROUP_MEMBER_CLASS, "members of " + rule.name(),
-                            true, (id, name) -> clazz.groupSpec(
-                                    clazz.groupSpec().renameMemberClass(memberClass, name)));
+                            Relation.GENERATED_GROUP_MEMBER_CLASS, "members of " + rule.name(), true,
+                            (id, name) -> project.putGroupTemplate(project.findGroupTemplate(template.id())
+                                    .renameMemberClass(memberClass, name)));
                 }
             }
             SubclassCondition subclass = clazz.subclassCondition();

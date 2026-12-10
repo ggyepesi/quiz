@@ -132,7 +132,7 @@ class SavedDomainGroupingTest {
                 "members", domain.datasource.schema.FieldType.ENTITY,
                 domain.config.FieldCardinality.COLLECTION);
         members.entityClassName("Deity");
-        group.groupSpec(new domain.config.GroupClassSpec("members"));
+        model.putGroupTemplate(new domain.config.GroupTemplate(group.className() + " groups", group, "", "members", ""));
 
         WikidataDynamicObject ra = new WikidataDynamicObject("Q11768", "Ra");
         ra.type("Deity");

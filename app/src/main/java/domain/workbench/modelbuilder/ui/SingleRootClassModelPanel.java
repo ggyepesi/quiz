@@ -4,6 +4,8 @@ import domain.datasource.schema.FieldType;
 
 import domain.compile.codegen.GeneratedViewableSourceGenerator;
 import domain.config.*;
+import objectview.utils.swing.GridBagUtils;
+import process.swing.Dialogs;
 
 import javax.swing.*;
 import javax.swing.event.TreeSelectionListener;
@@ -21,6 +23,7 @@ public class SingleRootClassModelPanel extends JPanel {
     public enum ConfigurationSection {
         VOCABULARIES("Vocabularies / populations"),
         TEXT_SOURCES("Text sources"),
+        GROUP_TEMPLATES("Group templates"),
         USES("Uses");
         private final String label;
         ConfigurationSection(String label) { this.label = label; }
@@ -50,6 +53,7 @@ public class SingleRootClassModelPanel extends JPanel {
     private final JButton importClassButton = new JButton("Import class…");
     private final JButton addPopulationButton = new JButton("Add population…");
     private final JButton addFieldButton = new JButton("Add field");
+    private final JButton addMembershipFieldButton = new JButton("Add Member of field…");
     private final JButton removeButton = new JButton("Remove");
 
     public SingleRootClassModelPanel(GeneratedProjectModel projectModel) {
@@ -178,6 +182,8 @@ public class SingleRootClassModelPanel extends JPanel {
                 || value == ConfigurationSection.VOCABULARIES
                 || value instanceof domain.config.TextSource
                 || value == ConfigurationSection.TEXT_SOURCES
+                || value instanceof GroupTemplate
+                || value == ConfigurationSection.GROUP_TEMPLATES
                 || value instanceof GeneratedProjectModel;
     }
 
@@ -209,6 +215,7 @@ public class SingleRootClassModelPanel extends JPanel {
                 ? selection.name() : null;
         String selTextSourceId = selected instanceof domain.config.TextSource text
                 ? text.declarationId() : null;
+        String selGroupTemplateId = selected instanceof GroupTemplate template ? template.id() : null;
         ConfigurationSection selSection = selected instanceof ConfigurationSection section
                 ? section : null;
         boolean selDomain = selected instanceof GeneratedProjectModel;
@@ -233,6 +240,10 @@ public class SingleRootClassModelPanel extends JPanel {
                 domain.config.TextSource text = projectModel.findTextSourceById(selTextSourceId);
                 if (text != null) selectTextSource(text);
                 else selectSection(ConfigurationSection.TEXT_SOURCES);
+            } else if (selGroupTemplateId != null) {
+                var template = projectModel.findGroupTemplate(selGroupTemplateId);
+                if (template != null) selectGroupTemplate(template);
+                else selectSection(ConfigurationSection.GROUP_TEMPLATES);
             } else if (selFieldName != null) {
                 selectFieldByName(selClassName, selFieldName);
             } else if (selClassName != null) {
@@ -337,6 +348,11 @@ public class SingleRootClassModelPanel extends JPanel {
         if (node != null) selectNode(node);
     }
 
+    private void selectGroupTemplate(GroupTemplate template) {
+        var node = findNodeForUserObject(rootTreeNode, template);
+        if (node != null) selectNode(node);
+    }
+
     public void selectConstruct(Object target) {
         switch (target) {
             case GeneratedProjectModel project when project == projectModel -> selectNode(rootTreeNode);
@@ -344,6 +360,8 @@ public class SingleRootClassModelPanel extends JPanel {
             case GeneratedFieldModel field -> selectField(field);
             case Selection selection -> selectSelection(selection);
             case domain.config.TextSource text -> selectTextSource(text);
+            case GroupTemplate template -> selectGroupTemplate(template);
+            case ConfigurationSection section -> selectSection(section);
             default -> { }
         }
     }
@@ -367,15 +385,20 @@ public class SingleRootClassModelPanel extends JPanel {
         boolean textSource = selected instanceof domain.config.TextSource;
         boolean textSourceContext = textSource
                 || selected == ConfigurationSection.TEXT_SOURCES;
+        boolean template = selected instanceof GroupTemplate;
+        boolean templatesContext = template || selected == ConfigurationSection.GROUP_TEMPLATES;
+        boolean membershipField = selected instanceof GeneratedFieldModel field && !field.membershipTemplateId().isBlank();
 
         renameClassButton.setText(vocabulary ? "Rename vocabulary"
                 : population ? "Rename population"
                 : textSource ? "Rename text source"
+                : template ? "Edit group template…"
+                : membershipField ? "Edit Member of field…"
                 : selected instanceof GeneratedFieldModel ? "Rename field" : "Rename class");
         addClassButton.setText(vocabularyContext ? "Add vocabulary"
-                : textSourceContext ? "Add text source" : "Add class");
+                : textSourceContext ? "Add text source" : templatesContext ? "Add group template…" : "Add class");
         removeButton.setText(population ? "Remove population"
-                : textSource ? "Remove text source" : "Remove");
+                : textSource ? "Remove text source" : template ? "Remove group template" : "Remove");
 
         // An imported class is owned by the model it comes from and is not edited
         // here. Removing it is still this project's decision: dropping an import ends
@@ -395,7 +418,7 @@ public class SingleRootClassModelPanel extends JPanel {
         }
 
         renameClassButton.setEnabled(
-                editingEnabled && (classContext || selectionContext || textSource)
+                editingEnabled && (classContext || selectionContext || textSource || template)
                         && !imported && !derivedOwner);
         addClassButton.setEnabled(editingEnabled);
         addPopulationButton.setVisible(vocabularyContext || population);
@@ -406,8 +429,11 @@ public class SingleRootClassModelPanel extends JPanel {
         pasteClassButton.setEnabled(editingEnabled && pasteAvailable.getAsBoolean());
         importClassButton.setEnabled(editingEnabled);
         addFieldButton.setEnabled(editingEnabled && classContext && !imported);
+        addMembershipFieldButton.setVisible(owningClass != null && !imported
+                && !membershipTemplates(owningClass).isEmpty());
+        addMembershipFieldButton.setEnabled(editingEnabled);
         removeButton.setEnabled(editingEnabled
-                && (classContext || selectionContext || textSource)
+                && (classContext || selectionContext || textSource || template)
                 && !derivedOwner
                 && !(imported && (selected instanceof GeneratedFieldModel
                         || selected instanceof domain.config.Selection || textSource)));
@@ -437,6 +463,7 @@ public class SingleRootClassModelPanel extends JPanel {
         buttons.add(pasteClassButton);
         buttons.add(importClassButton);
         buttons.add(addFieldButton);
+        buttons.add(addMembershipFieldButton);
         buttons.add(removeButton);
 
         add(buttons, BorderLayout.SOUTH);
@@ -445,6 +472,8 @@ public class SingleRootClassModelPanel extends JPanel {
         addClassButton.addActionListener(e -> runCommand(addClassButton, this::addSelectedKind));
         addPopulationButton.addActionListener(e -> runCommand(addPopulationButton, this::addPopulation));
         addFieldButton.addActionListener(e -> runCommand(addFieldButton, this::addField));
+        addMembershipFieldButton.addActionListener(e -> runCommand(addMembershipFieldButton,
+                () -> editMembershipField(selectedClassOrRoot(), null)));
         removeButton.addActionListener(e -> runCommand(removeButton, this::removeSelected));
     }
 
@@ -452,9 +481,12 @@ public class SingleRootClassModelPanel extends JPanel {
         if (selectedUserObject() instanceof Selection selection) {
             renameSelection(selection);
         } else if (selectedUserObject() instanceof GeneratedFieldModel field) {
-            renameField(field);
+            if (field.membershipTemplateId().isBlank()) renameField(field);
+            else editMembershipField(owningClassOf(field), field);
         } else if (selectedUserObject() instanceof domain.config.TextSource text) {
             renameTextSource(text);
+        } else if (selectedUserObject() instanceof GroupTemplate template) {
+            editGroupTemplate(template);
         } else {
             renameClass();
         }
@@ -468,6 +500,8 @@ public class SingleRootClassModelPanel extends JPanel {
         } else if (selected instanceof domain.config.TextSource
                 || selected == ConfigurationSection.TEXT_SOURCES) {
             addTextSource();
+        } else if (selected instanceof GroupTemplate || selected == ConfigurationSection.GROUP_TEMPLATES) {
+            editGroupTemplate(null);
         } else {
             addClass();
         }
@@ -636,6 +670,10 @@ public class SingleRootClassModelPanel extends JPanel {
         }
         projectNode.add(textsNode);
 
+        var templates = new DefaultMutableTreeNode(ConfigurationSection.GROUP_TEMPLATES);
+        projectModel.groupTemplates().forEach(template -> templates.add(new DefaultMutableTreeNode(template)));
+        projectNode.add(templates);
+
         if (usesNode.getChildCount() != 0) projectNode.add(usesNode);
 
         return projectNode;
@@ -801,6 +839,61 @@ public class SingleRootClassModelPanel extends JPanel {
         addFieldNamed(cls, fieldName);
     }
 
+    private void editGroupTemplate(GroupTemplate original) {
+        var template = GroupTemplateEditor.edit(this, projectModel, original);
+        if (template == null) return;
+        var candidate = projectModel.copy();
+        candidate.putGroupTemplate(template);
+        var problems = GeneratedProjectModelValidator.introducedErrors(projectModel, candidate);
+        if (!problems.isEmpty()) {
+            Dialogs.showMessage(this, problems.getFirst().toString(),
+                    "Cannot apply group template", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        projectModel.putGroupTemplate(template);
+        refresh();
+        selectGroupTemplate(template);
+        modelChanged.run();
+    }
+
+    private List<GroupTemplate> membershipTemplates(GeneratedClassModel clazz) {
+        return projectModel.groupTemplates().stream()
+                .filter(template -> template.acceptsMemberClass(projectModel, clazz.className())).toList();
+    }
+
+    private void editMembershipField(GeneratedClassModel clazz, GeneratedFieldModel existing) {
+        if (clazz == null || clazz.isImported()) return;
+        var templates = membershipTemplates(clazz);
+        if (templates.isEmpty()) return;
+        var fieldName = new JTextField(existing == null ? "memberOf" : existing.name(), 24);
+        fieldName.setEditable(existing == null);
+        var templateBox = new JComboBox<>(templates.toArray(GroupTemplate[]::new));
+        if (existing != null) templateBox.setSelectedItem(projectModel.findGroupTemplate(existing.membershipTemplateId()));
+        var form = GroupTemplateEditor.form();
+        var c = GroupTemplateEditor.constraints();
+        GridBagUtils.labeledRow(form, c, 0, "Field name", fieldName);
+        GridBagUtils.labeledRow(form, c, 1, "Group template", templateBox);
+        var title = existing == null ? "Add Member of field" : "Edit Member of field";
+        while (GroupTemplateEditor.confirm(this, form, title)) {
+            String name = fieldName.getText().trim();
+            var template = (GroupTemplate) templateBox.getSelectedItem();
+            boolean available = existing != null || clazz.effectiveFields(projectModel).stream()
+                    .noneMatch(field -> field.name().equals(name));
+            if (template != null && name.matches("[A-Za-z_$][A-Za-z0-9_$]*")
+                    && !GeneratedClassModel.isReservedFieldName(name) && available) {
+                var field = existing == null ? GeneratedFieldModel.groupMembership(name, template) : existing;
+                field.membershipTemplateId(template.id());
+                if (existing == null) clazz.fields().add(field);
+                refresh();
+                selectField(field);
+                modelChanged.run();
+                return;
+            }
+            Dialogs.showMessage(this, "Choose a group template and an unused field name.",
+                    title, JOptionPane.WARNING_MESSAGE);
+        }
+    }
+
     void addFieldNamed(GeneratedClassModel cls, String name) {
         GeneratedFieldModel field = cls.addField(name, FieldType.AUTO, FieldCardinality.SINGLE);
         refresh();
@@ -810,6 +903,19 @@ public class SingleRootClassModelPanel extends JPanel {
 
     private void removeSelected() {
         Object selected = selectedUserObject();
+
+        if (selected instanceof GroupTemplate template) {
+            if (Dialogs.confirmPersistence(this, "Remove group template", template.name())) {
+                if (projectModel.removeGroupTemplate(template.id())) {
+                    refresh();
+                    modelChanged.run();
+                } else {
+                    Dialogs.showMessage(this, "A Member of field uses " + template.name() + ".",
+                            "Cannot remove group template", JOptionPane.WARNING_MESSAGE);
+                }
+            }
+            return;
+        }
 
         if (selected instanceof Selection selection) {
             String kind = selection instanceof PopulationSelection

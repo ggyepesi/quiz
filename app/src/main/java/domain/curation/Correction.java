@@ -114,8 +114,9 @@ public record Correction(String type, String qid, String field, Object value,
 
     /** Collection additions are independent reviewed contributions, not competing
      * replacements for the field's one storage slot. */
-    boolean additive() {
-        return effectivePolicy() == CorrectionPolicy.ADD_TO_COLLECTION;
+    boolean changesCollectionMembers() {
+        return effectivePolicy() == CorrectionPolicy.ADD_TO_COLLECTION
+                || effectivePolicy() == CorrectionPolicy.REMOVE_FROM_COLLECTION;
     }
 
     /** Same corrected field, treating a legacy untyped record as the same owner slot. */
@@ -130,14 +131,14 @@ public record Correction(String type, String qid, String field, Object value,
     /** Whether writing this correction replaces an existing durable entry. */
     boolean replacesExisting(Correction existing) {
         if (!sameTargetField(existing)) return false;
-        if (!additive()) return true;
-        return existing.additive() && sameContribution(existing);
+        if (!changesCollectionMembers()) return true;
+        return existing.changesCollectionMembers() && sameContribution(existing);
     }
 
     /** Exact persisted entry identity, used when restoring a failed transaction. */
     boolean sameStoredEntry(Correction other) {
-        if (!sameTargetField(other) || additive() != other.additive()) return false;
-        return !additive() || sameContribution(other);
+        if (!sameTargetField(other) || changesCollectionMembers() != other.changesCollectionMembers()) return false;
+        return !changesCollectionMembers() || sameContribution(other);
     }
 
     private boolean sameContribution(Correction other) {

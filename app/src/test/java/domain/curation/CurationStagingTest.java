@@ -78,8 +78,9 @@ class CurationStagingTest {
         staging.stage(collected);
         staging.stage(accepted);
 
-        staging.applyBatch(java.util.List.of(accepted), java.util.List.of(),
-                java.util.List.of());
+        staging.applyBatch(null, null, null);
+        assertEquals(java.util.List.of(collected, accepted), staging.corrections());
+        staging.applyBatch(java.util.Arrays.asList(null, accepted), null, null);
 
         ManualCuration saved = new ManualCuration(durable.file()).load();
         assertEquals(java.util.List.of("title"),

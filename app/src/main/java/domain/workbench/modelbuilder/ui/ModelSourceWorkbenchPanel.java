@@ -11,6 +11,7 @@ import domain.datasource.schema.FieldType;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedFieldModel;
 import domain.config.GeneratedProjectModel;
+import domain.config.GroupTemplate;
 import domain.config.MembershipPattern;
 import domain.config.OwnedComponentSite;
 import domain.config.OwnedFieldSources;
@@ -71,6 +72,7 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
     private final EffectiveClassPanel effectiveClassPanel = new EffectiveClassPanel();
     private final GraphConstraintsPanel graphConstraintsPanel;
     private final TextSourceEditorPanel textSourceEditor = new TextSourceEditorPanel();
+    private final JTextArea groupTemplateSummary = classSummary("group.template.summary");
     private final JTabbedPane editorTabs = new JTabbedPane();
     private final JPanel explanationSlot = new JPanel(new BorderLayout());
     private final DetachablePanel configurationDock = new DetachablePanel(editorTabs,
@@ -829,9 +831,17 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
             kindBox.setEnabled(editingEnabled);
             kindHeader.setVisible(false);
             showImportedNotice(null);
-            fieldSourcePanel.edit(field);
-            showImportedNotice(owningClassOf(field));
-            layout.show(cardPanel, "field");
+            if (field.membershipTemplateId().isBlank()) {
+                fieldSourcePanel.edit(field);
+                showImportedNotice(owningClassOf(field));
+                layout.show(cardPanel, "field");
+            } else {
+                fieldSourcePanel.edit(null);
+                var template = projectModel.findGroupTemplate(field.membershipTemplateId());
+                groupTemplateSummary.setText(template == null ? "Choose a group template."
+                        : field.name() + " links to the " + template.name() + " groups that list this instance in Members.");
+                layout.show(cardPanel, "group-template");
+            }
         } else if (selected instanceof domain.config.Selection selection
                 && selectionEditor != null) {
             effectiveClassPanel.clear();
@@ -865,6 +875,28 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
                     + text.importedFrom() + " — owned and edited there.");
             textSourceEditor.edit(projectModel, text);
             layout.show(cardPanel, "text-source");
+        } else if (selected instanceof GroupTemplate
+                || selected == SingleRootClassModelPanel.ConfigurationSection.GROUP_TEMPLATES) {
+            effectiveClassPanel.clear();
+            kindHeader.setVisible(false);
+            showImportedNotice(null);
+            if (selected instanceof GroupTemplate template && template.source(projectModel) != null) {
+                String source = template.source(projectModel).className();
+                var memberClass = template.memberClass(projectModel);
+                var population = template.population(projectModel);
+                groupTemplateSummary.setText(template.name() + "\n\nGroup records from " + source
+                        + (population == null ? "" : "\nPopulation: " + population.name())
+                        + "\nDescription from " + (template.descriptionField().isBlank()
+                            ? source : source + "." + template.descriptionField())
+                        + "\nMembers from " + source + "." + template.membersField()
+                        + (memberClass == null ? "" : "\nMember class: " + memberClass.className())
+                        + (template.parentField().isBlank() ? "" : "\nChildren from " + source + "." + template.parentField()
+                            + " (parent links)")
+                        + (template.childrenField().isBlank() ? "" : "\nChildren from " + source + "." + template.childrenField()));
+            } else {
+                groupTemplateSummary.setText("Choose a template or add one to show loaded records as groups.");
+            }
+            layout.show(cardPanel, "group-template");
         } else if (selected instanceof GeneratedProjectModel) {
             effectiveClassPanel.clear();
             kindBox.setEnabled(editingEnabled);
@@ -956,6 +988,9 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
         }
         if (value instanceof domain.config.TextSource text) {
             return projectModel.textSources().contains(text);
+        }
+        if (value instanceof GroupTemplate template) {
+            return projectModel.groupTemplates().contains(template);
         }
         return value == projectModel
                 || value instanceof SingleRootClassModelPanel.ConfigurationSection;
@@ -1475,6 +1510,7 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
                 "field");
         cardPanel.add(graphConstraintsPanel, "graph-constraints");
         cardPanel.add(textSourceEditor, "text-source");
+        cardPanel.add(groupTemplateSummary, "group-template");
         classDraftActions.add(classApplyStatus, BorderLayout.CENTER);
         classDraftActions.add(applyClass, BorderLayout.EAST);
         classDraftActions.setVisible(false);

@@ -13,7 +13,6 @@ import domain.runtime.WikidataDynamicObject;
 import domain.config.FieldCardinality;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedProjectModel;
-import domain.config.GroupClassSpec;
 
 import javax.swing.AbstractButton;
 import javax.swing.SwingUtilities;
@@ -85,7 +84,7 @@ class BoundedInstanceSelectionGroupTest {
         model.addClass(groupClass);
         groupClass.addField("members", FieldType.ENTITY, FieldCardinality.COLLECTION)
                 .entityClassName("DeityGroupMember");
-        groupClass.groupSpec(new GroupClassSpec("members"));
+        model.putGroupTemplate(new domain.config.GroupTemplate(groupClass.className() + " groups", groupClass, "", "members", ""));
 
         WikidataDynamicObject deity = new WikidataDynamicObject("Q1", "Ra");
         deity.type("Deity");
@@ -135,7 +134,7 @@ class BoundedInstanceSelectionGroupTest {
         model.addClass(groupClass);
         groupClass.addField("members", FieldType.ENTITY, FieldCardinality.COLLECTION)
                 .entityClassName("Deity");
-        groupClass.groupSpec(new GroupClassSpec("members"));
+        model.putGroupTemplate(new domain.config.GroupTemplate(groupClass.className() + " groups", groupClass, "", "members", ""));
 
         WikidataDynamicObject deity = new WikidataDynamicObject("Q1", "A deity");
         deity.type("Deity");

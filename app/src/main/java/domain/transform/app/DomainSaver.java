@@ -92,7 +92,8 @@ public final class DomainSaver implements DomainWriter {
                         binding.memberType(), binding.root()))
                 .toList();
         var fieldGraph = store.saveWithGroupRootBindings(
-                converted.memberRoots(), persistedGroups, file, schema);
+                converted.memberRoots(), persistedGroups, file, schema,
+                owner == null ? null : ConfiguredGroups.snapshotTemplates(owner, schema));
         Set<String> types = new LinkedHashSet<>(fieldGraph.memberTypes());
 
         DatasetRegistry.Dataset d = new DatasetRegistry.Dataset();

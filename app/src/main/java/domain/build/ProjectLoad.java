@@ -7,6 +7,7 @@ import domain.persistence.DatasetRegistry;
 import domain.compile.codegen.GeneratedViewableRuntime;
 import domain.runtime.GenerationLog;
 import domain.runtime.LoadedDeclaration;
+import domain.runtime.TemplateGroupSnapshot;
 import domain.runtime.WikidataDynamicObject;
 import domain.runtime.WikidataDynamicObjectJsonStore;
 import domain.runtime.WikidataDynamicObjectJsonStore.LoadedGroupRoot;
@@ -48,11 +49,11 @@ public final class ProjectLoad {
                              GraphDiscoveryState graphDiscovery,
                              SelfReferenceLedger selfReferences,
                              ConstructInventory savedInventory,
-                             List<LoadedGroupRoot> groups) {
+                             List<LoadedGroupRoot> groups, List<TemplateGroupSnapshot> templateGroups) {
         /** The same projected graph, independently owned by another consumer. */
         public Projection detached() {
             return new Projection(file, PoolCopy.deepCopy(objects), loadedDeclarations,
-                    graphDiscovery, selfReferences, savedInventory, groups);
+                    graphDiscovery, selfReferences, savedInventory, groups, templateGroups);
         }
     }
 
@@ -93,7 +94,7 @@ public final class ProjectLoad {
         return new Projection(snapshot, objects,
                 GenerationRuns.renamedDeclarations(saved.loadedDeclarations(), renames),
                 saved.graphDiscovery(), saved.selfReferences(), savedInventory,
-                SavedGroupRoots.projectClasses(saved.groupRootBindings(), renames));
+                SavedGroupRoots.projectClasses(saved.groupRootBindings(), renames), saved.templateGroups());
     }
 
     /**
@@ -130,7 +131,8 @@ public final class ProjectLoad {
                 GenerationRun.ProjectionAudit.notRun())
                 // The instances came from the model the snapshot's Save recorded, not the
                 // one they are mapped through here.
-                .generatedFrom(storage.savedSnapshotSignature(model.name())),
+                .generatedFrom(storage.savedSnapshotSignature(model.name()))
+                .withTemplateGroups(projection.templateGroups()),
                 projection, stale);
     }
 

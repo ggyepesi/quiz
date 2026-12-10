@@ -3311,9 +3311,6 @@
     "importedFrom" : "",
     "classKind" : "SOURCE",
     "graphSource" : null,
-    "groupSpec" : {
-      "membersField" : "members"
-    },
     "generationDepth" : 1,
     "instanceMapping" : {
       "@class" : "domain.config.FieldSourceMapping",
@@ -3714,6 +3711,14 @@
       "primaryListField" : ""
     }
   } ] ],
+  "groupTemplates" : [ "java.util.ArrayList", [
+    {
+      "id" : "decl:437c5fbc-0010-5edd-af46-e90abea1cf01",
+      "name" : "MythologicalGroup groups",
+      "sourceClassId" : "decl:8845f254-ab9f-4749-997e-2d72a7369f02",
+      "membersField" : "members"
+    }
+  ] ],
   "selections" : [ "java.util.ArrayList", [ ] ],
   "entityKindRules" : [ "java.util.ArrayList", [ ] ],
   "entityRepresentationRules" : [ "java.util.ArrayList", [ ] ],

@@ -93,13 +93,10 @@ editor that picks the property is the one you reach by being a statement class.
 `ClassKindIsStoredNotDerivedTest` holds it, including that the shipped models say which
 kind they are rather than leaving it to be inferred.
 
-**Group** is an explicit choice on the class even before it has fields. It describes what
-its instances represent, while the class kind governs their production. Choosing **Group**
-opens the membership settings. The reader can select an existing list of entities or
-declare one by entering its field name and member class in the same editor. The field choices
-include fields inherited from the superclass currently selected in the editor. Automatic
-selection of an existing field requires a single eligible option. Applying the class
-declares the group and any new field together.
+A group is not a class setting (#622). A **Group template** declares it: the class whose
+records form the groups, the field holding their members, the member class, and the child
+or parent links of the outline, with its generated groups. The class editor offers no group
+choice, and one class's records belong to at most one template.
 
 ## Field count is explicit; sampling only inspects
 

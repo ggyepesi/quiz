@@ -15,15 +15,19 @@ import domain.curation.IdentityLink;
 import domain.curation.ManualCuration;
 import domain.curation.ValueSource;
 import domain.DomainModel;
+import domain.transform.app.ConfiguredGroups;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import domain.DomainSchemas;
+import objectview.Viewable;
+import objectview.group.ViewableGroupFields;
 
 /**
  * Persists an approved enrichment decision as identity metadata plus ordinary
@@ -48,35 +52,30 @@ public final class EnrichmentDecisionApplier {
     public static StagedPreview stageAndPreview(
             DomainModel domain, CurationStaging staging,
             List<EnrichmentDecision> decisions) {
-        return stageBatch(domain, staging, decisions).preview();
+
+        if (domain == null || staging == null) {
+            return new StagedPreview(0, 0, List.of());
+        }
+        Prepared prepared = prepareAll(domain, decisions);
+        verifyInstanceSink(domain, prepared);
+        int staged = stage(staging, prepared);
+        return preview(domain, prepared, staged);
     }
 
-    private record Staged(StagedPreview preview, Prepared prepared) { }
+    private static void verifyInstanceSink(DomainModel domain, Prepared prepared) {
+        if (!prepared.instances().isEmpty()
+                && domain.capability(domain.curation.CuratedInstanceSink.class) == null) {
+            throw new IllegalStateException("This domain cannot add reviewed source-derived instances.");
+        }
+    }
 
-    private static Staged stageBatch(
-            DomainModel domain, CurationStaging staging,
-            List<EnrichmentDecision> decisions) {
-        if (domain == null || staging == null) {
-            return new Staged(new StagedPreview(0, 0, List.of()),
-                    new Prepared(List.of(), List.of(), List.of()));
-        }
-        List<EnrichmentDecision> accepted = decisions == null ? List.of()
-                : decisions.stream().filter(java.util.Objects::nonNull).toList();
-        boolean createsInstances = accepted.stream()
-                .anyMatch(decision -> !decision.instances().isEmpty());
-        domain.curation.CuratedInstanceSink sink =
-                domain.capability(domain.curation.CuratedInstanceSink.class);
-        if (createsInstances && sink == null) {
-            throw new IllegalStateException(
-                    "This domain cannot add reviewed source-derived instances.");
-        }
-        Prepared prepared = prepareAll(domain, accepted);
-        int staged = stage(staging, prepared);
+    private static StagedPreview preview(DomainModel domain, Prepared prepared, int staged) {
+        var sink = domain.capability(domain.curation.CuratedInstanceSink.class);
         var unresolved = sink == null ? List.<domain.curation.CuratedInstances.Unresolved>of()
                 : sink.materialize(prepared.instances()).unresolved();
-        int applied = Corrections.apply(domain.instances(),
-                List.of(() -> prepared.corrections()));
-        return new Staged(new StagedPreview(staged, applied, unresolved), prepared);
+        int applied = Corrections.apply(domain.instances(), List.of(prepared::corrections))
+                + ConfiguredGroups.applyMembershipCorrections(domain, prepared.corrections());
+        return new StagedPreview(staged, applied, unresolved);
     }
 
     /** Accept a reviewed batch and cross its durable save boundary in the same explicit
@@ -84,14 +83,13 @@ public final class EnrichmentDecisionApplier {
     public static StagedPreview acceptAndSave(
             DomainModel domain, CurationStaging staging,
             List<EnrichmentDecision> decisions) throws IOException {
-        Staged staged = stageBatch(domain, staging, decisions);
-        // Persist only this accepted batch: other pending records in the shared session
-        // (for example manual edits being collected in TransformApp) stay pending.
-        if (staged.preview().stagedRecords() > 0) {
-            Prepared batch = staged.prepared();
-            staging.applyBatch(batch.corrections(), batch.identities(), batch.instances());
-        }
-        return staged.preview();
+        if (domain == null || staging == null) return new StagedPreview(0, 0, List.of());
+        Prepared batch = prepareAll(domain, decisions);
+        verifyInstanceSink(domain, batch);
+        int count = batch.corrections().size() + batch.identities().size() + batch.instances().size();
+        // Persist only this batch. Apply it to the live pool after the save succeeds.
+        if (count > 0) staging.applyBatch(batch.corrections(), batch.identities(), batch.instances());
+        return preview(domain, batch, count);
     }
 
     /** Put a reviewed decision into the shared curation transaction without crossing the
@@ -119,58 +117,8 @@ public final class EnrichmentDecisionApplier {
             DomainModel domain,
             ManualCuration curation,
             EnrichmentDecision decision) throws IOException {
-        if (domain == null || curation == null || decision == null) {
-            return 0;
-        }
-
-        String type = decision.subject().type();
-        String targetId = decision.subject().targetId();
-        Prepared prepared = prepare(domain, decision, acceptedCorrections(
-                domain, curation, List.of(decision)));
-        Set<String> sourceKinds = new LinkedHashSet<>();
-        decision.identities().stream().map(i -> i.source().kind()).forEach(sourceKinds::add);
-
-        List<Correction> previousCorrections = curation.corrections().stream()
-                .filter(c -> (c.type() == null || type.equals(c.type()))
-                        && targetId.equals(c.qid())
-                        && affectedFields(decision).contains(c.field()))
-                .toList();
-        List<IdentityLink> previousLinks = curation.identityLinks().stream()
-                .filter(link -> type.equals(link.type())
-                        && targetId.equals(link.targetId())
-                        && sourceKinds.contains(link.sourceKind()))
-                .toList();
-        List<CuratedInstance> previousInstances = curation.instances().stream()
-                .filter(existing -> decision.instances().stream().anyMatch(candidate ->
-                        candidate.type().equals(existing.type())
-                                && candidate.id().equals(existing.id())))
-                .toList();
-
-        try {
-            prepared.identities().forEach(curation::putIdentityLink);
-            for (Correction correction : prepared.corrections()) {
-                curation.put(correction.type(), correction.qid(), correction.field(),
-                        correction.value(), correction.origin(), correction.valueKind(),
-                        correction.policy(), correction.source(),
-                        correction.referenceType());
-            }
-            prepared.instances().forEach(curation::putInstance);
-            curation.save();
-        } catch (IOException | RuntimeException ex) {
-            for (String field : affectedFields(decision)) {
-                curation.remove(type, targetId, field);
-            }
-            previousCorrections.forEach(curation::restore);
-            sourceKinds.forEach(kind -> curation.removeIdentityLink(type, targetId, kind));
-            previousLinks.forEach(curation::putIdentityLink);
-            for (CuratedInstance instance : prepared.instances()) {
-                curation.removeInstance(instance.type(), instance.id());
-            }
-            previousInstances.forEach(curation::putInstance);
-            throw ex;
-        }
-
-        return Corrections.apply(domain.instances(), List.of(curation));
+        if (domain == null || curation == null || decision == null) return 0;
+        return acceptAndSave(domain, CurationStaging.forCuration(curation), List.of(decision)).appliedValues();
     }
 
     private static Prepared prepare(DomainModel domain, EnrichmentDecision decision,
@@ -203,24 +151,39 @@ public final class EnrichmentDecisionApplier {
             if (problem != null) throw new IllegalArgumentException("Cannot apply "
                     + candidate.field() + ": " + problem);
             Object value = approvedValue(candidate, fieldDecision.action());
+            var membership = ConfiguredGroups.membershipTarget(domain, type, targetId, candidate.field());
+            if (membership != null) {
+                var values = value instanceof Collection<?> collection ? collection
+                        : value == null ? List.of() : List.of(value);
+                if (values.stream().anyMatch(item ->
+                        !(item instanceof Viewable ref) || !domain.isInstanceOf(ref, membership.memberClass()))) {
+                    throw new IllegalArgumentException("Only " + membership.memberClass()
+                            + " instances can be members of “" + membership.group().getDisplayName() + "”.");
+                }
+            }
             validateEvidenceEntity(candidate, value);
             SourceRef candidateSource = candidate.source();
             ValueSource source = valueSource(candidateSource, candidate.evidence());
-            StoredValue stored = storedValue(value, candidate.targetCollection());
+            StoredValue stored = membership != null && (value == null
+                    || value instanceof Collection<?> values && values.isEmpty())
+                    ? new StoredValue(List.of(), Correction.REFERENCE_COLLECTION, "")
+                    : storedValue(value, candidate.targetCollection());
             Correction existing = candidate.sourceUpdate() ? acceptedCorrections.get(
-                    new Corrections.Target(type, targetId, candidate.field())) : null;
-            if (existing != null && type.equals(existing.type())
+                    membership == null ? new Corrections.Target(type, targetId, candidate.field())
+                            : membership.address()) : null;
+            if (existing != null && (membership != null || type.equals(existing.type()))
                     && java.util.Objects.equals(existing.value(), stored.value())
                     && java.util.Objects.equals(existing.valueKind(), stored.kind())
                     && existing.referenceType().equals(stored.referenceType())) {
-                corrections.add(new Correction(type, targetId, candidate.field(), existing.value(),
+                corrections.add(new Correction(existing.type(), existing.qid(), existing.field(), existing.value(),
                         existing.origin(), existing.valueKind(), existing.effectivePolicy(), source,
                         existing.referenceType()));
                 continue;
             }
-            corrections.add(new Correction(type, targetId, candidate.field(), stored.value(),
+            Correction correction = new Correction(type, targetId, candidate.field(), stored.value(),
                     origin(candidateSource.kind()), stored.kind(), policy(fieldDecision.action()),
-                    source, stored.referenceType()));
+                    source, stored.referenceType());
+            corrections.add(membership == null ? correction : membership.address(correction));
         }
         EnrichmentProposal.MediaCandidate media = decision.media();
         if (media != null) {
@@ -265,7 +228,21 @@ public final class EnrichmentDecisionApplier {
                 .filter(EnrichmentProposal.FieldCandidate::sourceUpdate)
                 .map(EnrichmentProposal.FieldCandidate::field)
                 .collect(java.util.stream.Collectors.toSet());
-        return Corrections.acceptedFieldCorrections(domain.instances(), curation, fields);
+        if (fields.isEmpty()) return Map.of();
+        var pool = new ArrayList<Viewable>(domain.instances());
+        var membershipFields = new LinkedHashSet<>(fields);
+        for (var decision : decisions) {
+            if (decision == null) continue;
+            for (var field : decision.fields()) {
+                if (!field.candidate().sourceUpdate()) continue;
+                var target = ConfiguredGroups.membershipTarget(domain, decision.subject().type(),
+                        decision.subject().targetId(), field.candidate().field());
+                if (target == null) continue;
+                pool.add(target.group());
+                membershipFields.add(ViewableGroupFields.MEMBERS);
+            }
+        }
+        return Corrections.acceptedFieldCorrections(pool, curation, membershipFields);
     }
 
     private static int stage(CurationStaging staging, Prepared prepared) {
@@ -371,17 +348,6 @@ public final class EnrichmentDecisionApplier {
                         + " does not match proposed reference " + actual);
             }
         }
-    }
-
-    private static List<String> affectedFields(EnrichmentDecision decision) {
-        List<String> fields = new ArrayList<>();
-        for (EnrichmentDecision.FieldDecision field : decision.fields()) {
-            fields.add(field.candidate().field());
-        }
-        if (decision.media() != null) {
-            fields.add(decision.media().field());
-        }
-        return fields.stream().distinct().toList();
     }
 
     private static Object approvedValue(

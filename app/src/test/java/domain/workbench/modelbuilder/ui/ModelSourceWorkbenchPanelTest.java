@@ -57,123 +57,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 
 class ModelSourceWorkbenchPanelTest {
 
-    @Test void declaresAGroupAndCreatesItsMembersFieldFromABlankClass(@TempDir Path directory) throws Exception {
-        var model = new GeneratedProjectModel();
-        var star = model.rootClass();
-        star.className("Star");
-        var team = model.getOrCreateClass("SportTeam");
-        var population = EntityBound.relation("P31", List.of("Q1"), false);
-        star.membership(population);
-
-        SwingUtilities.invokeAndWait(() -> {
-            try (var editor = new ModelSourceWorkbenchPanel(model)) {
-                editor.editWorkingConfiguration(null, ignored -> { });
-                editor.edit(star);
-                var group = namedComponent(editor, JCheckBox.class, "class.group");
-                var field = namedComponent(editor, JComboBox.class, "class.groupMembersField");
-                var name = namedComponent(editor, JTextField.class, "class.newMembersFieldName");
-                var memberClass = namedComponent(editor, JComboBox.class, "class.newMembersClass");
-                assertTrue(group.isVisible());
-                assertFalse(group.isSelected());
-                assertFalse(field.isVisible());
-
-                group.doClick();
-                assertTrue(field.isVisible());
-                assertEquals("members", name.getText());
-                assertTrue(namedComponent(editor, JLabel.class, "class.newMembersFieldNote").getText()
-                        .contains("by hand"), "a new members field says how it is filled");
-                assertTrue(editor.hasUnappliedEdits());
-                assertFalse(editor.applyUnappliedEdits(), "the draft needs a member class");
-                assertNull(star.groupSpec());
-                assertTrue(star.fields().isEmpty());
-
-                name.setText("teams");
-                memberClass.setSelectedItem(team.className());
-                assertTrue(editor.applyUnappliedEdits());
-                assertEquals("teams", field.getSelectedItem());
-                assertTrue(group.isSelected());
-                assertFalse(editor.hasUnappliedEdits());
-            }
-        });
-
-        var store = new GeneratedProjectModelStore();
-        var file = directory.resolve("stars.model.json").toFile();
-        store.save(model, file);
-        var reopened = store.load(file).rootClass();
-        assertEquals(ClassKind.SOURCE, reopened.classKind());
-        assertEquals(population, reopened.membership());
-        assertEquals("teams", reopened.groupSpec().membersField());
-        assertEquals(1, reopened.fields().size());
-        var members = reopened.fields().getFirst();
-        assertEquals("teams", members.name());
-        assertEquals(team.declarationId(), members.entityDeclarationId());
-        assertEquals(FieldType.ENTITY, members.type());
-        assertEquals(FieldCardinality.COLLECTION, members.cardinality());
-        assertEquals(FieldSourceType.MANUAL, members.mapping().sourceType());
-    }
-
-    @Test void aGroupWithSeveralEligibleFieldsRequiresAnExplicitChoice() throws Exception {
-        var model = new GeneratedProjectModel();
-        var team = model.rootClass();
-        team.className("SportTeam");
-        team.addField("coaches", FieldType.ENTITY, FieldCardinality.COLLECTION)
-                .entityClassName(model.getOrCreateClass("Person").className());
-        team.addField("venues", FieldType.ENTITY, FieldCardinality.COLLECTION)
-                .entityClassName(model.getOrCreateClass("Venue").className());
-
-        SwingUtilities.invokeAndWait(() -> {
-            try (var editor = new ModelSourceWorkbenchPanel(model)) {
-                editor.editWorkingConfiguration(null, ignored -> { });
-                editor.edit(team);
-                namedComponent(editor, JCheckBox.class, "class.group").doClick();
-                var members = namedComponent(editor, JComboBox.class, "class.groupMembersField");
-                assertEquals("(choose a field)", members.getSelectedItem());
-                assertFalse(editor.applyUnappliedEdits());
-                assertNull(team.groupSpec());
-                assertTrue(editor.hasUnappliedEdits());
-
-                members.setSelectedItem("venues");
-                assertTrue(editor.applyUnappliedEdits());
-                assertEquals("venues", team.groupSpec().membersField());
-                assertEquals(2, team.fields().size());
-            }
-        });
-    }
-
-    @Test void theMembersPickerTracksTheDraftSuperclass() throws Exception {
-        var model = new GeneratedProjectModel();
-        var star = model.rootClass();
-        star.className("Star");
-        var team = model.getOrCreateClass("SportTeam");
-        team.addField("coaches", FieldType.ENTITY, FieldCardinality.COLLECTION)
-                .entityClassName(model.getOrCreateClass("Person").className());
-        var school = model.getOrCreateClass("School");
-        school.addField("teachers", FieldType.ENTITY, FieldCardinality.COLLECTION).entityClassName("Person");
-
-        SwingUtilities.invokeAndWait(() -> {
-            try (var editor = new ModelSourceWorkbenchPanel(model)) {
-                editor.editWorkingConfiguration(null, ignored -> { });
-                editor.edit(star);
-                var superclass = namedComponent(editor, JComboBox.class, "class.superclass");
-                var members = namedComponent(editor, JComboBox.class, "class.groupMembersField");
-                superclass.setSelectedItem(team.className());
-                namedComponent(editor, JCheckBox.class, "class.group").doClick();
-                assertEquals("coaches", members.getSelectedItem());
-                assertEquals("", star.baseClassName());
-
-                superclass.setSelectedItem(school.className());
-                assertEquals("(choose a field)", members.getSelectedItem());
-                members.setSelectedItem("coaches");
-                assertEquals("(choose a field)", members.getSelectedItem());
-                members.setSelectedItem("teachers");
-                assertTrue(editor.applyUnappliedEdits());
-                assertEquals("School", star.baseClassName());
-                assertEquals("teachers", star.groupSpec().membersField());
-                assertTrue(star.fields().isEmpty(), "an inherited membership field is reused");
-            }
-        });
-    }
-
     @Test void reviewMovesTheActualFieldEditorAndReturnsItWhenEitherWindowCloses() throws Exception {
         var host = new AtomicReference<ModelSourceWorkbenchPanel>();
         var editor = new AtomicReference<FieldSourcePanel>();
@@ -251,7 +134,7 @@ class ModelSourceWorkbenchPanelTest {
             var deity = model.getOrCreateClass("Deity");
             var members = group.addField("members", FieldType.ENTITY, FieldCardinality.COLLECTION);
             members.entityClassName(deity.className());
-            group.groupSpec(new domain.config.GroupClassSpec("members"));
+            model.putGroupTemplate(new domain.config.GroupTemplate("DeityGroup groups", group, "", "members", ""));
             members.corroboratedMembership(true);
             listedMembersSource(members);
             try (var host = new ModelSourceWorkbenchPanel(model)) {

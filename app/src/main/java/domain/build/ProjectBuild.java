@@ -26,6 +26,7 @@ import domain.config.BuildOperation;
 import domain.config.ClassKind;
 import domain.curation.ManualCuration;
 import domain.curation.ReviewedAdmission;
+import domain.runtime.BuiltGroupMembership;
 import domain.runtime.WikidataDynamicObject;
 import domain.runtime.GenerationLog;
 import domain.config.GeneratedClassModel;
@@ -473,6 +474,7 @@ public final class ProjectBuild {
         var linkSteps = wikipediaLinks.isEmpty() && !membership ? List.<Step>of() : wikipediaLinkSteps(model, plan);
         GenerationRun run = null;
         var buildCandidates = new PopulationSourceExecution.BuildCandidates();
+        var groupMembership = new BuiltGroupMembership(model, say);
         // A plan with a missing input or invalid order must not start any acquisition.
         State outcome = plan.stream().allMatch(Step::runs) ? State.CURRENT : State.FAILED;
         for (int index = 0; index < plan.size(); index++) {
@@ -502,7 +504,7 @@ public final class ProjectBuild {
                     try {
                         linked = WikipediaBuildLinks.apply(model, wikipediaLinks,
                             run.dynamicObjects(), curation, context, say,
-                            file -> { if (!files.contains(file)) files.add(file); });
+                            file -> { if (!files.contains(file)) files.add(file); }, groupMembership);
                     } catch (java.io.IOException | batch.BatchExecutor.BatchFailedException failure) {
                         context.cancellation().throwIfCancelled();
                         linked = new WikipediaBuildLinks.Result(State.INCOMPLETE,
@@ -517,7 +519,7 @@ public final class ProjectBuild {
                 }
                 if (membership) {
                     var decided = MembershipBuild.apply(model, run.dynamicObjects(), saved.objects(), curation, context, say,
-                            file -> { if (!files.contains(file)) files.add(file); });
+                            file -> { if (!files.contains(file)) files.add(file); }, groupMembership);
                     say.accept(decided.message());
                     if (decided.state() != State.CURRENT) {
                         outcome = decided.state();
@@ -584,6 +586,7 @@ public final class ProjectBuild {
                         continue;
                     }
                     run = replace(run, generated.result());
+                    groupMembership.clear();
                     ledger = GenerationRuns.ledgerAfter(ledger, run);
                     record(done, new Done(step, Action.RAN,
                             run.dynamicObjects().size() + " objects generated"), outcome,
@@ -740,7 +743,7 @@ public final class ProjectBuild {
                     run = run != null ? run : loaded(model, storage, snapshot, say);
                     GeneratedGroups.Result filled;
                     try {
-                        filled = GeneratedGroups.apply(model, run, context, say);
+                        filled = GeneratedGroups.apply(model, run, context, say, groupMembership);
                     } catch (java.io.IOException | IllegalStateException
                              | batch.BatchExecutor.BatchFailedException failure) {
                         context.cancellation().throwIfCancelled();
@@ -755,12 +758,14 @@ public final class ProjectBuild {
                             observer, model.name());
                 }
                 case SAVE_PROJECT_RESULT -> {
+                    // Rebuild the group graph from this run's inputs and membership decisions.
                     ProjectSave save = ProjectSave.plan(new ProjectSave.Input(model,
                             run == null ? null : new ProjectSave.Run(run.dynamicObjects(),
                                     run.loadedDeclarations(),
                                     run.selfReferenceAudit().ledger(), run.modelSnapshot(),
-                                    run.generatedFromSignature()),
-                            ledger, results.all(), List.copyOf(publications.values())), storage, guard);
+                                    run.generatedFromSignature(), null),
+                            ledger, results.all(), List.copyOf(publications.values()), List.of(), groupMembership),
+                            storage, guard);
                     List<ProjectSave.Warning> warnings = save.warnings();
                     String reasons = warnings.stream().map(ProjectSave.Warning::message)
                             .collect(Collectors.joining(" "));

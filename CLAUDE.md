@@ -149,9 +149,8 @@ construct per thing produced:
    Preview and Generate execute that same acquisition query, then ordinary generation
    materializes the exact resolved identities. A Wikipedia-category population means direct
    article members only unless recursive subcategory traversal is explicitly configured.
-   When the populated class is a modeled group, the source category may supply its explicit
-   root container, but the configured group-members field remains the one representation of
-   each child group's membership.
+   A category can supply a group template's source records. Build reads the template's
+   Members source and stores the resulting membership on the group.
    Its first supported grammar is deliberately bounded JSON REST search → detail: exact
    selected source identities enter, explicit per-seed limits cap detail requests, configured
    source evidence proves which returned record relates to which seed, and the shared batch,
@@ -175,8 +174,9 @@ construct per thing produced:
    retained statements are separate provenance fields: evidence may explain a relation, but it
    never replaces or joins the entity's own Wikidata source. Route coverage is retained from the
    executor's exact match — owner class, target field, configured route id and terminal entity —
-   and finalization marks whether that terminal survived in the final field. Reporting and
-   grouping consume that record; they never reconstruct a route from its statement properties.
+   and finalization marks whether that terminal survived in the acquired field. Reporting and
+   grouping consume that record without reconstructing the route from statement properties.
+   A template group's saved decision and curation record its members and the claims that support them.
 4. **Regenerate vs migrate is an explicit decision.** Don't default to compatibility. If the
    data is reproducible, regenerate clean; a translation layer is permanent pollution.
    *(Trigger: "but the old snapshots…".)*
@@ -759,9 +759,10 @@ construct per thing produced:
   when A's effective members are a strict subset of B's; empty and equal member sets establish
   no direction.
   A group outline is a compact `JTree` navigation over those same objects, not a separate
-  group-card renderer: its row keeps the group's own-member count and native keyboard
-  navigation. Its search and ordering act on group captions only, since one outline may hold
-  several group classes; the parallel selected-members view keeps the ordinary full
+  group-card renderer: each row counts the distinct members of its whole branch, including
+  members held by that node, and retains native keyboard navigation. Its search and ordering
+  act on group captions only, since one outline may hold several group classes. The parallel
+  selected-members view keeps the ordinary full
   Search/Sort/View controls for the member class. An explicit disclosure renders the selected
   group's ordinary ObjectView fields in one shared details area. `GroupMembersView` is the sole production composition
   of that outline and its member content; applications and compatibility facades supply the
@@ -770,17 +771,29 @@ construct per thing produced:
   selection of that group instance: a discovery or field-action handoff preserves it and never
   asks the reader to select and add the same group again. Source inspection and configured field
   acquisition remain distinct named actions; both enter their existing shared workbench rather
-  than adding a group-specific fetch path. A modeled group class explicitly names the ordinary
-  collection field that holds its members; neither a class name nor the mere presence of a
-  collection implies group semantics. Naming that field changes presentation only — the class's
-  configured population producer still decides which group instances exist. A group class may
-  also declare **generated groups**. Each has a stored identity: it reuses a loaded Wikidata item
+  than adding a group-specific fetch path. A group is declared by a group template, never by a
+  class setting. The template names the ordinary collection field that supplies members
+  during Build. The records' configured population producer still decides which records exist. A template may also declare **generated groups**. Each has a stored identity: it reuses a loaded Wikidata item
   or is created under that identity, never under its name. Each also names a member class and a
   member choice: all, a Wikidata statement, or selected items. Build fills them in **Fill
   generated groups**, which the plan places before each **Save project**. For each generated
-  group, that rule alone fills the members field; membership policies and Wikipedia recipes
-  leave it alone. A group is not a subclass: a subclass classifies instances, a group holds
+  group, that rule supplies its direct members. The corroboration policy and Wikipedia
+  recipes also write their results to their groups. The ordinary input fields keep their values. A group is not a subclass: a subclass classifies instances, a group holds
   members.
+  A project declares its group templates independently of its classes. The template supplies
+  a fixed structure for members and child groups, and gives each group a separate identity and
+  a class instance or text as its description. Build saves template groups with the same snapshot
+  as the instances. Instance-backed nodes use the typed description's identity. Text-backed
+  nodes use the caption and the identities of their in-scope parent groups. The saved graph
+  stores Build's direct members and child links. Load resolves these links onto the loaded instances,
+  replays the group edits in the curation sidecar, and derives parents and the configured descendant
+  membership. Accept saves reviewed member links and any new instances in curation, then updates
+  the open group.
+  A member class can declare a reverse **Member
+  of** field for that template. Its links are derived from the same group members and open the
+  corresponding group. In the group browser, the selected group's heading links to its ordinary
+  description card. Text descriptions appear directly in the heading. The Members view shows
+  the group's retained evidence for its membership beside the member list.
   A group with zero known members remains in the domain. A consumer that needs members, such
   as a quiz, may filter empty groups for that operation without changing the saved domain.
   Finding no members is not a reason to remove the group or invent a member.

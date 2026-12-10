@@ -3662,8 +3662,8 @@ public class FieldSourcePanel extends JPanel {
 
     private void refreshMembershipPolicyControl() {
         var owner = ownerClass();
-        boolean groupMembers = owner != null && owner.groupSpec() != null
-                && owner.groupSpec().membersField().equals(field.name())
+        boolean groupMembers = projectModel != null && owner != null && field != null
+                && GroupTemplate.suppliesMembers(projectModel, owner, field.name())
                 && GroupClassSpec.acceptsMembersDefinition(fieldDefinitionPanel.definition());
         applicable(corroboratedMembershipRow, groupMembers || corroboratedMembership.isSelected());
         corroboratedMembership.setEnabled(owner != null && !owner.isImported()

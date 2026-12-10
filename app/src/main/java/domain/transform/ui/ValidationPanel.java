@@ -24,6 +24,7 @@ import objectview.viewconfig.ViewConfigEditor;
 import domain.enrichment.TextPassageInstanceEvidenceProvider;
 import domain.enrichment.EnrichmentDecision;
 import domain.enrichment.EnrichmentDecisionApplier;
+import domain.transform.app.ConfiguredGroups;
 import domain.enrichment.EnrichmentProposal;
 import domain.enrichment.EnrichmentProvider;
 import domain.enrichment.EnrichmentRequest;
@@ -65,6 +66,10 @@ import domain.workbench.ui.WorkbenchActionList;
 import domain.workbench.execution.ui.SwingQueryRunner;
 import wikidata.ui.IdentityChip;
 import domain.config.FieldProductionKind;
+import domain.config.FieldCardinality;
+import domain.config.FieldDefinition;
+import domain.config.FieldRenderMode;
+import domain.datasource.schema.FieldType;
 import domain.config.FieldSourceMapping;
 import domain.config.FieldSourceType;
 import domain.config.RuleDirection;
@@ -1702,8 +1707,7 @@ public final class ValidationPanel extends JPanel {
                     new EnrichmentProposal.Subject(
                             memberType, member.getIdentifier(), qid, label),
                     path, collection, sources,
-                    DomainSchemas.resolve(domain, memberType, path),
-                    objectview.field.FieldAccess.getPath(member, path));
+                    evidenceSchema(memberType, path), evidenceValue(member, memberType, path));
             EnrichmentRoute route = routeFor(media, qid, path).applicableTo(request);
             if (route.isEmpty()) {
                 skipped++;
@@ -1899,7 +1903,7 @@ public final class ValidationPanel extends JPanel {
         // "Films set in <value>" matches "Films set in 1999" as honestly as it matches a
         // place, and a year offered as a Location is noise the reviewer rejects every run.
         objectview.field.FieldRef fieldSchema =
-                DomainSchemas.resolve(domain, selectedFieldType, path);
+                evidenceSchema(selectedFieldType, path);
         domain.config.EntityKindRule referentKind = fieldSchema == null
                 ? null : domain.entityKindRule(fieldSchema.targetType());
         WikipediaTextEvidenceProvider.CandidateEvidenceMode candidateMode =
@@ -2051,7 +2055,8 @@ public final class ValidationPanel extends JPanel {
         int awaitingInfobox = 0;
         for (Viewable member : actionInstances()) {
             if (!domain.isInstanceOf(member, selectedFieldType)) continue;
-            Object current = objectview.field.FieldAccess.getPath(member, path);
+            String memberType = fieldContextType(domain, member, selectedFieldType);
+            Object current = evidenceValue(member, memberType, path);
             boolean hasCategories = member instanceof
                     domain.runtime.WikidataDynamicObject wikidata
                     && !wikidata.categoryMemberships().isEmpty()
@@ -2093,7 +2098,6 @@ public final class ValidationPanel extends JPanel {
                 skipped++;
                 continue;
             }
-            String memberType = fieldContextType(domain, member, selectedFieldType);
             List<SourceRef> sources = EnrichmentSources.collect(member, memberType, curation);
             String qid = resolvedQid(member, sources);
             if (!isQid(qid)) {
@@ -2104,7 +2108,7 @@ public final class ValidationPanel extends JPanel {
                     new EnrichmentProposal.Subject(memberType, member.getIdentifier(), qid,
                             member.getDisplayName()),
                     path, drilled != null && drilled.collection(), sources,
-                    DomainSchemas.resolve(domain, memberType, path), current,
+                    evidenceSchema(memberType, path), current,
                     member instanceof domain.runtime.WikidataDynamicObject wikidata
                             ? wikidata.categoryMemberships() : List.of(),
                     introduction, retainedArticle, infobox);
@@ -2279,6 +2283,20 @@ public final class ValidationPanel extends JPanel {
                                 ? "Review exact article mentions and configured category relations."
                                 : "Review the evidence found in the articles.",
                 textPassageInstances ? "Text source lookup failed" : "Wikipedia lookup failed");
+    }
+
+    private Object evidenceValue(Viewable owner, String type, String field) {
+        var membership = ConfiguredGroups.membershipTarget(domain, type, owner.getIdentifier(), field);
+        return membership == null ? objectview.field.FieldAccess.getPath(owner, field) : membership.directMembers();
+    }
+
+    private objectview.field.FieldRef evidenceSchema(String type, String field) {
+        var schema = DomainSchemas.resolve(domain, type, field);
+        var binding = ConfiguredGroups.bindingForGroupClass(domain.groupRootBindings(), type);
+        if (schema == null || binding == null || !field.equals(binding.membersField())
+                || binding.memberClass().equals(schema.targetType())) return schema;
+        return FieldDefinitions.toFieldRef(new FieldDefinition(field,
+                FieldType.ENTITY, binding.memberClass(), FieldCardinality.COLLECTION, FieldRenderMode.AUTO));
     }
 
     private void findWikipediaEvidence(SourceBinding recipe) {

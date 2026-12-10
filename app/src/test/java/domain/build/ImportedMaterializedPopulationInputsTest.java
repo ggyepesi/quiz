@@ -103,20 +103,20 @@ class ImportedMaterializedPopulationInputsTest {
         assertEquals(Set.of("Q173651", "Q20907543", "Q205935", "Q191737", "Q20907554", "Q20907555", "Q20907556"),
                 domain.instancesOf("Mammal").stream()
                 .map(Viewable::getIdentifier).collect(java.util.stream.Collectors.toSet()));
-        var tree = ConfiguredGroups.materialize(mammal, domain.instances()).stream()
+        var tree = ConfiguredGroups.presentationBindings(domain).stream()
                 .filter(group -> group.groupClass().equals("Taxon")).findFirst().orElseThrow().root();
         var lycaonGroup = tree.getChildren().stream()
-                .filter(group -> "Q12061410".equals(group.getIdentifier())).findFirst().orElseThrow();
+                .filter(group -> "Q12061410".equals(group.description().getIdentifier())).findFirst().orElseThrow();
         var speciesGroup = lycaonGroup.getChildren().iterator().next();
-        assertEquals("Q173651", speciesGroup.getIdentifier());
+        assertEquals("Q173651", speciesGroup.description().getIdentifier());
         assertEquals(List.of("Q20907543"), speciesGroup.getMembers().stream().map(Viewable::getIdentifier).toList());
         var dusicyonGroup = tree.getChildren().stream()
-                .filter(group -> "Q2896244".equals(group.getIdentifier())).findFirst().orElseThrow();
+                .filter(group -> "Q2896244".equals(group.description().getIdentifier())).findFirst().orElseThrow();
         assertEquals(List.of("Q205935"), dusicyonGroup.getMembers().stream().map(Viewable::getIdentifier).toList());
         var speothosGroup = tree.getChildren().stream()
-                .filter(group -> "Q2898113".equals(group.getIdentifier())).findFirst().orElseThrow();
+                .filter(group -> "Q2898113".equals(group.description().getIdentifier())).findFirst().orElseThrow();
         var bushDogBranch = speothosGroup.getChildren().iterator().next();
-        assertEquals("Q191737", bushDogBranch.getIdentifier());
+        assertEquals("Q191737", bushDogBranch.description().getIdentifier());
         assertEquals(Set.of("Q20907554", "Q20907555", "Q20907556"), bushDogBranch.getMembers().stream()
                 .map(Viewable::getIdentifier).collect(java.util.stream.Collectors.toSet()));
 

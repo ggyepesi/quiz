@@ -7,6 +7,7 @@ import domain.datasource.api.SourceBindingSlot;
 import domain.datasource.api.SourceBindingTarget;
 import domain.datasource.api.SourceRecipe;
 import domain.datasource.schema.FieldType;
+import domain.datasource.discovery.MembershipSourceDiscovery;
 import domain.datasource.wikidata.WikidataDatasourceProvider;
 import domain.datasource.wikipedia.WikipediaDatasourceProvider;
 import org.junit.jupiter.api.Test;
@@ -65,6 +66,22 @@ class CorroboratedMembershipInputsTest {
         }
     }
 
+    @Test void discoveryAndBuildUseTheTemplatesNarrowerMemberClass() {
+        var fixture = fixture();
+        var model = fixture.model();
+        var narrower = model.getOrCreateClass("SelectedMember");
+        narrower.baseClassName("Member");
+        var template = model.groupTemplates().getFirst();
+        model.putGroupTemplate(template.withMemberClass(narrower.declarationId(), narrower.className()));
+        bind(fixture, SourceBindingSlot.CANDIDATE_EVIDENCE, WikipediaDatasourceProvider.ID,
+                WikipediaDatasourceProvider.INFOBOX_ROW_LINKS, Map.of("property", "Rendered.Members",
+                        WikipediaDatasourceProvider.MEMBERSHIP_CLAIM_KIND, "GROUP_LIST"));
+
+        assertEquals(List.of(), model.groupTemplates().getFirst().problems(model));
+        assertEquals(narrower, CorroboratedMembershipInputs.resolve(model, model.rootClass(), fixture.field()).memberClass());
+        assertEquals(narrower.className(), MembershipSourceDiscovery.scopes(model).getFirst().memberClass());
+    }
+
     private void assertRefused(Fixture fixture, String fragment) {
         var problems = GeneratedProjectModelValidator.validate(fixture.model()).errors();
         var problem = problems.stream().filter(value -> value.location().equals("Group.members")
@@ -85,7 +102,7 @@ class CorroboratedMembershipInputsTest {
         model.getOrCreateClass("Member");
         var field = owner.addField("members", FieldType.ENTITY, FieldCardinality.COLLECTION);
         field.entityClassName("Member");
-        owner.groupSpec(new GroupClassSpec("members"));
+        model.putGroupTemplate(new domain.config.GroupTemplate(owner.className() + " groups", owner, "", "members", ""));
         field.corroboratedMembership(true);
         return new Fixture(model, field);
     }

@@ -26,9 +26,25 @@ public class GeneratedFieldModel {
     @com.fasterxml.jackson.annotation.JsonInclude(
             com.fasterxml.jackson.annotation.JsonInclude.Include.NON_DEFAULT)
     private boolean corroboratedMembership;
+    @com.fasterxml.jackson.annotation.JsonInclude(
+            com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+    private String membershipTemplateId = "";
 
     public boolean corroboratedMembership() { return corroboratedMembership; }
     public void corroboratedMembership(boolean value) { corroboratedMembership = value; }
+
+    public String membershipTemplateId() { return DeclarationIds.clean(membershipTemplateId); }
+
+    /** Declares an optional inverse of a fixed group's Members collection. */
+    public void membershipTemplateId(String id) { membershipTemplateId = DeclarationIds.clean(id); }
+
+    public static GeneratedFieldModel groupMembership(String name, GroupTemplate template) {
+        var field = new GeneratedFieldModel(name, FieldType.ENTITY, FieldCardinality.COLLECTION);
+        field.unclassedEntity(true);
+        field.renderMode(FieldRenderMode.REFERENCE);
+        field.membershipTemplateId(template.id());
+        return field;
+    }
 
     // When true the field's property is a membership constraint: its triple is
     // emitted non-OPTIONAL, so only entities that actually have the property
@@ -272,6 +288,7 @@ public class GeneratedFieldModel {
         c.renderMode = renderMode;
         c.graphExpansionPolicy = graphExpansionPolicy;
         c.corroboratedMembership = corroboratedMembership;
+        c.membershipTemplateId = membershipTemplateId;
         c.required = required;
         c.expectation = expectation;
         c.filterOperator = filterOperator;

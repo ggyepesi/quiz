@@ -505,6 +505,17 @@
       "primaryListField" : ""
     }
   } ] ],
+  "groupTemplates" : [ "java.util.ArrayList", [
+    {
+      "id" : "decl:71e68fb2-f793-56bd-895a-33db50e8ca9b",
+      "name" : "Taxon groups",
+      "sourceClassId" : "decl:e5331b48-ba5d-4611-a6e4-0d516d9222b9",
+      "membersField" : "childTaxa",
+      "childrenField" : "childTaxa",
+      "memberClassId" : "decl:e74919b9-141f-4036-afee-bbd6d6ec1fbc",
+      "memberClassName" : "Tree"
+    }
+  ] ],
   "selections" : [ "java.util.ArrayList", [ ] ],
   "entityKindRules" : [ "java.util.ArrayList", [ ] ],
   "entityRepresentationRules" : [ "java.util.ArrayList", [ ] ],

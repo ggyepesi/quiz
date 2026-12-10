@@ -6,7 +6,6 @@ import domain.config.FieldCardinality;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedProjectModel;
 import domain.config.GeneratedProjectModelStore;
-import domain.config.GroupClassSpec;
 import domain.datasource.schema.FieldType;
 import domain.config.DomainReference;
 import domain.runtime.WikidataDynamicObject;
@@ -131,7 +130,7 @@ class LinkedDomainTabsTest {
         var languages = project("Languages", "Language");
         var family = new GeneratedClassModel("LanguageFamily");
         reference(family, "members", "Language");
-        family.groupSpec(new GroupClassSpec("members"));
+        languages.putGroupTemplate(new domain.config.GroupTemplate(family.className() + " groups", family, "", "members", ""));
         languages.addClass(family);
         var english = instance("Q1860", "English", "Language");
         var familyInstance = instance("Q2", "Family", "LanguageFamily");

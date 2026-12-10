@@ -2407,9 +2407,6 @@
     "importedFrom" : "",
     "classKind" : "SOURCE",
     "graphSource" : null,
-    "groupSpec" : {
-      "membersField" : "members"
-    },
     "generationDepth" : 1,
     "instanceMapping" : {
       "@class" : "domain.config.FieldSourceMapping",
@@ -2563,6 +2560,14 @@
       "primaryListField" : ""
     }
   } ] ],
+  "groupTemplates" : [ "java.util.ArrayList", [
+    {
+      "id" : "decl:27e77698-7a43-5c8c-88b2-839ee3eb6a15",
+      "name" : "Country roster groups",
+      "sourceClassId" : "decl:142c05ab-f814-429e-809d-7f4be2fa3476",
+      "membersField" : "members"
+    }
+  ] ],
   "selections" : [ "java.util.ArrayList", [ {
     "@class" : "domain.config.PopulationSelection",
     "name" : "Flag objects / Animals",

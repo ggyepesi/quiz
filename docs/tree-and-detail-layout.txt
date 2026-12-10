@@ -97,7 +97,7 @@ stored configuration: DeityGroup.members
     reference: source instance field: CavernDeityEntry.groups
     reference: resolved references field: CavernDeityEntry.deities
   reference: Used by
-    reference: group members field: DeityGroup
+    reference: Groups of Egyptian deities members: DeityGroup
   stored configuration: Refine
 
 == Configured evidence actions for DeityGroup.members ==

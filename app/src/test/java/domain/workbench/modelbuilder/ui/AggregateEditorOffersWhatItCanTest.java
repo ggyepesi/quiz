@@ -22,28 +22,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class AggregateEditorOffersWhatItCanTest {
 
-    @Test void groupMembersAreIndependentOfAggregateProduction() throws Exception {
-        var project = nobel();
-        var prize = project.findClass("NobelPrize");
-        var panel = new AggregateClassPanel(project);
-        panel.edit(prize);
-        var header = (ClassHeaderEditor) field(panel, "header");
-        var members = Arrays.stream(header.getComponents())
-                .filter(component -> "class.groupMembersField".equals(component.getName()))
-                .map(JComboBox.class::cast).findFirst().orElseThrow();
-
-        var group = Arrays.stream(header.getComponents())
-                .filter(component -> "class.group".equals(component.getName()))
-                .map(JCheckBox.class::cast).findFirst().orElseThrow();
-        if (!group.isSelected()) group.doClick();
-        members.setSelectedItem("laureatesWithMotivation");
-        panel.applyEdits();
-
-        assertEquals("laureatesWithMotivation", prize.groupSpec().membersField());
-        assertEquals("LaureatesWithMotivation", prize.aggregateSource().sourceClassName());
-        assertEquals(domain.config.ClassKind.AGGREGATE, prize.classKind());
-    }
-
     private static Object field(AggregateClassPanel panel, String name) throws Exception {
         var field = AggregateClassPanel.class.getDeclaredField(name);
         field.setAccessible(true);

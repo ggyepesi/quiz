@@ -249,8 +249,7 @@ public final class ViewableToWdo {
             return copy;
         }
         if (v instanceof Viewable q) {
-            // The model rebuilds a configured group on every load; a saved copy would
-            // freeze its membership and return beside the rebuilt one.
+            // Authored trees do not own template groups. The snapshot writes them separately.
             if (q instanceof domain.transform.ConfiguredGroup) return null;
             WikidataDynamicObject cached = seen.get(q);
             if (cached != null) {

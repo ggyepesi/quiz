@@ -44,7 +44,7 @@ public final class Corrections {
                 var target = new Target(member, entry.field());
                 switch (entry.effectivePolicy()) {
                     case REPLACE, FILL_IF_EMPTY -> corrections.put(target, entry);
-                    case ADD_TO_COLLECTION, EVIDENCE_ONLY -> corrections.remove(target);
+                    case ADD_TO_COLLECTION, REMOVE_FROM_COLLECTION, EVIDENCE_ONLY -> corrections.remove(target);
                 }
             }
         }
@@ -150,28 +150,56 @@ public final class Corrections {
         }
         Object before = FieldAccess.getPath(target, correction.field());
         Object reviewed = coerceCorrection(correction, target, sample);
-        CorrectionPolicy policy = correction.effectivePolicy();
-        if (policy == CorrectionPolicy.ADD_TO_COLLECTION) {
-            Object current = FieldAccess.getPath(target, correction.field());
-            List<Object> combined = new ArrayList<>();
-            addDistinct(combined, current);
-            addDistinct(combined, reviewed);
-            FieldAccess.setPath(target, correction.field(), combined);
-        } else {
-            FieldAccess.setPath(target, correction.field(), reviewed);
-        }
-        Object after = FieldAccess.getPath(target, correction.field());
-        return !java.util.Objects.deepEquals(before, after);
+        Object after = correction.changesCollectionMembers()
+                ? updateCollection(collection(before), collection(reviewed), correction.effectivePolicy())
+                : reviewed;
+        FieldAccess.setPath(target, correction.field(), after);
+        return !java.util.Objects.deepEquals(before, FieldAccess.getPath(target, correction.field()));
     }
 
-    private static void addDistinct(List<Object> target, Object value) {
-        if (value instanceof Collection<?> collection) {
-            for (Object item : collection) {
-                if (!target.contains(item)) target.add(item);
+    /** Apply typed reference edits to the supplied collections owned by the caller. */
+    public static int applyReferenceCollections(Collection<? extends Viewable> pool,
+            Map<Target, List<Viewable>> collections, List<Correction> corrections) {
+        if (collections.isEmpty()) return 0;
+        var index = TypedInstanceIndex.<Viewable>of(pool);
+        Set<Target> authoritative = new HashSet<>();
+        int changed = 0;
+        for (var edit : corrections.stream().filter(c -> c.effectivePolicy() != CorrectionPolicy.EVIDENCE_ONLY)
+                .sorted(java.util.Comparator.comparing(c -> !c.authoritative())).toList()) {
+            var target = new Target(edit.type(), edit.qid(), edit.field());
+            var before = collections.get(target);
+            if (before == null || !Correction.REFERENCE_COLLECTION.equals(edit.valueKind())) continue;
+            if (edit.authoritative()) authoritative.add(target);
+            else if (!before.isEmpty() || authoritative.contains(target)) continue;
+            var reviewed = resolveReferenceCollection(edit, index);
+            var after = edit.changesCollectionMembers()
+                    ? updateCollection(before, reviewed, edit.effectivePolicy()) : reviewed;
+            if (!after.equals(before)) {
+                collections.put(target, after);
+                changed++;
             }
-        } else if (value != null && !target.contains(value)) {
-            target.add(value);
         }
+        return changed;
+    }
+
+    private static List<Object> collection(Object value) {
+        if (value instanceof Collection<?> values) return new ArrayList<>(values);
+        return value == null ? List.of() : List.of(value);
+    }
+
+    private static <T> List<T> updateCollection(List<T> before, List<T> reviewed, CorrectionPolicy policy) {
+        var result = new ArrayList<T>();
+        for (var value : before) {
+            if (!result.contains(value)) result.add(value);
+        }
+        if (policy == CorrectionPolicy.REMOVE_FROM_COLLECTION) {
+            result.removeAll(reviewed);
+        } else {
+            for (var value : reviewed) {
+                if (!result.contains(value)) result.add(value);
+            }
+        }
+        return result;
     }
 
     /** A representative existing value per corrected field, so {@link #coerce} can
@@ -256,18 +284,8 @@ public final class Corrections {
             new ThreadLocal<>();
 
     private static Object coerceCorrection(Correction correction, Viewable target, Object sample) {
-        if (Correction.REFERENCE_COLLECTION.equals(correction.valueKind())
-                && correction.value() instanceof List<?> references) {
-            List<Viewable> values = new ArrayList<>();
-            for (Object ref : references) {
-                if (ref instanceof Map<?, ?> identity
-                        && identity.get("type") instanceof String type
-                        && identity.get("id") instanceof String id) {
-                    Viewable value = referent(type, id);
-                    if (value != null) values.add(value);
-                }
-            }
-            return values;
+        if (Correction.REFERENCE_COLLECTION.equals(correction.valueKind())) {
+            return resolveReferenceCollection(correction, REFERENCE_POOL.get().index());
         }
         if (Correction.DATE.equals(correction.valueKind()) && correction.value() instanceof String date) {
             return aux.FlexibleDate.parse(date);
@@ -282,13 +300,8 @@ public final class Corrections {
                     .map(url -> new objectview.media.MediaValueData(mediaLabel(url), url, isSvg(url)))
                     .toList();
         }
-        if (correction.value() instanceof String qid
-                && (Correction.REFERENCE.equals(correction.valueKind())
-                    || Correction.REFERENCE_COLLECTION.equals(correction.valueKind()))) {
-            Viewable referent = referent(correction.referenceType(), qid);
-            boolean collection =
-                    Correction.REFERENCE_COLLECTION.equals(correction.valueKind());
-            return collection ? referent == null ? List.of() : List.of(referent) : referent;
+        if (correction.value() instanceof String qid && Correction.REFERENCE.equals(correction.valueKind())) {
+            return referent(correction.referenceType(), qid);
         }
         if (correction.value() instanceof String url
                 && (Correction.MEDIA.equals(correction.valueKind())
@@ -305,6 +318,25 @@ public final class Corrections {
             return collection ? List.of(media) : media;
         }
         return coerce(correction.value(), sample);
+    }
+
+    private static List<Viewable> resolveReferenceCollection(Correction correction, TypedInstanceIndex<Viewable> index) {
+        if (correction.value() instanceof String id) {
+            var value = index.get(correction.referenceType(), id);
+            return value == null ? List.of() : List.of(value);
+        }
+        List<Viewable> values = new ArrayList<>();
+        if (correction.value() instanceof List<?> references) {
+            for (Object ref : references) {
+                if (ref instanceof Map<?, ?> identity
+                        && identity.get("type") instanceof String type
+                        && identity.get("id") instanceof String id) {
+                    var value = index.get(type, id);
+                    if (value != null) values.add(value);
+                }
+            }
+        }
+        return values;
     }
 
     /**

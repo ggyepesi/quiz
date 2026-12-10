@@ -52,7 +52,7 @@ stored configuration: DeityGroup.members
       stored configuration: May change during Find data review: proposes changes for review
       stored configuration: Settings
         stored configuration: Rendered infobox row: Rendered.Members
-        stored configuration: Membership claim kind: GROUP_LIST
+        stored configuration: Membership claim: Group-side list
         stored configuration: Add exact links during Build: false
     stored configuration: Wikipedia — Article table-row instances — English Wikipedia table: section ‘Description and partition > Deities of the first eleven caves (Hart)’, display column ‘Deities’ paired with ‘Cavern’, owner Q48803719
       stored configuration: Runs during: Enrich, Find data review
@@ -97,7 +97,7 @@ stored configuration: DeityGroup.members
     reference: source instance field: CavernDeityEntry.groups
     reference: resolved references field: CavernDeityEntry.deities
   reference: Used by
-    reference: group members field: DeityGroup
+    reference: Groups of Egyptian deities members: DeityGroup
   stored configuration: Refine
 
 == Configured evidence actions for DeityGroup.members ==

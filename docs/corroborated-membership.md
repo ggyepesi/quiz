@@ -145,19 +145,18 @@ See [Datasource evidence types and uses](datasource-evidence-types.md). Acceptin
 
 ## What it reuses
 
-- **Route coverage** already records owner, field, route id, terminal entity and whether it was
-  retained. It gains the route's claim kind; the policy reads coverage and never reconstructs a
-  route from statement properties.
+- **Route coverage** records the owner, field, route ID, terminal entity, and whether the terminal
+  survived in the acquired field. The policy reads those recorded matches and the route's declared
+  claim kind. The saved group decision records which candidates became members.
 - **Build-time infobox links** (`WikipediaBuildLinks`) already read the group-side
   Wikipedia list during Build through the shared acquisition and stop on conflicts. The policy
   generalises their conflict step rather than adding a second one.
-- **Membership decisions are not field corrections.** The generated snapshot retains the applied
-  decision, typed member identities, and supporting source links, whether automatic or reviewed.
-  An explicit review choice lives in the curation sidecar and is reusable only for the same
-  evidence. Remap and serving consume the saved members; neither re-evaluates the evidence.
-- **Saved authoritative field corrections stay authoritative.** Build reports **Kept saved
-  curation** for that group, leaves the underlying list unchanged, and continues with the other
-  groups. The normal load overlay still supplies the curated member values and their provenance.
+- Build saves the applied decision, typed members and supporting links on the group. The
+  configured field supplies evidence and keeps its own values. An explicit review choice lives
+  in curation and is reusable for the same evidence. Remap and serving read the saved group.
+- The snapshot preserves Build's direct members. Opening the project applies manual group additions
+  and removals from the curation sidecar. Older authoritative field corrections still use
+  **Kept saved curation**. Build leaves those groups under curation and continues with the others.
 - **Persisted review decisions** (#587) make rule 5 repeatable in unattended builds. Build already
   saves rendered-infobox link choices and skips in the curation sidecar. It reuses them only for
   the same owner, field, row and link, with the same row text, linked entries and typed candidates.
@@ -261,9 +260,9 @@ The offline acceptance fixture opts the group member field into `corroboratedMem
 Its Wikidata relation routes declare a `membershipClaimKind` of `GROUP_LIST` or `MEMBER_CLAIM`;
 a retained rendered infobox row declares `GROUP_LIST` with the legacy per-owner Build mode off.
 ModelBuilder exposes **Agreement and group-side lists decide; review the rest** on the
-class's declared members field. Build may add or remove members before Save or Publish;
-the field’s **Explanation** tab and the Build plan show that field-level effect beside the individual
-sources' acquisition effects.
+collection field selected as the template’s Members source. Build may add or remove group members.
+The field’s **Explanation** tab and the Build plan show that effect beside the individual
+sources’ acquisition effects.
 In **Edit Wikidata relationships…**, set **Membership claim** on the first row of each route: **Group-side
 list**, **Member-side claim**, or **Not set**. This is one authored choice for the whole route;
 the property and direction do not infer it. The rendered Wikipedia infobox recipe exposes

@@ -118,9 +118,9 @@ The group outline searches and optionally orders captions only; heterogeneous gr
 not create a synthetic shared field configuration. The selected group's parallel member view is
 still an ordinary `SearchableView` and owns the full Search/Sort/View controls for those members.
 Click a group caption to select it. Use the disclosure arrow to expand or collapse its branch.
-Membership evidence, when retained, is an ordinary read-only field of the group, not of
-the member. Its source link is shown once above the corresponding member rows. Opening
-group fields uses the saved evidence only and does not request any source data.
+Membership evidence, when retained, is a read-only field of the group. The **Members** tab
+shows its source link once above the corresponding member rows. The evidence comes from
+the saved data and opens without making a datasource request.
 For a category-populated group, **Group source** shows the configured category only
 when the group's article has retained evidence for that category. This explains the
 group's inclusion, independently of its member count or their evidence. **Member
@@ -130,16 +130,28 @@ does not stand for a search of the whole article.
 
 The instances viewer opts into ObjectView's shared tab layout with four panel slots per
 tab by default. A group takes two slots, keeping its outline and member pane side by side
-with their divider controls. The member pane initially shows the root group's instances and
-then follows group selection without a separate Show instances action. Its heading names
-the displayed group and the member class when the caller has a declared class. In **Show
-instances**, the pane has **Members** and **Group fields** tabs. **Children** appears only
-for a selected group with child groups. The fields card uses the pane's full height and
-omits the membership and subgroup lists already presented by the other tabs.
-Configured groupings of the same member class are branches of its single **All** outline.
-For example, league and stadium groups share **All SportTeam**. Their own class sections
-show their ordinary cards. When the member class has no section or is itself a group
-class, the grouping uses its own section.
+with their divider controls. The member pane follows the selected group without a separate
+Show instances action. Its heading names the group and the member class when the caller
+has a declared class. That heading links to the ordinary description card when the group
+has a description instance. A text description appears directly in the heading. In **Show
+instances**, the pane has **Members**, plus **Children** when the selected group has child groups.
+Each class keeps its own instance panel. **Show instances** adds one outline per configured
+member class beside those panels. Its top-level rows are the actual root groups. For example,
+league and stadium groups share **Sport Team groups**, and **SportTeam** shows all team cards.
+Links from **Members** go to the corresponding class panel. The **Children** tab navigates
+between group nodes in the outline.
+A **Group template** chooses a class or named population for its group records. It
+configures the member class and Members source independently of the outline. The outline can
+read child links directly or derive them from parent links within the selected population.
+Mammals uses the published Felidae and Canidae population for its Taxon groups and reads
+`Taxon.parentTaxa` to place them. An ordinary description instance may have its own class
+panel. An instance-backed group is identified by its description within the template.
+The **Description from** picker also offers single text fields. Equal captions share a
+group within the same parent scope. A member class may explicitly add a **Member of** field
+for a compatible template. The same loaded membership supplies the reverse links.
+**Add member** and **Remove member** change direct membership in the open project.
+**Accept** in evidence review saves the reviewed links and any new instances in the same action.
+Following a group link reveals it in its outline.
 **Focus on group** makes the selected group the outline's root and remembers it for
 that project's group section. **Focus on common group** finds the lowest shared
 group for the selected instances. With no instance selection, it uses members
@@ -152,17 +164,14 @@ widens the outline by one level. **Show full outline** temporarily restores the
 whole tree, and **Clear focus** forgets the saved choice. Each keeps the selected
 group visible.
 Other multi-section hosts stay side by side unless they opt in.
-A modeled group whose member field targets its own class takes its child groups from
-that field. References to instances that form groups appear as children in the outline.
-The remaining references are direct members. A self-referencing group configured to
-use only direct class instances as groups may also show members with children as
-branches. A group whose members are a different class can name a separate collection
-of child groups of its own class. A branch and its instance remain independently
-navigable. The shared right
+A template's children and members are separate roles. Its child links (or parent links)
+name the records that form child groups; its members are the referenced instances of its
+member class. One record can be both, as a Gray wolf is a member of Canis and describes its
+own node. Every outline row counts the distinct members held by that node and its
+descendants. The Members tab follows the group's membership setting. A branch and its
+instance remain independently navigable. The shared right
 pane shows children and members as tabs with their own Search, Sort and View configuration.
-**Group fields** hosts the selected group's ordinary card and stays selected while browsing
-the outline.
-A child caption opens that tab for the child group. A member caption opens its main
+A child caption selects that group in the outline. A member caption opens its main
 instance card. The group still uses two panel slots.
 A reference to a loaded instance stays clickable even when its class is unchecked.
 Following it checks that class in **Classes shown**, reveals its tab, and focuses the card
@@ -181,7 +190,7 @@ checked but disabled as **in window** in **Classes shown**. **Back to panel** (o
 window) returns the same section; the docked search applies to it again.
 
 The shared **Show empty fields** control applies to every card view under the same
-multi-instance host, including unchecked classes, nested tabs, group details and
+multi-instance host, including unchecked classes, nested tabs and
 member cards. All use the same field-presence rule.
 
 The shared multi-check field editor's **Select all shown** and **Deselect all shown**

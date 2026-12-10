@@ -58,8 +58,8 @@ public record CorroboratedMembershipInputs(
 
     public static CorroboratedMembershipInputs resolve(GeneratedProjectModel model,
             GeneratedClassModel owner, GeneratedFieldModel field) {
-        var group = owner.groupSpec();
-        var target = model.findClass(field.entityClassName());
+        var group = GroupTemplate.forSource(model, owner);
+        var target = group == null ? null : group.memberClass(model);
         if (group == null || !group.membersField().equals(field.name())
                 || target == null || !GroupClassSpec.acceptsMembersField(field)) {
             throw new IllegalArgumentException(

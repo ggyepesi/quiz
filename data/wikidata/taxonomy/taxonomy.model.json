@@ -17,11 +17,6 @@
     "importedFrom" : "",
     "classKind" : "SOURCE",
     "graphSource" : null,
-    "groupSpec" : {
-      "membersField" : "childTaxa",
-      "directInstancesOnly" : true,
-      "includeMemberBranches" : true
-    },
     "generationDepth" : 1,
     "instanceMapping" : {
       "@class" : "domain.config.FieldSourceMapping",
@@ -646,11 +641,6 @@
     "importedFrom" : "",
     "classKind" : "SOURCE",
     "graphSource" : null,
-    "groupSpec" : {
-      "membersField" : "childTaxa",
-      "directInstancesOnly" : true,
-      "includeMemberBranches" : true
-    },
     "generationDepth" : 1,
     "instanceMapping" : {
       "@class" : "domain.config.FieldSourceMapping",
@@ -1945,6 +1935,17 @@
       "primaryListField" : ""
     }
   } ] ],
+  "groupTemplates" : [ "java.util.ArrayList", [
+    {
+      "id" : "decl:925f42bf-caa9-5f87-924a-dc4235a96cff",
+      "name" : "Taxon groups",
+      "sourceClassId" : "decl:e5331b48-ba5d-4611-a6e4-0d516d9222b9",
+      "membersField" : "childTaxa",
+      "childrenField" : "childTaxa",
+      "memberClassId" : "decl:e5331b48-ba5d-4611-a6e4-0d516d9222b9",
+      "memberClassName" : "Taxon"
+    }
+  ] ],
   "selections" : [ "java.util.ArrayList", [ {
     "@class" : "domain.config.VocabularySelection",
     "name" : "Taxonomic rank order",

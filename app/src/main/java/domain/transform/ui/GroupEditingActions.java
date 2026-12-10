@@ -1,6 +1,10 @@
 package domain.transform.ui;
 
 import domain.DomainField;
+import domain.DomainModel;
+import domain.transform.app.ConfiguredGroups;
+import domain.workbench.ui.SourceChoicePicker;
+import process.swing.Dialogs;
 import domain.transform.EditableGroup;
 import objectview.Viewable;
 import objectview.group.ViewableGroup;
@@ -21,8 +25,11 @@ import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
+import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.function.BiFunction;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -67,6 +74,64 @@ public final class GroupEditingActions {
         buttons.add(tree.addControl(name, () -> {
             if (mayEdit.getAsBoolean()) action.run();
         }));
+    }
+
+    /** Member curation is the same command wherever the open project shows a configured group. */
+    public static final class MembershipActions {
+        private final Component owner;
+        private final DomainModel domain;
+        private final BooleanSupplier mayEdit;
+        private final Runnable changed;
+        private final JButton add;
+        private final JButton remove;
+        private ViewableGroup<?> selected;
+
+        public MembershipActions(Component owner, DomainModel domain,
+                BiFunction<String, Runnable, JButton> addControl, BooleanSupplier mayEdit, Runnable changed) {
+            this.owner = owner;
+            this.domain = domain;
+            this.mayEdit = mayEdit;
+            this.changed = changed;
+            add = addControl.apply("Add member…", () -> choose(true));
+            remove = addControl.apply("Remove member…", () -> choose(false));
+            selectionChanged(null);
+        }
+
+        public void selectionChanged(ViewableGroup<?> group) {
+            selected = group;
+            var target = ConfiguredGroups.membershipTarget(domain, group);
+            add.setEnabled(target != null);
+            remove.setEnabled(target != null && !target.directMembers().isEmpty());
+        }
+
+        private void choose(boolean adding) {
+            if (!mayEdit.getAsBoolean()) return;
+            var target = ConfiguredGroups.membershipTarget(domain, selected);
+            if (target == null) return;
+            var choices = adding ? domain.instancesOf(target.memberClass()).stream()
+                    .filter(member -> !target.directMembers().contains(member)).toList() : target.directMembers();
+            String action = adding ? "Add member to" : "Remove member from";
+            String title = action + " “" + target.group().getDisplayName() + "”";
+            if (choices.isEmpty()) {
+                Dialogs.showMessage(owner, "There are no eligible loaded instances.", title,
+                        JOptionPane.INFORMATION_MESSAGE);
+                return;
+            }
+            var entries = choices.stream().sorted(Comparator.comparing(Viewable::getDisplayName,
+                    String.CASE_INSENSITIVE_ORDER)).map(member ->
+                            new SourceChoicePicker.Choice<>(member, member.getDisplayName(),
+                                    member.getIdentifier(), "")).toList();
+            SourceChoicePicker.choose(owner, title, "Search", entries, "", null, null, member -> {
+                if (!mayEdit.getAsBoolean()) return;
+                try {
+                    ConfiguredGroups.editMembership(domain, target.group(), member, adding);
+                    changed.run();
+                    selectionChanged(selected);
+                } catch (IOException | IllegalArgumentException failure) {
+                    Dialogs.showMessage(owner, failure.getMessage(), title, JOptionPane.ERROR_MESSAGE);
+                }
+            });
+        }
     }
 
     private EditableGroup editableSelection(ViewableGroup<?> root) {

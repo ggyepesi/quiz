@@ -216,7 +216,7 @@ class BuildProjectWorkflowTest {
         group.seedQids().add("Q233458");
         var deity = project.getOrCreateClass("EgyptianDeity");
         deity.seedQids().add("Q170569");
-        group.groupSpec(new domain.config.GroupClassSpec("members"));
+        project.putGroupTemplate(new domain.config.GroupTemplate(group.className() + " groups", group, "", "members", ""));
         var members = group.addField("members", domain.datasource.schema.FieldType.ENTITY,
                 domain.config.FieldCardinality.COLLECTION);
         members.entityClassName(deity.className());

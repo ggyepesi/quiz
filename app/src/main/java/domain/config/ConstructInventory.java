@@ -19,7 +19,7 @@ import java.util.Set;
  * and an optional instance artifact. This inventory is that single answer.
  */
 public final class ConstructInventory {
-    public enum Kind { CLASS, GRAPH, POPULATION, SELECTION }
+    public enum Kind { CLASS, GRAPH, POPULATION, SELECTION, GROUP_TEMPLATE }
 
     public record Entry(String declarationId, String name, Kind kind,
                         boolean materializedPopulation, boolean publishedPopulation) {
@@ -98,6 +98,9 @@ public final class ConstructInventory {
                     selection instanceof PopulationSelection
                             ? Kind.POPULATION : Kind.SELECTION,
                     false, publishedPopulationIds.contains(selection.declarationId())));
+        }
+        for (var template : project.groupTemplates()) {
+            entries.add(new Entry(template.id(), template.name(), Kind.GROUP_TEMPLATE));
         }
         return new ConstructInventory(entries);
     }

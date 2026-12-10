@@ -1,0 +1,212 @@
+package domain.config;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import domain.datasource.schema.FieldType;
+import objectview.group.ViewableGroupFields;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** Projects a fixed group structure from loaded records with instance or text descriptions. */
+public record GroupTemplate(String id, String name, String sourceClassId,
+                            @JsonInclude(JsonInclude.Include.NON_EMPTY) String descriptionField,
+                            String membersField,
+                            @JsonInclude(JsonInclude.Include.NON_EMPTY) String childrenField,
+                            @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean includeChildGroupMembers,
+                            @JsonInclude(JsonInclude.Include.NON_EMPTY) List<GeneratedGroupRule> generatedGroups,
+                            @JsonInclude(JsonInclude.Include.NON_EMPTY) String memberClassId,
+                            @JsonInclude(JsonInclude.Include.NON_EMPTY) String memberClassName,
+                            @JsonInclude(JsonInclude.Include.NON_EMPTY) String parentField,
+                            @JsonInclude(JsonInclude.Include.NON_EMPTY) String populationSelectionId,
+                            @JsonInclude(JsonInclude.Include.NON_EMPTY) String populationSelectionName) {
+    public GroupTemplate {
+        id = DeclarationIds.clean(id);
+        name = DeclarationIds.clean(name);
+        sourceClassId = DeclarationIds.clean(sourceClassId);
+        descriptionField = DeclarationIds.clean(descriptionField);
+        membersField = DeclarationIds.clean(membersField);
+        childrenField = DeclarationIds.clean(childrenField);
+        generatedGroups = generatedGroups == null ? List.of() : List.copyOf(generatedGroups);
+        memberClassId = DeclarationIds.clean(memberClassId);
+        memberClassName = DeclarationIds.clean(memberClassName);
+        parentField = DeclarationIds.clean(parentField);
+        populationSelectionId = DeclarationIds.clean(populationSelectionId);
+        populationSelectionName = DeclarationIds.clean(populationSelectionName);
+    }
+
+    public GroupTemplate(String id, String name, String sourceClassId, String descriptionField,
+                         String membersField, String childrenField, boolean includeChildGroupMembers,
+                         List<GeneratedGroupRule> generatedGroups) {
+        this(id, name, sourceClassId, descriptionField, membersField, childrenField,
+                includeChildGroupMembers, generatedGroups, "", "", "", "", "");
+    }
+
+    public GroupTemplate(String id, String name, String sourceClassId, String descriptionField,
+                         String membersField, String childrenField) {
+        this(id, name, sourceClassId, descriptionField, membersField, childrenField, false, List.of());
+    }
+
+    public GroupTemplate(String name, GeneratedClassModel sourceClass, String descriptionField,
+                         String membersField, String childrenField) {
+        this(DeclarationIds.create(), name, sourceClass.declarationId(),
+                descriptionField, membersField, childrenField);
+    }
+
+    public GeneratedClassModel source(GeneratedProjectModel project) {
+        return project.resolveClass(sourceClassId, "");
+    }
+
+    public GeneratedClassModel description(GeneratedProjectModel project) {
+        if (descriptionField.isBlank()) return source(project);
+        var field = field(project, descriptionField);
+        return field == null ? null : project.findClass(field.entityClassName());
+    }
+
+    public boolean textDescription(GeneratedProjectModel project) {
+        var field = field(project, descriptionField);
+        return field != null && isText(field.type());
+    }
+
+    public static boolean acceptsDescriptionField(GeneratedFieldModel field) {
+        return field != null && field.cardinality() == FieldCardinality.SINGLE
+                && (field.type() == FieldType.ENTITY || isText(field.type()));
+    }
+
+    private static boolean isText(FieldType type) {
+        return type == FieldType.STRING || type == FieldType.TEXT;
+    }
+
+    public GeneratedClassModel memberClass(GeneratedProjectModel project) {
+        if (hasMemberClass()) return project.resolveClass(memberClassId, memberClassName);
+        var field = field(project, membersField);
+        return field == null ? null : project.findClass(field.entityClassName());
+    }
+
+    public boolean hasMemberClass() { return !memberClassId.isBlank() || !memberClassName.isBlank(); }
+
+    public PopulationSelection population(GeneratedProjectModel project) {
+        return project.resolveSelection(populationSelectionId, populationSelectionName) instanceof PopulationSelection population
+                ? population : null;
+    }
+
+    /** The name of the child list in the outline, independently of the direction of its source. */
+    public String outlineField() { return parentField.isBlank() ? childrenField : ViewableGroupFields.CHILDREN; }
+
+    public boolean acceptsMemberClass(GeneratedProjectModel project, String memberClass) {
+        var declared = memberClass(project);
+        return declared != null && project.isSameOrSubclass(memberClass, declared.className());
+    }
+
+    GroupTemplate renameMemberClass(String from, String to) {
+        return new GroupTemplate(id, name, sourceClassId, descriptionField, membersField, childrenField,
+                includeChildGroupMembers, generatedGroups.stream().map(rule -> {
+                    var population = rule.population();
+                    return from.equals(population.className()) ? rule.withPopulation(
+                            new GeneratedGroupRule.MemberPopulation(to, population.matching())) : rule;
+                }).toList(), memberClassId, memberClassName, parentField, populationSelectionId, populationSelectionName);
+    }
+
+    public GroupTemplate withGeneratedGroups(List<GeneratedGroupRule> rules) {
+        return new GroupTemplate(id, name, sourceClassId, descriptionField, membersField, childrenField,
+                includeChildGroupMembers, rules, memberClassId, memberClassName,
+                parentField, populationSelectionId, populationSelectionName);
+    }
+
+    GroupTemplate withMemberClass(String declarationId, String className) {
+        return new GroupTemplate(id, name, sourceClassId, descriptionField, membersField, childrenField,
+                includeChildGroupMembers, generatedGroups, declarationId, className,
+                parentField, populationSelectionId, populationSelectionName);
+    }
+
+    GroupTemplate withPopulation(String declarationId, String selectionName) {
+        return new GroupTemplate(id, name, sourceClassId, descriptionField, membersField, childrenField,
+                includeChildGroupMembers, generatedGroups, memberClassId, memberClassName,
+                parentField, declarationId, selectionName);
+    }
+
+    public static boolean suppliesMembers(GeneratedProjectModel project, GeneratedClassModel owner, String field) {
+        var source = effectiveMemberSource(project, owner);
+        return source != null && source.membersField().equals(field);
+    }
+
+    /** The input to existing membership acquisition and curation. The template owns presentation. */
+    public static GroupClassSpec effectiveMemberSource(GeneratedProjectModel project, GeneratedClassModel owner) {
+        if (owner == null) return null;
+        var template = forSource(project, owner);
+        if (template == null) return null;
+        return new GroupClassSpec(template.membersField(),
+                template.includeChildGroupMembers(), template.generatedGroups(),
+                template.membersField().equals(template.childrenField()) ? "" : template.childrenField());
+    }
+
+    /** The one template whose group records are instances of {@code owner}; the validator refuses a second. */
+    public static GroupTemplate forSource(GeneratedProjectModel project, GeneratedClassModel owner) {
+        return project.groupTemplates().stream()
+                .filter(template -> template.sourceClassId().equals(owner.declarationId()))
+                .findFirst().orElse(null);
+    }
+
+    public static boolean acceptsParentField(GeneratedFieldModel field, String sourceClass) {
+        return field != null && field.type() == FieldType.ENTITY && sourceClass.equals(field.entityClassName());
+    }
+
+    public List<String> problems(GeneratedProjectModel project) {
+        List<String> problems = new ArrayList<>();
+        if (id.isBlank() || name.isBlank()) problems.add("Name the group template.");
+        var source = source(project);
+        if (source == null) {
+            problems.add("Choose the class that supplies the group records.");
+            return List.copyOf(problems);
+        }
+        if (!descriptionField.isBlank()) {
+            var field = field(project, descriptionField);
+            if (!acceptsDescriptionField(field) || !textDescription(project) && description(project) == null) {
+                problems.add("Choose a description field with a single instance reference or text value.");
+            }
+        }
+        var claimed = forSource(project, source);
+        if (claimed != null && !claimed.id().equals(id)) {
+            problems.add("Only one group template can use " + source.className() + " for its group records.");
+        }
+        var descriptionClass = description(project);
+        if (descriptionClass != null && project.groupTemplates().stream()
+                .anyMatch(other -> !id.equals(other.id()) && descriptionClass == other.description(project))) {
+            problems.add("Only one group template can use " + descriptionClass.className() + " as its description class.");
+        }
+        var memberField = field(project, membersField);
+        var memberClass = memberClass(project);
+        if (!GroupClassSpec.acceptsMembersField(memberField)) {
+            problems.add("Choose a collection of instances for the members.");
+        } else if (memberClass == null || !project.isSameOrSubclass(memberClass.className(), memberField.entityClassName())) {
+            problems.add("Choose a member class accepted by the members field.");
+        }
+        if (!childrenField.isBlank()) {
+            var field = field(project, childrenField);
+            if (!GroupClassSpec.acceptsChildGroupsField(field, source.className())) {
+                problems.add("Choose a collection of group records for the children.");
+            }
+        }
+        if (!parentField.isBlank()) {
+            var field = field(project, parentField);
+            if (!acceptsParentField(field, source.className())) {
+                problems.add("Choose a parent reference to the class that supplies the group records.");
+            }
+            if (!childrenField.isBlank()) problems.add("Choose either child links or parent links for the outline.");
+        }
+        var population = population(project);
+        if ((!populationSelectionId.isBlank() || !populationSelectionName.isBlank())
+                && (population == null || !project.isSameOrSubclass(population.className(), source.className()))) {
+            problems.add("Choose a population of the class that supplies the group records.");
+        }
+        return List.copyOf(problems);
+    }
+
+    private GeneratedFieldModel field(GeneratedProjectModel project, String name) {
+        var source = source(project);
+        if (source == null || name.isBlank()) return null;
+        return source.effectiveFields(project).stream()
+                .filter(field -> name.equals(field.name())).findFirst().orElse(null);
+    }
+
+    @Override public String toString() { return name; }
+}

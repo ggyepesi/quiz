@@ -1,10 +1,18 @@
 package domain.transform.ui;
 
 import domain.datasource.schema.FieldType;
+import domain.curation.CurationStaging;
+import domain.curation.Corrections;
+import domain.curation.ManualCuration;
+import domain.datasource.SourceRef;
+import domain.enrichment.EnrichmentDecision;
+import domain.enrichment.EnrichmentDecisionApplier;
+import domain.enrichment.EnrichmentProposal;
 import objectview.Viewable;
 import objectview.render.GroupMembersView;
 import objectview.view.SearchableView;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import domain.transform.app.ConfiguredGroups;
 import domain.transform.app.ProductClass;
 import domain.transform.app.ProductDomain;
@@ -14,7 +22,6 @@ import domain.runtime.WikidataDynamicObject;
 import domain.config.FieldCardinality;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedProjectModel;
-import domain.config.GroupClassSpec;
 
 import javax.swing.JComboBox;
 import javax.swing.JButton;
@@ -27,9 +34,13 @@ import javax.swing.tree.TreePath;
 import java.awt.Component;
 import java.awt.Container;
 import java.util.List;
+import java.nio.file.Path;
+import java.nio.file.Files;
+import java.io.IOException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** DataSourceApp scopes a modeled group class from its tree, not duplicate group cards. */
@@ -49,6 +60,8 @@ class TransformWorkbenchGroupClassTest {
 
         GroupMembersView groups = awaitGroup(panel[0], "Ennead");
         assertNotNull(groups, "the group class must render through the shared group tree");
+        assertTrue(all(groups, javax.swing.JToggleButton.class).stream()
+                .noneMatch(button -> "Show group fields".equals(button.getText())));
         SwingUtilities.invokeAndWait(() ->
                 groups.groups().getTree().setSelectionRows(new int[] {1, 2}));
 
@@ -133,7 +146,7 @@ class TransformWorkbenchGroupClassTest {
 
     /** Reported: staging persisted 42 AssessorOfMaat instances and their group links,
      * but the already-visible group panel kept rendering its pre-stage member list. */
-    @Test void stagedMembersImmediatelyReplaceTheSelectedGroupsMemberPanel()
+    @Test void acceptedMembersImmediatelyAppearInTheSelectedGroupsMemberPanel(@TempDir Path temp)
             throws Exception {
         ProductDomain domain = fixture();
         TransformWorkbenchPanel[] panel = new TransformWorkbenchPanel[1];
@@ -159,17 +172,34 @@ class TransformWorkbenchGroupClassTest {
                 .filter(value -> "Q1".equals(value.getIdentifier()))
                 .map(WikidataDynamicObject.class::cast).findFirst().orElseThrow();
 
-        SwingUtilities.invokeAndWait(() -> {
-            group.put("members", List.of(first, added));
-            panel[0].refreshAfterCuration();
-        });
+        var proposal = new EnrichmentProposal.FieldCandidate("new member", "", "members",
+                List.of(first), added, new SourceRef("Wikipedia", "Ennead",
+                        "https://en.wikipedia.org/wiki/Special:PermanentLink/123", ""),
+                EnrichmentProposal.ReviewAction.ADD_TO_COLLECTION, null, true);
+        var decision = new EnrichmentDecision(new EnrichmentProposal.Subject("DeityGroup",
+                group.getIdentifier(), group.getIdentifier(), group.getDisplayName()),
+                List.of(), List.of(new EnrichmentDecision.FieldDecision(proposal, proposal.suggestedAction())), null);
+        var blocked = Files.writeString(temp.resolve("not-a-directory"), "");
+        var unavailable = new ManualCuration(blocked.resolve("test.curation.json").toFile());
+        assertThrows(IOException.class, () -> EnrichmentDecisionApplier.acceptAndSave(
+                domain, CurationStaging.forCuration(unavailable), List.of(decision)));
+        assertEquals(List.of(first), ennead.getMembers(), "a refused save leaves the open membership unchanged");
+        assertTrue(unavailable.corrections().isEmpty());
+
+        var curation = new ManualCuration(temp.resolve("test.curation.json").toFile());
+        EnrichmentDecisionApplier.acceptAndSave(domain, CurationStaging.forCuration(curation), List.of(decision));
+        SwingUtilities.invokeAndWait(panel[0]::refreshAfterCuration);
+        assertEquals(List.of(first), group.get("members"), "acceptance does not edit the source field");
+        assertEquals(new Corrections.Target(ennead, "members"),
+                ConfiguredGroups.membershipTarget(domain, "DeityGroup", group.getIdentifier(), "members").address());
+        assertEquals(ennead.getIdentifier(), curation.corrections().getFirst().qid());
 
         assertTrue(all(panel[0], SearchableView.class).stream().anyMatch(view ->
                         view.cardList() != null
                                 && view.cardList().getVirtualList().items().stream()
                                         .map(Viewable::getIdentifier)
                                         .toList().containsAll(List.of("Q1", "Q2"))),
-                "the selected group's existing instance pane must show the staged members");
+                "the selected group's existing instance pane must show the accepted members");
     }
 
     @Test void groupClassTreeSurvivesAnAbstractMemberBaseWithNoDirectInstances()
@@ -183,7 +213,7 @@ class TransformWorkbenchGroupClassTest {
         model.addClass(groupClass);
         groupClass.addField("members", FieldType.ENTITY, FieldCardinality.COLLECTION)
                 .entityClassName("DeityGroupMember");
-        groupClass.groupSpec(new GroupClassSpec("members"));
+        model.putGroupTemplate(new domain.config.GroupTemplate(groupClass.className() + " groups", groupClass, "", "members", ""));
 
         WikidataDynamicObject member = value("Q1", "EgyptianDeity", "Ra");
         WikidataDynamicObject group = value("Q2", "DeityGroup", "Ennead");
@@ -226,7 +256,7 @@ class TransformWorkbenchGroupClassTest {
         model.addClass(groupClass);
         groupClass.addField("members", FieldType.ENTITY, FieldCardinality.COLLECTION)
                 .entityClassName("Deity");
-        groupClass.groupSpec(new GroupClassSpec("members"));
+        model.putGroupTemplate(new domain.config.GroupTemplate(groupClass.className() + " groups", groupClass, "", "members", ""));
 
         WikidataDynamicObject firstMember = value("Q1", "Deity", "First deity");
         WikidataDynamicObject secondMember = value("Q2", "Deity", "Second deity");

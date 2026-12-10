@@ -8,11 +8,21 @@ import domain.runtime.SnapshotDomain;
 import domain.runtime.WikidataDynamicObject;
 import domain.runtime.WikidataDynamicObjectJsonStore;
 import domain.config.GeneratedProjectModel;
+import domain.config.GeneratedClassModel;
+import domain.config.FieldCardinality;
+import domain.config.GroupTemplate;
 import domain.curation.CuratedInstance;
+import domain.curation.Correction;
+import domain.curation.CorrectionPolicy;
 import domain.curation.ManualCuration;
+import domain.datasource.schema.FieldType;
 import domain.transform.EditableGroup;
+import domain.transform.app.ConfiguredGroups;
 import domain.transform.app.DomainCatalog;
 import domain.transform.ui.TransformController;
+import objectview.Viewable;
+import objectview.field.FieldSet;
+import objectview.group.ViewableGroup;
 
 import java.io.File;
 import java.nio.file.Path;
@@ -21,6 +31,8 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -32,6 +44,177 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 class ProjectSaveTest {
 
     @TempDir Path root;
+
+    @Test void templateGroupsKeepTheirDirectLinksAndSharedNodesWhenSavedAndReopened() throws Exception {
+        var storage = DomainStorage.in(root.toFile());
+        var model = domain();
+        var descriptionClass = new GeneratedClassModel("ConstellationGroup");
+        descriptionClass.addField("stars", FieldType.ENTITY, FieldCardinality.COLLECTION).entityClassName("Star");
+        descriptionClass.addField("children", FieldType.ENTITY, FieldCardinality.COLLECTION)
+                .entityClassName(descriptionClass.className());
+        model.addClass(descriptionClass);
+        var template = new GroupTemplate("constellations", "Constellations", descriptionClass.declarationId(),
+                "", "stars", "children", true, List.of());
+        model.putGroupTemplate(template);
+
+        var star = member("Q1");
+        var otherStar = member("Q4");
+        var left = describedGroup("Q2", "Left", descriptionClass);
+        var child = describedGroup("Q1", "Shared", descriptionClass);
+        left.put("children", List.of(child));
+        child.put("stars", List.of(star));
+        var snapshot = storage.snapshotFile(model.name());
+        var modelFile = storage.modelFile(model.name());
+        var curation = ManualCuration.forSnapshot(snapshot);
+        curation.putInstance(new CuratedInstance(descriptionClass.className(), "curated:right", "Right",
+                List.of(CuratedInstance.FieldValue.references("children",
+                        List.of(new CuratedInstance.Reference(descriptionClass.className(), "Q1")))), null));
+        curation.save();
+        ProjectSave.plan(new ProjectSave.Input(model, run(model, star, otherStar, left, child), null, List.of()),
+                storage).write();
+
+        var saved = ProjectLoad.read(snapshot).templateGroups().getFirst();
+        assertEquals(3, saved.nodes().size());
+        assertEquals(List.of(), saved.nodes().stream().filter(node -> node.label().equals("Left"))
+                .findFirst().orElseThrow().members(), "Only direct members are saved");
+
+        // Change the ordinary source field separately from the already published group.
+        var loaded = ProjectLoad.load(model, storage, snapshot, null).run();
+        var newSourceMember = loaded.dynamicObjects().stream().filter(value -> "Q4".equals(value.getIdentifier()))
+                .findFirst().orElseThrow();
+        loaded.dynamicObjects().stream().filter(value -> "Shared".equals(value.getDisplayName()))
+                .findFirst().orElseThrow().put("stars", List.of(newSourceMember));
+        var loadedRun = new ProjectSave.Run(loaded.dynamicObjects(), loaded.loadedDeclarations(),
+                loaded.selfReferenceAudit().ledger(), loaded.modelSnapshot(), loaded.generatedFromSignature(),
+                loaded.templateGroups());
+        ProjectSave.plan(new ProjectSave.Input(model, loadedRun, null, List.of()), storage).write();
+
+        var reopened = DomainCatalog.openProject(snapshot, modelFile, storage);
+        var outline = ConfiguredGroups.presentationBindings(reopened).getFirst().root();
+        var savedLeft = group(outline, "Left");
+        var savedRight = group(outline, "Right");
+        var savedChild = group(savedLeft, "Shared");
+        assertSame(savedChild, group(savedRight, "Shared"));
+        var stars = reopened.instancesOf("Star");
+        var savedStar = stars.stream().filter(value -> "Q1".equals(value.getIdentifier())).findFirst().orElseThrow();
+        var otherSavedStar = stars.stream().filter(value -> "Q4".equals(value.getIdentifier())).findFirst().orElseThrow();
+        assertSame(savedStar, savedChild.getMembers().iterator().next());
+        assertSame(savedChild.getMembers().iterator().next(), savedLeft.getMembers().iterator().next());
+        assertEquals("Shared", savedChild.description().getDisplayName());
+        assertEquals(List.of(otherSavedStar), FieldSet.of(savedChild.description()).read("stars"));
+    }
+
+    @Test void oneDescriptionUnitesSourceRecordsAndItsRemovalAlsoRemovesTheSavedOutline() throws Exception {
+        var storage = DomainStorage.in(root.toFile());
+        var model = domain();
+        var source = model.getOrCreateClass("SourceRow");
+        source.addField("subject", FieldType.ENTITY, FieldCardinality.SINGLE).entityClassName("Star");
+        source.addField("members", FieldType.ENTITY, FieldCardinality.COLLECTION).entityClassName("Star");
+        var template = new GroupTemplate("Stars by description", source, "subject", "members", "");
+        model.putGroupTemplate(template);
+        var description = member("Q1");
+        var first = member("Q2");
+        var second = member("Q3");
+        var firstRow = describedGroup("Q4", "First source", source);
+        var secondRow = describedGroup("Q5", "Second source", source);
+        firstRow.put("subject", description);
+        secondRow.put("subject", description);
+        firstRow.put("members", List.of(first));
+        secondRow.put("members", List.of(second));
+        ProjectSave.plan(new ProjectSave.Input(model,
+                run(model, description, first, second, firstRow, secondRow), null, List.of()), storage).write();
+
+        var snapshot = storage.snapshotFile(model.name());
+        var modelFile = storage.modelFile(model.name());
+        var saved = ProjectLoad.read(snapshot).templateGroups().getFirst().nodes();
+        assertEquals(1, saved.size());
+        assertEquals(model.rootClass().declarationId() + "/Q1", saved.getFirst().id());
+        var reopened = DomainCatalog.openProject(snapshot, modelFile, storage);
+        var node = ConfiguredGroups.presentationBindings(reopened).getFirst().root().getChildren().iterator().next();
+        assertEquals(List.of("Q2", "Q3"), node.getMembers().stream().map(Viewable::getIdentifier).toList());
+        assertSame(node, ConfiguredGroups.membershipTarget(reopened, "SourceRow", "Q5", "members").group());
+
+        assertTrue(model.removeGroupTemplate(template.id()));
+        ProjectSave.plan(new ProjectSave.Input(model, null, null, List.of()), storage).write();
+        assertTrue(ProjectLoad.read(snapshot).templateGroups().isEmpty());
+        assertTrue(ConfiguredGroups.presentationBindings(DomainCatalog.openProject(snapshot, modelFile, storage)).isEmpty());
+    }
+
+    @Test void textDescriptionsShareMembershipOnlyWithinTheirParentScope() throws Exception {
+        var storage = DomainStorage.in(root.toFile());
+        var model = domain();
+        var rows = model.getOrCreateClass("SourceRow");
+        rows.addField("caption", FieldType.STRING, FieldCardinality.SINGLE);
+        rows.addField("members", FieldType.ENTITY, FieldCardinality.COLLECTION).entityClassName("Star");
+        rows.addField("subgroups", FieldType.ENTITY, FieldCardinality.COLLECTION).entityClassName("SourceRow");
+        model.putGroupTemplate(new GroupTemplate("Names by region", rows, "caption", "members", "subgroups"));
+        var first = member("Q1");
+        var second = member("Q2");
+        var third = member("Q3");
+        var west = describedGroup("Q4", "West source record", rows);
+        var east = describedGroup("Q5", "East source record", rows);
+        west.put("caption", "West");
+        east.put("caption", "East");
+        var westEnglish = describedGroup("Q6", "First western record", rows);
+        var westAlsoEnglish = describedGroup("Q7", "Second western record", rows);
+        var eastEnglish = describedGroup("Q8", "Eastern record", rows);
+        for (var row : List.of(westEnglish, westAlsoEnglish, eastEnglish)) row.put("caption", "English");
+        westEnglish.put("members", List.of(first));
+        westAlsoEnglish.put("members", List.of(second));
+        eastEnglish.put("members", List.of(third));
+        west.put("subgroups", List.of(westEnglish, westAlsoEnglish));
+        east.put("subgroups", List.of(eastEnglish));
+        var snapshot = storage.snapshotFile(model.name());
+        ProjectSave.plan(new ProjectSave.Input(model,
+                run(model, first, second, third, west, east, westEnglish, westAlsoEnglish, eastEnglish),
+                null, List.of()), storage).write();
+
+        var domain = DomainCatalog.openProject(snapshot, storage.modelFile(model.name()), storage);
+        var rootGroup = ConfiguredGroups.presentationBindings(domain).getFirst().root();
+        var westNode = group(rootGroup, "West");
+        var western = group(westNode, "English");
+        var eastern = group(group(rootGroup, "East"), "English");
+        assertEquals(1, westNode.getChildren().size(), "same caption and parent produce one child");
+        assertEquals(List.of("Q1", "Q2"), western.getMembers().stream().map(Viewable::getIdentifier).toList());
+        assertEquals(List.of("Q3"), eastern.getMembers().stream().map(Viewable::getIdentifier).toList());
+        assertFalse(western.getIdentifier().equals(eastern.getIdentifier()));
+        assertNull(western.description(), "text is a caption with no instance card");
+        assertSame(western, ConfiguredGroups.membershipTarget(domain, "SourceRow", "Q7", "members").group());
+    }
+
+    @Test void aPreviouslyAcceptedSourceCorrectionAlsoReachesItsSavedGroup() throws Exception {
+        var storage = DomainStorage.in(root.toFile());
+        var model = domain();
+        var source = model.getOrCreateClass("Constellation");
+        source.addField("stars", FieldType.ENTITY, FieldCardinality.COLLECTION).entityClassName("Star");
+        model.putGroupTemplate(new GroupTemplate("Constellations", source, "", "stars", ""));
+        var first = member("Q1");
+        var second = member("Q2");
+        var row = describedGroup("Q3", "Orion", source);
+        row.put("stars", List.of(first));
+        var snapshot = storage.snapshotFile(model.name());
+        ProjectSave.plan(new ProjectSave.Input(model, run(model, first, second, row), null, List.of()), storage).write();
+
+        var curation = ManualCuration.forSnapshot(snapshot);
+        curation.put("Constellation", "Q3", "stars", "Q2", Correction.MANUAL, Correction.REFERENCE_COLLECTION,
+                CorrectionPolicy.ADD_TO_COLLECTION, null, "Star");
+        curation.save();
+
+        var reopened = DomainCatalog.openProject(snapshot, storage.modelFile(model.name()), storage);
+        var savedGroup = group(ConfiguredGroups.presentationBindings(reopened).getFirst().root(), "Orion");
+        assertEquals(List.of("Q1", "Q2"), savedGroup.getMembers().stream().map(Viewable::getIdentifier).toList());
+    }
+
+    private static ViewableGroup<?> group(ViewableGroup<?> parent, String label) {
+        return parent.getChildren().stream().filter(child -> label.equals(child.getDisplayName()))
+                .findFirst().orElseThrow();
+    }
+
+    private static WikidataDynamicObject describedGroup(String id, String label, GeneratedClassModel type) {
+        var value = new WikidataDynamicObject(id, label);
+        value.type(type.className());
+        return value;
+    }
 
     @Test void aConfirmedPlanCannotOverwriteASnapshotSavedAfterItWasPrepared() throws Exception {
         var storage = DomainStorage.in(root.toFile());

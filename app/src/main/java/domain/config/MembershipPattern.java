@@ -147,8 +147,8 @@ public enum MembershipPattern {
         // An ordinary field naming the same class may still produce its own referents.
         return project.classes().stream().allMatch(owner -> owner.fields().stream()
                 .filter(field -> project.resolveClass(field.entityDeclarationId(), field.entityClassName()) == clazz)
-                .allMatch(field -> owner.groupSpec() != null
-                        && owner.groupSpec().membersField().equals(field.name()) && field.corroboratedMembership()));
+                .allMatch(field -> GroupTemplate.suppliesMembers(project, owner, field.name())
+                        && field.corroboratedMembership()));
     }
 
     private static boolean hasConfiguredDescendant(GeneratedClassModel clazz, GeneratedProjectModel project) {

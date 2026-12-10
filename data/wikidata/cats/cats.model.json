@@ -967,6 +967,17 @@
       "primaryListField" : ""
     }
   } ] ],
+  "groupTemplates" : [ "java.util.ArrayList", [
+    {
+      "id" : "decl:417502de-a023-5511-a6cf-4a9391476324",
+      "name" : "Taxon groups",
+      "sourceClassId" : "decl:e5331b48-ba5d-4611-a6e4-0d516d9222b9",
+      "membersField" : "childTaxa",
+      "childrenField" : "childTaxa",
+      "memberClassId" : "decl:1c998ccc-1104-4d40-b7fd-688cfcbd1916",
+      "memberClassName" : "MammalSpecies"
+    }
+  ] ],
   "selections" : [ "java.util.ArrayList", [ {
     "@class" : "domain.config.VocabularySelection",
     "name" : "CountryOfCitizenship",

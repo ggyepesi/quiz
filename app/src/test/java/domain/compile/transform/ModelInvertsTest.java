@@ -156,12 +156,13 @@ class ModelInvertsTest {
         children.mapping().productionKind(FieldProductionKind.INVERT);
         children.mapping().inverseField("parentTaxa");
         taxon.fields().add(children);
-        taxon.groupSpec(new domain.config.GroupClassSpec(children.name()));
         var tree = new GeneratedClassModel("Tree");
         tree.baseClassName("Taxon");
         var project = new GeneratedProjectModel();
         project.rootClass(tree);
         project.addClass(taxon);
+        project.putGroupTemplate(new domain.config.GroupTemplate("Taxon groups", taxon, "",
+                children.name(), children.name()));
 
         var leaf = obj("Q1", "European beech", "Tree");
         var genus = obj("Q2", "Beech", "Tree");
@@ -171,13 +172,14 @@ class ModelInvertsTest {
         ModelInverts.apply(ProjectModelCompiler.compile(project), List.of(leaf, genus, family), null);
 
         // Every Taxon instance, Tree included, forms a group, so the inverted childTaxa
-        // nest the genus under the family rather than listing it as a member.
+        // nest the genus under the family. A child taxon is also one of its parent's
+        // members: a group's members and its child groups are separate roles (#622).
         var roots = List.copyOf(domain.transform.app.ConfiguredGroups.materialize(
                 project, List.of(leaf, genus, family)).getFirst().root().getChildren());
         assertEquals(1, roots.size());
         var familyGroup = roots.getFirst();
         assertEquals(family, familyGroup.getKeyRef());
-        assertEquals(List.of(), List.copyOf(familyGroup.getMembers()));
+        assertEquals(List.of(genus), List.copyOf(familyGroup.getMembers()));
         var genusGroup = familyGroup.getChildren().iterator().next();
         assertEquals(genus, genusGroup.getKeyRef());
         var leafGroup = genusGroup.getChildren().iterator().next();

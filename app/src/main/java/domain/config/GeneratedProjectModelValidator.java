@@ -60,6 +60,7 @@ public final class GeneratedProjectModelValidator {
             }
         }
         validateTextSources(project, problems);
+        validateGroupTemplates(project, problems);
         validateTransformations(project, problems);
         validateTransformationBuildSteps(project, problems);
         validateImportedGraphInputs(project, problems);
@@ -190,7 +191,6 @@ public final class GeneratedProjectModelValidator {
             GeneratedProjectModel project,
             GeneratedClassModel clazz,
             List<Problem> problems) {
-        GroupClassSpec spec = clazz.groupSpec();
         for (var field : clazz.fields()) {
             if (field != null && field.corroboratedMembership()) {
                 try {
@@ -200,42 +200,15 @@ public final class GeneratedProjectModelValidator {
                 }
             }
         }
-        if (spec == null) return;
-        GeneratedFieldModel members = clazz.effectiveFields(project).stream()
-                .filter(field -> field != null
-                        && spec.membersField().equals(field.name()))
-                .findFirst().orElse(null);
-        if (members == null) {
-            problems.add(Problem.error(clazz.className(),
-                    "Group members field '" + spec.membersField()
-                            + "' does not exist."));
-            return;
-        }
-        if (!GroupClassSpec.acceptsMembersField(members)) {
-            problems.add(Problem.error(clazz.className(),
-                    "Group members field '" + spec.membersField()
-                            + "' must be a list of instances of a configured class."));
-        }
-        if (!spec.childGroupsField().isBlank()) {
-            var children = clazz.effectiveFields(project).stream()
-                    .filter(field -> spec.childGroupsField().equals(field.name())).findFirst().orElse(null);
-            if (!GroupClassSpec.acceptsChildGroupsField(children, clazz.className())
-                    || GroupClassSpec.nestsChildGroups(clazz.className(), members.entityClassName())) {
-                problems.add(Problem.error(clazz.className(),
-                        "A separate child groups field must be a list of this group's class. "
-                                + "Choose it when the members field holds a different class."));
-            }
-        }
-        if (spec.includeMemberBranches() && (!spec.directInstancesOnly()
-                || !GroupClassSpec.nestsChildGroups(clazz.className(), members.entityClassName()))) {
-            problems.add(Problem.error(clazz.className(),
-                    "Member branches require a group members field of this class's type "
-                            + "and ‘Only this class forms groups’ enabled."));
-        }
+        // The template reports its own fields; only its generated groups are checked here.
+        var template = GroupTemplate.forSource(project, clazz);
+        var memberClass = template == null ? null : template.memberClass(project);
+        if (memberClass == null) return;
         var groupIds = new java.util.HashSet<String>();
         var groupNames = new java.util.HashSet<String>();
         var ruleIds = new java.util.HashSet<String>();
-        for (var rule : spec.generatedGroups()) {
+        String memberClassName = memberClass.className();
+        for (var rule : template.generatedGroups()) {
             var population = rule.population();
             var match = population.matching();
             String location = clazz.className() + " → " + rule.name();
@@ -249,9 +222,9 @@ public final class GeneratedProjectModelValidator {
                     || !groupIds.add(rule.existingQid()))) {
                 problems.add(Problem.error(location, "Each reused group item must be a distinct Wikidata item."));
             }
-            if (!project.isSameOrSubclass(population.className(), members.entityClassName())) {
+            if (!project.isSameOrSubclass(population.className(), memberClassName)) {
                 problems.add(Problem.error(location,
-                        "Choose a member class accepted by " + clazz.className() + "." + members.name() + "."));
+                        "Choose a member class accepted by " + clazz.className() + "." + template.membersField() + "."));
             }
             if (match != null && match.kind() != EntityBound.Kind.EXPLICIT
                     && match.kind() != EntityBound.Kind.RELATION) {
@@ -337,6 +310,37 @@ public final class GeneratedProjectModelValidator {
                 problems.add(Problem.error(text.name(),
                         "Declaration identity is also used by another declaration: "
                                 + text.declarationId()));
+            }
+        }
+        for (var template : project.groupTemplates()) {
+            if (!template.id().isBlank() && !ids.add(template.id())) {
+                problems.add(Problem.error(template.name(), "This identity is shared by another declaration."));
+            }
+        }
+    }
+
+    private static void validateGroupTemplates(GeneratedProjectModel project, List<Problem> problems) {
+        Set<String> names = new HashSet<>();
+        for (var template : project.groupTemplates()) {
+            if (!names.add(template.name())) {
+                problems.add(Problem.error(template.name(), "Each group template needs its own name."));
+            }
+            template.problems(project).forEach(message -> problems.add(Problem.error(template.name(), message)));
+        }
+        for (var clazz : project.classes()) {
+            for (var field : clazz.fields()) {
+                if (field.membershipTemplateId().isBlank()) continue;
+                var location = clazz.className() + "." + field.name();
+                var template = project.findGroupTemplate(field.membershipTemplateId());
+                if (template == null || !template.acceptsMemberClass(project, clazz.className())) {
+                    problems.add(Problem.error(location, "Choose a group template that accepts this class as a member."));
+                }
+                if (field.type() != FieldType.ENTITY || !field.unclassedEntity()
+                        || field.cardinality() != FieldCardinality.COLLECTION
+                        || !field.mapping().propertyPid().isBlank() || !field.sourceBindings().isEmpty()
+                        || field.fallbackMapping() != null || field.wikipediaCategoryRule() != null) {
+                    problems.add(Problem.error(location, "Group membership must be a collection of group references supplied by the template."));
+                }
             }
         }
     }

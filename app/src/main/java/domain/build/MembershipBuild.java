@@ -26,6 +26,8 @@ import domain.provenance.SourceIdentities;
 import domain.provenance.WikidataStatementSource;
 import domain.provenance.WikipediaSource;
 import domain.provenance.WikipediaCorrespondence;
+import domain.runtime.BuiltGroupMembership;
+import domain.runtime.TemplateGroupSnapshot.InstanceRef;
 import domain.runtime.WikidataDynamicObject;
 import objectview.Viewable;
 import work.QueryContext;
@@ -304,8 +306,8 @@ public final class MembershipBuild {
     }
 
     private static Identity identity(GeneratedProjectModel model, Viewable instance) {
-        var type = model.findClass(instance.identityTypeName());
-        return new Identity(type == null ? instance.identityTypeName() : type.declarationId(), instance.getIdentifier());
+        var ref = InstanceRef.of(model, instance);
+        return new Identity(ref.classId(), ref.id());
     }
 
     public static Site site(GeneratedProjectModel model, Viewable owner, String field) {
@@ -315,7 +317,7 @@ public final class MembershipBuild {
     static Result apply(GeneratedProjectModel model, List<WikidataDynamicObject> pool,
                         List<WikidataDynamicObject> savedOwners,
                         ManualCuration curation, QueryContext context, Consumer<String> log,
-                        Consumer<String> written) throws Exception {
+                        Consumer<String> written, BuiltGroupMembership groups) throws Exception {
         List<Inspection> inspections;
         try {
             var sentences = SelectedSentences.read(model, savedOwners, curation);
@@ -334,7 +336,8 @@ public final class MembershipBuild {
         var byId = new LinkedHashMap<Identity, WikidataDynamicObject>();
         pool.stream().filter(instance -> !instance.isPart() && instance.hasTypeStamp())
                 .forEach(instance -> byId.putIfAbsent(identity(model, instance), instance));
-        var applied = new ArrayList<Map.Entry<WikidataDynamicObject, Decision>>();
+        record Chosen(Inspection inspection, Decision decision) { }
+        var applied = new ArrayList<Chosen>();
         var retained = new java.util.IdentityHashMap<WikidataDynamicObject, WikipediaArticle>();
         int curated = 0;
         var reviewer = context.optional(Review.class);
@@ -361,20 +364,22 @@ public final class MembershipBuild {
             }
             var decision = assessment.decision();
             log.accept(name + ": " + decision.rule().label() + " (" + decision.members().size() + " members)");
-            applied.add(Map.entry(inspection.owner(), decision));
+            applied.add(new Chosen(inspection, decision));
             if (inspection.usedArticle() != null && inspection.owner().wikipediaArticle() == null) {
                 retained.put(inspection.owner(), inspection.usedArticle());
             }
         }
         for (var entry : applied) {
-            Decision decision = entry.getValue();
+            Decision decision = entry.decision();
             var members = decision.members().stream().map(byId::get).map(Objects::requireNonNull).toList();
-            entry.getKey().put(decision.site().field(), members);
-            entry.getKey().membershipDecision(decision.site().field(), decision);
+            String field = decision.site().field();
+            if (!groups.write(entry.inspection().configuredClass(), entry.inspection().owner(), field, members, decision)) {
+                throw new IllegalStateException("No group template for " + entry.inspection().configuredClass() + "." + field);
+            }
+            entry.inspection().owner().membershipDecision(field, null); // Supersede decisions stored on older source records.
         }
         retained.forEach((owner, article) -> owner.wikipediaArticleEvidence(article, true));
-        WikidataRelationRouteCoverage.settle(applied.stream().map(Map.Entry::getKey).distinct().toList());
         return new Result(ProjectBuild.State.CURRENT, "Corroborated membership: " + applied.size()
-                + " owner field(s) decided; " + curated + " kept as saved curation.");
+                + " group source(s) decided; " + curated + " kept as saved curation.");
     }
 }

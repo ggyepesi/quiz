@@ -5,7 +5,9 @@ import domain.datasource.graph.GraphDiscoveryState;
 import domain.persistence.DatasetRegistry;
 import domain.persistence.ProjectSaveGuard;
 import domain.curation.ManualCuration;
+import domain.runtime.BuiltGroupMembership;
 import domain.runtime.LoadedDeclaration;
+import domain.runtime.TemplateGroupSnapshot;
 import domain.runtime.WikidataDynamicObject;
 import domain.runtime.WikidataObjectGraph;
 import domain.runtime.WikidataDynamicObjectJsonStore;
@@ -22,6 +24,7 @@ import domain.compile.rule.RuleTreeSerializer;
 import domain.compile.transform.MaterializedPopulationStore;
 import domain.compile.transform.SelfReferenceLedger;
 import domain.transform.SavedGroupRoots;
+import domain.transform.app.DomainCatalog;
 
 import java.io.File;
 import java.io.FileWriter;
@@ -58,19 +61,25 @@ public final class ProjectSave {
      */
     public record Run(List<WikidataDynamicObject> pool, List<LoadedDeclaration> loadedDeclarations,
                       SelfReferenceLedger selfReferences, GeneratedProjectModel producedBy,
-                      String generatedFrom) {
+                      String generatedFrom, List<TemplateGroupSnapshot> templateGroups) {
         public Run {
             pool = pool == null ? List.of() : List.copyOf(pool);
             loadedDeclarations = loadedDeclarations == null ? List.of() : loadedDeclarations;
             selfReferences = selfReferences == null ? SelfReferenceLedger.EMPTY : selfReferences;
             generatedFrom = generatedFrom == null ? "" : generatedFrom;
+            templateGroups = templateGroups == null ? null : List.copyOf(templateGroups);
         }
 
         /** A run freshly generated from {@code producedBy}. */
         public Run(List<WikidataDynamicObject> pool, List<LoadedDeclaration> loadedDeclarations,
                    SelfReferenceLedger selfReferences, GeneratedProjectModel producedBy) {
             this(pool, loadedDeclarations, selfReferences, producedBy,
-                    producedBy == null ? "" : DomainSave.signature(producedBy));
+                    producedBy == null ? "" : DomainSave.signature(producedBy), null);
+        }
+
+        public Run(List<WikidataDynamicObject> pool, List<LoadedDeclaration> loadedDeclarations,
+                   SelfReferenceLedger selfReferences, GeneratedProjectModel producedBy, String generatedFrom) {
+            this(pool, loadedDeclarations, selfReferences, producedBy, generatedFrom, null);
         }
 
         /** The signature of the model the instances were generated from; blank when not
@@ -100,7 +109,8 @@ public final class ProjectSave {
      *  graph annotation set the project holds, and publications staged by this build. */
     public record Input(GeneratedProjectModel model, Run run, GraphDiscoveryState graphDiscovery,
                         List<GraphDiscoveryResultStore.Artifact> annotationSets,
-                        List<Publication> publications, List<LoadedGroupRoot> editedGroups) {
+                        List<Publication> publications, List<LoadedGroupRoot> editedGroups,
+                        BuiltGroupMembership builtMembership) {
         public Input(GeneratedProjectModel model, Run run,
                      GraphDiscoveryState graphDiscovery,
                      List<GraphDiscoveryResultStore.Artifact> annotationSets) {
@@ -111,6 +121,12 @@ public final class ProjectSave {
                      List<GraphDiscoveryResultStore.Artifact> annotationSets,
                      List<Publication> publications) {
             this(model, run, graphDiscovery, annotationSets, publications, List.of());
+        }
+
+        public Input(GeneratedProjectModel model, Run run, GraphDiscoveryState graphDiscovery,
+                     List<GraphDiscoveryResultStore.Artifact> annotationSets,
+                     List<Publication> publications, List<LoadedGroupRoot> editedGroups) {
+            this(model, run, graphDiscovery, annotationSets, publications, editedGroups, null);
         }
 
         public Input {
@@ -136,6 +152,7 @@ public final class ProjectSave {
     private final ConstructInventory inventory;
     private final List<WikidataDynamicObject> roots;
     private final List<GroupRootBinding> groups;
+    private final List<TemplateGroupSnapshot> templateGroups;
     private final ManualCuration renamedCuration;
     private final List<LoadedDeclaration> loadedDeclarations;
     private final GraphDiscoveryState graphDiscovery;
@@ -147,7 +164,8 @@ public final class ProjectSave {
                         List<WikidataDynamicObject> roots,
                         List<LoadedDeclaration> loadedDeclarations,
                         GraphDiscoveryState graphDiscovery, SelfReferenceLedger selfReferences,
-                        Set<String> savedRootTypes, List<LoadedGroupRoot> savedGroups) {
+                        Set<String> savedRootTypes, List<LoadedGroupRoot> savedGroups,
+                        List<TemplateGroupSnapshot> savedTemplates) {
         this.input = input;
         this.guard = guard;
         this.storage = storage;
@@ -171,7 +189,9 @@ public final class ProjectSave {
                 .filter(group -> inventory.classNames().contains(group.memberType())).toList();
         var snapshot = storage.snapshotFile(name());
         boolean renaming = !renames.isEmpty();
-        var curation = (renaming || !survivingGroups.isEmpty())
+        boolean captureTemplates = input.run() != null && input.run().templateGroups() == null
+                && !roots.isEmpty() && !input.model().groupTemplates().isEmpty();
+        var curation = (renaming || !survivingGroups.isEmpty() || captureTemplates)
                 && ManualCuration.fileForSnapshot(snapshot).isFile()
                 ? ManualCuration.forSnapshot(snapshot) : null;
         this.renamedCuration = curation != null && renaming && curation.projectClasses(inventory, previous)
@@ -180,6 +200,10 @@ public final class ProjectSave {
                 curation == null ? List.of() : curation.instances());
         this.groups = survivingGroups.stream()
                 .map(group -> new GroupRootBinding(group.memberType(), group.root())).toList();
+        this.templateGroups = captureTemplates ? DomainCatalog.captureBuiltGroups(input.model(), this.roots, snapshot,
+                curation == null ? ManualCuration.forSnapshot(snapshot) : curation, input.builtMembership())
+                : savedTemplates == null ? null : savedTemplates.stream()
+                        .filter(group -> input.model().findGroupTemplate(group.templateId()) != null).toList();
         this.loadedDeclarations = loadedDeclarations;
         this.graphDiscovery = graphDiscovery;
         this.selfReferences = selfReferences;
@@ -231,7 +255,7 @@ public final class ProjectSave {
         Run run = input.run();
         if (run == null && !snapshot.isFile()) {
             return new ProjectSave(input, storage, guard, List.of(), List.of(),
-                    input.graphDiscovery(), SelfReferenceLedger.EMPTY, Set.of(), List.of());
+                    input.graphDiscovery(), SelfReferenceLedger.EMPTY, Set.of(), List.of(), null);
         }
         if (run == null) {
             // Read the way Load reads it, so a class renamed since that Save keeps its
@@ -239,7 +263,7 @@ public final class ProjectSave {
             ProjectLoad.Projection saved = ProjectLoad.project(model, storage, snapshot);
             return new ProjectSave(input, storage, guard, inventory.memberRoots(saved.objects()),
                     saved.loadedDeclarations(), saved.graphDiscovery(), saved.selfReferences(),
-                    Set.of(), saved.groups());
+                    Set.of(), saved.groups(), saved.templateGroups());
         }
         // A class renamed since the run is the same class under its new name; one removed
         // since stops being claimed by the objects it produced.
@@ -266,7 +290,7 @@ public final class ProjectSave {
         }
         return new ProjectSave(input, storage, guard, roots,
                 GenerationRuns.renamedDeclarations(run.loadedDeclarations(), renames),
-                input.graphDiscovery(), run.selfReferences(), savedRootTypes, groups);
+                input.graphDiscovery(), run.selfReferences(), savedRootTypes, groups, run.templateGroups());
     }
 
     public List<Warning> warnings() { return warnings; }
@@ -345,7 +369,7 @@ public final class ProjectSave {
             File snapshot = storage.snapshotFile(name());
             WikidataDynamicObjectJsonStore instanceStore = new WikidataDynamicObjectJsonStore();
             instanceStore.saveWithFieldGraph(roots, snapshot, model, loadedDeclarations,
-                    graphDiscovery, selfReferences, groups);
+                    graphDiscovery, selfReferences, groups, templateGroups);
             report.add("Instances: " + roots.size() + " -> " + snapshot.getPath());
             // Domains are served. A model's snapshot is local working data for curation
             // and graph inputs: it is registered, so TransformApp can load it and Load

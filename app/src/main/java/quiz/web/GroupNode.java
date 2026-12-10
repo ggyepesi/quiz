@@ -32,7 +32,7 @@ public record GroupNode(
             if (member != null) ids.add(member.getIdentifier());
         }
 
-        Viewable k = g.getKeyRef();
+        Viewable k = g.description() == null ? g.getKeyRef() : g.description();
         ViewableView.Ref ref = k == null
                 ? null
                 : new ViewableView.Ref(

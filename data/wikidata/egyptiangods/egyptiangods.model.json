@@ -2962,9 +2962,6 @@
     "importedFrom" : "",
     "classKind" : "SOURCE",
     "graphSource" : null,
-    "groupSpec" : {
-      "membersField" : "members"
-    },
     "generationDepth" : 0,
     "instanceMapping" : {
       "@class" : "domain.config.FieldSourceMapping",
@@ -3774,6 +3771,14 @@
       "primaryListField" : ""
     }
   } ] ],
+  "groupTemplates" : [ "java.util.ArrayList", [
+    {
+      "id" : "decl:ab7f778d-9827-54c2-b910-4c97efb25375",
+      "name" : "Groups of Egyptian deities",
+      "sourceClassId" : "decl:6184ac84-21fa-4382-86ee-220f84220e21",
+      "membersField" : "members"
+    }
+  ] ],
   "selections" : [ "java.util.ArrayList", [ {
     "@class" : "domain.config.PopulationSelection",
     "name" : "Ogdoad only",

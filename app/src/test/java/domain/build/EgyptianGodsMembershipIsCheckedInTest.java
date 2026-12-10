@@ -5,7 +5,6 @@ import domain.curation.ManualCuration;
 import domain.transform.app.ConfiguredGroups;
 import domain.transform.app.DomainCatalog;
 import objectview.Viewable;
-import objectview.group.ViewableGroup;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Files;
@@ -45,9 +44,10 @@ class EgyptianGodsMembershipIsCheckedInTest {
 
         List<String> rows = new ArrayList<>();
         var groups = binding.root().getChildren().stream()
-                .sorted(Comparator.comparing(ViewableGroup::getIdentifier)).toList();
+                .sorted(Comparator.comparing(group -> group.description().getIdentifier())).toList();
         for (var group : groups) {
-            String prefix = typedKey(group) + "\t" + group.getDisplayName() + "\t";
+            // The fixture follows the same deity descriptions across changes to group-node IDs.
+            String prefix = typedKey(group.description()) + "\t" + group.getDisplayName() + "\t";
             List<String> members = group.getMembers().stream()
                     .map(EgyptianGodsMembershipIsCheckedInTest::typedKey).sorted().toList();
             assertEquals(members.size(), members.stream().distinct().count(), group.getDisplayName());

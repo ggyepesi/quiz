@@ -1412,9 +1412,6 @@
     "importedFrom" : "",
     "classKind" : "SOURCE",
     "graphSource" : null,
-    "groupSpec" : {
-      "membersField" : "members"
-    },
     "generationDepth" : 0,
     "instanceMapping" : {
       "@class" : "domain.config.FieldSourceMapping",
@@ -2230,6 +2227,14 @@
       "primaryListField" : ""
     }
   } ] ],
+  "groupTemplates" : [ "java.util.ArrayList", [
+    {
+      "id" : "decl:7c795762-ebe9-5ae2-8cd7-97a95146135b",
+      "name" : "DeityGroup groups",
+      "sourceClassId" : "decl:e162e603-5661-4c9a-b485-9558682fc7cc",
+      "membersField" : "members"
+    }
+  ] ],
   "selections" : [ "java.util.ArrayList", [ ] ],
   "textSources" : [ "java.util.ArrayList", [ {
     "@class" : "domain.config.TextSource",

@@ -11,7 +11,6 @@ import domain.config.GeneratedClassModel;
 import domain.config.GeneratedFieldModel;
 import domain.config.GeneratedProjectModel;
 import domain.config.GeneratedProjectModelStore;
-import domain.config.GroupClassSpec;
 import domain.config.ModelSourceExecutionPlan;
 import domain.config.OwnedFieldSources;
 import domain.compile.filter.WikidataValueFilterOperator;
@@ -196,7 +195,7 @@ class FieldUnappliedEditsTest {
             var members = root.addField("members", FieldType.ENTITY, FieldCardinality.COLLECTION);
             members.entityClassName(root.className());
             members.mapping().propertyPid("P527");
-            root.groupSpec(new GroupClassSpec("members"));
+            model.putGroupTemplate(new domain.config.GroupTemplate(root.className() + " groups", root, "", "members", ""));
             var panel = panel(model, members);
 
             cardinality(panel).setSelectedItem(FieldCardinality.SINGLE);
@@ -204,7 +203,7 @@ class FieldUnappliedEditsTest {
             assertFalse(panel.applyUnappliedEdits());
             assertEquals(FieldCardinality.COLLECTION, members.cardinality());
             assertEquals(FieldCardinality.SINGLE, cardinality(panel).getSelectedItem());
-            assertTrue(status(panel).contains("must be a list"), status(panel));
+            assertTrue(status(panel).contains("Choose a collection of instances for the members."), status(panel));
 
             // An existing model error must not make two different field values equal.
             members.cardinality(FieldCardinality.SINGLE);

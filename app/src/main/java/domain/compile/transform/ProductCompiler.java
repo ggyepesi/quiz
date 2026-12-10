@@ -7,7 +7,10 @@ import domain.transform.app.ProductClass;
 import domain.transform.app.ProductDomain;
 import domain.transform.app.ProductField;
 import domain.transform.app.ProductSchema;
+import domain.runtime.BuiltGroupMembership;
 import domain.runtime.WikidataDynamicObject;
+import domain.runtime.TemplateGroupSnapshot;
+import domain.transform.app.ConfiguredGroups;
 import domain.config.FieldCardinality;
 import domain.datasource.schema.FieldType;
 import domain.config.GeneratedClassModel;
@@ -79,7 +82,7 @@ public final class ProductCompiler {
             GeneratedProjectModel model, List<WikidataDynamicObject> pool,
             Map<String, ? extends List<? extends Viewable>> persistedRoleSelections,
             ProductSchema classSchemas) {
-        return compile(model, pool, persistedRoleSelections, classSchemas, population -> true);
+        return compile(model, pool, persistedRoleSelections, classSchemas, population -> true, null, null);
     }
 
     /** The workbench reads local populations from its live project model. */
@@ -88,13 +91,26 @@ public final class ProductCompiler {
             Map<String, ? extends List<? extends Viewable>> persistedRoleSelections,
             ProductSchema classSchemas) {
         return compile(model, pool, persistedRoleSelections, classSchemas,
-                PopulationSelection::isImported);
+                PopulationSelection::isImported, null, null);
+    }
+
+    public static ProductDomain compileSaved(GeneratedProjectModel model, List<WikidataDynamicObject> pool,
+            Map<String, ? extends List<? extends Viewable>> persistedRoleSelections,
+            ProductSchema classSchemas, boolean workingProject, List<TemplateGroupSnapshot> templateGroups) {
+        return compile(model, pool, persistedRoleSelections, classSchemas,
+                population -> !workingProject || population.isImported(), templateGroups, null);
+    }
+
+    public static ProductDomain compileBuiltGroups(GeneratedProjectModel model, List<WikidataDynamicObject> pool,
+                                                   ProductSchema classSchemas, BuiltGroupMembership membership) {
+        return compile(model, pool, Map.of(), classSchemas, population -> true, null, membership);
     }
 
     private static ProductDomain compile(
             GeneratedProjectModel model, List<WikidataDynamicObject> pool,
             Map<String, ? extends List<? extends Viewable>> persistedRoleSelections,
-            ProductSchema classSchemas, Predicate<PopulationSelection> includePopulation) {
+            ProductSchema classSchemas, Predicate<PopulationSelection> includePopulation,
+            List<TemplateGroupSnapshot> templateGroups, BuiltGroupMembership membership) {
         // A modeled entity field is a typed boundary. Enforce it again at the serving
         // boundary as well as at generation finalization: an older or externally supplied
         // snapshot must not turn an unstamped or incompatible QID into a dead reference.
@@ -179,16 +195,9 @@ public final class ProductCompiler {
         // The schema view is built lazily (only if the user opens it) and captures
         // the declared model so it can show ModelClass ↔ ProductClass side by side.
         // ProductDomain is generic — the wikidata universe is supplied here.
-        java.util.List<objectview.viewconfig.DomainGroupRoot> groupRoots =
-                configuredGroupRoots(model, pool);
         return new ProductDomain(schema, pool, WikidataDynamicObject.class,
                 () -> new domain.transform.app.ProductSchemaInspector(model, schema),
-                roleSelections, groupRoots);
-    }
-
-    private static List<objectview.viewconfig.DomainGroupRoot> configuredGroupRoots(
-            GeneratedProjectModel model, List<WikidataDynamicObject> pool) {
-        return domain.transform.app.ConfiguredGroups.rootBindings(model, pool);
+                roleSelections, ConfiguredGroups.rootBindings(model, pool, templateGroups, membership));
     }
 
     /** Match generated instances' cardinality when the saved pool holds a compact

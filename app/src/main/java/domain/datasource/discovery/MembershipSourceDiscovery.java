@@ -5,6 +5,7 @@ import domain.build.MembershipBuild;
 import domain.config.FieldSourceBindings;
 import domain.config.GeneratedProjectModel;
 import domain.config.GroupClassSpec;
+import domain.config.GroupTemplate;
 import domain.datasource.api.SourceBindingSlot;
 import domain.datasource.evidence.SourceDocument;
 import domain.datasource.evidence.WikipediaArticle;
@@ -127,11 +128,13 @@ public final class MembershipSourceDiscovery {
         if (model == null) return List.of();
         var available = new ArrayList<Scope>();
         for (var type : model.classes()) {
-            if (type.groupSpec() == null) continue;
+            var group = GroupTemplate.forSource(model, type);
+            var member = group == null ? null : group.memberClass(model);
+            if (member == null) continue;
             type.effectiveFields(model).stream()
-                    .filter(field -> field.name().equals(type.groupSpec().membersField()))
+                    .filter(field -> field.name().equals(group.membersField()))
                     .filter(GroupClassSpec::acceptsMembersField).findFirst()
-                    .ifPresent(field -> available.add(new Scope(type.className(), field.name(), field.entityClassName())));
+                    .ifPresent(field -> available.add(new Scope(type.className(), field.name(), member.className())));
         }
         return List.copyOf(available);
     }

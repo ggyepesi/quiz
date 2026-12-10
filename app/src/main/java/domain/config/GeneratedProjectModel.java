@@ -37,6 +37,9 @@ public class GeneratedProjectModel {
     @com.fasterxml.jackson.annotation.JsonInclude(
             com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
     private final List<TextSource> textSources = new ArrayList<>();
+    @com.fasterxml.jackson.annotation.JsonInclude(
+            com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+    private final List<GroupTemplate> groupTemplates = new ArrayList<>();
     private final List<EntityKindRule> entityKindRules = new ArrayList<>();
     private final List<EntityRepresentationRule> entityRepresentationRules = new ArrayList<>();
     private final List<ModelImport> imports = new ArrayList<>();
@@ -259,6 +262,23 @@ public class GeneratedProjectModel {
 
     public List<EntityKindRule> entityKindRules() {
         return Collections.unmodifiableList(entityKindRules);
+    }
+
+    public List<GroupTemplate> groupTemplates() { return List.copyOf(groupTemplates); }
+
+    public GroupTemplate findGroupTemplate(String id) {
+        return groupTemplates.stream().filter(value -> value.id().equals(id)).findFirst().orElse(null);
+    }
+
+    public void putGroupTemplate(GroupTemplate template) {
+        groupTemplates.removeIf(value -> value.id().equals(template.id()));
+        groupTemplates.add(template);
+    }
+
+    public boolean removeGroupTemplate(String id) {
+        if (classes.stream().flatMap(clazz -> clazz.fields().stream())
+                .anyMatch(field -> id.equals(field.membershipTemplateId()))) return false;
+        return groupTemplates.removeIf(template -> template.id().equals(id));
     }
 
     /** The texts this project declares or imports; a recipe is offered only these. */
@@ -553,6 +573,8 @@ public class GeneratedProjectModel {
         this.selections.addAll(other.selections);
         this.textSources.clear();
         this.textSources.addAll(other.textSources);
+        this.groupTemplates.clear();
+        this.groupTemplates.addAll(other.groupTemplates);
         this.entityKindRules.clear();
         this.entityKindRules.addAll(other.entityKindRules);
         this.entityRepresentationRules.clear();
@@ -1146,6 +1168,7 @@ public class GeneratedProjectModel {
         for (TextSource source : textSources) {
             if (source != null) c.textSources.add(source.copy());
         }
+        c.groupTemplates.addAll(groupTemplates);
         for (EntityKindRule rule : entityKindRules) {
             if (rule != null) c.entityKindRules.add(rule.copy());
         }

@@ -1,5 +1,9 @@
 package domain.transform.app;
 
+import dataset.DomainStorage;
+import domain.build.ProjectLoad;
+import domain.build.ProjectSave;
+import domain.curation.ManualCuration;
 import domain.datasource.evidence.CategoryMembership;
 import domain.datasource.evidence.SourceDocument;
 import domain.datasource.schema.FieldType;
@@ -18,7 +22,6 @@ import domain.config.GeneratedClassModel;
 import domain.config.GeneratedFieldModel;
 import domain.config.GeneratedProjectModel;
 import domain.config.GeneratedProjectModelStore;
-import domain.config.GroupClassSpec;
 import objectview.Viewable;
 
 import javax.swing.SwingUtilities;
@@ -28,6 +31,7 @@ import java.nio.file.Path;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -64,7 +68,7 @@ class ConfiguredGroupsTest {
         assertTrue(parent.getMembers().isEmpty(), "Child groups are separate from direct members");
         var group = parent.getChildren().iterator().next();
         assertEquals(parent, group.getParent());
-        assertEquals(List.of("genus"), FieldSet.of(group).read("taxonomicRanks"));
+        assertEquals(List.of("genus"), FieldSet.of(group.description()).read("taxonomicRanks"));
         assertEquals(List.of(grandFir), List.copyOf(group.getMembers()));
         assertEquals(List.of("species"), FieldSet.of(grandFir).read("taxonomicRanks"));
     }
@@ -84,15 +88,17 @@ class ConfiguredGroupsTest {
         noble.type("Tree");
         abies.put("childTaxa", List.of(grandFir));
         subfamily.put("childTaxa", List.of(abies, noble));
-        var taxon = model.findClass("Taxon");
+        var template = model.groupTemplates().getFirst();
         var instances = List.<Viewable>of(abies, grandFir, subfamily, noble);
 
-        taxon.groupSpec(new GroupClassSpec("childTaxa", true, false));
         var direct = ConfiguredGroups.materialize(model, instances).getFirst().root()
                 .getChildren().iterator().next();
         assertEquals(List.of(noble), List.copyOf(direct.getMembers()));
 
-        taxon.groupSpec(new GroupClassSpec("childTaxa", true, true));
+        model.putGroupTemplate(new domain.config.GroupTemplate(template.id(), template.name(), template.sourceClassId(),
+                template.descriptionField(), template.membersField(), template.childrenField(), true,
+                template.generatedGroups(), template.memberClassId(), template.memberClassName(),
+                template.parentField(), template.populationSelectionId(), template.populationSelectionName()));
         var rolledUp = ConfiguredGroups.materialize(model, instances).getFirst().root()
                 .getChildren().iterator().next();
         assertEquals(List.of(noble, grandFir), List.copyOf(rolledUp.getMembers()));
@@ -102,10 +108,10 @@ class ConfiguredGroupsTest {
 
     @Test void theChildMemberChoiceIsSavedOnlyWhenOn() throws Exception {
         var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
-        assertEquals("{\"membersField\":\"childTaxa\"}",
-                mapper.writeValueAsString(new GroupClassSpec("childTaxa")));
-        var on = new GroupClassSpec("childTaxa", false, true);
-        assertEquals(on, mapper.readValue(mapper.writeValueAsString(on), GroupClassSpec.class));
+        var off = new domain.config.GroupTemplate("decl:t", "Taxa", "decl:s", "", "childTaxa", "");
+        assertFalse(mapper.writeValueAsString(off).contains("includeChildGroupMembers"));
+        var on = new domain.config.GroupTemplate("decl:t", "Taxa", "decl:s", "", "childTaxa", "", true, List.of());
+        assertEquals(on, mapper.readValue(mapper.writeValueAsString(on), domain.config.GroupTemplate.class));
     }
 
     @Test void childGroupsAndMembersCanBeDifferentDeclaredClasses() throws Exception {
@@ -116,9 +122,8 @@ class ConfiguredGroupsTest {
         family.addField("members", FieldType.ENTITY, FieldCardinality.COLLECTION).entityClassName("Language");
         family.addField("subfamilies", FieldType.ENTITY, FieldCardinality.COLLECTION)
                 .entityClassName("LanguageFamily");
-        var spec = new GroupClassSpec("members", false, true, false, List.of(), "subfamilies");
-        var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
-        family.groupSpec(mapper.readValue(mapper.writeValueAsString(spec), GroupClassSpec.class));
+        model.putGroupTemplate(new domain.config.GroupTemplate(domain.config.DeclarationIds.create(),
+                "LanguageFamily groups", family.declarationId(), "", "members", "subfamilies", true, List.of()));
 
         var finnish = new WikidataDynamicObject("Q1412", "Finnish");
         finnish.type("Language");
@@ -130,7 +135,7 @@ class ConfiguredGroupsTest {
         uralic.put("subfamilies", List.of(finnic));
 
         var instances = List.of(uralic, finnic, finnish);
-        var binding = ConfiguredGroups.presentationBindings(model, instances, instances).getFirst();
+        var binding = ConfiguredGroups.presentationBindings(model, instances).getFirst();
         assertEquals("LanguageFamily", binding.groupClass());
         assertEquals("Language", binding.memberClass());
         assertEquals("subfamilies", binding.outlineField());
@@ -157,7 +162,7 @@ class ConfiguredGroupsTest {
         var instances = List.of(ymir, thrym);
         var compiled = domain.compile.transform.ProductCompiler.compile(model, instances);
 
-        assertTrue(ConfiguredGroups.presentationBindings(model, instances, instances).isEmpty());
+        assertTrue(ConfiguredGroups.presentationBindings(model, instances).isEmpty());
         assertTrue(compiled.groupRootBindings().isEmpty());
         assertEquals(List.of("Ymir", "Thrym"), compiled.instancesOf("NorseGiant").stream()
                 .map(Viewable::getDisplayName).toList());
@@ -196,12 +201,13 @@ class ConfiguredGroupsTest {
                         + "not only its primary type");
     }
 
-    @Test void aCategoryPopulationNamesTheOneRootGroup() {
+    /** The template's authored name names its one root group; it is no longer read off
+     *  the group class's population category. */
+    @Test void theTemplateNamesTheOneRootGroup() {
         Fixture fixture = fixture();
-        fixture.model().findClass("DeityGroup").populationSource(
-                new domain.datasource.api.SourceRecipe("wikipedia", "category-members",
-                        java.util.Map.of("category",
-                                "Category:Groups of Egyptian deities", "limit", "100")));
+        var template = fixture.model().groupTemplates().getFirst();
+        fixture.model().putGroupTemplate(new domain.config.GroupTemplate(template.id(), "Groups of Egyptian deities",
+                template.sourceClassId(), "", "members", ""));
 
         ConfiguredGroups.Binding binding = ConfiguredGroups.materialize(
                 fixture.model(), List.of(fixture.group(), fixture.member())).getFirst();
@@ -275,7 +281,7 @@ class ConfiguredGroupsTest {
         fixture.model().addClass(second);
         second.addField("members", FieldType.ENTITY, FieldCardinality.COLLECTION)
                 .entityClassName("Deity");
-        second.groupSpec(new GroupClassSpec("members"));
+        fixture.model().putGroupTemplate(new domain.config.GroupTemplate("DeityGroup groups", second, "", "members", ""));
         WikidataDynamicObject other = new WikidataDynamicObject("Q3", "Other group");
         other.type("OtherDeityGroup");
         other.directClasses(java.util.Set.of("OtherDeityGroup"));
@@ -352,6 +358,35 @@ class ConfiguredGroupsTest {
                 "saving again still writes no configured group, so nothing duplicates");
     }
 
+    @Test void savingAnOpenDomainKeepsTheGroupCurationInItsSidecar(@TempDir Path dir) throws Exception {
+        var fixture = fixture();
+        var model = fixture.model();
+        model.name("Egyptian Gods");
+        var storage = DomainStorage.in(dir.toFile());
+        ProjectSave.plan(new ProjectSave.Input(model,
+                new ProjectSave.Run(List.of(fixture.member(), fixture.group()), List.of(), null, model),
+                null, List.of()), storage).write();
+        var snapshot = storage.snapshotFile(model.name());
+        var modelFile = storage.modelFile(model.name());
+        var domain = DomainCatalog.openProject(snapshot, modelFile, storage);
+        var target = ConfiguredGroups.membershipTarget(domain, "DeityGroup", "Q233458", "members");
+        ConfiguredGroups.editMembership(domain, target.group(), target.directMembers().getFirst(), false);
+
+        new DomainSaver(storage).save(model.name(), domain.memberRoots(), domain);
+        var saved = ProjectLoad.read(snapshot).templateGroups().getFirst().nodes().getFirst();
+        assertEquals(List.of("Q1"), saved.members().stream().map(ref -> ref.id()).toList());
+        var reopened = DomainCatalog.openProject(snapshot, modelFile, storage);
+        assertTrue(ConfiguredGroups.membershipTarget(reopened, "DeityGroup", "Q233458", "members")
+                .directMembers().isEmpty());
+
+        var curation = ManualCuration.forSnapshot(snapshot);
+        curation.remove(target.group().identityTypeName(), target.group().getIdentifier(), "members");
+        curation.save();
+        var restored = DomainCatalog.openProject(snapshot, modelFile, storage);
+        assertEquals(List.of("Q1"), ConfiguredGroups.membershipTarget(restored, "DeityGroup", "Q233458", "members")
+                .directMembers().stream().map(Viewable::getIdentifier).toList());
+    }
+
     @Test void aMemberTypeWithoutASavedTreeGetsAnAllRootOverItsInstances() {
         Fixture fixture = fixture();
 
@@ -390,9 +425,9 @@ class ConfiguredGroupsTest {
 
     @Test void aLinkedDisplayCaptionHasNoEmptyDisclosure() throws Exception {
         Fixture fixture = fixture();
-        objectview.group.ViewableGroup<?> group = ConfiguredGroups.materialize(
-                fixture.model(), List.of(fixture.group(), fixture.member()))
-                .getFirst().root().getChildren().iterator().next();
+        // A group's own fields are its description and membership evidence; the record
+        // that describes it carries the sources link.
+        Viewable group = fixture.group();
         Object sources = FieldSet.of(group).read(domain.provenance.InstanceSources.FIELD);
         RenderContext context = new RenderContext();
         context.setCollectionExpanded(sources, true);
@@ -428,7 +463,7 @@ class ConfiguredGroupsTest {
         GeneratedFieldModel members = groups.addField(
                 "members", FieldType.ENTITY, FieldCardinality.COLLECTION);
         members.entityClassName("Deity");
-        groups.groupSpec(new GroupClassSpec("members"));
+        model.putGroupTemplate(new domain.config.GroupTemplate(groups.className() + " groups", groups, "", "members", ""));
 
         WikidataDynamicObject member = new WikidataDynamicObject("Q1", "A deity");
         member.type("Deity");

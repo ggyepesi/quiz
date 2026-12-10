@@ -1,10 +1,14 @@
 package domain.config;
 
+import dataset.DomainStorage;
 import domain.build.DomainSave;
 import domain.build.GenerationPipeline;
 import domain.build.GraphDiscoveryResultStore;
 import domain.build.GraphResults;
+import domain.build.ProjectLoad;
+import domain.build.ProjectSave;
 import domain.compile.rule.RuleIncludedField;
+import domain.compile.transform.ProductCompiler;
 import domain.datasource.EntityRef;
 import domain.datasource.graph.GraphDiscoveryConfiguration.StartNode;
 import domain.datasource.graph.GraphRelation;
@@ -13,6 +17,10 @@ import domain.datasource.graph.execution.GraphDiscoveryExecutor;
 import domain.datasource.graph.store.GraphAdjacencyCoverage;
 import domain.datasource.graph.store.GraphEdge;
 import domain.datasource.graph.store.InMemoryGraphStore;
+import domain.datasource.schema.FieldType;
+import domain.runtime.WikidataDynamicObject;
+import domain.transform.app.ConfiguredGroups;
+import objectview.group.ViewableGroup;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -41,6 +49,92 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class TaxonomyIsOneImportedModelTest {
     private static final File DATA = new File("../data/wikidata");
+
+    @Test void mammalsBuildsGroupChildrenFromInScopeParentsAndMembersFromItsOwnSource(@TempDir File directory)
+            throws Exception {
+        var model = new GeneratedProjectModelStore().load(new File(DATA, "mammals/mammals.model.json"));
+        var template = model.groupTemplates().getFirst();
+        assertEquals("Felidae and Canidae taxonomy", template.population(model).name());
+        assertEquals("parentTaxa", template.parentField());
+        assertEquals("childTaxa", template.membersField());
+        assertEquals("Mammal", template.memberClass(model).className());
+
+        var outside = record("Q1", "Taxon", "Outside the published population");
+        var order = record("Q25306", "Taxon", "Carnivora");
+        var family = record("Q25324", "Taxon", "Canidae");
+        var genus = record("Q12061410", "Taxon", "Lycaon");
+        var species = record("Q173651", "Mammal", "African wild dog");
+        var subspecies = record("Q20907543", "Mammal", "Cape wild dog");
+        order.put("parentTaxa", List.of(outside));
+        family.put("parentTaxa", List.of(order));
+        genus.put("parentTaxa", List.of(family));
+        species.put("parentTaxa", List.of(genus));
+        subspecies.put("parentTaxa", List.of(species, genus));
+        genus.put("childTaxa", List.of(species, family));
+        species.put("childTaxa", List.of(subspecies));
+        var pool = List.of(outside, order, family, genus, species, subspecies);
+
+        var domain = ProductCompiler.compile(model, pool);
+        var binding = ConfiguredGroups.presentationBindings(domain).getFirst();
+        assertEquals("Mammal", binding.memberClass());
+        var orderGroup = child(binding.root(), "Carnivora");
+        assertEquals(1, binding.root().getChildren().size(), "The named population bounds the tree");
+        var genusGroup = child(child(orderGroup, "Canidae"), "Lycaon");
+        var speciesGroup = child(genusGroup, "African wild dog");
+        assertSame(child(genusGroup, "Cape wild dog"), child(speciesGroup, "Cape wild dog"));
+        assertEquals(List.of(species), List.copyOf(genusGroup.getMembers()),
+                "A Taxon-only value and a child link cannot add Mammal members");
+        assertEquals(List.of(subspecies), List.copyOf(speciesGroup.getMembers()));
+
+        var storage = DomainStorage.in(directory);
+        var run = new ProjectSave.Run(pool, List.of(), null, model);
+        ProjectSave.plan(new ProjectSave.Input(model, run, null, List.of()), storage).write();
+        var saved = ProjectLoad.read(storage.snapshotFile(model.name())).templateGroups().getFirst();
+        var savedGenus = saved.nodes().stream().filter(node -> "Lycaon".equals(node.label())).findFirst().orElseThrow();
+        assertEquals(2, savedGenus.children().size());
+        assertEquals(List.of("Q173651"), savedGenus.members().stream().map(member -> member.id()).toList());
+        assertFalse(saved.nodes().stream().anyMatch(node -> "Q1".equals(node.description().id())));
+    }
+
+    @Test void descriptionClassCannotBeClaimedByTwoGroupTemplates() {
+        var model = new GeneratedProjectModel();
+        var source = model.rootClass();
+        source.addField("members", FieldType.ENTITY, FieldCardinality.COLLECTION)
+                .entityClassName(source.className());
+        var first = new GroupTemplate("First", source, "", "members", "");
+        var second = new GroupTemplate("Second", source, "", "members", "");
+        model.putGroupTemplate(first);
+        assertTrue(second.problems(model).stream().anyMatch(message -> message.startsWith("Only one group template")));
+    }
+
+    /** Membership acquisition and curation find a class's template by its group records, so a
+     *  second template over the same records is refused even when it describes them differently. */
+    @Test void groupRecordsCannotBeClaimedByTwoGroupTemplates() {
+        var model = new GeneratedProjectModel();
+        var source = model.rootClass();
+        source.addField("members", FieldType.ENTITY, FieldCardinality.COLLECTION)
+                .entityClassName(source.className());
+        var detail = new GeneratedClassModel("Detail");
+        model.addClass(detail);
+        source.addField("detail", FieldType.ENTITY, FieldCardinality.SINGLE).entityClassName("Detail");
+        var first = new GroupTemplate("First", source, "", "members", "");
+        var second = new GroupTemplate("Second", source, "detail", "members", "");
+        model.putGroupTemplate(first);
+        assertEquals(List.of("Only one group template can use " + source.className() + " for its group records."),
+                second.problems(model));
+        assertSame(first, GroupTemplate.forSource(model, source));
+    }
+
+    private static ViewableGroup<?> child(ViewableGroup<?> parent, String label) {
+        return parent.getChildren().stream().filter(group -> label.equals(group.getDisplayName()))
+                .findFirst().orElseThrow();
+    }
+
+    private static WikidataDynamicObject record(String id, String type, String label) {
+        var record = new WikidataDynamicObject(id, label);
+        record.type(type);
+        return record;
+    }
 
     @ParameterizedTest
     @ValueSource(strings = {"trees/trees.model.json", "mammals/mammals.model.json",
@@ -98,7 +192,10 @@ class TaxonomyIsOneImportedModelTest {
     @ValueSource(strings = {"cats", "canidae", "taxonomy"})
     void buildAdmitsLinkedSubspeciesToTheConfiguredOutputClass(String key) throws Exception {
         var model = new GeneratedProjectModelStore().load(new File(DATA, key + "/" + key + ".model.json"));
-        assertTrue(model.findClass("Taxon").groupSpec().includeMemberBranches());
+        // The taxon outline declares which taxa are its members; a subclass is no longer
+        // inferred from which records are direct Taxon instances.
+        assertEquals("taxonomy".equals(key) ? "Taxon" : "MammalSpecies",
+                model.groupTemplates().getFirst().memberClass(model).className());
         var declaration = model.findClass("TaxonDescendantDiscovery");
         boolean owner = "taxonomy".equals(key);
         assertEquals(owner ? "" : "Taxonomy", declaration.importedFrom());

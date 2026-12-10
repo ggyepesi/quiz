@@ -5,6 +5,7 @@ import domain.config.BuildOperation;
 import domain.config.ConfigurationReferenceInventory;
 import domain.config.CorroboratedMembershipInputs;
 import domain.config.GeneratedProjectModel;
+import domain.config.GroupTemplate;
 import domain.config.MembershipPattern;
 import domain.config.ModelSourceExecutionPlan;
 import domain.curation.ManualCuration;
@@ -316,8 +317,7 @@ public final class BuildSources {
             var authoredSites = sites.get(step.binding());
             var site = authoredSites == null ? null : authoredSites.pollFirst();
             var field = target.fieldPath();
-            boolean groupMembers = scope == BindingScope.FIELD_VALUE && owner != null
-                    && owner.groupSpec() != null && owner.groupSpec().membersField().equals(field);
+            boolean groupMembers = scope == BindingScope.FIELD_VALUE && GroupTemplate.suppliesMembers(model, owner, field);
             String contributionTarget = groupMembers ? target.description() : target.className();
             if (!groupMembers && target.contextual()) {
                 contributionTarget += " (when produced by " + target.contextClassName() + "."

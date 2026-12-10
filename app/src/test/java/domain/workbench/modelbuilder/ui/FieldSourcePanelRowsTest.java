@@ -19,7 +19,6 @@ import domain.config.GeneratedClassModel;
 import domain.config.GeneratedFieldModel;
 import domain.config.GeneratedProjectModel;
 import domain.config.GeneratedProjectModelStore;
-import domain.config.GroupClassSpec;
 import domain.config.StatementClassSource;
 import domain.config.StatementFieldSemantics;
 import domain.config.OwnedFieldSource;
@@ -61,7 +60,7 @@ class FieldSourcePanelRowsTest {
         members.cardinality(FieldCardinality.COLLECTION);
         var project = projectContaining(members, true);
         var owner = project.declaringClass(members);
-        owner.groupSpec(new GroupClassSpec("members"));
+        project.putGroupTemplate(new domain.config.GroupTemplate(owner.className() + " groups", owner, "", "members", ""));
         var ordinary = owner.addField("ordinary", FieldType.ENTITY, FieldCardinality.COLLECTION);
         ordinary.entityClassName("Deity");
         javax.swing.SwingUtilities.invokeAndWait(() -> {

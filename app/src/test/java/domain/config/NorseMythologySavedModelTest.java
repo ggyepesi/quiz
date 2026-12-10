@@ -98,7 +98,9 @@ class NorseMythologySavedModelTest {
         assertFalse(presentInWork.unclassedEntity());
         GeneratedClassModel group = model.findClass("MythologicalGroup");
         GeneratedFieldModel members = field(group, "members");
-        assertEquals("members", group.groupSpec().membersField());
+        var template = model.groupTemplates().stream()
+                .filter(value -> value.source(model) == group).findFirst().orElseThrow();
+        assertEquals("members", template.membersField());
         assertEquals("MythologicalEntity", members.entityClassName());
         assertTrue(members.sourceBindings().stream().anyMatch(binding ->
                 binding.target().slot() == SourceBindingSlot.PRIMARY_FIELD_VALUE
@@ -141,7 +143,9 @@ class NorseMythologySavedModelTest {
         for (String formerClass : List.of("Jotunn", "NorseDwarf", "NorseGiant", "NorseDeity", "NorseRealm")) {
             assertNull(model.findClass(formerClass), formerClass);
         }
-        var groups = model.findClass("NorseGroup").groupSpec().generatedGroups();
+        var template = model.groupTemplates().stream()
+                .filter(value -> value.source(model) == model.findClass("NorseGroup")).findFirst().orElseThrow();
+        var groups = template.generatedGroups();
         assertEquals(List.of("Jötnar", "Norse dwarfs", "Norse giants", "Norse deities", "Norse realms"),
                 groups.stream().map(GeneratedGroupRule::name).toList());
         assertEquals("Q210053", groups.getFirst().existingQid());
@@ -197,7 +201,7 @@ class NorseMythologySavedModelTest {
             assertTrue(animalQuery.contains("wdt:" + property),
                     "animals inherit the shared mythological-being field " + property);
         }
-        assertEquals("members", model.findClass("NorseGroup").groupSpec().membersField());
+        assertEquals("members", template.membersField());
         var sourcePlan = ModelSourceExecutionPlan.compileStored(
                 model, domain.datasource.Datasources.standard());
         assertTrue(sourcePlan.steps().stream().anyMatch(step ->

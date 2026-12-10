@@ -590,6 +590,13 @@ public class WikidataDynamicObject extends objectview.ViewableAdapter
         viewFields = null;
     }
 
+    /** Add one computed value to this view without storing a second copy of its source data. */
+    public void runtimeFieldValue(String field, Object value) {
+        if (runtimeFields == null) runtimeFields = new LinkedHashMap<>();
+        runtimeFields.put(field, value);
+        viewFields = null;
+    }
+
     /** Read a view-only value from the current stored fields, without writing it to the pool. */
     public void runtimeFieldProjection(String field,
             java.util.function.Function<Map<String, Object>, Object> projection) {

@@ -4,7 +4,6 @@ import domain.build.MembershipBuild.Inspection;
 import domain.config.FieldCardinality;
 import domain.config.FieldSourceBindings;
 import domain.config.GeneratedProjectModel;
-import domain.config.GroupClassSpec;
 import domain.datasource.api.SourceBinding;
 import domain.datasource.api.SourceBindingSlot;
 import domain.datasource.api.SourceBindingTarget;
@@ -64,7 +63,7 @@ class MembershipReviewPresentationTest {
         model.name("Egyptian Gods Membership Pilot");
         var owner = model.getOrCreateClass("DeityGroup");
         model.getOrCreateClass("Deity");
-        owner.groupSpec(new GroupClassSpec("members"));
+        model.putGroupTemplate(new domain.config.GroupTemplate(owner.className() + " groups", owner, "", "members", ""));
         var field = owner.addField("members", FieldType.ENTITY, FieldCardinality.COLLECTION);
         field.entityClassName("Deity");
         field.corroboratedMembership(true);

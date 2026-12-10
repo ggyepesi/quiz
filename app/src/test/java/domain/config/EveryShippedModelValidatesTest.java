@@ -24,6 +24,20 @@ class EveryShippedModelValidatesTest {
     /** Deliberately invalid shipped models only; every entry must still match. */
     private static final List<Allowance> ALLOWANCES = List.of();
 
+    @Test void checkedInProjectsAndDemosUseGroupTemplates() throws Exception {
+        // The class-level group declaration no longer exists (#622); a file still carrying it
+        // would lose its groups without notice, so the shipped files must not mention it.
+        var oldDeclarations = new ArrayList<Path>();
+        for (var root : List.of(Path.of("../data/wikidata"), Path.of("../demo"))) {
+            try (var paths = Files.walk(root)) {
+                for (var file : paths.filter(path -> path.getFileName().toString().endsWith(".model.json")).toList()) {
+                    if (Files.readString(file).contains("\"groupSpec\"")) oldDeclarations.add(file);
+                }
+            }
+        }
+        assertEquals(List.of(), oldDeclarations);
+    }
+
     @Test
     void everyShippedModelHasNoUnacknowledgedValidationErrors() throws Exception {
         Path root = Path.of("../data/wikidata");

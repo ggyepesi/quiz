@@ -1,6 +1,8 @@
 package domain.build;
 
 import dataset.DomainStorage;
+import domain.transform.app.ConfiguredGroups;
+import domain.transform.app.DomainCatalog;
 import domain.config.BuildOperation;
 import domain.config.FieldCardinality;
 import domain.config.FieldSourceBindings;
@@ -32,6 +34,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -274,6 +277,7 @@ class WikipediaBuildLinksTest {
         assertEquals(ProjectBuild.State.CURRENT, report.outcome(), report::toString);
         assertEquals(List.of("Q58373", "Q29409", "Q190521"),
                 members(fixture, "Q2984900").stream().map(Viewable::getIdentifier).toList());
+        assertNull(savedOwner(fixture, "Q2984900").get("members"), "Build leaves the class field alone");
         assertEquals("1353673520", savedOwner(fixture, "Q2984900").wikipediaArticle().document().revision());
         assertTrue(members(fixture, "Q1518117").isEmpty(), "keep an untargeted group with no members");
         assertEquals(1, reads.get());
@@ -374,7 +378,7 @@ class WikipediaBuildLinksTest {
         }
         var field = group.addField("members", FieldType.ENTITY, FieldCardinality.COLLECTION);
         field.entityClassName(member.className());
-        group.groupSpec(new domain.config.GroupClassSpec(field.name()));
+        model.putGroupTemplate(new domain.config.GroupTemplate(group.className() + " groups", group, "", field.name(), ""));
         FieldSourceBindings.put(field, new SourceBinding(SourceBindingTarget.fieldValue(
                 group.className(), field.name(), SourceBindingSlot.CANDIDATE_EVIDENCE),
                 new SourceRecipe(WikipediaDatasourceProvider.ID, WikipediaDatasourceProvider.ARTICLE_SENTENCE_LINKS,
@@ -464,6 +468,12 @@ class WikipediaBuildLinksTest {
     }
 
     private static List<Viewable> members(Fixture fixture, String qid) throws Exception {
+        if (!fixture.model().groupTemplates().isEmpty()) {
+            var storage = fixture.storage();
+            String project = fixture.model().name();
+            var domain = DomainCatalog.openProject(storage.snapshotFile(project), storage.modelFile(project), storage);
+            return ConfiguredGroups.membershipTarget(domain, "DeityGroup", qid, "members").directMembers();
+        }
         var value = savedOwner(fixture, qid).get("members");
         return value == null ? List.of()
                 : ((Collection<?>) value).stream().map(Viewable.class::cast).toList();

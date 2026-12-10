@@ -234,61 +234,20 @@ class ClassSourcePanelTest {
         throw new AssertionError("category-members is not offered as a population source");
     }
 
-    @Test void groupSemanticsAreAnExplicitPersistedClassChoice() {
+    /** A group is its own construct, declared by a group template (#622). The class settings
+     *  once had a Group choice that made the class a group, and with it every group-only field;
+     *  that is the drift #622 undoes, so the class editor offers no group setting at all. */
+    @Test void aClassHasNoGroupSettingBecauseAGroupIsDeclaredByATemplate() {
         GeneratedClassModel group = new GeneratedClassModel("DeityGroup");
         group.addField("members", domain.datasource.schema.FieldType.ENTITY,
                 domain.config.FieldCardinality.COLLECTION)
                 .entityClassName("Deity");
         ClassSourcePanel panel = panelFor(group);
         panel.edit(group);
-        JComboBox<?> choice = named(panel, "class.groupMembersField", JComboBox.class);
-
-        assertFalse(choice.isVisible());
-        named(panel, "class.group", JCheckBox.class).doClick();
-        assertTrue(choice.isVisible());
-        assertEquals("members", choice.getSelectedItem(), "an existing list is offered before a new field");
-        assertFalse(named(panel, "class.newMembersFieldName", javax.swing.JTextField.class).getParent().isVisible(),
-                "no new field is proposed while an existing one is chosen");
-        panel.applyEdits();
-
-        assertEquals("members", group.groupSpec().membersField());
-        panel.edit(group);
-        assertEquals("members", choice.getSelectedItem());
-    }
-
-    @Test void aGroupCanUseItsMembersOrASeparateFieldForChildren() {
-        var taxon = new GeneratedClassModel("Taxon");
-        taxon.addField("childTaxa", domain.datasource.schema.FieldType.ENTITY,
-                domain.config.FieldCardinality.COLLECTION).entityClassName("Taxon");
-        taxon.addField("species", domain.datasource.schema.FieldType.ENTITY,
-                domain.config.FieldCardinality.COLLECTION).entityClassName("Species");
-        ClassSourcePanel panel = panelFor(taxon);
-        panel.edit(taxon);
-        JComboBox<?> members = named(panel, "class.groupMembersField", JComboBox.class);
-        JComboBox<?> children = named(panel, "class.groupChildrenField", JComboBox.class);
-        var rollUp = named(panel, "class.childGroupMembers", javax.swing.JCheckBox.class);
-
-        named(panel, "class.group", JCheckBox.class).doClick();
-        members.setSelectedItem("species");
-        assertTrue(children.isVisible());
-        assertFalse(rollUp.isVisible(), "the option applies once a children field is chosen");
-        children.setSelectedItem("childTaxa");
-        assertTrue(rollUp.isVisible());
-        panel.applyEdits();
-        assertEquals("species", taxon.groupSpec().membersField());
-        assertEquals("childTaxa", taxon.groupSpec().childGroupsField());
-        panel.edit(taxon.copy());
-        assertEquals("childTaxa", children.getSelectedItem());
-        panel.edit(taxon);
-        members.setSelectedItem("childTaxa");
-        assertFalse(children.isVisible());
-        assertTrue(rollUp.isVisible());
-        assertFalse(rollUp.isSelected(), "groups keep their own members unless chosen");
-        rollUp.doClick();
-        panel.applyEdits();
-        assertTrue(taxon.groupSpec().includeChildGroupMembers());
-        panel.edit(taxon.copy());
-        assertTrue(rollUp.isSelected());
+        for (String name : List.of("class.group", "class.groupMembersField", "class.groupChildrenField",
+                "class.childGroupMembers", "class.generatedGroups")) {
+            assertNull(namedOrNull(panel, name, Component.class), name);
+        }
     }
 
     @Test void hidingAClassFromQuizAppIsAnExplicitClassChoice() {

@@ -1,5 +1,6 @@
 package domain.transform.ui;
 
+import domain.transform.app.ConfiguredGroups;
 import domain.workbench.ui.InstanceMultiView;
 import domain.curation.FieldRulePromoter;
 import domain.datasource.api.SourceBinding;
@@ -609,8 +610,8 @@ public final class TransformWorkbenchPanel extends JPanel implements AutoCloseab
 
     private DomainField datasourceTargetField(RenderedScope scope) {
         if (scope != null) {
-            domain.transform.app.ConfiguredGroups.Binding binding =
-                    domain.transform.app.ConfiguredGroups.bindingForGroupClass(
+            ConfiguredGroups.Binding binding =
+                    ConfiguredGroups.bindingForGroupClass(
                             controller.domain().groupRootBindings(), scope.selectedType());
             if (binding != null && activeGroup != null && activeGroup.getKeyRef() != null) {
                 DomainField members = groupMembersField(binding);
@@ -705,8 +706,8 @@ public final class TransformWorkbenchPanel extends JPanel implements AutoCloseab
                 try {
                     objectview.group.ViewableGroup<?> root = get();
                     renderHolder.removeAll();
-                    domain.transform.app.ConfiguredGroups.Binding configuredGroupClass =
-                            domain.transform.app.ConfiguredGroups.bindingForGroupClass(
+                    ConfiguredGroups.Binding configuredGroupClass =
+                            ConfiguredGroups.bindingForGroupClass(
                                     controller.domain().groupRootBindings(), type);
                     renderHolder.add(configuredGroupClass == null
                                     ? groupView(root, memberType(root, type), generation, type)
@@ -1514,35 +1515,36 @@ public final class TransformWorkbenchPanel extends JPanel implements AutoCloseab
      * exist only for inspection/navigation.
      */
     private JComponent configuredGroupClassView(
-            domain.transform.app.ConfiguredGroups.Binding binding,
+            ConfiguredGroups.Binding binding,
             int generation,
             String selectedType) {
         objectview.render.RenderContext shared = new objectview.render.RenderContext();
         shared.setValueLinker(wikidata.ui.WikidataLinks.valueLinker());
         GroupMembersView grouped = new GroupMembersView(binding.root(), group ->
-                configuredGroupMembersPanel("Members of " + group.getDisplayName(),
-                        new ArrayList<>(group.getMembers()), binding.memberClass(), shared),
-                JSplitPane.HORIZONTAL_SPLIT, false, 0.31, true, shared);
+                flatView(new ArrayList<>(group.getMembers()), binding.memberClass(), shared, ignored -> { }),
+                JSplitPane.HORIZONTAL_SPLIT, 0.31, shared, binding.memberClass());
         GroupTreeView groups = grouped.groups();
         groups.setMultipleSelectionEnabled(true);
+        var viewed = controller.domain();
+        var membership = curation() == null ? null : new GroupEditingActions.MembershipActions(this,
+                viewed, groups::addControl, () -> controller.domain() == viewed
+                        && (datasourceSelection == null || !datasourceSelection.isRunning()),
+                this::refreshAfterCuration);
         activeShow = group -> {
             grouped.showGroup(group);
             groups.getTree().repaint();
+            if (membership != null) membership.selectionChanged(group);
         };
         grouped.setSelectionHandler(group -> {
             activeGroup = group;
+            if (membership != null) membership.selectionChanged(group);
             groups.setStatusText(group.getKeyRef() == null
-                    ? "Select one or more modeled groups; the selected group instances "
-                            + "are what this workbench's actions apply to"
-                    : "Selected group: " + group.getDisplayName()
-                            + " — this group instance is what this workbench's actions "
-                            + "apply to");
+                    ? "Select one or more modeled groups to work with."
+                    : "Selected group: " + group.getDisplayName());
         });
         grouped.setSelectionSetHandler(selected -> {
             List<Viewable> groupInstances = selected.stream()
-                    .map(objectview.group.ViewableGroup::getKeyRef)
-                    .filter(Viewable.class::isInstance)
-                    .map(Viewable.class::cast)
+                    .flatMap(group -> ConfiguredGroups.sourceRecords(group).stream())
                     .filter(value -> controller.isInstanceOf(value, selectedType))
                     .distinct().toList();
             // A modeled group node is itself the domain instance. Preserve that explicit
@@ -1577,7 +1579,7 @@ public final class TransformWorkbenchPanel extends JPanel implements AutoCloseab
     }
 
     private DomainField groupMembersField(
-            domain.transform.app.ConfiguredGroups.Binding binding) {
+            ConfiguredGroups.Binding binding) {
         return controller.domain().fields(binding.groupClass()).stream()
                 .filter(field -> binding.membersField().equals(field.field()))
                 .findFirst().orElse(null);
@@ -1666,19 +1668,6 @@ public final class TransformWorkbenchPanel extends JPanel implements AutoCloseab
             panel.add(instanceScopeHeader, BorderLayout.NORTH);
         }
         panel.add(flatView(members, type), BorderLayout.CENTER);
-        return panel;
-    }
-
-    private JComponent configuredGroupMembersPanel(
-            String scope,
-            List<Viewable> members,
-            String type,
-            objectview.render.RenderContext renderContext) {
-        JPanel panel = new JPanel(new BorderLayout(4, 4));
-        panel.setBorder(BorderFactory.createTitledBorder(
-                scope + " — " + type + " · " + members.size()));
-        panel.add(flatView(members, type, renderContext, ignored -> { }),
-                BorderLayout.CENTER);
         return panel;
     }
 

@@ -6,6 +6,8 @@ import domain.config.EntityBound;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedGroupRule;
 import domain.config.GeneratedProjectModel;
+import domain.config.GroupTemplate;
+import domain.runtime.BuiltGroupMembership;
 import domain.runtime.GenerationLog;
 import domain.runtime.WikidataDynamicObject;
 import objectview.Viewable;
@@ -36,7 +38,7 @@ import java.util.function.Consumer;
 final class GeneratedGroups {
     private static final int CANDIDATES_PER_REQUEST = 250;
 
-    private record Filled(WikidataDynamicObject group, String field,
+    private record Filled(WikidataDynamicObject group, String sourceClass, String field,
                           List<WikidataDynamicObject> members) { }
 
     record Result(GenerationRun run, String summary) { }
@@ -44,32 +46,32 @@ final class GeneratedGroups {
     private GeneratedGroups() { }
 
     static boolean configured(GeneratedProjectModel model) {
-        return model.classes().stream().anyMatch(GeneratedGroups::generatesGroups);
+        return model.classes().stream().anyMatch(clazz -> generatesGroups(model, clazz));
     }
 
-    private static boolean generatesGroups(GeneratedClassModel clazz) {
-        return clazz != null && !clazz.isImported() && clazz.groupSpec() != null
-                && !clazz.groupSpec().generatedGroups().isEmpty();
+    private static boolean generatesGroups(GeneratedProjectModel model, GeneratedClassModel clazz) {
+        var source = GroupTemplate.effectiveMemberSource(model, clazz);
+        return source != null && !clazz.isImported() && !source.generatedGroups().isEmpty();
     }
 
     /** A population rule owns the existing members field of exactly this group. */
     static boolean manages(GeneratedProjectModel model, WikidataDynamicObject owner, String field) {
         return owner.directClassNames().stream().map(model::findClass)
-                .filter(GeneratedGroups::generatesGroups)
-                .map(GeneratedClassModel::groupSpec)
+                .filter(clazz -> generatesGroups(model, clazz))
+                .map(clazz -> GroupTemplate.effectiveMemberSource(model, clazz))
                 .filter(spec -> spec.membersField().equals(field))
                 .flatMap(spec -> spec.generatedGroups().stream())
                 .anyMatch(rule -> rule.groupIdentifier().equals(owner.getIdentifier()));
     }
 
     static Result apply(GeneratedProjectModel model, GenerationRun current, QueryContext context,
-                        Consumer<String> report) throws Exception {
+                        Consumer<String> report, BuiltGroupMembership membership) throws Exception {
         var instances = current.dynamicObjects();
         var filled = new ArrayList<Filled>();
         var pool = new ArrayList<>(instances);
         int groups = 0;
-        for (var clazz : model.classes().stream().filter(GeneratedGroups::generatesGroups).toList()) {
-            var specification = clazz.groupSpec();
+        for (var clazz : model.classes().stream().filter(value -> generatesGroups(model, value)).toList()) {
+            var specification = GroupTemplate.effectiveMemberSource(model, clazz);
             for (var rule : specification.generatedGroups()) {
                 context.cancellation().throwIfCancelled();
                 report.accept("Find members of " + rule.name() + " from " + rule.population().description());
@@ -86,13 +88,13 @@ final class GeneratedGroups {
                     existing.type(clazz.className());
                     pool.add(existing);
                 }
-                filled.add(new Filled(existing, specification.membersField(), members));
+                filled.add(new Filled(existing, clazz.className(), specification.membersField(), members));
                 report.accept(rule.name() + " — " + members.size() + " members");
                 groups++;
             }
         }
         for (var result : filled) {
-            result.group().put(result.field(), result.members());
+            membership.write(result.sourceClass(), result.group(), result.field(), result.members(), null);
             result.group().membershipDecision(result.field(), null);
         }
         return new Result(withPool(model, current, List.copyOf(pool)),

@@ -1456,11 +1456,6 @@
     "importedFrom" : "",
     "classKind" : "SOURCE",
     "graphSource" : null,
-    "groupSpec" : {
-      "membersField" : "members",
-      "includeChildGroupMembers" : true,
-      "childGroupsField" : "subfamilies"
-    },
     "generationDepth" : 1,
     "instanceMapping" : {
       "@class" : "domain.config.FieldSourceMapping",
@@ -1791,6 +1786,16 @@
       "primaryListField" : ""
     }
   } ] ],
+  "groupTemplates" : [ "java.util.ArrayList", [
+    {
+      "id" : "decl:22784cf5-9a21-5f6f-b068-0c61d6ed4714",
+      "name" : "LanguageFamily groups",
+      "sourceClassId" : "decl:98340940-2cb8-4605-b72d-939dbca2c636",
+      "membersField" : "members",
+      "childrenField" : "subfamilies",
+      "includeChildGroupMembers" : true
+    }
+  ] ],
   "selections" : [ "java.util.ArrayList", [ {
     "@class" : "domain.config.PopulationSelection",
     "name" : "Reviewed legacy languages",

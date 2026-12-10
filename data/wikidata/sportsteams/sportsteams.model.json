@@ -1010,9 +1010,6 @@
     "importedFrom" : "",
     "classKind" : "SOURCE",
     "graphSource" : null,
-    "groupSpec" : {
-      "membersField" : "teams"
-    },
     "generationDepth" : 1,
     "instanceMapping" : {
       "@class" : "domain.config.FieldSourceMapping",
@@ -1756,6 +1753,14 @@
       "primaryListField" : ""
     }
   } ] ],
+  "groupTemplates" : [ "java.util.ArrayList", [
+    {
+      "id" : "decl:ab14a94f-70ef-5f17-b055-927d4ed028a9",
+      "name" : "League groups",
+      "sourceClassId" : "decl:fd44d9cc-08a3-472d-b01c-9dc9eb3ae4f4",
+      "membersField" : "teams"
+    }
+  ] ],
   "selections" : [ "java.util.ArrayList", [ ] ],
   "entityKindRules" : [ "java.util.ArrayList", [ ] ],
   "entityRepresentationRules" : [ "java.util.ArrayList", [ ] ],

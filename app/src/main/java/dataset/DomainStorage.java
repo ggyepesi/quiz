@@ -634,7 +634,7 @@ public final class DomainStorage {
                     yield entry.publishedPopulation() && published.isFile()
                             ? published.getName() : model;
                 }
-                case SELECTION -> model;
+                case SELECTION, GROUP_TEMPLATE -> model;
             };
             SavedConstruct saved = new SavedConstruct(entry, artifact);
             next.constructs.add(saved);

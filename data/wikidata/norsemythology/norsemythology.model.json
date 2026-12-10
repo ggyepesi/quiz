@@ -1162,81 +1162,6 @@
     "importedFrom" : "",
     "classKind" : "SOURCE",
     "graphSource" : null,
-    "groupSpec" : {
-      "membersField" : "members",
-      "generatedGroups" : [ "java.util.ImmutableCollections$ListN", [ {
-        "id" : "decl:5c958803-fe9a-4246-8588-613ea031d230",
-        "name" : "Jötnar",
-        "existingQid" : "Q210053",
-        "population" : {
-          "className" : "NorseCharacter",
-          "matching" : {
-            "kind" : "RELATION",
-            "qids" : [ "java.util.ImmutableCollections$List12", [ "Q24267081" ] ],
-            "relationPid" : "P31",
-            "selectionName" : "",
-            "selectionId" : "",
-            "includeDescendants" : true
-          }
-        }
-      }, {
-        "id" : "decl:6ae73b39-014b-4ca4-a869-5b722efb7d16",
-        "name" : "Norse dwarfs",
-        "population" : {
-          "className" : "NorseCharacter",
-          "matching" : {
-            "kind" : "RELATION",
-            "qids" : [ "java.util.ImmutableCollections$List12", [ "Q2738581" ] ],
-            "relationPid" : "P31",
-            "selectionName" : "",
-            "selectionId" : "",
-            "includeDescendants" : true
-          }
-        }
-      }, {
-        "id" : "decl:7a91b10b-098a-4489-9041-705e0d144006",
-        "name" : "Norse giants",
-        "population" : {
-          "className" : "NorseCharacter",
-          "matching" : {
-            "kind" : "RELATION",
-            "qids" : [ "java.util.ImmutableCollections$List12", [ "Q3707571", "Q24267081" ] ],
-            "relationPid" : "P31",
-            "selectionName" : "",
-            "selectionId" : "",
-            "includeDescendants" : true
-          }
-        }
-      }, {
-        "id" : "decl:65da1bbb-2e9d-41b9-ab86-1e028ed3faad",
-        "name" : "Norse deities",
-        "population" : {
-          "className" : "NorseCharacter",
-          "matching" : {
-            "kind" : "RELATION",
-            "qids" : [ "java.util.ImmutableCollections$List12", [ "Q16513881" ] ],
-            "relationPid" : "P31",
-            "selectionName" : "",
-            "selectionId" : "",
-            "includeDescendants" : true
-          }
-        }
-      }, {
-        "id" : "decl:a2c431af-5949-4029-bfa1-c89ad0db7962",
-        "name" : "Norse realms",
-        "population" : {
-          "className" : "NorseLocation",
-          "matching" : {
-            "kind" : "RELATION",
-            "qids" : [ "java.util.ImmutableCollections$List12", [ "Q1798538" ] ],
-            "relationPid" : "P361",
-            "selectionName" : "",
-            "selectionId" : "",
-            "includeDescendants" : false
-          }
-        }
-      } ] ]
-    },
     "generationDepth" : 1,
     "instanceMapping" : {
       "@class" : "domain.config.FieldSourceMapping",
@@ -2048,6 +1973,86 @@
       "primaryListField" : ""
     }
   } ] ],
+  "groupTemplates" : [ "java.util.ArrayList", [
+    {
+      "id" : "decl:40b314a3-964a-592b-8050-192c82a4dd68",
+      "name" : "NorseGroup groups",
+      "sourceClassId" : "decl:0fb75b83-d15c-40ca-b531-c7562abf60f0",
+      "membersField" : "members",
+      "generatedGroups" : [ "java.util.ImmutableCollections$ListN", [ {
+        "id" : "decl:5c958803-fe9a-4246-8588-613ea031d230",
+        "name" : "Jötnar",
+        "existingQid" : "Q210053",
+        "population" : {
+          "className" : "NorseCharacter",
+          "matching" : {
+            "kind" : "RELATION",
+            "qids" : [ "java.util.ImmutableCollections$List12", [ "Q24267081" ] ],
+            "relationPid" : "P31",
+            "selectionName" : "",
+            "selectionId" : "",
+            "includeDescendants" : true
+          }
+        }
+      }, {
+        "id" : "decl:6ae73b39-014b-4ca4-a869-5b722efb7d16",
+        "name" : "Norse dwarfs",
+        "population" : {
+          "className" : "NorseCharacter",
+          "matching" : {
+            "kind" : "RELATION",
+            "qids" : [ "java.util.ImmutableCollections$List12", [ "Q2738581" ] ],
+            "relationPid" : "P31",
+            "selectionName" : "",
+            "selectionId" : "",
+            "includeDescendants" : true
+          }
+        }
+      }, {
+        "id" : "decl:7a91b10b-098a-4489-9041-705e0d144006",
+        "name" : "Norse giants",
+        "population" : {
+          "className" : "NorseCharacter",
+          "matching" : {
+            "kind" : "RELATION",
+            "qids" : [ "java.util.ImmutableCollections$List12", [ "Q3707571", "Q24267081" ] ],
+            "relationPid" : "P31",
+            "selectionName" : "",
+            "selectionId" : "",
+            "includeDescendants" : true
+          }
+        }
+      }, {
+        "id" : "decl:65da1bbb-2e9d-41b9-ab86-1e028ed3faad",
+        "name" : "Norse deities",
+        "population" : {
+          "className" : "NorseCharacter",
+          "matching" : {
+            "kind" : "RELATION",
+            "qids" : [ "java.util.ImmutableCollections$List12", [ "Q16513881" ] ],
+            "relationPid" : "P31",
+            "selectionName" : "",
+            "selectionId" : "",
+            "includeDescendants" : true
+          }
+        }
+      }, {
+        "id" : "decl:a2c431af-5949-4029-bfa1-c89ad0db7962",
+        "name" : "Norse realms",
+        "population" : {
+          "className" : "NorseLocation",
+          "matching" : {
+            "kind" : "RELATION",
+            "qids" : [ "java.util.ImmutableCollections$List12", [ "Q1798538" ] ],
+            "relationPid" : "P361",
+            "selectionName" : "",
+            "selectionId" : "",
+            "includeDescendants" : false
+          }
+        }
+      } ] ]
+    }
+  ] ],
   "selections" : [ "java.util.ArrayList", [ ] ],
   "textSources" : [ "java.util.ArrayList", [ {
     "@class" : "domain.config.TextSource",

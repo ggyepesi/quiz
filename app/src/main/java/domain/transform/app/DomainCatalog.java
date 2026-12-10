@@ -4,13 +4,18 @@ import domain.DomainCapability;
 import domain.DelegatingDomainModel;
 import domain.build.GenerationRun;
 import domain.curation.CorrectionsSidecar;
+import domain.curation.Corrections;
+import domain.curation.Merges;
 import domain.build.ProjectLoad;
 import domain.compile.transform.BareReferenceCollapse;
 import domain.compile.transform.PoolCopy;
 import domain.compile.transform.ProductCompiler;
+import domain.runtime.BuiltGroupMembership;
 import domain.runtime.SnapshotDomain;
 
 import domain.runtime.WikidataDynamicObject;
+import domain.runtime.WikidataObjectGraph;
+import domain.runtime.TemplateGroupSnapshot;
 
 import domain.persistence.DatasetRegistry;
 import domain.persistence.ProjectSaveGuard;
@@ -289,7 +294,7 @@ public final class DomainCatalog {
         // Both views start with the same class claims. Only the inspection copy gets curation.
         var domain = materialize(snap, model, project, effective, guard,
                 new ArrayList<>(saved.objects()), saved,
-                projected == null ? saved.groupRootBindings() : projected.groups(), curation);
+                projected == null ? saved.groupRootBindings() : projected.groups(), saved.templateGroups(), curation);
         if (guard != null) guard.check();
         return new OpenedRun(domain, loaded);
     }
@@ -305,7 +310,7 @@ public final class DomainCatalog {
         var curation = ManualCuration.forSnapshot(snapshot);
         curation.projectClasses(ConstructInventory.of(model), storage.savedInventory(model.name()));
         return materialize(snapshot, null, null, model, null,
-                PoolCopy.deepCopy(run.dynamicObjects()), null, List.of(), curation);
+                PoolCopy.deepCopy(run.dynamicObjects()), null, List.of(), run.templateGroups(), curation);
     }
 
     /** The accepted run takes over the workbench's data but not its working configuration. */
@@ -317,7 +322,7 @@ public final class DomainCatalog {
                 guard == null ? null : guard.storage().savedInventory(project.projectName()));
         var view = materialize(snapshot, project.modelFile(), project.projectModel(),
                 run.modelSnapshot(), guard, PoolCopy.deepCopy(run.dynamicObjects()), null,
-                List.of(), curation);
+                List.of(), run.templateGroups(), curation);
         if (project instanceof CuratableDomain previous) view.carryWorkingChanges(previous);
         else project.unsavedModelChanges().forEach(view::recordModelChange);
         return view;
@@ -326,7 +331,7 @@ public final class DomainCatalog {
     private static CuratableDomain materialize(File snap, File model, GeneratedProjectModel project,
             GeneratedProjectModel effectiveProject, ProjectSaveGuard guard,
             List<WikidataDynamicObject> pool, LoadedSnapshot loaded, List<LoadedGroupRoot> groups,
-            ManualCuration curation) {
+            List<TemplateGroupSnapshot> templateGroups, ManualCuration curation) {
         var fieldGraph = loaded == null ? null : loaded.fieldGraph();
         var roleSelections = loaded == null ? java.util.Map.<String, List<WikidataDynamicObject>>of()
                 : loaded.roleSelections();
@@ -340,30 +345,16 @@ public final class DomainCatalog {
                 ? null : ProductCompiler.classSchemas(effectiveProject);
         Function<String, FieldSchema> schemas = compiled == null
                 ? type -> fieldGraph.fieldSchema(type, Set.of()) : compiled::fieldSchema;
-        // Overlay curated / auto-fixed values onto the freshly loaded base data,
-        // before compiling — so the sidecar survives regeneration. See domain.curation.
-        // Manual values override; generated fills (e.g. <name>.autofix.json from a
-        // fallback rule) only fill fields still absent.
-        List<WikidataDynamicObject> curatedInstances =
-                CuratedInstances.apply(pool, curation.instances(), baseType,
-                        type -> CuratableDomain.fieldSchemaWithCuration(
-                                type, schemas.apply(type), curation)).instances();
-        var autofix = domain.curation.CorrectionsSidecar.source(
-                domain.curation.CorrectionsSidecar.beside(snap, ".autofix.json"));
-        domain.curation.Corrections.apply(pool, List.of(curation, autofix));
-        // Fold curated duplicates into their primaries (Tanzania ≈ "Tanzania, United
-        // Republic of") on the same overlay basis — re-applied every load, no snapshot edit.
-        domain.curation.Merges.apply(pool, curation.merges(), baseType);
+        List<WikidataDynamicObject> curatedInstances = applyCuration(snap, pool, curation, baseType, schemas);
 
         DomainModel base;
         if (effectiveProject == null) {
             base = new SnapshotDomain(pool, fieldGraph, Set.of(), roleSelections);
         } else {
             BareReferenceCollapse.apply(pool);
-            base = project == null
-                    ? ProductCompiler.compile(effectiveProject, pool, roleSelections, compiled)
-                    : ProductCompiler.compileForWorkingProject(
-                            effectiveProject, pool, roleSelections, compiled);
+            base = ProductCompiler.compileSaved(effectiveProject, pool, roleSelections, compiled,
+                    project != null, templateGroups);
+            ConfiguredGroups.replayMembershipCuration(base, curation.corrections());
         }
         // Carry the curation store so the workbench can offer a "Curate…" action.
         java.util.List<objectview.viewconfig.DomainGroupRoot> savedGroupRoots =
@@ -374,8 +365,7 @@ public final class DomainCatalog {
             if (root != null) savedGroupRoots.add(
                     new objectview.viewconfig.DomainGroupRoot(binding.memberType(), root));
         });
-        // A saved TransformApp root holds only what was authored there; the model's
-        // configured groups are rebuilt from this load's instances and added beside it.
+        // A saved TransformApp root holds its authored groups alongside the template groups.
         java.util.List<objectview.viewconfig.DomainGroupRoot> groupRoots =
                 ConfiguredGroups.combine(
                         base.groupRootBindings(), savedGroupRoots);
@@ -396,6 +386,30 @@ public final class DomainCatalog {
                 project == null ? null : model, project, guard);
         CuratedInstances.attachSchemas(curatedInstances, domain::fieldSchema);
         return domain;
+    }
+
+    /** Capture Build membership using the loaded records, including curated descriptions. */
+    public static List<TemplateGroupSnapshot> captureBuiltGroups(GeneratedProjectModel model,
+            List<WikidataDynamicObject> roots, File snapshot, ManualCuration curation, BuiltGroupMembership membership) {
+        var pool = WikidataObjectGraph.reachable(PoolCopy.deepCopy(roots));
+        var schema = ProductCompiler.classSchemas(model);
+        applyCuration(snapshot, pool, curation, type -> {
+            var declared = model.findClass(type);
+            return declared == null ? null : declared.baseClassName();
+        }, schema::fieldSchema);
+        BareReferenceCollapse.apply(pool);
+        var domain = ProductCompiler.compileBuiltGroups(model, pool, schema, membership);
+        return ConfiguredGroups.snapshotTemplates(model, domain);
+    }
+
+    private static List<WikidataDynamicObject> applyCuration(File snapshot, List<WikidataDynamicObject> pool,
+            ManualCuration curation, Function<String, String> baseType, Function<String, FieldSchema> schemas) {
+        var instances = CuratedInstances.apply(pool, curation.instances(), baseType,
+                type -> CuratableDomain.fieldSchemaWithCuration(type, schemas.apply(type), curation)).instances();
+        var autofix = CorrectionsSidecar.source(CorrectionsSidecar.beside(snapshot, ".autofix.json"));
+        Corrections.apply(pool, List.of(curation, autofix));
+        Merges.apply(pool, curation.merges(), baseType);
+        return instances;
     }
 
     /**

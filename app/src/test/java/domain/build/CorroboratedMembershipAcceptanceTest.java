@@ -8,7 +8,6 @@ import domain.config.FieldCardinality;
 import domain.config.FieldSourceBindings;
 import domain.config.GeneratedProjectModel;
 import domain.config.GeneratedProjectModelStore;
-import domain.config.GroupClassSpec;
 import domain.curation.Correction;
 import domain.curation.CorrectionPolicy;
 import domain.curation.ManualCuration;
@@ -35,11 +34,15 @@ import domain.provenance.WikidataStatementSource;
 import domain.runtime.WikidataDynamicObject;
 import objectview.Viewable;
 import objectview.field.FieldSet;
+import objectview.group.ViewableGroup;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import quiz.web.ViewableHttpServer;
 import quiz.web.ViewableStore;
+import domain.transform.app.ConfiguredGroups;
 import domain.transform.app.DomainCatalog;
+import domain.runtime.TemplateGroupSnapshot;
+import java.util.concurrent.atomic.AtomicInteger;
 import quiz.web.sources.DomainModelSource;
 import work.QueryContext;
 
@@ -52,7 +55,6 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -81,8 +83,10 @@ class CorroboratedMembershipAcceptanceTest {
                 .anyMatch(url -> url.endsWith("1387857680")));
         assertEquals(ProjectBuild.State.CURRENT, fixture.build().outcome());
         var saved = fixture.savedOwner();
-        assertEquals(preview.decision(), saved.membershipDecisions().get("members"));
-        assertEquals(FOUR, members(saved));
+        assertEquals(preview.decision(), fixture.savedDecision());
+        assertEquals(FOUR, fixture.savedMembers());
+        assertEquals(List.of(FOUR.getFirst()), members(saved));
+        assertTrue(saved.membershipDecisions().isEmpty(), "the decision belongs to the group");
 
         // Remap has no datasource context; it consumes the exact saved membership.
         var reloaded = fixture.reload();
@@ -92,31 +96,18 @@ class CorroboratedMembershipAcceptanceTest {
             try {
                 var raw = remapped.dynamicObjects().stream().filter(value -> OWNER.equals(value.qid()))
                         .findFirst().orElseThrow();
-                assertEquals(preview.decision(), raw.membershipDecisions().get("members"));
-                var owner = remapped.instances().stream().filter(value -> OWNER.equals(value.getIdentifier()))
-                        .findFirst().orElseThrow();
-                assertEquals(FOUR, members(owner));
-                assertEquals(Set.of("EgyptianDeity"), memberTypes(owner));
+                assertTrue(raw.membershipDecisions().isEmpty());
+                var group = remapped.templateGroups().getFirst().nodes().getFirst();
+                assertEquals(List.of(preview.decision()), group.membershipDecisions());
+                assertEquals(FOUR, group.members().stream().map(TemplateGroupSnapshot.InstanceRef::id).toList());
+                assertTrue(group.members().stream().allMatch(member ->
+                        reloaded.findClass("EgyptianDeity").declarationId().equals(member.classId())));
             } finally {
                 remapped.runtime().close();
             }
         } finally {
             loaded.runtime().close();
         }
-        JsonNode web = fixture.webCard();
-        var memberField = web.path("fields").iterator();
-        JsonNode field = null;
-        while (memberField.hasNext()) {
-            JsonNode next = memberField.next();
-            if ("members".equals(next.path("name").asText())) field = next;
-        }
-        assertNotNull(field, web::toPrettyString);
-        var refs = new ArrayList<String>();
-        for (var ref : field.path("refs")) {
-            assertEquals("EgyptianDeity", ref.path("type").asText(), ref::toPrettyString);
-            refs.add(ref.path("name").asText());
-        }
-        assertEquals(NAMES, refs);
         fixture.checkWebMembers();
     }
 
@@ -150,7 +141,7 @@ class CorroboratedMembershipAcceptanceTest {
         var repeated = fixture.build();
         assertEquals(ProjectBuild.State.CURRENT, repeated.outcome());
         assertTrue(repeated.steps().stream().allMatch(step -> step.action() == ProjectBuild.Action.RAN));
-        assertEquals(FOUR, members(fixture.savedOwner()));
+        assertEquals(FOUR, fixture.savedMembers());
 
         curation.put("DeityGroup", OWNER, "members", "Q49012", Correction.MANUAL,
                 Correction.REFERENCE_COLLECTION, CorrectionPolicy.ADD_TO_COLLECTION, null, "EgyptianDeity");
@@ -167,8 +158,8 @@ class CorroboratedMembershipAcceptanceTest {
         assertEquals(2, preview.evidence().size(), "both records remain inspectable");
         assertEquals(1, preview.evidence().stream().map(CorroboratedMembership.Evidence::origin).distinct().count());
         assertEquals(ProjectBuild.State.CURRENT, fixture.build().outcome());
-        assertEquals(FOUR, members(fixture.savedOwner()));
-        assertEquals(preview.decision(), fixture.savedOwner().membershipDecisions().get("members"));
+        assertEquals(FOUR, fixture.savedMembers());
+        assertEquals(preview.decision(), fixture.savedDecision());
     }
 
     @Test void wikipediaAndRouteLinksWithoutLoadedMembersAreReportedButDoNotBlockBuild() throws Exception {
@@ -186,7 +177,7 @@ class CorroboratedMembershipAcceptanceTest {
         var messages = new ArrayList<String>();
         assertEquals(ProjectBuild.State.CURRENT,
                 ProjectBuild.run(fixture.reload(), fixture.storage(), offline(), messages::add).outcome());
-        assertEquals(assessment.decision(), fixture.savedOwner().membershipDecisions().get("members"));
+        assertEquals(assessment.decision(), fixture.savedDecision());
         assertTrue(messages.stream().anyMatch(message -> message.contains("set aside 1") && message.contains("Duat")));
         assertTrue(messages.stream().anyMatch(message -> message.contains("set aside 1")
                 && message.contains("Unloaded candidate")));
@@ -208,17 +199,87 @@ class CorroboratedMembershipAcceptanceTest {
         assertEquals(preview.evidenceKey(), reopened.evidenceKey());
         assertEquals(CorroboratedMembership.Rule.REVIEWED, reopened.decision().rule());
         assertEquals(ProjectBuild.State.CURRENT, fixture.build().outcome());
-        assertEquals(reopened.decision(), fixture.savedOwner().membershipDecisions().get("members"));
-        assertEquals(FOUR, members(fixture.savedOwner()));
+        assertEquals(reopened.decision(), fixture.savedDecision());
+        assertEquals(FOUR, fixture.savedMembers());
 
-        // Change the retained evidence while keeping the reviewed members.
-        fixture.pool().getFirst().put("members", fixture.pool().subList(1, 5));
+        // Change only the retained evidence, carrying forward the published group graph.
         fixture.retainRow(FOUR.subList(0, 2));
-        fixture.saveInput();
+        fixture.saveChangedEvidence();
         byte[] published = Files.readAllBytes(fixture.snapshot().toPath());
         assertEquals(ProjectBuild.State.AWAITING_DECISION, fixture.build().outcome());
         assertArrayEquals(published, Files.readAllBytes(fixture.snapshot().toPath()));
-        assertEquals(FOUR, members(fixture.savedOwner()));
+        assertEquals(FOUR, fixture.savedMembers());
+    }
+
+    @Test void enneadReusesTheDecisionUntilEvidenceChangesAndKeepsManualMemberEdits() throws Exception {
+        var nine = List.of("Q116273", "Q131795", "Q165496", "Q168444", "Q169040",
+                "Q170138", "Q170569", "Q46491", "Q79876");
+        var all = new ArrayList<>(nine);
+        all.add("Q29409");
+        var example = new Example("Q233458", "Ennead", all, List.of("Tefnut", "Seth", "Nut", "Geb",
+                "Nephthys", "Shu", "Atum", "Osiris", "Isis", "Mut"), "1386983355",
+                CorroboratedMembership.Kind.MEMBER_CLAIM);
+        var fixture = fixture(example, false, List.of("Q169040", "Q29409"), nine);
+        fixture.pool().getFirst().put("members", fixture.pool().stream()
+                .filter(value -> List.of(nine.getFirst(), "Q29409").contains(value.qid())).toList());
+        WikidataRelationRouteCoverage.settle(fixture.pool());
+        fixture.saveInput();
+        var review = fixture.preview();
+        assertTrue(review.awaitingDecision());
+        int keepWiki = review.choices().getFirst().members().size() == nine.size() ? 0 : 1;
+        MembershipBuild.saveChoice(ManualCuration.forSnapshot(fixture.snapshot()), review, keepWiki);
+
+        var opened = DomainCatalog.openProject(fixture.snapshot(), fixture.modelFile(), fixture.storage());
+        var group = ConfiguredGroups.membershipTarget(opened, "DeityGroup", example.qid(), "members").group();
+        var deities = opened.instancesOf("EgyptianDeity");
+        var removed = deities.stream().filter(value -> nine.getFirst().equals(value.getIdentifier())).findFirst().orElseThrow();
+        var added = deities.stream().filter(value -> "Q49012".equals(value.getIdentifier())).findFirst().orElseThrow();
+        ConfiguredGroups.editMembership(opened, group, removed, false);
+        ConfiguredGroups.editMembership(opened, group, added, true);
+
+        var unchanged = new ArrayList<>(nine.subList(1, nine.size()));
+        unchanged.add(added.getIdentifier());
+        var verifyNoReview = offline().with(MembershipBuild.Review.class, (model, inspection) -> {
+            fail("Build asked again about unchanged evidence");
+            return -1;
+        });
+        assertEquals(ProjectBuild.State.CURRENT,
+                ProjectBuild.run(fixture.reload(), fixture.storage(), verifyNoReview, null).outcome());
+        assertEquals(nine, ids(fixture.savedDecision()));
+        assertEquals(nine, fixture.savedMembers());
+        var unchangedGroup = fixture.reopenGroup();
+        assertEquals(unchanged, unchangedGroup.getMembers().stream().map(Viewable::getIdentifier).toList());
+        assertEquals(List.of(nine.getFirst(), "Q29409"), members(fixture.savedOwner()));
+        assertEquals(Map.of("Q169040", WikidataRelationRouteMatch.Status.NOT_RETAINED,
+                            "Q29409", WikidataRelationRouteMatch.Status.RETAINED),
+                fixture.savedOwner().wikidataRelationRouteMatches().stream().collect(java.util.stream.Collectors.toMap(
+                        match -> match.terminal().qid(), WikidataRelationRouteMatch::status)));
+        assertTrue(((String) FieldSet.of(unchangedGroup).read("@member-sources"))
+                .contains("the configured relation routes support saved member links"));
+        assertTrue(fixture.savedOwner().membershipDecisions().isEmpty());
+
+        var changed = nine.subList(0, nine.size() - 1);
+        fixture.retainRow(changed);
+        fixture.saveChangedEvidence();
+        byte[] before = Files.readAllBytes(fixture.snapshot().toPath());
+        assertEquals(ProjectBuild.State.AWAITING_DECISION, fixture.build().outcome());
+        assertArrayEquals(before, Files.readAllBytes(fixture.snapshot().toPath()));
+        assertEquals(nine, fixture.savedMembers());
+
+        var prompts = new AtomicInteger();
+        var approveAgain = offline().with(MembershipBuild.Review.class, (model, inspection) -> {
+            prompts.incrementAndGet();
+            assertNotEquals(review.evidenceKey(), inspection.assessment().evidenceKey());
+            return inspection.assessment().choices().getFirst().members().size() == changed.size() ? 0 : 1;
+        });
+        assertEquals(ProjectBuild.State.CURRENT,
+                ProjectBuild.run(fixture.reload(), fixture.storage(), approveAgain, null).outcome());
+        assertEquals(1, prompts.get());
+        assertEquals(changed, ids(fixture.savedDecision()));
+        var expected = new ArrayList<>(changed.subList(1, changed.size()));
+        expected.add(added.getIdentifier());
+        assertEquals(changed, fixture.savedMembers());
+        assertEquals(expected, fixture.reopenGroup().getMembers().stream().map(Viewable::getIdentifier).toList());
     }
 
     @Test void authoritativeCuratedMembershipSurvivesBuildWithoutBlockingOtherGroups() throws Exception {
@@ -243,8 +304,8 @@ class CorroboratedMembershipAcceptanceTest {
         var opened = domain.transform.app.DomainCatalog.openProject(fixture.snapshot(), fixture.modelFile(), fixture.storage());
         assertEquals(List.of(FOUR.getFirst(), FOUR.get(2)), members(opened.instancesOf("DeityGroup").stream()
                 .filter(value -> OWNER.equals(value.getIdentifier())).findFirst().orElseThrow()));
-        assertEquals(FOUR, members(opened.instancesOf("DeityGroup").stream()
-                .filter(value -> "Q2".equals(value.getIdentifier())).findFirst().orElseThrow()));
+        assertEquals(FOUR, ConfiguredGroups.membershipTarget(opened, "DeityGroup", "Q2", "members").directMembers()
+                .stream().map(Viewable::getIdentifier).toList());
     }
 
     @Test void anExplicitRetainedSentenceSuppliesAGroupListAndChangingItLeavesTheSavedOutputAlone() throws Exception {
@@ -273,7 +334,7 @@ class CorroboratedMembershipAcceptanceTest {
         assertEquals(List.of("https://en.wikipedia.org/wiki/Special:PermanentLink/1387857680"),
                 reviewed.evidence().getFirst().sources());
         assertEquals(ProjectBuild.State.CURRENT, fixture.build().outcome());
-        assertEquals(reviewed, fixture.savedOwner().membershipDecisions().get("members"));
+        assertEquals(reviewed, fixture.savedDecision());
 
         owner.wikipediaArticleEvidence(sentenceArticle(2, "1387857681"), true);
         fixture.saveInput();
@@ -317,7 +378,7 @@ class CorroboratedMembershipAcceptanceTest {
         var result = ProjectBuild.run(fixture.reload(), fixture.storage(), context, null);
         assertEquals(ProjectBuild.State.CURRENT, result.outcome(), result.steps()::toString);
         assertEquals(1, requests.get());
-        assertEquals(FOUR.subList(0, 3), members(fixture.savedOwner()));
+        assertEquals(FOUR.subList(0, 3), fixture.savedMembers());
         assertEquals(1387857680, Integer.parseInt(fixture.savedOwner().wikipediaArticle().document().revision()));
     }
 
@@ -339,21 +400,33 @@ class CorroboratedMembershipAcceptanceTest {
                 List.of(new WikipediaArticle.Section("Members", 2, List.of(block), List.of(), 0, text.length())));
     }
 
+    private record Example(String qid, String title, List<String> ids, List<String> names,
+                           String revision, CorroboratedMembership.Kind routeKind) { }
+
     private Fixture fixture(boolean sharedOrigin, List<String> wiki) throws Exception {
+        return fixture(new Example(OWNER, "Four sons of Horus", FOUR, NAMES, "1387857680",
+                CorroboratedMembership.Kind.GROUP_LIST), sharedOrigin, FOUR, wiki);
+    }
+
+    private Fixture fixture(Example example, boolean sharedOrigin, List<String> routeMembers,
+                            List<String> wiki) throws Exception {
         var storage = DomainStorage.in(root.toFile());
         var model = new GeneratedProjectModel();
-        model.name("Four Sons of Horus acceptance");
+        model.name(example.title() + " acceptance");
         var group = model.getOrCreateClass("DeityGroup");
         model.rootClass(group);
-        group.seedQids().add(OWNER);
+        group.seedQids().add(example.qid());
         var deity = model.getOrCreateClass("EgyptianDeity");
         var field = group.addField("members", FieldType.ENTITY, FieldCardinality.COLLECTION);
         field.entityClassName(deity.className());
         field.corroboratedMembership(true);
-        group.groupSpec(new GroupClassSpec("members"));
+        model.putGroupTemplate(new domain.config.GroupTemplate(group.className() + " groups", group, "", "members", ""));
+        boolean memberClaim = example.routeKind() == CorroboratedMembership.Kind.MEMBER_CLAIM;
+        String property = memberClaim ? "P361" : "P527";
         var listed = new RelationRoute("listed-members", "Listed members", List.of(new RelationRoute.Step(
-                new WikidataRouteRelation(WikidataRouteRelation.Kind.PROPERTY, "P527").relation(), GraphTraversalDirection.OUTGOING)),
-                CorroboratedMembership.Kind.GROUP_LIST);
+                new WikidataRouteRelation(WikidataRouteRelation.Kind.PROPERTY, property).relation(),
+                memberClaim ? GraphTraversalDirection.INCOMING : GraphTraversalDirection.OUTGOING)),
+                example.routeKind());
         FieldSourceBindings.put(field, new SourceBinding(SourceBindingTarget.fieldValue(
                 group.className(), field.name(), SourceBindingSlot.PRIMARY_FIELD_VALUE),
                 new SourceRecipe(WikidataDatasourceProvider.ID, WikidataDatasourceProvider.RELATION_ROUTES,
@@ -363,29 +436,33 @@ class CorroboratedMembershipAcceptanceTest {
                 new SourceRecipe(WikipediaDatasourceProvider.ID, WikipediaDatasourceProvider.INFOBOX_ROW_LINKS,
                         Map.of("property", "Rendered.Members", WikipediaDatasourceProvider.MEMBERSHIP_CLAIM_KIND, "GROUP_LIST"))));
         model.buildOperations(List.of(new BuildOperation(BuildOperation.Kind.SAVE_PROJECT_RESULT, "")));
-        var owner = entity(OWNER, "Four sons of Horus", "DeityGroup");
+        var owner = entity(example.qid(), example.title(), "DeityGroup");
         var pool = new ArrayList<>(List.of(owner));
-        for (int i = 0; i < FOUR.size(); i++) {
-            var member = entity(FOUR.get(i), NAMES.get(i), "EgyptianDeity");
+        for (int i = 0; i < example.ids().size(); i++) {
+            var member = entity(example.ids().get(i), example.names().get(i), "EgyptianDeity");
             pool.add(member);
-            String statementId = OWNER + "$" + (i + 1);
+            if (!routeMembers.contains(member.qid())) continue;
+            String subject = memberClaim ? member.qid() : example.qid();
+            String statementId = subject + "$" + (i + 1);
+            String object = memberClaim ? example.qid() : member.qid();
             var references = sharedOrigin
                     ? List.of(new WikidataStatementSource.Reference("r", Map.of("P854", List.of(ARTICLE)))) : List.<WikidataStatementSource.Reference>of();
-            owner.addWikidataStatementSource(new WikidataStatementSource(statementId, OWNER, "P527",
-                    member.qid(), member.getDisplayName(), "normal", Map.of(), references));
+            owner.addWikidataStatementSource(new WikidataStatementSource(statementId, subject, property, object,
+                    memberClaim ? example.title() : member.getDisplayName(), "normal", Map.of(), references));
             owner.addWikidataRelationRouteMatch(new WikidataRelationRouteMatch(group.className(), field.name(),
                     listed.id(), listed.label(), new WikidataSource(member.qid(), member.getDisplayName()),
                     WikidataRelationRouteMatch.Status.MATCHED, List.of(statementId)));
         }
         pool.add(entity("Q49012", "Not a member of this group", "EgyptianDeity"));
         owner.put("members", List.of(pool.get(1)));
-        var fixture = new Fixture(model, storage, pool);
+        var fixture = new Fixture(model, storage, pool, example);
         fixture.retainRow(wiki);
         fixture.saveInput();
         return fixture;
     }
 
-    private record Fixture(GeneratedProjectModel model, DomainStorage storage, List<WikidataDynamicObject> pool) {
+    private record Fixture(GeneratedProjectModel model, DomainStorage storage, List<WikidataDynamicObject> pool,
+                           Example example) {
         java.io.File snapshot() { return storage.snapshotFile(model.name()); }
         java.io.File modelFile() { return storage.modelFileOf(model.name()); }
 
@@ -396,7 +473,7 @@ class CorroboratedMembershipAcceptanceTest {
         void retainRow(List<String> ids, String... additionalLinks) {
             var links = new ArrayList<WikipediaArticle.ArticleLink>();
             var text = new StringBuilder();
-            var names = new ArrayList<>(ids.stream().map(id -> NAMES.get(FOUR.indexOf(id))).toList());
+            var names = new ArrayList<>(ids.stream().map(id -> example.names().get(example.ids().indexOf(id))).toList());
             names.addAll(List.of(additionalLinks));
             for (String name : names) {
                 if (!text.isEmpty()) text.append(", ");
@@ -408,12 +485,37 @@ class CorroboratedMembershipAcceptanceTest {
             // projected as a retained membership row, not a claim that the live infobox has this key.
             pool.getFirst().infoboxEvidence(InfoboxParameters.fromEnglishWikipediaStructured("", Map.of(),
                     Map.of("Members", new WikipediaFragment(text.toString(), links, List.of())),
-                    "Four sons of Horus", "1387857680"), true, true);
+                    example.title(), example.revision()), true, true);
         }
 
         void saveInput() throws Exception {
             ProjectSave.plan(new ProjectSave.Input(model,
                     new ProjectSave.Run(pool, List.of(), null, model.copy()), null, List.of()), storage).write();
+        }
+
+        void saveChangedEvidence() throws Exception {
+            var saved = ProjectLoad.read(snapshot());
+            ProjectSave.plan(new ProjectSave.Input(model,
+                    new ProjectSave.Run(pool, List.of(), null, model.copy(), DomainSave.signature(model),
+                            saved.templateGroups()), null, List.of()), storage).write();
+        }
+
+        TemplateGroupSnapshot.Node savedGroup() throws Exception {
+            return ProjectLoad.read(snapshot()).templateGroups().getFirst().nodes().stream()
+                    .filter(node -> example.qid().equals(node.source().id())).findFirst().orElseThrow();
+        }
+
+        ViewableGroup<?> reopenGroup() throws Exception {
+            var reopened = DomainCatalog.openProject(snapshot(), modelFile(), storage);
+            return ConfiguredGroups.membershipTarget(reopened, "DeityGroup", example.qid(), "members").group();
+        }
+
+        List<String> savedMembers() throws Exception {
+            return savedGroup().members().stream().map(TemplateGroupSnapshot.InstanceRef::id).toList();
+        }
+
+        CorroboratedMembership.Decision savedDecision() throws Exception {
+            return savedGroup().membershipDecisions().getFirst();
         }
 
         CorroboratedMembership.Assessment preview() throws Exception {
@@ -428,11 +530,7 @@ class CorroboratedMembershipAcceptanceTest {
 
         WikidataDynamicObject savedOwner() throws Exception {
             return ProjectLoad.read(snapshot()).memberRoots().stream()
-                    .filter(value -> OWNER.equals(value.qid())).findFirst().orElseThrow();
-        }
-
-        JsonNode webCard() throws Exception {
-            return web(server -> get(server, "/api/viewable/DeityGroup/" + OWNER));
+                    .filter(value -> example.qid().equals(value.qid())).findFirst().orElseThrow();
         }
 
         void checkWebMembers() throws Exception {
@@ -503,10 +601,6 @@ class CorroboratedMembershipAcceptanceTest {
 
     private static List<String> members(Viewable group) {
         return memberViewables(group).stream().map(Viewable::getIdentifier).toList();
-    }
-
-    private static Set<String> memberTypes(Viewable group) {
-        return memberViewables(group).stream().map(Viewable::identityTypeName).collect(java.util.stream.Collectors.toSet());
     }
 
     private static List<Viewable> memberViewables(Viewable group) {

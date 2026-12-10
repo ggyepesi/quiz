@@ -195,7 +195,7 @@ public final class DomainFinalization {
                     routeCoverage.addAll(WikidataRelationRouteCoverage.settle(pool));
                     if (log != null) {
                         for (WikidataRelationRouteCoverage.Summary summary : routeCoverage) {
-                            log.message("Relation route coverage " + summary.ownerClass()
+                            log.message("Relation route field coverage " + summary.ownerClass()
                                     + "." + summary.field() + " — " + summary.route()
                                     + ": " + summary.matchedOwners() + " owner(s) matched, "
                                     + summary.retainedOwners() + " owner(s) retained "

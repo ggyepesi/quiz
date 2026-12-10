@@ -15,7 +15,7 @@ import domain.config.FieldCardinality;
 import domain.datasource.schema.FieldType;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedProjectModel;
-import domain.config.GroupClassSpec;
+import domain.config.GroupTemplate;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -28,7 +28,8 @@ class SnapshotFieldGraphStoreTest {
 
     @TempDir File dir;
 
-    @Test void separateChildGroupsAreStructuralInTheGroupSchemaWhenTheFieldIsInherited() throws Exception {
+    @Test void separateChildGroupsAreStructuralInTheGroupSchemaWhenTheFieldIsInherited()
+            throws Exception {
         var model = new GeneratedProjectModel();
         model.rootClass(new GeneratedClassModel("Language"));
         var base = new GeneratedClassModel("FamilyBase");
@@ -39,8 +40,8 @@ class SnapshotFieldGraphStoreTest {
         family.baseClassName(base.className());
         family.addField("members", FieldType.ENTITY, FieldCardinality.COLLECTION)
                 .entityClassName("Language");
-        family.groupSpec(new GroupClassSpec("members", false, false, false, List.of(), "subfamilies"));
         model.addClass(family);
+        model.putGroupTemplate(new GroupTemplate("Language families", family, "", "members", "subfamilies"));
         var subgroup = new GeneratedClassModel("FamilyExtension");
         subgroup.baseClassName(family.className());
         model.addClass(subgroup);

@@ -2,12 +2,14 @@ package domain.curation;
 
 import domain.DomainModel;
 import domain.config.GeneratedProjectModel;
+import domain.config.GroupTemplate;
 import domain.datasource.evidence.ExtractedClaim;
 import domain.enrichment.WikipediaTableRowInstanceEvidenceProvider;
 import domain.membership.CorroboratedMembership.Identity;
 import domain.membership.CorroboratedMembership.Site;
 import domain.transform.app.ConfiguredGroups;
 import objectview.Viewable;
+import objectview.group.ViewableGroup;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -54,8 +56,10 @@ public final class TableMembershipReview {
         for (var entry : curation.corrections()) {
             var claims = tableClaims(entry);
             if (claims.isEmpty()) continue;
-            entries.computeIfAbsent(new Corrections.Target(entry.type(), entry.qid(), entry.field()),
-                    key -> new ArrayList<>()).add(new Contribution(entry, claims));
+            var target = ConfiguredGroups.membershipTarget(domain, entry.type(), entry.qid(), entry.field());
+            var address = target == null ? new Corrections.Target(entry.type(), entry.qid(), entry.field())
+                    : target.address();
+            entries.computeIfAbsent(address, key -> new ArrayList<>()).add(new Contribution(entry, claims));
         }
         var records = new HashSet<ClassInstance>();
         for (var instance : curation.instances()) {
@@ -66,15 +70,21 @@ public final class TableMembershipReview {
         }
         var groups = new ArrayList<Group>();
         for (var type : model.classes()) {
-            if (type.groupSpec() == null) continue;
+            if (GroupTemplate.effectiveMemberSource(model, type) == null) continue;
             var binding = ConfiguredGroups.bindingForGroupClass(domain.groupRootBindings(), type.className());
             if (binding == null) continue;
-            for (var group : binding.root().getChildren()) {
+            for (var target : binding.independentTargets()) {
+                if (!(target instanceof ViewableGroup<?> group)) continue;
                 var field = binding.membersField();
-                var contributions = entries.get(new Corrections.Target(type.className(), group.getIdentifier(), field));
-                if (contributions == null) continue;
-                var members = TypedInstanceIndex.<Viewable>of(group.getMembers());
-                var site = new Site(new Identity(type.declarationId(), group.getIdentifier()), field);
+                var record = ConfiguredGroups.sourceRecord(group);
+                String identifier = record == null ? group.getIdentifier() : record.getIdentifier();
+                var membership = ConfiguredGroups.membershipTarget(domain, group);
+                if (membership == null) continue;
+                var contributions = entries.getOrDefault(membership.address(), List.of());
+                if (contributions.isEmpty()) continue;
+                var direct = membership.directMembers();
+                var members = TypedInstanceIndex.<Viewable>of(direct);
+                var site = new Site(new Identity(type.declarationId(), identifier), field);
                 var rows = new ArrayList<Row>();
                 int notCurrent = 0;
                 for (var contribution : contributions) {
@@ -93,7 +103,7 @@ public final class TableMembershipReview {
                     rows.add(new Row(member, memberClass.className(), tableRecord, claims, decision));
                 }
                 if (!rows.isEmpty() || notCurrent > 0) {
-                    groups.add(new Group(group.getDisplayName(), group.getMembers().size(), List.copyOf(rows),
+                    groups.add(new Group(group.getDisplayName(), direct.size(), List.copyOf(rows),
                             notCurrent));
                 }
             }

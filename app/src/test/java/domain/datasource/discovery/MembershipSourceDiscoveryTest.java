@@ -4,7 +4,6 @@ import dataset.DomainStorage;
 import domain.config.FieldCardinality;
 import domain.config.FieldSourceBindings;
 import domain.config.GeneratedProjectModel;
-import domain.config.GroupClassSpec;
 import domain.config.GeneratedProjectModelStore;
 import domain.datasource.api.SourceBinding;
 import domain.datasource.api.SourceBindingSlot;
@@ -42,7 +41,7 @@ class MembershipSourceDiscoveryTest {
         model.rootClass(group);
         var field = group.addField("members", FieldType.ENTITY, FieldCardinality.COLLECTION);
         field.entityClassName("EgyptianDeity");
-        group.groupSpec(new GroupClassSpec("members"));
+        model.putGroupTemplate(new domain.config.GroupTemplate(group.className() + " groups", group, "", "members", ""));
         model.getOrCreateClass("EgyptianDeity");
         FieldSourceBindings.put(field, new SourceBinding(SourceBindingTarget.fieldValue(
                 "DeityGroup", "members", SourceBindingSlot.PRIMARY_FIELD_VALUE),
