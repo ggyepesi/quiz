@@ -48,9 +48,26 @@ public record DomainReference(String domainName, String className) {
                 qualifiedClassName.substring(dot + 1)));
     }
 
-    /** The saved address carried by a link, independent of the Java carrier type. */
+    /** A value that stores the instance of another domain it addresses. */
+    public interface Link {
+        DomainReference domainReference();
+    }
+
+    /** The saved address a link stores. Being navigation-only, or having a type name
+     *  containing the separator, does not make a value a link to another domain. */
     public static Optional<DomainReference> targetOf(Viewable link) {
-        return link != null && link.navigationOnly() ? of(link.identityTypeName()) : Optional.empty();
+        return link instanceof Link address ? Optional.ofNullable(address.domainReference()) : Optional.empty();
+    }
+
+    /** The domain and class a referenced class copy stands for. */
+    public static DomainReference ofReferencedClass(GeneratedClassModel clazz) {
+        if (clazz == null || !clazz.isReferenced()) {
+            throw new IllegalArgumentException("Not a class of another domain: " + clazz);
+        }
+        String prefix = clazz.importedFrom() + SEPARATOR;
+        String name = clazz.className();
+        return new DomainReference(clazz.importedFrom(),
+                name.startsWith(prefix) ? name.substring(prefix.length()) : name);
     }
 
     public String qualifiedName() { return domainName + SEPARATOR + className; }

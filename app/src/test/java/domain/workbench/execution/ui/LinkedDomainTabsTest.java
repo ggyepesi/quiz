@@ -8,6 +8,7 @@ import domain.config.GeneratedProjectModel;
 import domain.config.GeneratedProjectModelStore;
 import domain.config.GroupClassSpec;
 import domain.datasource.schema.FieldType;
+import domain.config.DomainReference;
 import domain.runtime.WikidataDynamicObject;
 import domain.transform.app.DomainCatalog;
 import objectview.Viewable;
@@ -57,7 +58,7 @@ class LinkedDomainTabsTest {
         var backup = Files.move(targetModel, root.resolve("unavailable.model.json"));
         var model = effective(storage, countries);
         assertNull(model.findClass("Languages:Language"));
-        var link = WikidataDynamicObject.typedReference("Q1860", "English", "Languages:Language");
+        var link = WikidataDynamicObject.domainReference("Q1860", "English", new DomainReference("Languages", "Language"));
         var tabs = onEdt(() -> new LinkedDomainTabs(new QueryObjectResultPanel()));
 
         refresh(tabs, model, storage);
@@ -82,7 +83,7 @@ class LinkedDomainTabsTest {
         var languages = project("Languages", "Language");
         new GeneratedProjectModelStore().save(languages, storage.modelFile("Languages"));
         var model = effective(storage, countries);
-        var link = WikidataDynamicObject.typedReference("Q1860", "English", "Languages:Language");
+        var link = WikidataDynamicObject.domainReference("Q1860", "English", new DomainReference("Languages", "Language"));
         var main = new QueryObjectResultPanel();
         var tabs = onEdt(() -> new LinkedDomainTabs(main));
 
@@ -182,7 +183,7 @@ class LinkedDomainTabsTest {
             var pane = find(tabs.component(), JTabbedPane.class);
             pane.setSelectedComponent(panel(tabs, "Languages"));
             assertFalse(main.displayedObjectsByType().containsKey("Country"));
-            var link = WikidataDynamicObject.typedReference("Q30", "United States", "Countries:Place");
+            var link = WikidataDynamicObject.domainReference("Q30", "United States", new DomainReference("Countries", "Place"));
             assertTrue(tabs.available(link));
             assertTrue(tabs.open(link, null, () -> { throw new AssertionError("card is present"); }));
             assertSame(main, pane.getSelectedComponent());
@@ -218,7 +219,7 @@ class LinkedDomainTabsTest {
 
     public static final class Country extends ViewableAdapter {
         private final Viewable language =
-                WikidataDynamicObject.typedReference("Q1860", "English", "Languages:Language");
+                WikidataDynamicObject.domainReference("Q1860", "English", new DomainReference("Languages", "Language"));
 
         @Override public String getIdentifier() { return "Q30"; }
         @Override public String getDisplayName() { return "United States"; }

@@ -4,6 +4,7 @@ import domain.datasource.schema.FieldType;
 import domain.runtime.GenerationLog;
 import domain.runtime.WikidataDynamicObject;
 import domain.runtime.WikidataObjectGraph;
+import domain.config.DomainReference;
 import domain.config.EntityRepresentations;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedFieldModel;
@@ -123,8 +124,8 @@ public final class EntityFieldTypeConstraints {
                     return expected.equals(entity.typeKey()) || !prune ? entity : null;
                 }
                 if (!entity.getIdentifier().isBlank() && !entity.isPart() && !entity.isValueObject()) {
-                    return WikidataDynamicObject.typedReference(
-                            entity.getIdentifier(), entity.getDisplayName(), expected);
+                    return WikidataDynamicObject.domainReference(entity.getIdentifier(),
+                            entity.getDisplayName(), DomainReference.ofReferencedClass(target));
                 }
                 return prune ? null : value;
             }

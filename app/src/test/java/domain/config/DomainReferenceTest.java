@@ -229,4 +229,26 @@ class DomainReferenceTest {
     private static GeneratedFieldModel field(GeneratedClassModel clazz, String name) {
         return clazz.fields().stream().filter(field -> field.name().equals(name)).findFirst().orElseThrow();
     }
+
+    /** A ModelBuilder group template is identified by a declaration id such as
+     *  "decl:22784cf5-…". Its groups are navigation-only, and reading their type name as an
+     *  address made every child-group link in Countries and Languages "(not available)".
+     *  Only a value that stores an address links to another domain. */
+    @org.junit.jupiter.api.Test void aNavigationOnlyValueWhoseTypeContainsTheSeparatorIsNotADomainLink() {
+        var group = new objectview.ViewableAdapter() {
+            @Override public String getIdentifier() { return "decl:class/Q1"; }
+            @Override public String getDisplayName() { return "Indo-European"; }
+            @Override public String identityTypeName() { return "decl:22784cf5-9a21-5f6f-b068-0c61d6ed4714"; }
+            @Override public boolean navigationOnly() { return true; }
+        };
+        org.junit.jupiter.api.Assertions.assertTrue(DomainReference.targetOf(group).isEmpty());
+
+        var link = domain.runtime.WikidataDynamicObject.domainReference("Q1860", "English",
+                new DomainReference("Languages", "Language"));
+        org.junit.jupiter.api.Assertions.assertEquals(
+                java.util.Optional.of(new DomainReference("Languages", "Language")), DomainReference.targetOf(link));
+        org.junit.jupiter.api.Assertions.assertTrue(DomainReference.targetOf(
+                domain.runtime.WikidataDynamicObject.typedReference("Q1", "Local", "Language")).isEmpty(),
+                "a local typed reference stays local");
+    }
 }

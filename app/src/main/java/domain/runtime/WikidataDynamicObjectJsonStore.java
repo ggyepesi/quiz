@@ -478,6 +478,8 @@ public class WikidataDynamicObjectJsonStore {
         Entity e = new Entity();
         e.id = first.getIdentifier();
         e.typeKey = typeKey;
+        e.domainReference = instances.stream().map(WikidataDynamicObject::domainReference)
+                .filter(java.util.Objects::nonNull).findFirst().orElse(null);
         e.name = first.getDisplayName();
         for (WikidataDynamicObject o : instances) {
             String n = o.getDisplayName();
@@ -957,7 +959,9 @@ public class WikidataDynamicObjectJsonStore {
     private static WikidataDynamicObject shell(Entity e) {
         boolean reference = (e.type == null || e.type.isBlank()) && e.classes.isEmpty()
                 && e.typeKey != null && !e.typeKey.isBlank();
-        var object = reference ? WikidataDynamicObject.typedReference(e.id, e.name, e.typeKey)
+        var object = e.domainReference != null
+                ? WikidataDynamicObject.domainReference(e.id, e.name, e.domainReference)
+                : reference ? WikidataDynamicObject.typedReference(e.id, e.name, e.typeKey)
                 : new WikidataDynamicObject(e.id, e.name);
         if (e.type != null && !e.type.isBlank()) object.type(e.type);
         object.directClasses(e.classes);
@@ -1318,6 +1322,10 @@ public class WikidataDynamicObjectJsonStore {
         // The OBJECT-identity type key ⟨typeKey, qid⟩ (stable logical class name).
         // Null for untyped leaves.
         public String typeKey;
+        // The domain and class a link to another domain's saved instance addresses.
+        @com.fasterxml.jackson.annotation.JsonInclude(
+                com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+        public domain.config.DomainReference domainReference;
         public Map<String, Object> fields = new LinkedHashMap<>();
         // Why a field is empty when the SOURCE said so — "unknown" / "none". Absent for
         // the ordinary case, so an existing snapshot loads unchanged.

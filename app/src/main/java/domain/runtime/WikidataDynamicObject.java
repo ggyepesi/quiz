@@ -34,7 +34,7 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 @com.fasterxml.jackson.annotation.JsonIgnoreProperties(ignoreUnknown = true)
 public class WikidataDynamicObject extends objectview.ViewableAdapter
-        implements DynamicFields {
+        implements DynamicFields, DomainReference.Link {
 
     // The stable logical identity — assigned at creation (a qid for a Wikidata
     // entity, a local key for a manual instance). Datasource provenance is the
@@ -809,9 +809,21 @@ public class WikidataDynamicObject extends objectview.ViewableAdapter
 
     boolean hasTypedReferenceIdentity() { return typedReference; }
 
-    @Override public boolean navigationOnly() {
-        return typedReference && DomainReference.of(typeKey()).isPresent();
+    /** A link to a saved instance of another domain: identity, caption and its stored
+     *  address. Its fields belong to the card in that domain. */
+    public static WikidataDynamicObject domainReference(String identifier, String label,
+                                                        DomainReference address) {
+        var reference = typedReference(identifier, label, address.qualifiedName());
+        reference.domainReference = address;
+        return reference;
     }
+
+    @Hidden
+    private DomainReference domainReference;
+
+    @Override public DomainReference domainReference() { return domainReference; }
+
+    @Override public boolean navigationOnly() { return domainReference != null; }
 
     public void typeKey(String typeKey) { this.typeKey = typeKey; }
 
@@ -873,6 +885,7 @@ public class WikidataDynamicObject extends objectview.ViewableAdapter
         copy.acceptedSource = acceptedSource;
         copy.acceptedRecord = acceptedRecord;
         copy.typedReference = typedReference;
+        copy.domainReference = domainReference;
         copy.aliases = new ArrayList<>(aliases);
         copy.categoryMemberships = new ArrayList<>(categoryMemberships);
         copy.categoryMembershipsAnswered = categoryMembershipsAnswered;
