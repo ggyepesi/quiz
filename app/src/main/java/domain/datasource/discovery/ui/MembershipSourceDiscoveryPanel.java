@@ -10,6 +10,7 @@ import domain.datasource.discovery.MembershipSourceDiscovery.Scope;
 import domain.provenance.SourceIdentities;
 import domain.transform.DynamicViewable;
 import domain.transform.ui.ProjectBacking;
+import domain.workbench.ui.WorkbenchResultViews;
 import objectview.Viewable;
 import objectview.field.LinkedTextSequence;
 import objectview.field.RecordTypes;
@@ -22,7 +23,6 @@ import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
-import javax.swing.JTabbedPane;
 import javax.swing.SwingWorker;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
@@ -175,8 +175,8 @@ final class MembershipSourceDiscoveryPanel extends JPanel implements AutoCloseab
         running.execute();
     }
 
-    private JTabbedPane views(Report report, DomainModel loaded, ProjectBacking project) {
-        var tabs = new JTabbedPane();
+    private WorkbenchResultViews views(Report report, DomainModel loaded, ProjectBacking project) {
+        var tabs = new WorkbenchResultViews();
         add(tabs, "Owners", report.owners().stream().map(owner -> row(OWNER,
                 label(owner.instance()), "Group", caption(owner.instance()),
                 "Rendered infobox", owner.infobox(), "Structured article", owner.article())).toList());
@@ -213,7 +213,7 @@ final class MembershipSourceDiscoveryPanel extends JPanel implements AutoCloseab
         return tabs;
     }
 
-    private void addStructures(JTabbedPane tabs, List<Occurrence> structures,
+    private void addStructures(WorkbenchResultViews tabs, List<Occurrence> structures,
             DomainModel loaded, ProjectBacking project) {
         var cards = structures.stream().map(MembershipSourceDiscoveryPanel::evidence).toList();
         if (cards.isEmpty() || project.saveGuard() == null) {
@@ -278,7 +278,7 @@ final class MembershipSourceDiscoveryPanel extends JPanel implements AutoCloseab
         var actions = new JPanel(new FlowLayout(FlowLayout.LEFT));
         actions.add(save);
         panel.add(actions, BorderLayout.SOUTH);
-        tabs.addTab("Wikipedia article structures", panel);
+        tabs.addResultTab("Wikipedia article structures", cards, panel);
     }
 
     private static boolean canSelectSentence(Occurrence occurrence) {
@@ -325,10 +325,10 @@ final class MembershipSourceDiscoveryPanel extends JPanel implements AutoCloseab
         return LinkedTextSequence.of(parts.toArray(LinkedTextSequence.Part[]::new));
     }
 
-    private static void add(JTabbedPane tabs, String name, List<? extends Viewable> values) {
+    private static void add(WorkbenchResultViews tabs, String name, List<? extends Viewable> values) {
         JComponent view = values.isEmpty() ? new JScrollPane(Dialogs.wrapped("No retained evidence to show."))
                 : SearchableView.builder(values).sample(values.getFirst()).columns(1).build();
-        tabs.addTab(name, view);
+        tabs.addResultTab(name, values, view);
     }
 
     private static DynamicViewable row(String type, String id, Object... pairs) {

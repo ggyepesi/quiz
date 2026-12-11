@@ -2695,7 +2695,7 @@
   }, {
     "@class" : "domain.config.GeneratedClassModel",
     "declarationId" : "decl:67e3acb9-98d5-43b2-bbd2-748d22ffd758",
-    "className" : "AssessorOfMaat",
+    "className" : "MaatAssessorRecord",
     "baseClassName" : "DeityGroupMember",
     "baseClassId" : "decl:9c9d0e36-e22b-40fc-9cbe-c92aac509ea0",
     "discriminatorPid" : "",
@@ -2705,6 +2705,7 @@
       "includeDescendants" : false
     },
     "alias" : "",
+    "groupMembersOnly" : true,
     "importedFrom" : "",
     "classKind" : "SOURCE",
     "graphSource" : null,
@@ -2791,11 +2792,11 @@
       "@class" : "domain.config.GeneratedFieldModel",
       "name" : "groups",
       "type" : "ENTITY",
-      "entityClassName" : "DeityGroup",
-      "entityDeclarationId" : "decl:6184ac84-21fa-4382-86ee-220f84220e21",
-      "unclassedEntity" : false,
+      "entityClassName" : "",
+      "unclassedEntity" : true,
       "cardinality" : "COLLECTION",
       "renderMode" : "REFERENCE",
+      "membershipTemplateId" : "decl:ab7f778d-9827-54c2-b910-4c97efb25375",
       "required" : false,
       "filterOperator" : null,
       "filterValue" : null,
@@ -2881,7 +2882,7 @@
     "sourceBindings" : [ "java.util.ArrayList", [ {
       "target" : {
         "scope" : "CLASS_IDENTITY",
-        "className" : "AssessorOfMaat",
+        "className" : "MaatAssessorRecord",
         "fieldPath" : "",
         "slot" : "CLASS_IDENTITY",
         "classDeclarationId" : "decl:67e3acb9-98d5-43b2-bbd2-748d22ffd758",
@@ -2899,7 +2900,7 @@
     }, {
       "target" : {
         "scope" : "CLASS_NAMES",
-        "className" : "AssessorOfMaat",
+        "className" : "MaatAssessorRecord",
         "fieldPath" : "",
         "slot" : "CLASS_LABEL",
         "classDeclarationId" : "decl:67e3acb9-98d5-43b2-bbd2-748d22ffd758",
@@ -2917,324 +2918,10 @@
     }, {
       "target" : {
         "scope" : "CLASS_NAMES",
-        "className" : "AssessorOfMaat",
+        "className" : "MaatAssessorRecord",
         "fieldPath" : "",
         "slot" : "CLASS_ALIASES",
         "classDeclarationId" : "decl:67e3acb9-98d5-43b2-bbd2-748d22ffd758",
-        "contextClassName" : "",
-        "contextFieldPath" : "",
-        "contextClassDeclarationId" : ""
-      },
-      "recipe" : {
-        "providerId" : "wikidata",
-        "operationId" : "aliases",
-        "parameters" : {
-          "@class" : "java.util.ImmutableCollections$MapN"
-        }
-      }
-    } ] ],
-    "canonical" : {
-      "@class" : "domain.config.CanonicalSpec",
-      "keyFields" : [ "java.util.ArrayList", [ ] ],
-      "reductions" : {
-        "@class" : "java.util.LinkedHashMap"
-      },
-      "missingKeyPolicy" : "INCOMPLETE_GROUP",
-      "duplicatePolicy" : [ "domain.config.CanonicalSpec$DuplicatePolicy", "KEEP_ONE" ],
-      "displayNameMode" : "LABEL",
-      "displayNameField" : "",
-      "displayNameTemplate" : "",
-      "labelLanguage" : "en",
-      "primaryListField" : ""
-    }
-  }, {
-    "@class" : "domain.config.GeneratedClassModel",
-    "declarationId" : "decl:6184ac84-21fa-4382-86ee-220f84220e21",
-    "className" : "DeityGroup",
-    "baseClassName" : "",
-    "discriminatorPid" : "",
-    "discriminatorQid" : "",
-    "subclassCondition" : {
-      "kind" : "NONE",
-      "includeDescendants" : false
-    },
-    "alias" : "",
-    "importedFrom" : "",
-    "classKind" : "SOURCE",
-    "graphSource" : null,
-    "generationDepth" : 0,
-    "instanceMapping" : {
-      "@class" : "domain.config.FieldSourceMapping",
-      "sourceQid" : "",
-      "sourceLabel" : "",
-      "propertyPid" : "",
-      "propertyLabel" : "",
-      "qualifierPid" : "",
-      "qualifierLabel" : "",
-      "subjectField" : "",
-      "matchValueField" : "",
-      "matchRoleField" : "",
-      "inverseField" : "",
-      "direction" : "ITEM_TO_ROOT",
-      "requireLabel" : true,
-      "labelLanguage" : "en",
-      "valueLanguage" : "",
-      "requireSitelink" : false,
-      "limit" : 2,
-      "rankBy" : "",
-      "rankDescending" : true,
-      "productionKind" : "AUTO",
-      "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
-      "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
-      "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
-      "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
-      "sourceType" : "SPARQL"
-    },
-    "membership" : {
-      "kind" : "UNBOUNDED",
-      "qids" : [ "java.util.ImmutableCollections$ListN", [ ] ],
-      "relationPid" : "",
-      "selectionName" : "",
-      "selectionId" : "",
-      "includeDescendants" : false
-    },
-    "fields" : [ "java.util.ArrayList", [ {
-      "@class" : "domain.config.GeneratedFieldModel",
-      "name" : "members",
-      "type" : "ENTITY",
-      "entityClassName" : "DeityGroupMember",
-      "entityDeclarationId" : "decl:9c9d0e36-e22b-40fc-9cbe-c92aac509ea0",
-      "unclassedEntity" : false,
-      "cardinality" : "COLLECTION",
-      "renderMode" : "REFERENCE",
-      "corroboratedMembership" : true,
-      "required" : false,
-      "filterOperator" : null,
-      "filterValue" : null,
-      "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
-      "unit" : "",
-      "mapping" : {
-        "@class" : "domain.config.FieldSourceMapping",
-        "sourceQid" : "",
-        "sourceLabel" : "",
-        "propertyPid" : "",
-        "propertyLabel" : "",
-        "qualifierPid" : "",
-        "qualifierLabel" : "",
-        "subjectField" : "",
-        "matchValueField" : "",
-        "matchRoleField" : "",
-        "inverseField" : "",
-        "direction" : "ROOT_TO_ITEM",
-        "requireLabel" : true,
-        "labelLanguage" : "en",
-        "valueLanguage" : "",
-        "requireSitelink" : false,
-        "limit" : 200,
-        "rankBy" : "",
-        "rankDescending" : true,
-        "productionKind" : "DELAYED_ENTITY_FIELD",
-        "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
-        "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
-        "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
-        "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
-        "sourceType" : "DATASOURCE"
-      },
-      "sourceBindings" : [ "java.util.ArrayList", [ {
-        "target" : {
-          "scope" : "FIELD_VALUE",
-          "className" : "DeityGroup",
-          "fieldPath" : "members",
-          "slot" : "PRIMARY_FIELD_VALUE",
-          "classDeclarationId" : "decl:6184ac84-21fa-4382-86ee-220f84220e21",
-          "contextClassName" : "",
-          "contextFieldPath" : "",
-          "contextClassDeclarationId" : ""
-        },
-        "recipe" : {
-          "providerId" : "wikidata",
-          "operationId" : "relation-routes",
-          "parameters" : {
-            "@class" : "java.util.ImmutableCollections$Map1",
-            "routes" : "[{\"id\":\"listed-members\",\"label\":\"Listed members\",\"steps\":[{\"relation\":\"P527\",\"direction\":\"OUTGOING\"}],\"membershipClaimKind\":\"GROUP_LIST\"},{\"id\":\"members-part-of-group\",\"label\":\"Members with part of group\",\"steps\":[{\"relation\":\"P361\",\"direction\":\"INCOMING\"}],\"membershipClaimKind\":\"MEMBER_CLAIM\"},{\"id\":\"members-of-group\",\"label\":\"Members of group\",\"steps\":[{\"relation\":\"P463\",\"direction\":\"INCOMING\"}],\"membershipClaimKind\":\"MEMBER_CLAIM\"}]"
-          }
-        }
-      }, {
-        "target" : {
-          "scope" : "FIELD_VALUE",
-          "className" : "DeityGroup",
-          "fieldPath" : "members",
-          "slot" : "CANDIDATE_EVIDENCE",
-          "classDeclarationId" : "decl:6184ac84-21fa-4382-86ee-220f84220e21",
-          "contextClassName" : "",
-          "contextFieldPath" : "",
-          "contextClassDeclarationId" : ""
-        },
-        "recipe" : {
-          "providerId" : "wikipedia",
-          "operationId" : "article-table-row-instances",
-          "parameters" : {
-            "@class" : "java.util.ImmutableCollections$MapN",
-            "column" : "Name of the deity",
-            "rowDetailsField" : "rowDetails",
-            "rowReferencesField" : "deities",
-            "rowSourceField" : "groups",
-            "rowTargetClass" : "AssessorOfMaat",
-            "section" : "Description > List of names, provenances and tasks (Wilkinson et al)",
-            "table" : ""
-          }
-        }
-      }, {
-        "target" : {
-          "scope" : "FIELD_VALUE",
-          "className" : "DeityGroup",
-          "fieldPath" : "members",
-          "slot" : "CANDIDATE_EVIDENCE",
-          "classDeclarationId" : "decl:6184ac84-21fa-4382-86ee-220f84220e21",
-          "contextClassName" : "",
-          "contextFieldPath" : "",
-          "contextClassDeclarationId" : ""
-        },
-        "recipe" : {
-          "providerId" : "wikipedia",
-          "operationId" : "infobox-row-links",
-          "parameters" : {
-            "@class" : "java.util.ImmutableCollections$MapN",
-            "membershipClaimKind" : "GROUP_LIST",
-            "property" : "Rendered.Members"
-          }
-        }
-      }, {
-        "target" : {
-          "scope" : "FIELD_VALUE",
-          "className" : "DeityGroup",
-          "fieldPath" : "members",
-          "slot" : "CANDIDATE_EVIDENCE",
-          "classDeclarationId" : "decl:6184ac84-21fa-4382-86ee-220f84220e21",
-          "contextClassName" : "",
-          "contextFieldPath" : "",
-          "contextClassDeclarationId" : ""
-        },
-        "recipe" : {
-          "providerId" : "wikipedia",
-          "operationId" : "article-table-row-instances",
-          "parameters" : {
-            "@class" : "java.util.ImmutableCollections$MapN",
-            "column" : "Deities",
-            "contextColumn" : "Cavern",
-            "ownerQid" : "Q48803719",
-            "rowDetailsField" : "rowDetails",
-            "rowReferencesField" : "deities",
-            "rowSourceField" : "groups",
-            "rowTargetClass" : "CavernDeityEntry",
-            "section" : "Description and partition > Deities of the first eleven caves (Hart)"
-          }
-        }
-      }, {
-        "target" : {
-          "scope" : "FIELD_VALUE",
-          "className" : "DeityGroup",
-          "fieldPath" : "members",
-          "slot" : "CANDIDATE_EVIDENCE",
-          "classDeclarationId" : "decl:6184ac84-21fa-4382-86ee-220f84220e21",
-          "contextClassName" : "",
-          "contextFieldPath" : "",
-          "contextClassDeclarationId" : ""
-        },
-        "recipe" : {
-          "providerId" : "wikipedia",
-          "operationId" : "article-table-row-instances",
-          "parameters" : {
-            "@class" : "java.util.ImmutableCollections$MapN",
-            "column" : "Deities",
-            "contextColumn" : "Beneficent deeds",
-            "ownerQid" : "Q48803719",
-            "rowDetailsField" : "rowDetails",
-            "rowReferencesField" : "deities",
-            "rowSourceField" : "groups",
-            "rowTargetClass" : "CavernDeityEntry",
-            "section" : "Description and partition > Deities in the 10th cavern (Wilkinson)"
-          }
-        }
-      } ] ],
-      "fields" : [ "java.util.ArrayList", [ ] ]
-    } ] ],
-    "seedQids" : [ "java.util.ArrayList", [ ] ],
-    "populationSource" : {
-      "providerId" : "wikipedia",
-      "operationId" : "category-members",
-      "parameters" : {
-        "@class" : "java.util.ImmutableCollections$MapN",
-        "category" : "Category:Groups of Egyptian deities",
-        "limit" : "100"
-      }
-    },
-    "populationMode" : "GENERATED",
-    "sourceBindings" : [ "java.util.ArrayList", [ {
-      "target" : {
-        "scope" : "CLASS_POPULATION",
-        "className" : "DeityGroup",
-        "fieldPath" : "",
-        "slot" : "CLASS_POPULATION",
-        "classDeclarationId" : "decl:6184ac84-21fa-4382-86ee-220f84220e21",
-        "contextClassName" : "",
-        "contextFieldPath" : "",
-        "contextClassDeclarationId" : ""
-      },
-      "recipe" : {
-        "providerId" : "wikipedia",
-        "operationId" : "category-members",
-        "parameters" : {
-          "@class" : "java.util.ImmutableCollections$MapN",
-          "category" : "Category:Groups of Egyptian deities",
-          "limit" : "100"
-        }
-      }
-    }, {
-      "target" : {
-        "scope" : "CLASS_IDENTITY",
-        "className" : "DeityGroup",
-        "fieldPath" : "",
-        "slot" : "CLASS_IDENTITY",
-        "classDeclarationId" : "decl:6184ac84-21fa-4382-86ee-220f84220e21",
-        "contextClassName" : "",
-        "contextFieldPath" : "",
-        "contextClassDeclarationId" : ""
-      },
-      "recipe" : {
-        "providerId" : "wikidata",
-        "operationId" : "identifier",
-        "parameters" : {
-          "@class" : "java.util.ImmutableCollections$MapN"
-        }
-      }
-    }, {
-      "target" : {
-        "scope" : "CLASS_NAMES",
-        "className" : "DeityGroup",
-        "fieldPath" : "",
-        "slot" : "CLASS_LABEL",
-        "classDeclarationId" : "decl:6184ac84-21fa-4382-86ee-220f84220e21",
-        "contextClassName" : "",
-        "contextFieldPath" : "",
-        "contextClassDeclarationId" : ""
-      },
-      "recipe" : {
-        "providerId" : "wikidata",
-        "operationId" : "label",
-        "parameters" : {
-          "@class" : "java.util.ImmutableCollections$MapN"
-        }
-      }
-    }, {
-      "target" : {
-        "scope" : "CLASS_NAMES",
-        "className" : "DeityGroup",
-        "fieldPath" : "",
-        "slot" : "CLASS_ALIASES",
-        "classDeclarationId" : "decl:6184ac84-21fa-4382-86ee-220f84220e21",
         "contextClassName" : "",
         "contextFieldPath" : "",
         "contextClassDeclarationId" : ""
@@ -3289,7 +2976,7 @@
         },
         "directionFromPrevious" : "INCOMING",
         "use" : "CLASS_POPULATION",
-        "populationClass" : "DeityGroup",
+        "populationClass" : "EgyptianDeityGroup",
         "evidenceCondition" : {
           "name" : "Group of mythical characters",
           "evidencePaths" : [ "java.util.ImmutableCollections$List12", [ {
@@ -3614,11 +3301,11 @@
       "@class" : "domain.config.GeneratedFieldModel",
       "name" : "groups",
       "type" : "ENTITY",
-      "entityClassName" : "DeityGroup",
-      "entityDeclarationId" : "decl:6184ac84-21fa-4382-86ee-220f84220e21",
-      "unclassedEntity" : false,
+      "entityClassName" : "",
+      "unclassedEntity" : true,
       "cardinality" : "COLLECTION",
-      "renderMode" : "AUTO",
+      "renderMode" : "REFERENCE",
+      "membershipTemplateId" : "decl:ab7f778d-9827-54c2-b910-4c97efb25375",
       "required" : false,
       "filterOperator" : null,
       "filterValue" : null,
@@ -3771,21 +3458,88 @@
       "primaryListField" : ""
     }
   } ] ],
-  "groupTemplates" : [ "java.util.ArrayList", [
-    {
-      "id" : "decl:ab7f778d-9827-54c2-b910-4c97efb25375",
-      "name" : "Groups of Egyptian deities",
-      "sourceClassId" : "decl:6184ac84-21fa-4382-86ee-220f84220e21",
-      "membersField" : "members"
-    }
-  ] ],
   "selections" : [ "java.util.ArrayList", [ {
     "@class" : "domain.config.PopulationSelection",
     "name" : "Ogdoad only",
     "declarationId" : "decl:79754573-8193-4e1b-be22-a6c287b8d1eb",
     "kind" : "POPULATION",
-    "className" : "DeityGroup",
+    "className" : "EgyptianDeityGroup",
     "instanceQids" : [ "java.util.ArrayList", [ "Q265177" ] ]
+  } ] ],
+  "groupTemplates" : [ "java.util.ArrayList", [ {
+    "id" : "decl:ab7f778d-9827-54c2-b910-4c97efb25375",
+    "name" : "Groups of Egyptian deities",
+    "sourceClassId" : "decl:6184ac84-21fa-4382-86ee-220f84220e21",
+    "memberClassId" : "decl:9c9d0e36-e22b-40fc-9cbe-c92aac509ea0",
+    "memberClassName" : "DeityGroupMember",
+    "acquisition" : {
+      "recordName" : "EgyptianDeityGroup",
+      "population" : {
+        "providerId" : "wikipedia",
+        "operationId" : "category-members",
+        "parameters" : {
+          "@class" : "java.util.ImmutableCollections$MapN",
+          "category" : "Category:Groups of Egyptian deities",
+          "limit" : "100"
+        }
+      },
+      "primaryMembers" : {
+        "providerId" : "wikidata",
+        "operationId" : "relation-routes",
+        "parameters" : {
+          "@class" : "java.util.ImmutableCollections$Map1",
+          "routes" : "[{\"id\":\"listed-members\",\"label\":\"Listed members\",\"steps\":[{\"relation\":\"P527\",\"direction\":\"OUTGOING\"}],\"membershipClaimKind\":\"GROUP_LIST\"},{\"id\":\"members-part-of-group\",\"label\":\"Members with part of group\",\"steps\":[{\"relation\":\"P361\",\"direction\":\"INCOMING\"}],\"membershipClaimKind\":\"MEMBER_CLAIM\"},{\"id\":\"members-of-group\",\"label\":\"Members of group\",\"steps\":[{\"relation\":\"P463\",\"direction\":\"INCOMING\"}],\"membershipClaimKind\":\"MEMBER_CLAIM\"}]"
+        }
+      },
+      "memberEvidence" : [ "java.util.ImmutableCollections$ListN", [ {
+        "providerId" : "wikipedia",
+        "operationId" : "article-table-row-instances",
+        "parameters" : {
+          "@class" : "java.util.ImmutableCollections$MapN",
+          "column" : "Name of the deity",
+          "rowDetailsField" : "rowDetails",
+          "rowReferencesField" : "deities",
+          "rowTargetClass" : "MaatAssessorRecord",
+          "section" : "Description > List of names, provenances and tasks (Wilkinson et al)",
+          "table" : ""
+        }
+      }, {
+        "providerId" : "wikipedia",
+        "operationId" : "infobox-row-links",
+        "parameters" : {
+          "@class" : "java.util.ImmutableCollections$MapN",
+          "membershipClaimKind" : "GROUP_LIST",
+          "property" : "Rendered.Members"
+        }
+      }, {
+        "providerId" : "wikipedia",
+        "operationId" : "article-table-row-instances",
+        "parameters" : {
+          "@class" : "java.util.ImmutableCollections$MapN",
+          "column" : "Deities",
+          "contextColumn" : "Cavern",
+          "ownerQid" : "Q48803719",
+          "rowDetailsField" : "rowDetails",
+          "rowReferencesField" : "deities",
+          "rowTargetClass" : "CavernDeityEntry",
+          "section" : "Description and partition > Deities of the first eleven caves (Hart)"
+        }
+      }, {
+        "providerId" : "wikipedia",
+        "operationId" : "article-table-row-instances",
+        "parameters" : {
+          "@class" : "java.util.ImmutableCollections$MapN",
+          "column" : "Deities",
+          "contextColumn" : "Beneficent deeds",
+          "ownerQid" : "Q48803719",
+          "rowDetailsField" : "rowDetails",
+          "rowReferencesField" : "deities",
+          "rowTargetClass" : "CavernDeityEntry",
+          "section" : "Description and partition > Deities in the 10th cavern (Wilkinson)"
+        }
+      } ] ],
+      "corroboratedMembership" : true
+    }
   } ] ],
   "entityKindRules" : [ "java.util.ArrayList", [ ] ],
   "entityRepresentationRules" : [ "java.util.ArrayList", [ ] ],

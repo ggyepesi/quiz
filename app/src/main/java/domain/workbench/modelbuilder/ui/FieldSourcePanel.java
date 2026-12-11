@@ -748,6 +748,14 @@ public class FieldSourcePanel extends JPanel {
         reloadFieldButton.setVisible(false);
     }
 
+    /** Group membership supplies the built-in collection shape. */
+    void fixGroupMembersShape() {
+        fieldNameField.setEditable(false);
+        typeBox.setEnabled(false);
+        shapeBox.setEnabled(false);
+        renderModeBox.setEnabled(false);
+    }
+
     /** DBpedia discovery is an explicit request through its existing picker. */
     private void discoverExternalProperty() {
         String typeQid = classTypeQid();
@@ -1676,7 +1684,7 @@ public class FieldSourcePanel extends JPanel {
         FieldDefinition definition = fieldDefinitionPanel.definition();
         String base = definition == null ? "" : definition.entityClassName();
         if (projectModel != null && base != null && !base.isBlank()) {
-            projectModel.classes().stream().filter(java.util.Objects::nonNull)
+            projectModel.declaredClasses().stream().filter(java.util.Objects::nonNull)
                     .map(GeneratedClassModel::className)
                     .filter(candidate -> projectModel.isSameOrSubclass(candidate, base))
                     .sorted().forEach(tableRowTargetClassBox::addItem);
@@ -3731,7 +3739,7 @@ public class FieldSourcePanel extends JPanel {
             objectTypeBox.removeAllItems();
             objectTypeBox.addItem(NO_TYPE);
             if (projectModel != null) {
-                for (GeneratedClassModel cls : projectModel.classes()) {
+                for (GeneratedClassModel cls : projectModel.declaredClasses()) {
                     objectTypeBox.addItem(cls.className());
                 }
                 // Vocabularies are valid targets too (a value domain / tag set).

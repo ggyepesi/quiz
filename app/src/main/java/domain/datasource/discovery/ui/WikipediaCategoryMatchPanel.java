@@ -207,7 +207,7 @@ final class WikipediaCategoryMatchPanel extends JPanel implements AutoCloseable 
                 .sample(DynamicViewable.recordSample("wikipedia-category-match", TYPE, cards))
                 .typeSchemas(model::fieldSchema).emptyMessage("No articles in this result.").build();
         views.add(view);
-        results.addTab(name + " — " + cards.size(), view);
+        results.addResultTab(name, cards, view);
     }
 
     static DynamicViewable card(Match match) {

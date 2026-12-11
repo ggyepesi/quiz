@@ -835,7 +835,7 @@ class GroupInstancesPresentationTest {
             var tabs = find(panel, JTabbedPane.class, value -> "objectview.sections.tabs".equals(value.getName()));
             assertNotNull(tabs);
             assertEquals("Relic · CharacterGroup · Event · Character", tabs.getTitleAt(0));
-            assertEquals("Location · Character Group Member groups", tabs.getTitleAt(1));
+            assertEquals("Location · CharacterGroup groups", tabs.getTitleAt(1));
             tabs.setSelectedIndex(1);
             layout(panel);
             var groupView = find(panel, GroupView.class,
@@ -967,6 +967,27 @@ class GroupInstancesPresentationTest {
         });
     }
 
+    @Test void savedClassPanelsShowEveryDirectClassOfTheSameInstance() throws Exception {
+        var model = new GeneratedProjectModel();
+        model.rootClass().className("EgyptianDeity");
+        model.addClass(new GeneratedClassModel("DeityGroup"));
+        model.addClass(new GeneratedClassModel("AssessorOfMaat"));
+        var group = instance("Q9133532", "EgyptianDeity", "Assessors of Maat");
+        group.directClasses(Set.of("EgyptianDeity", "DeityGroup"));
+        var assessor = instance("reviewed:row", "AssessorOfMaat", "Far-Strider");
+        var domain = ProductCompiler.compile(model, List.of(group, assessor));
+        var panel = new QueryObjectResultPanel();
+        SwingUtilities.invokeAndWait(() -> {
+            ProjectInstancesPresentation.showSaved(panel, model, domain, List.of());
+
+            var sections = panel.displayedObjectsByType();
+            assertEquals(List.of(group), sections.get("EgyptianDeity"));
+            assertEquals(List.of(group), sections.get("DeityGroup"));
+            assertSame(group, sections.get("DeityGroup").getFirst());
+            assertEquals(List.of(assessor), sections.get("AssessorOfMaat"));
+        });
+    }
+
     @Test void savedEgyptianGroupsShowMembershipSourcesInTheObjectViewCard() throws Exception {
         var folder = new File("../data/wikidata/egyptiangods");
         var snapshot = new File(folder, "egyptiangods.snapshot.json");
@@ -979,13 +1000,29 @@ class GroupInstancesPresentationTest {
                 ProjectInstancesPresentation.showSaved(panel, model, domain, List.of()));
 
         SwingUtilities.invokeAndWait(() -> {
+            var sections = panel.displayedObjectsByType();
+            assertFalse(sections.containsKey("EgyptianDeityGroup"));
+            assertTrue(sections.get("EgyptianDeity").stream()
+                    .anyMatch(record -> "Q9133532".equals(record.getIdentifier())));
+            assertFalse(sections.containsKey("MaatAssessorRecord"));
+            assertFalse(domain.servedTypes().contains("MaatAssessorRecord"));
+            assertFalse(domain.quizInputTypes().contains("MaatAssessorRecord"));
             find(panel, MultiView.class, value -> true).visibleSections(Set.of(QueryObjectResultPanel.groupSectionKey("DeityGroupMember")));
             var groupView = find(panel, GroupView.class, view -> view.getRootGroup().getChildren().stream()
                     .anyMatch(group -> "Q233458".equals(sourceIdentifier(group))));
             assertNotNull(groupView);
+            assertEquals("Groups of Egyptian deities", groupView.getRootGroup().getDisplayName());
             assertMembershipSource(panel, groupView, "Q233458", "Wikipedia", 9);
             assertMembershipSource(panel, groupView, "Q265177", "Wikidata", 8);
+            var assessors = groupView.getRootGroup().getChildren().stream()
+                    .filter(group -> "Q9133532".equals(sourceIdentifier(group))).findFirst().orElseThrow();
             var host = find(groupView, GroupMembersView.class, value -> true);
+            assertTrue(host.selectGroup(assessors, true));
+            var assessorCards = memberCards(groupView);
+            assertNotNull(assessorCards);
+            assertEquals(42, assessorCards.items().size());
+            assertEquals(38, assessorCards.items().stream()
+                    .filter(card -> "MaatAssessorRecord".equals(card.typeName())).count());
             for (String qid : List.of("Q137439966", "Q48803719")) {
                 var group = groupView.getRootGroup().getChildren().stream()
                         .filter(value -> qid.equals(sourceIdentifier(value))).findFirst().orElseThrow();

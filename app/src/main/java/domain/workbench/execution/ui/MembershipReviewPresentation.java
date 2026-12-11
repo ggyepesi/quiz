@@ -2,6 +2,7 @@ package domain.workbench.execution.ui;
 
 import domain.build.MembershipBuild.Inspection;
 import domain.config.GeneratedFieldModel;
+import domain.config.GroupTemplate;
 import domain.config.GeneratedProjectModel;
 import domain.membership.CorroboratedMembership.ChoiceRole;
 import domain.membership.CorroboratedMembership.Conflict;
@@ -21,7 +22,7 @@ final class MembershipReviewPresentation {
     private MembershipReviewPresentation() { }
 
     record Prompt(String question, List<String> options) { }
-    record Configuration(GeneratedFieldModel declaration, String fieldPath) { }
+    record Configuration(GeneratedProjectModel model, GeneratedFieldModel declaration, String fieldPath) { }
 
     static Prompt prompt(Inspection row) {
         var assessment = row.assessment();
@@ -72,9 +73,12 @@ final class MembershipReviewPresentation {
 
     static Configuration configuration(GeneratedProjectModel model, Inspection row) {
         var owner = model.findClass(row.configuredClass());
+        var template = GroupTemplate.forSource(model, owner);
         String field = row.assessment().site().field();
         var declaration = owner.fields().stream().filter(item -> item.name().equals(field)).findFirst().orElseThrow();
-        return new Configuration(declaration, owner.className() + "." + field);
+        String path = template != null && template.acquisition() != null
+                ? template.name() + " · Members" : owner.className() + "." + field;
+        return new Configuration(model, declaration, path);
     }
 
     static LinkedTextSequence citations(Evidence source) {

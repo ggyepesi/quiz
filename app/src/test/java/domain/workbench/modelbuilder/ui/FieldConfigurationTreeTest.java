@@ -32,7 +32,7 @@ class FieldConfigurationTreeTest {
             throws Exception {
         GeneratedProjectModel project = new GeneratedProjectModelStore().load(
                 new File("../data/wikidata/egyptiangods/egyptiangods.model.json"));
-        GeneratedClassModel owner = project.findClass("DeityGroup");
+        GeneratedClassModel owner = project.findClass("EgyptianDeityGroup");
         GeneratedFieldModel field = owner.fields().stream()
                 .filter(value -> value.name().equals("members")).findFirst().orElseThrow();
         FieldSourcePanel[] shown = new FieldSourcePanel[1];
@@ -70,7 +70,7 @@ class FieldConfigurationTreeTest {
     @Test void evidenceSettingsAreGroupedAndTheDescriptionChangesOnlyOnApply() throws Exception {
         var project = new GeneratedProjectModelStore().load(
                 new File("../data/wikidata/egyptiangods/egyptiangods.model.json"));
-        var field = project.findClass("DeityGroup").fields().stream()
+        var field = project.findClass("EgyptianDeityGroup").fields().stream()
                 .filter(value -> value.name().equals("members")).findFirst().orElseThrow();
         SwingUtilities.invokeAndWait(() -> {
             var panel = new FieldSourcePanel();
@@ -142,7 +142,7 @@ class FieldConfigurationTreeTest {
     @Test void aReferenceOpensOnlyOnAnExplicitOpen() throws Exception {
         GeneratedProjectModel project = new GeneratedProjectModelStore().load(
                 new File("../data/wikidata/egyptiangods/egyptiangods.model.json"));
-        GeneratedClassModel owner = project.findClass("DeityGroup");
+        GeneratedClassModel owner = project.findClass("EgyptianDeityGroup");
         GeneratedFieldModel field = owner.fields().stream()
                 .filter(value -> value.name().equals("members")).findFirst().orElseThrow();
         List<Object> opened = new ArrayList<>();

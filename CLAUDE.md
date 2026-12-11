@@ -150,7 +150,9 @@ construct per thing produced:
    materializes the exact resolved identities. A Wikipedia-category population means direct
    article members only unless recursive subcategory traversal is explicitly configured.
    A category can supply a group template's source records. Build reads the template's
-   Members source and stores the resulting membership on the group.
+   Members source and stores the resulting membership on the group. The model resolves
+   the template's source record alongside other classes when it loads or the template changes.
+   The template alone persists its source and member settings.
    Its first supported grammar is deliberately bounded JSON REST search → detail: exact
    selected source identities enter, explicit per-seed limits cap detail requests, configured
    source evidence proves which returned record relates to which seed, and the shared batch,
@@ -360,8 +362,9 @@ construct per thing produced:
    Selection stays separate; the action's existing component and result-view deck stay on the
    right, but the deck's horizontal tab strip is hidden. The result nodes under the producing
    action mirror those exact views and are the only visible navigation for that result. Selecting
-   a source, action or result only reveals it — it never executes the action. Workflow nodes are
-   not domain `ViewableGroup`s and carry no domain membership semantics.
+   a source, action or result only reveals it. ObjectView renders the workflow groups, and
+   the actual records supplied by each result view are its group's members. These are session
+   groups for browsing results. Domain membership comes from the domain's own groups.
 
    Save and Load are concepts, not local button implementations. Every save/load entry
    point uses the shared persistence confirmation UI and names the domain, instances,
@@ -767,7 +770,8 @@ construct per thing produced:
   group's ordinary ObjectView fields in one shared details area. `GroupMembersView` is the sole production composition
   of that outline and its member content; applications and compatibility facades supply the
   member view and selected-node actions to it rather than constructing another group tree or
-  flattening groups into instance cards. Selecting a modeled group node is already an explicit
+  flattening groups into instance cards. A host that owns its own detail area, such as a
+  workbench action tree, uses the same outline through `GroupTreeView.navigation`. Selecting a modeled group node is already an explicit
   selection of that group instance: a discovery or field-action handoff preserves it and never
   asks the reader to select and add the same group again. Source inspection and configured field
   acquisition remain distinct named actions; both enter their existing shared workbench rather
@@ -782,7 +786,10 @@ construct per thing produced:
   members.
   A project declares its group templates independently of its classes. The template supplies
   a fixed structure for members and child groups, and gives each group a separate identity and
-  a class instance or text as its description. Build saves template groups with the same snapshot
+  a class instance or text as its description. A template can also acquire groups directly
+  with no description class. Their source identities supply names and evidence, and the
+  template declares the member class, sources and review policy for the built-in Members field.
+  Build saves template groups with the same snapshot
   as the instances. Instance-backed nodes use the typed description's identity. Text-backed
   nodes use the caption and the identities of their in-scope parent groups. The saved graph
   stores Build's direct members and child links. Load resolves these links onto the loaded instances,

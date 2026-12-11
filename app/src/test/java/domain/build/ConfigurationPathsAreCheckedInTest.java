@@ -22,9 +22,9 @@ class ConfigurationPathsAreCheckedInTest {
         var model = new GeneratedProjectModelStore().load(
                 new File("../data/wikidata/egyptiangods/egyptiangods.model.json"));
         var paths = ConfigurationPaths.of(model, BuildSources.saved(model, DomainStorage.in(directory.toFile())));
-        var groups = new ConfigurationPaths.Destination("DeityGroup", BindingScope.CLASS_POPULATION, "");
+        var groups = new ConfigurationPaths.Destination("EgyptianDeityGroup", BindingScope.CLASS_POPULATION, "");
         var symbol = new ConfigurationPaths.Destination("EgyptianDeity", BindingScope.FIELD_VALUE, "symbol");
-        var members = new ConfigurationPaths.Destination("DeityGroup", BindingScope.FIELD_VALUE, "members");
+        var members = new ConfigurationPaths.Destination("EgyptianDeityGroup", BindingScope.FIELD_VALUE, "members");
         var article = new ConfigurationPaths.Destination("EgyptianDeity", BindingScope.SOURCE_CORRESPONDENCE, "");
         assertTrue(paths.path(groups).rules().stream().anyMatch(rule -> "Wikipedia".equals(rule.datasource())));
         assertEquals(List.of("DeityGroupDiscovery"), paths.path(groups).graphs().stream()

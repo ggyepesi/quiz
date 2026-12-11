@@ -1,76 +1,76 @@
 # Egyptian Gods — effective membership after loading the saved domain and its curation
 # One row per typed member; a group with no members has one row with empty member columns.
 groupType	groupId	groupName	memberType	memberId
-DeityGroup	Q116834643	Ikhemu-sek		
-DeityGroup	Q134429102	Peteese and Pihor		
-EgyptianDeity	Q137439966	Ruty		
-EgyptianDeity	Q1518117	Hemsut		
-DeityGroup	Q233458	Ennead	EgyptianDeity	Q116273
-DeityGroup	Q233458	Ennead	EgyptianDeity	Q131795
-DeityGroup	Q233458	Ennead	EgyptianDeity	Q165496
-DeityGroup	Q233458	Ennead	EgyptianDeity	Q168444
-DeityGroup	Q233458	Ennead	EgyptianDeity	Q169040
-DeityGroup	Q233458	Ennead	EgyptianDeity	Q170138
-DeityGroup	Q233458	Ennead	EgyptianDeity	Q170569
-DeityGroup	Q233458	Ennead	EgyptianDeity	Q46491
-DeityGroup	Q233458	Ennead	EgyptianDeity	Q79876
-DeityGroup	Q265177	Ogdoad	EgyptianDeity	Q1126848
-DeityGroup	Q265177	Ogdoad	EgyptianDeity	Q1411968
-DeityGroup	Q265177	Ogdoad	EgyptianDeity	Q1493460
-DeityGroup	Q265177	Ogdoad	EgyptianDeity	Q1751561
-DeityGroup	Q265177	Ogdoad	EgyptianDeity	Q2205112
-DeityGroup	Q265177	Ogdoad	EgyptianDeity	Q2403435
-DeityGroup	Q265177	Ogdoad	EgyptianDeity	Q276563
-DeityGroup	Q265177	Ogdoad	EgyptianDeity	Q864020
-DeityGroup	Q2984900	Theban Triad	EgyptianDeity	Q190521
-DeityGroup	Q2984900	Theban Triad	EgyptianDeity	Q29409
-DeityGroup	Q2984900	Theban Triad	EgyptianDeity	Q58373
-DeityGroup	Q48803719	Cavern deities of the underworld		
-DeityGroup	Q48803736	gate deities of the underworld		
-DeityGroup	Q727053	Four sons of Horus	EgyptianDeity	Q1128502
-DeityGroup	Q727053	Four sons of Horus	EgyptianDeity	Q1141220
-DeityGroup	Q727053	Four sons of Horus	EgyptianDeity	Q1164867
-DeityGroup	Q727053	Four sons of Horus	EgyptianDeity	Q1344074
-DeityGroup	Q752162	Souls of Pe and Nekhen		
-EgyptianDeity	Q9133532	Assessors of Maat	AssessorOfMaat	wikipedia-table-row:05afcd37c8d741d34abcbb12
-EgyptianDeity	Q9133532	Assessors of Maat	AssessorOfMaat	wikipedia-table-row:0791b6026cb27daa5bc91235
-EgyptianDeity	Q9133532	Assessors of Maat	AssessorOfMaat	wikipedia-table-row:0e3793a6035988fb6c27c1a5
-EgyptianDeity	Q9133532	Assessors of Maat	AssessorOfMaat	wikipedia-table-row:1354f6b55c09917d63fcc699
-EgyptianDeity	Q9133532	Assessors of Maat	AssessorOfMaat	wikipedia-table-row:14099845e4896a244d795331
-EgyptianDeity	Q9133532	Assessors of Maat	AssessorOfMaat	wikipedia-table-row:1a16f91663f596615f7d7303
-EgyptianDeity	Q9133532	Assessors of Maat	AssessorOfMaat	wikipedia-table-row:1f0aa32ac4b6bc09e8b1c284
-EgyptianDeity	Q9133532	Assessors of Maat	AssessorOfMaat	wikipedia-table-row:21b3297fa6c119698edb6e8d
-EgyptianDeity	Q9133532	Assessors of Maat	AssessorOfMaat	wikipedia-table-row:45c5ff64c2335e8a1d1317f2
-EgyptianDeity	Q9133532	Assessors of Maat	AssessorOfMaat	wikipedia-table-row:47bb1e981345a1843dbe4656
-EgyptianDeity	Q9133532	Assessors of Maat	AssessorOfMaat	wikipedia-table-row:51d6191df976573507d4c65d
-EgyptianDeity	Q9133532	Assessors of Maat	AssessorOfMaat	wikipedia-table-row:629166cbe2f7fc132ee5522e
-EgyptianDeity	Q9133532	Assessors of Maat	AssessorOfMaat	wikipedia-table-row:69518d1df901e466a9b6f2e2
-EgyptianDeity	Q9133532	Assessors of Maat	AssessorOfMaat	wikipedia-table-row:6d4f0b57865898d831db32ba
-EgyptianDeity	Q9133532	Assessors of Maat	AssessorOfMaat	wikipedia-table-row:7174650e3a33cb73d6180298
-EgyptianDeity	Q9133532	Assessors of Maat	AssessorOfMaat	wikipedia-table-row:73c40938079b29a1eaf9ffd3
-EgyptianDeity	Q9133532	Assessors of Maat	AssessorOfMaat	wikipedia-table-row:76db7d2136b1796c64925d3c
-EgyptianDeity	Q9133532	Assessors of Maat	AssessorOfMaat	wikipedia-table-row:9106e35c25c5d6f93dacffe4
-EgyptianDeity	Q9133532	Assessors of Maat	AssessorOfMaat	wikipedia-table-row:9388e94a6ae70a615c1c1857
-EgyptianDeity	Q9133532	Assessors of Maat	AssessorOfMaat	wikipedia-table-row:94899030cad730cf1e16cf9f
-EgyptianDeity	Q9133532	Assessors of Maat	AssessorOfMaat	wikipedia-table-row:abf657f7f4eee8bf99a61b54
-EgyptianDeity	Q9133532	Assessors of Maat	AssessorOfMaat	wikipedia-table-row:b75565576088e3247a1efe3e
-EgyptianDeity	Q9133532	Assessors of Maat	AssessorOfMaat	wikipedia-table-row:c0eaad0929a34cdf83897170
-EgyptianDeity	Q9133532	Assessors of Maat	AssessorOfMaat	wikipedia-table-row:c2c32883663ee46bedcd8c55
-EgyptianDeity	Q9133532	Assessors of Maat	AssessorOfMaat	wikipedia-table-row:cdad9da817dac674c0b53dae
-EgyptianDeity	Q9133532	Assessors of Maat	AssessorOfMaat	wikipedia-table-row:d32e548ef331e846d041edc4
-EgyptianDeity	Q9133532	Assessors of Maat	AssessorOfMaat	wikipedia-table-row:d627ee81a4f2a474e0c4974b
-EgyptianDeity	Q9133532	Assessors of Maat	AssessorOfMaat	wikipedia-table-row:deae6848fc4505a0284a47e6
-EgyptianDeity	Q9133532	Assessors of Maat	AssessorOfMaat	wikipedia-table-row:def07ec60045bf04dc2a40b1
-EgyptianDeity	Q9133532	Assessors of Maat	AssessorOfMaat	wikipedia-table-row:df559a90337e236da5ef7789
-EgyptianDeity	Q9133532	Assessors of Maat	AssessorOfMaat	wikipedia-table-row:e8aefd6c7b39ae30c09a2099
-EgyptianDeity	Q9133532	Assessors of Maat	AssessorOfMaat	wikipedia-table-row:e92867f0fa388d0812557ec8
-EgyptianDeity	Q9133532	Assessors of Maat	AssessorOfMaat	wikipedia-table-row:edea5ac53e72856103eafdf4
-EgyptianDeity	Q9133532	Assessors of Maat	AssessorOfMaat	wikipedia-table-row:f087bf37a7af84326b5fa164
-EgyptianDeity	Q9133532	Assessors of Maat	AssessorOfMaat	wikipedia-table-row:f6e56cad2e70ccf95c5acb14
-EgyptianDeity	Q9133532	Assessors of Maat	AssessorOfMaat	wikipedia-table-row:f748409a5f6b1179a72eccec
-EgyptianDeity	Q9133532	Assessors of Maat	AssessorOfMaat	wikipedia-table-row:f94f3fc54e55318a97a6ff24
-EgyptianDeity	Q9133532	Assessors of Maat	AssessorOfMaat	wikipedia-table-row:fe6b36dec34f93115f87200f
-EgyptianDeity	Q9133532	Assessors of Maat	EgyptianDeity	Q133855986
-EgyptianDeity	Q9133532	Assessors of Maat	EgyptianDeity	Q2044276
-EgyptianDeity	Q9133532	Assessors of Maat	EgyptianDeity	Q3535884
-EgyptianDeity	Q9133532	Assessors of Maat	EgyptianDeity	Q464227
+Groups of Egyptian deities	Q116834643	Ikhemu-sek		
+Groups of Egyptian deities	Q134429102	Peteese and Pihor		
+Groups of Egyptian deities	Q137439966	Ruty		
+Groups of Egyptian deities	Q1518117	Hemsut		
+Groups of Egyptian deities	Q233458	Ennead	EgyptianDeity	Q116273
+Groups of Egyptian deities	Q233458	Ennead	EgyptianDeity	Q131795
+Groups of Egyptian deities	Q233458	Ennead	EgyptianDeity	Q165496
+Groups of Egyptian deities	Q233458	Ennead	EgyptianDeity	Q168444
+Groups of Egyptian deities	Q233458	Ennead	EgyptianDeity	Q169040
+Groups of Egyptian deities	Q233458	Ennead	EgyptianDeity	Q170138
+Groups of Egyptian deities	Q233458	Ennead	EgyptianDeity	Q170569
+Groups of Egyptian deities	Q233458	Ennead	EgyptianDeity	Q46491
+Groups of Egyptian deities	Q233458	Ennead	EgyptianDeity	Q79876
+Groups of Egyptian deities	Q265177	Ogdoad	EgyptianDeity	Q1126848
+Groups of Egyptian deities	Q265177	Ogdoad	EgyptianDeity	Q1411968
+Groups of Egyptian deities	Q265177	Ogdoad	EgyptianDeity	Q1493460
+Groups of Egyptian deities	Q265177	Ogdoad	EgyptianDeity	Q1751561
+Groups of Egyptian deities	Q265177	Ogdoad	EgyptianDeity	Q2205112
+Groups of Egyptian deities	Q265177	Ogdoad	EgyptianDeity	Q2403435
+Groups of Egyptian deities	Q265177	Ogdoad	EgyptianDeity	Q276563
+Groups of Egyptian deities	Q265177	Ogdoad	EgyptianDeity	Q864020
+Groups of Egyptian deities	Q2984900	Theban Triad	EgyptianDeity	Q190521
+Groups of Egyptian deities	Q2984900	Theban Triad	EgyptianDeity	Q29409
+Groups of Egyptian deities	Q2984900	Theban Triad	EgyptianDeity	Q58373
+Groups of Egyptian deities	Q48803719	Cavern deities of the underworld		
+Groups of Egyptian deities	Q48803736	gate deities of the underworld		
+Groups of Egyptian deities	Q727053	Four sons of Horus	EgyptianDeity	Q1128502
+Groups of Egyptian deities	Q727053	Four sons of Horus	EgyptianDeity	Q1141220
+Groups of Egyptian deities	Q727053	Four sons of Horus	EgyptianDeity	Q1164867
+Groups of Egyptian deities	Q727053	Four sons of Horus	EgyptianDeity	Q1344074
+Groups of Egyptian deities	Q752162	Souls of Pe and Nekhen		
+Groups of Egyptian deities	Q9133532	Assessors of Maat	EgyptianDeity	Q133855986
+Groups of Egyptian deities	Q9133532	Assessors of Maat	EgyptianDeity	Q2044276
+Groups of Egyptian deities	Q9133532	Assessors of Maat	EgyptianDeity	Q3535884
+Groups of Egyptian deities	Q9133532	Assessors of Maat	EgyptianDeity	Q464227
+Groups of Egyptian deities	Q9133532	Assessors of Maat	MaatAssessorRecord	wikipedia-table-row:05afcd37c8d741d34abcbb12
+Groups of Egyptian deities	Q9133532	Assessors of Maat	MaatAssessorRecord	wikipedia-table-row:0791b6026cb27daa5bc91235
+Groups of Egyptian deities	Q9133532	Assessors of Maat	MaatAssessorRecord	wikipedia-table-row:0e3793a6035988fb6c27c1a5
+Groups of Egyptian deities	Q9133532	Assessors of Maat	MaatAssessorRecord	wikipedia-table-row:1354f6b55c09917d63fcc699
+Groups of Egyptian deities	Q9133532	Assessors of Maat	MaatAssessorRecord	wikipedia-table-row:14099845e4896a244d795331
+Groups of Egyptian deities	Q9133532	Assessors of Maat	MaatAssessorRecord	wikipedia-table-row:1a16f91663f596615f7d7303
+Groups of Egyptian deities	Q9133532	Assessors of Maat	MaatAssessorRecord	wikipedia-table-row:1f0aa32ac4b6bc09e8b1c284
+Groups of Egyptian deities	Q9133532	Assessors of Maat	MaatAssessorRecord	wikipedia-table-row:21b3297fa6c119698edb6e8d
+Groups of Egyptian deities	Q9133532	Assessors of Maat	MaatAssessorRecord	wikipedia-table-row:45c5ff64c2335e8a1d1317f2
+Groups of Egyptian deities	Q9133532	Assessors of Maat	MaatAssessorRecord	wikipedia-table-row:47bb1e981345a1843dbe4656
+Groups of Egyptian deities	Q9133532	Assessors of Maat	MaatAssessorRecord	wikipedia-table-row:51d6191df976573507d4c65d
+Groups of Egyptian deities	Q9133532	Assessors of Maat	MaatAssessorRecord	wikipedia-table-row:629166cbe2f7fc132ee5522e
+Groups of Egyptian deities	Q9133532	Assessors of Maat	MaatAssessorRecord	wikipedia-table-row:69518d1df901e466a9b6f2e2
+Groups of Egyptian deities	Q9133532	Assessors of Maat	MaatAssessorRecord	wikipedia-table-row:6d4f0b57865898d831db32ba
+Groups of Egyptian deities	Q9133532	Assessors of Maat	MaatAssessorRecord	wikipedia-table-row:7174650e3a33cb73d6180298
+Groups of Egyptian deities	Q9133532	Assessors of Maat	MaatAssessorRecord	wikipedia-table-row:73c40938079b29a1eaf9ffd3
+Groups of Egyptian deities	Q9133532	Assessors of Maat	MaatAssessorRecord	wikipedia-table-row:76db7d2136b1796c64925d3c
+Groups of Egyptian deities	Q9133532	Assessors of Maat	MaatAssessorRecord	wikipedia-table-row:9106e35c25c5d6f93dacffe4
+Groups of Egyptian deities	Q9133532	Assessors of Maat	MaatAssessorRecord	wikipedia-table-row:9388e94a6ae70a615c1c1857
+Groups of Egyptian deities	Q9133532	Assessors of Maat	MaatAssessorRecord	wikipedia-table-row:94899030cad730cf1e16cf9f
+Groups of Egyptian deities	Q9133532	Assessors of Maat	MaatAssessorRecord	wikipedia-table-row:abf657f7f4eee8bf99a61b54
+Groups of Egyptian deities	Q9133532	Assessors of Maat	MaatAssessorRecord	wikipedia-table-row:b75565576088e3247a1efe3e
+Groups of Egyptian deities	Q9133532	Assessors of Maat	MaatAssessorRecord	wikipedia-table-row:c0eaad0929a34cdf83897170
+Groups of Egyptian deities	Q9133532	Assessors of Maat	MaatAssessorRecord	wikipedia-table-row:c2c32883663ee46bedcd8c55
+Groups of Egyptian deities	Q9133532	Assessors of Maat	MaatAssessorRecord	wikipedia-table-row:cdad9da817dac674c0b53dae
+Groups of Egyptian deities	Q9133532	Assessors of Maat	MaatAssessorRecord	wikipedia-table-row:d32e548ef331e846d041edc4
+Groups of Egyptian deities	Q9133532	Assessors of Maat	MaatAssessorRecord	wikipedia-table-row:d627ee81a4f2a474e0c4974b
+Groups of Egyptian deities	Q9133532	Assessors of Maat	MaatAssessorRecord	wikipedia-table-row:deae6848fc4505a0284a47e6
+Groups of Egyptian deities	Q9133532	Assessors of Maat	MaatAssessorRecord	wikipedia-table-row:def07ec60045bf04dc2a40b1
+Groups of Egyptian deities	Q9133532	Assessors of Maat	MaatAssessorRecord	wikipedia-table-row:df559a90337e236da5ef7789
+Groups of Egyptian deities	Q9133532	Assessors of Maat	MaatAssessorRecord	wikipedia-table-row:e8aefd6c7b39ae30c09a2099
+Groups of Egyptian deities	Q9133532	Assessors of Maat	MaatAssessorRecord	wikipedia-table-row:e92867f0fa388d0812557ec8
+Groups of Egyptian deities	Q9133532	Assessors of Maat	MaatAssessorRecord	wikipedia-table-row:edea5ac53e72856103eafdf4
+Groups of Egyptian deities	Q9133532	Assessors of Maat	MaatAssessorRecord	wikipedia-table-row:f087bf37a7af84326b5fa164
+Groups of Egyptian deities	Q9133532	Assessors of Maat	MaatAssessorRecord	wikipedia-table-row:f6e56cad2e70ccf95c5acb14
+Groups of Egyptian deities	Q9133532	Assessors of Maat	MaatAssessorRecord	wikipedia-table-row:f748409a5f6b1179a72eccec
+Groups of Egyptian deities	Q9133532	Assessors of Maat	MaatAssessorRecord	wikipedia-table-row:f94f3fc54e55318a97a6ff24
+Groups of Egyptian deities	Q9133532	Assessors of Maat	MaatAssessorRecord	wikipedia-table-row:fe6b36dec34f93115f87200f

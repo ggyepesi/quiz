@@ -165,7 +165,7 @@ final class GeneratedGroupRuleForm extends JPanel {
             memberClass.addItem(null);
             var model = project.get();
             if (model != null) {
-                model.classes().stream().map(GeneratedClassModel::className).forEach(memberClass::addItem);
+                model.declaredClasses().stream().map(GeneratedClassModel::className).forEach(memberClass::addItem);
             }
             var population = rule == null ? null : rule.population();
             var match = population == null ? null : population.matching();

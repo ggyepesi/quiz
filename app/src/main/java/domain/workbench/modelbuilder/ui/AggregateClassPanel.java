@@ -129,7 +129,7 @@ final class AggregateClassPanel extends JPanel {
         refreshing = true;
         sourceClass.removeAllItems();
         sourceClass.addItem("");
-        for (GeneratedClassModel candidate : project.classes()) {
+        for (GeneratedClassModel candidate : project.declaredClasses()) {
             if (value == null || !candidate.className().equals(value.className())) {
                 sourceClass.addItem(candidate.className());
             }

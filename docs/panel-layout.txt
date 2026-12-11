@@ -41,6 +41,8 @@
     combo: 4 item(s)
     label: QuizApp:
     check: Hide as quiz input
+    label: Instances:
+    check: Show only in groups
   label: How do we find instances of this class?
   label: Population source:
   combo: 3 item(s)
@@ -104,6 +106,8 @@
     combo: 4 item(s)
     label: QuizApp:
     check: Hide as quiz input
+    label: Instances:
+    check: Show only in groups
   label: Exclude instances of:
   ids: []
     text: []
@@ -132,6 +136,8 @@
     combo: 4 item(s)
     label: QuizApp:
     check: Hide as quiz input
+    label: Instances:
+    check: Show only in groups
   piece: ClassIdentityEditor  [Identity]
     label: What tells two instances apart. The order is part of the identity, because an identifier joins these values in it.
     piece: OrderedChoiceList
@@ -167,6 +173,8 @@
     combo: 4 item(s)
     label: QuizApp:
     check: Hide as quiz input
+    label: Instances:
+    check: Show only in groups
   piece: DisplayNameEditor  [Display name]
     piece: OrderedChoiceList  [Named by, in order — empty means the name it already has]
       list
@@ -188,6 +196,8 @@
     combo: 4 item(s)
     label: QuizApp:
     check: Hide as quiz input
+    label: Instances:
+    check: Show only in groups
   label: Represent matching entities as:
   piece: OrderedChoiceList
     list
@@ -209,6 +219,8 @@
     combo: 4 item(s)
     label: QuizApp:
     check: Hide as quiz input
+    label: Instances:
+    check: Show only in groups
   label: Source links:
   check: Add English Wikipedia source link
 
@@ -223,6 +235,8 @@
     combo: 4 item(s)
     label: QuizApp:
     check: Hide as quiz input
+    label: Instances:
+    check: Show only in groups
   label: Select a reference to open it.
   button: Open  (disabled)
 
@@ -237,6 +251,8 @@
     combo: 4 item(s)
     label: QuizApp:
     check: Hide as quiz input
+    label: Instances:
+    check: Show only in groups
   piece: TripleEditor  [Triple — subject · property · object]
     label: ✓ Ready — statement property P166
 objects: Q35637
@@ -276,6 +292,8 @@ subjects from Person
     combo: 4 item(s)
     label: QuizApp:
     check: Hide as quiz input
+    label: Instances:
+    check: Show only in groups
   piece: ClassIdentityEditor  [Identity]
     label: What tells two instances apart. The order is part of the identity, because an identifier joins these values in it.
     piece: OrderedChoiceList
@@ -309,6 +327,8 @@ subjects from Person
     combo: 4 item(s)
     label: QuizApp:
     check: Hide as quiz input
+    label: Instances:
+    check: Show only in groups
   piece: DisplayNameEditor  [Display name]
     piece: OrderedChoiceList  [Named by, in order — empty means the name it already has]
       list
@@ -331,6 +351,8 @@ subjects from Person
     combo: 4 item(s)
     label: QuizApp:
     check: Hide as quiz input
+    label: Instances:
+    check: Show only in groups
   box: Graph discovery
     label: Expansion policy:
     combo: 2 item(s)
@@ -348,6 +370,8 @@ subjects from Person
     combo: 4 item(s)
     label: QuizApp:
     check: Hide as quiz input
+    label: Instances:
+    check: Show only in groups
   box: Derived runtime recipe
     label: Identity:
     label: derived natural key
@@ -370,6 +394,8 @@ subjects from Person
     combo: 4 item(s)
     label: QuizApp:
     check: Hide as quiz input
+    label: Instances:
+    check: Show only in groups
   label: Select a reference to open it.
   button: Open  (disabled)
 
@@ -384,6 +410,8 @@ subjects from Person
     combo: 4 item(s)
     label: QuizApp:
     check: Hide as quiz input
+    label: Instances:
+    check: Show only in groups
   label: Select a reference to open it.
   button: Open  (disabled)
 
@@ -398,6 +426,8 @@ subjects from Person
     combo: 1 item(s)
     label: QuizApp:
     check: Hide as quiz input
+    label: Instances:
+    check: Show only in groups
   piece: TripleEditor  [Triple — subject · property · object]
     label: ✓ Ready — produced by Person.structuredName
     box: Property
@@ -416,6 +446,8 @@ subjects from Person
     combo: 1 item(s)
     label: QuizApp:
     check: Hide as quiz input
+    label: Instances:
+    check: Show only in groups
   piece: ClassIdentityEditor  [Identity]
     label: What tells two instances apart. The order is part of the identity, because an identifier joins these values in it.
     piece: OrderedChoiceList
@@ -443,6 +475,8 @@ subjects from Person
     combo: 1 item(s)
     label: QuizApp:
     check: Hide as quiz input
+    label: Instances:
+    check: Show only in groups
   piece: DisplayNameEditor  [Display name]
     piece: OrderedChoiceList  [Named by, in order — empty means the name it already has]
       list
@@ -464,6 +498,8 @@ subjects from Person
     combo: 1 item(s)
     label: QuizApp:
     check: Hide as quiz input
+    label: Instances:
+    check: Show only in groups
   label: Select a reference to open it.
   button: Open  (disabled)
 
@@ -478,6 +514,8 @@ subjects from Person
     combo: 4 item(s)
     label: QuizApp:
     check: Hide as quiz input
+    label: Instances:
+    check: Show only in groups
   label: From class:
   combo: 4 item(s)
   piece: OrderedChoiceList  [Aggregated fields]
@@ -507,6 +545,8 @@ subjects from Person
     combo: 4 item(s)
     label: QuizApp:
     check: Hide as quiz input
+    label: Instances:
+    check: Show only in groups
   piece: ClassIdentityEditor  [Identity]
     label: What tells two instances apart. The order is part of the identity, because an identifier joins these values in it.
     piece: OrderedChoiceList
@@ -534,6 +574,8 @@ subjects from Person
     combo: 4 item(s)
     label: QuizApp:
     check: Hide as quiz input
+    label: Instances:
+    check: Show only in groups
   piece: DisplayNameEditor  [Display name]
     piece: OrderedChoiceList  [Named by, in order — empty means the name it already has]
       list
@@ -556,6 +598,8 @@ subjects from Person
     combo: 4 item(s)
     label: QuizApp:
     check: Hide as quiz input
+    label: Instances:
+    check: Show only in groups
   label: Select a reference to open it.
   button: Open  (disabled)
 
@@ -570,6 +614,8 @@ subjects from Person
     combo: 4 item(s)
     label: QuizApp:
     check: Hide as quiz input
+    label: Instances:
+    check: Show only in groups
   label: Select a reference to open it.
   button: Open  (disabled)
 
@@ -794,7 +840,7 @@ subjects from Person
   button: Re-fetch on next enrich
   button: Apply field source
 
-== Corroborated membership policy - DeityGroup.members ==
+== Corroborated membership policy - EgyptianDeityGroup.members ==
   box: Field settings
   box: Field definition
     label: Field name:
@@ -802,7 +848,7 @@ subjects from Person
     label: Holds:
     combo: 8 item(s)
     label: Of class:
-    combo: 10 item(s)
+    combo: 9 item(s)
       text: [DeityGroupMember]
     check: no class (keep label)
     label: Count:
@@ -884,6 +930,8 @@ Members of group (Member-side claim): Related record → P463 → this record
     combo: 2 item(s)
     label: QuizApp:
     check: Hide as quiz input  (disabled)
+    label: Instances:
+    check: Show only in groups  (disabled)
   box: Start node
     label: Start with:
     combo: 1 item(s)
@@ -908,6 +956,8 @@ Members of group (Member-side claim): Related record → P463 → this record
     combo: 2 item(s)
     label: QuizApp:
     check: Hide as quiz input  (disabled)
+    label: Instances:
+    check: Show only in groups  (disabled)
   box: Path after the start node
     list
     button: Add node to path
@@ -929,6 +979,8 @@ Members of group (Member-side claim): Related record → P463 → this record
     combo: 2 item(s)
     label: QuizApp:
     check: Hide as quiz input  (disabled)
+    label: Instances:
+    check: Show only in groups  (disabled)
   box: Incoming edge of next node
     label: ── property out ──▶
     label: Property:
@@ -964,6 +1016,8 @@ Members of group (Member-side claim): Related record → P463 → this record
     combo: 2 item(s)
     label: QuizApp:
     check: Hide as quiz input  (disabled)
+    label: Instances:
+    check: Show only in groups  (disabled)
   box: Selected path node
     label: Use reached entities as:
     combo: 2 item(s)
@@ -990,6 +1044,8 @@ Members of group (Member-side claim): Related record → P463 → this record
     combo: 2 item(s)
     label: QuizApp:
     check: Hide as quiz input  (disabled)
+    label: Instances:
+    check: Show only in groups  (disabled)
   box: Evidence for selected node
     label: Evidence relations from this node (one or more may reach evidence)
     label: Property:
@@ -1038,6 +1094,8 @@ Members of group (Member-side claim): Related record → P463 → this record
     combo: 2 item(s)
     label: QuizApp:
     check: Hide as quiz input  (disabled)
+    label: Instances:
+    check: Show only in groups  (disabled)
   piece: ClassIdentityEditor  [Identity]
     label: What tells two instances apart. The order is part of the identity, because an identifier joins these values in it.
     piece: OrderedChoiceList
@@ -1068,6 +1126,8 @@ Members of group (Member-side claim): Related record → P463 → this record
     combo: 2 item(s)
     label: QuizApp:
     check: Hide as quiz input  (disabled)
+    label: Instances:
+    check: Show only in groups  (disabled)
   piece: DisplayNameEditor  [Display name]
     piece: OrderedChoiceList  [Named by, in order — empty means the name it already has]
       list
@@ -1093,6 +1153,8 @@ Members of group (Member-side claim): Related record → P463 → this record
     combo: 2 item(s)
     label: QuizApp:
     check: Hide as quiz input  (disabled)
+    label: Instances:
+    check: Show only in groups  (disabled)
   box: Selected path node
     label: Use reached entities as:
     combo: 2 item(s)
@@ -1135,6 +1197,8 @@ Members of group (Member-side claim): Related record → P463 → this record
     combo: 3 item(s)
     label: QuizApp:
     check: Hide as quiz input
+    label: Instances:
+    check: Show only in groups
   label: How do we find instances of this class?
   label: Population source:
   combo: 3 item(s)
@@ -1259,6 +1323,8 @@ Members of group (Member-side claim): Related record → P463 → this record
     combo: 3 item(s)  (disabled)
     label: QuizApp:
     check: Hide as quiz input  (disabled)
+    label: Instances:
+    check: Show only in groups  (disabled)
   label: Input class: Position
   label: 2 filter step(s)
   button: Add filter…
@@ -1340,6 +1406,8 @@ Members of group (Member-side claim): Related record → P463 → this record
     combo: 3 item(s)  (disabled)
     label: QuizApp:
     check: Hide as quiz input  (disabled)
+    label: Instances:
+    check: Show only in groups  (disabled)
   label: Input class: Position
   label: 2 filter step(s)
   label: Edit the population transformation in TransformApp.
@@ -1486,6 +1554,8 @@ Members of group (Member-side claim): Related record → P463 → this record
     combo: 3 item(s)  (disabled)
     label: QuizApp:
     check: Hide as quiz input  (disabled)
+    label: Instances:
+    check: Show only in groups  (disabled)
   label: Input class: Position
   label: 2 filter step(s)
   button: Add filter…
@@ -1538,6 +1608,8 @@ Members of group (Member-side claim): Related record → P463 → this record
     combo: 3 item(s)  (disabled)
     label: QuizApp:
     check: Hide as quiz input  (disabled)
+    label: Instances:
+    check: Show only in groups  (disabled)
   label: Input class: Position
   label: 2 filter step(s)
   button: Add filter…
@@ -1694,6 +1766,8 @@ Members of group (Member-side claim): Related record → P463 → this record
   tabs: [Discovery, Build, Datasource, Transform] (selected: Build)
     box: Actions and results
     button: ⇱ To window
+    label: Graph
+    combo: 0 item(s)  (disabled)
     label: Select a graph class to review its decisions.
   button: Query logs…
   button: Open saved query log…

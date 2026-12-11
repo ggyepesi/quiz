@@ -12,10 +12,14 @@ import domain.config.BuildOperation;
 import domain.config.ClassConfigurationProjection;
 import domain.config.ClassKind;
 import domain.config.GraphClassSource;
+import domain.config.GroupTemplate;
 import domain.config.ClassPopulationMode;
 import domain.transform.pipeline.ui.FilterGroupsPanel;
 import objectview.field.FieldPath;
 import objectview.render.GroupMembersView;
+import objectview.render.GroupView;
+import objectview.render.LinkRow;
+import objectview.virtual.VirtualizedCardList;
 import objectview.viewconfig.ViewConfigEditor;
 import domain.config.FieldCardinality;
 import domain.config.FieldConfigurationProjection;
@@ -37,6 +41,10 @@ import domain.curation.Curatable;
 import domain.curation.IdentityLinks;
 import domain.curation.ManualCuration;
 import domain.datasource.schema.FieldType;
+import domain.datasource.wikipedia.WikipediaPairAcceptance.Request;
+import domain.datasource.wikipedia.WikipediaPairPreviewQuery.Outcome;
+import domain.datasource.wikipedia.WikipediaPairPreviewQuery.Pair;
+import domain.datasource.wikipedia.WikipediaPairPreviewQuery.Result;
 import domain.datasource.api.SourceBinding;
 import domain.datasource.api.SourceBindingSlot;
 import domain.datasource.api.SourceBindingTarget;
@@ -103,12 +111,14 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -120,6 +130,127 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class UnifiedWorkbenchPanelTest {
     @TempDir Path root;
+
+    @Test void acceptedPairsAppearBesideConfiguredGroupsWithTheirRevisionBeforeAndAfterSave() throws Exception {
+        var storage = DomainStorage.in(root.toFile());
+        var model = new GeneratedProjectModel();
+        model.name("Pair example");
+        model.rootClass().className("Character");
+        model.rootClass().seedQids().addAll(List.of("Q1", "Q2", "Q3"));
+        var groupClass = new GeneratedClassModel("CharacterGroupRecord");
+        groupClass.seedQids().add("Q4");
+        groupClass.addField("members", FieldType.ENTITY, FieldCardinality.COLLECTION)
+                .entityClassName("Character");
+        model.addClass(groupClass);
+        model.putGroupTemplate(new GroupTemplate("Character groups", groupClass, "", "members", ""));
+        var records = new ArrayList<WikidataDynamicObject>();
+        for (String qid : List.of("Q1", "Q2", "Q3")) {
+            var value = new WikidataDynamicObject(qid, "Character " + qid);
+            value.type("Character");
+            records.add(value);
+        }
+        var originalGroup = new WikidataDynamicObject("Q4", "Existing group");
+        originalGroup.type("CharacterGroupRecord");
+        originalGroup.put("members", List.of(records.get(2)));
+        records.add(originalGroup);
+        var run = new ProjectSave.Run(records, List.of(), null, model);
+        ProjectSave.plan(new ProjectSave.Input(model, run, null, List.of()), storage).write();
+        var snapshot = storage.snapshotFile(model.name());
+        var before = Files.readString(snapshot.toPath());
+        var loaded = DomainCatalog.runBacked(storage).getFirst().opener().open();
+        var first = loaded.instancesOf("Character").get(0);
+        var second = loaded.instancesOf("Character").get(1);
+        var third = loaded.instancesOf("Character").get(2);
+        var pair = new Pair("First and second", "Opening list", List.of(first, second),
+                Outcome.MISSING, "", List.of());
+        var ambiguous = new Pair("First and third", "Opening list", List.of(first, third),
+                Outcome.REVIEW, "Ambiguous identity", List.of());
+        var duplicate = new Pair("Second and first", "Opening list", List.of(second, first),
+                Outcome.MISSING, "", List.of());
+        String revision = "https://en.wikipedia.org/wiki/Special:PermanentLink/42";
+        String entry = revision + "#Opening_list";
+        var preview = new Result(revision, List.of(pair, ambiguous, duplicate));
+        var workbench = new AtomicReference<UnifiedWorkbenchPanel>();
+        try {
+            SwingUtilities.invokeAndWait(() -> {
+                var panel = new UnifiedWorkbenchPanel(loaded);
+                workbench.set(panel);
+                panel.onInstancesShown(shown -> {});
+                find(panel, JButton.class, button -> "load.instances.show".equals(button.getName())).doClick();
+
+                var unpinned = new Result("https://en.wikipedia.org/wiki/List_of_mythological_pairs", List.of(pair));
+                assertEquals(Outcome.REVIEW,
+                        panel.acceptWikipediaPairs(new Request("Character", unpinned, List.of(pair))).getFirst().outcome());
+                var decisions = panel.acceptWikipediaPairs(new Request("Character", preview, preview.pairs()));
+                assertEquals(List.of(Outcome.ACCEPTED, Outcome.REVIEW, Outcome.REVIEW),
+                        decisions.stream().map(Pair::outcome).toList());
+                assertSame(first, decisions.getFirst().members().getFirst());
+                assertSame(ambiguous, decisions.get(1));
+                assertEquals(Outcome.REVIEW,
+                        panel.acceptWikipediaPairs(new Request("Character", preview, List.of(pair))).getFirst().outcome());
+                assertPairInInstances(panel, entry, first, second);
+            });
+            assertEquals(before, Files.readString(snapshot.toPath()));
+            workbench.get().saveProject();
+            var reopened = DomainCatalog.runBacked(storage).getFirst().opener().open();
+            assertEquals(3, reopened.instancesOf("Character").size());
+            SwingUtilities.invokeAndWait(() -> {
+                try (var panel = new UnifiedWorkbenchPanel(reopened)) {
+                    panel.onInstancesShown(shown -> {});
+                    find(panel, JButton.class, button -> "load.instances.show".equals(button.getName())).doClick();
+                    assertPairInInstances(panel, entry,
+                            reopened.instancesOf("Character").get(0), reopened.instancesOf("Character").get(1));
+                }
+            });
+        } finally {
+            if (workbench.get() != null) SwingUtilities.invokeAndWait(workbench.get()::close);
+        }
+    }
+
+    private static void assertPairInInstances(UnifiedWorkbenchPanel panel, String entry,
+            objectview.Viewable first, objectview.Viewable second) {
+        var outline = find(panel.instancesView(), GroupView.class, unused -> true);
+        var groups = outline.getRootGroup().getChildren();
+        assertEquals(Set.of("First and second", "Existing group"),
+                groups.stream().map(objectview.Viewable::getDisplayName).collect(Collectors.toSet()));
+        var group = groups.stream().filter(value -> value.getDisplayName().equals("First and second"))
+                .findFirst().orElseThrow();
+        var host = find(outline, GroupMembersView.class, unused -> true);
+        assertTrue(host.selectGroup(group, true));
+        var cards = find(host, VirtualizedCardList.class, list -> list.items().size() == 2);
+        assertSame(first, cards.items().getFirst());
+        assertSame(second, cards.items().getLast());
+        assertNotNull(find(host, LinkRow.class, link -> entry.equals(link.url())));
+    }
+
+    @Test void partOfPreviewIsAvailableFromTheLoadedMythologyCharacterScope() throws Exception {
+        var storage = DomainStorage.in(root.toFile());
+        var model = new GeneratedProjectModelStore().load(
+                Path.of("../data/wikidata/mythology/mythology.model.json").toFile());
+        var character = new WikidataDynamicObject("Q23034982", "Philemon");
+        character.type("Character");
+        var episode = new WikidataDynamicObject("Q1", "Episode");
+        episode.type("Episode");
+        var run = new ProjectSave.Run(List.of(character, episode), List.of(), null, model);
+        ProjectSave.plan(new ProjectSave.Input(model, run, null, List.of()), storage).write();
+        var domain = DomainCatalog.modelBacked(storage).getFirst().opener().open();
+
+        SwingUtilities.invokeAndWait(() -> {
+            try (var workbench = new UnifiedWorkbenchPanel(domain)) {
+                selectAction(workbench, "Classes");
+                var classes = find(workbench.transformView(), JPanel.class,
+                        panel -> "transform.classes".equals(panel.getName()));
+                var types = find(classes, JComboBox.class, combo -> "view.class".equals(combo.getName()));
+                var preview = find(classes, JButton.class,
+                        button -> "transform.previewPartOfGroups".equals(button.getName()));
+                types.setSelectedItem("Character");
+                assertTrue(preview.isVisible());
+                assertTrue(preview.isEnabled());
+                types.setSelectedItem("Episode");
+                assertFalse(preview.isVisible());
+            }
+        });
+    }
 
     @Test void runsTheSelectedGraphAndKeepsAnnotationsOnlyWhenAsked() throws Exception {
         var storage = DomainStorage.in(root.toFile());
@@ -204,10 +335,14 @@ class UnifiedWorkbenchPanelTest {
                 workbench.onInstancesShown(ignored -> { });
                 startLoadingInstances(workbench);
             });
-            await(() -> workbench.instancesView().displayedObjectsByType().containsKey(graph.className()),
-                    "the instances window initially shows the previously saved graph");
+            await(() -> workbench.instancesView().displayedObjectsByType().containsKey("Position"),
+                    "the saved instances window did not load");
             SwingUtilities.invokeAndWait(() -> {
-                previousCard.set(workbench.instancesView().displayedObjectsByType().get(graph.className()).getFirst());
+                assertFalse(workbench.instancesView().displayedObjectsByType().containsKey(graph.className()));
+                selectAction(workbench, "Review graph decisions");
+                previousCard.set(find(workbench, QueryObjectResultPanel.class,
+                        view -> view.displayedObjectsByType().containsKey(graph.className()))
+                        .displayedObjectsByType().get(graph.className()).getFirst());
                 selectAction(workbench, "Run graph");
                 find(workbench, JButton.class, b -> "Plan graph run".equals(b.getText())).doClick();
                 find(workbench, JButton.class, b -> "Execute".equals(b.getText())).doClick();
@@ -217,10 +352,12 @@ class UnifiedWorkbenchPanelTest {
                 assertTrue(actionNode(workbench, "Accepted — 1 total (1)") != null);
                 find(workbench, JButton.class, b -> "Keep annotations".equals(b.getText())).doClick();
             });
-            await(() -> workbench.instancesView().displayedObjectsByType()
-                            .getOrDefault(graph.className(), List.of()).stream()
+            await(() -> descendants(workbench).filter(QueryObjectResultPanel.class::isInstance)
+                            .map(QueryObjectResultPanel.class::cast)
+                            .flatMap(view -> view.displayedObjectsByType()
+                                    .getOrDefault(graph.className(), List.of()).stream())
                             .anyMatch(card -> card != previousCard.get()),
-                    "keeping a new graph must replace the old cards in the already-rendered instances window");
+                    "keeping a new graph must replace the old cards in Build review");
             SwingUtilities.invokeAndWait(() -> find(workbench, JLabel.class,
                     label -> "Graph annotations have unsaved changes".equals(label.getText())));
             assertEquals(beforeGraph, Files.readString(graphFile.toPath()),
@@ -447,6 +584,7 @@ class UnifiedWorkbenchPanelTest {
             annotation.put(GraphDiscoveryResultStore.ANNOTATED_INSTANCE, member);
             annotation.put(GraphDiscoveryResultStore.GRAPH_DECISION, "Review");
             annotation.put(GraphDiscoveryResultStore.REVIEW_DISPOSITION, GraphDiscoveryResultStore.AWAIT_DECISION);
+            annotation.put("Reason", "The graph needs stronger evidence");
             return annotation;
         }).toList();
         var graphs = new GraphResults(model, storage);
@@ -482,11 +620,9 @@ class UnifiedWorkbenchPanelTest {
             SwingUtilities.invokeAndWait(() -> startLoadingInstances(workbench));
             await(() -> loadStatus(workbench).startsWith("2 saved instances loaded"),
                     "the project did not reload after the stopped build");
-            await(() -> workbench.instancesView().displayedObjectsByType().containsKey(graph.className()),
-                    "the standalone instances viewer must include the saved graph");
-            SwingUtilities.invokeAndWait(() -> find(workbench.instancesView(), javax.swing.JTabbedPane.class,
-                    tabs -> java.util.stream.IntStream.range(0, tabs.getTabCount())
-                            .mapToObj(tabs::getTitleAt).anyMatch(title -> title.startsWith("Review"))));
+            await(() -> workbench.instancesView().displayedObjectsByType().containsKey("Position"),
+                    "the standalone instances viewer did not load the saved positions");
+            assertFalse(workbench.instancesView().displayedObjectsByType().containsKey(graph.className()));
             SwingUtilities.invokeAndWait(() -> {
                 selectAction(workbench, "Graph decisions");
                 find(workbench, JLabel.class, label -> ("Load " + graphFile).equals(label.getText()));
@@ -534,6 +670,22 @@ class UnifiedWorkbenchPanelTest {
             });
             await(() -> actionNode(workbench, "Instances (1)") != null,
                     "the build did not publish the accepted instance");
+            SwingUtilities.invokeAndWait(() -> {
+                assertEquals("Build project", actionNode(workbench, graph.className()).getParent().toString());
+                selectAction(workbench, graph.className());
+                var view = find(workbench, QueryObjectResultPanel.class,
+                        cards -> cards.displayedObjectsByType().containsKey(graph.className()));
+                var tabs = find(view, JTabbedPane.class, t -> t.getTabCount() == 4);
+                assertEquals(List.of("All (2)", "Accepted (1)", "Review (0)", "Rejected (1)"),
+                        java.util.stream.IntStream.range(0, 4).mapToObj(tabs::getTitleAt).toList());
+                var rejected = (objectview.view.SearchableView) tabs.getComponentAt(3);
+                var rejectedCards = rejected.cardList().getVirtualList();
+                var rejectedCard = rejectedCards.buildIfNeeded(rejectedCards.items().getFirst());
+                find(rejectedCard, JLabel.class,
+                        label -> "Reason: The graph needs stronger evidence".equals(label.getText()));
+                find(rejectedCard, JLabel.class,
+                        label -> "Manual decision: Rejected".equals(label.getText()));
+            });
             assertEquals(List.of("Q1"), open.open().instancesOf("Position").stream()
                     .map(objectview.Viewable::getIdentifier).toList());
             if (imported) assertFalse(sourceGraphFile.exists(), "decisions belong to the importing project");
@@ -1151,7 +1303,7 @@ class UnifiedWorkbenchPanelTest {
                 assertEquals(List.of("Q1", "Q2"), idsAtReveal.get(),
                         "the first Load instances click opens a window with the cards ready");
                 assertEquals("Project", actionNode(workbench, "Saved instances").getParent().toString());
-                assertEquals("Run graph", actionNode(workbench, "Review graph decisions").getParent().toString());
+                assertEquals("Build project", actionNode(workbench, "Review graph decisions").getParent().toString());
                 assertEquals(List.of("Q1", "Q2"), cards.displayedObjectsByType().get("Position").stream()
                         .map(objectview.Viewable::getIdentifier).sorted().toList());
                 assertTrue(hasField(workbench, "rank"), "the loaded project is read through the saved model");

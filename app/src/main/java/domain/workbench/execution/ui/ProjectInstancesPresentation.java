@@ -10,9 +10,12 @@ import domain.transform.app.ProductDomain;
 import objectview.Viewable;
 import wikidata.explore.query.result.ObjectQueryResult;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 
 /** The ordinary classes, configured groups and graph peers of a project's instances. */
@@ -23,9 +26,12 @@ public final class ProjectInstancesPresentation {
             ObjectQueryResult result, Collection<GraphDiscoveryResultStore.Artifact> graphs,
             Function<GraphDiscoveryResultStore.Artifact, QueryObjectResultPanel.GroupedSection> review) {
         var schemas = ProductCompiler.classSchemas(model);
-        viewer.schemaDomain(new ProductDomain(schemas.withMembers(schemas.allClassNames()),
-                result.objects(), Viewable.class, null));
-        var visible = ConstructInventory.of(model).visibleInstances(result.objects());
+        var domain = new ProductDomain(schemas.withMembers(schemas.allClassNames()),
+                result.objects(), Viewable.class, null);
+        viewer.schemaDomain(domain);
+        var standalone = Set.copyOf(domain.servedTypes());
+        var visible = ConstructInventory.of(model).visibleInstances(result.objects()).stream()
+                .filter(value -> standalone.contains(value.typeName())).toList();
         viewer.configuredGroups(ConfiguredGroups.presentationBindings(model, result.objects()));
         viewer.acceptGrouped(new ObjectQueryResult(
                 visible, result.primaryClass(),
@@ -41,11 +47,20 @@ public final class ProjectInstancesPresentation {
     public static void showSaved(QueryObjectResultPanel viewer, GeneratedProjectModel model,
             DomainModel domain, Collection<GraphDiscoveryResultStore.Artifact> graphs,
             Function<GraphDiscoveryResultStore.Artifact, QueryObjectResultPanel.GroupedSection> review) {
-        var visible = ConstructInventory.of(model).visibleInstances(domain.memberRoots());
+        var inventory = ConstructInventory.of(model);
+        var standalone = Set.copyOf(domain.servedTypes());
+        Map<String, List<Viewable>> byClass = new LinkedHashMap<>();
+        for (var instance : inventory.visibleInstances(domain.memberRoots())) {
+            var classes = domain.directClasses(instance);
+            var shownClasses = classes.isEmpty() ? List.of(instance.typeName()) : classes;
+            // Keep the canonical instance in every section to which it was explicitly assigned.
+            for (String type : shownClasses) if (standalone.contains(type)) {
+                byClass.computeIfAbsent(type, ignored -> new ArrayList<>()).add(instance);
+            }
+        }
         viewer.configuredGroups(ConfiguredGroups.presentationBindings(domain));
         viewer.schemaDomain(domain);
-        viewer.acceptSavedRoots(visible,
-                sections(graphs, review));
+        viewer.acceptSavedRoots(byClass, sections(graphs, review));
     }
 
     private static Map<String, QueryObjectResultPanel.GroupedSection> sections(

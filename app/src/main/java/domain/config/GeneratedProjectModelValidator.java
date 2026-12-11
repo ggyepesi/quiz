@@ -850,8 +850,7 @@ public final class GeneratedProjectModelValidator {
                         .articleTableRowInstances(binding);
                 if (spec == null) {
                     problems.add(Problem.error(where, "Article table-row instances require a "
-                            + "section, display column, concrete row class, row-details field "
-                            + "and source-instance field."));
+                            + "section, display column, concrete row class and row-details field."));
                     continue;
                 }
                 GeneratedClassModel target = project.findClass(spec.targetClass());
@@ -875,16 +874,18 @@ public final class GeneratedProjectModelValidator {
                             + target.className() + "." + spec.detailsField()
                             + "' must be a Text list."));
                 }
-                GeneratedFieldModel source = target.effectiveFields(project).stream()
-                        .filter(candidate -> spec.sourceField().equals(candidate.name()))
-                        .findFirst().orElse(null);
-                if (source == null || source.type() != FieldType.ENTITY
-                        || source.cardinality() != FieldCardinality.COLLECTION
-                        || !project.isSameOrSubclass(
-                                owner.className(), source.entityClassName())) {
-                    problems.add(Problem.error(where, "Source instance target '"
-                            + target.className() + "." + spec.sourceField()
-                            + "' must be an ENTITY list that accepts " + owner.className() + "."));
+                if (!spec.sourceField().isBlank()) {
+                    GeneratedFieldModel source = target.effectiveFields(project).stream()
+                            .filter(candidate -> spec.sourceField().equals(candidate.name()))
+                            .findFirst().orElse(null);
+                    if (source == null || source.type() != FieldType.ENTITY
+                            || source.cardinality() != FieldCardinality.COLLECTION
+                            || !project.isSameOrSubclass(
+                                    owner.className(), source.entityClassName())) {
+                        problems.add(Problem.error(where, "Source instance target '"
+                                + target.className() + "." + spec.sourceField()
+                                + "' must be an ENTITY list that accepts " + owner.className() + "."));
+                    }
                 }
                 if (!spec.referencesField().isBlank()) {
                     GeneratedFieldModel references = target.effectiveFields(project).stream()
@@ -1477,6 +1478,9 @@ public final class GeneratedProjectModelValidator {
                 .stream().filter(reference -> reference.relation()
                         == ConfigurationReferenceInventory.Relation.EXTENDS)
                 .findFirst().orElse(null);
+        if (baseReference != null && project.groupAcquisitionRecord(baseReference.target().className())) {
+            problems.add(Problem.error(clazz.className(), "A group template cannot be a superclass."));
+        }
         if (baseReference != null && project.resolveClass(
                 baseReference.target().declarationId(),
                 baseReference.target().className()) == null) {

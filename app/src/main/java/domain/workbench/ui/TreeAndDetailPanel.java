@@ -12,7 +12,6 @@ import javax.swing.tree.TreeCellRenderer;
 import javax.swing.tree.TreePath;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
-import java.awt.Component;
 import java.awt.Dimension;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
@@ -69,17 +68,13 @@ public final class TreeAndDetailPanel<K> extends JPanel {
             new DefaultMutableTreeNode("Tree and detail");
     private final DefaultTreeModel model = new DefaultTreeModel(hiddenRoot);
     private final JTree tree = new JTree(model);
-    private final JPanel detailHost = new JPanel(new CardLayout());
-    private final JPanel emptyDetail = new JPanel();
+    private final DetailDeck detailHost;
     private final JSplitPane split;
     private final Map<K, DefaultMutableTreeNode> nodes = new LinkedHashMap<>();
     private final Map<K, JComponent> nodeDetails = new LinkedHashMap<>();
-    private final IdentityHashMap<Component, DetailCard> detailCards =
-            new IdentityHashMap<>();
     private Consumer<Selection<K>> selectionListener = ignored -> { };
     private final String outlineTitle;
     private DetachablePanel detachable;
-    private int nextCard;
     private boolean replacing;
 
     public TreeAndDetailPanel(String componentNamePrefix, String outlineTitle) {
@@ -94,25 +89,25 @@ public final class TreeAndDetailPanel<K> extends JPanel {
                 javax.swing.tree.TreeSelectionModel.SINGLE_TREE_SELECTION);
         tree.addTreeSelectionListener(event -> revealSelected());
 
-        JScrollPane outline = new JScrollPane(tree);
-        outline.setBorder(BorderFactory.createTitledBorder(
-                required(outlineTitle, "Outline title")));
+        detailHost = new DetailDeck(prefix);
+        split = createSplit(prefix, this.outlineTitle, new JScrollPane(tree), detailHost);
+        add(split, BorderLayout.CENTER);
+    }
+
+    static JSplitPane createSplit(String prefix, String title, JComponent outline, JComponent detail) {
+        outline.setBorder(BorderFactory.createTitledBorder(title));
         outline.setMinimumSize(new Dimension(180, 0));
         outline.setPreferredSize(new Dimension(OUTLINE_WIDTH, 0));
+        detail.setBorder(BorderFactory.createEmptyBorder(0, 5, 0, 0));
+        detail.setMinimumSize(new Dimension(DETAIL_MINIMUM_WIDTH, 0));
 
-        detailHost.setBorder(BorderFactory.createEmptyBorder(0, 5, 0, 0));
-        detailHost.setName(prefix + ".detail");
-        detailHost.setMinimumSize(new Dimension(DETAIL_MINIMUM_WIDTH, 0));
-        emptyDetail.setName(prefix + ".empty-detail");
-        detailHost.add(emptyDetail, "empty");
-
-        split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, outline, detailHost);
+        var split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, outline, detail);
         split.setName(prefix + ".split");
         split.setContinuousLayout(true);
         split.setOneTouchExpandable(true);
         split.setResizeWeight(0.0);
         split.setDividerLocation(OUTLINE_WIDTH);
-        add(split, BorderLayout.CENTER);
+        return split;
     }
 
     public void addRoot(K id, String caption, JComponent detail) {
@@ -125,11 +120,15 @@ public final class TreeAndDetailPanel<K> extends JPanel {
      */
     public void detachableDetail() {
         if (detachable != null) return;
-        detachable = new DetachablePanel(
-                (JComponent) split.getRightComponent(), this::detailTitle);
+        detachable = detachDetail(split, this::detailTitle);
+    }
+
+    static DetachablePanel detachDetail(JSplitPane split, java.util.function.Supplier<String> title) {
+        var detachable = new DetachablePanel((JComponent) split.getRightComponent(), title);
         detachable.setMinimumSize(new Dimension(DETAIL_MINIMUM_WIDTH, 0));
         split.setRightComponent(detachable);
         split.setDividerLocation(OUTLINE_WIDTH);
+        return detachable;
     }
 
     private String detailTitle() {
@@ -177,10 +176,7 @@ public final class TreeAndDetailPanel<K> extends JPanel {
             hiddenRoot.removeAllChildren();
             nodes.clear();
             nodeDetails.clear();
-            for (Component detail : List.copyOf(detailCards.keySet())) {
-                detailHost.remove(detail);
-            }
-            detailCards.clear();
+            detailHost.clear();
             for (Branch<K> root : roots == null ? List.<Branch<K>>of() : roots) {
                 append(hiddenRoot, root);
             }
@@ -212,7 +208,7 @@ public final class TreeAndDetailPanel<K> extends JPanel {
         DefaultMutableTreeNode node = new DefaultMutableTreeNode(new Item<>(id, caption));
         parent.add(node);
         nodes.put(id, node);
-        retainDetail(detail);
+        detailHost.retain(detail);
         nodeDetails.put(id, detail);
         // Report only the insertion: reloading the parent collapsed every expanded node
         // beneath it and cleared the selection, so each rebuild lost the reader's place.
@@ -310,13 +306,7 @@ public final class TreeAndDetailPanel<K> extends JPanel {
         }
         @SuppressWarnings("unchecked")
         Item<K> item = (Item<K>) raw;
-        JComponent detail = nodeDetails.get(item.id());
-        DetailCard card = detailCards.get(detail);
-        if (card != null) {
-            ((CardLayout) detailHost.getLayout()).show(detailHost, card.name());
-        } else {
-            showEmptyDetail();
-        }
+        detailHost.showDetail(nodeDetails.get(item.id()));
     }
 
     private void append(DefaultMutableTreeNode parent, Branch<K> branch) {
@@ -324,7 +314,7 @@ public final class TreeAndDetailPanel<K> extends JPanel {
                 new Item<>(branch.id(), branch.caption()));
         parent.add(node);
         nodes.put(branch.id(), node);
-        retainDetail(branch.detail());
+        detailHost.retain(branch.detail());
         nodeDetails.put(branch.id(), branch.detail());
         for (Branch<K> child : branch.children()) append(node, child);
     }
@@ -340,7 +330,7 @@ public final class TreeAndDetailPanel<K> extends JPanel {
     }
 
     private void showEmptyDetail() {
-        ((CardLayout) detailHost.getLayout()).show(detailHost, "empty");
+        detailHost.showDetail(null);
     }
 
     private void collectAndRemove(DefaultMutableTreeNode node, List<K> removed) {
@@ -349,33 +339,58 @@ public final class TreeAndDetailPanel<K> extends JPanel {
         removed.add(item.id());
         nodes.remove(item.id());
         JComponent detail = nodeDetails.remove(item.id());
-        releaseDetail(detail);
+        detailHost.release(detail);
         for (int index = 0; index < node.getChildCount(); index++) {
             collectAndRemove((DefaultMutableTreeNode) node.getChildAt(index), removed);
         }
     }
 
-    private void retainDetail(JComponent detail) {
-        DetailCard current = detailCards.get(detail);
-        if (current != null) {
-            detailCards.put(detail, new DetailCard(current.name(), current.references() + 1));
-            return;
-        }
-        String name = "detail-" + (++nextCard);
-        detailHost.add(detail, name);
-        detailCards.put(detail, new DetailCard(name, 1));
-    }
+    /** One card per component, even when several outline nodes reveal it. */
+    static final class DetailDeck extends JPanel {
+        private final IdentityHashMap<JComponent, DetailCard> cards = new IdentityHashMap<>();
+        private int nextCard;
 
-    private void releaseDetail(JComponent detail) {
-        if (detail == null) return;
-        DetailCard current = detailCards.get(detail);
-        if (current == null) return;
-        if (current.references() > 1) {
-            detailCards.put(detail, new DetailCard(current.name(), current.references() - 1));
-            return;
+        DetailDeck(String prefix) {
+            super(new CardLayout());
+            setName(prefix + ".detail");
+            var empty = new JPanel();
+            empty.setName(prefix + ".empty-detail");
+            add(empty, "empty");
         }
-        detailCards.remove(detail);
-        detailHost.remove(detail);
+
+        void retain(JComponent detail) {
+            DetailCard current = cards.get(detail);
+            if (current != null) {
+                cards.put(detail, new DetailCard(current.name(), current.references() + 1));
+                return;
+            }
+            String name = "detail-" + (++nextCard);
+            add(detail, name);
+            cards.put(detail, new DetailCard(name, 1));
+        }
+
+        void release(JComponent detail) {
+            DetailCard current = cards.get(detail);
+            if (current == null) return;
+            if (current.references() > 1) {
+                cards.put(detail, new DetailCard(current.name(), current.references() - 1));
+            } else {
+                cards.remove(detail);
+                remove(detail);
+            }
+        }
+
+        void clear() {
+            List.copyOf(cards.keySet()).forEach(this::remove);
+            cards.clear();
+        }
+
+        void showDetail(JComponent detail) {
+            DetailCard card = cards.get(detail);
+            ((CardLayout) getLayout()).show(this, card == null ? "empty" : card.name());
+        }
+
+        private record DetailCard(String name, int references) { }
     }
 
     private static String required(String value, String name) {
@@ -384,5 +399,4 @@ public final class TreeAndDetailPanel<K> extends JPanel {
         return clean;
     }
 
-    private record DetailCard(String name, int references) { }
 }

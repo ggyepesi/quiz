@@ -9,6 +9,7 @@ import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import domain.DomainModel;
 import domain.DomainField;
 
@@ -19,6 +20,7 @@ public class EditableGroup extends ViewableGroupAdapter {
     public static final String GROUP_TYPE = "ViewableGroup";
 
     private final String name;
+    private String sourceLink;
 
     public EditableGroup(String name) {
         super(name, name);
@@ -43,6 +45,14 @@ public class EditableGroup extends ViewableGroupAdapter {
         if (getParent() == null) return name;
         String parentId = getParent().getIdentifier();
         return parentId == null || parentId.isBlank() ? name : parentId + "." + name;
+    }
+
+    public void setSourceLink(String label, String url) {
+        sourceLink = label + "|" + url;
+    }
+
+    @Override public Set<String> membershipEvidenceFields() {
+        return sourceLink == null ? Set.of() : Set.of(GroupSource.FIELD.name());
     }
 
     public void setRole(Role value) { role(value); }
@@ -159,6 +169,7 @@ public class EditableGroup extends ViewableGroupAdapter {
             copy = new EditableGroup(name);
         }
         seen.put(source, copy);   // register before recursing so a back-edge terminates
+        if (fields.read(GroupSource.FIELD.name()) instanceof String link) copy.sourceLink = link;
         copy.setRole(source.getRole());
         copy.setKeyRef(source.getKeyRef());
         copy.replaceMembers(source.getMembers());
@@ -185,6 +196,7 @@ public class EditableGroup extends ViewableGroupAdapter {
         Map<String, Object> values = new LinkedHashMap<>();
         values.put("groupName", name);
         values.putAll(ruleFields());
+        if (sourceLink != null) values.put(GroupSource.FIELD.name(), sourceLink);
         objectview.field.FieldSet persistedRuleFields = new objectview.field.FieldSet() {
             @Override public List<objectview.field.FieldRef> fields() {
                 List<objectview.field.FieldRef> refs = new java.util.ArrayList<>();
@@ -193,6 +205,7 @@ public class EditableGroup extends ViewableGroupAdapter {
                         "groupName", objectview.field.FieldKind.TEXT, "String",
                         false, false, true), true));
                 refs.addAll(ruleFieldRefs());
+                if (sourceLink != null) refs.add(GroupSource.FIELD);
                 return List.copyOf(refs);
             }
             @Override public Object read(String field) { return values.get(field); }

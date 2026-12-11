@@ -14,6 +14,7 @@ import domain.transform.DynamicViewable;
 import domain.workbench.execution.GenerationRunState;
 import objectview.Viewable;
 import objectview.demo.MultiView;
+import objectview.search.MultiSearchBar;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -21,6 +22,7 @@ import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JPanel;
 import javax.swing.JTabbedPane;
+import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import java.awt.BorderLayout;
 import java.awt.Component;
@@ -38,6 +40,7 @@ import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -97,7 +100,8 @@ class InstancesWindowTest {
         model.addClass(graph);
         var first = position("Q1");
         var second = position("Q2");
-        var third = position("Q3");
+        var third = new WikidataDynamicObject("Q3", "Rejected candidate");
+        third.type("Position");
         var accepted = annotation(first, "Accepted");
         var review = annotation(second, "Review");
         var rejected = annotation(third, "Rejected");
@@ -120,15 +124,31 @@ class InstancesWindowTest {
                 assertEquals("Generated instances — Position 3  (3 distinct)"
                         + " · graph annotations: PositionGraph 3", frame.getTitle());
                 var tabs = descendants(frame, JTabbedPane.class)
-                        .filter(t -> titles(t).equals(List.of("Position", "PositionGraph")))
+                        .filter(t -> "objectview.sections.tabs".equals(t.getName()))
                         .findFirst().orElseThrow();
-                tabs.setSelectedIndex(1);
+                assertEquals(List.of("Position", "PositionGraph"), titles(tabs));
+                var bars = descendants(frame, MultiSearchBar.class).toList();
+                assertEquals(1, bars.size(), "Graph results share the instances search bar");
+                var bar = bars.getFirst();
+                var navigators = (JTabbedPane) bar.selectedNavigator().getParent();
+                assertEquals(List.of("Position", "PositionGraph"), titles(navigators));
+                navigators.setSelectedIndex(1);
+                assertEquals(1, tabs.getSelectedIndex());
                 var partitions = descendants(tabs.getSelectedComponent(), JTabbedPane.class)
                         .filter(t -> t.getTabCount() > 0 && t.getTitleAt(0).startsWith("All ("))
                         .findFirst().orElseThrow();
                 assertEquals(List.of("All (3)", "Accepted (1)", "Review (1)", "Rejected (1)"),
                         titles(partitions));
+                descendants(bar, JTextField.class).findFirst().orElseThrow().setText("Rejected candidate");
+                partitions.setSelectedIndex(3);
+                assertEquals("PositionGraph", bar.selectedNavigator().sectionTypeName());
+                assertEquals("Rejected candidate", bar.selectedNavigator().searchText());
+                assertTrue(bar.selectedNavigator().hasSearchHits());
+                assertNotNull(tabs.getIconAt(1));
+                assertNotNull(navigators.getIconAt(1));
                 partitions.setSelectedIndex(2);
+                assertEquals("Rejected candidate", bar.selectedNavigator().searchText());
+                assertFalse(bar.selectedNavigator().hasSearchHits());
                 var viewer = descendants(frame, QueryObjectResultPanel.class).findFirst().orElseThrow();
                 viewer.activeRenderContext().select(second);
                 button(frame, "Reject selection").doClick(0);

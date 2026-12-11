@@ -626,7 +626,7 @@ final class TripleEditor extends JPanel {
             GeneratedClassModel clazz, GeneratedProjectModel project) {
         List<String> names = new ArrayList<>();
         if (project == null) return names;
-        for (GeneratedClassModel candidate : project.classes()) {
+        for (GeneratedClassModel candidate : project.declaredClasses()) {
             if (candidate == null || candidate.className().isBlank()) continue;
             if (candidate.className().equals(clazz.className())) continue;
             names.add(candidate.className());

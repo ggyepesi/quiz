@@ -761,7 +761,7 @@ public final class BuildProjectWorkflow {
                 viewConfiguration.setToolTipText("Read saved configuration: " + configuration.fieldPath());
                 viewConfiguration.addActionListener(event -> {
                     try {
-                        dock[0] = savedFieldView.open(viewConfiguration, model, configuration.declaration(),
+                        dock[0] = savedFieldView.open(viewConfiguration, configuration.model(), configuration.declaration(),
                                 "Saved configuration — " + configuration.fieldPath());
                     } catch (IllegalStateException unavailable) {
                         Dialogs.showMessage(viewConfiguration, unavailable.getMessage(),

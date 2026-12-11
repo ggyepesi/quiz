@@ -579,8 +579,14 @@ public final class TransformController {
 
     public EditableGroup addManualGroup(
             EditableGroup parent, String name) {
+        return addManualGroup(parent, name, List.of());
+    }
+
+    public EditableGroup addManualGroup(EditableGroup parent, String name, List<? extends Viewable> members) {
         if (parent == null) return null;
-        return addGroup(parent, new EditableGroup(name));
+        var group = new EditableGroup(name);
+        group.replaceMembers(members);
+        return addGroup(parent, group);
     }
 
     private <G extends EditableGroup> G addGroup(EditableGroup parent, G group) {

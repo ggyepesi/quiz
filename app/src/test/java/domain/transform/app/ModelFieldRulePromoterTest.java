@@ -172,6 +172,49 @@ class ModelFieldRulePromoterTest {
         }
     }
 
+    /** A group template rebuilds its records' class from its own settings on every load and
+     *  template edit, so a source promoted into that class would be dropped on Save without a
+     *  word. Promotion refuses it and names the template where the change belongs. */
+    @Test void aSourceIsNeverPromotedIntoTheRecordsOfAGroupTemplate() throws Exception {
+        File modelFile = temp.resolve("groups.model.json").toFile();
+        GeneratedProjectModel model = new GeneratedProjectModel();
+        GeneratedClassModel deity = new GeneratedClassModel("EgyptianDeity");
+        model.rootClass(deity);
+        model.putGroupTemplate(new domain.config.GroupTemplate("decl:template", "Groups of Egyptian deities",
+                "decl:group-records", "", "", "", false, List.of(), deity.declarationId(), deity.className(),
+                "", "", "", new domain.config.GroupTemplate.Acquisition("EgyptianDeityGroup",
+                        new domain.datasource.api.SourceRecipe("wikipedia", "category-members",
+                                java.util.Map.of("category", "Category:Groups of Egyptian deities")),
+                        null, List.of(), false)));
+        new GeneratedProjectModelStore().save(model, modelFile);
+        WikidataDynamicObject ennead = new WikidataDynamicObject("Q233458", "Ennead");
+        ennead.type("EgyptianDeityGroup");
+        SnapshotDomain base = new SnapshotDomain(List.of(ennead));
+        CuratableDomain domain = new CuratableDomain(base,
+                new ManualCuration(temp.resolve("groups.curation.json").toFile()),
+                base.memberRoots(), List.of(), modelFile);
+        String reason = "These groups come from the group template “Groups of Egyptian deities”. "
+                + "Change where their members come from in that template.";
+
+        FieldSourceRecipe links = FieldSourceRecipe.wikipediaInfoboxLinks(
+                "EgyptianDeityGroup", "members", "Rendered.Members", "Rendered Members row links");
+        assertEquals(reason, domain.previewPromotion(links).reason());
+        assertThrows(IllegalArgumentException.class, () -> domain.promote(links));
+        Correction listed = new Correction("EgyptianDeityGroup", "Q233458", "members", "Q170569",
+                "wikidata", null, CorrectionPolicy.ADD_TO_COLLECTION,
+                new ValueSource("Wikidata", "Q233458", "P527", "has part(s)", "ROOT_TO_ITEM",
+                        "https://www.wikidata.org/wiki/Q233458"));
+        assertEquals(reason, domain.previewPromotion(listed).reason());
+        assertThrows(IllegalArgumentException.class, () -> domain.promote(listed));
+
+        domain.writeProjectModel();
+        var saved = new GeneratedProjectModelStore().load(modelFile);
+        assertEquals(List.of(), FieldSourceBindings.bindings(saved.findClass("EgyptianDeityGroup")
+                .fields().getFirst(), SourceBindingSlot.CANDIDATE_EVIDENCE));
+        assertEquals(List.of("EgyptianDeity"), saved.declaredClasses().stream()
+                .map(GeneratedClassModel::className).toList());
+    }
+
     @Test void renderedInfoboxLinksCanBecomeCandidateEvidenceForAnEntityList()
             throws Exception {
         File modelFile = temp.resolve("parents.model.json").toFile();

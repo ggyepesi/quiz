@@ -52,7 +52,7 @@ qualifier filters, Wikipedia fallback, candidate evidence, ownership, relation r
 settings. Most rows are irrelevant or disabled for any one field. `GraphConstraintsPanel` and the
 class editors have the same problem.
 
-A field may also have several independently meaningful stored bindings. `DeityGroup.members` is
+A field may also have several independently meaningful stored bindings. `DeityGroupDescription.members` is
 the forcing case: primary values come from Wikidata relation routes, while Wikipedia table and
 infobox recipes propose candidate evidence. A rendered-infobox link recipe can explicitly opt
 into **Add exact links during Build; review conflicts**. Build reads the configured row, reusing
@@ -567,7 +567,7 @@ build reaches **Save project**.
   value and makes no request.
 - **One inventory:** projected datasource nodes exactly equal the binding-site inventory, including
   contextual owned fields.
-- **Both source roles visible:** `DeityGroup.members` shows Wikidata primary routes and Wikipedia
+- **Both source roles visible:** `DeityGroupDescription.members` shows Wikidata primary routes and Wikipedia
   candidate evidence separately.
 - **Allowed slots visible:** compatible unconfigured slots appear as `+ Add …` and do nothing on
   selection.

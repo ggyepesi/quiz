@@ -48,7 +48,6 @@ class MembershipSourceDiscoveryPanelTest {
         var before = Files.readAllBytes(snapshot.toPath());
         var loaded = DomainCatalog.open(snapshot, modelFile, storage);
         AtomicReference<DiscoveryWorkbench> host = new AtomicReference<>();
-        AtomicReference<DefaultMutableTreeNode> action = new AtomicReference<>();
         AtomicReference<List<String>> titles = new AtomicReference<>(List.of());
         try {
             SwingUtilities.invokeAndWait(() -> {
@@ -57,7 +56,6 @@ class MembershipSourceDiscoveryPanelTest {
                 var tree = workbench.navigator().tree();
                 var evidence = child((DefaultMutableTreeNode) tree.getModel().getRoot(), "Membership evidence");
                 var inspect = child(evidence, "Inspect membership sources");
-                action.set(inspect);
                 tree.setSelectionPath(new TreePath(inspect.getPath()));
                 assertEquals(0, inspect.getChildCount(), "navigation does not analyze the project");
                 var button = button(workbench, "Inspect retained membership sources");
@@ -66,12 +64,16 @@ class MembershipSourceDiscoveryPanelTest {
             });
             long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5);
             while (titles.get().isEmpty() && System.nanoTime() < deadline) {
-                SwingUtilities.invokeAndWait(() -> titles.set(java.util.Collections.list(action.get().children())
-                        .stream().map(Object::toString).toList()));
+                SwingUtilities.invokeAndWait(() -> {
+                    var treeModel = host.get().navigator().tree().getModel();
+                    var evidence = child((DefaultMutableTreeNode) treeModel.getRoot(), "Membership evidence");
+                    var inspect = child(evidence, "Inspect membership sources");
+                    titles.set(java.util.Collections.list(inspect.children()).stream().map(Object::toString).toList());
+                });
                 if (titles.get().isEmpty()) Thread.sleep(25);
             }
-            assertEquals(List.of("Owners", "Wikidata routes", "Wikipedia infobox rows",
-                    "Wikipedia article structures", "Source overlap"), titles.get());
+            assertEquals(List.of("(1) Owners", "(0) Wikidata routes", "(0) Wikipedia infobox rows",
+                    "(0) Wikipedia article structures", "(0) Source overlap"), titles.get());
             assertArrayEquals(before, Files.readAllBytes(snapshot.toPath()));
         } finally {
             if (host.get() != null) SwingUtilities.invokeAndWait(host.get()::close);

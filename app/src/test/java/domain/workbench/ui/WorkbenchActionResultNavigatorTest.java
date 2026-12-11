@@ -1,21 +1,27 @@
 package domain.workbench.ui;
 
+import domain.transform.DynamicViewable;
+import objectview.group.GroupNode;
+import objectview.render.GroupTreeView;
 import org.junit.jupiter.api.Test;
 import process.swing.DetachablePanel;
 
 import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
 import javax.swing.JTabbedPane;
 import javax.swing.JTree;
 import javax.swing.SwingUtilities;
 import javax.swing.tree.DefaultMutableTreeNode;
 import javax.swing.tree.TreePath;
+import java.awt.Container;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -28,16 +34,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class WorkbenchActionResultNavigatorTest {
 
-    @Test void actionAndResultNavigationUsesTheNeutralTreeAndDetailShell()
-            throws Exception {
+    @Test void actionAndResultNavigationUsesTheObjectViewGroupOutline() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
-            WorkbenchActionResultNavigator navigator =
-                    new WorkbenchActionResultNavigator();
-            TreeAndDetailPanel<?> shell = find(navigator, TreeAndDetailPanel.class);
-
-            assertNotNull(shell);
-            assertSame(shell.tree(), navigator.tree(),
-                    "the action navigator must expose the shared shell's one tree");
+            var navigator = new WorkbenchActionResultNavigator();
+            var outline = find(navigator, GroupTreeView.class);
+            assertNotNull(outline);
+            assertSame(outline.getTree(), navigator.tree());
         });
     }
 
@@ -58,6 +60,58 @@ class WorkbenchActionResultNavigatorTest {
             assertTrue(detail.getMinimumSize().width >= 520,
                     "the rightmost action/result pane must not collapse into a strip");
         });
+    }
+
+    @Test void theDefaultTreeWidthKeepsThePairCountVisible() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            var navigator = new WorkbenchActionResultNavigator();
+            var source = navigator.addSource("wikipedia", "Wikipedia", null);
+            var results = new WorkbenchResultViews();
+            var pairs = java.util.stream.IntStream.range(0, 32)
+                    .mapToObj(index -> new DynamicViewable("pair-" + index, "Pair " + index)).toList();
+            results.addResultTab("Missing from saved groups", pairs, new JPanel());
+            results.addResultTab("Needs review", List.of(), new JPanel());
+            var action = navigator.addAction(source, "pair-preview", "Preview pairs from a list",
+                    results, null);
+            navigator.setSize(1100, 520);
+            layout(navigator);
+            navigator.publishResults(action, results, 0);
+            layout(navigator);
+
+            var tree = navigator.tree();
+            var leaves = selectedParent(tree);
+            var missing = (DefaultMutableTreeNode) leaves.getChildAt(0);
+            var group = assertInstanceOf(GroupNode.class, missing.getUserObject()).group();
+            assertEquals(pairs, List.copyOf(group.getMembers()));
+            assertSame(pairs.getFirst(), group.getMembers().iterator().next());
+            assertCountIsVisible(tree, missing, "32");
+            assertCountIsVisible(tree, (DefaultMutableTreeNode) leaves.getChildAt(1), "0");
+        });
+    }
+
+    private static void assertCountIsVisible(JTree tree, DefaultMutableTreeNode node, String count) {
+        var path = new TreePath(node.getPath());
+        int row = tree.getRowForPath(path);
+        var bounds = tree.getRowBounds(row);
+        var label = (JLabel) tree.getCellRenderer().getTreeCellRendererComponent(
+                tree, node, tree.isPathSelected(path), false, true, row, false);
+        var viewport = ((JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, tree))
+                .getViewport().getViewRect();
+        var metrics = label.getFontMetrics(label.getFont());
+        int textStart = bounds.x + label.getInsets().left;
+        if (label.getIcon() != null) textStart += label.getIcon().getIconWidth() + label.getIconTextGap();
+        String text = label.getText();
+        int offset = text.indexOf(count);
+        assertTrue(offset >= 0);
+        int countStart = textStart + metrics.stringWidth(text.substring(0, offset));
+        int countEnd = countStart + metrics.stringWidth(count);
+        assertTrue(countStart >= viewport.x && countEnd <= viewport.x + viewport.width,
+                () -> text + " clips the count in the default outline width " + viewport);
+    }
+
+    private static void layout(Container parent) {
+        parent.doLayout();
+        for (var child : parent.getComponents()) if (child instanceof Container container) layout(container);
     }
 
     @Test void anActionPublishesItsExactTabsAndBothResultSelectorsStayInSync()
@@ -191,7 +245,10 @@ class WorkbenchActionResultNavigatorTest {
                     children(group));
 
             navigator.clearActions(recipes);
-            assertEquals(0, group.getChildCount());
+            var refreshedRoot = (DefaultMutableTreeNode) navigator.tree().getModel().getRoot();
+            var refreshed = child(child(refreshedRoot, "Wikipedia"), "Configured field evidence");
+            assertEquals(0, refreshed.getChildCount());
+            assertSame(((GroupNode) group.getUserObject()).group(), ((GroupNode) refreshed.getUserObject()).group());
         });
     }
 

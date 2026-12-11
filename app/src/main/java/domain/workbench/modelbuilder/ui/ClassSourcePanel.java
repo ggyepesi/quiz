@@ -1364,7 +1364,7 @@ public class ClassSourcePanel extends JPanel {
             }
         }
         List<String> addable = new java.util.ArrayList<>();
-        for (GeneratedClassModel candidate : projectModel.classes()) {
+        for (GeneratedClassModel candidate : projectModel.declaredClasses()) {
             if (candidate == null || candidate == clazz
                     || MembershipPattern.kindRule(candidate, projectModel) == null) continue;
             addable.add(candidate.className());

@@ -116,7 +116,7 @@ Every proposal retains the article revision, structural location and cell text a
 explicit review in DataSourceApp.
 
 This operation is additive evidence beside the field's primary source. For example,
-`DeityGroup.members` can keep its Wikidata relation routes as primary values while a configured
+`DeityGroupDescription.members` can keep its Wikidata relation routes as primary values while a configured
 column of the Assessors of Maat article proposes additional loaded `EgyptianDeity` members.
 The two sources are not merged into an order-dependent primary-source rule.
 
@@ -149,7 +149,7 @@ so review shows the member's name as the link the page shows.
 
 The Egyptian Gods model uses this operation for the Assessors of Maat table. A row linked to a
 loaded `EgyptianDeity` reuses that deity as the member. Every remaining row becomes an
-`AssessorOfMaat`, keeps all cells as evidence and refers back to its `DeityGroup`. It does not
+`MaatAssessorRecord`, keeps all cells as evidence and refers back to its `DeityGroupDescription`. It does not
 misrepresent unlinked assessors as already-known EgyptianDeity entities.
 
 ## Boundary

@@ -26,7 +26,7 @@ complete decisions or a declared non-interactive policy (directive 23), and the
 
 A recipe the user configured may name its target class; that is the user's configuration.
 `ClassicalPassage` (Perseus) and `Story` (Norse) are such classes: they model a datasource's
-own units (a cited edition section, a numbered chapter). `AssessorOfMaat` and
+own units (a cited edition section, a numbered chapter). `MaatAssessorRecord` and
 `CavernDeityEntry` were created by an agent session, not by the user (directive 11); their 38
 accepted records are to be re-reviewed under the procedure below, and the classes retire unless
 the user keeps them.

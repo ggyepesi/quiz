@@ -22,6 +22,7 @@ import wikidata.ui.WikidataIdText;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedProjectModel;
 import domain.config.GeneratedProjectModelStore;
+import domain.config.GroupTemplate;
 import domain.config.EntityKindRule;
 import domain.config.CanonicalSpec;
 import domain.config.StatementClassSource;
@@ -37,6 +38,7 @@ import javax.swing.JDialog;
 import javax.swing.JPanel;
 import javax.swing.JTabbedPane;
 import javax.swing.JTextField;
+import javax.swing.JTextArea;
 import javax.swing.UIManager;
 import javax.swing.text.JTextComponent;
 import java.awt.Component;
@@ -45,6 +47,7 @@ import java.awt.event.WindowEvent;
 import java.nio.file.Path;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Predicate;
 import javax.swing.SwingUtilities;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -153,6 +156,32 @@ class ModelSourceWorkbenchPanelTest {
                 assertTrue(field.contains("Agreement and group-side lists decide; review the rest"), field);
                 assertTrue(field.contains("Applied source for DeityGroup.members"), field);
                 assertFalse(field.contains("Effective class:"), field);
+            }
+        });
+    }
+
+    @Test void groupConfigurationShowsTheDescriptionAndMemberClasses() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            var model = new GeneratedProjectModel();
+            var source = model.rootClass();
+            source.className("GroupRecord");
+            var member = model.getOrCreateClass("Member");
+            var description = model.getOrCreateClass("DescriptionRecord");
+            source.addField("members", FieldType.ENTITY, FieldCardinality.COLLECTION).entityClassName(member.className());
+            source.addField("description", FieldType.ENTITY, FieldCardinality.SINGLE).entityClassName(description.className());
+            source.addField("caption", FieldType.STRING, FieldCardinality.SINGLE);
+            try (var host = new ModelSourceWorkbenchPanel(model)) {
+                var configurations = Map.of("", "GroupRecord", "description", "DescriptionRecord", "caption", "Void");
+                for (var entry : configurations.entrySet()) {
+                    var template = new GroupTemplate("decl:groups", "Example groups", source.declarationId(),
+                            entry.getKey(), "members", "");
+                    model.putGroupTemplate(template);
+                    host.edit(template);
+                    var summary = component(host, JTextArea.class,
+                            text -> "group.template.summary".equals(text.getName())).getText();
+                    assertTrue(summary.contains("Description class: " + entry.getValue()), summary);
+                    assertTrue(summary.contains("Member class: Member"), summary);
+                }
             }
         });
     }
@@ -726,10 +755,14 @@ class ModelSourceWorkbenchPanelTest {
     }
 
     private static <T extends Component> T component(Container root, Class<T> type) {
+        return component(root, type, value -> true);
+    }
+
+    private static <T extends Component> T component(Container root, Class<T> type, Predicate<T> matches) {
         for (Component child : root.getComponents()) {
-            if (type.isInstance(child)) return type.cast(child);
+            if (type.isInstance(child) && matches.test(type.cast(child))) return type.cast(child);
             if (child instanceof Container container) {
-                try { return component(container, type); }
+                try { return component(container, type, matches); }
                 catch (AssertionError ignored) { }
             }
         }

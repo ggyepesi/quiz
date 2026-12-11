@@ -880,14 +880,42 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
             effectiveClassPanel.clear();
             kindHeader.setVisible(false);
             showImportedNotice(null);
-            if (selected instanceof GroupTemplate template && template.source(projectModel) != null) {
+            if (selected instanceof GroupTemplate template && template.acquisition() != null) {
+                var acquisition = template.acquisition();
+                var registry = domain.datasource.Datasources.standard();
+                var source = new StringBuilder(template.name())
+                        .append("\n\nDescription class: Void")
+                        .append("\nMember class: ").append(template.memberClassName());
+                if (acquisition.population() != null) {
+                    var recipe = acquisition.population();
+                    source.append("\nGroups from ").append(recipe.resolve(registry).displayName());
+                    String category = recipe.parameter("category");
+                    if (!category.isBlank()) source.append(" — ").append(category);
+                }
+                if (acquisition.primaryMembers() != null) {
+                    source.append("\nMembers from ").append(acquisition.primaryMembers().resolve(registry).displayName());
+                }
+                for (var recipe : acquisition.memberEvidence()) {
+                    var binding = new domain.datasource.api.SourceBinding(
+                            domain.datasource.api.SourceBindingTarget.fieldValue(acquisition.recordName(),
+                                    template.membersField(), domain.datasource.api.SourceBindingSlot.CANDIDATE_EVIDENCE),
+                            recipe);
+                    source.append("\n").append(recipe.resolve(registry).summary(binding));
+                }
+                if (acquisition.corroboratedMembership()) {
+                    source.append("\n\nAgreement and group-side lists decide. Review disagreements.");
+                }
+                groupTemplateSummary.setText(source.toString());
+            } else if (selected instanceof GroupTemplate template && template.source(projectModel) != null) {
                 String source = template.source(projectModel).className();
+                var descriptionClass = template.description(projectModel);
                 var memberClass = template.memberClass(projectModel);
                 var population = template.population(projectModel);
                 groupTemplateSummary.setText(template.name() + "\n\nGroup records from " + source
                         + (population == null ? "" : "\nPopulation: " + population.name())
-                        + "\nDescription from " + (template.descriptionField().isBlank()
-                            ? source : source + "." + template.descriptionField())
+                        + (template.descriptionField().isBlank() ? ""
+                            : "\nDescription from " + source + "." + template.descriptionField())
+                        + "\nDescription class: " + (descriptionClass == null ? "Void" : descriptionClass.className())
                         + "\nMembers from " + source + "." + template.membersField()
                         + (memberClass == null ? "" : "\nMember class: " + memberClass.className())
                         + (template.parentField().isBlank() ? "" : "\nChildren from " + source + "." + template.parentField()

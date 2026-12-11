@@ -39,15 +39,16 @@ class EgyptianGodsMembershipIsCheckedInTest {
             assertTrue(snapshot.isFile(), "No Egyptian Gods snapshot under " + comparisonRoot);
         }
         var domain = DomainCatalog.open(snapshot, storage.modelFile(PROJECT), storage);
-        var binding = ConfiguredGroups.bindingForGroupClass(domain.groupRootBindings(), "DeityGroup");
+        var binding = ConfiguredGroups.bindingForGroupClass(domain.groupRootBindings(), "EgyptianDeityGroup");
         assertNotNull(binding, "The loaded project must expose its configured groups");
 
         List<String> rows = new ArrayList<>();
         var groups = binding.root().getChildren().stream()
-                .sorted(Comparator.comparing(group -> group.description().getIdentifier())).toList();
+                .sorted(Comparator.comparing(group -> group.getKeyRef().getIdentifier())).toList();
         for (var group : groups) {
-            // The fixture follows the same deity descriptions across changes to group-node IDs.
-            String prefix = typedKey(group.description()) + "\t" + group.getDisplayName() + "\t";
+            assertTrue(group.description() == null, "Egyptian groups have no description class");
+            String prefix = group.typeName() + "\t" + group.getKeyRef().getIdentifier()
+                    + "\t" + group.getDisplayName() + "\t";
             List<String> members = group.getMembers().stream()
                     .map(EgyptianGodsMembershipIsCheckedInTest::typedKey).sorted().toList();
             assertEquals(members.size(), members.stream().distinct().count(), group.getDisplayName());
@@ -73,7 +74,7 @@ class EgyptianGodsMembershipIsCheckedInTest {
         assertEquals(kept.members().stream().map(member -> "EgyptianDeity\t" + member.id()).sorted().toList(),
                 baselineMembers(entries, "Q233458"));
         var assessorMembers = new ArrayList<>(curation.instances().stream()
-                .filter(member -> "AssessorOfMaat".equals(member.type()))
+                .filter(member -> "MaatAssessorRecord".equals(member.type()))
                 .map(member -> member.type() + "\t" + member.id()).toList());
         var retainedDeities = curation.corrections().stream()
                 .filter(correction -> "Q9133532".equals(correction.qid())

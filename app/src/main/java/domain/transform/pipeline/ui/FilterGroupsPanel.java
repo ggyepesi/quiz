@@ -10,9 +10,11 @@ import domain.transform.FilterCondition;
 import domain.transform.OperationGroup;
 import domain.transform.ui.GroupEditingActions;
 import domain.transform.ui.FieldCoverageColumns;
+import domain.transform.ui.PartOfGroupPreviewAction;
 import domain.transform.ui.ProjectBacking;
 import domain.transform.ui.RelationClosurePathAction;
 import domain.transform.ui.TransformController;
+import domain.workbench.execution.ui.SwingQueryRunner;
 import objectview.Viewable;
 import objectview.group.ViewableGroup;
 import objectview.render.GroupMembersView;
@@ -54,6 +56,7 @@ public final class FilterGroupsPanel extends JPanel implements AutoCloseable {
     private final JLabel classScope = new JLabel();
     private final JButton wholeClass = new JButton("Use all instances");
     private final JButton editField = new JButton("Edit field…");
+    private final PartOfGroupPreviewAction partOfPreview;
     // Why the last Edit field… had no effect; cleared by the next field choice.
     private final JLabel editFieldStatus = new JLabel();
     private final JLabel groupClass = new JLabel();
@@ -75,6 +78,14 @@ public final class FilterGroupsPanel extends JPanel implements AutoCloseable {
             BooleanSupplier mayEditGroups, Consumer<GeneratedClassModel> created,
             Consumer<String> groupsChanged, Runnable chooseField, Predicate<DomainField> canEditField,
             Function<DomainField, String> editFieldAction) {
+        this(controller, mayCreate, mayEditGroups, created, groupsChanged, chooseField, canEditField,
+                editFieldAction, null);
+    }
+
+    public FilterGroupsPanel(TransformController controller, BooleanSupplier mayCreate,
+            BooleanSupplier mayEditGroups, Consumer<GeneratedClassModel> created,
+            Consumer<String> groupsChanged, Runnable chooseField, Predicate<DomainField> canEditField,
+            Function<DomainField, String> editFieldAction, SwingQueryRunner queries) {
         super(new BorderLayout(4, 4));
         this.controller = controller;
         this.mayCreate = mayCreate;
@@ -82,6 +93,7 @@ public final class FilterGroupsPanel extends JPanel implements AutoCloseable {
         this.created = created;
         this.groupsChanged = groupsChanged;
         this.canEditField = canEditField;
+        partOfPreview = queries == null ? null : new PartOfGroupPreviewAction(this, controller, queries);
         fields = new TransformFieldPicker(controller, this::scopedMembers);
         filter = new FilterGroupEditor(controller, this::addFilter);
         classes.setName("transform.classes");
@@ -90,6 +102,7 @@ public final class FilterGroupsPanel extends JPanel implements AutoCloseable {
         classHeader.add(classScope);
         classHeader.add(wholeClass);
         classHeader.add(editField);
+        if (partOfPreview != null) classHeader.add(partOfPreview.button());
         wholeClass.addActionListener(event -> groups.selectGroup(root, true));
         editFieldStatus.setName("transform.editFieldStatus");
         classHeader.add(editFieldStatus);
@@ -159,8 +172,9 @@ public final class FilterGroupsPanel extends JPanel implements AutoCloseable {
         activeClassCards = null;
         classCards.removeAll();
         String type = controller.selectedType();
+        Collection<? extends Viewable> members = List.of();
         if (classesActive && type != null) {
-            var members = scopedMembers();
+            members = scopedMembers();
             var field = fields.currentField();
             if (field != null && valueScope != ScopeFilter.ALL) {
                 members = FieldCoverageColumns.select(controller.domain(), members,
@@ -168,6 +182,10 @@ public final class FilterGroupsPanel extends JPanel implements AutoCloseable {
             }
             activeClassCards = instanceCards(controller, type, members, new RenderContext());
             classCards.add(activeClassCards, BorderLayout.CENTER);
+        }
+        if (partOfPreview != null) {
+            var project = controller.domain().capability(ProjectBacking.class);
+            partOfPreview.update(project == null ? null : project.projectModel(), type, List.copyOf(members));
         }
         classCards.revalidate();
         classCards.repaint();
@@ -300,6 +318,7 @@ public final class FilterGroupsPanel extends JPanel implements AutoCloseable {
     public void editingEnabled(boolean enabled) {
         setEnabled(enabled);
         fields.classSelectionEnabled(enabled);
+        if (partOfPreview != null) partOfPreview.enabled(enabled);
         filter.creationEnabled(canEditGroups());
         className.setEditable(enabled);
         if (groupActions != null) groupActions.enabled(canEditGroups());
@@ -328,6 +347,7 @@ public final class FilterGroupsPanel extends JPanel implements AutoCloseable {
 
     @Override public void close() {
         classesActive(false);
+        if (partOfPreview != null) partOfPreview.close();
         disposeGroupView();
     }
 

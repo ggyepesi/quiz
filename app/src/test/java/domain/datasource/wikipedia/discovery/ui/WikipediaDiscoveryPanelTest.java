@@ -78,11 +78,11 @@ class WikipediaDiscoveryPanelTest {
                 assertEquals(JTabbedPane.TOP, results.getTabPlacement());
                 assertEquals(JTabbedPane.WRAP_TAB_LAYOUT,
                         results.getTabLayoutPolicy());
-                assertEquals(List.of("Structural groups — 0", "Articles — 0", "Sections — 0",
-                                "Section contents — 0", "List items — 0",
-                                "Table rows — 0", "Table headers — 0",
-                                "Infobox values — 0",
-                                "Categories — 0", "Links by section — 0", "HTML elements — 0"),
+                assertEquals(List.of("Structural groups", "Articles", "Sections",
+                                "Section contents", "List items",
+                                "Table rows", "Table headers",
+                                "Infobox values",
+                                "Categories", "Links by section", "HTML elements"),
                         java.util.stream.IntStream.range(0, results.getTabCount())
                                 .mapToObj(results::getTitleAt).toList());
             } finally {
@@ -179,7 +179,7 @@ class WikipediaDiscoveryPanelTest {
                         result, "test");
 
                 JTabbedPane tabs = field(panel, "resultTabs", JTabbedPane.class);
-                assertEquals("Articles — 0", tabs.getTitleAt(tabs.getSelectedIndex()),
+                assertEquals("Articles", tabs.getTitleAt(tabs.getSelectedIndex()),
                         "the fetched article list is shown before derived comparisons");
                 tabs.setSelectedIndex(7);
                 SearchableView infoboxes = (SearchableView) tabs.getComponentAt(7);
@@ -314,7 +314,9 @@ class WikipediaDiscoveryPanelTest {
                 types.setSelectedItem("Character");
 
                 assertEquals(null, field(panel, "selectedInfobox", Object.class));
-                assertEquals("Infobox values — 0", tabs.getTitleAt(7));
+                assertEquals("Infobox values", tabs.getTitleAt(7));
+                var infoboxes = (SearchableView) tabs.getComponentAt(7);
+                assertEquals(null, infoboxes.cardList(), "the previous class leaves no result cards");
             } finally {
                 panel.close();
             }

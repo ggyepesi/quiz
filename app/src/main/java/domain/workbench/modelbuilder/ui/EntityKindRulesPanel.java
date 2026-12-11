@@ -55,15 +55,15 @@ final class EntityKindRulesPanel extends JPanel {
         add(new JLabel("Map entity evidence to modeled kinds (usually P31). "
                 + "One entity may match several rules."), BorderLayout.NORTH);
         table.putClientProperty("terminateEditOnFocusLost", Boolean.TRUE);
-        JComboBox<String> classes = new JComboBox<>(project.classes().stream()
+        JComboBox<String> classes = new JComboBox<>(project.declaredClasses().stream()
                 .map(value -> value.className()).toArray(String[]::new));
         table.getColumnModel().getColumn(0).setCellEditor(new DefaultCellEditor(classes));
         add(new JScrollPane(table), BorderLayout.CENTER);
 
         JButton add = new JButton("Add rule");
         add.addActionListener(e -> {
-            String initial = project.classes().isEmpty() ? ""
-                    : project.classes().getFirst().className();
+            String initial = project.declaredClasses().isEmpty() ? ""
+                    : project.declaredClasses().getFirst().className();
             rows.add(new EntityKindRule(initial, List.of()));
             tableModel.fireTableRowsInserted(rows.size() - 1, rows.size() - 1);
         });

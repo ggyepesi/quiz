@@ -52,13 +52,12 @@ every source starts from.</p>
 <p>The remaining area uses the shared <code>WorkbenchActionResultNavigator</code>:</p>
 <pre><code>selection | source/action/result tree | selected action or result view
 </code></pre>
-<p>The tree is workflow navigation, not a <code>ViewableGroup</code> tree: its nodes do not claim domain
-membership. Selecting a source, action or result only reveals it. The explicit verb-labelled
-button in the action panel is the only thing that starts work. When the action completes, its
-existing <code>JTabbedPane</code> remains the result-view deck and selection model, but its horizontal tab
-strip is hidden. The navigator mirrors those exact view titles as result children and is the one
-visible result navigator. A new run replaces that action's result children; query logs retain run
-history.</p>
+<p>ObjectView renders the source, action and result nodes as a hierarchy of <code>ViewableGroup</code>s.
+Each result group holds the actual records shown in its view. ObjectView counts those members,
+including an empty result. These groups belong to the workbench session. Selecting a node
+reveals its view. The action button starts work. The hidden <code>JTabbedPane</code> holds the existing
+result views, and the group tree switches between them. A new run replaces that action's result
+groups. Query logs retain run history.</p>
 <p>Each action reads exactly the shared selection:</p>
 <div class="table-wrap"><table>
 <thead>

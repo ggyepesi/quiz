@@ -8,6 +8,7 @@ import domain.workbench.execution.ui.QueryObjectResultPanel;
 import domain.workbench.execution.ui.GraphResultPresentation;
 
 import javax.swing.JButton;
+import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.SwingWorker;
@@ -25,12 +26,14 @@ import java.util.function.Consumer;
 final class GraphDecisionReviewPanel extends JPanel {
     private final QueryObjectResultPanel cards = new QueryObjectResultPanel();
     private final JButton load = new JButton("Load graph annotations");
+    private final JComboBox<GeneratedClassModel> graphs = new JComboBox<>();
     private final JLabel status = new JLabel();
     private final Set<GeneratedClassModel> edited = new LinkedHashSet<>();
     private final Consumer<Boolean> onLoading;
     private final Consumer<String> report;
     private final Runnable annotationsChanged;
     private final BooleanSupplier beforeLoad;
+    private final Consumer<GraphDiscoveryResultStore.Artifact> applyGraph;
     private ProjectBacking project;
     private GraphResults results;
     private GeneratedClassModel selected;
@@ -38,17 +41,28 @@ final class GraphDecisionReviewPanel extends JPanel {
     private boolean enabled = true;
 
     GraphDecisionReviewPanel(ProjectBacking project, BooleanSupplier beforeLoad,
-            Consumer<Boolean> onLoading, Consumer<String> report, Runnable annotationsChanged) {
+            Consumer<Boolean> onLoading, Consumer<String> report, Runnable annotationsChanged,
+            Consumer<GraphDiscoveryResultStore.Artifact> applyGraph) {
         super(new BorderLayout(0, 4));
         this.beforeLoad = beforeLoad;
         this.onLoading = onLoading;
         this.report = report;
         this.annotationsChanged = annotationsChanged;
+        this.applyGraph = applyGraph;
         var tools = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        var label = new JLabel("Graph");
+        label.setLabelFor(graphs);
+        graphs.setName("build.review.graph");
+        tools.add(label);
+        tools.add(graphs);
         tools.add(load);
         tools.add(status);
         add(tools, BorderLayout.NORTH);
         load.addActionListener(event -> loadAnnotations());
+        graphs.addActionListener(event -> {
+            selected = (GeneratedClassModel) graphs.getSelectedItem();
+            refresh();
+        });
         reset(project);
     }
 
@@ -61,10 +75,13 @@ final class GraphDecisionReviewPanel extends JPanel {
         this.project = project;
         results = restored;
         edited.clear();
-        select(null);
+        refreshGraphs(null);
     }
 
-    void useProject(ProjectBacking project) { this.project = project; }
+    void useProject(ProjectBacking project) {
+        this.project = project;
+        refreshGraphs(selected);
+    }
 
     GraphResults results() { return results; }
 
@@ -78,23 +95,33 @@ final class GraphDecisionReviewPanel extends JPanel {
     }
 
     void select(GeneratedClassModel graph) {
-        selected = graph != null && graph.graphSource() != null ? graph : null;
+        if (graph != null && graph.graphSource() != null) graphs.setSelectedItem(graph);
+    }
+
+    private void refreshGraphs(GeneratedClassModel preferred) {
+        var declared = project.projectModel().graphClasses();
+        var choices = new javax.swing.DefaultComboBoxModel<>(declared.toArray(GeneratedClassModel[]::new));
+        if (preferred != null && declared.contains(preferred)) choices.setSelectedItem(preferred);
+        graphs.setModel(choices);
+        selected = (GeneratedClassModel) choices.getSelectedItem();
         refresh();
     }
 
     void setReviewEnabled(boolean enabled) {
         this.enabled = enabled;
         cards.setResultActionsEnabled(enabled);
+        graphs.setEnabled(enabled && !loading && graphs.getItemCount() > 0);
         load.setEnabled(enabled && !loading && results != null && selected != null);
     }
 
     void declarationsChanged() {
         edited.removeIf(graph -> !project.projectModel().graphClasses().contains(graph));
+        refreshGraphs(selected);
     }
 
     boolean isLoading() { return loading; }
 
-    private void refresh() {
+    void refresh() {
         load.setVisible(selected != null && results != null);
         setReviewEnabled(enabled);
         remove(cards);
@@ -172,7 +199,8 @@ final class GraphDecisionReviewPanel extends JPanel {
         add(cards, BorderLayout.CENTER);
         revalidate();
         cards.acceptGrouped(null, Map.of(artifact.type(), GraphResultPresentation.review(
-                artifact, List.of(), () -> {
+                artifact, List.of(new QueryObjectResultPanel.GroupAction("Apply accepted instances",
+                        () -> applyGraph.accept(artifact))), () -> {
                     markEdited(graph, "Graph decisions for " + graph.className());
                     updateStatus(artifact);
                 })));

@@ -65,6 +65,24 @@ class ProjectPickerTest {
             List.of("Historical Positions", "Astronomy");
 
     @Test
+    void bothProjectListsAreAlphabeticalRegardlessOfSourceOrderOrCapitalization() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            ProjectPicker picker = new ProjectPicker();
+            picker.showProjects(List.of("World History", "egyptian Gods", "Countries"),
+                    List.of("Taxonomy", "discovery", "Astronomy"), "egyptian Gods", false);
+
+            var domains = picker.domainSelector();
+            assertEquals(List.of("Countries", "egyptian Gods", "World History"),
+                    List.of(domains.getItemAt(0), domains.getItemAt(1), domains.getItemAt(2)));
+            assertEquals("egyptian Gods", domains.getSelectedItem());
+            var models = picker.modelSelector();
+            assertEquals(List.of("Astronomy", "discovery", "Taxonomy"),
+                    List.of(models.getItemAt(0), models.getItemAt(1), models.getItemAt(2)));
+            assertNull(models.getSelectedItem());
+        });
+    }
+
+    @Test
     void switchingFromAModelToHistoryLeavesOnlyHistorySelected() {
         ProjectPicker picker = new ProjectPicker();
         picker.showProjects(

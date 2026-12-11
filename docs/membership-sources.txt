@@ -1,5 +1,5 @@
-# Egyptian Gods — retained membership evidence for DeityGroup.members
-== Owners of DeityGroup.members (12) ==
+# Egyptian Gods — retained membership evidence for EgyptianDeityGroup.members
+== Owners of EgyptianDeityGroup.members (12) ==
 Q116834643 Ikhemu-sek — infobox: Retained; article: Not retained — use Enrich where configured
 Q134429102 Peteese and Pihor — infobox: Retained; article: Not retained — use Enrich where configured
 Q137439966 Ruty — infobox: Retained; article: Not retained — use Enrich where configured

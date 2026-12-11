@@ -118,7 +118,7 @@ final class DomainOverviewPanel extends JPanel {
             refreshBuildStatus();
             rootClass.setText(project.rootClass() == null
                     ? "—" : project.rootClass().className());
-            classes.setText(Integer.toString(project.classes().size()));
+            classes.setText(Integer.toString(project.declaredClasses().size()));
             selections.setText(Integer.toString(project.selections().size()));
             long configuredKinds = project.entityKindRules().stream()
                     .filter(rule -> rule != null && rule.isConfigured()).count();

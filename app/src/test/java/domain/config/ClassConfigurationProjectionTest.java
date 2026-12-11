@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 /**
  * The population node used to ask only whether a class had a catalogue population recipe,
  * so a subclass by condition, every class filled by being
- * referenced, and DeityGroup (a Wikipedia category population) were offered
+ * referenced, and a class populated from a Wikipedia category were offered
  * "+ Configure population source" as if nothing were set. Blank means unset, and nothing
  * else: the node reads the same membership decision generation uses.
  */
@@ -29,13 +29,12 @@ class ClassConfigurationProjectionTest {
         assertPopulation(norse, "MythologicalEntity", ConfigurationNode.Kind.STORED_CONFIGURATION,
                 "Population: Referenced only");
 
-        GeneratedProjectModel egypt = load("egyptiangods");
-        assertPopulation(egypt, "DeityGroup", ConfigurationNode.Kind.STORED_CONFIGURATION,
+        assertPopulation(categoryPopulated(), "DeityGroup", ConfigurationNode.Kind.STORED_CONFIGURATION,
                 "Population: Wikipedia — Find instances in a category");
     }
 
     @Test void aClassPopulationShowsTheRegisteredSourcesDescription() throws Exception {
-        var project = load("egyptiangods");
+        var project = categoryPopulated();
         var clazz = project.findClass("DeityGroup");
         var population = section(ClassConfigurationProjection.project(project, clazz, clazz.classKind()),
                 ClassConfigurationProjection.PRODUCTION);
@@ -78,6 +77,20 @@ class ClassConfigurationProjectionTest {
     private static ConfigurationNode section(ConfigurationNode root, String detailKey) {
         return root.children().stream().filter(node -> node.detailKey().equals(detailKey))
                 .findFirst().orElseThrow(() -> new AssertionError("no " + detailKey));
+    }
+
+    /** A class whose members are the articles of a Wikipedia category. */
+    private static GeneratedProjectModel categoryPopulated() {
+        var project = new GeneratedProjectModel();
+        var groups = new GeneratedClassModel("DeityGroup");
+        var category = new domain.datasource.api.SourceRecipe("wikipedia", "category-members",
+                java.util.Map.of("category", "Category:Groups of Egyptian deities"));
+        groups.populationSource(category);
+        groups.sourceBindings().add(new domain.datasource.api.SourceBinding(
+                domain.datasource.api.SourceBindingTarget.classPopulation(groups.className()), category));
+        ClassSourceBindings.synchronize(groups);
+        project.rootClass(groups);
+        return project;
     }
 
     private static GeneratedProjectModel load(String name) throws Exception {

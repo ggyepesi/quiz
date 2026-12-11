@@ -15,7 +15,7 @@ import objectview.render.FieldLabels;
 import objectview.render.GroupView;
 import objectview.render.RenderContext;
 import objectview.Viewable;
-import objectview.search.MultiSearchBar;
+import objectview.search.CoordinatedSearchSection;
 import objectview.search.SearchPanel;
 import objectview.search.SearchTabMarker;
 import objectview.view.SearchableView;
@@ -36,6 +36,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.prefs.Preferences;
 
@@ -227,12 +228,8 @@ public class QueryObjectResultPanel
     }
 
     /** Saved roots are already classified; unlike query results, they need no reference walk. */
-    public void acceptSavedRoots(Collection<? extends Viewable> roots, Map<String, GroupedSection> peers) {
-        Map<String, List<Viewable>> ordinary = new LinkedHashMap<>();
-        for (Viewable member : roots) {
-            ordinary.computeIfAbsent(member.typeName(), ignored -> new ArrayList<>()).add(member);
-        }
-        acceptGrouped(null, ordinary, peers);
+    public void acceptSavedRoots(Map<String, List<Viewable>> roots, Map<String, GroupedSection> peers) {
+        acceptGrouped(null, roots, peers);
     }
 
     /**
@@ -358,7 +355,7 @@ public class QueryObjectResultPanel
 
             if ((savedRoots == null ? result == null || result.objects() == null || result.objects().isEmpty()
                     : savedRoots.isEmpty())
-                    && shownSections.isEmpty()) {
+                    && shownSections.isEmpty() && configuredGroups.isEmpty()) {
                 displayedObjectsByType = Map.of();
                 holder.add(new JLabel("No objects."), BorderLayout.CENTER);
             } else {
@@ -456,7 +453,8 @@ public class QueryObjectResultPanel
             }
         }
         configuredGroups.forEach((key, group) -> multi.addWideSection(key,
-                FieldLabels.humanize(group.memberClass()) + " groups",
+                group.groupClass().isBlank() ? FieldLabels.humanize(group.memberClass()) + " groups"
+                        : group.root().getDisplayName(),
                 () -> groupView(group, multi.context()), group.independentTargets()));
         multi.build(1);
         activeContext = multi.context();
@@ -525,8 +523,8 @@ public class QueryObjectResultPanel
 
     private JComponent groupedBrowser(
             GroupedSection group, RenderContext context) {
-        JTabbedPane decisions = new JTabbedPane();
-        List<SearchPanel> searches = new ArrayList<>();
+        var browser = new DecisionBrowser();
+        JTabbedPane decisions = browser.decisions;
         List<SearchableView> shown = new ArrayList<>();
         List<Map.Entry<String, List<Viewable>>> views = new ArrayList<>();
         views.add(Map.entry("All", group.all()));
@@ -536,14 +534,13 @@ public class QueryObjectResultPanel
             context.setSelectionEnabled(true);
             context.setMultipleSelectionEnabled(true);
         }
+        var sample = group.shapeSample() == null ? group.all().getFirst() : group.shapeSample();
         for (Map.Entry<String, List<Viewable>> entry : views) {
-            SearchableView view = decisionBrowser(entry.getValue(), context, group.shapeSample());
-            if (view.search() != null) searches.add(view.search());
+            SearchableView view = decisionBrowser(entry.getValue(), context, sample);
             shown.add(view);
             decisions.addTab(entry.getKey() + " (" + entry.getValue().size() + ")", view);
             if (view.search() != null) SearchTabMarker.follow(decisions, view, view.search());
         }
-        JPanel panel = new JPanel(new BorderLayout(0, 4));
         JPanel header = new JPanel();
         header.setLayout(new BoxLayout(header, BoxLayout.Y_AXIS));
         if (!group.actions().isEmpty()) {
@@ -558,14 +555,33 @@ public class QueryObjectResultPanel
         if (!group.selectionActions().isEmpty()) {
             header.add(selectionActions(group, context, shown));
         }
-        if (!searches.isEmpty()) header.add(new MultiSearchBar(searches));
-        if (header.getComponentCount() > 0) panel.add(header, BorderLayout.NORTH);
-        panel.add(decisions, BorderLayout.CENTER);
+        if (header.getComponentCount() > 0) browser.add(header, BorderLayout.NORTH);
         // "All" is the canonical card owner for navigation. The decision subtabs are
         // filtered views of those same records, not distinct instances.
         group.all().forEach(value -> context.registerTopLevelRevealer(value,
                 () -> decisions.setSelectedIndex(0)));
-        return panel;
+        return browser;
+    }
+
+    private static final class DecisionBrowser extends JPanel implements CoordinatedSearchSection {
+        private final JTabbedPane decisions = new JTabbedPane();
+
+        private DecisionBrowser() {
+            super(new BorderLayout(0, 4));
+            add(decisions, BorderLayout.CENTER);
+        }
+
+        @Override public void coordinateSearch(String sectionName, Consumer<SearchPanel> changed) {
+            for (var tab : decisions.getComponents()) {
+                if (tab instanceof SearchableView view) view.search().sectionName(sectionName);
+            }
+            Runnable publish = () -> {
+                var selected = (SearchableView) decisions.getSelectedComponent();
+                changed.accept(selected == null ? null : selected.search());
+            };
+            decisions.addChangeListener(ignored -> publish.run());
+            publish.run();
+        }
     }
 
     /**
@@ -604,12 +620,11 @@ public class QueryObjectResultPanel
     private SearchableView decisionBrowser(
             List<Viewable> values, RenderContext context, Viewable shapeSample) {
         List<Viewable> shown = capped(values);
-        Viewable sample = shapeSample == null && !shown.isEmpty()
-                ? shown.getFirst() : shapeSample;
         return SearchableView.builder(shown)
-                .sample(sample)
+                .sample(shapeSample)
                 .renderContext(context)
                 .coordinated(true)
+                .inlineControls(false)
                 .columns(1)
                 .emptyMessage("(none)")
                 .build();

@@ -2,16 +2,19 @@ package domain.transform.app;
 
 import objectview.Viewable;
 import objectview.field.FieldSet;
+import objectview.field.SchemaFieldSet;
 import objectview.group.MultiRootGroup;
 import objectview.group.ViewableGroup;
 import objectview.group.ViewableGroupFields;
 import domain.runtime.WikidataDynamicObject;
+import domain.transform.GroupSource;
 
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Read-only group view over an ordinary dynamic object graph.
@@ -96,7 +99,18 @@ public final class DynamicViewableGroup implements ViewableGroup<Viewable> {
 
     @Override
     public FieldSet fields() {
-        return ViewableGroupFields.of(this, object.fields());
+        var fields = object.fields();
+        if (hasSourceLink()) fields = new SchemaFieldSet(fields, GroupSource.SCHEMA);
+        return ViewableGroupFields.of(this, fields);
+    }
+
+    @Override
+    public Set<String> membershipEvidenceFields() {
+        return hasSourceLink() ? Set.of(GroupSource.FIELD.name()) : Set.of();
+    }
+
+    private boolean hasSourceLink() {
+        return object.get(GroupSource.FIELD.name()) instanceof String link && !link.isBlank();
     }
 
     @Override

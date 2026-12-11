@@ -1,6 +1,6 @@
 # Egyptian Gods — configuration paths (clean Build)
 
-DeityGroup → Population
+EgyptianDeityGroup → Population
 DeityGroupDiscovery
 Wikipedia — Groups of Egyptian deities
 
@@ -10,14 +10,14 @@ Follow has part(s) (P527) (incoming) or part of (P361) (outgoing) or member of (
 Check Group of mythical characters
   Read instance of (P31) (outgoing, up to 1)
   Node is Q20830276 or anything under it via subclass of (P279)
-Add to DeityGroup
+Add to EgyptianDeityGroup
 Build: Run graph DeityGroupDiscovery; Apply graph decisions DeityGroupDiscovery
 
 Groups of Egyptian deities
 Datasource: Wikipedia
 Reads direct articles in the configured category and resolves their Wikidata QIDs.
 Reads: Find instances in a category — Wikipedia category: Category:Groups of Egyptian deities, Maximum articles: 100
-Configured at: DeityGroup → Population
+Configured at: EgyptianDeityGroup → Population
 Generate: decides which instances exist
 Build: 1 · Generate project; 6 · Generate project
 Settings
@@ -52,7 +52,7 @@ Build: 1 · Generate project; 6 · Generate project
 Settings
   Wiki: enwiki
 
-DeityGroup → Members
+EgyptianDeityGroup → Members
 Wikidata — Members ← Listed members (group-side list); Members with part of group (member-side claims); Members of group (member-side claims)
 Wikipedia — table “List of names, provenances and tasks (Wilkinson et al)”
 Wikipedia — table “Deities of the first eleven caves (Hart)” for Q48803719
@@ -64,7 +64,7 @@ Members ← Listed members (group-side list); Members with part of group (member
 Datasource: Wikidata
 Starts at the item matched by QID and follows the configured statement paths.
 Reads: 3 bounded relation routes
-Configured at: DeityGroup → Fields → members → 3 bounded relation routes
+Configured at: EgyptianDeityGroup → Fields → members → 3 bounded relation routes
 Generate, Enrich: links already-loaded instances
 Build: 1 · Generate project; 6 · Generate project
 Settings
@@ -79,37 +79,34 @@ table “List of names, provenances and tasks (Wilkinson et al)”
 Datasource: Wikipedia
 Follows the Wikipedia article link supplied by Wikidata. Article table-row instances
 Reads: English Wikipedia table: section ‘Description > List of names, provenances and tasks (Wilkinson et al)’, display column ‘Name of the deity’
-Configured at: DeityGroup → Fields → members → Table rows — section ‘Description > List of names, provenances and tasks (Wilkinson et al)’, display column ‘Name of the deity’
+Configured at: EgyptianDeityGroup → Fields → members → Table rows — section ‘Description > List of names, provenances and tasks (Wilkinson et al)’, display column ‘Name of the deity’
 Enrich: retains source evidence; Find data review: proposes new instances, created only when accepted
 Build: Enrich retains evidence; changes need review
-concrete row class: AssessorOfMaat
-row details field: AssessorOfMaat.rowDetails
-source instance field: AssessorOfMaat.groups
-resolved references field: AssessorOfMaat.deities
-DeityGroup — article correspondence
+concrete row class: MaatAssessorRecord
+row details field: MaatAssessorRecord.rowDetails
+resolved references field: MaatAssessorRecord.deities
+EgyptianDeityGroup — article correspondence
 Settings
   Article table
     Section: Description > List of names, provenances and tasks (Wilkinson et al)
     Display column: Name of the deity
   Field mapping
-    Row class: AssessorOfMaat
+    Row class: MaatAssessorRecord
     Row details: rowDetails
-    Source instance: groups
     Resolved links: deities
-Uses DeityGroup → Article correspondence
+Uses EgyptianDeityGroup → Article correspondence
 
 table “Deities of the first eleven caves (Hart)” for Q48803719
 Datasource: Wikipedia
 Follows the Wikipedia article link supplied by Wikidata. Article table-row instances
 Reads: English Wikipedia table: section ‘Description and partition > Deities of the first eleven caves (Hart)’, display column ‘Deities’ paired with ‘Cavern’, owner Q48803719
-Configured at: DeityGroup → Fields → members → Table rows — section ‘Description and partition > Deities of the first eleven caves (Hart)’, display column ‘Deities’ paired with ‘Cavern’, owner Q48803719
+Configured at: EgyptianDeityGroup → Fields → members → Table rows — section ‘Description and partition > Deities of the first eleven caves (Hart)’, display column ‘Deities’ paired with ‘Cavern’, owner Q48803719
 Enrich: retains source evidence (only Q48803719); Find data review: proposes new instances, created only when accepted (only Q48803719)
 Build: Enrich retains evidence; changes need review
 concrete row class: CavernDeityEntry
 row details field: CavernDeityEntry.rowDetails
-source instance field: CavernDeityEntry.groups
 resolved references field: CavernDeityEntry.deities
-DeityGroup — article correspondence
+EgyptianDeityGroup — article correspondence
 Settings
   Article table
     Section: Description and partition > Deities of the first eleven caves (Hart)
@@ -119,22 +116,20 @@ Settings
   Field mapping
     Row class: CavernDeityEntry
     Row details: rowDetails
-    Source instance: groups
     Resolved links: deities
-Uses DeityGroup → Article correspondence
+Uses EgyptianDeityGroup → Article correspondence
 
 table “Deities in the 10th cavern (Wilkinson)” for Q48803719
 Datasource: Wikipedia
 Follows the Wikipedia article link supplied by Wikidata. Article table-row instances
 Reads: English Wikipedia table: section ‘Description and partition > Deities in the 10th cavern (Wilkinson)’, display column ‘Deities’ paired with ‘Beneficent deeds’, owner Q48803719
-Configured at: DeityGroup → Fields → members → Table rows — section ‘Description and partition > Deities in the 10th cavern (Wilkinson)’, display column ‘Deities’ paired with ‘Beneficent deeds’, owner Q48803719
+Configured at: EgyptianDeityGroup → Fields → members → Table rows — section ‘Description and partition > Deities in the 10th cavern (Wilkinson)’, display column ‘Deities’ paired with ‘Beneficent deeds’, owner Q48803719
 Enrich: retains source evidence (only Q48803719); Find data review: proposes new instances, created only when accepted (only Q48803719)
 Build: Enrich retains evidence; changes need review
 concrete row class: CavernDeityEntry
 row details field: CavernDeityEntry.rowDetails
-source instance field: CavernDeityEntry.groups
 resolved references field: CavernDeityEntry.deities
-DeityGroup — article correspondence
+EgyptianDeityGroup — article correspondence
 Settings
   Article table
     Section: Description and partition > Deities in the 10th cavern (Wilkinson)
@@ -144,23 +139,22 @@ Settings
   Field mapping
     Row class: CavernDeityEntry
     Row details: rowDetails
-    Source instance: groups
     Resolved links: deities
-Uses DeityGroup → Article correspondence
+Uses EgyptianDeityGroup → Article correspondence
 
 Infobox row: Members (group-side list)
 Datasource: Wikipedia
 Follows the Wikipedia article link supplied by Wikidata. Reads links from the configured infobox row.
 Reads: English Wikipedia infobox row Rendered.Members — group-side membership list
-Configured at: DeityGroup → Fields → members → Infobox row links — Rendered.Members — group-side membership list
+Configured at: EgyptianDeityGroup → Fields → members → Infobox row links — Rendered.Members — group-side membership list
 Generate: retains source evidence; Enrich: retains source evidence; Find data review: proposes changes for review
 Build: 1 · Generate project; 6 · Generate project
-DeityGroup — article correspondence
+EgyptianDeityGroup — article correspondence
 Settings
   Rendered infobox row: Rendered.Members
   Membership claim: Group-side list
   Add exact links during Build: false
-Uses DeityGroup → Article correspondence
+Uses EgyptianDeityGroup → Article correspondence
 
 Membership policy
 Applied membership policy: Agreement and group-side lists decide; review the rest

@@ -51,7 +51,7 @@ Two parts, agreed together:
 agreed wording quoted under <a href="#proposed-directive-change">Proposed directive change</a>.
 The plan, in context, is in <code>docs/datasource-architecture.html</code>.</p>
 <h2 id="the-problem">The problem</h2>
-<p>A collection field such as <code>DeityGroup.members</code> can be fed by several configured sources that
+<p>A group's Members can be fed by several configured sources that
 disagree. Today the reader settles each disagreement by hand with a curation correction. The
 Egyptian gods project made two such decisions on 2026-11-28, and both followed one pattern:</p>
 <div class="table-wrap"><table>
@@ -102,8 +102,8 @@ and which owners they cover. The per-group fixes of 2026-11-28 (the Ennead's rep
 Theban Triad's sentence recipe, the Nephthys-only admission) were that work done by hand for one
 group at a time and then frozen into class configuration. Discovery does it once for every owner
 of a class.</p>
-<p><strong>Scope.</strong> One membership field of one owner class, for example <code>DeityGroup.members</code>, over the
-loaded instances.</p>
+<p><strong>Scope.</strong> One configured member collection, such as Members on the Groups of Egyptian deities
+template, over its loaded groups.</p>
 <p><strong>What it measures</strong>, from retained evidence only:</p>
 <ol>
 <li><strong>Wikidata routes.</strong> For each configured route, which owners it reached members for and which
@@ -347,9 +347,10 @@ It does not fetch new data or add new deities. Ennead's Wikipedia <strong>Member
 including Nephthys, while a member-side Wikidata claim points from Mut to Ennead. Build asks
 whether to <strong>Keep the listed 9 members</strong> or add Mut. Ogdoad's Wikidata group-side list agrees with its
 member-side claims, so Build accepts its eight members without asking.</p>
-<p>The policy and source settings belong to <strong>DeityGroup → Fields → members</strong>. In the Keep
-dialog, <strong>View membership configuration…</strong> moves the field editor into a read-only
-<strong>Configuration</strong> tab beside <strong>Explanation</strong>, which describes <strong>DeityGroup.members</strong>, not the whole class.
+<p>The policy and sources belong to <strong>Group templates → Groups of Egyptian deities → Members</strong>.
+The template has no description class and accepts <code>DeityGroupMember</code> instances. In the Keep
+dialog, <strong>View membership configuration…</strong> shows the template's saved Members settings in
+read-only <strong>Configuration</strong> and <strong>Explanation</strong> tabs.
 The Wikidata relationships are listed in
 <strong>Configuration</strong> with clickable properties, direction, and claim kind. Clicking again brings that window forward;
 closing either window returns the editor to the workbench. <strong>View sources and member

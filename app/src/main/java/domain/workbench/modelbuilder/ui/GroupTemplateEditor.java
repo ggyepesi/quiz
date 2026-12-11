@@ -4,6 +4,12 @@ import domain.config.DeclarationIds;
 import domain.config.ClassKind;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedFieldModel;
+import domain.config.FieldSourceBindings;
+import domain.datasource.Datasources;
+import domain.datasource.api.BindingScope;
+import domain.datasource.api.SourceBinding;
+import domain.datasource.api.SourceBindingSlot;
+import domain.workbench.ui.DatasourceOperationForm;
 import domain.config.GeneratedGroupRule;
 import domain.config.GeneratedProjectModel;
 import domain.config.GroupClassSpec;
@@ -18,6 +24,7 @@ import javax.swing.JCheckBox;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
+import javax.swing.JTabbedPane;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.GridBagConstraints;
@@ -36,8 +43,11 @@ final class GroupTemplateEditor {
     private GroupTemplateEditor() { }
 
     static GroupTemplate edit(Component parent, GeneratedProjectModel project, GroupTemplate original) {
+        if (original != null && original.acquisition() != null) {
+            return editAcquired(parent, project, original);
+        }
         var name = new JTextField(original == null ? "" : original.name(), 24);
-        var source = new JComboBox<>(project.classes().stream().filter(clazz -> clazz.classKind() != ClassKind.GRAPH)
+        var source = new JComboBox<>(project.declaredClasses().stream().filter(clazz -> clazz.classKind() != ClassKind.GRAPH)
                 .map(GeneratedClassModel::className).toArray(String[]::new));
         var description = new JComboBox<String>();
         var population = new JComboBox<String>();
@@ -77,7 +87,7 @@ final class GroupTemplateEditor {
             String previous = selected(memberClass);
             memberClass.removeAllItems();
             if (field == null) return;
-            project.classes().stream().map(GeneratedClassModel::className)
+            project.declaredClasses().stream().map(GeneratedClassModel::className)
                     .filter(type -> project.isSameOrSubclass(type, field.entityClassName()))
                     .forEach(memberClass::addItem);
             memberClass.setSelectedItem(project.isSameOrSubclass(previous, field.entityClassName())
@@ -153,6 +163,60 @@ final class GroupTemplateEditor {
             }
             var message = problems.isEmpty() ? "A group template already has this name." : String.join("\n", problems);
             Dialogs.showMessage(parent, message, "Check group template", JOptionPane.WARNING_MESSAGE);
+        }
+        return null;
+    }
+
+    private static GroupTemplate editAcquired(Component parent, GeneratedProjectModel project, GroupTemplate original) {
+        var originalSources = original.acquisition();
+        var draft = project.copy();
+        var groupRecord = original.source(draft);
+        var members = groupRecord.fields().getFirst();
+        var sources = new FieldSourcePanel();
+        sources.setProjectModel(draft);
+        sources.showLocalFieldEditor();
+        sources.targetClassCandidates(() -> project.declaredClasses().stream()
+                .filter(clazz -> clazz.classKind() != ClassKind.GRAPH)
+                .map(GeneratedClassModel::className).toList());
+        sources.edit(members);
+        sources.fixGroupMembersShape();
+
+        var population = new DatasourceOperationForm(Datasources.standard(), BindingScope.CLASS_POPULATION, null);
+        population.show(originalSources.population());
+        var name = new JTextField(original.name(), 24);
+        var group = form();
+        GridBagUtils.labeledRow(group, constraints(), 0, "Name", name);
+        GridBagUtils.labeledRow(group, constraints(), 1, "Groups from", population);
+        var tabs = new JTabbedPane();
+        tabs.addTab("Group", group);
+        tabs.addTab("Members", sources);
+        while (Dialogs.confirmResizable(parent, tabs, "Edit group template",
+                new Dimension(850, 600), new Dimension(550, 385)) == JOptionPane.OK_OPTION) {
+            if (!sources.applyUnappliedEdits()) continue;
+            if (FieldSourceBindings.binding(members, SourceBindingSlot.FALLBACK_FIELD_VALUE) != null) {
+                Dialogs.showMessage(parent, "Group members support one primary value source and review evidence.",
+                        "Check group template", JOptionPane.WARNING_MESSAGE);
+                continue;
+            }
+            var member = project.findClass(members.entityClassName());
+            var primary = FieldSourceBindings.binding(members, SourceBindingSlot.PRIMARY_FIELD_VALUE);
+            var evidence = FieldSourceBindings.bindings(members, SourceBindingSlot.CANDIDATE_EVIDENCE);
+            var acquisition = new GroupTemplate.Acquisition(originalSources.recordName(), population.recipe(),
+                    primary == null ? null : primary.recipe(), evidence.stream().map(SourceBinding::recipe).toList(),
+                    members.corroboratedMembership());
+            var template = new GroupTemplate(original.id(), name.getText(), original.sourceClassId(),
+                    "", "", "", original.includeChildGroupMembers(), original.generatedGroups(),
+                    member == null ? "" : member.declarationId(), member == null ? "" : member.className(),
+                    "", original.populationSelectionId(), original.populationSelectionName(), acquisition);
+            var candidate = project.copy();
+            candidate.putGroupTemplate(template);
+            var problems = template.problems(candidate);
+            if (problems.isEmpty() && project.groupTemplates().stream()
+                    .noneMatch(other -> !other.id().equals(template.id()) && other.name().equals(template.name()))) {
+                return template;
+            }
+            Dialogs.showMessage(parent, problems.isEmpty() ? "A group template already has this name."
+                    : String.join("\n", problems), "Check group template", JOptionPane.WARNING_MESSAGE);
         }
         return null;
     }

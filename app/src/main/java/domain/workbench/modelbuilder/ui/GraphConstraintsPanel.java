@@ -1063,7 +1063,7 @@ final class GraphConstraintsPanel extends JPanel {
 
     private void refreshClasses() {
         targetClassBox.removeAllItems();
-        for (GeneratedClassModel candidate : model.classes()) {
+        for (GeneratedClassModel candidate : model.declaredClasses()) {
             // An imported class is a valid output: the project materializes its own
             // instances of it (History adds to the Position it imports). Leaving it out
             // made a saved imported output unshowable, and the flush then wrote over it.
@@ -1092,7 +1092,7 @@ final class GraphConstraintsPanel extends JPanel {
             StartInput keep = selectedStart();
             startInputBox.removeAllItems();
             java.util.Collection<? extends Viewable> instances = graphInstances.apply(clazz);
-            for (GeneratedClassModel candidate : model.classes()) {
+            for (GeneratedClassModel candidate : model.declaredClasses()) {
                 if (candidate == null || candidate.isImported()) continue;
                 // A graph class's instances are the annotations a run produced, not
                 // entities to traverse from — and this editor's own class would

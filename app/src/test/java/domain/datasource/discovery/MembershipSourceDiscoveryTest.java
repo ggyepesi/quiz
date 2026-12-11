@@ -152,7 +152,7 @@ class MembershipSourceDiscoveryTest {
         var domain = DomainCatalog.open(snapshot.toFile(), modelFile.toFile(),
                 DomainStorage.in(directory.getParent().toFile()));
         var scope = MembershipSourceDiscovery.scopes(model).stream()
-                .filter(value -> value.toString().equals("DeityGroup.members")).findFirst().orElseThrow();
+                .filter(value -> value.toString().equals("EgyptianDeityGroup.members")).findFirst().orElseThrow();
         var result = MembershipSourceDiscovery.inspect(domain, model, scope);
         assertTrue(result.owners().stream().anyMatch(value -> value.instance().getIdentifier().equals("Q233458")));
         assertTrue(result.owners().stream().anyMatch(value -> value.instance().getIdentifier().equals("Q265177")));

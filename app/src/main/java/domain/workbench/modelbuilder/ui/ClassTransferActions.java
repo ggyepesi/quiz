@@ -105,7 +105,7 @@ public final class ClassTransferActions {
 
             File sourceFile = storage.modelFileOf(domain);
             GeneratedProjectModel source = new GeneratedProjectModelStore().load(sourceFile);
-            java.util.List<String> classNames = source.classes().stream()
+            java.util.List<String> classNames = source.declaredClasses().stream()
                     .map(GeneratedClassModel::className).toList();
             String className = (String) JOptionPane.showInputDialog(
                     classModelPanel, "Class:", "Import from " + domain,

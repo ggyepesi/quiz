@@ -32,7 +32,9 @@ import domain.datasource.wikipedia.WikipediaCategoryPopulationOperation;
 import domain.datasource.wikipedia.WikipediaDatasourceProvider;
 import domain.provenance.WikipediaSource;
 import domain.runtime.WikidataDynamicObject;
+import domain.transform.GroupSource;
 import objectview.field.LinkedTextSequence;
+import objectview.render.FieldLabels;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -277,9 +279,30 @@ public final class ConfiguredGroups {
         return outlines(materialize(model, instances));
     }
 
-    /** The saved domain already owns the groups underneath each class's scope root. */
+    /** One outline per member class, with authored and configured groups side by side. */
     public static List<Binding> presentationBindings(DomainModel domain) {
-        return outlines(domainBindings(domain));
+        Map<String, Binding> outlines = new LinkedHashMap<>();
+        var scopes = domain.groupRootBindings();
+        outlines(templateBindings(scopes)).forEach(binding -> outlines.put(binding.memberClass(), binding));
+        for (var scope : scopes) {
+            var children = scope.root().getChildren();
+            if (children.stream().allMatch(ConfiguredClassGroup.class::isInstance)) continue;
+
+            List<ViewableGroup<?>> roots = new ArrayList<>();
+            for (var child : children) {
+                if (child instanceof ConfiguredClassGroup configured) roots.addAll(configured.getChildren());
+                else roots.add(child);
+            }
+            var template = outlines.get(scope.memberType());
+            var root = MultiRootGroup.container(roots,
+                    FieldLabels.humanize(scope.memberType()) + " groups",
+                    template == null ? List.of() : template.root().getMembers());
+            outlines.put(scope.memberType(), template == null
+                    ? new Binding("", scope.memberType(), "", "", root)
+                    : new Binding(template.groupClass(), template.memberClass(),
+                            template.membersField(), template.outlineField(), root));
+        }
+        return List.copyOf(outlines.values());
     }
 
     public static List<TemplateGroupSnapshot> snapshotTemplates(GeneratedProjectModel model, DomainModel domain) {
@@ -340,7 +363,11 @@ public final class ConfiguredGroups {
     }
 
     private static List<Binding> domainBindings(DomainModel domain) {
-        return domain.groupRootBindings().stream().flatMap(binding -> binding.root().getChildren().stream())
+        return templateBindings(domain.groupRootBindings());
+    }
+
+    private static List<Binding> templateBindings(List<DomainGroupRoot> scopes) {
+        return scopes.stream().flatMap(binding -> binding.root().getChildren().stream())
                 .filter(ConfiguredClassGroup.class::isInstance).map(ConfiguredClassGroup.class::cast)
                 .map(group -> new Binding(group.groupClass, group.memberClass, group.membersField,
                         group.outlineField, group)).toList();
@@ -420,10 +447,7 @@ public final class ConfiguredGroups {
 
     /** Evidence fields shared by group templates and group-class declarations during migration. */
     static final class EvidenceFields {
-        private static final FieldRef GROUP_SOURCE = FieldRef.described(
-                "@group-source", "Group source", FieldRole.NONE, FieldKind.TEXT,
-                FieldKind.TEXT, "Linked text", false, false, null, false, false,
-                false, false, "", false);
+        private static final FieldRef GROUP_SOURCE = GroupSource.FIELD;
         private static final FieldRef MEMBER_SOURCES = FieldRef.described(
                 "@member-sources", "Member sources", FieldRole.NONE, FieldKind.TEXT,
                 FieldKind.TEXT, "Text", false, false, null, false, false, false, false, "", false);

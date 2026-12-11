@@ -19,7 +19,7 @@
     "declarationId" : "decl:36bfc44c-e736-497b-9c7d-6ff45a3f25f1",
     "name" : "DeityGroupDiscovery",
     "kind" : "GRAPH",
-    "artifact" : ""
+    "artifact" : "deitygroupdiscovery.graph.snapshot.json"
   }, {
     "declarationId" : "decl:ec310823-8567-4109-ac6b-d081ae13997d",
     "name" : "ClassicalPassage",
@@ -30,6 +30,11 @@
     "name" : "ClassicalWork",
     "kind" : "CLASS",
     "artifact" : "mythology.snapshot.json"
+  }, {
+    "declarationId" : "decl:7c795762-ebe9-5ae2-8cd7-97a95146135b",
+    "name" : "DeityGroup groups",
+    "kind" : "GROUP_TEMPLATE",
+    "artifact" : "mythology.model.json"
   } ],
-  "snapshotSignature" : "model-v2:500dda963d7d77556ac6fe36c21d899837203b0091e59ada9709768e582d6525"
+  "snapshotSignature" : "model-v2:fbb6bb4c6992210b49eb617255437fe56f42f7336cbc0539ce48d5e2c8869551"
 }

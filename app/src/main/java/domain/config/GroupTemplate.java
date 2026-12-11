@@ -1,6 +1,10 @@
 package domain.config;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import domain.datasource.api.SourceBinding;
+import domain.datasource.api.SourceBindingSlot;
+import domain.datasource.api.SourceBindingTarget;
+import domain.datasource.api.SourceRecipe;
 import domain.datasource.schema.FieldType;
 import objectview.group.ViewableGroupFields;
 
@@ -10,7 +14,7 @@ import java.util.List;
 /** Projects a fixed group structure from loaded records with instance or text descriptions. */
 public record GroupTemplate(String id, String name, String sourceClassId,
                             @JsonInclude(JsonInclude.Include.NON_EMPTY) String descriptionField,
-                            String membersField,
+                            @JsonInclude(JsonInclude.Include.NON_EMPTY) String membersField,
                             @JsonInclude(JsonInclude.Include.NON_EMPTY) String childrenField,
                             @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean includeChildGroupMembers,
                             @JsonInclude(JsonInclude.Include.NON_EMPTY) List<GeneratedGroupRule> generatedGroups,
@@ -18,13 +22,31 @@ public record GroupTemplate(String id, String name, String sourceClassId,
                             @JsonInclude(JsonInclude.Include.NON_EMPTY) String memberClassName,
                             @JsonInclude(JsonInclude.Include.NON_EMPTY) String parentField,
                             @JsonInclude(JsonInclude.Include.NON_EMPTY) String populationSelectionId,
-                            @JsonInclude(JsonInclude.Include.NON_EMPTY) String populationSelectionName) {
+                            @JsonInclude(JsonInclude.Include.NON_EMPTY) String populationSelectionName,
+                            @JsonInclude(JsonInclude.Include.NON_NULL) Acquisition acquisition) {
+    /** Source facts for groups acquired directly by this template. */
+    public record Acquisition(String recordName, SourceRecipe population, SourceRecipe primaryMembers,
+                              List<SourceRecipe> memberEvidence, boolean corroboratedMembership) {
+        public Acquisition {
+            recordName = DeclarationIds.clean(recordName);
+            memberEvidence = memberEvidence == null ? List.of() : List.copyOf(memberEvidence);
+        }
+    }
+
+    public GroupTemplate(String id, String name, String sourceClassId, String descriptionField,
+                         String membersField, String childrenField, boolean includeChildGroupMembers,
+                         List<GeneratedGroupRule> generatedGroups, String memberClassId, String memberClassName,
+                         String parentField, String populationSelectionId, String populationSelectionName) {
+        this(id, name, sourceClassId, descriptionField, membersField, childrenField, includeChildGroupMembers,
+                generatedGroups, memberClassId, memberClassName, parentField, populationSelectionId,
+                populationSelectionName, null);
+    }
     public GroupTemplate {
         id = DeclarationIds.clean(id);
         name = DeclarationIds.clean(name);
         sourceClassId = DeclarationIds.clean(sourceClassId);
         descriptionField = DeclarationIds.clean(descriptionField);
-        membersField = DeclarationIds.clean(membersField);
+        membersField = acquisition == null ? DeclarationIds.clean(membersField) : "";
         childrenField = DeclarationIds.clean(childrenField);
         generatedGroups = generatedGroups == null ? List.of() : List.copyOf(generatedGroups);
         memberClassId = DeclarationIds.clean(memberClassId);
@@ -52,14 +74,48 @@ public record GroupTemplate(String id, String name, String sourceClassId,
                 descriptionField, membersField, childrenField);
     }
 
+    public String membersField() {
+        return acquisition == null ? membersField : ViewableGroupFields.MEMBERS;
+    }
+
     public GeneratedClassModel source(GeneratedProjectModel project) {
         return project.resolveClass(sourceClassId, "");
     }
 
     public GeneratedClassModel description(GeneratedProjectModel project) {
+        if (acquisition != null) return null;
         if (descriptionField.isBlank()) return source(project);
         var field = field(project, descriptionField);
         return field == null ? null : project.findClass(field.entityClassName());
+    }
+
+    /** Lower the group's inputs to the shared population and field acquisition plan. */
+    GeneratedClassModel acquisitionClass() {
+        var record = new GeneratedClassModel(acquisition.recordName());
+        record.declarationId(sourceClassId);
+        record.populationSource(acquisition.population());
+        record.generationDepth(0);
+        record.excludeFromQuiz(true);
+        record.alias(name);
+        if (acquisition.population() != null) {
+            record.sourceBindings().add(new SourceBinding(SourceBindingTarget.classPopulation(record.className()),
+                    acquisition.population()));
+        }
+        ClassSourceBindings.synchronize(record);
+        var field = record.addField(membersField(), FieldType.ENTITY, FieldCardinality.COLLECTION);
+        field.entityClassName(memberClassName);
+        field.entityDeclarationId(memberClassId);
+        field.renderMode(FieldRenderMode.REFERENCE);
+        field.corroboratedMembership(acquisition.corroboratedMembership());
+        if (acquisition.primaryMembers() != null) {
+            FieldSourceBindings.put(field, new SourceBinding(SourceBindingTarget.fieldValue(record.className(),
+                    membersField(), SourceBindingSlot.PRIMARY_FIELD_VALUE), acquisition.primaryMembers()));
+        }
+        for (var recipe : acquisition.memberEvidence()) {
+            FieldSourceBindings.put(field, new SourceBinding(SourceBindingTarget.fieldValue(record.className(),
+                    membersField(), SourceBindingSlot.CANDIDATE_EVIDENCE), recipe));
+        }
+        return record;
     }
 
     public boolean textDescription(GeneratedProjectModel project) {
@@ -78,7 +134,7 @@ public record GroupTemplate(String id, String name, String sourceClassId,
 
     public GeneratedClassModel memberClass(GeneratedProjectModel project) {
         if (hasMemberClass()) return project.resolveClass(memberClassId, memberClassName);
-        var field = field(project, membersField);
+        var field = field(project, membersField());
         return field == null ? null : project.findClass(field.entityClassName());
     }
 
@@ -103,25 +159,25 @@ public record GroupTemplate(String id, String name, String sourceClassId,
                     var population = rule.population();
                     return from.equals(population.className()) ? rule.withPopulation(
                             new GeneratedGroupRule.MemberPopulation(to, population.matching())) : rule;
-                }).toList(), memberClassId, memberClassName, parentField, populationSelectionId, populationSelectionName);
+                }).toList(), memberClassId, memberClassName, parentField, populationSelectionId, populationSelectionName, acquisition);
     }
 
     public GroupTemplate withGeneratedGroups(List<GeneratedGroupRule> rules) {
         return new GroupTemplate(id, name, sourceClassId, descriptionField, membersField, childrenField,
                 includeChildGroupMembers, rules, memberClassId, memberClassName,
-                parentField, populationSelectionId, populationSelectionName);
+                parentField, populationSelectionId, populationSelectionName, acquisition);
     }
 
     GroupTemplate withMemberClass(String declarationId, String className) {
         return new GroupTemplate(id, name, sourceClassId, descriptionField, membersField, childrenField,
                 includeChildGroupMembers, generatedGroups, declarationId, className,
-                parentField, populationSelectionId, populationSelectionName);
+                parentField, populationSelectionId, populationSelectionName, acquisition);
     }
 
     GroupTemplate withPopulation(String declarationId, String selectionName) {
         return new GroupTemplate(id, name, sourceClassId, descriptionField, membersField, childrenField,
                 includeChildGroupMembers, generatedGroups, memberClassId, memberClassName,
-                parentField, declarationId, selectionName);
+                parentField, declarationId, selectionName, acquisition);
     }
 
     public static boolean suppliesMembers(GeneratedProjectModel project, GeneratedClassModel owner, String field) {
@@ -158,7 +214,14 @@ public record GroupTemplate(String id, String name, String sourceClassId,
             problems.add("Choose the class that supplies the group records.");
             return List.copyOf(problems);
         }
-        if (!descriptionField.isBlank()) {
+        if (acquisition != null) {
+            if (sourceClassId.isBlank() || acquisition.recordName().isBlank() || acquisition.population() == null) {
+                problems.add("Choose the datasource that finds the groups.");
+            }
+            if (!descriptionField.isBlank() || !hasMemberClass()) {
+                problems.add("Choose a member class for a group without a description.");
+            }
+        } else if (!descriptionField.isBlank()) {
             var field = field(project, descriptionField);
             if (!acceptsDescriptionField(field) || !textDescription(project) && description(project) == null) {
                 problems.add("Choose a description field with a single instance reference or text value.");
@@ -173,7 +236,7 @@ public record GroupTemplate(String id, String name, String sourceClassId,
                 .anyMatch(other -> !id.equals(other.id()) && descriptionClass == other.description(project))) {
             problems.add("Only one group template can use " + descriptionClass.className() + " as its description class.");
         }
-        var memberField = field(project, membersField);
+        var memberField = field(project, membersField());
         var memberClass = memberClass(project);
         if (!GroupClassSpec.acceptsMembersField(memberField)) {
             problems.add("Choose a collection of instances for the members.");

@@ -44,6 +44,8 @@ public class GeneratedClassModel {
     /** Presentation only: this class can still supply references and group members. */
     @JsonInclude(JsonInclude.Include.NON_DEFAULT)
     private boolean excludeFromQuiz;
+    @JsonInclude(JsonInclude.Include.NON_DEFAULT)
+    private boolean groupMembersOnly;
 
     /** The model this class is imported from, empty when the class is this project's
      *  own. An imported class is configuration owned elsewhere: it is shown and used
@@ -153,8 +155,15 @@ public class GeneratedClassModel {
     public boolean excludeFromQuiz() { return excludeFromQuiz; }
     public void excludeFromQuiz(boolean value) { excludeFromQuiz = value; }
 
+    public boolean groupMembersOnly() { return groupMembersOnly; }
+    public void groupMembersOnly(boolean value) { groupMembersOnly = value; }
+
+    public boolean standaloneInstances() {
+        return !groupMembersOnly && !classKind().identityFromClassifiedCandidate();
+    }
+
     public boolean quizInput() {
-        return !excludeFromQuiz && !classKind().identityFromClassifiedCandidate();
+        return !excludeFromQuiz && standaloneInstances();
     }
 
     public void className(String className) {
@@ -665,6 +674,7 @@ public class GeneratedClassModel {
         copy.subclassCondition = subclassCondition();
         copy.alias = alias;
         copy.excludeFromQuiz = excludeFromQuiz;
+        copy.groupMembersOnly = groupMembersOnly;
         copy.importedFrom = importedFrom;
         copy.referenced = referenced;
         copy.classKind = classKind;

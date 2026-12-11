@@ -2,6 +2,7 @@ package domain.transform.app;
 
 import objectview.field.FieldKind;
 import objectview.field.FieldRef;
+import objectview.field.FieldRole;
 
 /**
  * One field of a {@link ProductClass} — the compiled, typed view of a declared
@@ -50,10 +51,14 @@ public record ProductField(String name,
     }
 
     public FieldRef asFieldRef() {
-        if (declaration != null) return declaration;
+        return declaration == null ? describe(name) : declaration;
+    }
+
+    /** Describe the compiled shape with a human heading and the original field key. */
+    public FieldRef describe(String heading) {
         FieldKind valueKind = reference ? FieldKind.REFERENCE : FieldKind.ofTypeLabel(typeLabel);
-        return FieldRef.described(name, collection ? FieldKind.COLLECTION : valueKind, valueKind,
-                typeLabel, reference, collection, nestedClassName, structural, false,
+        return FieldRef.described(name, heading, FieldRole.NONE, collection ? FieldKind.COLLECTION : valueKind,
+                valueKind, typeLabel, reference, collection, nestedClassName, structural, false,
                 false, false, "", false);
     }
 

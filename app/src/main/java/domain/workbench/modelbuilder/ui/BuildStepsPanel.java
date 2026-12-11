@@ -69,7 +69,7 @@ public final class BuildStepsPanel extends JPanel {
             }
         }
         steps.add(new BuildOperation(BuildOperation.Kind.GENERATE_PROJECT, ""));
-        for (var outputClass : project.classes()) {
+        for (var outputClass : project.declaredClasses()) {
             if (outputClass == null || outputClass.isImported()
                     || !outputClass.materializedByTransformation()) continue;
             steps.add(new BuildOperation(BuildOperation.Kind.RUN_TRANSFORMATION,

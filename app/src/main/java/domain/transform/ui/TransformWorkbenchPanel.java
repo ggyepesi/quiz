@@ -97,6 +97,7 @@ public final class TransformWorkbenchPanel extends JPanel implements AutoCloseab
     private domain.config.GeneratedProjectModel relationModel;
     private boolean relationModelLoaded;
     private final SwingQuerySession queries = SwingQuerySession.openWorkbench();
+    private final PartOfGroupPreviewAction partOfPreview;
     private final JButton cancelQueryButton = new JButton("Cancel request");
     private final JButton cancelIdentityButton = new JButton("Cancel identity process");
     // Runs the identity-resolution process (off-EDT, with a review pause). Shares the
@@ -160,6 +161,8 @@ public final class TransformWorkbenchPanel extends JPanel implements AutoCloseab
         closurePath = new RelationClosurePathAction(this, controller);
         this.domainName = domainName;
         this.purpose = purpose == null ? WorkbenchPurpose.TRANSFORM : purpose;
+        partOfPreview = this.purpose.showsTransformActions()
+                ? new PartOfGroupPreviewAction(this, controller, queries.runner()) : null;
         this.configurationAction = configurationAction;
         if (this.purpose.showsDatasourceActions()) {
             datasourceSelection = new BoundedInstanceSelection(controller,
@@ -345,6 +348,7 @@ public final class TransformWorkbenchPanel extends JPanel implements AutoCloseab
         if (!purpose.showsDatasourceActions()) {
             instanceActions.add(analyzeRelationsButton);
         }
+        if (partOfPreview != null) instanceActions.add(partOfPreview.button());
         instanceActions.add(closurePath.button());
         scope.add(instanceActions, BorderLayout.SOUTH);
         instanceScopeHeader = scope;
@@ -803,6 +807,10 @@ public final class TransformWorkbenchPanel extends JPanel implements AutoCloseab
         domain.curation.ManualCuration curation = curation();
         updateStagedIdentityButtons(curation);
         RenderedScope scope = renderedScope;
+        if (partOfPreview != null) {
+            partOfPreview.update(scope == null ? null : relationModel(), scope == null ? null : scope.selectedType(),
+                    scope == null ? List.of() : scope.visibleMembers());
+        }
         if (scope == null) {
             curateFieldButton.setEnabled(false);
             identitiesButton.setEnabled(false);
@@ -1901,6 +1909,7 @@ public final class TransformWorkbenchPanel extends JPanel implements AutoCloseab
         closed = true;
         queries.runner().cancel();
         resolveRunner.cancel();
+        if (partOfPreview != null) partOfPreview.close();
         if (datasourceWorkbench != null) datasourceWorkbench.close();
         queries.close();
     }

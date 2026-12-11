@@ -105,7 +105,7 @@ is worth showing in its own right.</p>
 EgyptianDeity ── seeds Wikidata relation paths ───┐
                  and a group type check           │
                                                   ▼
-Wikipedia category articles ── resolve QIDs ──► DeityGroup
+Wikipedia category articles ── resolve QIDs ──► DeityGroupDescription
                                                   │
                                                   ▼
                                         Corresponding group articles
@@ -119,7 +119,7 @@ Saved table-row decisions ── supply assessor links┘
 branch, <strong>DeityGroupDiscovery</strong> starts from deities, follows <strong>has part</strong> in reverse or <strong>part of</strong>
 or <strong>member of</strong> forward, then checks <strong>instance of</strong> and the <strong>subclass of</strong> hierarchy for
 <strong>group of mythical characters</strong>. Both branches can produce instances of the declared
-<code>DeityGroup</code>. Their exact predicates, category name, scope, and limits remain available one
+<code>DeityGroupDescription</code>. Their exact predicates, category name, scope, and limits remain available one
 step down. <a href="../data/wikidata/egyptiangods/egyptiangods.model.json">Egyptian Gods model</a></p>
 <p>Drawing 1 illustrates the intended reading order by hand. The workbench diagram projects the
 saved model into class, field and datasource boxes with short labels on their connections.
@@ -246,7 +246,7 @@ should identify the authorizing pattern when one was used.
 <tr>
 <td>Discover and admit instances of a declared class</td>
 <td>The class's population</td>
-<td>Admit Wikipedia category articles with resolved QIDs as <code>DeityGroup</code> instances. The configured population rule authorizes admission.</td>
+<td>Admit Wikipedia category articles with resolved QIDs as <code>DeityGroupDescription</code> instances. The configured population rule authorizes admission.</td>
 </tr>
 <tr>
 <td>Classify existing instances</td>
@@ -295,17 +295,17 @@ the source describes distinct records we need to identify, reference, or give th
 fields. The proposal should say what <strong>one instance</strong> represents, suggest a name, link to the
 evidence, and show any suggested superclass, identity rule, producer, and fields. Inheritance
 follows what the records represent. A class of individual members can extend
-<code>DeityGroupMember</code>. A class of a particular kind of group can extend <code>DeityGroup</code>. Group
-presentation applies when the class designates its members collection.</p>
+<code>DeityGroupMember</code>. Egyptian Gods acquires its groups through a group template with
+<code>Void</code> as its description type. The template supplies the group's built-in Members field.</p>
 <h2 id="follow-a-contribution-through-real-configurations">Follow a contribution through real configurations</h2>
 <h3 id="1-find-group-instances-from-a-category">1. Find group instances from a category</h3>
-<p><strong>Drawing 3 — <code>DeityGroup → Population</code></strong></p>
+<p><strong>Drawing 3 — <code>DeityGroupDescription → Population</code></strong></p>
 <pre><code class="language-text">Category: Groups of Egyptian deities
         │ read direct articles, up to 100
         ▼
 Wikipedia articles
         │ read each page's recorded Wikidata QID
-        ├─ resolved ───► DeityGroup instances
+        ├─ resolved ───► DeityGroupDescription instances
         └─ unresolved ► Report the article
 </code></pre>
 <p>The user supplied the category after investigating Wikidata group results. Build reads the
@@ -320,14 +320,14 @@ then select a part of that article. The <strong>Symbol</strong> rule projects th
 the article supplies that field. Opening the correspondence shows both fields as consumers.
 <a href="datasource-evidence-types.html">Datasource evidence by operation</a></p>
 <h3 id="3-decide-group-membership-from-more-than-one-source">3. Decide group membership from more than one source</h3>
-<p><strong>Drawing 4 — <code>DeityGroup.members</code> has several inputs</strong></p>
+<p><strong>Drawing 4 — <code>DeityGroupDescription.members</code> has several inputs</strong></p>
 <pre><code class="language-text">Wikidata has part (P527) ───────────► Group-side list ────┐
 Wikidata part of or member of ───────► Member-side claims ┤
 Article's Members infobox row ───────► Group-side list ────┤
 Already loaded compatible instances ────────────────────┤
 Applicable saved decisions ─────────────────────────────┤
                                                          ▼
-                                    Policy on DeityGroup.members
+                                    Policy on DeityGroupDescription.members
                                       ├─► members
                                       └─► Review conflicts
 </code></pre>
@@ -341,7 +341,7 @@ in scope.
 <a href="corroborated-membership.html">Membership policy and Egyptian Gods examples</a> ·
 <a href="../data/wikidata/egyptiangods/egyptiangods.membership.tsv">Saved membership baseline</a></p>
 <p>The diagram explains the membership policy on the group's <strong>uses as members</strong> arrow to
-<code>DeityGroup.members</code>, and <strong>Open configuration path</strong> from there selects the policy under that
+<code>DeityGroupDescription.members</code>, and <strong>Open configuration path</strong> from there selects the policy under that
 field in the configuration paths. Datasource contributions to the field reach the same policy.
 Use the same policy explanation in both places. The datasource rows describe which evidence
 each source supplies. The policy explanation describes how those inputs decide the list and
@@ -349,7 +349,7 @@ when Build asks for review.</p>
 <h3 id="4-a-discovered-table-and-a-class-pending-re-review">4. A discovered table and a class pending re-review</h3>
 <p>The first group result linked only the assessors that could be matched to loaded deities.
 The article's Wilkinson table lists 42 names and details. An agent session created
-<code>AssessorOfMaat</code> and <code>CavernDeityEntry</code> outside the user-confirmed configuration path.
+<code>MaatAssessorRecord</code> and <code>CavernDeityEntry</code> outside the user-confirmed configuration path.
 The saved baseline preserves four existing deity links and 38 assessor records. It shows
 the Cavern deities of the underworld with zero members. Under #603, the table material is
 pending re-review. The user decides the class and identity for accepted candidates. Account
@@ -377,9 +377,9 @@ its evidence. The graph can reveal those details from the actual rule.</p>
 <p><strong>Drawing 6 — Two destinations and one rule, illustrated by the existing table recipe</strong></p>
 <pre><code class="language-text">Wikipedia table-row recipe
   ├─ propose typed record ──► Population of the selected row class
-  └─ propose member reference ──► DeityGroup.members
+  └─ propose member reference ──► DeityGroupDescription.members
 </code></pre>
-<p>Today the recipe is authored under <code>DeityGroup.members</code>. For a user-approved recipe, the
+<p>Today the recipe is authored under <code>DeityGroupDescription.members</code>. For a user-approved recipe, the
 proposed class view exposes that same setting under <strong>Population → Produced by</strong>. Editing it
 from either end should open the existing editor. The class can link to the discovery evidence
 that motivated its declaration wherever that evidence has been saved.
@@ -450,7 +450,7 @@ inspection. An explicit action starts execution or changes state.
 Egyptian Gods                Article correspondence        Reads
   EgyptianDeity    ─────►        ↓                         Identifies
     Fields → symbol          Wikipedia Symbol row          Fills
-  DeityGroup                     ↓                         Runs during
+  DeityGroupDescription                     ↓                         Runs during
     Fields → members         EgyptianDeity.symbol          Open configuration
                                                            Show in Build plan
 </code></pre>
@@ -481,8 +481,8 @@ reuse. Use <code>BuildSources</code> rows for the <strong>Datasource contributio
 items and descriptions to identify each rule. Link to the existing membership setting for the
 policy explanation. Follow existing evidence and curation references for actual instance
 outcomes.</p>
-<p>Start with <strong>DeityGroup → Population</strong>, <strong>EgyptianDeity → symbol</strong>, and
-<strong>DeityGroup → members</strong>. Use <strong>ClassicalPassage → Population</strong> and
+<p>Start with <strong>DeityGroupDescription → Population</strong>, <strong>EgyptianDeity → symbol</strong>, and
+<strong>DeityGroupDescription → members</strong>. Use <strong>ClassicalPassage → Population</strong> and
 <strong>ClassicalWork → passages</strong> to demonstrate the two links to a shared producer in a follow-up.
 Use the current Assessors and Cavern records as the baseline for #603 re-review. Once an
 approved class addition needs to preserve its origin, decide what evidence reference is
@@ -493,7 +493,7 @@ it. Properties are named from the local property cache as in the graph editor, w
 kept beside the names. Review changes there and regenerate it with
 <code>-Dconfiguration.paths.write=true</code>. The checked-in <code>docs/configuration-graph.txt</code> lists the
 diagram's boxes and arrows for the whole Egyptian Gods model as it opens, then the focused
-views for <strong>DeityGroup</strong> and <strong>AssessorOfMaat</strong>. Arrow endpoints include qualified names so
+views for <strong>DeityGroupDescription</strong> and <strong>MaatAssessorRecord</strong>. Arrow endpoints include qualified names so
 fields that share a caption remain distinct. Review changes there and regenerate it with
 <code>-Dconfiguration.graph.write=true</code>.</p>
 <h3 id="what-would-demonstrate-that-it-works">What would demonstrate that it works</h3>
@@ -512,7 +512,7 @@ recipe through both. Its path shows what the recipe proposes and where acceptanc
 the record and link.</li>
 <li>Follow <strong>Ennead</strong> and <strong>Ogdoad</strong> to the inputs that support their saved memberships.
 Follow a membership contribution in <strong>Datasource contributions</strong> to the same policy
-node as <strong>DeityGroup → members</strong>, and from there to the setting where it is authored.</li>
+node as <strong>DeityGroupDescription → members</strong>, and from there to the setting where it is authored.</li>
 <li>Edit and save a source setting in the existing editor, then plan the build again. The
 graph and the rule’s Build placement reflect the saved change. Navigating the graph makes
 no requests and changes no declarations or curation.</li>

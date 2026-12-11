@@ -468,8 +468,8 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
                             ParameterDescriptor.Kind.TEXT, true, "", List.of(),
                             "Text-list field receiving every non-empty column as Header: value."),
                     new ParameterDescriptor(TABLE_ROW_SOURCE_FIELD, "Source instance field",
-                            ParameterDescriptor.Kind.TEXT, true, "", List.of(),
-                            "Reference-list field receiving the instance whose article owns the row."),
+                            ParameterDescriptor.Kind.TEXT, false, "", List.of(),
+                            "Optional reference-list field receiving the instance whose article owns the row."),
                     new ParameterDescriptor(TABLE_ROW_REFERENCES_FIELD,
                             "Resolved references field", ParameterDescriptor.Kind.TEXT,
                             false, "", List.of(),
@@ -500,8 +500,10 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
                     TABLE_ROW_TARGET_CLASS, "Row class: " + spec.targetClass()));
             mapping.add(new domain.datasource.api.ConfigurationElement(
                     TABLE_ROW_DETAILS_FIELD, "Row details: " + spec.detailsField()));
-            mapping.add(new domain.datasource.api.ConfigurationElement(
-                    TABLE_ROW_SOURCE_FIELD, "Source instance: " + spec.sourceField()));
+            if (!spec.sourceField().isBlank()) {
+                mapping.add(new domain.datasource.api.ConfigurationElement(
+                        TABLE_ROW_SOURCE_FIELD, "Source instance: " + spec.sourceField()));
+            }
             if (!spec.referencesField().isBlank()) {
                 mapping.add(new domain.datasource.api.ConfigurationElement(
                         TABLE_ROW_REFERENCES_FIELD,
@@ -552,7 +554,8 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
                             "input", "One retained versioned structured Wikipedia article per selected member",
                             "operation", "Select configured data rows without reparsing flattened text",
                             "output", "Create " + spec.targetClass() + " instances, fill "
-                                    + spec.detailsField() + " and " + spec.sourceField()
+                                    + spec.detailsField()
+                                    + (spec.sourceField().isBlank() ? "" : " and " + spec.sourceField())
                                     + (spec.referencesField().isBlank() ? ""
                                     : ", and resolve display-cell links into "
                                             + spec.referencesField())),
@@ -591,7 +594,6 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
         public boolean configured() {
             return !sectionPath.isBlank() && !displayColumn.isBlank()
                     && !targetClass.isBlank() && !detailsField.isBlank()
-                    && !sourceField.isBlank()
                     && (ownerQid.isEmpty() || wikidata.WikidataIds.isQid(ownerQid))
                     && (!pairedEntries() || !displayColumn.equalsIgnoreCase(contextColumn));
         }

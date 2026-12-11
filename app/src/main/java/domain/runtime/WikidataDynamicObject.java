@@ -670,6 +670,11 @@ public class WikidataDynamicObject extends objectview.ViewableAdapter
         claims.forEach(claim -> directClasses.add(renames.getOrDefault(claim, claim)));
         if (type != null) type = renames.getOrDefault(type, type);
         if (typeKey != null) typeKey = renames.getOrDefault(typeKey, typeKey);
+        if (!wikidataRelationRouteMatches.isEmpty()) {
+            wikidataRelationRouteMatches(wikidataRelationRouteMatches.stream()
+                    .map(match -> match.withOwnerClass(renames.getOrDefault(match.ownerClass(), match.ownerClass())))
+                    .toList());
+        }
     }
 
     public void assignClass(String className) {

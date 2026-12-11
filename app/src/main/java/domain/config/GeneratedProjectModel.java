@@ -1,11 +1,14 @@
 package domain.config;
 
-import domain.datasource.schema.FieldType;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import domain.datasource.graph.GraphDiscoveryConfiguration;
+import domain.datasource.schema.FieldType;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 public class GeneratedProjectModel {
 
@@ -40,6 +43,9 @@ public class GeneratedProjectModel {
     @com.fasterxml.jackson.annotation.JsonInclude(
             com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
     private final List<GroupTemplate> groupTemplates = new ArrayList<>();
+    // Template-derived records are part of the class inventory, but the templates own their settings.
+    @JsonIgnore
+    private final Map<String, GeneratedClassModel> groupRecords = new LinkedHashMap<>();
     private final List<EntityKindRule> entityKindRules = new ArrayList<>();
     private final List<EntityRepresentationRule> entityRepresentationRules = new ArrayList<>();
     private final List<ModelImport> imports = new ArrayList<>();
@@ -203,7 +209,16 @@ public class GeneratedProjectModel {
         classes.addFirst(this.rootClass);
     }
 
+    /** The classes consumers can resolve, including records owned by group templates. */
     public List<GeneratedClassModel> classes() {
+        if (groupRecords.isEmpty()) return declaredClasses();
+        var result = new ArrayList<>(classes);
+        result.addAll(groupRecords.values());
+        return Collections.unmodifiableList(result);
+    }
+
+    /** The class declarations shown in the class editor and written to the model. */
+    public List<GeneratedClassModel> declaredClasses() {
         return Collections.unmodifiableList(classes);
     }
 
@@ -215,7 +230,7 @@ public class GeneratedProjectModel {
      */
     public GeneratedClassModel declaringClass(GeneratedFieldModel field) {
         if (field == null) return null;
-        for (GeneratedClassModel clazz : classes) {
+        for (GeneratedClassModel clazz : classes()) {
             if (clazz != null && containsField(clazz.fields(), field)) return clazz;
         }
         return null;
@@ -266,6 +281,35 @@ public class GeneratedProjectModel {
 
     public List<GroupTemplate> groupTemplates() { return List.copyOf(groupTemplates); }
 
+    /** Template-owned source records participate in acquisition, without a class declaration in the editor. */
+    public boolean groupAcquisitionRecord(String type) {
+        return recordTemplate(type) != null;
+    }
+
+    /** The group template that declares the class {@code type}, or null for an ordinary class.
+     * Its records are rebuilt from the template, so configuration is changed there. */
+    public GroupTemplate recordTemplate(String type) {
+        return groupRecords.entrySet().stream().filter(entry -> entry.getValue().className().equals(type))
+                .map(entry -> findGroupTemplate(entry.getKey())).findFirst().orElse(null);
+    }
+
+    /** The class this model holds for a template's records, or null. */
+    GeneratedClassModel groupRecord(String templateId) {
+        return groupRecords.get(templateId);
+    }
+
+    /** Called after the store has restored the template declarations. */
+    void restoreGroupRecords() {
+        groupRecords.clear();
+        groupTemplates.forEach(this::addGroupRecord);
+    }
+
+    private void addGroupRecord(GroupTemplate template) {
+        if (template.acquisition() != null) {
+            groupRecords.put(template.id(), template.acquisitionClass());
+        }
+    }
+
     public GroupTemplate findGroupTemplate(String id) {
         return groupTemplates.stream().filter(value -> value.id().equals(id)).findFirst().orElse(null);
     }
@@ -273,11 +317,14 @@ public class GeneratedProjectModel {
     public void putGroupTemplate(GroupTemplate template) {
         groupTemplates.removeIf(value -> value.id().equals(template.id()));
         groupTemplates.add(template);
+        groupRecords.remove(template.id());
+        addGroupRecord(template);
     }
 
     public boolean removeGroupTemplate(String id) {
         if (classes.stream().flatMap(clazz -> clazz.fields().stream())
                 .anyMatch(field -> id.equals(field.membershipTemplateId()))) return false;
+        groupRecords.remove(id);
         return groupTemplates.removeIf(template -> template.id().equals(id));
     }
 
@@ -575,6 +622,8 @@ public class GeneratedProjectModel {
         this.textSources.addAll(other.textSources);
         this.groupTemplates.clear();
         this.groupTemplates.addAll(other.groupTemplates);
+        this.groupRecords.clear();
+        this.groupRecords.putAll(other.groupRecords);
         this.entityKindRules.clear();
         this.entityKindRules.addAll(other.entityKindRules);
         this.entityRepresentationRules.clear();
@@ -632,7 +681,7 @@ public class GeneratedProjectModel {
         // Deliberately after the no-op check: the class editors call this on every
         // Apply with an unchanged name, and refusing there would report a rename
         // failure every time an imported class is merely saved.
-        if (target.isImported()) return false;
+        if (target.isImported() || !classes.contains(target)) return false;
         GeneratedClassModel classConflict = findClass(to);
         if (classConflict != null && classConflict != target) return false;
         if (findSelection(to) != null) return false;
@@ -763,6 +812,7 @@ public class GeneratedProjectModel {
             return;
         }
         int index = classes.indexOf(existing);
+        if (index < 0) throw new IllegalArgumentException("Edit the group template for " + existing.className());
         replacement.declarationId(existing.declarationId());
         classes.set(index, replacement);
         if (rootClass == existing) rootClass = replacement;
@@ -855,21 +905,13 @@ public class GeneratedProjectModel {
             return null;
         }
 
-        for (GeneratedClassModel c : classes) {
-            if (name.equals(c.className())) {
-                return c;
-            }
+        var inventory = classes();
+        for (GeneratedClassModel clazz : inventory) {
+            if (clazz != null && name.equals(clazz.className())) return clazz;
         }
-        // Case-insensitive fallback: class-name references (a field's "Of class",
-        // a "Reifies statements of") are user labels, and a rename that only
-        // changed the case shouldn't silently break them.
-        for (GeneratedClassModel c : classes) {
-            if (name.equalsIgnoreCase(c.className())) {
-                return c;
-            }
-        }
-
-        return null;
+        // Keep legacy name-only references working after a case-only rename.
+        return inventory.stream().filter(java.util.Objects::nonNull)
+                .filter(clazz -> name.equalsIgnoreCase(clazz.className())).findFirst().orElse(null);
     }
 
     /** Every configured class carried by one runtime object, in its declared order.
@@ -886,9 +928,8 @@ public class GeneratedProjectModel {
     public GeneratedClassModel findClassById(String declarationId) {
         String id = DeclarationIds.clean(declarationId);
         if (id.isBlank()) return null;
-        return classes.stream().filter(java.util.Objects::nonNull)
-                .filter(clazz -> id.equals(clazz.declarationId()))
-                .findFirst().orElse(null);
+        return classes().stream().filter(java.util.Objects::nonNull)
+                .filter(clazz -> id.equals(clazz.declarationId())).findFirst().orElse(null);
     }
 
     public GeneratedClassModel resolveClass(String declarationId, String nameHint) {
@@ -907,7 +948,7 @@ public class GeneratedProjectModel {
      * the compiler's snapshot, never halfway through a UI edit.
      */
     public void ensureDeclarationIdentities() {
-        for (GeneratedClassModel clazz : classes) {
+        for (GeneratedClassModel clazz : classes()) {
             if (clazz != null) clazz.ensureDeclarationId(name());
         }
         // An aggregate's identity lives where every other construct's does. What sits
@@ -916,7 +957,7 @@ public class GeneratedProjectModel {
         // construction. So the canonical key is filled from the target halves for a
         // model saved before identity moved: a READ of what the model already said, once,
         // and not a second place to write one.
-        for (GeneratedClassModel clazz : classes) {
+        for (GeneratedClassModel clazz : classes()) {
             if (clazz == null || clazz.aggregateSource() == null) continue;
             if (!clazz.canonical().keyFields().isEmpty()) continue;
             for (AggregateClassSource.Key key : clazz.aggregateSource().keys()) {
@@ -931,7 +972,7 @@ public class GeneratedProjectModel {
         for (TextSource source : textSources) {
             if (source != null) source.ensureDeclarationId(name());
         }
-        for (GeneratedClassModel clazz : classes) {
+        for (GeneratedClassModel clazz : classes()) {
             if (clazz == null || clazz.transformationSource() == null) continue;
             TransformationClassSource source = clazz.transformationSource();
             GeneratedClassModel input = resolveClass(
@@ -939,7 +980,7 @@ public class GeneratedProjectModel {
             if (input != null) source.inputClassReference(
                     input.declarationId(), input.className());
         }
-        for (GeneratedClassModel clazz : classes) {
+        for (GeneratedClassModel clazz : classes()) {
             if (clazz == null) continue;
             GeneratedClassModel base = resolveClass(clazz.baseClassId(), clazz.baseClassName());
             if (base != null) clazz.baseClassReference(base.declarationId(), base.className());
@@ -1130,6 +1171,7 @@ public class GeneratedProjectModel {
         c.generationDepth = generationDepth;
         c.classes.clear();
         c.rootClass = null;
+        groupRecords.forEach((id, clazz) -> c.groupRecords.put(id, clazz.copy()));
 
         for (GeneratedClassModel cls : classes) {
             GeneratedClassModel copied = cls.copy();
@@ -1148,7 +1190,7 @@ public class GeneratedProjectModel {
             // root rather than adding a second copy — otherwise the copy ends up
             // with two classes sharing the root's name (a duplicate that fails
             // validation the moment it is compiled).
-            for (GeneratedClassModel cls : c.classes) {
+            for (GeneratedClassModel cls : c.classes()) {
                 if (cls.className().equalsIgnoreCase(rootClass.className())) {
                     c.rootClass = cls;
                     break;

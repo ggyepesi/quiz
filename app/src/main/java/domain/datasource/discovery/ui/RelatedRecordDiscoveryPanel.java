@@ -15,6 +15,8 @@ import domain.workbench.execution.ui.SwingQueryRunner;
 import domain.workbench.execution.ui.SwingQuerySession;
 import work.QueryContext;
 
+import domain.workbench.ui.WorkbenchResultViews;
+
 import javax.swing.*;
 import java.awt.*;
 import java.util.LinkedHashMap;
@@ -37,8 +39,7 @@ final class RelatedRecordDiscoveryPanel extends JPanel implements AutoCloseable 
     private final JLabel availability = new JLabel(" ");
     private final JLabel status = new JLabel(" ");
     private final JLabel resultStatus = new JLabel("Select exact instances, then fetch records.");
-    private final JTabbedPane resultTabs =
-            new domain.workbench.ui.WorkbenchResultViews();
+    private final WorkbenchResultViews resultTabs = new WorkbenchResultViews();
     private DiscoveryResultListener resultListener = DiscoveryResultListener.NONE;
     private boolean closed;
 
@@ -170,7 +171,7 @@ final class RelatedRecordDiscoveryPanel extends JPanel implements AutoCloseable 
                 domain.fieldTypes(className));
         DiscoveredRecordView.addSection(connected, operation.recordTypeName(), records);
         connected.build(1);
-        resultTabs.addTab("Connected objects — " + records.size(), connected);
+        resultTabs.addResultTab("Connected objects", records, connected);
 
         LinkedHashSet<String> matched = new LinkedHashSet<>();
         result.records().forEach(record -> matched.addAll(record.matchedSeedKeys()));
@@ -178,7 +179,7 @@ final class RelatedRecordDiscoveryPanel extends JPanel implements AutoCloseable 
                 .filter(entry -> !matched.contains(entry.getKey()))
                 .map(Map.Entry::getValue).toList();
         if (!without.isEmpty()) {
-            resultTabs.addTab("No exact related record — " + without.size(),
+            resultTabs.addResultTab("No exact related record", without,
                     selection.instanceView(without, className, ignored -> { }));
         }
         resultStatus.setText(records.size() + " exact " + operation.recordTypeName()

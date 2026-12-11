@@ -128,7 +128,7 @@ final class MantoDiscoveryPanel extends JPanel implements AutoCloseable {
                 .sample(DynamicViewable.recordSample("manto-assertion-sample", TYPE, shown.cards()))
                 .typeSchemas(model::fieldSchema)
                 .emptyMessage("No assertions matched the verified MANTO passage references.").build();
-        results.addTab("Assertions — " + result.assertions().size(), view);
+        results.addResultTab("Assertions", shown.cards(), view);
         status.setText(result.assertions().size() + " MANTO assertions; " + shown.matched()
                 + " referenced MANTO entities with a candidate link to a loaded instance. Read-only. "
                 + (result.warnings().isEmpty() ? "MANTO data release: CC BY-NC 4.0."

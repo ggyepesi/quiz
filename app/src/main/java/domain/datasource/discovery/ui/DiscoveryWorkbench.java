@@ -18,6 +18,8 @@ import domain.transform.ui.TransformController;
 import wikidata.WikidataIds;
 import domain.runtime.WikidataDynamicObject;
 import domain.datasource.wikipedia.discovery.ui.WikipediaDiscoveryPanel;
+import domain.datasource.wikipedia.WikipediaPairPreviewQuery.Pair;
+import domain.datasource.wikipedia.WikipediaPairAcceptance.Request;
 
 import javax.swing.*;
 import java.awt.*;
@@ -25,6 +27,7 @@ import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 
 /**
  * One workbench for every discovery source. The instance selection is supplied once —
@@ -64,6 +67,7 @@ public final class DiscoveryWorkbench extends JPanel implements AutoCloseable {
     private final BoundedInstanceSelection selection;
     private final WikipediaDiscoveryPanel wikipedia;
     private final WikipediaCategoryMatchPanel categoryMatches;
+    private final WikipediaPairPreviewPanel pairPreview;
     private final CommonsDiscoveryPanel commons;
     private final PageviewsDiscoveryPanel pageviews;
     private final WikidataStatementDiscoveryPanel wikidata;
@@ -124,6 +128,7 @@ public final class DiscoveryWorkbench extends JPanel implements AutoCloseable {
                 value -> WikidataIds.isQid(value.qid()), "have Wikidata QIDs");
         wikipedia = new WikipediaDiscoveryPanel(domain, selection);
         categoryMatches = new WikipediaCategoryMatchPanel(domain::domain, selection, queries);
+        pairPreview = new WikipediaPairPreviewPanel(domain::domain, selection, queries);
         commons = new CommonsDiscoveryPanel(domain, selection);
         pageviews = new PageviewsDiscoveryPanel(selection);
         wikidata = new WikidataStatementDiscoveryPanel(domain, selection, queries);
@@ -155,6 +160,7 @@ public final class DiscoveryWorkbench extends JPanel implements AutoCloseable {
         List<String> unavailable = new java.util.ArrayList<>();
         wikipedia = new WikipediaDiscoveryPanel(domain, selection);
         categoryMatches = new WikipediaCategoryMatchPanel(domain::domain, selection, queries);
+        pairPreview = new WikipediaPairPreviewPanel(domain::domain, selection, queries);
         commons = new CommonsDiscoveryPanel(domain, selection);
         pageviews = new PageviewsDiscoveryPanel(selection);
         wikidata = new WikidataStatementDiscoveryPanel(domain, selection, queries);
@@ -251,6 +257,7 @@ public final class DiscoveryWorkbench extends JPanel implements AutoCloseable {
     public void refreshInstances() {
         wikipedia.refreshProject();
         categoryMatches.refresh();
+        pairPreview.refresh();
         membershipSources.refresh();
         manto.refresh();
         selection.resetInstances();
@@ -269,6 +276,8 @@ public final class DiscoveryWorkbench extends JPanel implements AutoCloseable {
                 () -> wikipedia.selectAction(WikipediaDiscoveryPanel.FETCH_ARTICLES));
         addAction(Source.WIKIPEDIA, wikipediaSource, WikipediaCategoryMatchPanel.ACTION,
                 WikipediaCategoryMatchPanel.TITLE, categoryMatches, null);
+        addAction(Source.WIKIPEDIA, wikipediaSource, WikipediaPairPreviewPanel.ACTION,
+                WikipediaPairPreviewPanel.TITLE, pairPreview, null);
 
         var commonsSource = addSource(Source.COMMONS);
         addAction(Source.COMMONS, commonsSource,
@@ -338,6 +347,7 @@ public final class DiscoveryWorkbench extends JPanel implements AutoCloseable {
         };
         wikipedia.setResultListener(listener);
         categoryMatches.setResultListener(listener);
+        pairPreview.setResultListener(listener);
         membershipSources.setResultListener(listener);
         commons.setResultListener(listener);
         pageviews.setResultListener(listener);
@@ -398,6 +408,10 @@ public final class DiscoveryWorkbench extends JPanel implements AutoCloseable {
         return sourceNodes.get(source);
     }
 
+    public void allowPairAcceptance(Function<Request, List<Pair>> accept) {
+        pairPreview.allowAcceptance(accept);
+    }
+
     public BoundedInstanceSelection selection() { return selection; }
     public WikipediaDiscoveryPanel wikipedia() { return wikipedia; }
     public CommonsDiscoveryPanel commons() { return commons; }
@@ -410,7 +424,8 @@ public final class DiscoveryWorkbench extends JPanel implements AutoCloseable {
 
     /** Whether every running source may stop; keeping each is the default. */
     public boolean requestStopRun(Component owner) {
-        if (!(wikipedia.requestStopRun(owner) && categoryMatches.requestStopRun(owner) && commons.requestStopRun(owner)
+        if (!(wikipedia.requestStopRun(owner) && categoryMatches.requestStopRun(owner) && pairPreview.requestStopRun(owner)
+                && commons.requestStopRun(owner)
                 && pageviews.requestStopRun(owner)
                 && wikidata.requestStopRun(owner) && manto.requestStopRun(owner))) return false;
         for (RelatedRecordDiscoveryPanel panel : relatedRecords) {
@@ -421,7 +436,8 @@ public final class DiscoveryWorkbench extends JPanel implements AutoCloseable {
 
     /** Stops running sources, then asks about configuration this window owns. */
     public boolean requestClose(Component owner) {
-        if (!(categoryMatches.requestStopRun(owner) && commons.requestStopRun(owner) && pageviews.requestStopRun(owner)
+        if (!(categoryMatches.requestStopRun(owner) && pairPreview.requestStopRun(owner)
+                && commons.requestStopRun(owner) && pageviews.requestStopRun(owner)
                 && wikidata.requestStopRun(owner) && manto.requestStopRun(owner))) return false;
         for (RelatedRecordDiscoveryPanel panel : relatedRecords) {
             if (!panel.requestStopRun(owner)) return false;
@@ -434,6 +450,7 @@ public final class DiscoveryWorkbench extends JPanel implements AutoCloseable {
         closed = true;
         wikipedia.close();
         categoryMatches.close();
+        pairPreview.close();
         membershipSources.close();
         commons.close();
         pageviews.close();

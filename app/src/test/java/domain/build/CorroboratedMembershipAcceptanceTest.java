@@ -3,6 +3,7 @@ package domain.build;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dataset.DomainStorage;
+import domain.compile.ProjectModelCompiler;
 import domain.config.BuildOperation;
 import domain.config.FieldCardinality;
 import domain.config.FieldSourceBindings;
@@ -65,6 +66,40 @@ class CorroboratedMembershipAcceptanceTest {
     private static final List<String> NAMES = List.of("Imsety", "Hapy", "Duamutef", "Qebehsenuef");
     private static final String ARTICLE = "https://en.wikipedia.org/wiki/Four_sons_of_Horus";
     @TempDir Path root;
+
+    @Test void templateOwnsThePolicyAndBuildSavesAGroupWithoutADescription() throws Exception {
+        var fixture = fixture(false, FOUR);
+        var model = fixture.model();
+        var original = model.groupTemplates().getFirst();
+        var owner = original.source(model);
+        var member = original.memberClass(model);
+        var input = owner.fields().getFirst();
+        var acquisition = new domain.config.GroupTemplate.Acquisition(owner.className(),
+                new SourceRecipe("wikipedia", "category-members", Map.of(
+                        "category", "Category:Groups of Egyptian deities", "limit", "25")),
+                FieldSourceBindings.binding(input, SourceBindingSlot.PRIMARY_FIELD_VALUE).recipe(),
+                FieldSourceBindings.bindings(input, SourceBindingSlot.CANDIDATE_EVIDENCE).stream()
+                        .map(SourceBinding::recipe).toList(), true);
+        model.rootClass(member);
+        var template = new domain.config.GroupTemplate(original.id(), original.name(), owner.declarationId(),
+                "", "", "", false, List.of(), member.declarationId(), member.className(), "", "", "", acquisition);
+        model.removeClass(owner);
+        model.putGroupTemplate(template);
+        var producedBy = ProjectModelCompiler.compileSnapshot(model).snapshot();
+        assertTrue(producedBy.classes().stream().anyMatch(clazz -> owner.className().equals(clazz.className())));
+        var save = ProjectSave.plan(new ProjectSave.Input(model,
+                new ProjectSave.Run(fixture.pool(), List.of(), null, producedBy), null, List.of()), fixture.storage());
+        assertEquals(List.of(), save.warnings(), "Compiling the group template must not make its own run stale");
+        save.write();
+
+        assertTrue(fixture.reload().declaredClasses().stream().noneMatch(clazz -> owner.className().equals(clazz.className())));
+        assertEquals(FOUR, ids(fixture.preview().decision()));
+        assertEquals(ProjectBuild.State.CURRENT, fixture.build().outcome());
+        assertEquals(FOUR, fixture.savedMembers());
+        assertEquals(FOUR, ids(fixture.savedDecision()));
+        assertNull(fixture.savedGroup().description());
+        assertNull(fixture.reopenGroup().description());
+    }
 
     @Test void reviewBuildRemapAndTheWebKeepTheSameTypedMembershipAndProof() throws Exception {
         var fixture = fixture(false, FOUR);
@@ -257,6 +292,16 @@ class CorroboratedMembershipAcceptanceTest {
         assertTrue(((String) FieldSet.of(unchangedGroup).read("@member-sources"))
                 .contains("the configured relation routes support saved member links"));
         assertTrue(fixture.savedOwner().membershipDecisions().isEmpty());
+        fixture.web(server -> {
+            var owner = Fixture.get(server, "/api/viewable/DeityGroup/" + example.qid());
+            for (var field : owner.path("fields")) {
+                if (!"members".equals(field.path("name").asText())) continue;
+                assertEquals("Membership candidates", field.path("heading").asText());
+                assertEquals(2, field.path("refs").size());
+                return null;
+            }
+            return fail("The Ennead card should show the acquired candidates with their own heading.");
+        });
 
         var changed = nine.subList(0, nine.size() - 1);
         fixture.retainRow(changed);

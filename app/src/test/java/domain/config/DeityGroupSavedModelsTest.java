@@ -21,8 +21,8 @@ class DeityGroupSavedModelsTest {
     @Test
     void egyptianGroupsAreBoundedAndReferenceEgyptianDeities() throws Exception {
         // Members are typed by the shared base, so a group can hold both deities and the
-        // table-row AssessorOfMaat instances; the graph still starts from deities.
-        assertDeityGroup("egyptiangods", "DeityGroupMember", "EgyptianDeity",
+        // table-row MaatAssessorRecord instances; the graph still starts from deities.
+        assertDeityGroup("egyptiangods", "EgyptianDeityGroup", "DeityGroupMember", "EgyptianDeity",
                 "Category:Groups of Egyptian deities");
     }
 
@@ -38,7 +38,7 @@ class DeityGroupSavedModelsTest {
         PopulationSelection start = (PopulationSelection) project.findSelection(
                 graph.startNode().populationSelection());
         assertEquals(graph.startNode().populationSelectionId(), start.declarationId());
-        assertEquals("DeityGroup", start.className());
+        assertEquals("EgyptianDeityGroup", start.className());
         assertEquals(List.of("Q265177"), start.instanceQids());
 
         assertEquals(1, graph.nextNodes().size());
@@ -72,11 +72,11 @@ class DeityGroupSavedModelsTest {
 
     @Test
     void greekGroupsAreBoundedAndReferenceMythologicalCharacters() throws Exception {
-        assertDeityGroup("mythology", "Character", "Character", "");
+        assertDeityGroup("mythology", "DeityGroup", "Character", "Character", "");
     }
 
     private static void assertDeityGroup(
-            String projectName, String memberClassName, String deityClassName,
+            String projectName, String groupClassName, String memberClassName, String deityClassName,
             String category)
             throws Exception {
         GeneratedProjectModel project = new GeneratedProjectModelStore().load(
@@ -84,12 +84,12 @@ class DeityGroupSavedModelsTest {
                         + projectName + ".model.json"));
         assertTrue(GeneratedProjectModelValidator.validate(project).valid());
 
-        GeneratedClassModel group = project.findClass("DeityGroup");
+        GeneratedClassModel group = project.findClass(groupClassName);
         assertNotNull(group);
         assertEquals(List.of(), group.seedQids(),
                 "group population is discovered, not a hand-maintained QID list");
         var template = project.groupTemplates().stream()
-                .filter(value -> value.source(project) == group).findFirst().orElseThrow();
+                .filter(value -> value.sourceClassId().equals(group.declarationId())).findFirst().orElseThrow();
         assertEquals("members", template.membersField(),
                 "the model explicitly declares group semantics");
         if (category.isBlank()) {
@@ -139,7 +139,7 @@ class DeityGroupSavedModelsTest {
                 .configurationFor(discovery.className());
         assertEquals(deityClassName, graph.startNode().qidSourceClass());
         GraphDiscoveryConfiguration.NextNode output = graph.nextNodes().getFirst();
-        assertEquals("DeityGroup", output.populationClass());
+        assertEquals(groupClassName, output.populationClass());
         assertEquals(GraphDiscoveryConfiguration.PopulationOperation.ADD,
                 output.populationOperation());
         assertEquals(List.of("P527", "P361", "P463"), java.util.stream.Stream.concat(

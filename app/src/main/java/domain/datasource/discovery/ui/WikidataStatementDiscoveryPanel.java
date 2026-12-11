@@ -11,6 +11,8 @@ import domain.workbench.execution.ui.SwingQueryRunner;
 import domain.workbench.execution.ui.SwingQuerySession;
 import domain.workbench.ui.WikidataLabelLookup;
 
+import domain.workbench.ui.WorkbenchResultViews;
+
 import javax.swing.*;
 import java.awt.*;
 import java.util.List;
@@ -34,8 +36,7 @@ public final class WikidataStatementDiscoveryPanel extends JPanel
     private final JButton logs = new JButton("Query logs");
     private final JLabel status = new JLabel(
             "Select exact instances, then fetch their Wikidata statements and qualifiers.");
-    private final JTabbedPane resultTabs =
-            new domain.workbench.ui.WorkbenchResultViews();
+    private final WorkbenchResultViews resultTabs = new WorkbenchResultViews();
     private DiscoveryResultListener resultListener = DiscoveryResultListener.NONE;
     private boolean closed;
 
@@ -133,7 +134,7 @@ public final class WikidataStatementDiscoveryPanel extends JPanel
     private void showValues(List<WikidataDynamicObject> values, String message,
             boolean publish) {
         resultTabs.removeAll();
-        resultTabs.addTab("Statements and qualifiers — " + values.size(),
+        resultTabs.addResultTab("Statements and qualifiers", values,
                 SearchableView.builder(values)
                 .sample(WikidataStatementDiscoveryResult.unionSample(values))
                 .valueLinker(wikidata.ui.WikidataLinks.valueLinker())

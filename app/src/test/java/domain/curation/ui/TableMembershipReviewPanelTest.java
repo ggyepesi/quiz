@@ -18,6 +18,7 @@ import domain.transform.app.DomainCatalog;
 import domain.transform.ui.ProjectBacking;
 import objectview.field.LinkedTextSequence;
 import objectview.view.SearchableView;
+import domain.config.GroupTemplate;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -66,8 +67,23 @@ class TableMembershipReviewPanelTest {
             // membership correction name a base class carried directly by the linked deity.
             var store = new GeneratedProjectModelStore();
             var configuration = store.load(model);
-            configuration.classes().forEach(type -> type.fields().forEach(field ->
+            configuration.declaredClasses().forEach(type -> type.fields().forEach(field ->
                     field.sourceBindings().removeIf(WikipediaDatasourceProvider::articleTableRowInstanceOperation)));
+            // The group records' recipes belong to their template; remove them there.
+            for (var template : configuration.groupTemplates()) {
+                var acquisition = template.acquisition();
+                if (acquisition == null) continue;
+                configuration.putGroupTemplate(new GroupTemplate(template.id(), template.name(),
+                        template.sourceClassId(), template.descriptionField(), template.membersField(),
+                        template.childrenField(), template.includeChildGroupMembers(), template.generatedGroups(),
+                        template.memberClassId(), template.memberClassName(), template.parentField(),
+                        template.populationSelectionId(), template.populationSelectionName(),
+                        new GroupTemplate.Acquisition(acquisition.recordName(), acquisition.population(),
+                                acquisition.primaryMembers(), acquisition.memberEvidence().stream()
+                                .filter(recipe -> !WikipediaDatasourceProvider.ARTICLE_TABLE_ROW_INSTANCES
+                                        .equals(recipe.operationId())).toList(),
+                                acquisition.corroboratedMembership())));
+            }
             store.save(configuration, model);
             var mapper = new ObjectMapper();
             var sidecar = mapper.readTree(curationFile.toFile());
@@ -99,7 +115,7 @@ class TableMembershipReviewPanelTest {
         assertEquals(42, assessors.rows().size());
         var record = assessors.rows().stream().filter(TableMembershipReview.Row::tableRecord).findFirst().orElseThrow();
         var recordCard = TableMembershipReviewPanel.card(record, false);
-        assertEquals("AssessorOfMaat", recordCard.get("Class"));
+        assertEquals("MaatAssessorRecord", recordCard.get("Class"));
         assertEquals("Accepted table record", recordCard.get("Identity"));
         assertEquals(List.of("https://en.wikipedia.org/wiki/Special:PermanentLink/1369243883"),
                 ((LinkedTextSequence) recordCard.get("Source")).urls());
@@ -185,7 +201,7 @@ class TableMembershipReviewPanelTest {
 
     private static void saveAssessorFixture(java.io.File snapshot, ManualCuration curation) throws Exception {
         var owner = new WikidataDynamicObject("Q9133532", "Assessors of Maat");
-        owner.type("DeityGroup");
+        owner.type("EgyptianDeityGroup");
         var entities = new ArrayList<WikidataDynamicObject>();
         entities.add(owner);
         curation.corrections().stream().filter(entry -> entry.qid().equals(owner.getIdentifier())

@@ -264,6 +264,21 @@ class ClassSourcePanelTest {
         assertTrue(choice.isSelected());
     }
 
+    @Test void aClassCanKeepItsGroupCardsWithoutPublishingAStandalonePanel() {
+        var records = new GeneratedClassModel("TableRecord");
+        ClassSourcePanel panel = panelFor(records);
+        panel.edit(records);
+        var choice = named(panel, "class.groupMembersOnly", javax.swing.JCheckBox.class);
+        assertFalse(choice.isSelected());
+        choice.doClick();
+        assertTrue(records.standaloneInstances(), "The choice applies with the rest of the draft");
+        panel.applyEdits();
+        assertFalse(records.standaloneInstances());
+        assertFalse(records.quizInput());
+        panel.edit(records.copy());
+        assertTrue(choice.isSelected());
+    }
+
     @Test void inspectingASubclassDoesNotInvalidateSavedInstances() {
         GeneratedClassModel position = new GeneratedClassModel("Position");
         GeneratedClassModel withHolders = new GeneratedClassModel("PositionWithHolders");

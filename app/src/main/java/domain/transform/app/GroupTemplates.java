@@ -74,6 +74,10 @@ final class GroupTemplates {
             for (var record : records) {
                 var key = Key.of(record);
                 if (!isInstanceOf(project, record, sourceClass) || key.id().isBlank()) continue;
+                if (template.acquisition() != null) {
+                    rows.put(key, new SourceRow(record, null, record.getDisplayName()));
+                    continue;
+                }
                 Object value = template.descriptionField().isBlank() ? record
                         : FieldSet.of(record).read(template.descriptionField());
                 if (descriptionClass != null && value instanceof Viewable description
@@ -94,7 +98,10 @@ final class GroupTemplates {
             rows.values().forEach(row -> parents.put(row, new ArrayList<>()));
             children.forEach((parent, descendants) -> descendants.forEach(child -> parents.get(child).add(parent)));
             Map<SourceRow, String> identities = new LinkedHashMap<>();
-            if (descriptionClass == null) {
+            if (template.acquisition() != null) {
+                rows.values().forEach(row -> identities.put(row, nodeId(
+                        new InstanceRef(template.sourceClassId(), row.record().getIdentifier()))));
+            } else if (descriptionClass == null) {
                 rows.values().forEach(row -> textIdentity(row, parents, identities));
             } else {
                 rows.values().forEach(row -> identities.put(row, nodeId(InstanceRef.of(project, row.description()))));
@@ -228,8 +235,10 @@ final class GroupTemplates {
             if (template == null) continue;
             var source = project.resolveClass(snapshot.sourceClassId(), "");
             var member = project.resolveClass(snapshot.memberClassId(), "");
-            var description = project.resolveClass(snapshot.descriptionClassId(), "");
-            if (source == null || member == null || description == null && !snapshot.descriptionClassId().isBlank()) continue;
+            var description = template.acquisition() == null
+                    ? project.resolveClass(snapshot.descriptionClassId(), "") : null;
+            if (source == null || member == null || template.acquisition() == null
+                    && description == null && !snapshot.descriptionClassId().isBlank()) continue;
             var descriptionSchema = description == null ? null : descriptionSchema(description.className());
             var membersField = source.effectiveFields(project).stream()
                     .filter(field -> snapshot.membersField().equals(field.name())).findFirst().orElse(null);
@@ -238,7 +247,7 @@ final class GroupTemplates {
             Map<String, Group> savedIds = new LinkedHashMap<>();
             for (var node : snapshot.nodes()) {
                 var record = loaded.get(node.source());
-                var details = loaded.get(node.description());
+                var details = description == null ? null : loaded.get(node.description());
                 String id = node.description() == null ? node.id() : nodeId(node.description());
                 var evidence = record == null || membersField == null ? null
                         : new ConfiguredGroups.EvidenceFields(record, source.className(), membersField, category);

@@ -13,6 +13,8 @@ import domain.workbench.execution.ui.SwingQueryRunner;
 import domain.workbench.execution.ui.SwingQuerySession;
 import work.QueryContext;
 
+import domain.workbench.ui.WorkbenchResultViews;
+
 import javax.swing.*;
 import java.awt.*;
 import java.util.List;
@@ -40,8 +42,7 @@ public final class PageviewsDiscoveryPanel extends JPanel implements AutoCloseab
     private final JLabel status = new JLabel(" ");
     private final JLabel resultStatus = new JLabel(
             "Select instances, then read how often their Wikipedia articles were viewed.");
-    private final JTabbedPane resultTabs =
-            new domain.workbench.ui.WorkbenchResultViews();
+    private final WorkbenchResultViews resultTabs = new WorkbenchResultViews();
     private DiscoveryResultListener resultListener = DiscoveryResultListener.NONE;
     private boolean closed;
 
@@ -146,7 +147,7 @@ public final class PageviewsDiscoveryPanel extends JPanel implements AutoCloseab
 
     private void showRows(List<ArticleViews> rows, String message, boolean publish) {
         resultTabs.removeAll();
-        resultTabs.addTab("Article views — " + rows.size(), SearchableView.builder(rows)
+        resultTabs.addResultTab("Article views", rows, SearchableView.builder(rows)
                 .type(ArticleViews.class)
                 .mode(RenderingMode.TABLE)
                 .valueLinker(wikidata.ui.WikidataLinks.valueLinker())

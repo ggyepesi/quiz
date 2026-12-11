@@ -1,5 +1,10 @@
 package domain.workbench.ui;
 
+import objectview.Viewable;
+import objectview.group.ViewableGroupAdapter;
+import objectview.render.GroupTreeView;
+import process.swing.DetachablePanel;
+
 import javax.swing.BorderFactory;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
@@ -7,12 +12,14 @@ import javax.swing.JPanel;
 import javax.swing.JTabbedPane;
 import javax.swing.JTree;
 import javax.swing.SwingConstants;
+import javax.swing.tree.DefaultMutableTreeNode;
 import java.awt.BorderLayout;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Predicate;
 
 /**
  * Reusable navigation for workbenches shaped as context/source → explicit action →
@@ -22,8 +29,8 @@ import java.util.Objects;
  * action reveals the operation component supplied by its owner. Publishing a result mirrors
  * the supplied tab set as result children; selecting either representation updates the same
  * selected result. Domain selection, execution, persistence and result construction remain
- * with the host workbench. Tree and detail behavior belongs to the shared
- * {@link TreeAndDetailPanel}.</p>
+ * with the host workbench. The outline renders the action and result groups
+ * through ObjectView. A result group's members are the items its panel displays.</p>
  */
 public final class WorkbenchActionResultNavigator extends JPanel {
 
@@ -93,9 +100,44 @@ public final class WorkbenchActionResultNavigator extends JPanel {
 
     private record ResultTarget(Action action, JTabbedPane tabs, int tabIndex) { }
 
-    private final TreeAndDetailPanel<NodeId> shell =
-            new TreeAndDetailPanel<>("workbench.action-result", "Actions and results");
-    private final Map<NodeId, Entry> entries = new LinkedHashMap<>();
+    private static final String TITLE = "Actions and results";
+    private static final String PREFIX = "workbench.action-result";
+
+    private static final class ActionNode extends ViewableGroupAdapter {
+        private final Entry entry;
+        private final JComponent detail;
+        private final List<Viewable> members;
+
+        ActionNode(Entry entry, JComponent detail, List<Viewable> members) {
+            super(entry.id.toString(), entry.label);
+            this.entry = entry;
+            this.detail = detail;
+            this.members = members;
+        }
+
+        boolean hasResultMembers() { return members != null; }
+
+        @Override public String groupKey() { return getIdentifier(); }
+        @Override public boolean inferParentsFromMembers() { return false; }
+        @Override public List<Viewable> getMembers() { return members == null ? List.of() : members; }
+
+        void add(ActionNode child) {
+            child.parent(this);
+            putChild(child);
+        }
+
+        void remove(ActionNode child) {
+            removeChild(child.groupKey());
+        }
+    }
+
+    private final ActionNode root = new ActionNode(
+            new Entry(NodeId.source("root"), Role.SOURCE, TITLE), null, null);
+    private final GroupTreeView outline = GroupTreeView.navigation(
+            root, group -> group instanceof ActionNode node && node.hasResultMembers());
+    private final TreeAndDetailPanel.DetailDeck detailHost = new TreeAndDetailPanel.DetailDeck(PREFIX);
+    private final DetachablePanel detachable;
+    private final Map<NodeId, ActionNode> nodes = new LinkedHashMap<>();
     private final Map<NodeId, Action> actions = new LinkedHashMap<>();
     private final Map<NodeId, ActionGroup> actionGroups = new LinkedHashMap<>();
     private final Map<NodeId, ResultTarget> results = new LinkedHashMap<>();
@@ -104,6 +146,7 @@ public final class WorkbenchActionResultNavigator extends JPanel {
             new IdentityHashMap<>();
     private java.util.function.Consumer<Selection> selectionListener = ignored -> { };
     private boolean synchronizing;
+    private boolean refreshing;
 
     public WorkbenchActionResultNavigator() {
         this(true);
@@ -117,11 +160,38 @@ public final class WorkbenchActionResultNavigator extends JPanel {
     private WorkbenchActionResultNavigator(boolean detachableDetail) {
         super(new BorderLayout());
         setName("workbench.action-result.navigator");
-        shell.setSelectionListener(this::revealSelected);
-        // An action's controls and results can be too crowded beside the tree: the reader
-        // may move the detail area to its own window and back (#585).
-        if (detachableDetail) shell.detachableDetail();
-        add(shell, BorderLayout.CENTER);
+        tree().setName(PREFIX + ".tree");
+        var split = TreeAndDetailPanel.createSplit(PREFIX, TITLE, outline, detailHost);
+        detachable = detachableDetail ? TreeAndDetailPanel.detachDetail(split, this::detailTitle) : null;
+        outline.setSelectionHandler(group -> {
+            if (!refreshing) revealSelected((ActionNode) group);
+        });
+        add(split, BorderLayout.CENTER);
+    }
+
+    private String detailTitle() {
+        var selected = tree().getLastSelectedPathComponent();
+        return selected instanceof DefaultMutableTreeNode node ? TITLE + " — " + node : TITLE;
+    }
+
+    private void addNode(NodeId parent, Entry entry, JComponent detail, List<Viewable> members) {
+        var node = new ActionNode(entry, detail, members);
+        (parent == null ? root : nodes.get(parent)).add(node);
+        nodes.put(entry.id, node);
+        detailHost.retain(detail);
+    }
+
+    private void refreshOutline() {
+        var selected = outline.selectedGroup();
+        refreshing = true;
+        try {
+            outline.refreshGroups();
+        } finally {
+            refreshing = false;
+        }
+        if (outline.selectedGroup() != selected) {
+            revealSelected((ActionNode) outline.selectedGroup());
+        }
     }
 
     public Source addSource(String id, String label, JComponent overview) {
@@ -129,8 +199,8 @@ public final class WorkbenchActionResultNavigator extends JPanel {
         requireNew(key);
         Entry entry = new Entry(key, Role.SOURCE, required(label, "Source label"));
         JComponent detail = overview == null ? sourcePrompt(entry.label) : overview;
-        shell.addRoot(key, entry.label, detail);
-        entries.put(key, entry);
+        addNode(null, entry, detail, null);
+        refreshOutline();
         return new Source(entry);
     }
 
@@ -151,9 +221,9 @@ public final class WorkbenchActionResultNavigator extends JPanel {
         requireNew(key);
         Entry entry = new Entry(key, Role.ACTION, required(label, "Action label"));
         Action action = new Action(entry, detail, reveal == null ? () -> { } : reveal);
-        shell.addChild(parent, key, entry.label, detail);
-        entries.put(key, entry);
+        addNode(parent, entry, detail, null);
         actions.put(key, action);
+        refreshOutline();
         return action;
     }
 
@@ -168,9 +238,9 @@ public final class WorkbenchActionResultNavigator extends JPanel {
                 required(label, "Action group label"));
         ActionGroup group = new ActionGroup(entry,
                 reveal == null ? () -> { } : reveal);
-        shell.addChild(source.id(), key, entry.label, detail);
-        entries.put(key, entry);
+        addNode(source.id(), entry, detail, null);
         actionGroups.put(key, group);
+        refreshOutline();
         return group;
     }
 
@@ -183,16 +253,17 @@ public final class WorkbenchActionResultNavigator extends JPanel {
         requireNew(key);
         Entry entry = new Entry(key, Role.ACTION, required(label, "Action label"));
         Action action = new Action(entry, detail, reveal == null ? () -> { } : reveal);
-        shell.addChild(group.id(), key, entry.label, detail);
-        entries.put(key, entry);
+        addNode(group.id(), entry, detail, null);
         actions.put(key, action);
+        refreshOutline();
         return action;
     }
 
     /** Removes the visible children and their results; the group itself remains. */
     public void clearActions(ActionGroup group) {
         if (group == null) return;
-        shell.removeChildren(group.id()).forEach(this::forget);
+        removeChildren(group.id(), child -> true);
+        refreshOutline();
     }
 
     /** Replace one action's result children from the exact tabs its operation produced. */
@@ -204,22 +275,23 @@ public final class WorkbenchActionResultNavigator extends JPanel {
     public void publishResults(Action action, JTabbedPane tabs, int primaryIndex, boolean reveal) {
         Objects.requireNonNull(action, "action");
         Objects.requireNonNull(tabs, "tabs");
-        clearResults(action);
+        removeResults(action);
         Action previous = tabOwners.get(tabs);
-        if (previous != null && previous != action) clearResults(previous);
+        if (previous != null && previous != action) removeResults(previous);
         tabOwners.put(tabs, action);
         installTabListener(tabs);
 
         for (int index = 0; index < tabs.getTabCount(); index++) {
             String title = tabs.getTitleAt(index);
+            var members = tabs instanceof WorkbenchResultViews views ? views.membersAt(index) : null;
             String resultId = resultId(index, title);
             NodeId key = NodeId.result(action.id().source(), action.id().action(), resultId);
             Entry entry = new Entry(key, Role.RESULT, title);
-            shell.addChild(action.id(), key, entry.label, action.detail);
-            entries.put(key, entry);
             results.put(key, new ResultTarget(action, tabs, index));
+            addNode(action.id(), entry, action.detail, members);
         }
-        shell.expand(action.id());
+        refreshOutline();
+        outline.setGroupExpanded(nodes.get(action.id()), true);
         if (!reveal) return;
         if (tabs.getTabCount() > 0) {
             int selected = Math.max(0, Math.min(primaryIndex, tabs.getTabCount() - 1));
@@ -231,12 +303,32 @@ public final class WorkbenchActionResultNavigator extends JPanel {
 
     public void clearResults(Action action) {
         if (action == null) return;
-        shell.removeChildren(action.id(), results::containsKey).forEach(this::forget);
+        removeResults(action);
+        refreshOutline();
+    }
+
+    private void removeResults(Action action) {
+        removeChildren(action.id(), child -> results.containsKey(child.entry.id));
         detachTabs(action);
     }
 
     public void clearAllResults() {
-        List.copyOf(actions.values()).forEach(this::clearResults);
+        List.copyOf(actions.values()).forEach(this::removeResults);
+        refreshOutline();
+    }
+
+    private void removeChildren(NodeId id, Predicate<ActionNode> select) {
+        var parent = nodes.get(id);
+        if (parent == null) return;
+        for (var group : parent.getChildren()) {
+            var child = (ActionNode) group;
+            if (!select.test(child)) continue;
+            removeChildren(child.entry.id, descendant -> true);
+            parent.remove(child);
+            nodes.remove(child.entry.id);
+            detailHost.release(child.detail);
+            forget(child.entry.id);
+        }
     }
 
     public void selectSource(Source source) {
@@ -252,18 +344,19 @@ public final class WorkbenchActionResultNavigator extends JPanel {
         selectionListener = listener == null ? ignored -> { } : listener;
     }
 
-    public JTree tree() { return shell.tree(); }
+    public JTree tree() { return outline.getTree(); }
 
     /** Keep the datasource/action inventory visible without making a selection or
      * executing anything. Result children remain under their producing action. */
     public void expandSources() {
-        entries.values().stream().filter(entry -> entry.role == Role.SOURCE)
-                .map(Entry::id).forEach(shell::expand);
+        root.getChildren().forEach(group -> outline.setGroupExpanded(group, true));
     }
 
-    private void revealSelected(TreeAndDetailPanel.Selection<NodeId> selected) {
-        Entry entry = entries.get(selected.id());
-        if (entry == null) return;
+    private void revealSelected(ActionNode selected) {
+        detailHost.showDetail(selected == null ? null : selected.detail);
+        if (detachable != null) detachable.titleChanged();
+        if (selected == null) return;
+        Entry entry = selected.entry;
         if (entry.role == Role.ACTION_GROUP) {
             ActionGroup group = actionGroups.get(entry.id);
             if (group != null) group.reveal.run();
@@ -328,17 +421,16 @@ public final class WorkbenchActionResultNavigator extends JPanel {
     }
 
     private void select(NodeId key) {
-        shell.select(key);
+        outline.selectGroup(nodes.get(key), false);
     }
 
     private void requireNew(NodeId key) {
-        if (entries.containsKey(key)) {
+        if (nodes.containsKey(key)) {
             throw new IllegalArgumentException("Duplicate workbench node " + key);
         }
     }
 
     private void forget(NodeId id) {
-        entries.remove(id);
         Action action = actions.remove(id);
         if (action != null) {
             results.entrySet().removeIf(entry -> entry.getValue().action == action);

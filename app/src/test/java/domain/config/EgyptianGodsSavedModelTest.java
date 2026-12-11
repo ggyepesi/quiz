@@ -1,5 +1,6 @@
 package domain.config;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import domain.datasource.api.SourceBindingSlot;
 import domain.datasource.graph.GraphDiscoveryConfiguration;
 import domain.datasource.graph.GraphTraversalDirection;
@@ -8,12 +9,15 @@ import domain.curation.ManualCuration;
 import domain.datasource.wikipedia.WikipediaDatasourceProvider;
 import domain.membership.CorroboratedMembership;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import domain.runtime.RuleTreeExtractor;
 import domain.build.CompiledPipelineRun;
 import domain.build.PipelineRequest;
 import domain.compile.rule.RuleTreeCompiler;
 
 import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -21,6 +25,7 @@ import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -36,8 +41,46 @@ class EgyptianGodsSavedModelTest {
         assertFalse(model.findClass("CavernDeityEntry").quizInput());
         assertFalse(model.findClass("OgdoadMemberAdmission").quizInput());
         assertTrue(model.findClass("EgyptianDeity").quizInput());
-        assertTrue(model.findClass("AssessorOfMaat").quizInput());
-        assertTrue(model.findClass("DeityGroup").quizInput());
+        assertTrue(model.findClass("MaatAssessorRecord").groupMembersOnly());
+        assertFalse(model.findClass("MaatAssessorRecord").quizInput());
+        assertNull(model.findClass("DeityGroupDescription"));
+        var template = model.groupTemplates().getFirst();
+        assertNull(template.description(model));
+        assertEquals("DeityGroupMember", template.memberClass(model).className());
+        assertTrue(template.acquisition().corroboratedMembership());
+        assertTrue(model.declaredClasses().stream().noneMatch(value -> "EgyptianDeityGroup".equals(value.className())));
+        var records = template.source(model);
+        assertSame(records, model.findClass("EgyptianDeityGroup"));
+        assertSame(records, model.findClassById(records.declarationId()));
+        assertTrue(model.classes().contains(records));
+        assertSame(records, model.declaringClass(records.fields().getFirst()));
+        assertFalse(records.quizInput());
+    }
+
+    @Test void aTemplateMemberRenameRefreshesTheSameClassInventoryWithoutPersistingItsRecord(
+            @TempDir Path folder) throws Exception {
+        var store = new GeneratedProjectModelStore();
+        var model = store.load(new java.io.File("../data/wikidata/egyptiangods/egyptiangods.model.json"));
+        var original = model.findClass("EgyptianDeityGroup");
+        var copy = model.copy();
+        assertSame(copy.findClass("EgyptianDeityGroup"), copy.findClassById(original.declarationId()));
+        assertNotSame(original, copy.findClassById(original.declarationId()));
+
+        assertTrue(copy.renameClass("DeityGroupMember", "ReviewedMember"));
+        var current = copy.findClass("EgyptianDeityGroup");
+        assertSame(current, copy.groupTemplates().getFirst().source(copy));
+        assertEquals("ReviewedMember", current.fields().getFirst().entityClassName());
+        assertEquals("DeityGroupMember", original.fields().getFirst().entityClassName());
+        var saved = folder.resolve("egyptiangods.model.json");
+        Files.writeString(saved, store.toJson(copy));
+        var json = new ObjectMapper().readTree(saved.toFile());
+        assertFalse(json.has("groupRecords"));
+        assertFalse(json.get("classes").findValuesAsText("className").contains("EgyptianDeityGroup"));
+
+        var reopened = store.load(saved.toFile());
+        var reopenedRecord = reopened.findClassById(original.declarationId());
+        assertSame(reopenedRecord, reopened.groupTemplates().getFirst().source(reopened));
+        assertEquals("ReviewedMember", reopenedRecord.fields().getFirst().entityClassName());
     }
 
     @Test void theClassWidePolicyReusesTheReviewedEnneadListAndStillAdmitsNephthys()
@@ -52,7 +95,7 @@ class EgyptianGodsSavedModelTest {
         var approval = curation.reviewedAdmissions().getFirst();
         assertEquals(1, curation.reviewedAdmissions().size());
         assertEquals(new CorroboratedMembership.Site(new CorroboratedMembership.Identity(
-                model.findClass("DeityGroup").declarationId(), "Q233458"), "members"), approval.site());
+                model.findClass("EgyptianDeityGroup").declarationId(), "Q233458"), "members"), approval.site());
         assertEquals(new CorroboratedMembership.Identity(
                 model.findClass("EgyptianDeity").declarationId(), "Q169040"), approval.member());
         assertTrue(approval.source().recordUrl().startsWith("https://en.wikipedia.org/wiki/Special:PermanentLink/"));
@@ -69,7 +112,7 @@ class EgyptianGodsSavedModelTest {
                 && "members".equals(c.field())), "Ennead's list must not be frozen in curation");
         assertTrue(corrections.stream().noneMatch(c -> "Q265177".equals(c.qid())
                 && "members".equals(c.field())), "Ogdoad keeps its generated membership");
-        var group = model.findClass("DeityGroup");
+        var group = model.findClass("EgyptianDeityGroup");
         var members = group.fields().stream()
                 .filter(field -> "members".equals(field.name())).findFirst().orElseThrow();
         assertTrue(members.corroboratedMembership());
@@ -93,7 +136,7 @@ class EgyptianGodsSavedModelTest {
     @Test void thebanTriadUsesADurableSentenceSelectionInsteadOfAnOwnerSpecificBuildRecipe() throws Exception {
         var folder = new File("../data/wikidata/egyptiangods");
         var model = new GeneratedProjectModelStore().load(new File(folder, "egyptiangods.model.json"));
-        var group = model.findClass("DeityGroup");
+        var group = model.findClass("EgyptianDeityGroup");
         var members = group.fields().stream()
                 .filter(field -> "members".equals(field.name())).findFirst().orElseThrow();
         assertTrue(FieldSourceBindings.bindings(members, SourceBindingSlot.CANDIDATE_EVIDENCE)
@@ -109,7 +152,7 @@ class EgyptianGodsSavedModelTest {
     @Test void cavernEntriesUseBothSourceTablesAndAreScopedToTheCavernGroup() throws Exception {
         var model = new GeneratedProjectModelStore().load(
                 new File("../data/wikidata/egyptiangods/egyptiangods.model.json"));
-        var members = model.findClass("DeityGroup").fields().stream()
+        var members = model.findClass("EgyptianDeityGroup").fields().stream()
                 .filter(field -> "members".equals(field.name())).findFirst().orElseThrow();
         var specs = FieldSourceBindings.bindings(members, SourceBindingSlot.CANDIDATE_EVIDENCE)
                 .stream().map(WikipediaDatasourceProvider::articleTableRowInstances)
@@ -260,10 +303,10 @@ class EgyptianGodsSavedModelTest {
                 && preview.contains("wdt:P4878"), preview);
         assertTrue(preview.contains("schema:about"), preview);
 
-        GeneratedClassModel deityGroup = model.findClass("DeityGroup");
+        GeneratedClassModel deityGroup = model.findClass("EgyptianDeityGroup");
         assertEquals("DeityGroupMember", deity.baseClassName());
         assertEquals("DeityGroupMember",
-                model.findClass("AssessorOfMaat").baseClassName());
+                model.findClass("MaatAssessorRecord").baseClassName());
         GeneratedFieldModel members = deityGroup.fields().stream()
                 .filter(value -> value.name().equals("members"))
                 .findFirst().orElseThrow();
@@ -280,9 +323,9 @@ class EgyptianGodsSavedModelTest {
                 tableSpec.sectionPath());
         assertEquals("", tableSpec.table());
         assertEquals("Name of the deity", tableSpec.displayColumn());
-        assertEquals("AssessorOfMaat", tableSpec.targetClass());
+        assertEquals("MaatAssessorRecord", tableSpec.targetClass());
         assertEquals("rowDetails", tableSpec.detailsField());
-        assertEquals("groups", tableSpec.sourceField());
+        assertEquals("", tableSpec.sourceField());
         assertEquals("deities", tableSpec.referencesField());
         var infoboxEvidence = evidenceRecipes.stream()
                 .filter(domain.datasource.wikipedia.WikipediaDatasourceProvider

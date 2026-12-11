@@ -115,7 +115,7 @@ class FieldConfigurationProjectionTest {
             throws Exception {
         GeneratedProjectModel project = new GeneratedProjectModelStore().load(
                 new File("../data/wikidata/egyptiangods/egyptiangods.model.json"));
-        GeneratedClassModel owner = project.findClass("DeityGroup");
+        GeneratedClassModel owner = project.findClass("EgyptianDeityGroup");
         GeneratedFieldModel field = owner.fields().stream()
                 .filter(value -> value.name().equals("members")).findFirst().orElseThrow();
 
@@ -145,7 +145,7 @@ class FieldConfigurationProjectionTest {
         // #592: Egyptian Gods' members are decided by the membership policy; the infobox row is a
         // group-side list and no longer replaces Ennead's list during Build.
         assertTrue(captions.stream().noneMatch(caption -> caption.contains("only Q233458")), captions.toString());
-        assertTrue(project.findClass("DeityGroup").fields().stream()
+        assertTrue(project.findClass("EgyptianDeityGroup").fields().stream()
                 .filter(value -> value.name().equals("members")).findFirst().orElseThrow()
                 .corroboratedMembership());
         long projectedBindings = nodes.stream()
@@ -256,14 +256,14 @@ class FieldConfigurationProjectionTest {
     @Test void candidateEvidenceIdentityIsItsPositionWithinThatSlot() throws Exception {
         GeneratedProjectModel project = new GeneratedProjectModelStore().load(
                 new File("../data/wikidata/egyptiangods/egyptiangods.model.json"));
-        GeneratedClassModel owner = project.findClass("DeityGroup");
+        GeneratedClassModel owner = project.findClass("EgyptianDeityGroup");
         GeneratedFieldModel field = owner.fields().getFirst();
         List<ConfigurationNode.Id> before = candidateBindingIds(
                 FieldConfigurationProjection.project(
                         project, owner, field, Datasources.standard()));
 
         field.sourceBindings().add(0, new SourceBinding(
-                SourceBindingTarget.fieldValue("DeityGroup", "members",
+                SourceBindingTarget.fieldValue("EgyptianDeityGroup", "members",
                         SourceBindingSlot.FALLBACK_FIELD_VALUE),
                 new SourceRecipe("wikipedia", "article-introduction", Map.of())));
 

@@ -16,11 +16,11 @@ import domain.datasource.api.SourceRecipe;
 import domain.datasource.pageviews.PageviewsDatasourceProvider;
 import domain.datasource.schema.FieldType;
 import domain.transform.ui.ConfiguredFieldEvidenceActions;
+import domain.transform.DynamicViewable;
 import org.junit.jupiter.api.Test;
 
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.JTabbedPane;
 import javax.swing.JTree;
 import javax.swing.SwingUtilities;
 import javax.swing.tree.DefaultMutableTreeNode;
@@ -44,7 +44,7 @@ class TreeAndDetailLayoutIsCheckedInTest {
     @Test void theNeutralTreeAndDetailShapeIsCheckedIn() throws Exception {
         GeneratedProjectModel egyptianGods = new GeneratedProjectModelStore().load(
                 new File("../data/wikidata/egyptiangods/egyptiangods.model.json"));
-        var deityGroup = egyptianGods.findClass("DeityGroup");
+        var deityGroup = egyptianGods.findClass("EgyptianDeityGroup");
         var members = deityGroup.fields().stream()
                 .filter(field -> field.name().equals("members")).findFirst().orElseThrow();
         ConfigurationNode projected = FieldConfigurationProjection.project(
@@ -61,14 +61,14 @@ class TreeAndDetailLayoutIsCheckedInTest {
             WorkbenchActionResultNavigator actions = actionResultFixture();
             actual.append("== Existing action/result consumer ==\n");
             describeCaptions(actual, actions.tree());
-            actual.append("\n== Shipped DeityGroup.members projection ==\n");
+            actual.append("\n== Shipped EgyptianDeityGroup.members projection ==\n");
             describeProjection(actual, projected, 0);
-            actual.append("\n== Configured evidence actions for DeityGroup.members ==\n");
+            actual.append("\n== Configured evidence actions for EgyptianDeityGroup.members ==\n");
             var evidenceActions = new WorkbenchActionResultNavigator();
             var evidence = new ConfiguredFieldEvidenceActions(evidenceActions,
                     evidenceActions.addSource("datasources", "Datasources", null),
                     "field-evidence", recipe -> detail("Review " + recipe.recipe().operationId()));
-            evidence.show(members, "DeityGroup.members",
+            evidence.show(members, "EgyptianDeityGroup.members",
                     FieldSourceBindings.bindings(members, SourceBindingSlot.CANDIDATE_EVIDENCE), "");
             describeCaptions(actual, evidenceActions.tree());
             actual.append("\n== Field source with Advanced settings folded ==\n");
@@ -132,7 +132,7 @@ class TreeAndDetailLayoutIsCheckedInTest {
                 new TreeAndDetailPanel<>("workbench.configuration", "Configuration");
         FixtureId field = new FixtureId(Kind.STORED_CONFIGURATION, "field");
         FixtureId produced = new FixtureId(Kind.STORED_CONFIGURATION, "produced");
-        shell.addRoot(field, "DeityGroup.members", detail("Field editor"));
+        shell.addRoot(field, "EgyptianDeityGroup.members", detail("Field editor"));
         shell.addChild(field, new FixtureId(Kind.STORED_CONFIGURATION, "definition"),
                 "Definition", detail("Field definition editor"));
         shell.addChild(field, produced, "Produced by", detail("Source summary"));
@@ -155,16 +155,22 @@ class TreeAndDetailLayoutIsCheckedInTest {
         JPanel operation = detail("Fetch operation");
         var fetch = navigator.addAction(wikipedia, "fetch", "Fetch selected articles",
                 operation, null);
-        JTabbedPane results = new JTabbedPane();
-        results.addTab("Articles — 2", new JLabel("articles"));
-        results.addTab("Sections — 9", new JLabel("sections"));
+        WorkbenchResultViews results = new WorkbenchResultViews();
+        results.addResultTab("Articles", fixtureItems("Article", 2), new JLabel("articles"));
+        results.addResultTab("Sections", fixtureItems("Section", 9), new JLabel("sections"));
         navigator.publishResults(fetch, results, 0);
         navigator.expandSources();
         return navigator;
     }
 
+    private static List<? extends objectview.Viewable> fixtureItems(String type, int count) {
+        return java.util.stream.IntStream.range(0, count)
+                .mapToObj(index -> new DynamicViewable(type + index, type + " " + index)).toList();
+    }
+
     private static void describeFixture(StringBuilder out, JTree tree) {
-        walk(tree, (outLine, item, depth) -> {
+        walk(tree, (outLine, node, depth) -> {
+            var item = (TreeAndDetailPanel.Item<?>) node.getUserObject();
             FixtureId id = (FixtureId) item.id();
             outLine.append("  ".repeat(depth)).append(id.kind().caption)
                     .append(": ").append(item.caption()).append('\n');
@@ -172,8 +178,8 @@ class TreeAndDetailLayoutIsCheckedInTest {
     }
 
     private static void describeCaptions(StringBuilder out, JTree tree) {
-        walk(tree, (outLine, item, depth) -> outLine.append("  ".repeat(depth))
-                .append(item.caption()).append('\n'), out);
+        walk(tree, (outLine, node, depth) -> outLine.append("  ".repeat(depth))
+                .append(node).append('\n'), out);
     }
 
     private static void walk(JTree tree, Line line, StringBuilder out) {
@@ -185,9 +191,7 @@ class TreeAndDetailLayoutIsCheckedInTest {
 
     private static void walk(DefaultMutableTreeNode node, int depth,
             Line line, StringBuilder out) {
-        TreeAndDetailPanel.Item<?> item =
-                (TreeAndDetailPanel.Item<?>) node.getUserObject();
-        line.append(out, item, depth);
+        line.append(out, node, depth);
         for (int index = 0; index < node.getChildCount(); index++) {
             walk((DefaultMutableTreeNode) node.getChildAt(index), depth + 1, line, out);
         }
@@ -220,6 +224,6 @@ class TreeAndDetailLayoutIsCheckedInTest {
 
     @FunctionalInterface
     private interface Line {
-        void append(StringBuilder out, TreeAndDetailPanel.Item<?> item, int depth);
+        void append(StringBuilder out, DefaultMutableTreeNode node, int depth);
     }
 }

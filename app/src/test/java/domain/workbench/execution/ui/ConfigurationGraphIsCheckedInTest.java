@@ -35,20 +35,20 @@ class ConfigurationGraphIsCheckedInTest {
                 pid -> properties.getOrDefault(pid, ""));
         var foldedView = overview.overview();
         String folded = ConfigurationGraphOverview.describe(foldedView);
-        String group = ConfigurationGraphOverview.describe(overview.focus("DeityGroup"));
-        String assessor = ConfigurationGraphOverview.describe(overview.focus("AssessorOfMaat"));
+        String group = ConfigurationGraphOverview.describe(overview.focus("EgyptianDeityGroup"));
+        String assessor = ConfigurationGraphOverview.describe(overview.focus("MaatAssessorRecord"));
         String cavern = ConfigurationGraphOverview.describe(overview.focus("CavernDeityEntry"));
-        assertTrue(folded.contains("box DeityGroup [fields folded]"), folded);
+        assertTrue(folded.contains("box Group template · Groups of Egyptian deities (EgyptianDeityGroup) [fields folded]"), folded);
         var ogdoad = foldedView.model().edges().stream().filter(edge -> edge.sourceId().equals("selection:Ogdoad only")
                 && edge.targetId().equals("OgdoadMemberAdmission")).findFirst().orElseThrow();
         assertTrue(foldedView.details().get(ogdoad.id()).path() instanceof ConfigurationPaths.GraphProducer);
-        assertTrue(group.contains("DeityGroup → Field · Members (DeityGroup.members): uses as members (field)"), group);
-        assertTrue(assessor.contains("Field · Groups (AssessorOfMaat.groups) → DeityGroup: accepts (field)"), assessor);
-        assertTrue(cavern.contains("Field · Groups (CavernDeityEntry.groups) → DeityGroup: accepts (field)"), cavern);
+        assertTrue(group.contains("Group template · Groups of Egyptian deities (EgyptianDeityGroup) → Field · Members (EgyptianDeityGroup.members): uses as members (field)"), group);
+        assertTrue(assessor.contains("MaatAssessorRecord.groups) → Group template · Groups of Egyptian deities"), assessor);
+        assertTrue(cavern.contains("CavernDeityEntry.groups) → Group template · Groups of Egyptian deities"), cavern);
 
         String report = "# Egyptian Gods — configuration graph (clean Build)\n\n## Overview\n" + folded
-                + "\n## DeityGroup fields in focus\n" + group
-                + "\n## AssessorOfMaat fields in focus\n" + assessor;
+                + "\n## EgyptianDeityGroup fields in focus\n" + group
+                + "\n## MaatAssessorRecord fields in focus\n" + assessor;
         Path golden = Path.of("../docs/configuration-graph.txt");
         if (Boolean.getBoolean("configuration.graph.write")) Files.writeString(golden, report);
         assertEquals(Files.readString(golden), report,

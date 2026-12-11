@@ -11,7 +11,7 @@ The plan, in context, is in `docs/datasource-architecture.html`.
 
 ## The problem
 
-A collection field such as `DeityGroup.members` can be fed by several configured sources that
+A group's Members can be fed by several configured sources that
 disagree. Today the reader settles each disagreement by hand with a curation correction. The
 Egyptian gods project made two such decisions on 2026-11-28, and both followed one pattern:
 
@@ -45,8 +45,8 @@ Theban Triad's sentence recipe, the Nephthys-only admission) were that work done
 group at a time and then frozen into class configuration. Discovery does it once for every owner
 of a class.
 
-**Scope.** One membership field of one owner class, for example `DeityGroup.members`, over the
-loaded instances.
+**Scope.** One configured member collection, such as Members on the Groups of Egyptian deities
+template, over its loaded groups.
 
 **What it measures**, from retained evidence only:
 
@@ -296,9 +296,10 @@ including Nephthys, while a member-side Wikidata claim points from Mut to Ennead
 whether to **Keep the listed 9 members** or add Mut. Ogdoad's Wikidata group-side list agrees with its
 member-side claims, so Build accepts its eight members without asking.
 
-The policy and source settings belong to **DeityGroup → Fields → members**. In the Keep
-dialog, **View membership configuration…** moves the field editor into a read-only
-**Configuration** tab beside **Explanation**, which describes **DeityGroup.members**, not the whole class.
+The policy and sources belong to **Group templates → Groups of Egyptian deities → Members**.
+The template has no description class and accepts `DeityGroupMember` instances. In the Keep
+dialog, **View membership configuration…** shows the template's saved Members settings in
+read-only **Configuration** and **Explanation** tabs.
 The Wikidata relationships are listed in
 **Configuration** with clickable properties, direction, and claim kind. Clicking again brings that window forward;
 closing either window returns the editor to the workbench. **View sources and member

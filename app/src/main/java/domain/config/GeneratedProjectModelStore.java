@@ -96,6 +96,42 @@ public final class GeneratedProjectModelStore {
     })
     private abstract static class GraphNodeConditionJson { }
 
+    /**
+     * A group template's records are rebuilt from the template on load and on every template
+     * edit, and only the template is written. A change made to those records directly would
+     * therefore disappear without a word, so a save refuses it and names the template. Both
+     * sides pass through the same save normalization first, so only a real difference refuses.
+     */
+    public void refuseChangedGroupRecords(GeneratedProjectModel model) throws IOException {
+        var templates = model.groupTemplates().stream().filter(template -> template.acquisition() != null).toList();
+        if (templates.isEmpty()) return;
+        var current = model.copy();
+        var rebuilt = model.copy();
+        rebuilt.restoreGroupRecords();
+        normalizeForSave(current);
+        normalizeForSave(rebuilt);
+        var changed = new java.util.ArrayList<String>();
+        for (var template : templates) {
+            if (!mapper.writeValueAsString(current.groupRecord(template.id()))
+                    .equals(mapper.writeValueAsString(rebuilt.groupRecord(template.id())))) {
+                changed.add("“" + template.name() + "”");
+            }
+        }
+        if (!changed.isEmpty()) {
+            throw new IOException("Changes to the groups from the group template " + String.join(", ", changed)
+                    + " would be lost, because those groups are defined by the template. "
+                    + "Make the change in the group template, then save.");
+        }
+    }
+
+    private static void normalizeForSave(GeneratedProjectModel model) {
+        OwnedClassSemantics.synchronizeOwnerReferences(model);
+        model.ensureDeclarationIdentities();
+        PopulationSourceBindings.synchronize(model);
+        ClassSourceBindings.synchronize(model);
+        FieldSourceBindings.synchronizeForSave(model);
+    }
+
     public void save(
             GeneratedProjectModel model,
             File file) throws IOException {
@@ -105,6 +141,7 @@ public final class GeneratedProjectModelStore {
                     "model must not be null");
         }
 
+        refuseChangedGroupRecords(model);
         OwnedClassSemantics.synchronizeOwnerReferences(model);
         model.ensureDeclarationIdentities();
         GeneratedProjectModelValidator.ValidationResult validation =
@@ -213,6 +250,7 @@ public final class GeneratedProjectModelStore {
         JsonNode tree = mapper.readTree(file);
         migrateRemovedCanonicalKind(tree);
         GeneratedProjectModel model = mapper.treeToValue(tree, GeneratedProjectModel.class);
+        model.restoreGroupRecords();
         OwnedClassSemantics.migrateLegacy(model);
         model.ensureDeclarationIdentities();
         model.reconcileSourceBindingTargets();

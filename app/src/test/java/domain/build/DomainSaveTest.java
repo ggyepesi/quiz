@@ -133,6 +133,14 @@ class DomainSaveTest {
         assertEquals(DomainSave.signature(plain), DomainSave.signature(edited));
     }
 
+    @Test void showingAClassOnlyInGroupsDoesNotMakeRawInstancesStale() {
+        GeneratedProjectModel plain = movies("P840");
+        GeneratedProjectModel edited = plain.copy();
+        edited.rootClass().groupMembersOnly(true);
+
+        assertEquals(DomainSave.signature(plain), DomainSave.signature(edited));
+    }
+
     @Test void refreshedDescriptiveValuesDoNotChangeTheSignature() {
         GeneratedProjectModel one = modelWithDescriptiveVocabulary("NomineeType", "Q5");
         GeneratedProjectModel refreshed =

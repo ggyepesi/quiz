@@ -191,11 +191,13 @@ public final class WikipediaTableRowInstanceEvidenceProvider
                                         .filter(cell -> !cell.text().isBlank())
                                         .map(cell -> cell.column() + ": " + cell.text())
                                         .toList()));
-                        instanceFields.add(EnrichmentProposal.InstanceField.references(
-                                spec.sourceField(), List.of(
-                                        new EnrichmentProposal.TypedReference(
-                                                request.subject().type(),
-                                                request.subject().targetId()))));
+                        if (!spec.sourceField().isBlank()) {
+                            instanceFields.add(EnrichmentProposal.InstanceField.references(
+                                    spec.sourceField(), List.of(
+                                            new EnrichmentProposal.TypedReference(
+                                                    request.subject().type(),
+                                                    request.subject().targetId()))));
+                        }
                         if (!spec.referencesField().isBlank() && !linked.isEmpty()) {
                             instanceFields.add(EnrichmentProposal.InstanceField.references(
                                     spec.referencesField(), linked));

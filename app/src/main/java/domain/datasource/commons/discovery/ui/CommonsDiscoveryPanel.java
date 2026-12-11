@@ -19,6 +19,8 @@ import domain.workbench.execution.ui.SwingQuerySession;
 import domain.datasource.discovery.ui.DiscoveryResultListener;
 import work.QueryContext;
 
+import domain.workbench.ui.WorkbenchResultViews;
+
 import javax.swing.*;
 import java.awt.*;
 import java.util.LinkedHashMap;
@@ -46,8 +48,7 @@ public final class CommonsDiscoveryPanel extends JPanel implements AutoCloseable
     private final JLabel resultStatus = new JLabel(
             "Select exact entities, then fetch their structured Commons depictions.");
 
-    private final JTabbedPane resultTabs =
-            new domain.workbench.ui.WorkbenchResultViews();
+    private final WorkbenchResultViews resultTabs = new WorkbenchResultViews();
     private final BoundedInstanceSelection selection;
     private DiscoveryResultListener resultListener = DiscoveryResultListener.NONE;
     private boolean closed;
@@ -162,7 +163,7 @@ public final class CommonsDiscoveryPanel extends JPanel implements AutoCloseable
                 domain.fieldTypes(className));
         connected.addSection("Commons media", MediaRepresentation.class, result.media());
         connected.build(1);
-        resultTabs.addTab("Connected objects — " + result.media().size(), connected);
+        resultTabs.addResultTab("Connected objects", result.media(), connected);
 
         MediaGroup root = groups(result.media(), subjects);
         GroupMembersView grouped = new GroupMembersView(root, group -> {
@@ -179,11 +180,10 @@ public final class CommonsDiscoveryPanel extends JPanel implements AutoCloseable
         grouped.groups().setStatusText(
                 "Read-only discovery groups; they are not saved to the project");
         grouped.selectGroup(root, true);
-        resultTabs.addTab("Groups", grouped);
+        resultTabs.addResultTab("Groups", List.copyOf(root.getMembers()), grouped);
 
         if (!result.withoutMedia().isEmpty()) {
-            resultTabs.addTab("No structured depiction — "
-                    + result.withoutMedia().size(),
+            resultTabs.addResultTab("No structured depiction", result.withoutMedia(),
                     selection.instanceView(result.withoutMedia(), className, ignored -> { }));
         }
         long withCreator = result.media().stream()
@@ -339,7 +339,7 @@ public final class CommonsDiscoveryPanel extends JPanel implements AutoCloseable
                 .emptyMessage("No Commons request has run. Select exact entities, then "
                         + "press Fetch selected entities.")
                 .build();
-        resultTabs.addTab("Connected objects — 0", empty);
+        resultTabs.addResultTab("Connected objects", List.of(), empty);
     }
 
     private void invalidateResults(String message) {

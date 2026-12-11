@@ -291,7 +291,7 @@ public class SingleRootClassModelPanel extends JPanel {
     }
 
     private void selectFieldByName(String className, String fieldName) {
-        for (GeneratedClassModel cls : projectModel.classes()) {
+        for (GeneratedClassModel cls : projectModel.declaredClasses()) {
             if (className != null && !className.equals(cls.className())) {
                 continue;
             }
@@ -588,7 +588,7 @@ public class SingleRootClassModelPanel extends JPanel {
     }
 
     private void addPopulation() {
-        String[] classes = projectModel.classes().stream()
+        String[] classes = projectModel.declaredClasses().stream()
                 .map(GeneratedClassModel::className).toArray(String[]::new);
         if (classes.length == 0) return;
         var selected = selectedUserObject();
@@ -626,7 +626,7 @@ public class SingleRootClassModelPanel extends JPanel {
             imports.put(use.modelName(), node);
             usesNode.add(node);
         }
-        for (GeneratedClassModel cls : projectModel.classes()) {
+        for (GeneratedClassModel cls : projectModel.declaredClasses()) {
             DefaultMutableTreeNode classNode =
                     new DefaultMutableTreeNode(cls);
 

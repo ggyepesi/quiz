@@ -18,6 +18,7 @@ public record ProductClass(String className,
                            String baseClassName,
                            boolean entityIdentity,
                            boolean quizInput,
+                           boolean standaloneInstances,
                            List<ProductField> fields) {
 
     public ProductClass(String className, String displayName,
@@ -34,6 +35,11 @@ public record ProductClass(String className,
     public ProductClass(String className, String displayName, String baseClassName,
                         boolean entityIdentity, List<ProductField> fields) {
         this(className, displayName, baseClassName, entityIdentity, true, fields);
+    }
+
+    public ProductClass(String className, String displayName, String baseClassName,
+                        boolean entityIdentity, boolean quizInput, List<ProductField> fields) {
+        this(className, displayName, baseClassName, entityIdentity, quizInput, true, fields);
     }
 
     public ProductField field(String name) {

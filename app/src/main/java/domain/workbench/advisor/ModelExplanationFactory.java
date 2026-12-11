@@ -37,13 +37,13 @@ public final class ModelExplanationFactory {
         if (project == null) {
             return emptyModel();
         }
-        int classes = project.classes().size();
-        int fields = project.classes().stream()
+        int classes = project.declaredClasses().size();
+        int fields = project.declaredClasses().stream()
                             .filter(java.util.Objects::nonNull)
                             .mapToInt(c -> c.fields().size())
                             .sum();
         List<String> advice = new ArrayList<>();
-        long unmapped = project.classes().stream()
+        long unmapped = project.declaredClasses().stream()
                                .filter(java.util.Objects::nonNull)
                                .flatMap(c -> c.fields().stream())
                                .filter(java.util.Objects::nonNull)

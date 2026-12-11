@@ -118,9 +118,13 @@ The group outline searches and optionally orders captions only; heterogeneous gr
 not create a synthetic shared field configuration. The selected group's parallel member view is
 still an ordinary `SearchableView` and owns the full Search/Sort/View controls for those members.
 Click a group caption to select it. Use the disclosure arrow to expand or collapse its branch.
+Group outlines and workbench action trees use ObjectView's group tree. A result group's
+members are the actual rows in its result view. The tree counts those members and places the
+count first in workbench navigation so it stays visible in a narrow outline.
 Membership evidence, when retained, is a read-only field of the group. The **Members** tab
-shows its source link once above the corresponding member rows. The evidence comes from
-the saved data and opens without making a datasource request.
+shows its source link once above the corresponding member rows. The evidence is available
+without making a datasource request. A group accepted from a Wikipedia pair preview keeps
+its exact revision under **Group source**, both in the working project and after saving.
 For a category-populated group, **Group source** shows the configured category only
 when the group's article has retained evidence for that category. This explains the
 group's inclusion, independently of its member count or their evidence. **Member
@@ -135,11 +139,15 @@ Show instances action. Its heading names the group and the member class when the
 has a declared class. That heading links to the ordinary description card when the group
 has a description instance. A text description appears directly in the heading. In **Show
 instances**, the pane has **Members**, plus **Children** when the selected group has child groups.
-Each class keeps its own instance panel. **Show instances** adds one outline per configured
-member class beside those panels. Its top-level rows are the actual root groups. For example,
+Each class keeps its own instance panel. An instance explicitly assigned to two classes
+appears in both panels. **Show instances** adds one outline per member class with groups beside
+those panels. Authored groups and groups from templates for that class share the outline. Its
+top-level rows are the actual root groups. For example,
 league and stadium groups share **Sport Team groups**, and **SportTeam** shows all team cards.
 Links from **Members** go to the corresponding class panel. The **Children** tab navigates
-between group nodes in the outline.
+between group nodes in the outline. When a membership policy decides the group list,
+the source record labels its acquired values **Membership candidates**. The group's
+**Members** tab shows the saved list with any curation applied.
 A **Group template** chooses a class or named population for its group records. It
 configures the member class and Members source independently of the outline. The outline can
 read child links directly or derive them from parent links within the selected population.
@@ -179,9 +187,15 @@ through the existing navigation registry (#584). Hiding a class still excludes i
 shared search until it is shown again. Instance tabs and hit-navigation tabs with search matches
 get the same marker from their existing search engines, without re-running the search or changing tabs.
 In a multi-instance view the shared search query follows the selected group's displayed children
-or members. Changing the instance page selects a navigator on that page, and
-choosing a hit-navigation tab reveals its instance page. Search, Sort and View Config open on the
-class selected in hit navigation. Clearing the search clears the markers.
+or members and the selected decision tab of each graph result. Changing the instance page selects
+a navigator on that page, and choosing a hit-navigation tab reveals its instance page. Search,
+Sort and View Config open on the section selected in hit navigation. Clearing the search clears
+the markers.
+In Unified Workbench, the instances window shows published class panels and groups. **Show
+only in groups** keeps the class's cards within their groups and its schema available for
+references, while hiding the standalone class panel in the instances window, web app and QuizApp.
+Build results show each graph's saved candidates, decisions and reasons. **Review graph decisions**
+under **Build project** reopens the saved annotations for inspection and editing.
 The shared Back action restores the originating tab and
 scroll position; manual tab changes and search-hit navigation do not create a Back entry.
 In the workbench, **To window** moves one whole section, including both panes of a group.

@@ -77,7 +77,7 @@ class GenerateDomainPipelineTest {
 
         var retained = phase.details().stream()
                 .filter(line -> line.contains("Rendered.Members")).findFirst().orElseThrow();
-        assertEquals("DeityGroup.members — English Wikipedia infobox row Rendered.Members"
+        assertEquals("EgyptianDeityGroup.members — English Wikipedia infobox row Rendered.Members"
                 + " — group-side membership list — retains source evidence", retained);
         var examples = phase.explanation().examples().toString();
         assertTrue(examples.contains("Rendered.Members"), examples);

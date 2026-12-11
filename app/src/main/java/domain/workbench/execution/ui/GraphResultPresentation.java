@@ -42,6 +42,29 @@ public final class GraphResultPresentation {
                 shapeSample(result), decorator(result));
     }
 
+    /** The decisions used by Build, including manual choices and rejected paths. */
+    public static QueryObjectResultPanel.GroupedSection buildResult(GraphDiscoveryResultStore.Artifact result) {
+        var accepted = result.acceptedIdentities();
+        var awaiting = java.util.Set.copyOf(result.awaitingDecision());
+        Map<String, List<Viewable>> partitions = new LinkedHashMap<>();
+        for (String decision : List.of("Accepted", "Review", "Rejected")) {
+            partitions.put(decision, new java.util.ArrayList<>());
+        }
+        Map<Viewable, WikidataDynamicObject> annotations = annotationsByCandidate(result);
+        for (var annotation : result.instances()) {
+            Viewable card = candidate(annotation);
+            String decision = accepted.contains(card.getIdentifier()) ? "Accepted"
+                    : awaiting.contains(annotation) ? "Review" : "Rejected";
+            partitions.get(decision).add(card);
+        }
+        return QueryObjectResultPanel.GroupedSection.presented(candidates(result.instances()), partitions,
+                List.of(), List.of(), shapeSample(result), card -> {
+                    var annotation = annotations.get(card);
+                    return decoration(annotation, annotation != null && !accepted.contains(card.getIdentifier())
+                            && GraphDiscoveryResultStore.included(annotation));
+                });
+    }
+
     public static Viewable candidate(WikidataDynamicObject annotation) {
         Object value = annotation == null ? null
                 : annotation.get(GraphDiscoveryResultStore.ANNOTATED_INSTANCE);
@@ -102,6 +125,10 @@ public final class GraphResultPresentation {
     }
 
     public static JComponent decoration(WikidataDynamicObject annotation) {
+        return decoration(annotation, false);
+    }
+
+    private static JComponent decoration(WikidataDynamicObject annotation, boolean pathRejected) {
         if (annotation == null) return null;
         JPanel panel = new JPanel();
         panel.setOpaque(false);
@@ -123,6 +150,7 @@ public final class GraphResultPresentation {
         if (reason != null && !String.valueOf(reason).isBlank()) {
             panel.add(new JLabel("Reason: " + reason));
         }
+        if (pathRejected) panel.add(new JLabel("No accepted path reaches this candidate."));
         return panel.getComponentCount() == 0 ? null : panel;
     }
 

@@ -12,12 +12,7 @@
     "artifact" : "egyptiangods.snapshot.json"
   }, {
     "declarationId" : "decl:67e3acb9-98d5-43b2-bbd2-748d22ffd758",
-    "name" : "AssessorOfMaat",
-    "kind" : "CLASS",
-    "artifact" : "egyptiangods.snapshot.json"
-  }, {
-    "declarationId" : "decl:6184ac84-21fa-4382-86ee-220f84220e21",
-    "name" : "DeityGroup",
+    "name" : "MaatAssessorRecord",
     "kind" : "CLASS",
     "artifact" : "egyptiangods.snapshot.json"
   }, {
@@ -31,13 +26,13 @@
     "kind" : "GRAPH",
     "artifact" : "ogdoadmemberadmission.graph.snapshot.json"
   }, {
-    "declarationId" : "decl:abf921f9-e8f4-480d-a314-a5f280e9e070",
-    "name" : "EnneadMemberAdmission",
-    "kind" : "GRAPH",
-    "artifact" : "enneadmemberadmission.graph.snapshot.json"
-  }, {
     "declarationId" : "decl:e19323a6-bdce-4f04-89da-4594918a0724",
     "name" : "CavernDeityEntry",
+    "kind" : "CLASS",
+    "artifact" : "egyptiangods.snapshot.json"
+  }, {
+    "declarationId" : "decl:6184ac84-21fa-4382-86ee-220f84220e21",
+    "name" : "EgyptianDeityGroup",
     "kind" : "CLASS",
     "artifact" : "egyptiangods.snapshot.json"
   }, {
@@ -46,15 +41,10 @@
     "kind" : "POPULATION",
     "artifact" : "egyptiangods.model.json"
   }, {
-    "declarationId" : "decl:54f3ea58-0f36-43eb-b9b6-8fc6c5fe3aa9",
-    "name" : "Ennead only",
-    "kind" : "POPULATION",
-    "artifact" : "egyptiangods.model.json"
-  }, {
-    "declarationId" : "decl:f0110951-6a12-4fb8-9437-bc4ce179f699",
-    "name" : "Nephthys",
-    "kind" : "POPULATION",
+    "declarationId" : "decl:ab7f778d-9827-54c2-b910-4c97efb25375",
+    "name" : "Groups of Egyptian deities",
+    "kind" : "GROUP_TEMPLATE",
     "artifact" : "egyptiangods.model.json"
   } ],
-  "snapshotSignature" : "model-v2:d41daae1a07e049ac0b30fa531aefc7bd527cbb61c21cc8f68debeaab1dc5419"
+  "snapshotSignature" : "model-v2:cd0e849f24673df602777192132ca2748f79b82d17f44628bf825ffb7304c436"
 }

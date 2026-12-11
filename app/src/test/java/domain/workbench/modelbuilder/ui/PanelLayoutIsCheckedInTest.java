@@ -161,12 +161,12 @@ class PanelLayoutIsCheckedInTest {
 
         var egypt = new domain.config.GeneratedProjectModelStore().load(
                 new java.io.File("../data/wikidata/egyptiangods/egyptiangods.model.json"));
-        var members = egypt.findClass("DeityGroup").fields().stream()
+        var members = egypt.findClass("EgyptianDeityGroup").fields().stream()
                 .filter(value -> value.name().equals("members")).findFirst().orElseThrow();
         FieldSourcePanel groupField = new FieldSourcePanel();
         groupField.setProjectModel(egypt);
         groupField.edit(members);
-        describe(actual, "Corroborated membership policy - DeityGroup.members", groupField);
+        describe(actual, "Corroborated membership policy - EgyptianDeityGroup.members", groupField);
         var infobox = groupField.configurationTree().nodes().stream().filter(node ->
                 node.caption().equals("Wikipedia — Rendered infobox row links")).findFirst().orElseThrow();
         groupField.configurationTree().select(infobox.id());

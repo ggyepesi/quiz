@@ -90,6 +90,15 @@ final class ConfigurationGraphOverview {
                 default -> { }
             }
         }
+        for (var clazz : project.classes()) {
+            for (var field : clazz.fields()) {
+                var template = project.findGroupTemplate(field.membershipTemplateId());
+                if (template == null || template.acquisition() == null) continue;
+                connect(clazz.className() + "." + field.name(), template.acquisition().recordName(),
+                        EdgeKind.FIELD, "member of", "Links to the groups that list this instance as a member.",
+                        fieldPath(clazz.className(), field.name()));
+            }
+        }
         fieldOwners.forEach((field, owner) -> {
             if (!groupFields.contains(new Endpoints(owner, field))) {
                 var detail = details.get(field);
@@ -132,7 +141,13 @@ final class ConfigurationGraphOverview {
                     .map(path -> path.destination().section() + "\n" + path.overview(names)).toList();
             if (!classSettings.isEmpty()) explanation += "\n\n" + String.join("\n\n", classSettings);
         }
-        addNode(name, name, MembershipPattern.superclassOnlyInConfiguration(clazz, project) ? 3 : 1,
+        String caption = name;
+        if (project.groupAcquisitionRecord(name)) {
+            var template = GroupTemplate.forSource(project, clazz);
+            caption = "Group template · " + template.name();
+            explanation = "Description class: Void\nMember class: " + template.memberClassName();
+        }
+        addNode(name, caption, MembershipPattern.superclassOnlyInConfiguration(clazz, project) ? 3 : 1,
                 GraphViewModel.State.DEFAULT, explanation, classPaths.isEmpty() ? null : name);
     }
 

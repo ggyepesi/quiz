@@ -44,7 +44,7 @@ class BuildSourcesTest {
         assertEquals(List.of(plan.get(1), plan.get(5)), ProjectBuild.wikipediaLinkSteps(model, plan));
         var sources = BuildSources.of(model, plan);
         assertTrue(sources.stream().anyMatch(BuildSources.Source::scheduled));
-        assertTrue(mappings(sources).filter(m -> m.target().equals("DeityGroup.members"))
+        assertTrue(mappings(sources).filter(m -> m.target().equals("EgyptianDeityGroup.members"))
                 .flatMap(m -> m.placements().stream())
                 .noneMatch(p -> p.stage() == SourceEffect.Stage.BUILD));
     }
@@ -76,10 +76,10 @@ class BuildSourcesTest {
         assertEquals("lead sentence → Summary; Infobox: Symbol → Symbol", article.provides());
         var animal = find(wikipedia, "EgyptianDeity", BuildSources.Role.EVIDENCE, "Wikipedia categories");
         assertTrue(animal.provides().contains("evidence for Associated Animal"));
-        assertTrue(find(wikipedia, "DeityGroup", BuildSources.Role.DISCOVERY, "Wikipedia category")
+        assertTrue(find(wikipedia, "EgyptianDeityGroup", BuildSources.Role.DISCOVERY, "Wikipedia category")
                 .how().contains("direct articles"));
-        var membership = find(wikipedia, "DeityGroup", BuildSources.Role.EVIDENCE, "Infobox row links");
-        assertEquals("DeityGroup.members", membership.target());
+        var membership = find(wikipedia, "EgyptianDeityGroup", BuildSources.Role.EVIDENCE, "Infobox row links");
+        assertEquals("EgyptianDeityGroup.members", membership.target());
         assertTrue(membership.provides().contains("Members"));
     }
 
@@ -89,18 +89,18 @@ class BuildSourcesTest {
         assertEquals(List.of("Wikidata", "Wikipedia"), sources.stream().map(BuildSources.Source::name).toList());
         assertTrue(sources.stream().allMatch(source -> source.provider() != null));
 
-        var wikidata = find(source(sources, "Wikidata"), "DeityGroup", BuildSources.Role.LINKS, "Relation routes");
+        var wikidata = find(source(sources, "Wikidata"), "EgyptianDeityGroup", BuildSources.Role.LINKS, "Relation routes");
         assertTrue(wikidata.provides().contains("Listed members (group-side list)"), wikidata.provides());
         assertTrue(wikidata.provides().contains("Members with part of group (member-side claims)"), wikidata.provides());
         assertTrue(wikidata.provides().contains("Members of group (member-side claims)"), wikidata.provides());
-        assertEquals("DeityGroup.members", wikidata.target());
+        assertEquals("EgyptianDeityGroup.members", wikidata.target());
 
-        var wikipedia = find(source(sources, "Wikipedia"), "DeityGroup", BuildSources.Role.EVIDENCE, "Infobox row links");
+        var wikipedia = find(source(sources, "Wikipedia"), "EgyptianDeityGroup", BuildSources.Role.EVIDENCE, "Infobox row links");
         assertTrue(wikipedia.provides().contains("Infobox row: Members (group-side list)"), wikipedia.provides());
-        assertEquals("DeityGroup.members", wikipedia.target());
+        assertEquals("EgyptianDeityGroup.members", wikipedia.target());
         assertFalse(BuildSources.describe(sources).contains("reuse a saved choice for the same evidence"));
 
-        var owner = model.findClass("DeityGroup");
+        var owner = model.findClass("EgyptianDeityGroup");
         var field = owner.fields().stream().filter(candidate -> candidate.name().equals("members"))
                 .findFirst().orElseThrow();
         String explanation = CorroboratedMembershipInputs.describe(model, owner, field);

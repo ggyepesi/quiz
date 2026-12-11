@@ -30,8 +30,8 @@ class MembershipSourcesAreCheckedInTest {
         var domain = DomainCatalog.open(snapshot.toFile(), modelFile.toFile(),
                 DomainStorage.in(directory.getParent().toFile()));
         var scope = MembershipSourceDiscovery.scopes(model).stream()
-                .filter(value -> value.toString().equals("DeityGroup.members")).findFirst().orElseThrow();
-        String actual = "# Egyptian Gods — retained membership evidence for DeityGroup.members\n"
+                .filter(value -> value.toString().equals("EgyptianDeityGroup.members")).findFirst().orElseThrow();
+        String actual = "# Egyptian Gods — retained membership evidence for EgyptianDeityGroup.members\n"
                 + MembershipSourceDiscovery.describe(scope, MembershipSourceDiscovery.inspect(domain, model, scope));
 
         Path actualFile = GOLDEN.resolveSibling("membership-sources.actual.txt");

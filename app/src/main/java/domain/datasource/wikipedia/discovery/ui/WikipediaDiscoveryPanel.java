@@ -22,6 +22,8 @@ import domain.workbench.execution.ui.SwingQuerySession;
 import domain.datasource.discovery.ui.DiscoveryResultListener;
 import work.QueryContext;
 
+import domain.workbench.ui.WorkbenchResultViews;
+
 import javax.swing.*;
 import java.awt.*;
 import java.util.ArrayList;
@@ -65,8 +67,7 @@ public final class WikipediaDiscoveryPanel extends JPanel implements AutoCloseab
     private final JLabel resultStatus = new JLabel(
             "Select instances, then analyze retained articles or fetch them from Wikipedia.");
 
-    private final JTabbedPane resultTabs =
-            new domain.workbench.ui.WorkbenchResultViews();
+    private final WorkbenchResultViews resultTabs = new WorkbenchResultViews();
     private ProjectBacking project;
     private FieldRulePromoter promoter;
     private final BoundedInstanceSelection selection;
@@ -225,7 +226,8 @@ public final class WikipediaDiscoveryPanel extends JPanel implements AutoCloseab
                 ? "Fetch or analyze articles to discover structural groups"
                 : "Select a read-only structural group; nothing here is saved");
         structuralGroupsView.selectGroup(root, true);
-        resultTabs.addTab("Structural groups — " + count, structuralGroupsView);
+        resultTabs.addResultTab("Structural groups",
+                analysis == null ? List.of() : List.copyOf(root.getMembers()), structuralGroupsView);
     }
 
     private int addStructuralFacet(DiscoveryGroup root, String name,
@@ -502,7 +504,7 @@ public final class WikipediaDiscoveryPanel extends JPanel implements AutoCloseab
                 .collapsible(true)
                 .selectionSetListener(selection)
                 .build();
-        resultTabs.addTab(title + " — " + values.size(), view);
+        resultTabs.addResultTab(title, values, view);
         return view;
     }
 

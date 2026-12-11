@@ -33,26 +33,14 @@ EgyptianDeity
     - Equivalent ← P460 — configured at EgyptianDeity → Fields → equivalent → Statement property — Build: 1 · Generate project; 6 · Generate project
     - Worshipped By ← P1049 — configured at EgyptianDeity → Fields → worshippedBy → Statement property — Build: 1 · Generate project; 6 · Generate project
     - Symbolized By ← P4878 — configured at EgyptianDeity → Fields → symbolizedBy → Statement property — Build: 1 · Generate project; 6 · Generate project
-AssessorOfMaat
+MaatAssessorRecord
   Identity and names: Wikidata id (QID) · Label · Also known as
     How: Uses the Wikidata item’s QID as its identity.
          Matches the Wikidata item by QID and reads its names.
     When: Generate, Enrich: sets identity and names
-    - Wikidata id (QID) — configured at AssessorOfMaat → Identity — Build: 1 · Generate project; 6 · Generate project
-    - Label — configured at AssessorOfMaat → Display name — Build: 1 · Generate project; 6 · Generate project
-    - Also known as — configured at AssessorOfMaat → Display name — Build: 1 · Generate project; 6 · Generate project
-DeityGroup
-  Identity and names: Wikidata id (QID) · Label · Also known as
-    How: Uses the Wikidata item’s QID as its identity.
-         Matches the Wikidata item by QID and reads its names.
-    When: Generate, Enrich: sets identity and names
-    - Wikidata id (QID) — configured at DeityGroup → Identity — Build: 1 · Generate project; 6 · Generate project
-    - Label — configured at DeityGroup → Display name — Build: 1 · Generate project; 6 · Generate project
-    - Also known as — configured at DeityGroup → Display name — Build: 1 · Generate project; 6 · Generate project
-  Links existing instances: Members ← Listed members (group-side list); Members with part of group (member-side claims); Members of group (member-side claims)
-    How: Starts at the item matched by QID and follows the configured statement paths.
-    When: Generate, Enrich: links already-loaded instances
-    - Members ← Listed members (group-side list); Members with part of group (member-side claims); Members of group (member-side claims) — configured at DeityGroup → Fields → members → 3 bounded relation routes — Build: 1 · Generate project; 6 · Generate project
+    - Wikidata id (QID) — configured at MaatAssessorRecord → Identity — Build: 1 · Generate project; 6 · Generate project
+    - Label — configured at MaatAssessorRecord → Display name — Build: 1 · Generate project; 6 · Generate project
+    - Also known as — configured at MaatAssessorRecord → Display name — Build: 1 · Generate project; 6 · Generate project
 CavernDeityEntry
   Identity and names: Wikidata id (QID) · Label · Also known as
     How: Uses the Wikidata item’s QID as its identity.
@@ -61,6 +49,18 @@ CavernDeityEntry
     - Wikidata id (QID) — configured at CavernDeityEntry → Identity — Build: 1 · Generate project; 6 · Generate project
     - Label — configured at CavernDeityEntry → Display name — Build: 1 · Generate project; 6 · Generate project
     - Also known as — configured at CavernDeityEntry → Display name — Build: 1 · Generate project; 6 · Generate project
+EgyptianDeityGroup
+  Identity and names: Wikidata id (QID) · Label · Also known as
+    How: Uses the Wikidata item’s QID as its identity.
+         Matches the Wikidata item by QID and reads its names.
+    When: Generate, Enrich: sets identity and names
+    - Wikidata id (QID) — configured at EgyptianDeityGroup → Identity — Build: 1 · Generate project; 6 · Generate project
+    - Label — configured at EgyptianDeityGroup → Display name — Build: 1 · Generate project; 6 · Generate project
+    - Also known as — configured at EgyptianDeityGroup → Display name — Build: 1 · Generate project; 6 · Generate project
+  Links existing instances: Members ← Listed members (group-side list); Members with part of group (member-side claims); Members of group (member-side claims)
+    How: Starts at the item matched by QID and follows the configured statement paths.
+    When: Generate, Enrich: links already-loaded instances
+    - Members ← Listed members (group-side list); Members with part of group (member-side claims); Members of group (member-side claims) — configured at EgyptianDeityGroup → Fields → members → 3 bounded relation routes — Build: 1 · Generate project; 6 · Generate project
 == Wikipedia ==
 EgyptianDeity
   Fills fields: Summary ← lead sentence · Symbol ← Infobox: Symbol
@@ -72,23 +72,23 @@ EgyptianDeity
     How: Follows the Wikipedia article link supplied by Wikidata. Wikipedia categories
     When: Generate: retains source evidence; Enrich: retains source evidence; Find data review: proposes changes for review
     - English Wikipedia categories 23 exact mapping(s) — configured at EgyptianDeity → Fields → associatedAnimal → Wikipedia categories — Build: 1 · Generate project; 6 · Generate project
-DeityGroup
+EgyptianDeityGroup
   Finds instances: Groups of Egyptian deities
     How: Reads direct articles in the configured category and resolves their Wikidata QIDs.
     When: Generate: decides which instances exist
-    - Groups of Egyptian deities — configured at DeityGroup → Population — Build: 1 · Generate project; 6 · Generate project
+    - Groups of Egyptian deities — configured at EgyptianDeityGroup → Population — Build: 1 · Generate project; 6 · Generate project
   Evidence for Members: table “List of names, provenances and tasks (Wilkinson et al)” · table “Deities of the first eleven caves (Hart)” for Q48803719 · table “Deities in the 10th cavern (Wilkinson)” for Q48803719 · Infobox row: Members (group-side list) · Wikipedia (English): Theban Triad (group-side list)
     How: Follows the Wikipedia article link supplied by Wikidata. Article table-row instances
          Follows the Wikipedia article link supplied by Wikidata. Reads links from the configured infobox row.
          Uses the exact sentence selected in curation. Build reads its Wikipedia article only if no copy is retained.
     When: Generate: retains source evidence; Enrich: retains source evidence; retains source evidence (only Q48803719); Find data review: proposes new instances, created only when accepted; proposes new instances, created only when accepted (only Q48803719); proposes changes for review; Build, before Save or Publish: retains source evidence
-    - table “List of names, provenances and tasks (Wilkinson et al)” — configured at DeityGroup → Fields → members → Table rows — section ‘Description > List of names, provenances and tasks (Wilkinson et al)’, display column ‘Name of the deity’ — Build: Enrich retains evidence; changes need review
+    - table “List of names, provenances and tasks (Wilkinson et al)” — configured at EgyptianDeityGroup → Fields → members → Table rows — section ‘Description > List of names, provenances and tasks (Wilkinson et al)’, display column ‘Name of the deity’ — Build: Enrich retains evidence; changes need review
       When: Enrich: retains source evidence; Find data review: proposes new instances, created only when accepted
-    - table “Deities of the first eleven caves (Hart)” for Q48803719 — configured at DeityGroup → Fields → members → Table rows — section ‘Description and partition > Deities of the first eleven caves (Hart)’, display column ‘Deities’ paired with ‘Cavern’, owner Q48803719 — Build: Enrich retains evidence; changes need review
+    - table “Deities of the first eleven caves (Hart)” for Q48803719 — configured at EgyptianDeityGroup → Fields → members → Table rows — section ‘Description and partition > Deities of the first eleven caves (Hart)’, display column ‘Deities’ paired with ‘Cavern’, owner Q48803719 — Build: Enrich retains evidence; changes need review
       When: Enrich: retains source evidence (only Q48803719); Find data review: proposes new instances, created only when accepted (only Q48803719)
-    - table “Deities in the 10th cavern (Wilkinson)” for Q48803719 — configured at DeityGroup → Fields → members → Table rows — section ‘Description and partition > Deities in the 10th cavern (Wilkinson)’, display column ‘Deities’ paired with ‘Beneficent deeds’, owner Q48803719 — Build: Enrich retains evidence; changes need review
+    - table “Deities in the 10th cavern (Wilkinson)” for Q48803719 — configured at EgyptianDeityGroup → Fields → members → Table rows — section ‘Description and partition > Deities in the 10th cavern (Wilkinson)’, display column ‘Deities’ paired with ‘Beneficent deeds’, owner Q48803719 — Build: Enrich retains evidence; changes need review
       When: Enrich: retains source evidence (only Q48803719); Find data review: proposes new instances, created only when accepted (only Q48803719)
-    - Infobox row: Members (group-side list) — configured at DeityGroup → Fields → members → Infobox row links — Rendered.Members — group-side membership list — Build: 1 · Generate project; 6 · Generate project
+    - Infobox row: Members (group-side list) — configured at EgyptianDeityGroup → Fields → members → Infobox row links — Rendered.Members — group-side membership list — Build: 1 · Generate project; 6 · Generate project
       When: Generate: retains source evidence; Enrich: retains source evidence; Find data review: proposes changes for review
     - Wikipedia (English): Theban Triad (group-side list) — configured at Saved curation → Wikipedia (English): Theban Triad → selected membership sentence — Build: 7 · Save project
       When: Build, before Save or Publish: retains source evidence

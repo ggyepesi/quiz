@@ -316,7 +316,8 @@ public final class ProductCompiler {
         // correct the answer for owned classes, because a part borrows its owner's QID
         // and so looked like an entity to anything reading the id alone.
         return new ProductClass(c.className(), c.displayClassName(),
-                c.baseClassName(), c.classKind().identityFromSource(), c.quizInput(), fields);
+                c.baseClassName(), c.classKind().identityFromSource(), c.quizInput(),
+                c.standaloneInstances() && !model.groupAcquisitionRecord(c.className()), fields);
     }
 
     private static ProductField compileField(
@@ -336,7 +337,8 @@ public final class ProductCompiler {
         String nested = reference ? target : null;
         ProductField field = new ProductField(f.name(), label, reference, collection, nested, structural,
                 type == FieldType.ENTITY);
-        return field.withDeclaration(f.renderMode().describe(field.asFieldRef(), ownerReference
+        String heading = f.corroboratedMembership() ? "Membership candidates" : f.name();
+        return field.withDeclaration(f.renderMode().describe(field.describe(heading), ownerReference
                 ? objectview.field.FieldRole.OWNER : objectview.field.FieldRole.NONE));
     }
 

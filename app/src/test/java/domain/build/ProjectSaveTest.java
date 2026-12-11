@@ -2,6 +2,8 @@ package domain.build;
 
 import dataset.DomainStorage;
 import domain.persistence.ProjectSaveGuard;
+import domain.provenance.WikidataRelationRouteMatch;
+import domain.provenance.WikidataSource;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import domain.runtime.SnapshotDomain;
@@ -454,7 +456,11 @@ class ProjectSaveTest {
             throws Exception {
         DomainStorage storage = DomainStorage.in(root.toFile());
         GeneratedProjectModel model = domain();
-        ProjectSave.plan(new ProjectSave.Input(model, run(model, member("Q1"), member("Q2")),
+        var star = member("Q1");
+        var proof = new WikidataRelationRouteMatch("Star", "companions", "companion", "Has companion",
+                new WikidataSource("Q2", "Companion"), WikidataRelationRouteMatch.Status.RETAINED, List.of("Q1$1"));
+        star.addWikidataRelationRouteMatch(proof);
+        ProjectSave.plan(new ProjectSave.Input(model, run(model, star, member("Q2")),
                 null, List.of()), storage).write();
 
         model.renameClass("Star", "CelestialBody");
@@ -462,8 +468,11 @@ class ProjectSaveTest {
                 new ProjectSave.Input(model, null, null, List.of()), storage).write();
 
         assertEquals(2, result.instancesWritten());
-        assertTrue(new WikidataDynamicObjectJsonStore().load(storage.snapshotFile(model.name()))
-                .stream().allMatch(value -> value.directClassNames().contains("CelestialBody")));
+        var loaded = new WikidataDynamicObjectJsonStore().load(storage.snapshotFile(model.name()));
+        assertTrue(loaded.stream().allMatch(value -> value.directClassNames().contains("CelestialBody")));
+        var renamed = loaded.stream().filter(value -> "Q1".equals(value.qid())).findFirst().orElseThrow();
+        assertEquals(List.of(proof.withOwnerClass("CelestialBody")),
+                renamed.wikidataRelationRouteMatches("CelestialBody", "companions"));
     }
 
     /** A headless caller holding a run made before a rename gets the same restamp the

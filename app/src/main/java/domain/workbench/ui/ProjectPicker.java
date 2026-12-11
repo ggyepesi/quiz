@@ -113,7 +113,7 @@ public final class ProjectPicker extends JPanel {
             JComboBox<String> selector,
             Collection<String> names) {
         selector.removeAllItems();
-        if (names != null) names.forEach(selector::addItem);
+        if (names != null) names.stream().sorted(String.CASE_INSENSITIVE_ORDER).forEach(selector::addItem);
     }
 
     private static JPanel row(String label, JComboBox<String> selector) {

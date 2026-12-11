@@ -164,7 +164,7 @@ final class HierarchyGraphInputEditor extends JPanel {
             GeneratedClassModel candidate, GeneratedClassModel parent) {
         parentClass.setName("hierarchy.parentClass");
         parentClass.addItem(null);
-        project.classes().stream().filter(clazz -> !relationshipFields(project, clazz).isEmpty())
+        project.declaredClasses().stream().filter(clazz -> !relationshipFields(project, clazz).isEmpty())
                 .forEach(parentClass::addItem);
         parentClass.setSelectedItem(parent);
         parentClass.addActionListener(event -> {

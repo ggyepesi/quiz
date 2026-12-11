@@ -270,11 +270,12 @@ class DiscoveryWorkbenchTest {
                         children(tree, root(tree)));
                 DefaultMutableTreeNode wikipedia = child(root(tree), "Wikipedia");
                 assertEquals(List.of("Analyze retained articles",
-                                "Fetch selected articles", "Preview category matches"),
+                                "Fetch selected articles", "Preview category matches", "Preview pairs from a list"),
                         children(tree, wikipedia));
                 assertEquals(0, child(wikipedia, "Fetch selected articles").getChildCount(),
                         "result views appear only after the explicit action completes");
                 assertEquals(0, child(wikipedia, "Preview category matches").getChildCount());
+                assertEquals(0, child(wikipedia, "Preview pairs from a list").getChildCount());
             } finally {
                 workbench.close();
             }
@@ -318,7 +319,7 @@ class DiscoveryWorkbenchTest {
                     SwingUtilities.invokeAndWait(() -> {
                         var tree = workbench.get().navigator().tree();
                         var action = child(child(root(tree), "MANTO"), "Read Argonauts assertions");
-                        published.set(children(tree, action).equals(List.of("Assertions — 0")));
+                        published.set(children(tree, action).equals(List.of("(0) Assertions")));
                     });
                     if (!published.get()) Thread.sleep(20);
                 }
@@ -346,12 +347,12 @@ class DiscoveryWorkbenchTest {
                 JTree tree = workbench.navigator().tree();
                 DefaultMutableTreeNode fetch = child(
                         child(root(tree), "Wikipedia"), "Fetch selected articles");
-                assertEquals("Articles — 0",
+                assertEquals("(0) Articles",
                         tree.getLastSelectedPathComponent().toString());
-                assertTrue(children(tree, fetch).contains("Sections — 0"));
+                assertTrue(children(tree, fetch).contains("(0) Sections"));
                 javax.swing.JTabbedPane tabs = field(workbench.wikipedia(),
                         "resultTabs", javax.swing.JTabbedPane.class);
-                assertEquals("Articles — 0", tabs.getTitleAt(tabs.getSelectedIndex()));
+                assertEquals("Articles", tabs.getTitleAt(tabs.getSelectedIndex()));
             } finally {
                 workbench.close();
             }

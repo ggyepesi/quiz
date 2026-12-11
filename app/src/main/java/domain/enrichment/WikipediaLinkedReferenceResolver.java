@@ -148,6 +148,11 @@ public final class WikipediaLinkedReferenceResolver {
         return direct.size() == 1 ? direct.getFirst() : null;
     }
 
+    /** Loaded candidates for an identity already resolved from an article or a source claim. */
+    public List<Viewable> candidates(String qid) {
+        return qid == null ? List.of() : byQid.getOrDefault(qid, List.of());
+    }
+
     private LinkResolution resolveKnownLinks(List<Link> links, Map<String, String> resolvedTitles,
             java.util.function.BiPredicate<Link, Viewable> admissible) {
         if (links == null || links.isEmpty() || byQid.isEmpty()) {
@@ -164,8 +169,8 @@ public final class WikipediaLinkedReferenceResolver {
             if (link == null || link.targetTitle().isBlank()) continue;
             String qid = retainedQid(link);
             if (qid == null) qid = resolvedTitles.get(link.targetTitle());
-            List<Viewable> choices = qid == null ? List.of() : byQid.getOrDefault(qid, List.of())
-                    .stream().filter(candidate -> accepts.test(link, candidate)).toList();
+            List<Viewable> choices = candidates(qid).stream()
+                    .filter(candidate -> accepts.test(link, candidate)).toList();
             if (choices.size() == 1) {
                 resolvedLinks++;
                 matches.putIfAbsent(link, choices.getFirst());

@@ -16,13 +16,12 @@ The remaining area uses the shared `WorkbenchActionResultNavigator`:
 selection | source/action/result tree | selected action or result view
 ```
 
-The tree is workflow navigation, not a `ViewableGroup` tree: its nodes do not claim domain
-membership. Selecting a source, action or result only reveals it. The explicit verb-labelled
-button in the action panel is the only thing that starts work. When the action completes, its
-existing `JTabbedPane` remains the result-view deck and selection model, but its horizontal tab
-strip is hidden. The navigator mirrors those exact view titles as result children and is the one
-visible result navigator. A new run replaces that action's result children; query logs retain run
-history.
+ObjectView renders the source, action and result nodes as a hierarchy of `ViewableGroup`s.
+Each result group holds the actual records shown in its view. ObjectView counts those members,
+including an empty result. These groups belong to the workbench session. Selecting a node
+reveals its view. The action button starts work. The hidden `JTabbedPane` holds the existing
+result views, and the group tree switches between them. A new run replaces that action's result
+groups. Query logs retain run history.
 
 Each action reads exactly the shared selection:
 

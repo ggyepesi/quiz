@@ -69,6 +69,11 @@ public final class WikidataRelationRouteMatch extends ViewableAdapter {
     public List<String> statements() { return statements; }
     public String coverage() { return coverage; }
 
+    public WikidataRelationRouteMatch withOwnerClass(String owner) {
+        return ownerClass.equals(owner) ? this : new WikidataRelationRouteMatch(
+                owner, field, routeId, route, terminal, status, statements);
+    }
+
     public WikidataRelationRouteMatch settled(boolean retained) {
         Status settled = retained ? Status.RETAINED : Status.NOT_RETAINED;
         return status == settled ? this : new WikidataRelationRouteMatch(

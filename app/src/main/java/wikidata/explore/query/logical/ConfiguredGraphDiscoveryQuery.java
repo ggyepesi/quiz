@@ -61,6 +61,7 @@ public final class ConfiguredGraphDiscoveryQuery
     private final List<EntityRef> start;
     private final String startClass;
     private final Map<Integer, Set<EntityRef>> admissionPopulations;
+    private final boolean labelStart;
 
     /**
      * Runs the graph one class declares.
@@ -73,10 +74,29 @@ public final class ConfiguredGraphDiscoveryQuery
     public ConfiguredGraphDiscoveryQuery(
             GeneratedProjectModel model, GeneratedClassModel graphClass,
             Collection<? extends objectview.Viewable> loadedInstances) {
+        this(model, configurationOf(model, graphClass), loadedInstances, true);
+    }
+
+    /** Run a scoped graph inspection, prioritizing result labels over the loaded input labels. */
+    public static ConfiguredGraphDiscoveryQuery preview(GeneratedProjectModel model,
+            GraphDiscoveryConfiguration configuration,
+            Collection<? extends objectview.Viewable> loadedInstances) {
+        return new ConfiguredGraphDiscoveryQuery(model, configuration, loadedInstances, false);
+    }
+
+    private static GraphDiscoveryConfiguration configurationOf(
+            GeneratedProjectModel model, GeneratedClassModel graphClass) {
         if (model == null || graphClass == null || graphClass.graphSource() == null) {
             throw new IllegalArgumentException("Apply a discovery graph before running it");
         }
-        configuration = graphClass.graphSource().configurationFor(model, graphClass.className());
+        return graphClass.graphSource().configurationFor(model, graphClass.className());
+    }
+
+    private ConfiguredGraphDiscoveryQuery(GeneratedProjectModel model,
+            GraphDiscoveryConfiguration configuration,
+            Collection<? extends objectview.Viewable> loadedInstances, boolean labelStart) {
+        this.configuration = configuration;
+        this.labelStart = labelStart;
         String selectionName = configuration.startNode().populationSelection();
         List<String> qids;
         if (!selectionName.isBlank()) {
@@ -229,7 +249,9 @@ public final class ConfiguredGraphDiscoveryQuery
             domain.runtime.GenerationLog log,
             work.LogStep step) throws Exception {
         LinkedHashSet<String> ids = new LinkedHashSet<>();
-        graph.start().forEach(entity -> ids.add(entity.id()));
+        if (labelStart) graph.start().forEach(entity -> ids.add(entity.id()));
+        if (!labelStart) graph.nodes().forEach(node -> node.accepted()
+                .forEach(entity -> ids.add(entity.id())));
         graph.nodes().forEach(node -> node.reached()
                 .forEach(entity -> ids.add(entity.id())));
         List<String> labelled = ids.stream().limit(LABEL_LIMIT).toList();
@@ -241,7 +263,9 @@ public final class ConfiguredGraphDiscoveryQuery
                 .mapToInt(node -> node.accepted().size()).sum();
         int review = graph.nodes().stream()
                 .mapToInt(node -> node.review().size()).sum();
-        step.summary(ids.size() + " distinct node(s); " + accepted
+        long nodeCount = java.util.stream.Stream.concat(graph.start().stream(),
+                graph.nodes().stream().flatMap(node -> node.reached().stream())).distinct().count();
+        step.summary(nodeCount + " distinct node(s); " + accepted
                 + " accepted, " + review + " review"
                 + (graph.unreadEntities().isEmpty() ? "" : ", " + graph.unreadEntities().size()
                         + " with unread relationships"));

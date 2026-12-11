@@ -1,11 +1,12 @@
 package domain.datasource.commons.discovery.ui;
 
-import domain.datasource.commons.discovery.CommonsStructuredDataClient;
+import domain.datasource.commons.discovery.CommonsDiscoveryQuery;
 import domain.datasource.commons.discovery.DepictionEvidence;
 import domain.datasource.commons.discovery.DepictionQualifier;
 import domain.datasource.commons.discovery.MediaRepresentation;
 
 import domain.DomainModel;
+import domain.datasource.discovery.ui.DiscoveryWorkbench;
 import objectview.Viewable;
 import objectview.view.SearchableView;
 import org.junit.jupiter.api.Test;
@@ -15,8 +16,11 @@ import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JTabbedPane;
 import javax.swing.SwingUtilities;
+import javax.swing.tree.DefaultMutableTreeNode;
+import javax.swing.tree.TreePath;
 import java.lang.reflect.Field;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -36,7 +40,7 @@ class CommonsDiscoveryPanelTest {
                 JButton fetch = field(panel, "fetch", JButton.class);
                 SearchableView instances = field(field(panel, "selection", Object.class), "instancesView", SearchableView.class);
                 JTabbedPane results = field(panel, "resultTabs", JTabbedPane.class);
-                assertEquals("Connected objects — 0", results.getTitleAt(0));
+                assertEquals("Connected objects", results.getTitleAt(0));
                 assertFalse(fetch.isEnabled());
                 assertEquals("Fetch 0 selected entities", fetch.getText());
 
@@ -53,6 +57,41 @@ class CommonsDiscoveryPanelTest {
                 panel.close();
             }
         });
+    }
+
+    @Test void groupedResultsShowDistinctFileCountsInTheActionTree() throws Exception {
+        var publish = CommonsDiscoveryPanel.class.getDeclaredMethod(
+                "showResult", CommonsDiscoveryQuery.Result.class);
+        publish.setAccessible(true);
+
+        SwingUtilities.invokeAndWait(() -> {
+            var maat = entity("Q170471", "Maat", "EgyptianDeity");
+            var horus = entity("Q1", "Horus", "EgyptianDeity");
+            var scene = new MediaRepresentation("M1", "Shared scene",
+                    "https://commons.wikimedia.org/wiki/Special:FilePath/A.jpg",
+                    List.of(maat, horus), List.of(), "", List.of(), List.of(), List.of(),
+                    List.of(), List.of(), List.of(), List.of());
+            try (var workbench = new DiscoveryWorkbench(
+                    domain(List.of(maat, horus), List.of("EgyptianDeity")), null)) {
+                workbench.selection().seed(List.of(maat, horus), "Two selected deities");
+                var panel = workbench.commons();
+                publish.invoke(panel, new CommonsDiscoveryQuery.Result(List.of(scene), List.of(), 2, 10, 0));
+                var tree = workbench.navigator().tree();
+                var root = (DefaultMutableTreeNode) tree.getModel().getRoot();
+                var results = child(child(root, "Commons"), "Fetch structured depictions");
+                assertEquals(List.of("(1) Connected objects", "(1) Groups"),
+                        Collections.list(results.children()).stream().map(Object::toString).toList());
+                tree.setSelectionPath(new TreePath(child(results, "(1) Groups").getPath()));
+                assertEquals(1, field(panel, "resultTabs", JTabbedPane.class).getSelectedIndex());
+            } catch (ReflectiveOperationException error) {
+                throw new AssertionError(error);
+            }
+        });
+    }
+
+    private static DefaultMutableTreeNode child(DefaultMutableTreeNode parent, String label) {
+        return Collections.list(parent.children()).stream().map(DefaultMutableTreeNode.class::cast)
+                .filter(node -> label.equals(node.toString())).findFirst().orElseThrow();
     }
 
     @Test void classesWithoutQidMembersAreNotOffered() throws Exception {
@@ -165,7 +204,7 @@ class CommonsDiscoveryPanelTest {
 
     /** The Commons tab, built the one way it exists: inside the Discovery workbench. */
     private static CommonsDiscoveryPanel panel(DomainModel domain) {
-        return new domain.datasource.discovery.ui.DiscoveryWorkbench(domain, null).commons();
+        return new DiscoveryWorkbench(domain, null).commons();
     }
 
     private static <T> T field(Object owner, String name, Class<T> type) {

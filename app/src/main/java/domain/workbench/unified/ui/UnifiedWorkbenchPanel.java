@@ -15,6 +15,7 @@ import domain.build.ProjectSave;
 import domain.compile.transform.PoolCopy;
 import domain.workbench.execution.GenerationRunState;
 import domain.workbench.execution.ui.GenerationWorkflows;
+import domain.workbench.execution.ui.GraphResultPresentation;
 import domain.workbench.execution.ui.InstancesWindow;
 import domain.workbench.execution.ui.RunSection;
 import domain.build.GraphResults;
@@ -40,6 +41,10 @@ import domain.curation.ui.TableMembershipReviewPanel;
 import domain.datasource.Datasources;
 import domain.datasource.EntityRef;
 import domain.datasource.discovery.ui.DiscoveryWorkbench;
+import domain.datasource.wikipedia.WikipediaPairAcceptance;
+import domain.datasource.wikipedia.WikipediaPairAcceptance.Request;
+import domain.datasource.wikipedia.WikipediaPairPreviewQuery.Outcome;
+import domain.datasource.wikipedia.WikipediaPairPreviewQuery.Pair;
 import domain.transform.ui.BoundedInstanceSelection;
 import domain.transform.pipeline.ui.FilterGroupsPanel;
 import domain.datasource.api.ConfigurationElement;
@@ -236,6 +241,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
 
         var discoveryActions = new WorkbenchActionResultNavigator();
         discovery = new DiscoveryWorkbench(transform, discoveryActions, queries);
+        discovery.allowPairAcceptance(this::acceptWikipediaPairs);
         membershipDiscovery.setQueryRunner(queries.runner());
         discoveryActions.addAction(discovery.contextSource(DiscoveryWorkbench.Source.WIKIDATA),
                 "membership-types", "Find membership types", membershipDiscovery, null);
@@ -323,11 +329,11 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
                 loading -> {
                     configuration.setEditingEnabled(!loading);
                     updateSave();
-                }, queries::info, this::graphAnnotationsChanged);
-        graphReviewAction = buildActions.addAction(graphRunAction, "review-graph-decisions",
-                "Review graph decisions", graphReview, null);
+                }, queries::info, this::graphAnnotationsChanged, this::applyGraphResult);
+        graphReviewAction = buildActions.addAction(buildAction, "review-graph-decisions",
+                "Review graph decisions", graphReview, graphReview::refresh);
         instancesWindow = new InstancesWindow(this, project.projectModel(), runState,
-                graphReview.results(), this::showGraphFrontier, this::applyGraphResult,
+                null, this::showGraphFrontier, null,
                 () -> project.modelFile(), population -> {
                     if (busy() || !configuration.resolveUnappliedEdits("creating a population selection")) return;
                     project.projectModel().replaceSelection(population);
@@ -901,14 +907,12 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
     }
 
     private boolean hasInstancesToShow(DomainModel instances) {
-        return !instances.memberRoots().isEmpty()
-                || graphReview.annotations().stream().anyMatch(graph -> !graph.instances().isEmpty());
+        return !instances.servedTypes().isEmpty() || !instances.groupRootBindings().isEmpty();
     }
 
     private String loadedInstancesMessage(DomainModel instances, File snapshot) {
         int count = instances.memberRoots().size();
         if (count > 0) return count + " saved instances loaded from " + snapshot.getPath() + ".";
-        if (hasInstancesToShow(instances)) return "Loaded saved graph annotations.\n" + snapshot.getPath();
         return "No instances to load from the saved snapshot.\nFile: " + snapshot.getPath();
     }
 
@@ -988,7 +992,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
     private void setInstanceDomain(DomainModel instances) {
         shownInstances = instances;
         showLoadedInstances.setEnabled(hasInstancesToShow(instances));
-        instancesWindow.instanceDomain(instances);
+        instancesWindow.instanceDomain(instances == domain ? transform.domain() : instances);
         instancesReady = false;
     }
 
@@ -1004,10 +1008,6 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
     }
 
     private void graphAnnotationsChanged() {
-        // An already-built view reads the very same held annotations as graph review.
-        // Leave a not-yet-shown view deferred until Show instances.
-        if (instancesReady) refreshInstancesView();
-        if (shownInstances != null) showLoadedInstances.setEnabled(hasInstancesToShow(shownInstances));
         updateSave();
     }
 
@@ -1081,7 +1081,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         runState.accept(result.run().run(), true);
         if (result.run().stale()) queries.info(result.run().staleWarning());
         runState.refreshNameCollisions();
-        instancesWindow.useProject(project.projectModel(), result.graphs());
+        instancesWindow.useProject(project.projectModel(), null);
         transform.replaceLoadedDomain(loaded);
         if (mergeSelected) showMerge();
         discardTransformPanels();
@@ -1145,6 +1145,16 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
             detail.add(new JLabel(built.memberRoots().size() + " saved instances in "
                     + project.snapshotFile().getPath()));
             tabs.addTab("Instances (" + built.memberRoots().size() + ")", detail);
+            var model = project.projectModel();
+            var builtGraphs = model.buildOperations().stream().filter(step -> step.kind().targetsGraph())
+                    .map(step -> step.target(model)).filter(Objects::nonNull)
+                    .map(GeneratedClassModel::className).collect(java.util.stream.Collectors.toSet());
+            for (var graph : graphReview.annotations()) {
+                if (!builtGraphs.contains(graph.type())) continue;
+                var cards = new QueryObjectResultPanel();
+                tabs.addLazyTab(graph.type(), cards, () ->
+                        cards.acceptGrouped(null, Map.of(graph.type(), GraphResultPresentation.buildResult(graph))));
+            }
         }
         buildActions.publishResults(buildAction, tabs, 0, buildActionSelected);
     }
@@ -1181,7 +1191,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
                             && (project.snapshotFile().isFile() || runState.current() != null),
                     this::transformedClassCreated, this::groupEdited,
                     () -> transformActions.selectAction(transformClassesAction),
-                    field -> editableTransformField(field) != null, this::editTransformField);
+                    field -> editableTransformField(field) != null, this::editTransformField, queries.runner());
             transformClassesDetail.add(filterGroups.classesPanel(), BorderLayout.CENTER);
             filterGroupsDetail.add(filterGroups, BorderLayout.CENTER);
         }
@@ -1231,8 +1241,20 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
 
     private void groupEdited(String type) {
         editedGroupTypes.add(type);
+        if (instancesReady && shownInstances == domain) refreshInstancesView();
         if (buildPlanOpen) resetBuild("");
         updateSave();
+    }
+
+    List<Pair> acceptWikipediaPairs(Request request) {
+        if (busy() || !configuration.resolveUnappliedEdits("accepting Wikipedia pairs")) return List.of();
+        var decisions = WikipediaPairAcceptance.accept(transform, request);
+        if (decisions.stream().anyMatch(pair -> pair.outcome() == Outcome.ACCEPTED)) {
+            groupEdited(request.memberClass());
+            discardTransformPanels();
+            if (filterGroupsSelected || transformClassesSelected) showTransformPanels();
+        }
+        return decisions;
     }
 
     private void transformedClassCreated(GeneratedClassModel output) {

@@ -41,6 +41,7 @@ final class ClassHeaderEditor extends JPanel {
     private final JTextField alias = new JTextField(18);
     private final JComboBox<String> baseClass = new JComboBox<>();
     private final JCheckBox excludeFromQuiz = new JCheckBox("Hide as quiz input");
+    private final JCheckBox groupMembersOnly = new JCheckBox("Show only in groups");
 
     private final Supplier<GeneratedProjectModel> project;
     private Consumer<Boolean> baseSelectionChanged = ignored -> { };
@@ -81,6 +82,9 @@ final class ClassHeaderEditor extends JPanel {
         excludeFromQuiz.setName("class.excludeFromQuiz");
         excludeFromQuiz.setToolTipText("Hide this class in desktop QuizApp. Its instances, fields and groups stay available elsewhere.");
         GridBagUtils.labeledRow(this, c, 3, "QuizApp:", excludeFromQuiz);
+        groupMembersOnly.setName("class.groupMembersOnly");
+        groupMembersOnly.setToolTipText("Show these records in their groups. Hide the standalone class in the instances window, web app and QuizApp.");
+        GridBagUtils.labeledRow(this, c, 4, "Instances:", groupMembersOnly);
     }
 
     void onBaseSelectionChanged(Consumer<Boolean> listener) {
@@ -116,12 +120,15 @@ final class ClassHeaderEditor extends JPanel {
 
         boolean graph = value != null && value.classKind().identityFromClassifiedCandidate();
         excludeFromQuiz.setSelected(graph || value != null && value.excludeFromQuiz());
+        groupMembersOnly.setSelected(value != null && value.groupMembersOnly());
         refreshQuizAvailability();
     }
 
     void refreshQuizAvailability() {
-        excludeFromQuiz.setEnabled(clazz != null && !clazz.isImported()
-                && !clazz.classKind().identityFromClassifiedCandidate());
+        boolean editable = clazz != null && !clazz.isImported()
+                && !clazz.classKind().identityFromClassifiedCandidate();
+        excludeFromQuiz.setEnabled(editable);
+        groupMembersOnly.setEnabled(editable);
     }
 
     /**
@@ -150,6 +157,7 @@ final class ClassHeaderEditor extends JPanel {
         }
         if (!clazz.classKind().identityFromClassifiedCandidate()) {
             clazz.excludeFromQuiz(excludeFromQuiz.isSelected());
+            clazz.groupMembersOnly(groupMembersOnly.isSelected());
         }
     }
 }

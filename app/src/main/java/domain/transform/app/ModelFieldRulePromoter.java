@@ -158,6 +158,14 @@ final class ModelFieldRulePromoter {
         return findField(model.findClass(type), field);
     }
 
+    /** A group template rebuilds its records from its own settings, so an edit here would be lost. */
+    private static FieldRulePromoter.PromotionPreview templateOwned(GeneratedProjectModel model, String type) {
+        var template = model.recordTemplate(type);
+        return template == null ? null : FieldRulePromoter.PromotionPreview.ineligible(
+                "These groups come from the group template “" + template.name()
+                        + "”. Change where their members come from in that template.");
+    }
+
     private static FieldRulePromoter.PromotionPreview noModel() {
         return FieldRulePromoter.PromotionPreview.ineligible(
                 "This dataset has no ModelBuilder model.");
@@ -169,6 +177,8 @@ final class ModelFieldRulePromoter {
             return FieldRulePromoter.PromotionPreview.ineligible(
                     "Select a reusable source recipe.");
         }
+        var owned = templateOwned(model, recipe.type());
+        if (owned != null) return owned;
         if (infobox(recipe)) return inspectInfobox(recipe, model);
         if (infoboxLinks(recipe)) return inspectInfoboxLinks(recipe, model);
         return FieldRulePromoter.PromotionPreview.ineligible(
@@ -372,6 +382,8 @@ final class ModelFieldRulePromoter {
             return FieldRulePromoter.PromotionPreview.ineligible(
                     "Class " + correction.type() + " is not declared in the model.");
         }
+        var owned = templateOwned(model, correction.type());
+        if (owned != null) return owned;
         FieldRef schema = domain.fieldSchema(correction.type()) == null ? null
                 : domain.fieldSchema(correction.type()).field(correction.field());
         if (schema == null) {

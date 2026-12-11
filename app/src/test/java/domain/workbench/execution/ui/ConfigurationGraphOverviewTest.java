@@ -37,14 +37,14 @@ class ConfigurationGraphOverviewTest {
 
     @Test void thePathsShowDeityGroupAndTableRowRulesWithoutAProjectSnapshot() throws Exception {
         var classes = paths.paths().stream().map(path -> path.destination().className()).collect(Collectors.toSet());
-        assertTrue(classes.containsAll(Set.of("EgyptianDeity", "DeityGroup")), classes.toString());
+        assertTrue(classes.containsAll(Set.of("EgyptianDeity", "EgyptianDeityGroup")), classes.toString());
         var symbol = new ConfigurationPaths.Destination("EgyptianDeity", BindingScope.FIELD_VALUE, "symbol");
         assertEquals(List.of(new ConfigurationPaths.Destination(
                 "EgyptianDeity", BindingScope.SOURCE_CORRESPONDENCE, "")), paths.path(symbol).rules().getFirst().inputs());
-        var groups = new ConfigurationPaths.Destination("DeityGroup", BindingScope.CLASS_POPULATION, "");
+        var groups = new ConfigurationPaths.Destination("EgyptianDeityGroup", BindingScope.CLASS_POPULATION, "");
         assertEquals(List.of("DeityGroupDiscovery"), paths.path(groups).graphs().stream()
                 .map(graph -> graph.graph().name()).toList());
-        var members = new ConfigurationPaths.Destination("DeityGroup", BindingScope.FIELD_VALUE, "members");
+        var members = new ConfigurationPaths.Destination("EgyptianDeityGroup", BindingScope.FIELD_VALUE, "members");
         var explanation = paths.report("Egyptian Gods", List.of(symbol, members), Function.identity(), Function.identity());
         assertTrue(explanation.contains("Rendered.Symbol"));
         assertTrue(explanation.contains("Row class: "), "a table-row recipe names its row class");
@@ -57,7 +57,7 @@ class ConfigurationGraphOverviewTest {
     @Test void theDiagramDrawsFieldsAndLinksToTheSameRulesAndMembershipPolicy() throws Exception {
         var diagram = new ConfigurationGraphOverview(project, paths, Function.identity(), Function.identity());
         var view = diagram.overview();
-        var group = diagram.focus("DeityGroup");
+        var group = diagram.focus("EgyptianDeityGroup");
         var deity = diagram.focus("EgyptianDeity");
         for (var shown : List.of(view, group, deity)) {
             assertTrue(shown.model().nodes().stream().allMatch(node -> node.details().isEmpty()));
@@ -66,10 +66,10 @@ class ConfigurationGraphOverviewTest {
         }
         assertEquals("Field · Symbol", deity.model().nodes().stream().filter(node -> node.id().equals("EgyptianDeity.symbol"))
                 .findFirst().orElseThrow().label());
-        var memberType = edge(group, "DeityGroup.members", "DeityGroupMember");
+        var memberType = edge(group, "EgyptianDeityGroup.members", "DeityGroupMember");
         assertEquals("accepts", memberType.label());
         assertEquals(GraphViewModel.EdgeKind.FIELD, memberType.kind());
-        var membership = edge(group, "DeityGroup", "DeityGroup.members");
+        var membership = edge(group, "EgyptianDeityGroup", "EgyptianDeityGroup.members");
         var policy = group.details().get(membership.id());
         assertTrue(policy.explanation().contains("How Build decides"));
         assertTrue(policy.path() instanceof ConfigurationPathsView.MembershipPolicy);
@@ -81,7 +81,7 @@ class ConfigurationGraphOverviewTest {
         assertEquals(GraphViewModel.EdgeKind.INHERITANCE, inheritance.kind());
         assertEquals("EgyptianDeity", view.details().get(inheritance.id()).path());
         assertEquals(GraphViewModel.EdgeKind.DEFAULT, edge(view, "EgyptianDeity", "DeityGroupDiscovery").kind());
-        var graphOutput = edge(view, "DeityGroupDiscovery", "DeityGroup");
+        var graphOutput = edge(view, "DeityGroupDiscovery", "EgyptianDeityGroup");
         assertTrue(view.details().get(graphOutput.id()).path() instanceof ConfigurationPaths.GraphProducer);
         SwingUtilities.invokeAndWait(() -> {
             var inputs = new BuildInputsView(diagram, paths, Map.of(), Map.of());
@@ -93,16 +93,16 @@ class ConfigurationGraphOverviewTest {
     @Test void theOverviewFoldsEveryClassAndSummarizesItsFieldConnections() {
         var diagram = new ConfigurationGraphOverview(project, paths, Function.identity(), Function.identity());
         var folded = diagram.overview();
-        assertEquals(GraphViewModel.Disclosure.COLLAPSED, disclosure(folded, "DeityGroup"));
+        assertEquals(GraphViewModel.Disclosure.COLLAPSED, disclosure(folded, "EgyptianDeityGroup"));
         assertEquals(GraphViewModel.Disclosure.COLLAPSED, disclosure(folded, "EgyptianDeity"));
         assertEquals(GraphViewModel.Disclosure.NONE, disclosure(folded, "DeityGroupMember"));
         var visible = folded.model().nodes().stream().map(GraphViewModel.Node::id).collect(Collectors.toSet());
-        assertFalse(visible.contains("DeityGroup.members"));
+        assertFalse(visible.contains("EgyptianDeityGroup.members"));
         assertFalse(visible.contains("EgyptianDeity.symbol"));
         assertTrue(visible.containsAll(Set.of("datasource:Wikipedia", "datasource:Wikidata", "DeityGroupMember")));
         assertTrue(folded.model().edges().stream().allMatch(edge ->
                 visible.contains(edge.sourceId()) && visible.contains(edge.targetId())));
-        var wikipedia = edge(folded, "datasource:Wikipedia", "DeityGroup");
+        var wikipedia = edge(folded, "datasource:Wikipedia", "EgyptianDeityGroup");
         assertEquals(GraphViewModel.EdgeKind.CONTRIBUTION, wikipedia.kind());
         var explanation = folded.details().get(wikipedia.id()).explanation();
         assertTrue(explanation.contains("Groups of Egyptian deities"), explanation);
@@ -112,23 +112,23 @@ class ConfigurationGraphOverviewTest {
 
     @Test void aFieldsViewShowsOnlyDirectConnectionsAndCanFocusAConnectedClass() {
         var diagram = new ConfigurationGraphOverview(project, paths, Function.identity(), Function.identity());
-        var assessor = diagram.focus("AssessorOfMaat");
-        assertEquals(GraphViewModel.Disclosure.EXPANDED, disclosure(assessor, "AssessorOfMaat"));
-        assertEquals(GraphViewModel.Disclosure.COLLAPSED, disclosure(assessor, "DeityGroup"));
-        assertEquals(GraphViewModel.EdgeKind.FIELD, edge(assessor, "AssessorOfMaat.groups", "DeityGroup").kind());
-        assertFalse(assessor.details().containsKey("DeityGroup.members"));
+        var assessor = diagram.focus("MaatAssessorRecord");
+        assertEquals(GraphViewModel.Disclosure.EXPANDED, disclosure(assessor, "MaatAssessorRecord"));
+        assertEquals(GraphViewModel.Disclosure.COLLAPSED, disclosure(assessor, "EgyptianDeityGroup"));
+        assertEquals(GraphViewModel.EdgeKind.FIELD, edge(assessor, "MaatAssessorRecord.groups", "EgyptianDeityGroup").kind());
+        assertFalse(assessor.details().containsKey("EgyptianDeityGroup.members"));
 
-        var group = diagram.focus("DeityGroup");
-        assertEquals(Set.of("DeityGroup", "DeityGroup.members", "DeityGroupMember", "AssessorOfMaat",
+        var group = diagram.focus("EgyptianDeityGroup");
+        assertEquals(Set.of("EgyptianDeityGroup", "EgyptianDeityGroup.members", "DeityGroupMember", "MaatAssessorRecord",
                 "CavernDeityEntry", "datasource:Wikidata", "datasource:Wikipedia"),
                 group.model().nodes().stream().map(GraphViewModel.Node::id).collect(Collectors.toSet()));
-        assertTrue(group.model().edges().stream().allMatch(edge -> edge.sourceId().equals("DeityGroup.members")
-                || edge.targetId().equals("DeityGroup.members")));
-        assertEquals(GraphViewModel.Disclosure.COLLAPSED, disclosure(group, "AssessorOfMaat"));
-        assertEquals(GraphViewModel.Disclosure.EXPANDED, disclosure(group, "DeityGroup"));
-        assertTrue(group.details().get(edge(group, "DeityGroup", "DeityGroup.members").id()).path()
+        assertTrue(group.model().edges().stream().allMatch(edge -> edge.sourceId().equals("EgyptianDeityGroup.members")
+                || edge.targetId().equals("EgyptianDeityGroup.members")));
+        assertEquals(GraphViewModel.Disclosure.COLLAPSED, disclosure(group, "MaatAssessorRecord"));
+        assertEquals(GraphViewModel.Disclosure.EXPANDED, disclosure(group, "EgyptianDeityGroup"));
+        assertTrue(group.details().get(edge(group, "EgyptianDeityGroup", "EgyptianDeityGroup.members").id()).path()
                 instanceof ConfigurationPathsView.MembershipPolicy);
-        assertEquals(assessor, diagram.focus("AssessorOfMaat"), "the previous focus can be restored exactly");
+        assertEquals(assessor, diagram.focus("MaatAssessorRecord"), "the previous focus can be restored exactly");
     }
 
     private static GraphViewModel.Edge edge(ConfigurationGraphOverview.View view, String from, String to) {
