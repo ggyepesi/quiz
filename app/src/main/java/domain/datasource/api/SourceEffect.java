@@ -34,6 +34,7 @@ public record SourceEffect(String reads, List<Activity> activities) {
     /** What the binding may change. */
     public enum Kind {
         POPULATE("decides which instances exist"),
+        MAKE_GROUPS("creates groups with already-loaded members"),
         ADMIT("adds the accepted instance if missing"),
         NAME("sets identity and names"),
         RETAIN("retains source evidence"),
@@ -170,6 +171,7 @@ public record SourceEffect(String reads, List<Activity> activities) {
         return switch (binding.target().slot()) {
             case CLASS_POPULATION, ADDITIONAL_CLASS_POPULATION ->
                     of(reads, List.of(Stage.GENERATE), change(Kind.POPULATE));
+            case GROUP_POPULATION -> of(reads, List.of(Stage.BUILD), change(Kind.MAKE_GROUPS), change(Kind.REVIEW_CONFLICTS));
             case CLASS_IDENTITY, CLASS_LABEL, CLASS_ALIASES -> of(reads, acquisition, change(Kind.NAME));
             case ARTICLE_CORRESPONDENCE -> of(reads, acquisition, change(Kind.RETAIN));
             case PRIMARY_FIELD_VALUE, FALLBACK_FIELD_VALUE ->

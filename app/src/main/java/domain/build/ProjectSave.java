@@ -30,6 +30,7 @@ import java.io.File;
 import java.io.FileWriter;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -200,10 +201,25 @@ public final class ProjectSave {
                 curation == null ? List.of() : curation.instances());
         this.groups = survivingGroups.stream()
                 .map(group -> new GroupRootBinding(group.memberType(), group.root())).toList();
-        this.templateGroups = captureTemplates ? DomainCatalog.captureBuiltGroups(input.model(), this.roots, snapshot,
-                curation == null ? ManualCuration.forSnapshot(snapshot) : curation, input.builtMembership())
-                : savedTemplates == null ? null : savedTemplates.stream()
-                        .filter(group -> input.model().findGroupTemplate(group.templateId()) != null).toList();
+        var groupsToSave = new LinkedHashMap<String, TemplateGroupSnapshot>();
+        if (savedTemplates != null) {
+            for (var group : savedTemplates) {
+                var template = input.model().findGroupTemplate(group.templateId());
+                if (template != null && (!captureTemplates || template.groupSource() != null)) {
+                    groupsToSave.put(group.templateId(), group);
+                }
+            }
+        }
+        if (captureTemplates) {
+            DomainCatalog.captureBuiltGroups(input.model(), this.roots, snapshot,
+                    curation == null ? ManualCuration.forSnapshot(snapshot) : curation, input.builtMembership())
+                    .forEach(group -> groupsToSave.put(group.templateId(), group));
+        }
+        if (input.builtMembership() != null) {
+            input.builtMembership().readGroups().forEach(group -> groupsToSave.put(group.templateId(), group));
+        }
+        this.templateGroups = groupsToSave.isEmpty() && savedTemplates == null && !captureTemplates
+                ? null : List.copyOf(groupsToSave.values());
         this.loadedDeclarations = loadedDeclarations;
         this.graphDiscovery = graphDiscovery;
         this.selfReferences = selfReferences;
@@ -274,9 +290,11 @@ public final class ProjectSave {
                 inventory.memberRoots(inventory.retractRemovedClaims(run.pool()));
         List<LoadedGroupRoot> groups = List.of();
         Set<String> savedRootTypes = new LinkedHashSet<>();
+        var savedTemplates = run.templateGroups();
         if (!roots.isEmpty() && snapshot.isFile()) {
             try {
                 var saved = ProjectLoad.read(snapshot);
+                if (savedTemplates == null) savedTemplates = saved.templateGroups();
                 var savedClassRenames = inventory.renamesSince(storage.savedInventory(model.name()));
                 for (String type : DomainSave.stampedTypes(saved.memberRoots())) {
                     savedRootTypes.add(savedClassRenames.getOrDefault(type, type));
@@ -290,7 +308,7 @@ public final class ProjectSave {
         }
         return new ProjectSave(input, storage, guard, roots,
                 GenerationRuns.renamedDeclarations(run.loadedDeclarations(), renames),
-                input.graphDiscovery(), run.selfReferences(), savedRootTypes, groups, run.templateGroups());
+                input.graphDiscovery(), run.selfReferences(), savedRootTypes, groups, savedTemplates);
     }
 
     public List<Warning> warnings() { return warnings; }

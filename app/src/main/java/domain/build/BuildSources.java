@@ -44,6 +44,7 @@ public final class BuildSources {
 
     public enum Role {
         DISCOVERY("Finds instances of "),
+        GROUPS("Finds groups for "),
         IDENTITY("Identifies "),
         VALUES("Fills values on "),
         LINKS("Links existing instances for "),
@@ -99,7 +100,7 @@ public final class BuildSources {
         public String when() { return mapping.effect().activitiesText(); }
     }
 
-    private static final List<String> ROLE_ORDER = List.of("Finds instances", "Admitted by review",
+    private static final List<String> ROLE_ORDER = List.of("Finds instances", "Finds groups", "Admitted by review",
             "Identity and names", "Fills fields", "Links existing instances", "Evidence");
 
     /** The compact rows, merged by datasource, class and role, in reading order. */
@@ -125,6 +126,7 @@ public final class BuildSources {
     private static String role(Contribution contribution) {
         return switch (contribution.role()) {
             case DISCOVERY -> "Finds instances";
+            case GROUPS -> "Finds groups";
             case IDENTITY, CORRESPONDENCE -> "Identity and names";
             case VALUES -> contribution.mappings().stream().allMatch(mapping -> mapping.source() != null
                     && mapping.source().target().scope() == BindingScope.CLASS_NAMES)
@@ -174,7 +176,8 @@ public final class BuildSources {
         }
     }
 
-    public record Placement(String step, SourceEffect.Stage stage) {
+    public record Placement(String step, SourceEffect.Stage stage, boolean groups) {
+        public Placement(String step, SourceEffect.Stage stage) { this(step, stage, false); }
         public String description() { return step; }
     }
 
@@ -334,6 +337,7 @@ public final class BuildSources {
                             }).toList();
             String location = switch (scope) {
                 case CLASS_POPULATION -> target.className() + " → Population";
+                case GROUP_POPULATION -> "Group templates → " + target.className();
                 case FIELD_VALUE -> target.className() + " → Fields → " + field
                         + " → " + operation.summary(step.binding());
                 case CLASS_IDENTITY -> target.className() + " → Identity";
@@ -352,7 +356,8 @@ public final class BuildSources {
             add(sources, new SourceKey(provider, provider.displayName()), group,
                     new Mapping(step, site, input, output, target.description(), field, location, step.effect(),
                             operation.configurationElements(step.binding()), refs,
-                            placements.stream().filter(p -> step.effect().runsDuring().contains(p.stage())).toList(), null));
+                            placements.stream().filter(p -> step.effect().runsDuring().contains(p.stage()))
+                                    .filter(p -> (scope == BindingScope.GROUP_POPULATION) == p.groups()).toList(), null));
         }
         var wikipedia = registry.provider(WikipediaDatasourceProvider.ID).orElseThrow();
         for (var selected : selectedSentences) {
@@ -392,6 +397,7 @@ public final class BuildSources {
     private static Role role(SourceExecutionPlan.Step step) {
         return switch (step.target().scope()) {
             case CLASS_POPULATION -> Role.DISCOVERY;
+            case GROUP_POPULATION -> Role.GROUPS;
             case CLASS_IDENTITY -> Role.IDENTITY;
             case SOURCE_CORRESPONDENCE -> Role.CORRESPONDENCE;
             case CLASS_NAMES -> Role.VALUES;
@@ -441,6 +447,9 @@ public final class BuildSources {
                 result.add(new Placement(name, SourceEffect.Stage.GENERATE));
             }
             if (linkSteps.contains(step)) result.add(new Placement(name, SourceEffect.Stage.BUILD));
+            if (step.operation().kind() == BuildOperation.Kind.FILL_GENERATED_GROUPS) {
+                result.add(new Placement(name, SourceEffect.Stage.BUILD, true));
+            }
         }
         return result;
     }

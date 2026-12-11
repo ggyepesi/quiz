@@ -9,12 +9,14 @@ import domain.datasource.Datasources;
 import domain.datasource.api.BindingScope;
 import domain.datasource.api.SourceBinding;
 import domain.datasource.api.SourceBindingSlot;
+import domain.datasource.api.SourceRecipe;
 import domain.workbench.ui.DatasourceOperationForm;
 import domain.config.GeneratedGroupRule;
 import domain.config.GeneratedProjectModel;
 import domain.config.GroupClassSpec;
 import domain.config.GroupTemplate;
 import domain.config.PopulationSelection;
+
 import objectview.utils.swing.GridBagUtils;
 import process.swing.Dialogs;
 
@@ -30,6 +32,7 @@ import java.awt.Dimension;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
+import java.util.Map;
 import java.util.Objects;
 import java.util.List;
 import java.util.function.Predicate;
@@ -43,6 +46,14 @@ final class GroupTemplateEditor {
     private GroupTemplateEditor() { }
 
     static GroupTemplate edit(Component parent, GeneratedProjectModel project, GroupTemplate original) {
+        if (original == null) {
+            int kind = Dialogs.choose(parent, "Add group template", "Where should the groups come from?",
+                    new String[] {"Loaded class", "Wikipedia list", "Cancel"}, 0);
+            if (kind == 1) return editList(parent, project, null);
+            if (kind != 0) return null;
+        } else if (original.groupSource() != null) {
+            return editList(parent, project, original);
+        }
         if (original != null && original.acquisition() != null) {
             return editAcquired(parent, project, original);
         }
@@ -163,6 +174,37 @@ final class GroupTemplateEditor {
             }
             var message = problems.isEmpty() ? "A group template already has this name." : String.join("\n", problems);
             Dialogs.showMessage(parent, message, "Check group template", JOptionPane.WARNING_MESSAGE);
+        }
+        return null;
+    }
+
+    private static GroupTemplate editList(Component parent, GeneratedProjectModel project, GroupTemplate original) {
+        var name = new JTextField(original == null ? "" : original.name(), 28);
+        var classes = new JComboBox<String>();
+        classes.addItem("");
+        project.declaredClasses().stream().filter(clazz -> clazz.standaloneInstances())
+                .map(GeneratedClassModel::className).forEach(classes::addItem);
+        var source = new DatasourceOperationForm(Datasources.standard(), BindingScope.GROUP_POPULATION, null);
+        if (original != null) {
+            source.show(original.groupSource());
+            var member = original.memberClass(project);
+            if (member != null) classes.setSelectedItem(member.className());
+        } else if (!source.choices().isEmpty()) {
+            var choice = source.choices().getFirst();
+            source.show(new SourceRecipe(choice.provider().id(), choice.operation().id(), Map.of()));
+        }
+        var panel = form();
+        var c = constraints();
+        GridBagUtils.labeledRow(panel, c, 0, "Name", name);
+        GridBagUtils.labeledRow(panel, c, 1, "Member class", classes);
+        GridBagUtils.wideRow(panel, 2, source);
+        String id = original == null ? DeclarationIds.create() : original.id();
+        while (Dialogs.confirmResizable(parent, panel, original == null ? "Add group template" : "Edit group template",
+                new Dimension(720, 425), new Dimension(525, 350)) == JOptionPane.OK_OPTION) {
+            var template = GroupTemplate.fromDatasource(id, name.getText(), project.findClass(selected(classes)), source.recipe());
+            var problems = template.problems(project);
+            if (problems.isEmpty()) return template;
+            Dialogs.showMessage(parent, String.join("\n", problems), "Check group template", JOptionPane.WARNING_MESSAGE);
         }
         return null;
     }

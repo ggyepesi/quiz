@@ -8,7 +8,6 @@ import domain.build.DomainSave;
 import domain.build.GenerationRun;
 import domain.build.GraphApplication;
 import domain.build.GraphDiscoveryResultStore;
-import domain.build.MembershipBuild;
 import domain.build.ProjectBuild;
 import domain.build.ProjectLoad;
 import domain.build.ProjectSave;
@@ -41,10 +40,6 @@ import domain.curation.ui.TableMembershipReviewPanel;
 import domain.datasource.Datasources;
 import domain.datasource.EntityRef;
 import domain.datasource.discovery.ui.DiscoveryWorkbench;
-import domain.datasource.wikipedia.WikipediaPairAcceptance;
-import domain.datasource.wikipedia.WikipediaPairAcceptance.Request;
-import domain.datasource.wikipedia.WikipediaPairPreviewQuery.Outcome;
-import domain.datasource.wikipedia.WikipediaPairPreviewQuery.Pair;
 import domain.transform.ui.BoundedInstanceSelection;
 import domain.transform.pipeline.ui.FilterGroupsPanel;
 import domain.datasource.api.ConfigurationElement;
@@ -241,7 +236,6 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
 
         var discoveryActions = new WorkbenchActionResultNavigator();
         discovery = new DiscoveryWorkbench(transform, discoveryActions, queries);
-        discovery.allowPairAcceptance(this::acceptWikipediaPairs);
         membershipDiscovery.setQueryRunner(queries.runner());
         discoveryActions.addAction(discovery.contextSource(DiscoveryWorkbench.Source.WIKIDATA),
                 "membership-types", "Find membership types", membershipDiscovery, null);
@@ -862,7 +856,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
             var guard = sessionGuard.copy();
             var saved = new GeneratedProjectModelStore().load(project.modelFile());
             guard.check();
-            if (!MembershipBuild.configured(saved)) {
+            if (!ProjectBuild.hasMembershipReview(saved)) {
                 membershipReviewStatus.setText("No membership review is configured in the saved project.");
                 return;
             }
@@ -1244,17 +1238,6 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         if (instancesReady && shownInstances == domain) refreshInstancesView();
         if (buildPlanOpen) resetBuild("");
         updateSave();
-    }
-
-    List<Pair> acceptWikipediaPairs(Request request) {
-        if (busy() || !configuration.resolveUnappliedEdits("accepting Wikipedia pairs")) return List.of();
-        var decisions = WikipediaPairAcceptance.accept(transform, request);
-        if (decisions.stream().anyMatch(pair -> pair.outcome() == Outcome.ACCEPTED)) {
-            groupEdited(request.memberClass());
-            discardTransformPanels();
-            if (filterGroupsSelected || transformClassesSelected) showTransformPanels();
-        }
-        return decisions;
     }
 
     private void transformedClassCreated(GeneratedClassModel output) {
@@ -1842,7 +1825,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         cancelLoadInstances.setEnabled(loadingInstances && queries.runner().isRunning());
         editBuild.setEnabled(!busy());
         if (configuration != null) configuration.buildEditor().setEditingEnabled(!busy());
-        boolean membershipConfigured = MembershipBuild.configured(project.projectModel());
+        boolean membershipConfigured = ProjectBuild.hasMembershipReview(project.projectModel());
         boolean membershipSaved = project.saveGuard() != null
                 && project.modelFile().isFile() && project.snapshotFile().isFile();
         inspectMembership.setEnabled(!busy() && membershipConfigured && membershipSaved);

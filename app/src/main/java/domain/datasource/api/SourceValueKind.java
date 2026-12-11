@@ -30,6 +30,7 @@ public enum SourceValueKind {
     MODEL_VALUE(FieldType.AUTO),
     /** A retrieved source document — evidence, not a field value. */
     DOCUMENT(null),
+    GROUP(null),
     UNKNOWN(null);
 
     private final FieldType fieldType;

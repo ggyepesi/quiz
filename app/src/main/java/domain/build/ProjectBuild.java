@@ -27,6 +27,8 @@ import domain.config.ClassKind;
 import domain.curation.ManualCuration;
 import domain.curation.ReviewedAdmission;
 import domain.runtime.BuiltGroupMembership;
+import domain.membership.CorroboratedMembership.ReviewChoice;
+import domain.runtime.TemplateGroupSnapshot;
 import domain.runtime.WikidataDynamicObject;
 import domain.runtime.GenerationLog;
 import domain.config.GeneratedClassModel;
@@ -145,11 +147,29 @@ public final class ProjectBuild {
     /** Inspect retained evidence in the saved project. A fresh Build evaluates its own inputs. */
     public static List<MembershipBuild.Inspection> inspectMembership(GeneratedProjectModel model,
             DomainStorage storage, ManualCuration curation, QueryContext context) throws Exception {
+        return membershipReview(model, storage, curation, context).claims();
+    }
+
+    public record MembershipReview(List<MembershipBuild.Inspection> claims,
+                                   List<TemplateGroupSnapshot> groupLists, List<ReviewChoice> choices) { }
+
+    public static MembershipReview membershipReview(GeneratedProjectModel model, DomainStorage storage,
+            ManualCuration curation, QueryContext context) throws Exception {
         File snapshot = storage.snapshotFile(model.name());
-        if (!snapshot.isFile()) return List.of();
-        var objects = ProjectLoad.project(model, storage, snapshot).objects();
+        if (!snapshot.isFile()) return new MembershipReview(List.of(), List.of(), List.of());
+        var projection = ProjectLoad.project(model, storage, snapshot);
         curation.projectClasses(domain.config.ConstructInventory.of(model), storage.savedInventory(model.name()));
-        return MembershipBuild.inspect(model, objects, objects, curation, context);
+        var groups = projection.templateGroups();
+        var reviews = groups == null ? List.<TemplateGroupSnapshot>of() : groups.stream()
+                .filter(group -> !group.reviewEntries().isEmpty() && model.findGroupTemplate(group.templateId()) != null)
+                .toList();
+        var objects = projection.objects();
+        return new MembershipReview(MembershipBuild.inspect(model, objects, objects, curation, context), reviews, curation.membershipReviewChoices());
+    }
+
+    public static boolean hasMembershipReview(GeneratedProjectModel model) {
+        return MembershipBuild.configured(model)
+                || model.groupTemplates().stream().anyMatch(template -> template.groupSource() != null);
     }
 
     /** The saved state a build starts from: the snapshot read onto the current model, and
@@ -206,7 +226,10 @@ public final class ProjectBuild {
                 String problem = misordered.get(operation.declarationId());
                 if (fillsGroups && operation.kind() == BuildOperation.Kind.SAVE_PROJECT_RESULT) {
                     var fill = BuildOperation.fillGeneratedGroupsBefore(operation);
-                    steps.add(planStep(fill, fill.describe(model), model, storage, saved, planning,
+                    var lists = model.groupTemplates().stream().filter(template -> template.groupSource() != null)
+                            .map(template -> template.name() + " from Wikipedia").toList();
+                    String fillDescription = fill.describe(model) + (lists.isEmpty() ? "" : " — " + String.join(", ", lists));
+                    steps.add(planStep(fill, fillDescription, model, storage, saved, planning,
                             graphsRun, hasInstances, generated, graphsApplied));
                 }
                 Step step = problem == null
@@ -743,7 +766,9 @@ public final class ProjectBuild {
                     run = run != null ? run : loaded(model, storage, snapshot, say);
                     GeneratedGroups.Result filled;
                     try {
-                        filled = GeneratedGroups.apply(model, run, context, say, groupMembership);
+                        filled = GeneratedGroups.apply(model, run, context, say, groupMembership,
+                                saved.projection() == null ? List.of() : saved.projection().templateGroups(),
+                                ManualCuration.forSnapshot(snapshot, guard));
                     } catch (java.io.IOException | IllegalStateException
                              | batch.BatchExecutor.BatchFailedException failure) {
                         context.cancellation().throwIfCancelled();

@@ -100,6 +100,7 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
     private final List<DatasourceOperation> operations = List.of(
             new WikipediaCategoryPopulationOperation(),
             new WikipediaTablePopulationOperation(),
+            new WikipediaGroupListOperation(),
             new WikipediaCategoryDiscoveryOperation(),
             new InfoboxParameter(),
             new InfoboxImage(),

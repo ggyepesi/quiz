@@ -789,6 +789,14 @@ construct per thing produced:
   a class instance or text as its description. A template can also acquire groups directly
   with no description class. Their source identities supply names and evidence, and the
   template declares the member class, sources and review policy for the built-in Members field.
+  A Wikipedia list template reads the same structured entries and links as Discovery and links
+  existing members. It can name a Wikidata member property for a linked group article and an
+  expected number of members. A group uses its Wikidata identity when known, otherwise the
+  page, section and caption within the template identify it. Build saves the exact revision and
+  any entries that need membership review. It publishes the resolved groups while retaining
+  previously built membership for entries still under review. Preview and Build run the same
+  registered Wikipedia operation. Accept or reject saves a membership review choice in curation,
+  keyed by the group and the evidence shown. Build reuses the choice while that evidence matches.
   Build saves template groups with the same snapshot
   as the instances. Instance-backed nodes use the typed description's identity. Text-backed
   nodes use the caption and the identities of their in-scope parent groups. The saved graph

@@ -13,6 +13,8 @@ import domain.config.FieldRenderMode;
 import domain.config.FieldProductionKind;
 import domain.config.GeneratedProjectModel;
 import domain.config.GroupTemplate;
+import domain.datasource.SourceRef;
+import domain.transform.GroupSource;
 import domain.datasource.schema.FieldType;
 import domain.runtime.BuiltGroupMembership;
 import domain.runtime.TemplateGroupSnapshot;
@@ -58,7 +60,7 @@ final class GroupTemplates {
         List<ConfiguredGroups.Binding> bindings = new ArrayList<>();
 
         for (var template : project.groupTemplates()) {
-            if (!template.problems(project).isEmpty()) continue;
+            if (template.groupSource() != null || !template.problems(project).isEmpty()) continue;
             var sourceModel = template.source(project);
             var sourceClass = sourceModel.className();
             var membersField = sourceModel.effectiveFields(project).stream()
@@ -210,7 +212,7 @@ final class GroupTemplates {
                         group.builtMembers.stream().map(member -> InstanceRef.of(project, member)).toList(),
                         group.children.stream().map(Group::getIdentifier).toList(),
                         group.otherSources.stream().map(record -> InstanceRef.of(project, record)).toList(),
-                        List.copyOf(group.decisions.values())));
+                        List.copyOf(group.decisions.values()), group.groupSource));
                 pending.addAll(group.children);
             }
             saved.add(new TemplateGroupSnapshot(template.id(), template.name(), template.sourceClassId(),
@@ -233,16 +235,20 @@ final class GroupTemplates {
         for (var snapshot : saved) {
             var template = project.findGroupTemplate(snapshot.templateId());
             if (template == null) continue;
+            boolean fromList = template.groupSource() != null;
             var source = project.resolveClass(snapshot.sourceClassId(), "");
             var member = project.resolveClass(snapshot.memberClassId(), "");
             var description = template.acquisition() == null
                     ? project.resolveClass(snapshot.descriptionClassId(), "") : null;
-            if (source == null || member == null || template.acquisition() == null
-                    && description == null && !snapshot.descriptionClassId().isBlank()) continue;
+            if (member == null || !fromList && (source == null || template.acquisition() == null
+                    && description == null && !snapshot.descriptionClassId().isBlank())) continue;
+            if (snapshot.nodes().isEmpty()) continue;
+            String sourceClass = fromList ? template.name() : source.className();
             var descriptionSchema = description == null ? null : descriptionSchema(description.className());
-            var membersField = source.effectiveFields(project).stream()
+            var membersField = fromList ? null : source.effectiveFields(project).stream()
                     .filter(field -> snapshot.membersField().equals(field.name())).findFirst().orElse(null);
-            String category = ConfiguredGroups.populationCategory(ClassSourceBindings.alternativePopulationSource(source));
+            String category = fromList ? "" : ConfiguredGroups.populationCategory(
+                    ClassSourceBindings.alternativePopulationSource(source));
             Map<String, Group> groups = new LinkedHashMap<>();
             Map<String, Group> savedIds = new LinkedHashMap<>();
             for (var node : snapshot.nodes()) {
@@ -250,9 +256,10 @@ final class GroupTemplates {
                 var details = description == null ? null : loaded.get(node.description());
                 String id = node.description() == null ? node.id() : nodeId(node.description());
                 var evidence = record == null || membersField == null ? null
-                        : new ConfiguredGroups.EvidenceFields(record, source.className(), membersField, category);
+                        : new ConfiguredGroups.EvidenceFields(record, sourceClass, membersField, category);
                 var group = groups.computeIfAbsent(id, key -> new Group(project, template, key, record, details,
                         node.label(), descriptionSchema, evidence, snapshot.includeChildGroupMembers()));
+                group.groupSource = node.groupSource();
                 if (record != null && group.record != record) group.otherSources.add(record);
                 node.otherSources().stream().map(loaded::get).filter(Objects::nonNull)
                         .forEach(group.otherSources::add);
@@ -268,10 +275,10 @@ final class GroupTemplates {
                         .forEach(parent.children::add);
             }
             connect(groups.values(), membership.computeIfAbsent(template.id(), ignored -> new LinkedHashMap<>()));
-            var root = ConfiguredGroups.templateRoot(template.id(), template.name(), source.className(),
+            var root = ConfiguredGroups.templateRoot(template.id(), template.name(), sourceClass,
                     member.className(), snapshot.membersField(), snapshot.childrenField(), snapshot.groupingField(),
                     roots(groups.values()));
-            bindings.add(new ConfiguredGroups.Binding(source.className(), member.className(),
+            bindings.add(new ConfiguredGroups.Binding(sourceClass, member.className(),
                     snapshot.membersField(), snapshot.childrenField(), root));
         }
         installMembership(project, instances, membership);
@@ -439,6 +446,7 @@ final class GroupTemplates {
         private final Map<Identity, Decision> decisions = new LinkedHashMap<>();
         private final Set<Correction> reviewedEvidence = new LinkedHashSet<>();
         private final ConfiguredGroups.EvidenceFields evidence;
+        private SourceRef groupSource;
         private List<Viewable> effectiveMembers;
         private final Set<Group> children = new LinkedHashSet<>();
         private final Set<Group> parents = new LinkedHashSet<>();
@@ -495,7 +503,8 @@ final class GroupTemplates {
         }
         @Override public Viewable description() { return description; }
         @Override public Set<String> membershipEvidenceFields() {
-            return evidence == null ? Set.of() : ConfiguredGroups.EvidenceFields.FIELD_NAMES;
+            return evidence == null ? groupSource == null ? Set.of() : Set.of(GroupSource.FIELD.name())
+                    : ConfiguredGroups.EvidenceFields.FIELD_NAMES;
         }
         @Override public Viewable groupCardTarget() { return this; }
         @Override public List<Viewable> getMembers() { return effectiveMembers == null ? directMembers() : effectiveMembers; }
@@ -525,13 +534,20 @@ final class GroupTemplates {
         @Override public FieldSet fields() {
             var fields = new FieldSet() {
                 @Override public List<FieldRef> fields() {
-                    return descriptionSchema == null ? List.of() : List.of(descriptionSchema);
+                    var declared = new ArrayList<FieldRef>();
+                    if (descriptionSchema != null) declared.add(descriptionSchema);
+                    if (groupSource != null) declared.add(GroupSource.FIELD);
+                    return List.copyOf(declared);
                 }
                 @Override public Object read(String name) {
+                    if (groupSource != null && GroupSource.FIELD.name().equals(name)) {
+                        return GroupSource.link(groupSource);
+                    }
                     return has(name) ? description : null;
                 }
                 @Override public boolean has(String name) {
-                    return descriptionSchema != null && descriptionSchema.name().equals(name);
+                    return groupSource != null && GroupSource.FIELD.name().equals(name)
+                            || descriptionSchema != null && descriptionSchema.name().equals(name);
                 }
                 @Override public void write(String name, Object value) {
                     throw new UnsupportedOperationException("The group description is read-only.");

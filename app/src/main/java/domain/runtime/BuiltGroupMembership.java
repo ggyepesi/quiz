@@ -24,6 +24,14 @@ public final class BuiltGroupMembership {
     private final Consumer<String> log;
     private final Map<Source, Contribution> contributions = new LinkedHashMap<>();
 
+    private final Map<String, TemplateGroupSnapshot> readGroups = new LinkedHashMap<>();
+
+    public void write(TemplateGroupSnapshot groups) {
+        readGroups.put(groups.templateId(), groups);
+    }
+
+    public List<TemplateGroupSnapshot> readGroups() { return List.copyOf(readGroups.values()); }
+
     public BuiltGroupMembership(GeneratedProjectModel model, Consumer<String> log) {
         this.model = model;
         this.log = log;
@@ -58,6 +66,7 @@ public final class BuiltGroupMembership {
 
     public void clear() {
         contributions.clear();
+        readGroups.clear();
     }
 
     public Contribution contribution(GroupTemplate template, Viewable record) {

@@ -52,6 +52,12 @@ final class ConfigurationGraphOverview {
                 }
             }
         }
+        for (var template : project.groupTemplates()) {
+            if (template.groupSource() == null) continue;
+            addNode(groupTemplateId(template.name()), "Group template · " + template.name(), 1,
+                    GraphViewModel.State.DEFAULT, template.name() + " groups use loaded "
+                            + template.memberClassName() + " members.", null);
+        }
         var groupFields = new HashSet<Endpoints>();
         for (var reference : ConfigurationReferenceInventory.of(project).references()) {
             var from = reference.source();
@@ -71,6 +77,11 @@ final class ConfigurationGraphOverview {
                             "This field holds the group's members."
                                     + (policy ? "\n\n" + paths.path(path).membershipPolicy() : ""),
                             policy ? new ConfigurationPathsView.MembershipPolicy(path) : path);
+                }
+                case GROUP_MEMBER_CLASS -> {
+                    String id = groupTemplateId(from.name());
+                    if (nodes.containsKey(id)) connect(id, to.className(), EdgeKind.FIELD, "links members from",
+                            to.className() + " supplies the loaded members.", null);
                 }
                 case GROUP_CHILDREN_FIELD -> {
                     groupFields.add(new Endpoints(from.className(), to.displayName()));
@@ -183,6 +194,8 @@ final class ConfigurationGraphOverview {
         return detail == null ? null : detail.path();
     }
 
+    private static String groupTemplateId(String name) { return "group-template:" + name; }
+
     private static String fieldId(ConfigurationPaths.Destination field) {
         return field.className() + "." + field.field();
     }
@@ -195,10 +208,15 @@ final class ConfigurationGraphOverview {
         }
         var destination = rule.destination();
         boolean field = destination.scope() == BindingScope.FIELD_VALUE;
-        String target = field ? fieldId(destination) : destination.className();
+        String target = switch (destination.scope()) {
+            case FIELD_VALUE -> fieldId(destination);
+            case GROUP_POPULATION -> groupTemplateId(destination.className());
+            default -> destination.className();
+        };
         var mapping = rule.item().mapping();
         String caption = switch (destination.scope()) {
             case CLASS_POPULATION -> "finds instances";
+            case GROUP_POPULATION -> "finds groups";
             case CLASS_IDENTITY, CLASS_NAMES -> "supplies names or identity";
             case SOURCE_CORRESPONDENCE -> "supplies article link";
             case DOCUMENT_EVIDENCE -> "supplies evidence";

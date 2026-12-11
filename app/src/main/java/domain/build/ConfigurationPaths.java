@@ -25,6 +25,7 @@ public final class ConfigurationPaths {
         public String section() {
             return switch (scope) {
                 case CLASS_POPULATION -> "Population";
+                case GROUP_POPULATION -> "Group template";
                 case CLASS_IDENTITY -> "Identity";
                 case CLASS_NAMES -> "Display name";
                 case SOURCE_CORRESPONDENCE -> "Article correspondence";

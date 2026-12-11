@@ -12,6 +12,7 @@ import java.util.Arrays;
  */
 public enum SourceBindingSlot {
     CLASS_POPULATION("population", BindingScope.CLASS_POPULATION),
+    GROUP_POPULATION("group-population", BindingScope.GROUP_POPULATION),
     CLASS_IDENTITY("identity", BindingScope.CLASS_IDENTITY),
     CLASS_LABEL("label", BindingScope.CLASS_NAMES),
     CLASS_ALIASES("alternate-names", BindingScope.CLASS_NAMES),

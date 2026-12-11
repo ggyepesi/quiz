@@ -40,6 +40,8 @@ public final class ModelSourceExecutionPlan {
 
     private static SourceExecutionPlan compileValidated(GeneratedProjectModel project,
             DatasourceRegistry registry, List<SourceBinding> bindings) {
+        project.groupTemplates().stream().map(GroupTemplate::groupSourceBinding)
+                .filter(java.util.Objects::nonNull).forEach(bindings::add);
         SourceExecutionPlan plan = SourceExecutionPlan.compile(
                 bindings, registry, describeReferences(project::findTextSourceById));
         FieldSourceCompatibility.requireCompatible(project, plan);

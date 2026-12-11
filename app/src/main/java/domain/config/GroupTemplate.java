@@ -1,14 +1,19 @@
 package domain.config;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import domain.datasource.Datasources;
+import domain.datasource.api.BindingScope;
 import domain.datasource.api.SourceBinding;
+import domain.datasource.wikipedia.WikipediaGroupListOperation;
 import domain.datasource.api.SourceBindingSlot;
 import domain.datasource.api.SourceBindingTarget;
 import domain.datasource.api.SourceRecipe;
 import domain.datasource.schema.FieldType;
+import objectview.Viewable;
 import objectview.group.ViewableGroupFields;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 
 /** Projects a fixed group structure from loaded records with instance or text descriptions. */
@@ -23,7 +28,28 @@ public record GroupTemplate(String id, String name, String sourceClassId,
                             @JsonInclude(JsonInclude.Include.NON_EMPTY) String parentField,
                             @JsonInclude(JsonInclude.Include.NON_EMPTY) String populationSelectionId,
                             @JsonInclude(JsonInclude.Include.NON_EMPTY) String populationSelectionName,
-                            @JsonInclude(JsonInclude.Include.NON_NULL) Acquisition acquisition) {
+                            @JsonInclude(JsonInclude.Include.NON_NULL) Acquisition acquisition,
+                            @JsonInclude(JsonInclude.Include.NON_NULL) SourceRecipe groupSource) {
+    public static GroupTemplate fromDatasource(String id, String name, GeneratedClassModel member, SourceRecipe source) {
+        return new GroupTemplate(id, name, "", "", "", "", false, List.of(),
+                member == null ? "" : member.declarationId(), member == null ? "" : member.className(),
+                "", "", "", null, source);
+    }
+
+    public SourceBinding groupSourceBinding() {
+        return groupSource == null ? null : new SourceBinding(new SourceBindingTarget(BindingScope.GROUP_POPULATION,
+                name, "", SourceBindingSlot.GROUP_POPULATION, id), groupSource);
+    }
+
+    public GroupTemplate(String id, String name, String sourceClassId, String descriptionField,
+                         String membersField, String childrenField, boolean includeChildGroupMembers,
+                         List<GeneratedGroupRule> generatedGroups, String memberClassId, String memberClassName,
+                         String parentField, String populationSelectionId, String populationSelectionName,
+                         Acquisition acquisition) {
+        this(id, name, sourceClassId, descriptionField, membersField, childrenField, includeChildGroupMembers,
+                generatedGroups, memberClassId, memberClassName, parentField, populationSelectionId,
+                populationSelectionName, acquisition, null);
+    }
     /** Source facts for groups acquired directly by this template. */
     public record Acquisition(String recordName, SourceRecipe population, SourceRecipe primaryMembers,
                               List<SourceRecipe> memberEvidence, boolean corroboratedMembership) {
@@ -75,7 +101,7 @@ public record GroupTemplate(String id, String name, String sourceClassId,
     }
 
     public String membersField() {
-        return acquisition == null ? membersField : ViewableGroupFields.MEMBERS;
+        return acquisition == null && groupSource == null ? membersField : ViewableGroupFields.MEMBERS;
     }
 
     public GeneratedClassModel source(GeneratedProjectModel project) {
@@ -83,7 +109,7 @@ public record GroupTemplate(String id, String name, String sourceClassId,
     }
 
     public GeneratedClassModel description(GeneratedProjectModel project) {
-        if (acquisition != null) return null;
+        if (acquisition != null || groupSource != null) return null;
         if (descriptionField.isBlank()) return source(project);
         var field = field(project, descriptionField);
         return field == null ? null : project.findClass(field.entityClassName());
@@ -153,31 +179,39 @@ public record GroupTemplate(String id, String name, String sourceClassId,
         return declared != null && project.isSameOrSubclass(memberClass, declared.className());
     }
 
+    public List<? extends Viewable> loadedMembers(GeneratedProjectModel project,
+            Collection<? extends Viewable> instances) {
+        var member = memberClass(project);
+        if (member == null) return List.of();
+        return instances.stream().filter(value -> value.directClassNames().stream()
+                .anyMatch(type -> project.isSameOrSubclass(type, member.className()))).toList();
+    }
+
     GroupTemplate renameMemberClass(String from, String to) {
         return new GroupTemplate(id, name, sourceClassId, descriptionField, membersField, childrenField,
                 includeChildGroupMembers, generatedGroups.stream().map(rule -> {
                     var population = rule.population();
                     return from.equals(population.className()) ? rule.withPopulation(
                             new GeneratedGroupRule.MemberPopulation(to, population.matching())) : rule;
-                }).toList(), memberClassId, memberClassName, parentField, populationSelectionId, populationSelectionName, acquisition);
+                }).toList(), memberClassId, memberClassName, parentField, populationSelectionId, populationSelectionName, acquisition, groupSource);
     }
 
     public GroupTemplate withGeneratedGroups(List<GeneratedGroupRule> rules) {
         return new GroupTemplate(id, name, sourceClassId, descriptionField, membersField, childrenField,
                 includeChildGroupMembers, rules, memberClassId, memberClassName,
-                parentField, populationSelectionId, populationSelectionName, acquisition);
+                parentField, populationSelectionId, populationSelectionName, acquisition, groupSource);
     }
 
     GroupTemplate withMemberClass(String declarationId, String className) {
         return new GroupTemplate(id, name, sourceClassId, descriptionField, membersField, childrenField,
                 includeChildGroupMembers, generatedGroups, declarationId, className,
-                parentField, populationSelectionId, populationSelectionName, acquisition);
+                parentField, populationSelectionId, populationSelectionName, acquisition, groupSource);
     }
 
     GroupTemplate withPopulation(String declarationId, String selectionName) {
         return new GroupTemplate(id, name, sourceClassId, descriptionField, membersField, childrenField,
                 includeChildGroupMembers, generatedGroups, memberClassId, memberClassName,
-                parentField, declarationId, selectionName, acquisition);
+                parentField, declarationId, selectionName, acquisition, groupSource);
     }
 
     public static boolean suppliesMembers(GeneratedProjectModel project, GeneratedClassModel owner, String field) {
@@ -209,6 +243,16 @@ public record GroupTemplate(String id, String name, String sourceClassId,
     public List<String> problems(GeneratedProjectModel project) {
         List<String> problems = new ArrayList<>();
         if (id.isBlank() || name.isBlank()) problems.add("Name the group template.");
+        if (groupSource != null) {
+            try {
+                var operation = groupSourceBinding().resolve(Datasources.standard());
+                if (operation instanceof WikipediaGroupListOperation list) list.validate(groupSource);
+            } catch (IllegalArgumentException invalid) {
+                problems.add(invalid.getMessage());
+            }
+            if (memberClass(project) == null) problems.add("Choose a member class.");
+            return List.copyOf(problems);
+        }
         var source = source(project);
         if (source == null) {
             problems.add("Choose the class that supplies the group records.");

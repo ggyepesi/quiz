@@ -158,6 +158,16 @@ public final class ConfigurationReferenceInventory {
         List<Entry> found = new ArrayList<>();
         List<BindingSite> bindings = new ArrayList<>();
         collectClasses(project, registry, found, bindings);
+        for (var template : project.groupTemplates()) {
+            if (template.groupSource() == null) continue;
+            var owner = new Site(SiteKind.CONFIGURATION, template.id(), "", "", template.name());
+            add(found, owner, classTarget(project, template.memberClassId(), template.memberClassName()),
+                    Relation.GROUP_MEMBER_CLASS, "member class", true,
+                    (id, name) -> project.putGroupTemplate(project.findGroupTemplate(template.id())
+                            .withMemberClass(id, name)));
+            var binding = template.groupSourceBinding();
+            bindings.add(new BindingSite(owner, owner, binding, "group population", 0));
+        }
         collectRules(project, found);
         collectSelections(project, found);
         collectBuildOperations(project, found);

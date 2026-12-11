@@ -208,7 +208,7 @@ public final class ProjectConfigurationPanel extends JPanel implements AutoClose
     }
 
     public void useQueryRunner(domain.workbench.execution.ui.SwingQueryRunner runner) {
-        details.textSourceQueryRunner(runner);
+        details.sourcePreviewQueryRunner(runner);
     }
 
     public void refreshAvailableCommands() { constructs.refreshAvailableCommands(); }

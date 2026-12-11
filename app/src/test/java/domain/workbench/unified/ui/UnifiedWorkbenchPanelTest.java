@@ -12,14 +12,10 @@ import domain.config.BuildOperation;
 import domain.config.ClassConfigurationProjection;
 import domain.config.ClassKind;
 import domain.config.GraphClassSource;
-import domain.config.GroupTemplate;
 import domain.config.ClassPopulationMode;
 import domain.transform.pipeline.ui.FilterGroupsPanel;
 import objectview.field.FieldPath;
 import objectview.render.GroupMembersView;
-import objectview.render.GroupView;
-import objectview.render.LinkRow;
-import objectview.virtual.VirtualizedCardList;
 import objectview.viewconfig.ViewConfigEditor;
 import domain.config.FieldCardinality;
 import domain.config.FieldConfigurationProjection;
@@ -41,10 +37,6 @@ import domain.curation.Curatable;
 import domain.curation.IdentityLinks;
 import domain.curation.ManualCuration;
 import domain.datasource.schema.FieldType;
-import domain.datasource.wikipedia.WikipediaPairAcceptance.Request;
-import domain.datasource.wikipedia.WikipediaPairPreviewQuery.Outcome;
-import domain.datasource.wikipedia.WikipediaPairPreviewQuery.Pair;
-import domain.datasource.wikipedia.WikipediaPairPreviewQuery.Result;
 import domain.datasource.api.SourceBinding;
 import domain.datasource.api.SourceBindingSlot;
 import domain.datasource.api.SourceBindingTarget;
@@ -130,98 +122,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class UnifiedWorkbenchPanelTest {
     @TempDir Path root;
-
-    @Test void acceptedPairsAppearBesideConfiguredGroupsWithTheirRevisionBeforeAndAfterSave() throws Exception {
-        var storage = DomainStorage.in(root.toFile());
-        var model = new GeneratedProjectModel();
-        model.name("Pair example");
-        model.rootClass().className("Character");
-        model.rootClass().seedQids().addAll(List.of("Q1", "Q2", "Q3"));
-        var groupClass = new GeneratedClassModel("CharacterGroupRecord");
-        groupClass.seedQids().add("Q4");
-        groupClass.addField("members", FieldType.ENTITY, FieldCardinality.COLLECTION)
-                .entityClassName("Character");
-        model.addClass(groupClass);
-        model.putGroupTemplate(new GroupTemplate("Character groups", groupClass, "", "members", ""));
-        var records = new ArrayList<WikidataDynamicObject>();
-        for (String qid : List.of("Q1", "Q2", "Q3")) {
-            var value = new WikidataDynamicObject(qid, "Character " + qid);
-            value.type("Character");
-            records.add(value);
-        }
-        var originalGroup = new WikidataDynamicObject("Q4", "Existing group");
-        originalGroup.type("CharacterGroupRecord");
-        originalGroup.put("members", List.of(records.get(2)));
-        records.add(originalGroup);
-        var run = new ProjectSave.Run(records, List.of(), null, model);
-        ProjectSave.plan(new ProjectSave.Input(model, run, null, List.of()), storage).write();
-        var snapshot = storage.snapshotFile(model.name());
-        var before = Files.readString(snapshot.toPath());
-        var loaded = DomainCatalog.runBacked(storage).getFirst().opener().open();
-        var first = loaded.instancesOf("Character").get(0);
-        var second = loaded.instancesOf("Character").get(1);
-        var third = loaded.instancesOf("Character").get(2);
-        var pair = new Pair("First and second", "Opening list", List.of(first, second),
-                Outcome.MISSING, "", List.of());
-        var ambiguous = new Pair("First and third", "Opening list", List.of(first, third),
-                Outcome.REVIEW, "Ambiguous identity", List.of());
-        var duplicate = new Pair("Second and first", "Opening list", List.of(second, first),
-                Outcome.MISSING, "", List.of());
-        String revision = "https://en.wikipedia.org/wiki/Special:PermanentLink/42";
-        String entry = revision + "#Opening_list";
-        var preview = new Result(revision, List.of(pair, ambiguous, duplicate));
-        var workbench = new AtomicReference<UnifiedWorkbenchPanel>();
-        try {
-            SwingUtilities.invokeAndWait(() -> {
-                var panel = new UnifiedWorkbenchPanel(loaded);
-                workbench.set(panel);
-                panel.onInstancesShown(shown -> {});
-                find(panel, JButton.class, button -> "load.instances.show".equals(button.getName())).doClick();
-
-                var unpinned = new Result("https://en.wikipedia.org/wiki/List_of_mythological_pairs", List.of(pair));
-                assertEquals(Outcome.REVIEW,
-                        panel.acceptWikipediaPairs(new Request("Character", unpinned, List.of(pair))).getFirst().outcome());
-                var decisions = panel.acceptWikipediaPairs(new Request("Character", preview, preview.pairs()));
-                assertEquals(List.of(Outcome.ACCEPTED, Outcome.REVIEW, Outcome.REVIEW),
-                        decisions.stream().map(Pair::outcome).toList());
-                assertSame(first, decisions.getFirst().members().getFirst());
-                assertSame(ambiguous, decisions.get(1));
-                assertEquals(Outcome.REVIEW,
-                        panel.acceptWikipediaPairs(new Request("Character", preview, List.of(pair))).getFirst().outcome());
-                assertPairInInstances(panel, entry, first, second);
-            });
-            assertEquals(before, Files.readString(snapshot.toPath()));
-            workbench.get().saveProject();
-            var reopened = DomainCatalog.runBacked(storage).getFirst().opener().open();
-            assertEquals(3, reopened.instancesOf("Character").size());
-            SwingUtilities.invokeAndWait(() -> {
-                try (var panel = new UnifiedWorkbenchPanel(reopened)) {
-                    panel.onInstancesShown(shown -> {});
-                    find(panel, JButton.class, button -> "load.instances.show".equals(button.getName())).doClick();
-                    assertPairInInstances(panel, entry,
-                            reopened.instancesOf("Character").get(0), reopened.instancesOf("Character").get(1));
-                }
-            });
-        } finally {
-            if (workbench.get() != null) SwingUtilities.invokeAndWait(workbench.get()::close);
-        }
-    }
-
-    private static void assertPairInInstances(UnifiedWorkbenchPanel panel, String entry,
-            objectview.Viewable first, objectview.Viewable second) {
-        var outline = find(panel.instancesView(), GroupView.class, unused -> true);
-        var groups = outline.getRootGroup().getChildren();
-        assertEquals(Set.of("First and second", "Existing group"),
-                groups.stream().map(objectview.Viewable::getDisplayName).collect(Collectors.toSet()));
-        var group = groups.stream().filter(value -> value.getDisplayName().equals("First and second"))
-                .findFirst().orElseThrow();
-        var host = find(outline, GroupMembersView.class, unused -> true);
-        assertTrue(host.selectGroup(group, true));
-        var cards = find(host, VirtualizedCardList.class, list -> list.items().size() == 2);
-        assertSame(first, cards.items().getFirst());
-        assertSame(second, cards.items().getLast());
-        assertNotNull(find(host, LinkRow.class, link -> entry.equals(link.url())));
-    }
 
     @Test void partOfPreviewIsAvailableFromTheLoadedMythologyCharacterScope() throws Exception {
         var storage = DomainStorage.in(root.toFile());

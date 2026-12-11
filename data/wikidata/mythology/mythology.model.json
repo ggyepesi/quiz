@@ -2241,6 +2241,22 @@
     "name" : "DeityGroup groups",
     "sourceClassId" : "decl:e162e603-5661-4c9a-b485-9558682fc7cc",
     "membersField" : "members"
+  }, {
+    "id" : "decl:89978672-57f3-4f90-bdad-3d4bb67326b8",
+    "name" : "Mythological pairs",
+    "sourceClassId" : "",
+    "memberClassId" : "decl:6855b6c6-7281-3672-8ede-23028371da6a",
+    "memberClassName" : "Character",
+    "groupSource" : {
+      "providerId" : "wikipedia",
+      "operationId" : "article-list-groups",
+      "parameters" : [ "java.util.LinkedHashMap", {
+        "article" : "List of mythological pairs",
+        "contextLinks" : "Greek mythology, Roman mythology",
+        "memberProperty" : "P527",
+        "membersPerEntry" : "2"
+      } ]
+    }
   } ] ],
   "entityKindRules" : [ "java.util.ArrayList", [ ] ],
   "entityRepresentationRules" : [ "java.util.ArrayList", [ ] ],

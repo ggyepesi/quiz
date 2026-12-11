@@ -7,8 +7,10 @@ import domain.config.GeneratedClassModel;
 import domain.config.GeneratedGroupRule;
 import domain.config.GeneratedProjectModel;
 import domain.config.GroupTemplate;
+import domain.curation.ManualCuration;
 import domain.runtime.BuiltGroupMembership;
 import domain.runtime.GenerationLog;
+import domain.runtime.TemplateGroupSnapshot;
 import domain.runtime.WikidataDynamicObject;
 import objectview.Viewable;
 import wikidata.WikidataIds;
@@ -46,7 +48,8 @@ final class GeneratedGroups {
     private GeneratedGroups() { }
 
     static boolean configured(GeneratedProjectModel model) {
-        return model.classes().stream().anyMatch(clazz -> generatesGroups(model, clazz));
+        return model.groupTemplates().stream().anyMatch(template -> template.groupSource() != null)
+                || model.classes().stream().anyMatch(clazz -> generatesGroups(model, clazz));
     }
 
     private static boolean generatesGroups(GeneratedProjectModel model, GeneratedClassModel clazz) {
@@ -65,7 +68,8 @@ final class GeneratedGroups {
     }
 
     static Result apply(GeneratedProjectModel model, GenerationRun current, QueryContext context,
-                        Consumer<String> report, BuiltGroupMembership membership) throws Exception {
+                        Consumer<String> report, BuiltGroupMembership membership,
+                        List<TemplateGroupSnapshot> previous, ManualCuration curation) throws Exception {
         var instances = current.dynamicObjects();
         var filled = new ArrayList<Filled>();
         var pool = new ArrayList<>(instances);
@@ -97,8 +101,23 @@ final class GeneratedGroups {
             membership.write(result.sourceClass(), result.group(), result.field(), result.members(), null);
             result.group().membershipDecision(result.field(), null);
         }
-        return new Result(withPool(model, current, List.copyOf(pool)),
-                groups + (groups == 1 ? " group" : " groups") + " filled");
+        List<String> summaries = new ArrayList<>();
+        if (groups > 0) summaries.add(groups + (groups == 1 ? " group" : " groups") + " filled");
+        var sourcedTemplates = model.groupTemplates().stream().filter(template -> template.groupSource() != null).toList();
+        if (sourcedTemplates.isEmpty()) return new Result(withPool(model, current, List.copyOf(pool)), String.join(". ", summaries));
+        var choices = curation.membershipReviewChoices();
+        var candidates = instances.stream().filter(value -> !value.isPart()).toList();
+        for (var template : sourcedTemplates) {
+            var snapshot = WikipediaListGroups.apply(model, template, candidates, previous, choices, context);
+            membership.write(snapshot);
+            int waiting = snapshot.reviewEntries().size();
+            String summary = template.name() + " — " + snapshot.nodes().size() + " groups, "
+                    + waiting + (waiting == 1 ? " entry" : " entries") + " waiting in Membership review";
+            summaries.add(summary);
+            report.accept(summary);
+        }
+        return new Result(filled.isEmpty() ? current : withPool(model, current, List.copyOf(pool)),
+                String.join(". ", summaries));
     }
 
     /** The same run, its instances materialized again from the filled pool. */

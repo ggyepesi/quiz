@@ -57,6 +57,7 @@ public final class ConfiguredInstanceFields {
             case ENTITY_REFERENCE -> objectview.field.FieldKind.REFERENCE;
             case QUANTITY, DATE_TIME -> objectview.field.FieldKind.ORDERED;
             case MEDIA -> objectview.field.FieldKind.MEDIA;
+            case GROUP -> throw new IllegalArgumentException("Groups are produced by group templates.");
             case TEXT, LONG_TEXT, LANGUAGE_TEXT, URL, MODEL_VALUE, DOCUMENT, UNKNOWN
                     -> objectview.field.FieldKind.TEXT;
         };

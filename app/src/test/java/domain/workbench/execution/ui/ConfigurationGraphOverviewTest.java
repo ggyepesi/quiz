@@ -131,6 +131,18 @@ class ConfigurationGraphOverviewTest {
         assertEquals(assessor, diagram.focus("MaatAssessorRecord"), "the previous focus can be restored exactly");
     }
 
+    @Test void theGraphConnectsWikipediaListTemplatesToTheirMemberClass() throws Exception {
+        var mythology = new GeneratedProjectModelStore().load(
+                Path.of("../data/wikidata/mythology/mythology.model.json").toFile());
+        var sources = BuildSources.saved(mythology, DomainStorage.in(data.toFile()));
+        var paths = ConfigurationPaths.of(mythology, sources);
+        var view = new ConfigurationGraphOverview(mythology, paths, Function.identity(), Function.identity()).overview();
+        var groups = edge(view, "datasource:Wikipedia", "group-template:Mythological pairs");
+        assertEquals("finds groups", groups.label());
+        assertTrue(view.details().get(groups.id()).explanation().contains("List of mythological pairs"));
+        assertEquals("links members from", edge(view, "group-template:Mythological pairs", "Character").label());
+    }
+
     private static GraphViewModel.Edge edge(ConfigurationGraphOverview.View view, String from, String to) {
         return view.model().edges().stream().filter(edge -> edge.sourceId().equals(from) && edge.targetId().equals(to))
                 .findFirst().orElseThrow();

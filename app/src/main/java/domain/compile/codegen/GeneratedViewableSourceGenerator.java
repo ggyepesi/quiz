@@ -182,6 +182,7 @@ public class GeneratedViewableSourceGenerator {
             case ENTITY_REFERENCE -> "objectview.Viewable";
             case QUANTITY -> "domain.runtime.Quantity";
             case MEDIA -> "objectview.media.MediaValue";
+            case GROUP -> throw new IllegalArgumentException("Groups are produced by group templates.");
             case TEXT, LONG_TEXT, LANGUAGE_TEXT, DATE_TIME, URL, MODEL_VALUE, DOCUMENT, UNKNOWN
                     -> "String";
         };

@@ -7,60 +7,10 @@
     "ClassicalPassage" : "decl:ec310823-8567-4109-ac6b-d081ae13997d",
     "ClassicalWork" : "decl:e02048aa-bfd2-4739-bcc2-9cd10d4494a6"
   },
-  "corrections" : [ {
-    "type" : "decl:7c795762-ebe9-5ae2-8cd7-97a95146135b",
-    "qid" : "decl:e162e603-5661-4c9a-b485-9558682fc7cc/Q637209",
-    "field" : "members",
-    "value" : "Q23034982",
-    "origin" : "manual",
-    "valueKind" : "reference[]",
-    "policy" : "ADD_TO_COLLECTION",
-    "source" : {
-      "kind" : "Wikidata",
-      "entityId" : "Q637209",
-      "propertyId" : "P527",
-      "propertyLabel" : "has part(s)",
-      "direction" : "OUTGOING",
-      "recordUrl" : "https://www.wikidata.org/wiki/Q637209#P527",
-      "evidence" : [ ]
-    },
-    "referenceType" : "Character"
-  }, {
-    "type" : "decl:7c795762-ebe9-5ae2-8cd7-97a95146135b",
-    "qid" : "decl:e162e603-5661-4c9a-b485-9558682fc7cc/Q637209",
-    "field" : "members",
-    "value" : "Q23034980",
-    "origin" : "manual",
-    "valueKind" : "reference[]",
-    "policy" : "ADD_TO_COLLECTION",
-    "source" : {
-      "kind" : "Wikidata",
-      "entityId" : "Q637209",
-      "propertyId" : "P527",
-      "propertyLabel" : "has part(s)",
-      "direction" : "OUTGOING",
-      "recordUrl" : "https://www.wikidata.org/wiki/Q637209#P527",
-      "evidence" : [ ]
-    },
-    "referenceType" : "Character"
-  } ],
+  "corrections" : [ ],
   "fieldDefinitions" : [ ],
   "merges" : [ ],
   "identityLinks" : [ ],
   "sourceRecipes" : [ ],
-  "instances" : [ {
-    "type" : "DeityGroup",
-    "id" : "Q637209",
-    "displayName" : "Philemon and Baucis",
-    "fields" : [ ],
-    "source" : {
-      "kind" : "Wikidata",
-      "entityId" : "Q637209",
-      "propertyId" : "P527",
-      "propertyLabel" : "has part(s)",
-      "direction" : "OUTGOING",
-      "recordUrl" : "https://www.wikidata.org/wiki/Q637209#P527",
-      "evidence" : [ ]
-    }
-  } ]
+  "instances" : [ ]
 }

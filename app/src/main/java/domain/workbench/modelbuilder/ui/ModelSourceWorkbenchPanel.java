@@ -12,6 +12,12 @@ import domain.config.GeneratedClassModel;
 import domain.config.GeneratedFieldModel;
 import domain.config.GeneratedProjectModel;
 import domain.config.GroupTemplate;
+import domain.datasource.wikipedia.WikipediaGroupListOperation;
+import domain.workbench.execution.ui.BuildProjectWorkflow;
+import domain.transform.DynamicViewable;
+import objectview.view.SearchableView;
+import domain.datasource.api.ConfigurationElement;
+import domain.datasource.Datasources;
 import domain.config.MembershipPattern;
 import domain.config.OwnedComponentSite;
 import domain.config.OwnedFieldSources;
@@ -72,6 +78,9 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
     private final EffectiveClassPanel effectiveClassPanel = new EffectiveClassPanel();
     private final GraphConstraintsPanel graphConstraintsPanel;
     private final TextSourceEditorPanel textSourceEditor = new TextSourceEditorPanel();
+    private final JButton previewGroups = new JButton("Preview groups from source…");
+    private Supplier<? extends java.util.Collection<? extends Viewable>> groupPreviewInstances = List::of;
+    private SwingQueryRunner groupPreviewRunner;
     private final JTextArea groupTemplateSummary = classSummary("group.template.summary");
     private final JTabbedPane editorTabs = new JTabbedPane();
     private final JPanel explanationSlot = new JPanel(new BorderLayout());
@@ -232,11 +241,64 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
         categoryPanel.setQueryRunner(queryRunner);
         graphPatternPanel.setQueryRunner(queryRunner);
         entityRelationPanel.setQueryRunner(queryRunner);
-        textSourceQueryRunner(queryRunner);
+        sourcePreviewQueryRunner(queryRunner);
     }
 
-    public void textSourceQueryRunner(SwingQueryRunner queryRunner) {
+    public void sourcePreviewQueryRunner(SwingQueryRunner queryRunner) {
+        groupPreviewRunner = queryRunner;
         textSourceEditor.browseChapters(queryRunner == null ? null : () -> browsePerseus(queryRunner));
+    }
+
+    private void previewGroupSource() {
+        if (!(selected instanceof GroupTemplate template) || template.groupSource() == null
+                || groupPreviewRunner == null || groupPreviewRunner.isRunning()) return;
+        if (!resolveUnappliedEditsForGroupPreview()) return;
+        var project = projectModel;
+        var members = template.loadedMembers(project, groupPreviewInstances.get());
+        if (members.isEmpty()) {
+            Dialogs.showMessage(this, "Load instances of " + template.memberClassName() + " to preview its groups.",
+                    "Preview groups", JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        try {
+            var operation = (WikipediaGroupListOperation) template.groupSourceBinding().resolve(Datasources.standard());
+            groupPreviewRunner.runOnCompletion(operation.query(template.groupSource(), members), result -> {
+                if (projectModel != project || selected != template) return;
+                var cards = new java.util.ArrayList<DynamicViewable>();
+                for (var group : result.groups()) {
+                    var entry = group.first();
+                    String reason = group.reviewReason();
+                    cards.add(BuildProjectWorkflow.groupListCard(group.id(), template.name(),
+                            entry.caption(), reason.isBlank() ? "Resolved" : "Needs review",
+                            reason, entry.source(), group.linkedArticles(), group.matchedMembers()));
+                }
+                if (cards.isEmpty()) {
+                    Dialogs.showMessage(this, "No entries match the configured list settings.", "Preview groups",
+                            JOptionPane.INFORMATION_MESSAGE);
+                    return;
+                }
+                var view = SearchableView.builder(cards).sample(cards.getFirst()).columns(1).build();
+                var dialog = Dialogs.reviewDialog(this, "Preview " + template.name());
+                dialog.setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
+                dialog.setContentPane(view);
+                dialog.setSize(800, 570);
+                dialog.setLocationRelativeTo(this);
+                try { dialog.setVisible(true); }
+                finally { view.dispose(); dialog.dispose(); }
+            }, error -> Dialogs.showMessage(this, error.getMessage(), "Could not preview groups",
+                    JOptionPane.ERROR_MESSAGE), () -> { });
+        } catch (IllegalArgumentException incomplete) {
+            Dialogs.showMessage(this, incomplete.getMessage(), "Check group template", JOptionPane.WARNING_MESSAGE);
+        }
+    }
+
+    private boolean resolveUnappliedEditsForGroupPreview() {
+        if (!hasUnappliedEdits()) return true;
+        return switch (Dialogs.unappliedEdits(this, editedConstructName(), "previewing groups")) {
+            case APPLY -> applyUnappliedEdits();
+            case DISCARD -> { discardUnappliedEdits(); yield true; }
+            case STAY -> false;
+        };
     }
 
     private void browsePerseus(SwingQueryRunner runner) {
@@ -267,6 +329,7 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
     }
 
     public void sourceInstances(Supplier<? extends java.util.Collection<? extends Viewable>> instances) {
+        groupPreviewInstances = instances;
         fieldSourcePanel.sourceInstances(instances);
     }
 
@@ -838,6 +901,7 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
             } else {
                 fieldSourcePanel.edit(null);
                 var template = projectModel.findGroupTemplate(field.membershipTemplateId());
+                previewGroups.setVisible(false);
                 groupTemplateSummary.setText(template == null ? "Choose a group template."
                         : field.name() + " links to the " + template.name() + " groups that list this instance in Members.");
                 layout.show(cardPanel, "group-template");
@@ -880,7 +944,18 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
             effectiveClassPanel.clear();
             kindHeader.setVisible(false);
             showImportedNotice(null);
-            if (selected instanceof GroupTemplate template && template.acquisition() != null) {
+            previewGroups.setVisible(selected instanceof GroupTemplate candidate && candidate.groupSource() != null);
+            if (selected instanceof GroupTemplate template && template.groupSource() != null) {
+                var binding = template.groupSourceBinding();
+                var operation = binding.resolve(Datasources.standard());
+                var member = template.memberClass(projectModel);
+                groupTemplateSummary.setText(template.name() + "\n\nDescription class: Void"
+                        + "\nMember class: " + (member == null ? template.memberClassName() : member.className())
+                        + "\n" + operation.displayName() + "\n"
+                        + String.join("\n", operation.configurationElements(binding).stream()
+                                .map(ConfigurationElement::caption).toList())
+                        + "\n\nUnclear entries wait in Build → Membership review.");
+            } else if (selected instanceof GroupTemplate template && template.acquisition() != null) {
                 var acquisition = template.acquisition();
                 var registry = domain.datasource.Datasources.standard();
                 var source = new StringBuilder(template.name())
@@ -1538,7 +1613,14 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
                 "field");
         cardPanel.add(graphConstraintsPanel, "graph-constraints");
         cardPanel.add(textSourceEditor, "text-source");
-        cardPanel.add(groupTemplateSummary, "group-template");
+        var groupTemplate = new JPanel(new BorderLayout(5, 5));
+        groupTemplate.add(groupTemplateSummary, BorderLayout.CENTER);
+        var templateActions = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.TRAILING));
+        templateActions.add(previewGroups);
+        previewGroups.setVisible(false);
+        previewGroups.addActionListener(event -> previewGroupSource());
+        groupTemplate.add(templateActions, BorderLayout.SOUTH);
+        cardPanel.add(groupTemplate, "group-template");
         classDraftActions.add(classApplyStatus, BorderLayout.CENTER);
         classDraftActions.add(applyClass, BorderLayout.EAST);
         classDraftActions.setVisible(false);

@@ -1,0 +1,185 @@
+package domain.enrichment;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import dataset.DomainStorage;
+import domain.build.BuildSources;
+import domain.build.ProjectBuild;
+import domain.build.ProjectLoad;
+import domain.build.ProjectSave;
+import domain.config.BuildOperation;
+import domain.config.GeneratedProjectModel;
+import domain.config.GeneratedProjectModelStore;
+import domain.config.GroupTemplate;
+import domain.datasource.Datasources;
+import domain.datasource.api.BindingScope;
+import domain.datasource.api.SourceRecipe;
+import domain.datasource.wikipedia.WikipediaGroupListOperation;
+import domain.datasource.wikipedia.WikipediaDatasourceProvider;
+import domain.curation.ManualCuration;
+import domain.provenance.SourceIdentities;
+import domain.runtime.WikidataDynamicObject;
+import domain.transform.GroupSource;
+import domain.transform.app.ConfiguredGroups;
+import domain.transform.app.DomainCatalog;
+import objectview.field.FieldSet;
+import objectview.field.LinkedTextSequence;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import wikipedia.WikipediaArticleClient;
+import work.QueryContext;
+
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class WikipediaListGroupBuildTest {
+    private static final String ARTICLE = "List of pairs";
+    private static final String PAIR = "Philemon and Baucis";
+    private static final String STABLE_PAIR = "Alfa and Beta";
+    private static final ObjectMapper JSON = new ObjectMapper();
+
+    @TempDir Path directory;
+
+    @Test void buildPublishesResolvedGroupsAndKeepsChangedMembershipAndReviewAcrossReopen() throws Exception {
+        var model = new GeneratedProjectModel();
+        model.name("Pairs");
+        var member = model.getOrCreateClass("Character");
+        model.rootClass(member);
+        var template = GroupTemplate.fromDatasource("pairs", "Mythological pairs", member,
+                new SourceRecipe(WikipediaDatasourceProvider.ID, WikipediaGroupListOperation.ID,
+                        Map.of("article", ARTICLE, "contextLinks", "Greek mythology", "memberProperty", "P527", "membersPerEntry", "2")));
+        model.putGroupTemplate(template);
+        model.buildOperations(List.of(new BuildOperation(BuildOperation.Kind.SAVE_PROJECT_RESULT, "")));
+        var storage = DomainStorage.in(directory.toFile());
+        var file = storage.snapshotFile(model.name());
+        var pool = List.of(character("Q23034982", "Philemon"), character("Q23034980", "Baucis"),
+                character("Q1", "Alfa"), character("Q2", "Beta"), character("Q3", "Gamma"));
+        ProjectSave.plan(new ProjectSave.Input(model,
+                new ProjectSave.Run(pool, List.of(), null, model), null, List.of()), storage).write();
+
+        String original = entry("<a href='/wiki/Philemon_and_Baucis'>Philemon and Baucis</a>")
+                + entry("<a href='/wiki/Alfa'>Alfa</a> and <a href='/wiki/Beta'>Beta</a>")
+                + entry("<a href='/wiki/Unknown'>Unknown</a> and <a href='/wiki/Alfa'>Alfa</a>")
+                + entry("<a href='/wiki/Beta'>Beta</a> and <a href='/wiki/Alfa'>Alfa</a>");
+        var first = ProjectBuild.run(model, storage, context(original, 41), null);
+        assertEquals(ProjectBuild.State.CURRENT, first.outcome());
+        assertTrue(first.steps().stream().anyMatch(step -> step.detail().contains("1 entry waiting")));
+        var saved = ProjectLoad.read(file).templateGroups().getFirst();
+        assertEquals(3, saved.nodes().size());
+        assertEquals(3, saved.nodes().stream().map(node -> node.id()).distinct().count(),
+                "A distinct caption has its own identity even when the members match another entry");
+        assertEquals(1, saved.reviewEntries().size());
+        var known = saved.nodes().stream().filter(node -> PAIR.equals(node.label())).findFirst().orElseThrow();
+        assertEquals("Q637209", known.id());
+        assertEquals(Set.of("Q23034982", "Q23034980"), known.members().stream().map(ref -> ref.id()).collect(Collectors.toSet()));
+        var textNode = saved.nodes().stream().filter(node -> STABLE_PAIR.equals(node.label())).findFirst().orElseThrow();
+        assertTrue(textNode.id().startsWith("text:"));
+
+        // The extra link leaves the caption unchanged. Two loaded matches still need review
+        // because one link remains unresolved. The previous members and evidence survive.
+        String changed = entry("<a href='/wiki/Philemon_and_Baucis'>Philemon and Baucis</a>")
+                + entry("<a href='/wiki/Alfa'>Alfa</a> and <a href='/wiki/Beta'>Be</a><a href='/wiki/Unknown'>ta</a>");
+        var second = ProjectBuild.run(model, storage, context(changed, 42), null);
+        assertEquals(ProjectBuild.State.CURRENT, second.outcome());
+        var group = ProjectLoad.read(file).templateGroups().getFirst();
+        assertEquals(textNode, group.nodes().stream().filter(node -> STABLE_PAIR.equals(node.label())).findFirst().orElseThrow());
+        var pending = group.reviewEntries().getFirst();
+        assertEquals(textNode.id(), pending.groupId());
+        assertTrue(pending.source().recordUrl().endsWith("/42"));
+        assertEquals(List.of("Alfa", "Beta"), pending.matchedMembers());
+
+        var curation = ManualCuration.forSnapshot(file);
+        assertEquals(group.reviewEntries(), ProjectBuild.membershipReview(model, storage, curation, new QueryContext())
+                .groupLists().getFirst().reviewEntries());
+        curation.saveMembershipReviewChoice(pending.choose(template.id(), pending.candidates()));
+        var third = ProjectBuild.run(model, storage, context(changed, 43), null);
+        assertEquals(ProjectBuild.State.CURRENT, third.outcome());
+        var accepted = ProjectLoad.read(file).templateGroups().getFirst();
+        assertTrue(accepted.reviewEntries().isEmpty());
+        assertTrue(accepted.nodes().stream().filter(node -> node.id().equals(textNode.id()))
+                .findFirst().orElseThrow().groupSource().recordUrl().endsWith("/43"));
+
+        String differentEvidence = changed.replace("href='/wiki/Unknown'>ta", "href='/wiki/Other_unknown'>ta");
+        var fourth = ProjectBuild.run(model, storage, context(differentEvidence, 44), null);
+        assertEquals(ProjectBuild.State.CURRENT, fourth.outcome());
+        var changedGroup = ProjectLoad.read(file).templateGroups().getFirst();
+        var freshReview = changedGroup.reviewEntries().getFirst();
+        assertTrue(!pending.evidenceKey().equals(freshReview.evidenceKey()));
+        curation.saveMembershipReviewChoice(freshReview.choose(template.id(), List.of()));
+        assertEquals(ProjectBuild.State.CURRENT, ProjectBuild.run(model, storage, context(differentEvidence, 45), null).outcome());
+        var rejected = ProjectLoad.read(file).templateGroups().getFirst();
+        assertTrue(rejected.reviewEntries().isEmpty());
+        assertEquals(2, rejected.nodes().size(), "Rejecting changed evidence keeps the accepted group");
+
+        var reopened = DomainCatalog.open(file, storage.modelFile(model.name()), storage);
+        var outline = ConfiguredGroups.bindingForGroupClass(reopened.groupRootBindings(), "Mythological pairs");
+        assertNotNull(outline);
+        var pair = outline.root().getChildren().stream().filter(node -> STABLE_PAIR.equals(node.getDisplayName()))
+                .findFirst().orElseThrow();
+        assertEquals(Set.of("Q1", "Q2"), pair.getMembers().stream().map(SourceIdentities::wikidataQid).collect(Collectors.toSet()));
+        assertTrue(FieldSet.of(pair).read(GroupSource.FIELD.name()) instanceof LinkedTextSequence);
+    }
+
+    @Test void mythologyBuildsItsPairsFromTheRegisteredListAndKeepsNoHandMadeCopy() throws Exception {
+        var dir = Path.of("../data/wikidata/mythology");
+        var model = new GeneratedProjectModelStore().load(dir.resolve("mythology.model.json").toFile());
+        var template = model.groupTemplates().stream().filter(value -> value.groupSource() != null).findFirst().orElseThrow();
+        assertEquals(List.of("DeityGroup groups", "Mythological pairs"), model.groupTemplates().stream().map(GroupTemplate::name).toList());
+        assertEquals("Character", template.memberClass(model).className());
+        assertEquals("P527", template.groupSource().parameter("memberProperty"));
+        assertEquals("2", template.groupSource().parameter("membersPerEntry"));
+        var operation = template.groupSourceBinding().resolve(Datasources.standard());
+        assertEquals(BindingScope.GROUP_POPULATION, operation.scope());
+        var build = ProjectBuild.plan(model, DomainStorage.in(directory.toFile()));
+        var described = BuildSources.rows(BuildSources.of(model, build)).stream()
+                .filter(row -> row.className().equals("Mythological pairs")).findFirst().orElseThrow();
+        assertEquals("Wikipedia", described.source());
+        assertEquals("Finds groups", described.role());
+        assertTrue(described.items().getFirst().mapping().buildPlacement().contains("Fill generated groups"));
+
+        // The list now produces Philemon and Baucis; a hand-made copy of the same group would show it twice.
+        var curation = new ManualCuration(dir.resolve("mythology.curation.json").toFile());
+        assertTrue(curation.instances().stream().noneMatch(instance -> instance.id().equals("Q637209")));
+        assertTrue(curation.corrections().stream().noneMatch(correction -> correction.qid().endsWith("/Q637209")));
+    }
+
+    private static String entry(String value) {
+        return "<li>" + value + " (<a href='/wiki/Greek_mythology'>Greek</a>)</li>";
+    }
+
+    private static WikidataDynamicObject character(String qid, String label) {
+        var record = new WikidataDynamicObject(qid, label);
+        record.type("Character");
+        return record;
+    }
+
+    private static QueryContext context(String entries, int revision) throws Exception {
+        String html = "<div class='mw-parser-output'><ul>" + entries + "</ul></div>";
+        String article = JSON.writeValueAsString(Map.of("parse",
+                Map.of("title", ARTICLE, "pageid", 1, "revid", revision, "text", html)));
+        var lookup = new WikimediaEntityLookup(uri -> {
+            if (uri.getHost().equals("en.wikipedia.org")) return """
+                    {"query":{"pages":[
+                       {"title":"Philemon and Baucis","pageprops":{"wikibase_item":"Q637209"}},
+                       {"title":"Alfa","pageprops":{"wikibase_item":"Q1"}},
+                       {"title":"Beta","pageprops":{"wikibase_item":"Q2"}},
+                       {"title":"Unknown","pageprops":{"wikibase_item":"Q4"}}
+                    ]}}
+                    """;
+            return """
+                    {"entities":{"Q637209":{"id":"Q637209","claims":{"P527":[
+                      {"rank":"normal","mainsnak":{"snaktype":"value","property":"P527","datavalue":{"type":"wikibase-entityid","value":{"id":"Q23034982"}}}},
+                      {"rank":"normal","mainsnak":{"snaktype":"value","property":"P527","datavalue":{"type":"wikibase-entityid","value":{"id":"Q23034980"}}}}
+                    ]}}}}
+                    """;
+        });
+        return new QueryContext().with(WikipediaArticleClient.class, new WikipediaArticleClient(uri -> article))
+                .with(WikimediaEntityLookup.class, lookup);
+    }
+}
