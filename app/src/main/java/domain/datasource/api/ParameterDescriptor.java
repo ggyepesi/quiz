@@ -12,7 +12,8 @@ public record ParameterDescriptor(
         List<String> options,
         String help,
         SourceReferenceSchema referenceSchema,
-        boolean advanced) {
+        boolean advanced,
+        String blankValueLabel) {
 
     public enum Kind {
         TEXT, INTEGER, BOOLEAN, CHOICE, DISCOVERED_VALUE, REFERENCE,
@@ -34,6 +35,12 @@ public record ParameterDescriptor(
         this(key, label, kind, required, defaultValue, options, help, referenceSchema, false);
     }
 
+    public ParameterDescriptor(String key, String label, Kind kind, boolean required,
+            String defaultValue, List<String> options, String help, SourceReferenceSchema referenceSchema,
+            boolean advanced) {
+        this(key, label, kind, required, defaultValue, options, help, referenceSchema, advanced, "");
+    }
+
     public ParameterDescriptor {
         key = text(key);
         label = text(label);
@@ -43,6 +50,7 @@ public record ParameterDescriptor(
         defaultValue = text(defaultValue);
         options = options == null ? List.of() : List.copyOf(options);
         help = text(help);
+        blankValueLabel = text(blankValueLabel);
         if (kind == Kind.REFERENCE && referenceSchema == null) {
             throw new IllegalArgumentException(
                     "Reference parameter '" + key + "' requires a reference schema");
@@ -57,7 +65,19 @@ public record ParameterDescriptor(
     }
 
     public ParameterDescriptor inAdvancedSettings() {
-        return new ParameterDescriptor(key, label, kind, required, defaultValue, options, help, referenceSchema, true);
+        return new ParameterDescriptor(key, label, kind, required, defaultValue, options, help,
+                referenceSchema, true, blankValueLabel);
+    }
+
+    public ParameterDescriptor withBlankValueLabel(String label) {
+        return new ParameterDescriptor(key, this.label, kind, required, defaultValue, options, help,
+                referenceSchema, advanced, label);
+    }
+
+    /** The meaning of an empty parameter is shown without storing its display label. */
+    public String displayValue(String value) {
+        String effective = effectiveValue(value);
+        return effective.isBlank() ? blankValueLabel : effective;
     }
 
     public String effectiveValue(String value) {

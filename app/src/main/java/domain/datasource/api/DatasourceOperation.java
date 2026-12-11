@@ -67,7 +67,7 @@ public interface DatasourceOperation {
         if (binding == null) return List.of();
         return parameters().stream().map(parameter -> {
             String stored = binding.recipe().parameter(parameter.key());
-            String value = parameter.effectiveValue(stored);
+            String value = parameter.displayValue(stored);
             if (value.isBlank() && !parameter.required() && !parameter.advanced()) return null;
             String caption = parameter.label() + ": " + (value.isBlank() ? "not configured" : value);
             String summary = !parameter.advanced() ? ""

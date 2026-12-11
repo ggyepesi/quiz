@@ -56,7 +56,8 @@ public final class WikipediaGroupListOperation implements DatasourceOperation {
                         ParameterDescriptor.Kind.TEXT, false, "", List.of(),
                         "Follow this property when the entry links to one article about the group."),
                 new ParameterDescriptor(MEMBERS_PER_ENTRY, "Members per entry", ParameterDescriptor.Kind.INTEGER,
-                        false, "", List.of(), "An optional expected number of distinct members."));
+                        false, "", List.of(), "An optional expected number of distinct members.")
+                        .withBlankValueLabel("Any"));
     }
 
     private static ParameterDescriptor text(String key, String label, boolean required, String help) {

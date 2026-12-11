@@ -235,7 +235,7 @@ public final class DatasourceOperationForm extends JPanel {
                 c.gridx = 1;
                 c.weightx = 1;
                 c.fill = GridBagConstraints.HORIZONTAL;
-                target.add(input, c);
+                target.add(withBlankValueLabel(parameter, input), c);
                 if (advanced && !parameter.defaultValue().isBlank()) {
                     advancedHelpLines.add(parameter.label() + " defaults to " + parameter.defaultValue() + ".");
                 }
@@ -253,6 +253,26 @@ public final class DatasourceOperationForm extends JPanel {
         advancedParameters.repaint();
     }
 
+    private static JComponent withBlankValueLabel(ParameterDescriptor parameter, JComponent input) {
+        if (parameter.blankValueLabel().isBlank() || !(input instanceof JTextField field)) return input;
+        var label = new JLabel(parameter.blankValueLabel());
+        var row = new JPanel(new BorderLayout(6, 0));
+        row.add(field, BorderLayout.CENTER);
+        row.add(label, BorderLayout.EAST);
+        Runnable refresh = () -> {
+            boolean blank = parameter.effectiveValue(field.getText()).isBlank();
+            label.setVisible(blank);
+            field.getAccessibleContext().setAccessibleDescription(blank ? label.getText() : null);
+        };
+        field.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+            @Override public void insertUpdate(javax.swing.event.DocumentEvent e) { refresh.run(); }
+            @Override public void removeUpdate(javax.swing.event.DocumentEvent e) { refresh.run(); }
+            @Override public void changedUpdate(javax.swing.event.DocumentEvent e) { refresh.run(); }
+        });
+        refresh.run();
+        return row;
+    }
+
     private void refreshSettingsSummary() {
         var choice = (Choice) operations.getSelectedItem();
         if (choice == null || parameters.getComponentCount() > 0) {
@@ -262,7 +282,8 @@ public final class DatasourceOperationForm extends JPanel {
         var settings = choice.operation().parameters();
         settingsSummary.setText(settings.isEmpty() ? "No settings to choose."
                 : String.join(", ", settings.stream()
-                        .map(parameter -> parameter.label() + ": " + value(inputs.get(parameter.key()))).toList()));
+                        .map(parameter -> parameter.label() + ": " +
+                                parameter.displayValue(value(inputs.get(parameter.key())))).toList()));
         openAdvanced.setVisible(!settings.isEmpty() && openAdvanced.getActionListeners().length > 0);
         summaryRow.setVisible(true);
     }

@@ -1,9 +1,21 @@
 package domain.workbench.ui;
 
+import domain.datasource.Datasources;
+import domain.datasource.api.BindingScope;
+import domain.datasource.api.SourceBinding;
+import domain.datasource.api.SourceBindingSlot;
+import domain.datasource.api.SourceBindingTarget;
 import domain.datasource.api.SourceRecipe;
+import domain.datasource.wikipedia.WikipediaGroupListOperation;
 import org.junit.jupiter.api.Test;
 
 import javax.swing.JComboBox;
+import javax.swing.JLabel;
+import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
+import java.awt.Component;
+import java.awt.Container;
+import java.util.Arrays;
 import java.awt.BorderLayout;
 import java.util.Map;
 
@@ -88,5 +100,50 @@ class DatasourceOperationFormTest {
         assertEquals(domain.datasource.wikidata.WikidataRelationRouteSpec.parse(routes).routes(),
                 domain.datasource.wikidata.WikidataRelationRouteSpec.parse(
                         form.recipe().parameter("routes")).routes());
+    }
+    @Test void aBlankMemberCountShowsAnyWithoutStoringTheLabel() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            var registry = Datasources.standard();
+            var form = new DatasourceOperationForm(registry, BindingScope.GROUP_POPULATION, null);
+            String count = WikipediaGroupListOperation.MEMBERS_PER_ENTRY;
+            var recipe = new SourceRecipe("wikipedia", WikipediaGroupListOperation.ID,
+                    Map.of(WikipediaGroupListOperation.ARTICLE, "List of groups"));
+            form.show(recipe);
+            var field = (JTextField) named(form, "domain.datasource.parameter." + count);
+            var hint = Arrays.stream(field.getParent().getComponents()).filter(JLabel.class::isInstance)
+                    .map(JLabel.class::cast).findFirst().orElseThrow();
+
+            assertEquals("Any", hint.getText());
+            assertTrue(hint.isVisible());
+            assertEquals("", form.recipe().parameter(count));
+            var target = new SourceBindingTarget(BindingScope.GROUP_POPULATION,
+                    "Groups", "", SourceBindingSlot.GROUP_POPULATION);
+            var operation = recipe.resolve(registry);
+            assertTrue(operation.configurationElements(new SourceBinding(target, form.recipe())).stream()
+                    .anyMatch(element -> element.caption().equals("Members per entry: Any")));
+
+            field.setText("2");
+            assertFalse(hint.isVisible());
+            assertEquals("2", form.recipe().parameter(count));
+            assertTrue(operation.configurationElements(new SourceBinding(target, form.recipe())).stream()
+                    .anyMatch(element -> element.caption().equals("Members per entry: 2")));
+            form.show(form.recipe());
+            var reopened = (JTextField) named(form, "domain.datasource.parameter." + count);
+            assertEquals("2", reopened.getText());
+            reopened.setText("");
+            assertEquals("Any", reopened.getAccessibleContext().getAccessibleDescription());
+            assertEquals("", form.recipe().parameter(count));
+        });
+    }
+
+    private static Component named(Component component, String name) {
+        if (name.equals(component.getName())) return component;
+        if (component instanceof Container parent) {
+            for (Component child : parent.getComponents()) {
+                Component found = named(child, name);
+                if (found != null) return found;
+            }
+        }
+        return null;
     }
 }

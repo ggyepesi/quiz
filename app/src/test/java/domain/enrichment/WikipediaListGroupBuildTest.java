@@ -2,6 +2,7 @@ package domain.enrichment;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dataset.DomainStorage;
+import domain.build.BuildProcess;
 import domain.build.BuildSources;
 import domain.build.ProjectBuild;
 import domain.build.ProjectLoad;
@@ -25,7 +26,11 @@ import objectview.field.FieldSet;
 import objectview.field.LinkedTextSequence;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import process.ProcessRunner;
+import process.ProcessStatus;
+import process.ProcessWorkflowPipeline;
 import wikipedia.WikipediaArticleClient;
+import work.CancellationToken;
 import work.QueryContext;
 
 import java.nio.file.Path;
@@ -67,7 +72,19 @@ class WikipediaListGroupBuildTest {
                 + entry("<a href='/wiki/Alfa'>Alfa</a> and <a href='/wiki/Beta'>Beta</a>")
                 + entry("<a href='/wiki/Unknown'>Unknown</a> and <a href='/wiki/Alfa'>Alfa</a>")
                 + entry("<a href='/wiki/Beta'>Beta</a> and <a href='/wiki/Alfa'>Alfa</a>");
-        var first = ProjectBuild.run(model, storage, context(original, 41), null);
+        var process = new BuildProcess(model, storage);
+        var planned = ProjectBuild.plan(model, storage);
+        assertEquals(List.of(BuildOperation.Kind.FILL_GENERATED_GROUPS, BuildOperation.Kind.SAVE_PROJECT_RESULT),
+                planned.stream().map(step -> step.operation().kind()).toList());
+        assertEquals(planned.stream().map(step -> step.operation().declarationId()).toList(),
+                process.pipeline().snapshot().stream().map(state -> state.phase().id()).toList());
+        assertEquals(planned.stream().map(ProjectBuild.Step::description).toList(),
+                process.pipeline().snapshot().stream().map(state -> state.phase().title()).toList());
+        var executed = new ProcessRunner(context(original, 41), null, null).run(process, new CancellationToken());
+        assertEquals(ProcessStatus.SUCCEEDED, executed.status(), executed.summary());
+        assertTrue(process.pipeline().snapshot().stream()
+                .allMatch(state -> state.status() == ProcessWorkflowPipeline.Status.COMPLETED));
+        var first = executed.result();
         assertEquals(ProjectBuild.State.CURRENT, first.outcome());
         assertTrue(first.steps().stream().anyMatch(step -> step.detail().contains("1 entry waiting")));
         var saved = ProjectLoad.read(file).templateGroups().getFirst();
@@ -120,6 +137,11 @@ class WikipediaListGroupBuildTest {
         var reopened = DomainCatalog.open(file, storage.modelFile(model.name()), storage);
         var outline = ConfiguredGroups.bindingForGroupClass(reopened.groupRootBindings(), "Mythological pairs");
         assertNotNull(outline);
+        var philemonAndBaucis = outline.root().getChildren().stream()
+                .filter(node -> PAIR.equals(node.getDisplayName())).toList();
+        assertEquals(1, philemonAndBaucis.size());
+        assertEquals(Set.of("Q23034982", "Q23034980"), philemonAndBaucis.getFirst().getMembers().stream()
+                .map(SourceIdentities::wikidataQid).collect(Collectors.toSet()));
         var pair = outline.root().getChildren().stream().filter(node -> STABLE_PAIR.equals(node.getDisplayName()))
                 .findFirst().orElseThrow();
         assertEquals(Set.of("Q1", "Q2"), pair.getMembers().stream().map(SourceIdentities::wikidataQid).collect(Collectors.toSet()));

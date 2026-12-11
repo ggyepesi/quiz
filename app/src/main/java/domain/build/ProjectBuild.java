@@ -204,6 +204,27 @@ public final class ProjectBuild {
         }
     }
 
+    /** The ordered phases for both progress display and execution, without reading saved instances. */
+    static List<BuildOperation> plannedOperations(GeneratedProjectModel model) {
+        if (!GeneratedGroups.configured(model)) return model.buildOperations();
+        List<BuildOperation> operations = new ArrayList<>();
+        for (BuildOperation operation : model.buildOperations()) {
+            if (operation.kind() == BuildOperation.Kind.SAVE_PROJECT_RESULT) {
+                operations.add(BuildOperation.fillGeneratedGroupsBefore(operation));
+            }
+            operations.add(operation);
+        }
+        return List.copyOf(operations);
+    }
+
+    static String describeOperation(GeneratedProjectModel model, BuildOperation operation) {
+        String description = operation.describe(model);
+        if (operation.kind() != BuildOperation.Kind.FILL_GENERATED_GROUPS) return description;
+        var lists = model.groupTemplates().stream().filter(template -> template.groupSource() != null)
+                .map(template -> template.name() + " from Wikipedia").toList();
+        return lists.isEmpty() ? description : description + " — " + String.join(", ", lists);
+    }
+
     private static List<Step> plan(GeneratedProjectModel model, DomainStorage storage,
                                    Saved saved) {
         return plan(model, storage, saved, new java.util.LinkedHashSet<>());
@@ -220,18 +241,9 @@ public final class ProjectBuild {
             Map<String, String> misordered = orderProblems(model);
             boolean hasInstances = saved.projection() != null;
             boolean generated = false;
-            boolean fillsGroups = GeneratedGroups.configured(model);
-            for (BuildOperation operation : model.buildOperations()) {
-                String description = operation.describe(model);
+            for (BuildOperation operation : plannedOperations(model)) {
+                String description = describeOperation(model, operation);
                 String problem = misordered.get(operation.declarationId());
-                if (fillsGroups && operation.kind() == BuildOperation.Kind.SAVE_PROJECT_RESULT) {
-                    var fill = BuildOperation.fillGeneratedGroupsBefore(operation);
-                    var lists = model.groupTemplates().stream().filter(template -> template.groupSource() != null)
-                            .map(template -> template.name() + " from Wikipedia").toList();
-                    String fillDescription = fill.describe(model) + (lists.isEmpty() ? "" : " — " + String.join(", ", lists));
-                    steps.add(planStep(fill, fillDescription, model, storage, saved, planning,
-                            graphsRun, hasInstances, generated, graphsApplied));
-                }
                 Step step = problem == null
                         ? planStep(operation, description, model, storage, saved, planning,
                                 graphsRun, hasInstances, generated, graphsApplied)

@@ -92,7 +92,7 @@ public final class BuildProcess implements Process<ProjectBuild.Report> {
         this.pipeline = configuredPipeline(model, completion);
     }
 
-    /** The saved build list, used unchanged by Plan, Running, QueryLog and Results. */
+    /** The planned build phases, used unchanged by Plan, Running, QueryLog and Results. */
     public ProcessWorkflowPipeline pipeline() { return pipeline; }
 
     @Override public ProcessPlan plan() {
@@ -146,15 +146,12 @@ public final class BuildProcess implements Process<ProjectBuild.Report> {
 
     private static ProcessWorkflowPipeline configuredPipeline(
             GeneratedProjectModel model, Completion completion) {
-        java.util.List<domain.config.BuildOperation> operations =
-                model.buildOperations();
         java.util.List<ProcessWorkflowPipeline.Phase> phases = new java.util.ArrayList<>();
-        for (int index = 0; index < operations.size(); index++) {
-            var operation = operations.get(index);
-            String description = operation.describe(model);
+        for (var operation : ProjectBuild.plannedOperations(model)) {
+            String description = ProjectBuild.describeOperation(model, operation);
             phases.add(new ProcessWorkflowPipeline.Phase(
                     operation.declarationId(), description,
-                    "Configured build operation for " + model.name() + ".",
+                    "Build step for " + model.name() + ".",
                     java.util.List.of("Project: " + model.name(),
                             "Operation: " + operation.kind().label())));
         }
