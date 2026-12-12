@@ -13,7 +13,6 @@ import domain.curation.CuratedInstance;
 import domain.curation.CuratedInstanceSink;
 import domain.curation.ManualCuration;
 import domain.datasource.schema.FieldType;
-import domain.legacy.LegacyDomains;
 import domain.runtime.WikidataDynamicObject;
 import domain.runtime.WikidataDynamicObjectJsonStore;
 import domain.runtime.SnapshotDomain;
@@ -46,8 +45,7 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Quiz sources are saved products. Live/manual domains remain TransformApp inputs,
- * and a loadable-but-unserved result never leaks into the quiz selector. */
+/** Quiz sources are saved products. A loadable-but-unserved result never enters the quiz selector. */
 class DomainCatalogConfiguredTest {
 
     @TempDir Path temporary;
@@ -61,8 +59,6 @@ class DomainCatalogConfiguredTest {
         assertEquals("NobelPrize", model.rootClass().className());
         assertTrue(model.findClass("Person").effectiveFields(model).stream()
                 .anyMatch(field -> "image".equals(field.name()) && "P18".equals(field.mapping().propertyPid())));
-        assertFalse(LegacyDomains.entries().stream()
-                .anyMatch(entry -> "nobelprizes".equals(DomainStorage.key(entry.name()))));
     }
 
     @Test void sportsTeamsUsesTheShippedConfiguredProject() throws Exception {
@@ -77,18 +73,21 @@ class DomainCatalogConfiguredTest {
                 .flatMap(field -> field.sourceBindings().stream())
                 .anyMatch(binding -> "wikipedia".equals(binding.recipe().providerId())
                         && "infobox-image".equals(binding.recipe().operationId())));
-        assertFalse(LegacyDomains.entries().stream().map(entry -> DomainStorage.key(entry.name()))
-                .anyMatch(List.of("sportsteams", "majorleague", "majorleagues")::contains));
     }
 
-    @Test void oscarsAndMythologyHaveNoHandWrittenConversionSources() {
-        assertFalse(LegacyDomains.entries().stream().map(entry -> DomainStorage.key(entry.name()))
-                .anyMatch(List.of("oscars", "oscarnominations", "mythology")::contains));
+    @Test void languagesUsesTheShippedConfiguredProject() throws Exception {
+        var storage = DomainStorage.in(Path.of("../data/wikidata").toFile());
+        var languages = DomainCatalog.runBacked(storage).stream()
+                .filter(entry -> "languages".equals(DomainStorage.key(entry.name())))
+                .findFirst().orElseThrow().opener().open();
+        var model = languages.capability(ProjectBacking.class).projectModel();
+        assertEquals("Language", model.rootClass().className());
+        assertTrue(model.rootClass().effectiveFields(model).stream().anyMatch(field ->
+                "countries".equals(field.name()) && "Countries:Country".equals(field.entityClassName())));
     }
 
-    @Test void statesHasNoHandWrittenConversionSource() {
-        assertFalse(LegacyDomains.entries().stream().map(entry -> DomainStorage.key(entry.name()))
-                .anyMatch(key -> key.equals("states") || key.equals("countries")));
+    @Test void workbenchCatalogHasNoHandWrittenConversionEntries() {
+        assertTrue(DomainCatalog.all().stream().noneMatch(entry -> "built-in".equals(entry.source())));
     }
 
     @Test void openingASavedDomainRendersStoredAliasesWithoutAcquisition() throws Exception {

@@ -17,10 +17,7 @@ package domain.provenance;
  * object's identity, which is stable and comes from the object's own
  * {@code getIdentifier()}.</p>
  *
- * <p>Provenance is a property of the descriptor's <em>type</em> ({@link
- * WikidataSource} = Wikidata, {@link ManualSource} = manual, a statement
- * descriptor = a Wikidata statement). A multi-source composite that holds several
- * of these can be added later without changing this contract.</p>
+ * <p>Each descriptor identifies its source system through {@link #provenance()}.</p>
  */
 public interface Source {
 

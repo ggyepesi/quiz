@@ -1,7 +1,7 @@
 package domain.transform.app;
 
 import domain.testing.State;
-import language.Language;
+import domain.testing.Language;
 import objectview.field.FieldRef;
 import objectview.field.FieldRole;
 import objectview.field.FieldSchema;
@@ -34,9 +34,7 @@ class DisplayRolePersistenceTest {
     @Test
     void displayRoleSurvivesSaveAndLoad() throws Exception {
         State france = new State("France");
-        Language french = new Language("French");
-        french.setNativeName("français");
-        france.getLanguages().add(french);
+        france.getLanguages().add(new Language("French", "80 million"));
 
         ReflectionDomain source = new ReflectionDomain(List.of(france));
         // Precondition: reflection reads @DisplayField as the DISPLAY role.

@@ -27,10 +27,8 @@ import domain.curation.CuratedInstances;
 import domain.curation.ManualCuration;
 import dataset.DomainStorage;
 import objectview.Viewable;
-import domain.legacy.LegacyDomains;
 import domain.transform.ui.DomainEntry;
 import domain.transform.ui.ProjectBacking;
-import domain.transform.ui.ReflectionDomain;
 import domain.runtime.WikidataDynamicObjectJsonStore.LoadedSnapshot;
 import domain.runtime.WikidataDynamicObjectJsonStore.LoadedGroupRoot;
 
@@ -47,17 +45,14 @@ import domain.DomainModel;
 
 /**
  * Assembles the {@link DomainEntry} catalog for the navigator from the saved Wikidata
- * datasets ({@link DatasetRegistry}). TransformApp additionally receives the hand-written
- * domains (States, Oscars, …) as live conversion inputs. Product consumers call
- * {@link #configured()} and see saved served snapshots only.
+ * datasets ({@link DatasetRegistry}). Product consumers call {@link #configured()}
+ * for the saved snapshots registered for serving.
  */
 public final class DomainCatalog {
 
     private DomainCatalog() {}
 
-    /** Saved product domains available to QuizFactory and the web-facing tools.
-     * Live hand-written domains deliberately do not enter this list: TransformApp
-     * exposes those as conversion sources, while a quiz consumes the saved result. */
+    /** Saved product domains available to QuizFactory and the web-facing tools. */
     public static List<DomainEntry> configured() {
         return configured(DomainStorage.inDefaultLocation());
     }
@@ -68,17 +63,7 @@ public final class DomainCatalog {
     }
 
     public static List<DomainEntry> all() {
-        List<DomainEntry> out = new ArrayList<>(savedProjects(DomainStorage.inDefaultLocation(), false));
-
-        // Live hand-written domains remain available here as conversion inputs. They
-        // are not QuizFactory products until TransformApp saves their configured snapshot.
-        for (LegacyDomains.Entry b : LegacyDomains.entries()) {
-            out.add(new DomainEntry(b.icon() + " " + b.name(), "built-in",
-                    "Load built-in domain \"" + b.name() + "\" from the running application.",
-                    () -> ReflectionDomain.of(b.views())));
-        }
-
-        return out;
+        return savedProjects(DomainStorage.inDefaultLocation(), false);
     }
 
     /** Saved model-backed projects with an instance snapshot. */

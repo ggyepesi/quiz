@@ -13,63 +13,6 @@ public final class SparqlQueries {
 
     private SparqlQueries() {}
 
-    /**
-     * LIMIT applies inside the subquery, before the outer sort — a flat
-     * ORDER BY over a huge class (e.g. Q523 star) sorts millions of rows
-     * and times out. The sample is index-order, sorted for display only.
-     */
-    public static final QueryTemplate SAMPLE_CLASS_INSTANCES =
-            new QueryTemplate(
-                    "Sample class instances",
-                    """
-                    SELECT * WHERE {
-                      {
-                        SELECT DISTINCT ?value WHERE {
-                          BIND(wd:${classQid} AS ?root)
-                          ?value wdt:P31 ?root .
-                          FILTER EXISTS { ?value rdfs:label ?anyLabel . }
-                        }
-                        LIMIT ${limit}
-                      }
-                    ${labelService}}
-                    ORDER BY ?valueLabel
-                    """);
-
-    /**
-     * The wikibase:directClaim join INSIDE the counting subquery is what
-     * makes this fast: the engine probes each direct property as an index
-     * range count instead of scanning every triple that points at the
-     * class item. The unrestricted form ({@code ?subject ?propUri wd:X})
-     * wades through millions of statement/reference nodes for popular
-     * classes (e.g. Q523 star) and times out. Counts are exact, and a
-     * subject filter is unnecessary — wdt: triples only have wd: subjects.
-     */
-    public static final QueryTemplate DISCOVER_INCOMING_PROPERTIES_TO_CLASS =
-            new QueryTemplate(
-                    "Discover incoming properties to class QID",
-                    """
-                    SELECT ?prop ?propLabel ?type ?count
-                    WHERE {
-                      {
-                        SELECT ?propUri (COUNT(*) AS ?count)
-                        WHERE {
-                          ?propEntity wikibase:directClaim ?propUri .
-                          ?subject ?propUri wd:${classQid} .
-                        }
-                        GROUP BY ?propUri
-                        ORDER BY DESC(?count)
-                        LIMIT ${innerLimit}
-                      }
-
-                      ?prop wikibase:directClaim ?propUri .
-                      OPTIONAL { ?prop wikibase:propertyType ?type . }
-
-                      ${labelService}
-                    }
-                    ORDER BY DESC(?count)
-                    LIMIT ${limit}
-                    """);
-
     public static final QueryTemplate SAMPLE_INSTANCES_BY_P31 =
             new QueryTemplate(
                     "Sample instances by P31",
@@ -78,18 +21,6 @@ public final class SparqlQueries {
                       ?item wdt:P31 wd:${classQid} .
                     }
                     LIMIT ${limit}
-                    """);
-
-    public static final QueryTemplate ENTITY_LABEL =
-            new QueryTemplate(
-                    "Entity label",
-                    """
-                    SELECT ?label WHERE {
-                      wd:${qid} rdfs:label ?label .
-                      ${labelFilter}
-                    }
-                    ORDER BY (LANG(?label) != "${lang}")
-                    LIMIT 1
                     """);
 
     /**
@@ -170,27 +101,6 @@ public final class SparqlQueries {
                 "limit", Math.max(1, limit)));
     }
 
-    public static String entityLabel(
-            String qid,
-            String lang) {
-
-        return ENTITY_LABEL.render(Map.of(
-                "qid", WikidataQueryBuilder.cleanQid(qid),
-                "lang", LabelService.searchLanguage(lang),
-                "labelFilter", LabelService.labelFilter("label", lang)));
-    }
-
-    public static String sampleClassInstances(
-            String classQid,
-            String lang,
-            int limit) {
-
-        return SAMPLE_CLASS_INSTANCES.render(Map.of(
-                "classQid", WikidataQueryBuilder.cleanQid(classQid),
-                "labelService", LabelService.service(lang),
-                "limit", Math.max(1, limit)));
-    }
-
     public static String discoverOutgoingProperties(
             Collection<String> qids,
             int limit) {
@@ -229,19 +139,6 @@ public final class SparqlQueries {
                 .orderByRaw("DESC(?count)")
                 .limit(n)
                 .build();
-    }
-
-    public static String discoverIncomingPropertiesToClassQid(
-            String classQid,
-            int limit) {
-
-        int n = Math.max(1, limit);
-
-        return DISCOVER_INCOMING_PROPERTIES_TO_CLASS.render(Map.of(
-                "classQid", WikidataQueryBuilder.cleanQid(classQid),
-                "innerLimit", 40,
-                "labelService", LabelService.service(),
-                "limit", n));
     }
 
     /**

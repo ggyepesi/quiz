@@ -77,7 +77,6 @@ import work.CancellationToken;
 import process.ProcessInputHandler;
 import process.ProcessInputRequest;
 import process.ProcessStatus;
-import process.swing.SwingProcessInput;
 import process.swing.SwingProcessRunner;
 
 import javax.swing.JButton;
@@ -499,15 +498,6 @@ public final class ValidationPanel extends JPanel {
         onAcquisition = running;
         cancelProcessButton.setText("Cancel evidence search");
         useFixedTarget(type, field, scopeDescription);
-    }
-
-    /** Curate the provenance-declared identity: select the type, apply the scope filter, show the
-     *  matching members in the identity drill. */
-    public void selectIdentity(String type, ScopeFilter filter) {
-        scopeFilter = filter;
-        scopeCombo.setSelectedItem(filter);
-        selectType(type);
-        showIdentityMembers(identityScope(filter));
     }
 
     private static Boolean identityScope(ScopeFilter filter) {
@@ -1149,26 +1139,6 @@ public final class ValidationPanel extends JPanel {
         panel.setBorder(javax.swing.BorderFactory.createTitledBorder(title));
         panel.setAlignmentX(LEFT_ALIGNMENT);
         return panel;
-    }
-
-    /** How a chosen field is curated: provenance identity → Explore, an ordinary
-     *  data field (Find Data / manual value), or a reference (entity-valued — out of scope for
-     *  now). Identity is matched first, so the provenance {@code source} object — itself a
-     *  reference — routes to Explore, not the reference dead-end. */
-    private enum CurateType { IDENTITY, DATA, REFERENCE, NONE }
-
-    private CurateType curateTypeOf(String type, String path) {
-        if (path == null) return CurateType.NONE;
-        DomainField f = fieldFor(type, path);
-        if (f != null && f.reference()) return CurateType.REFERENCE;
-        return CurateType.DATA;
-    }
-
-    private DomainField fieldFor(String type, String path) {
-        if (type == null || path == null) return null;
-        return domain.fields(type).stream()
-                     .filter(f -> path.equals(f.field()))
-                     .findFirst().orElse(null);
     }
 
     /** Batch the same reusable Find Data process over every missing member. */

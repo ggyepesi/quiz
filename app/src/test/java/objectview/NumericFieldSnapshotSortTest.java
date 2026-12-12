@@ -1,6 +1,6 @@
 package objectview;
 
-import language.Language;
+import domain.testing.Language;
 import objectview.field.ViewableFieldPaths;
 import objectview.search.SearchAndSort;
 import objectview.viewconfig.FieldTypeSource;
@@ -24,18 +24,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 class NumericFieldSnapshotSortTest {
 
-    private static Language lang(String name, String speakers) {
-        Language l = new Language(name);
-        l.setSpeakers(speakers);
-        return l;
-    }
-
     @Test void numericFieldSortsByValueNotLexically() throws Exception {
         // Numeric order: 20 (B) < 100 (A) < 3,000,000 (C).
         // Lexical order would be "100"(A) < "20"(B) < "3 million"(C) — a different sequence.
-        Language a = lang("A", "100");
-        Language b = lang("B", "20");
-        Language c = lang("C", "3 million");
+        Language a = new Language("A", "100");
+        Language b = new Language("B", "20");
+        Language c = new Language("C", "3 million");
 
         ReflectionDomain source = new ReflectionDomain(List.of(a, b, c));
         File snap = File.createTempFile("numeric-sort", ".snapshot.json");

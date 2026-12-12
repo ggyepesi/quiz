@@ -27,9 +27,6 @@ import java.util.Set;
 /**
  * Saves/loads extracted WikidataDynamicObject graphs.
  *
- * Bridge:
- *   RuleTreeExtractor output -> JSON cache -> GeneratedKnowledgeSet -> QuizFactory
- *
  * <p>One qid maps to one object. Reference fields (e.g. a constellation's
  * neighbours, which point at other constellations) make the graph cyclic and
  * deep, so objects are <b>not</b> inlined recursively — that would loop forever

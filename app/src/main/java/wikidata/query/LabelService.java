@@ -90,17 +90,6 @@ public final class LabelService {
         return "FILTER(LANG(?" + bare + ") IN (" + in + "))";
     }
 
-    /**
-     * The filter for a label in exactly one language, with no {@code mul} fallback: a field
-     * that asks for the Hungarian name must stay empty rather than show another language's.
-     */
-    public static String exactLabelFilter(String labelVar, String lang) {
-        requireLanguageCode(lang);
-        String bare = labelVar == null ? "" : labelVar.trim();
-        bare = bare.startsWith("?") ? bare.substring(1) : bare;
-        return "FILTER(LANG(?" + bare + ") = \"" + lang.trim().toLowerCase(java.util.Locale.ROOT) + "\")";
-    }
-
     /** Rejects anything but one language code, such as {@code en}, {@code hu} or {@code zh-Hant}. */
     public static void requireLanguageCode(String lang) {
         String code = lang == null ? "" : lang.trim();

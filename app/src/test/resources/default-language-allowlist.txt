@@ -7,7 +7,5 @@ domain/compile/rule/RuleLabelConfig.java
 domain/compile/rule/RuleTreeExplainer.java
 wikidata/query/template/rule/RuleNodeQueryBuilder.java
 wikidata/query/template/rule/RuleTreeQueries.java
-wikidata/query/template/api/WikidataApiQueries.java
 wikidata/explore/query/logical/DiscoverWikipediaInfoboxQuery.java
 wikidata/explore/query/logical/DiscoverWikipediaCategoriesQuery.java
-wikidata/explore/query/logical/EntityLabelQuery.java

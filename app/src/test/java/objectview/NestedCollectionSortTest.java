@@ -1,7 +1,7 @@
 package objectview;
 
 import domain.testing.State;
-import language.Language;
+import domain.testing.Language;
 import objectview.field.ViewableFieldPaths;
 import objectview.search.SearchAndSort;
 import objectview.viewconfig.FieldTypeSource;
@@ -29,9 +29,7 @@ class NestedCollectionSortTest {
 
     private static State state(String name, String language, String speakers) {
         State s = new State(name);
-        Language l = new Language(language);
-        l.setSpeakers(speakers);
-        s.getLanguages().add(l);
+        s.getLanguages().add(new Language(language, speakers));
         return s;
     }
 

@@ -85,8 +85,8 @@ domain.datasource adapters -> low-level source clients
 ```
 
 `domain` never imports `quiz`. Low-level clients know neither domain workbench UI nor quiz.
-Headless operations never import `.app` or `.ui`. Hand-written conversion inputs are inventoried
-by `domain.legacy.LegacyDomains`; QuizFactory consumes only saved configured domains.
+Headless operations never import `.app` or `.ui`. The workbench catalog opens saved projects.
+QuizFactory and the web service consume saved domains registered for serving.
 
 ## Migration
 

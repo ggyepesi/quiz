@@ -117,8 +117,8 @@ domain.enrichment -&gt; datasource + runtime + curation
 domain.datasource adapters -&gt; low-level source clients
 </code></pre>
 <p><code>domain</code> never imports <code>quiz</code>. Low-level clients know neither domain workbench UI nor quiz.
-Headless operations never import <code>.app</code> or <code>.ui</code>. Hand-written conversion inputs are inventoried
-by <code>domain.legacy.LegacyDomains</code>; QuizFactory consumes only saved configured domains.</p>
+Headless operations never import <code>.app</code> or <code>.ui</code>. The workbench catalog opens saved projects.
+QuizFactory and the web service consume saved domains registered for serving.</p>
 <h2 id="migration">Migration</h2>
 <p>Moves are made as complete ownership slices, without compatibility wrappers. Completed slices:</p>
 <ol>

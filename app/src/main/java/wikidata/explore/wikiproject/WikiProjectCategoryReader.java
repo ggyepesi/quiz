@@ -273,28 +273,6 @@ public class WikiProjectCategoryReader {
         return qs.toString();
     }
 
-    public List<WikiProjectArticle> topImportanceAstronomyDemo(
-            int limit) throws Exception {
-
-        String[] categories = {
-                "Category:FA-Class Astronomy articles of Top-importance",
-                "Category:FL-Class Astronomy articles of Top-importance",
-                "Category:GA-Class Astronomy articles of Top-importance",
-                "Category:B-Class Astronomy articles of Top-importance",
-                "Category:C-Class Astronomy articles of Top-importance",
-                "Category:Start-Class Astronomy articles of Top-importance"
-        };
-
-        List<WikiProjectArticle> out = new ArrayList<>();
-
-        for (String category : categories) {
-            if (out.size() >= limit) break;
-            out.addAll(categoryMembers(category, limit - out.size()));
-        }
-
-        return out;
-    }
-
     private static List<WikiProjectArticle> parseMembers(
             String json,
             String category) {
