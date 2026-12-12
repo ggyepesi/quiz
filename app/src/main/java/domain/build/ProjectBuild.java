@@ -27,6 +27,7 @@ import domain.config.ClassKind;
 import domain.curation.ManualCuration;
 import domain.curation.ReviewedAdmission;
 import domain.runtime.BuiltGroupMembership;
+import domain.membership.CorroboratedMembership.Identity;
 import domain.membership.CorroboratedMembership.ReviewChoice;
 import domain.runtime.TemplateGroupSnapshot;
 import domain.runtime.WikidataDynamicObject;
@@ -39,6 +40,7 @@ import domain.compile.transform.MaterializedPopulationStore;
 import domain.compile.transform.TransformationExecution;
 import wikidata.explore.query.logical.ConfiguredGraphDiscoveryQuery;
 import work.CancellationToken;
+import objectview.Viewable;
 import work.QueryContext;
 
 import java.io.File;
@@ -151,20 +153,32 @@ public final class ProjectBuild {
     }
 
     public record MembershipReview(List<MembershipBuild.Inspection> claims,
-                                   List<TemplateGroupSnapshot> groupLists, List<ReviewChoice> choices) { }
+                                   List<TemplateGroupSnapshot> groupLists, List<ReviewChoice> choices,
+                                   Map<String, Map<Identity, Viewable>> loadedMembers) {
+        public Map<Identity, Viewable> members(String templateId) {
+            return loadedMembers.getOrDefault(templateId, Map.of());
+        }
+    }
 
     public static MembershipReview membershipReview(GeneratedProjectModel model, DomainStorage storage,
             ManualCuration curation, QueryContext context) throws Exception {
         File snapshot = storage.snapshotFile(model.name());
-        if (!snapshot.isFile()) return new MembershipReview(List.of(), List.of(), List.of());
-        var projection = ProjectLoad.project(model, storage, snapshot);
+        if (!snapshot.isFile()) return new MembershipReview(List.of(), List.of(), List.of(), Map.of());
+        var saved = ProjectLoad.read(snapshot);
+        var projection = ProjectLoad.project(model, storage, snapshot, saved);
         curation.projectClasses(domain.config.ConstructInventory.of(model), storage.savedInventory(model.name()));
         var groups = projection.templateGroups();
         var reviews = groups == null ? List.<TemplateGroupSnapshot>of() : groups.stream()
                 .filter(group -> !group.reviewEntries().isEmpty() && model.findGroupTemplate(group.templateId()) != null)
                 .toList();
         var objects = projection.objects();
-        return new MembershipReview(MembershipBuild.inspect(model, objects, objects, curation, context), reviews, curation.membershipReviewChoices());
+        Map<String, Map<Identity, Viewable>> loadedMembers = new LinkedHashMap<>();
+        for (var group : reviews) {
+            var template = model.findGroupTemplate(group.templateId());
+            loadedMembers.put(group.templateId(), TemplateGroupSnapshot.reviewMembers(model, template, saved.memberRoots()));
+        }
+        return new MembershipReview(MembershipBuild.inspect(model, objects, objects, curation, context), reviews,
+                curation.membershipReviewChoices(), loadedMembers);
     }
 
     public static boolean hasMembershipReview(GeneratedProjectModel model) {

@@ -390,6 +390,11 @@ public final class WorkingDomain extends DelegatingDomainModel
         return root;
     }
 
+    synchronized void refreshConfiguredGroups() {
+        groupRoots.forEach((type, root) -> root.replaceConfiguredChildren(base.groupRoot(type)));
+        groupRootSignatures.clear();
+    }
+
     /** Restore unsaved group rules over a newly accepted instance pool. */
     void restoreGroupEdits(List<LoadedGroupRoot> edited) {
         if (edited.isEmpty()) return;

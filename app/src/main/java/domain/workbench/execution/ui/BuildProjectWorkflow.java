@@ -8,13 +8,12 @@ import domain.build.GenerateDomainPipeline;
 import domain.build.ProjectBuild;
 import domain.curation.ManualCuration;
 import domain.transform.GroupSource;
-import domain.runtime.TemplateGroupSnapshot.ReviewCandidate;
+import domain.membership.CorroboratedMembership.Identity;
+import domain.membership.CorroboratedMembership.ReviewChoice;
 import domain.runtime.TemplateGroupSnapshot.ReviewEntry;
 import domain.datasource.SourceRef;
 import javax.swing.JButton;
-import javax.swing.JList;
 import javax.swing.JPanel;
-import javax.swing.JScrollPane;
 import javax.swing.JOptionPane;
 import domain.build.ProjectSave;
 import domain.build.WikipediaBuildLinks;
@@ -41,6 +40,7 @@ import process.swing.workflow.ProcessWorkflowPipelinePanel.PhaseGroup;
 import process.swing.workflow.ProcessWorkflowResults;
 
 import javax.swing.JComponent;
+import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
@@ -55,6 +55,7 @@ import java.util.Map;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -77,7 +78,8 @@ public final class BuildProjectWorkflow {
                 RecordTypes.text("Because"), RecordTypes.text("Detail"));
         RecordTypes.declare("Group list entry", RecordTypes.text("Group template"), RecordTypes.text("Decision"),
                 RecordTypes.text("Reason"), RecordTypes.value("Wikipedia entry"),
-                RecordTypes.value("Linked articles"), RecordTypes.value("Matched members"));
+                RecordTypes.value("Linked articles"), RecordTypes.value("Matched members"),
+                RecordTypes.value("Accepted members"));
         RecordTypes.declare("Build pass", stepFields);
         var buildStepFields = new ArrayList<>(stepFields);
         buildStepFields.add(RecordTypes.records("Passes", "Build pass"));
@@ -609,27 +611,28 @@ public final class BuildProjectWorkflow {
 
     private static JComponent membershipView(GeneratedProjectModel model, DomainStorage storage,
             ProjectSaveGuard guard, Runnable curationWritten, SavedFieldView savedFieldView) {
-        var panel = new MembershipReview(model, storage, guard, curationWritten, savedFieldView);
+        var panel = new MembershipReview(model, storage, guard, curationWritten, savedFieldView, () -> true);
         panel.refresh();
         return panel;
     }
 
-    /** Inspect the same retained evidence as ModelBuilder's plan tab, independently of running Build. */
-    public static void showMembershipReview(Component owner, GeneratedProjectModel model, DomainStorage storage,
-            ProjectSaveGuard guard, Runnable curationWritten, SavedFieldView savedFieldView) {
-        var dialog = Dialogs.reviewDialog(owner, "Membership review — " + model.name());
-        var panel = new MembershipReview(model, storage, guard, curationWritten, savedFieldView);
+    /** Browse retained membership while keeping the project's other views available. */
+    public static JDialog showMembershipReview(Component owner, GeneratedProjectModel model, DomainStorage storage,
+            ProjectSaveGuard guard, Runnable curationWritten, SavedFieldView savedFieldView,
+            BooleanSupplier canDecide) {
+        var dialog = Dialogs.workbenchToolWindow(SwingUtilities.getWindowAncestor(owner),
+                "Membership review — " + model.name());
+        var panel = new MembershipReview(model, storage, guard, curationWritten, savedFieldView, canDecide);
         dialog.setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
+        dialog.addWindowListener(new java.awt.event.WindowAdapter() {
+            @Override public void windowClosed(java.awt.event.WindowEvent event) { panel.clearReview(); }
+        });
         dialog.setContentPane(panel);
         dialog.setSize(840, 620);
         dialog.setLocationRelativeTo(owner);
-        try {
-            panel.refresh();
-            dialog.setVisible(true);
-        } finally {
-            panel.clearReview();
-            dialog.dispose();
-        }
+        panel.refresh();
+        dialog.setVisible(true);
+        return dialog;
     }
 
     private static final class MembershipReview extends JPanel {
@@ -638,17 +641,19 @@ public final class BuildProjectWorkflow {
         private final ProjectSaveGuard guard;
         private final Runnable curationWritten;
         private final SavedFieldView savedFieldView;
+        private final BooleanSupplier canDecide;
         private SearchableView view;
         private SwingWorker<ProjectBuild.MembershipReview, Void> inspection;
 
         private MembershipReview(GeneratedProjectModel model, DomainStorage storage, ProjectSaveGuard guard,
-                Runnable curationWritten, SavedFieldView savedFieldView) {
+                Runnable curationWritten, SavedFieldView savedFieldView, BooleanSupplier canDecide) {
             super(new BorderLayout());
             this.model = model;
             this.storage = storage;
             this.guard = guard;
             this.curationWritten = curationWritten;
             this.savedFieldView = savedFieldView;
+            this.canDecide = canDecide;
         }
 
         private void clearReview() {
@@ -684,6 +689,7 @@ public final class BuildProjectWorkflow {
                     try {
                         var review = get();
                         var rows = review.claims();
+                        long waiting = rows.stream().filter(row -> row.assessment().awaitingDecision()).count();
                         var cards = new ArrayList<DynamicViewable>();
                         rows.forEach(row -> {
                             var assessment = row.assessment();
@@ -704,25 +710,35 @@ public final class BuildProjectWorkflow {
                         var saved = review.choices();
                         var entries = new java.util.IdentityHashMap<Viewable, ListReview>();
                         for (var groups : review.groupLists()) {
+                            var members = review.members(groups.templateId());
                             for (var row : groups.reviewEntries()) {
-                                var choice = saved.stream().filter(value -> value.site().equals(row.site(groups.templateId())))
-                                        .filter(row::matches).findFirst().orElse(null);
+                                var choice = row.savedChoice(groups.templateId(), saved, members.keySet());
+                                if (choice == null) waiting++;
                                 String status = choice == null ? "Awaiting review" : choice.members().isEmpty()
                                         ? "Rejected for this evidence" : "Accepted for this evidence";
                                 var entry = groupListCard(row.groupId() + ":" + cards.size(), groups.name(), row.caption(),
                                         status, row.reason(), row.source(), row.linkedArticles(), row.matchedMembers());
+                                if (choice != null && !choice.members().isEmpty()) {
+                                    entry.put("Accepted members", choice.members().stream().map(members::get)
+                                            .map(Viewable::getDisplayName).toList());
+                                }
                                 cards.add(entry);
-                                if (row.evidenceKey() != null) entries.put(entry, new ListReview(groups.templateId(), row));
+                                if (row.evidenceKey() != null) {
+                                    entries.put(entry, new ListReview(groups.templateId(), row, members, choice));
+                                }
                             }
                         }
+                        add(new JLabel(waiting + (waiting == 1 ? " entry waiting for review" : " entries waiting for review")),
+                                BorderLayout.NORTH);
                         if (cards.isEmpty()) {
                             add(Dialogs.wrapped("No retained membership claims were found."));
                         } else {
                             var selected = new AtomicReference<MembershipBuild.Inspection>();
                             var selectedList = new AtomicReference<ListReview>();
                             var save = new JButton("Save membership decision…");
-                            var accept = new JButton("Accept selected members…");
+                            var accept = new JButton("Choose members…");
                             var reject = new JButton("Reject entry");
+                            reject.setToolTipText("Keep any members saved by the previous Build.");
                             save.setEnabled(false);
                             accept.setEnabled(false);
                             reject.setEnabled(false);
@@ -734,9 +750,7 @@ public final class BuildProjectWorkflow {
                                         save.setEnabled(membershipRow != null && membershipRow.assessment().awaitingDecision());
                                         var list = entries.get(value);
                                         selectedList.set(list);
-                                        accept.setEnabled(list != null && !list.row().candidates().isEmpty()
-                                                && (list.row().expectedCount() == null
-                                                    || list.row().candidates().size() >= list.row().expectedCount()));
+                                        accept.setEnabled(list != null && list.row().canChooseFrom(list.members().keySet()));
                                         reject.setEnabled(list != null);
                                     }).build();
                             add(view, BorderLayout.CENTER);
@@ -745,17 +759,16 @@ public final class BuildProjectWorkflow {
                             if (!entries.isEmpty()) {
                                 actions.add(accept);
                                 actions.add(reject);
-                                add(Dialogs.wrapped("Build applies saved decisions to the evidence shown here. Rejecting new evidence keeps any previously accepted members."), BorderLayout.NORTH);
                             }
                             add(actions, BorderLayout.SOUTH);
                             accept.addActionListener(event -> decideList(curation, selectedList.get(), true));
                             reject.addActionListener(event -> decideList(curation, selectedList.get(), false));
                             save.addActionListener(event -> {
                                 var row = selected.get();
-                                if (row == null || !row.assessment().awaitingDecision()) return;
+                                if (row == null || !row.assessment().awaitingDecision() || !allowDecision()) return;
                                 try {
                                     int choice = reviewMembershipConflict(MembershipReview.this, model, row, false, savedFieldView);
-                                    if (choice < 0) return;
+                                    if (choice < 0 || !allowDecision()) return;
                                     MembershipBuild.saveChoice(curation, row.assessment(), choice);
                                     curationWritten.run();
                                     refresh();
@@ -779,45 +792,90 @@ public final class BuildProjectWorkflow {
             revalidate();
             repaint();
         }
-        private record ListReview(String templateId, ReviewEntry row) { }
+        private record ListReview(String templateId, ReviewEntry row, Map<Identity, Viewable> members,
+                                  ReviewChoice savedChoice) { }
+
+        private boolean allowDecision() {
+            if (canDecide.getAsBoolean()) return true;
+            Dialogs.showMessage(this, "Finish the current workbench action before deciding membership.",
+                    "Membership review", JOptionPane.INFORMATION_MESSAGE);
+            return false;
+        }
 
         private void decideList(ManualCuration curation, ListReview selected, boolean accept) {
-            if (selected == null) return;
+            if (selected == null || !allowDecision()) return;
+            if (accept) chooseListMembers(curation, selected);
+            else saveListChoice(curation, selected, List.of());
+        }
+
+        private void chooseListMembers(ManualCuration curation, ListReview selected) {
             var row = selected.row();
-            List<ReviewCandidate> members = List.of();
-            if (accept) {
-                var options = new JList<>(row.candidates().toArray(ReviewCandidate[]::new));
-                if (row.expectedCount() == null || row.expectedCount() == row.candidates().size()) {
-                    options.setSelectionInterval(0, row.candidates().size() - 1);
-                }
-                var form = new JPanel(new BorderLayout(6, 6));
-                form.add(Dialogs.wrapped(row.expectedCount() == null ? "Select the members to accept."
-                        : "Select " + row.expectedCount() + " members to accept."), BorderLayout.NORTH);
-                form.add(new JScrollPane(options));
-                var status = new javax.swing.JLabel(" ");
-                Runnable count = () -> {
-                    String problem = row.selectionProblem(options.getSelectedValuesList().size());
-                    status.setText(problem == null ? options.getSelectedValuesList().size() + " selected." : problem);
-                };
-                options.addListSelectionListener(event -> count.run());
-                count.run();
-                form.add(status, BorderLayout.SOUTH);
-                // JOptionPane cannot disable OK, so a wrong count reopens the dialog with the selection kept.
-                do {
-                    if (Dialogs.confirmResizable(this, form, "Accept members of " + row.caption(),
-                            new Dimension(515, 320), new Dimension(430, 250)) != JOptionPane.OK_OPTION) return;
-                    members = options.getSelectedValuesList();
-                } while (row.selectionProblem(members.size()) != null);
+            var dialog = Dialogs.reviewDialog(this, "Choose members of " + row.caption());
+            var identities = new java.util.IdentityHashMap<Viewable, Identity>();
+            selected.members().forEach((identity, member) -> identities.put(member, identity));
+            var chosen = new AtomicReference<List<Identity>>(List.of());
+            var status = new JLabel();
+            var accept = new JButton("Accept");
+            var picker = SearchableView.builder(selected.members().values()).collapsible(true)
+                    .selectionSetListener(selection -> {
+                        var members = selection.stream().map(identities::get).filter(java.util.Objects::nonNull).toList();
+                        chosen.set(members);
+                        String problem = row.selectionProblem(members.size());
+                        status.setText(problem == null
+                                ? selection.stream().filter(Viewable.class::isInstance).map(Viewable.class::cast)
+                                    .map(Viewable::getDisplayName).collect(Collectors.joining(", "))
+                                : problem);
+                        accept.setEnabled(problem == null);
+                    }).build();
+            var initial = selected.savedChoice() != null && !selected.savedChoice().members().isEmpty()
+                    ? selected.savedChoice().members() : row.candidates().stream().map(candidate -> candidate.identity()).toList();
+            accept.setEnabled(false);
+            status.setText(row.expectedCount() == null ? "Select the members to accept."
+                    : "Select exactly " + row.expectedCount() + " members.");
+            if (row.expectedCount() == null || initial.size() <= row.expectedCount()) {
+                initial.stream().map(selected.members()::get).filter(java.util.Objects::nonNull)
+                        .forEach(member -> picker.renderContext().select(member, true));
             }
+            var cancel = new JButton("Cancel");
+            var actions = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.TRAILING));
+            actions.add(status);
+            actions.add(cancel);
+            actions.add(accept);
+            var form = new JPanel(new BorderLayout(6, 6));
+            form.add(Dialogs.wrapped("Search the loaded cards and use Ctrl-click or ⌘-click to keep more than one selected."),
+                    BorderLayout.NORTH);
+            form.add(picker, BorderLayout.CENTER);
+            form.add(actions, BorderLayout.SOUTH);
+            var complete = Dialogs.<List<Identity>>completion(dialog, members -> {
+                if (members != null) saveListChoice(curation, selected, members);
+            });
+            Dialogs.completeOnClose(dialog, complete, () -> null);
+            accept.addActionListener(event -> complete.accept(chosen.get()));
+            cancel.addActionListener(event -> complete.accept(null));
+            dialog.getRootPane().setDefaultButton(accept);
+            dialog.setContentPane(form);
+            dialog.setSize(760, 550);
+            dialog.setLocationRelativeTo(this);
             try {
-                curation.saveMembershipReviewChoice(row.choose(selected.templateId(), members));
-                curationWritten.run();
-                refresh();
-            } catch (Exception failure) {
-                Dialogs.showMessage(this, failure.getMessage(), "Could not save entry decision", JOptionPane.ERROR_MESSAGE);
+                dialog.setVisible(true);
+            } finally {
+                picker.dispose();
+                dialog.dispose();
             }
         }
 
+        private void saveListChoice(ManualCuration curation, ListReview selected, List<Identity> members) {
+            if (!allowDecision()) return;
+            try {
+                curation.saveMembershipReviewChoice(selected.row().choose(selected.templateId(), members,
+                        selected.members().keySet()));
+                curationWritten.run();
+                refresh();
+            } catch (Exception failure) {
+                Dialogs.showMessage(this, failure.getMessage(), "Could not apply membership decision",
+                        JOptionPane.ERROR_MESSAGE);
+            }
+        }
     }
 
     public static DynamicViewable groupListCard(String id, String template, String caption, String decision,

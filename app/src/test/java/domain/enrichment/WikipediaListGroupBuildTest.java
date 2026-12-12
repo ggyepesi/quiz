@@ -17,11 +17,13 @@ import domain.datasource.api.SourceRecipe;
 import domain.datasource.wikipedia.WikipediaGroupListOperation;
 import domain.datasource.wikipedia.WikipediaDatasourceProvider;
 import domain.curation.ManualCuration;
+import domain.membership.CorroboratedMembership.Identity;
 import domain.provenance.SourceIdentities;
 import domain.runtime.WikidataDynamicObject;
 import domain.transform.GroupSource;
 import domain.transform.app.ConfiguredGroups;
 import domain.transform.app.DomainCatalog;
+import domain.transform.ui.TransformController;
 import objectview.field.FieldSet;
 import objectview.field.LinkedTextSequence;
 import org.junit.jupiter.api.Test;
@@ -33,13 +35,16 @@ import wikipedia.WikipediaArticleClient;
 import work.CancellationToken;
 import work.QueryContext;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -98,6 +103,40 @@ class WikipediaListGroupBuildTest {
         var textNode = saved.nodes().stream().filter(node -> STABLE_PAIR.equals(node.label())).findFirst().orElseThrow();
         assertTrue(textNode.id().startsWith("text:"));
 
+        var curation = ManualCuration.forSnapshot(file);
+        var originalPending = saved.reviewEntries().getFirst();
+        assertEquals(List.of("Alfa"), originalPending.matchedMembers());
+        var originalReview = ProjectBuild.membershipReview(model, storage, curation, new QueryContext());
+        var available = originalReview.members(template.id());
+        var alfa = new Identity(member.declarationId(), "Q1");
+        var gamma = new Identity(member.declarationId(), "Q3");
+        assertEquals("Gamma", available.get(gamma).getDisplayName());
+        assertThrows(IllegalArgumentException.class, () -> originalPending.choose(template.id(),
+                List.of(alfa, new Identity(member.declarationId(), "Q4")), available.keySet()));
+        assertThrows(IllegalArgumentException.class, () -> originalPending.choose(template.id(),
+                List.of(alfa), available.keySet()));
+        var modelFile = storage.modelFile(model.name());
+        var live = DomainCatalog.open(file, modelFile, storage);
+        var transform = new TransformController(live, null);
+        var workingRoot = transform.domain().groupRoot("Character");
+        assertTrue(ConfiguredGroups.bindingForGroupClass(transform.domain().groupRootBindings(), template.name())
+                .root().getChildren().stream().noneMatch(group -> group.getDisplayName().equals(originalPending.caption())));
+        byte[] beforeReview = Files.readAllBytes(file.toPath());
+        curation.saveMembershipReviewChoice(originalPending.choose(template.id(), List.of(alfa, gamma), available.keySet()));
+        assertTrue(DomainCatalog.refreshListMembership(live));
+        transform.refreshConfiguredGroups();
+        assertEquals(workingRoot, transform.domain().groupRoot("Character"));
+        assertPickedPair(transform.domain(), template, originalPending.caption());
+        assertPickedPair(DomainCatalog.open(file, modelFile, storage), template, originalPending.caption());
+        assertArrayEquals(beforeReview, Files.readAllBytes(file.toPath()));
+
+        assertEquals(ProjectBuild.State.CURRENT, ProjectBuild.run(model, storage, context(original, 41), null).outcome());
+        var applied = ProjectLoad.read(file).templateGroups().getFirst();
+        assertTrue(applied.reviewEntries().isEmpty());
+        assertEquals(Set.of("Q1", "Q3"), applied.nodes().stream()
+                .filter(node -> node.id().equals(originalPending.groupId())).findFirst().orElseThrow().members().stream()
+                .map(ref -> ref.id()).collect(Collectors.toSet()));
+
         // The extra link leaves the caption unchanged. Two loaded matches still need review
         // because one link remains unresolved. The previous members and evidence survive.
         String changed = entry("<a href='/wiki/Philemon_and_Baucis'>Philemon and Baucis</a>")
@@ -111,10 +150,10 @@ class WikipediaListGroupBuildTest {
         assertTrue(pending.source().recordUrl().endsWith("/42"));
         assertEquals(List.of("Alfa", "Beta"), pending.matchedMembers());
 
-        var curation = ManualCuration.forSnapshot(file);
-        assertEquals(group.reviewEntries(), ProjectBuild.membershipReview(model, storage, curation, new QueryContext())
-                .groupLists().getFirst().reviewEntries());
-        curation.saveMembershipReviewChoice(pending.choose(template.id(), pending.candidates()));
+        var review = ProjectBuild.membershipReview(model, storage, curation, new QueryContext());
+        assertEquals(group.reviewEntries(), review.groupLists().getFirst().reviewEntries());
+        curation.saveMembershipReviewChoice(pending.choose(template.id(), pending.candidates().stream()
+                .map(candidate -> candidate.identity()).toList(), review.members(template.id()).keySet()));
         var third = ProjectBuild.run(model, storage, context(changed, 43), null);
         assertEquals(ProjectBuild.State.CURRENT, third.outcome());
         var accepted = ProjectLoad.read(file).templateGroups().getFirst();
@@ -128,7 +167,7 @@ class WikipediaListGroupBuildTest {
         var changedGroup = ProjectLoad.read(file).templateGroups().getFirst();
         var freshReview = changedGroup.reviewEntries().getFirst();
         assertTrue(!pending.evidenceKey().equals(freshReview.evidenceKey()));
-        curation.saveMembershipReviewChoice(freshReview.choose(template.id(), List.of()));
+        curation.saveMembershipReviewChoice(freshReview.choose(template.id(), List.of(), review.members(template.id()).keySet()));
         assertEquals(ProjectBuild.State.CURRENT, ProjectBuild.run(model, storage, context(differentEvidence, 45), null).outcome());
         var rejected = ProjectLoad.read(file).templateGroups().getFirst();
         assertTrue(rejected.reviewEntries().isEmpty());
@@ -169,6 +208,14 @@ class WikipediaListGroupBuildTest {
         var curation = new ManualCuration(dir.resolve("mythology.curation.json").toFile());
         assertTrue(curation.instances().stream().noneMatch(instance -> instance.id().equals("Q637209")));
         assertTrue(curation.corrections().stream().noneMatch(correction -> correction.qid().endsWith("/Q637209")));
+    }
+
+    private static void assertPickedPair(domain.DomainModel domain, GroupTemplate template, String caption) {
+        var group = ConfiguredGroups.bindingForGroupClass(domain.groupRootBindings(), template.name()).root()
+                .getChildren().stream().filter(child -> child.getDisplayName().equals(caption)).findFirst().orElseThrow();
+        assertEquals(Set.of("Q1", "Q3"), group.getMembers().stream()
+                .map(SourceIdentities::wikidataQid).collect(Collectors.toSet()));
+        assertTrue(FieldSet.of(group).read(GroupSource.FIELD.name()) instanceof LinkedTextSequence);
     }
 
     private static String entry(String value) {

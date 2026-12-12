@@ -2250,12 +2250,13 @@
     "groupSource" : {
       "providerId" : "wikipedia",
       "operationId" : "article-list-groups",
-      "parameters" : [ "java.util.LinkedHashMap", {
+      "parameters" : {
+        "@class" : "java.util.ImmutableCollections$MapN",
         "article" : "List of mythological pairs",
         "contextLinks" : "Greek mythology, Roman mythology",
         "memberProperty" : "P527",
         "membersPerEntry" : "2"
-      } ]
+      }
     }
   } ] ],
   "entityKindRules" : [ "java.util.ArrayList", [ ] ],

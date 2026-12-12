@@ -35,6 +35,11 @@
     "name" : "DeityGroup groups",
     "kind" : "GROUP_TEMPLATE",
     "artifact" : "mythology.model.json"
+  }, {
+    "declarationId" : "decl:89978672-57f3-4f90-bdad-3d4bb67326b8",
+    "name" : "Mythological pairs",
+    "kind" : "GROUP_TEMPLATE",
+    "artifact" : "mythology.model.json"
   } ],
-  "snapshotSignature" : "model-v2:fbb6bb4c6992210b49eb617255437fe56f42f7336cbc0539ce48d5e2c8869551"
+  "snapshotSignature" : "model-v2:345b1603237032c25922f624f9ac49051d367786380be219b2498f5dd3d5fbde"
 }

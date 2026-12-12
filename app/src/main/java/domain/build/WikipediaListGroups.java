@@ -29,7 +29,8 @@ final class WikipediaListGroups {
             List<? extends Viewable> instances, List<TemplateGroupSnapshot> previous,
             List<ReviewChoice> choices, QueryContext context) throws Exception {
         var operation = (WikipediaGroupListOperation) template.groupSourceBinding().resolve(Datasources.standard());
-        var reading = operation.query(template.groupSource(), template.loadedMembers(model, instances)).execute(context);
+        var available = TemplateGroupSnapshot.reviewMembers(model, template, instances);
+        var reading = operation.query(template.groupSource(), List.copyOf(available.values())).execute(context);
         var priorNodes = new LinkedHashMap<String, Node>();
         if (previous != null) previous.stream().filter(groups -> groups.templateId().equals(template.id()))
                 .flatMap(groups -> groups.nodes().stream()).forEach(node -> priorNodes.put(node.id(), node));
@@ -48,12 +49,10 @@ final class WikipediaListGroups {
             String evidenceKey = evidenceKey(model, template, group.entries());
             var review = new ReviewEntry(id, first.caption(), reason, first.source(), group.linkedArticles(), candidates,
                     operation.membersPerEntry(template.groupSource()), evidenceKey);
-            var choice = choices.stream().filter(review::matches).filter(value -> value.site().equals(review.site(template.id())))
-                    .findFirst().orElse(null);
+            var choice = review.savedChoice(template.id(), choices, available.keySet());
             if (choice == null) pending.add(review);
             if (choice != null && !choice.members().isEmpty()) {
-                nodes.add(node(id, first, choice.members().stream()
-                        .map(value -> new InstanceRef(value.declaration(), value.id())).toList()));
+                nodes.add(review.acceptedNode(choice));
             } else if (priorNodes.containsKey(id)) {
                 nodes.add(priorNodes.get(id));
             }

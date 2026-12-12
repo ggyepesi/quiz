@@ -796,8 +796,10 @@ construct per thing produced:
   any entries that need membership review. It publishes the resolved groups while retaining
   previously built membership for entries still under review. Preview and Build run the same
   registered Wikipedia operation. Accept or reject saves a membership review choice in curation,
-  keyed by the group and the evidence shown. Build reuses the choice while that evidence matches.
-  Build saves template groups with the same snapshot
+  keyed by the group and the evidence shown. Review can select existing instances of the
+  configured member class when the article does not identify them. Accept updates the group's
+  members in the open project and on reopen, with no Build required. Build reuses the choice
+  while that evidence matches. Build saves template groups with the same snapshot
   as the instances. Instance-backed nodes use the typed description's identity. Text-backed
   nodes use the caption and the identities of their in-scope parent groups. The saved graph
   stores Build's direct members and child links. Load resolves these links onto the loaded instances,
@@ -821,8 +823,10 @@ construct per thing produced:
   must be an explicit choice that names what will be lost.
 - **Own dialogs consistently.** A decision/review dialog is document-modal to the workbench that
   opened it, is raised when opened, and blocks that workbench's mutating actions until it closes;
-  unrelated applications remain usable. Inspection-only windows may be modeless. Both use the
-  shared `Dialogs` lifecycle rather than choosing modality and focus locally.
+  unrelated applications remain usable. Inspection-only windows may be modeless. The saved
+  Membership review browser stays open beside Show instances. Its member picker is modal,
+  and decisions are checked against the open project and its saved files before writing.
+  Both use the shared `Dialogs` lifecycle rather than choosing modality and focus locally.
   Show error details as selectable, copyable text using `Dialogs.showMessage`.
 - **One user action completes one user intent.** Implement every command as the simplest complete
   user-visible operation named by its control. Pressing Accept/Stage in a review validates,

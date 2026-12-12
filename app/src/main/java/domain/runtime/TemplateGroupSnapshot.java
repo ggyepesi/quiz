@@ -2,6 +2,7 @@ package domain.runtime;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import domain.config.GeneratedProjectModel;
+import domain.config.GroupTemplate;
 import domain.datasource.SourceRef;
 import domain.membership.CorroboratedMembership.Decision;
 import domain.membership.CorroboratedMembership.Identity;
@@ -10,7 +11,11 @@ import domain.membership.CorroboratedMembership.Site;
 import objectview.group.ViewableGroupFields;
 import objectview.Viewable;
 
+import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /** A template's saved group graph. Parent links and inherited members follow from these edges. */
 public record TemplateGroupSnapshot(String templateId, String name, String sourceClassId,
@@ -48,6 +53,11 @@ public record TemplateGroupSnapshot(String templateId, String name, String sourc
             return new Site(new Identity(templateId, groupId), ViewableGroupFields.MEMBERS);
         }
 
+        public boolean canChooseFrom(Set<Identity> available) {
+            long distinctMembers = available.stream().map(Identity::id).distinct().count();
+            return distinctMembers >= (expectedCount == null ? 1 : expectedCount);
+        }
+
         /** What stops this many selected members from being accepted, or null when they can be. */
         public String selectionProblem(int selected) {
             if (selected == 0) return "Select the members to accept.";
@@ -57,21 +67,60 @@ public record TemplateGroupSnapshot(String templateId, String name, String sourc
             return null;
         }
 
-        public ReviewChoice choose(String templateId, List<ReviewCandidate> selected) {
-            var members = selected.stream().map(ReviewCandidate::identity).toList();
+        public ReviewChoice choose(String templateId, List<Identity> members, Set<Identity> available) {
             var choice = new ReviewChoice(site(templateId), evidenceKey, members);
-            if (!matches(choice) || choice.members().size() != members.size()) {
+            if (!matches(choice, available) || choice.members().size() != members.size()) {
                 throw new IllegalArgumentException("Choose distinct loaded members in the expected number, or reject this entry.");
             }
             return choice;
         }
 
-        public boolean matches(ReviewChoice choice) {
-            return evidenceKey != null && evidenceKey.equals(choice.evidenceKey())
-                    && (choice.members().isEmpty() || (expectedCount == null || expectedCount == choice.members().size())
-                        && choice.members().stream().map(Identity::id).distinct().count() == choice.members().size()
-                        && candidates.stream().map(ReviewCandidate::identity).toList().containsAll(choice.members()));
+        public ReviewChoice savedChoice(String templateId, List<ReviewChoice> choices, Set<Identity> available) {
+            var site = site(templateId);
+            return choices.stream().filter(choice -> site.equals(choice.site()) && matches(choice, available))
+                    .findFirst().orElse(null);
         }
+
+        private boolean matches(ReviewChoice choice, Set<Identity> available) {
+            return evidenceKey != null && evidenceKey.equals(choice.evidenceKey())
+                    && (choice.members().isEmpty() || selectionProblem(choice.members().size()) == null
+                        && choice.members().stream().map(Identity::id).distinct().count() == choice.members().size()
+                        && available.containsAll(choice.members()));
+        }
+
+        public Node acceptedNode(ReviewChoice choice) {
+            return new Node(groupId, null, null, caption, choice.members().stream()
+                    .map(member -> new InstanceRef(member.declaration(), member.id())).toList(),
+                    List.of(), List.of(), List.of(), source);
+        }
+    }
+
+    public static Map<Identity, Viewable> reviewMembers(GeneratedProjectModel model, GroupTemplate template,
+            Collection<? extends Viewable> instances) {
+        var members = new LinkedHashMap<Identity, Viewable>();
+        for (var member : template.loadedMembers(model, instances)) {
+            if (member.isPart() || member.getIdentifier().isBlank()) continue;
+            var target = InstanceRef.of(model, member);
+            members.putIfAbsent(new Identity(target.classId(), target.id()), member);
+        }
+        return java.util.Collections.unmodifiableMap(members);
+    }
+
+    /** Project saved choices over the source evidence, without changing the saved Build graph. */
+    public List<Node> reviewedNodes(List<ReviewChoice> choices, Set<Identity> available) {
+        if (reviewEntries.isEmpty() || choices.isEmpty()) return nodes;
+        var reviewed = new LinkedHashMap<String, Node>();
+        nodes.forEach(node -> reviewed.put(node.id(), node));
+        for (var row : reviewEntries) {
+            var choice = row.savedChoice(templateId, choices, available);
+            if (choice != null && !choice.members().isEmpty()) reviewed.put(row.groupId(), row.acceptedNode(choice));
+        }
+        return List.copyOf(reviewed.values());
+    }
+
+    public TemplateGroupSnapshot withNodes(List<Node> updatedNodes) {
+        return new TemplateGroupSnapshot(templateId, name, sourceClassId, memberClassId, descriptionClassId,
+                membersField, childrenField, groupingField, includeChildGroupMembers, updatedNodes, reviewEntries);
     }
 
     public record InstanceRef(String classId, String id) {

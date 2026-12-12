@@ -73,6 +73,10 @@ public final class TransformController {
         fieldValueCache.clear();
     }
 
+    public void refreshConfiguredGroups() {
+        domain.refreshConfiguredGroups();
+    }
+
     /** Convert the edited trees through the same snapshot codec used by TransformApp. */
     public List<LoadedGroupRoot> editedGroupRoots(
             Collection<String> types) {

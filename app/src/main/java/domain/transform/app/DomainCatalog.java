@@ -26,6 +26,7 @@ import domain.config.GeneratedClassModel;
 import domain.curation.CuratedInstances;
 import domain.curation.ManualCuration;
 import dataset.DomainStorage;
+import objectview.Viewable;
 import domain.legacy.LegacyDomains;
 import domain.transform.ui.DomainEntry;
 import domain.transform.ui.ProjectBacking;
@@ -36,6 +37,7 @@ import domain.runtime.WikidataDynamicObjectJsonStore.LoadedGroupRoot;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -347,13 +349,14 @@ public final class DomainCatalog {
                 ? type -> fieldGraph.fieldSchema(type, Set.of()) : compiled::fieldSchema;
         List<WikidataDynamicObject> curatedInstances = applyCuration(snap, pool, curation, baseType, schemas);
 
+        Collection<? extends Viewable> reviewMembers = loaded == null ? pool : loaded.memberRoots();
         DomainModel base;
         if (effectiveProject == null) {
             base = new SnapshotDomain(pool, fieldGraph, Set.of(), roleSelections);
         } else {
             BareReferenceCollapse.apply(pool);
             base = ProductCompiler.compileSaved(effectiveProject, pool, roleSelections, compiled,
-                    project != null, templateGroups);
+                    project != null, reviewedGroups(effectiveProject, templateGroups, reviewMembers, curation));
             ConfiguredGroups.replayMembershipCuration(base, curation.corrections());
         }
         // Carry the curation store so the workbench can offer a "Curate…" action.
@@ -385,7 +388,30 @@ public final class DomainCatalog {
                 base, curation, memberRoots, groupRoots,
                 project == null ? null : model, project, guard);
         CuratedInstances.attachSchemas(curatedInstances, domain::fieldSchema);
+        domain.retainGroupReview(effectiveProject, templateGroups, reviewMembers, savedGroupRoots);
         return domain;
+    }
+
+    /** Reapply a saved membership review to the open domain's ordinary group graph. */
+    public static boolean refreshListMembership(DomainModel domain) {
+        return domain instanceof CuratableDomain curated && curated.refreshListMembership();
+    }
+
+    static List<TemplateGroupSnapshot> reviewedGroups(GeneratedProjectModel model, List<TemplateGroupSnapshot> groups,
+            Collection<? extends Viewable> members, ManualCuration curation) {
+        if (groups == null || groups.stream().noneMatch(group -> !group.reviewEntries().isEmpty())) return groups;
+        try {
+            var choices = curation.membershipReviewChoices();
+            if (choices.isEmpty()) return groups;
+            return groups.stream().map(group -> {
+                var template = model.findGroupTemplate(group.templateId());
+                if (template == null || group.reviewEntries().isEmpty()) return group;
+                var available = TemplateGroupSnapshot.reviewMembers(model, template, members);
+                return group.withNodes(group.reviewedNodes(choices, available.keySet()));
+            }).toList();
+        } catch (IOException failure) {
+            throw new java.io.UncheckedIOException(failure);
+        }
     }
 
     /** Capture Build membership using the loaded records, including curated descriptions. */

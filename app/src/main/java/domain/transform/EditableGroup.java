@@ -70,6 +70,16 @@ public class EditableGroup extends ViewableGroupAdapter {
         child.parent(null);
     }
 
+    /** Refresh model-owned children while keeping the tree's authored children. */
+    public void replaceConfiguredChildren(ViewableGroup<?> source) {
+        getChildren().stream().filter(ConfiguredGroup.class::isInstance)
+                .map(ViewableGroup::groupKey).toList().forEach(this::removeChild);
+        if (source != null) {
+            source.getChildren().stream().filter(ConfiguredGroup.class::isInstance)
+                    .map(EditableGroup::cast).forEach(this::putChild);
+        }
+    }
+
     public void replaceMembers(Collection<? extends Viewable> values) {
         clearMembers();
         if (values != null) values.forEach(this::putMember);

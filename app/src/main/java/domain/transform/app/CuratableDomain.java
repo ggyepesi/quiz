@@ -9,6 +9,7 @@ import domain.curation.Merge;
 import domain.curation.Mergeable;
 import domain.curation.Merges;
 import domain.enrichment.TextPassageLinks;
+import domain.runtime.TemplateGroupSnapshot;
 import domain.runtime.WikidataDynamicObject;
 import domain.DelegatingDomainModel;
 import domain.DomainField;
@@ -16,6 +17,7 @@ import domain.DomainModel;
 import domain.transform.ui.SchemaView;
 import objectview.field.FieldSchema;
 import objectview.field.FieldRef;
+import objectview.viewconfig.DomainGroupRoot;
 import objectview.viewconfig.FieldTypeSource;
 
 import javax.swing.JComponent;
@@ -48,7 +50,11 @@ final class CuratableDomain extends DelegatingDomainModel implements Curatable,
     private final ManualCuration curation;
     private final List<Viewable> memberRoots;
     private final java.util.List<Viewable> curatedMemberRoots = new java.util.ArrayList<>();
-    private final List<objectview.viewconfig.DomainGroupRoot> groupRootBindings;
+    private List<DomainGroupRoot> groupRootBindings;
+    private GroupReview groupReview;
+
+    private record GroupReview(GeneratedProjectModel model, List<TemplateGroupSnapshot> groups,
+                               Collection<? extends Viewable> members, List<DomainGroupRoot> authored) { }
     private final java.io.File modelFile;
     /** The project model as read when this domain opened, edited in memory since.
      *  Null when there is no model file, or it could not be read. */
@@ -355,6 +361,23 @@ final class CuratableDomain extends DelegatingDomainModel implements Curatable,
         });
         modelSaved();
         return result;
+    }
+
+    void retainGroupReview(GeneratedProjectModel model, List<TemplateGroupSnapshot> groups,
+            Collection<? extends Viewable> members, List<DomainGroupRoot> authored) {
+        if (model != null && groups != null && groups.stream().anyMatch(group -> !group.reviewEntries().isEmpty())) {
+            groupReview = new GroupReview(model, groups, members, List.copyOf(authored));
+        }
+    }
+
+    boolean refreshListMembership() {
+        if (groupReview == null) return false;
+        var reviewed = DomainCatalog.reviewedGroups(groupReview.model(), groupReview.groups(),
+                groupReview.members(), curation);
+        var configured = ConfiguredGroups.rootBindings(groupReview.model(), instances(), reviewed, null);
+        groupRootBindings = ConfiguredGroups.combine(configured, groupReview.authored());
+        ConfiguredGroups.replayMembershipCuration(this, curation.corrections());
+        return true;
     }
 
     @Override public boolean exposesEntityUniverse() { return base.exposesEntityUniverse(); }

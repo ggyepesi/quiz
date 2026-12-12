@@ -12,5 +12,22 @@
   "merges" : [ ],
   "identityLinks" : [ ],
   "sourceRecipes" : [ ],
-  "instances" : [ ]
+  "instances" : [ ],
+  "membershipReviewChoices" : [ {
+    "site" : {
+      "owner" : {
+        "declaration" : "decl:89978672-57f3-4f90-bdad-3d4bb67326b8",
+        "id" : "text:3c5790be-34de-3762-b34a-717c80de3bc3"
+      },
+      "field" : "members"
+    },
+    "evidenceKey" : "sha256:49705901b013f52d432bd8d0467b3d10266fb5eb1e67a64362eaa30d31e06465",
+    "members" : [ {
+      "declaration" : "decl:6855b6c6-7281-3672-8ede-23028371da6a",
+      "id" : "Q37340"
+    }, {
+      "declaration" : "decl:6855b6c6-7281-3672-8ede-23028371da6a",
+      "id" : "Q39503"
+    } ]
+  } ]
 }

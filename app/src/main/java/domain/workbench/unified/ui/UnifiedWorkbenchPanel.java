@@ -169,6 +169,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
     private final JLabel buildStatus = new JLabel();
     private final JButton planBuild = new JButton("Plan build");
     private final JButton editBuild = new JButton("Edit build steps");
+    private javax.swing.JDialog membershipReviewWindow;
     private final JButton inspectMembership = new JButton("Review saved membership…");
     private final JButton inspectTableMembership = new JButton("Review retained table rows…");
     private final JLabel membershipReviewStatus = new JLabel();
@@ -852,6 +853,10 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
     private void reviewSavedMembership() {
         var sessionGuard = project.saveGuard();
         if (busy() || sessionGuard == null || !project.snapshotFile().isFile()) return;
+        if (membershipReviewWindow != null && membershipReviewWindow.isDisplayable()) {
+            membershipReviewWindow.toFront();
+            return;
+        }
         try {
             var guard = sessionGuard.copy();
             var saved = new GeneratedProjectModelStore().load(project.modelFile());
@@ -860,11 +865,18 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
                 membershipReviewStatus.setText("No membership review is configured in the saved project.");
                 return;
             }
-            BuildProjectWorkflow.showMembershipReview(this, saved, guard.storage(), guard,
+            membershipReviewWindow = BuildProjectWorkflow.showMembershipReview(this, saved, guard.storage(), guard,
                     () -> {
                         sessionGuard.acceptWritesFrom(guard);
                         if (buildPlanOpen) resetBuild("");
-                    }, configuration::openSavedFieldConfiguration);
+                        if (DomainCatalog.refreshListMembership(domain)) {
+                            transform.refreshConfiguredGroups();
+                            discardTransformPanels();
+                            if (filterGroupsSelected || transformClassesSelected) showTransformPanels();
+                            updateInstances(domain, false);
+                        }
+                    }, configuration::openSavedFieldConfiguration,
+                    () -> !busy() && project.saveGuard() == sessionGuard);
         } catch (Exception failure) {
             Dialogs.showMessage(this, failure.getMessage(), "Could not open membership review",
                     JOptionPane.ERROR_MESSAGE);
@@ -1060,6 +1072,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
 
     /** Makes a freshly read project the open one, keeping the reader's place in it. */
     private void installLoadedDomain(LoadedInstances result) {
+        if (membershipReviewWindow != null) membershipReviewWindow.dispose();
         var loaded = result.domain();
         var loadedProject = Objects.requireNonNull(loaded.capability(ProjectBacking.class),
                 "The loaded instances have no saved project model.");
@@ -1963,6 +1976,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
     public void refreshConfigurationActions() { configuration.refreshAvailableCommands(); }
 
     @Override public void close() {
+        if (membershipReviewWindow != null) membershipReviewWindow.dispose();
         identityRunner.cancel();
         if (hasPendingCuration()) CurationStaging.forCuration(curationStore()).discard();
         instancesWindow.close();
