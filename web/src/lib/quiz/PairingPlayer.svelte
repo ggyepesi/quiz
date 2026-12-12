@@ -1,6 +1,7 @@
 <script>
   import { onMount } from 'svelte';
   import QuizPrompt from './QuizPrompt.svelte';
+  import RoundActions from './RoundActions.svelte';
 
   const ROUND = 4;
   const COLORS = ['#34a853', '#1a73e8', '#d93025', '#9334e6', '#e8710a', '#0891b2', '#b8860b'];
@@ -12,6 +13,7 @@
   let colorIdx = $state(0);
   let wrong = $state(null);
   let score = $state(0);
+  let shown = $state(false);
 
   const roundCount = $derived(Math.ceil(game.pairs.length / ROUND));
   const roundSolved = $derived(left.length > 0 && left.every((item) => item.matched));
@@ -33,6 +35,7 @@
     right = shuffle(slice.map((p) => p.answer)).map((a) => ({ answer: a, matched: false, color: null }));
     selected = null;
     wrong = null;
+    shown = false;
   }
 
   function clickLeft(i) {
@@ -43,11 +46,7 @@
   function clickRight(j) {
     if (right[j].matched || selected === null) return;
     if (left[selected].answer === right[j].answer) {
-      const color = COLORS[colorIdx++ % COLORS.length];
-      left[selected].matched = true;
-      left[selected].color = color;
-      right[j].matched = true;
-      right[j].color = color;
+      matchPair(left[selected], right[j]);
       score++;
       selected = null;
     } else {
@@ -58,6 +57,22 @@
         if (wrong && wrong.l === sel && wrong.r === j) wrong = null;
       }, 550);
     }
+  }
+
+  function matchPair(prompt, answer) {
+    const color = COLORS[colorIdx++ % COLORS.length];
+    const pair = left.indexOf(prompt) + 1;
+    Object.assign(prompt, { matched: true, color, pair });
+    Object.assign(answer, { matched: true, color, pair });
+  }
+
+  function showAnswer() {
+    selected = null;
+    wrong = null;
+    for (const prompt of left.filter((item) => !item.matched)) {
+      matchPair(prompt, right.find((item) => !item.matched && item.answer === prompt.answer));
+    }
+    shown = true;
   }
 
   function next() {
@@ -97,6 +112,7 @@
             onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); clickLeft(i); } }}
           >
             <QuizPrompt fields={item.prompts} compact />
+            {#if shown}<span class="pair-number">Pair {item.pair}</span>{/if}
           </div>
         {/each}
       </div>
@@ -111,16 +127,15 @@
             onclick={() => clickRight(j)}
           >
             {item.answer}
+            {#if shown}<span class="pair-number">Pair {item.pair}</span>{/if}
           </button>
         {/each}
       </div>
     </div>
 
-    {#if roundSolved}
-      <button class="primary next" onclick={next}>
-        {roundIdx + 1 < roundCount ? 'Next round' : 'See results'}
-      </button>
-    {/if}
+    {#if shown}<p role="status">Matching pairs shown.</p>{/if}
+    <RoundActions reveal={roundSolved ? null : showAnswer} advance={roundSolved ? next : null}
+      advanceLabel={roundIdx + 1 < roundCount ? 'Next round' : 'See results'} />
   </div>
 {/if}
 
@@ -141,13 +156,13 @@
   .prompt-cell { position: relative; }
   .cell.sel { border-color: var(--accent); background: var(--accent-weak); box-shadow: inset 0 0 0 2px var(--accent); }
   .cell.matched { opacity: 0.92; cursor: default; }
+  .pair-number { color: var(--muted); font-size: 0.8rem; }
   .cell.wrong { background: #fdecea; border-color: #d93025; animation: shake 0.3s; }
   @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-4px)} 75%{transform:translateX(4px)} }
 
   .primary { padding: 10px 18px; border-radius: var(--radius-sm); background: var(--accent); color: #fff; font-weight: 600; }
   .primary:disabled { opacity: 0.5; cursor: default; }
   .ghost { padding: 10px 18px; border-radius: var(--radius-sm); border: 1px solid var(--line-strong); }
-  .next { margin: 20px auto 0; display: block; }
 
   .results { text-align: center; padding-top: 30px; }
   .results .big { font-size: 2.4rem; font-weight: 700; }

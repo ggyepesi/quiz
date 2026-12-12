@@ -9,12 +9,18 @@ import quiz.data.ViewableKeyExtractor;
 import quiz.ui.ChoiceBoard;
 import quiz.ui.QuizCardRole;
 import quiz.ui.SearchableChoiceBoard;
+import quiz.ui.RoundShell;
+import quiz.round.RoundProgress;
+import objectview.field.FieldSet;
 import objectview.render.Card;
 
 import javax.swing.JScrollPane;
+import javax.swing.JButton;
+import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import java.awt.Component;
 import java.awt.GridBagLayout;
+import java.awt.Container;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -111,23 +117,62 @@ class QuizListABCDTest {
         QuizListABCD quiz = quiz(QuizAnswerType.LIST);
         javax.swing.JComponent[] content = new javax.swing.JComponent[1];
         SwingUtilities.invokeAndWait(() ->
-                content[0] = quiz.createRoundContent(List.of("q1")));
+                content[0] = quiz.createRoundContent(List.of("q1")).panel());
 
         Component[] sections = content[0].getComponents();
         assertEquals(2, sections.length);
         JScrollPane query = (JScrollPane) sections[0];
         assertTrue(query.getViewport().getView() instanceof Card,
                 "the query card must have its own scroll boundary");
-        SearchableChoiceBoard answers = (SearchableChoiceBoard) sections[1];
+        var answerArea = (JPanel) sections[1];
+        SearchableChoiceBoard answers = (SearchableChoiceBoard) answerArea.getComponent(0);
         assertTrue(!answers.controlsExpanded(),
                 "Search / sort / view starts collapsed so answers remain visible");
 
         GridBagLayout layout = (GridBagLayout) content[0].getLayout();
         double queryWeight = layout.getConstraints(query).weighty;
-        double answerWeight = layout.getConstraints(answers).weighty;
+        double answerWeight = layout.getConstraints(answerArea).weighty;
         assertTrue(answerWeight > queryWeight,
                 "the answer browser must receive more height than the query");
         quiz.frame.dispose();
+    }
+
+    @Test
+    void showAnswerInListAndMultipleChoiceUnlocksAdvanceWithoutUsingTheAnswer() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            for (var type : List.of(QuizAnswerType.LIST, QuizAnswerType.ABCD)) {
+                var quiz = quiz(type);
+                try {
+                    var round = quiz.createRoundContent(List.of("q1"));
+                    var shell = new RoundShell();
+                    shell.showRound(new RoundProgress(2).snapshot(), round.panel(), () -> {});
+                    shell.setSolution(round.reveal());
+                    assertFalse(shell.isAdvanceEnabled());
+                    var show = findButton(shell, "Show answer");
+                    assertNotNull(show);
+                    show.doClick(0);
+                    assertTrue(shell.isAdvanceEnabled());
+                    assertFalse(show.isEnabled());
+                    var answerArea = (JPanel) round.panel().getComponent(1);
+                    var card = (Card) ((JScrollPane) answerArea.getComponent(0)).getViewport().getView();
+                    assertEquals("a1", FieldSet.of(card.renderedInstance()).read("answer"));
+                    assertTrue(quiz.exhaustionUsage.isEmpty());
+                } finally {
+                    quiz.frame.dispose();
+                }
+            }
+        });
+    }
+
+    private static JButton findButton(Container root, String text) {
+        for (Component component : root.getComponents()) {
+            if (component instanceof JButton button && text.equals(button.getText())) return button;
+            if (component instanceof Container child) {
+                var found = findButton(child, text);
+                if (found != null) return found;
+            }
+        }
+        return null;
     }
 
     private static QuizListABCD quiz(QuizAnswerType type) {

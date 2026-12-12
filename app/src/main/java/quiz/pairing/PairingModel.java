@@ -102,6 +102,15 @@ public final class PairingModel<L, R> {
         return expectedPairs > 0 && matchedPairs() == expectedPairs;
     }
 
+    public void showSolution(Map<L, R> solution) {
+        leftMatches.clear();
+        rightMatches.clear();
+        selectedLeft = null;
+        selectedRight = null;
+        nextMatchNumber = 0;
+        solution.forEach(this::pair);
+    }
+
     public ChoiceState leftState(L left) {
         if (Objects.equals(selectedLeft, left)) {
             return ChoiceState.SELECTED;

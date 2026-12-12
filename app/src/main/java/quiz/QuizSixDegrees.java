@@ -8,6 +8,8 @@ import objectview.render.Card;
 import objectview.utils.swing.GridBagUtils;
 import objectview.viewconfig.ViewConfig;
 import quiz.graph.SixDegreesPaths;
+import quiz.ui.QuizCardRole;
+import quiz.ui.ShowAnswerAction;
 
 import javax.swing.*;
 import java.awt.*;
@@ -27,7 +29,7 @@ public class QuizSixDegrees extends Quiz {
 
     private JPanel pathPanel;
     private JButton revealNextButton;
-    private JButton revealAllButton;
+    private ShowAnswerAction showAnswer;
     private JButton nextButton;
 
     private int revealedEdges = 0;
@@ -44,7 +46,8 @@ public class QuizSixDegrees extends Quiz {
     @Override public String prepareQuiz() {
         if (connections.isEmpty()) return "Select at least one connection field.";
         var endpoints = group == null ? loaded : group.getMembers();
-        rounds = SixDegreesPaths.rounds(loaded, endpoints, connections, schemas, value -> true, ROUNDS, random);
+        rounds = SixDegreesPaths.rounds(loaded, endpoints, connections, schemas,
+                value -> keyExtractor.cardPaths(value, queryConfig), ROUNDS, random);
         return rounds.isEmpty() ? "No pairs are connected in two to six steps using these fields and group." : null;
     }
 
@@ -85,8 +88,8 @@ public class QuizSixDegrees extends Quiz {
                 GridBagConstraints.HORIZONTAL,
                 new Insets(12, 12, 20, 12)));
 
-        Card left = createQueryPanel(current.start());
-        Card right = createQueryPanel(current.end());
+        Card left = endpointCard(current.start());
+        Card right = endpointCard(current.end());
 
         main.add(left, GridBagUtils.weighted(
                 0, 1, 1.0, 0.35,
@@ -115,15 +118,14 @@ public class QuizSixDegrees extends Quiz {
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.CENTER, 12, 8));
 
         revealNextButton = new JButton("Reveal next step");
-        revealAllButton = new JButton("Reveal full path");
+        showAnswer = new ShowAnswerAction(this::revealAll);
         nextButton = new JButton("Next");
 
         revealNextButton.addActionListener(e -> revealNext());
-        revealAllButton.addActionListener(e -> revealAll());
         nextButton.addActionListener(e -> drawNextRound());
 
         buttons.add(revealNextButton);
-        buttons.add(revealAllButton);
+        buttons.add(new JButton(showAnswer));
         buttons.add(nextButton);
 
         main.add(buttons, GridBagUtils.weighted(
@@ -138,32 +140,19 @@ public class QuizSixDegrees extends Quiz {
                 GridBagConstraints.BOTH,
                 new Insets(0, 0, 0, 0)));
 
-        addStartHint();
-
         frame.revalidate();
         frame.repaint();
     }
 
-    private void addStartHint() {
-        pathPanel.removeAll();
-
-        JLabel label = new JLabel(
-                "Try to guess the connection from "
-                        + safeName(current.start())
-                        + " to "
-                        + safeName(current.end())
-                        + ".");
-
-        label.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
-
-        pathPanel.add(label);
-        pathPanel.revalidate();
-        pathPanel.repaint();
+    private Card endpointCard(Viewable endpoint) {
+        // The selected nested values belong to this prompt. Other graph vertices
+        // don't have cards in the round for those fields to navigate to.
+        return cardFactory.create(endpoint, queryConfig, QuizCardRole.PROMPT, List.of(),
+                keyExtractor.cardPaths(endpoint, queryConfig));
     }
 
     private void revealNext() {
         if (revealedEdges == current.steps().size()) return;
-        if (revealedEdges == 0) pathPanel.removeAll();
 
         var step = current.steps().get(revealedEdges++);
         String arrow = step.forward() ? " → " : " ← ";
@@ -176,7 +165,7 @@ public class QuizSixDegrees extends Quiz {
 
         boolean more = revealedEdges < current.steps().size();
         revealNextButton.setEnabled(more);
-        revealAllButton.setEnabled(more);
+        showAnswer.setEnabled(more);
     }
 
     private void revealAll() {

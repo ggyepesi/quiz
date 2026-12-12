@@ -80,13 +80,16 @@ public class QuizPairs extends Quiz {
                 scroll,
                 remaining.isEmpty() ? "Finish" : "Next",
                 () -> {
-                    for (PairItem p : pairs) {
-                        markAnswerAsUsed(p.answerKey);
+                    if (!pairingManager.answerShown()) {
+                        for (PairItem p : pairs) {
+                            markAnswerAsUsed(p.answerKey);
+                        }
                     }
                     roundProgress.advance();
                     drawRound(remaining);
                 });
         pairingManager.onSolvedChanged(roundShell::setAdvanceEnabled);
+        roundShell.setSolution(pairingManager::showAnswer);
     }
 
     private List<PairItem> createRoundData(List<List<Object>> queryKeys) {
@@ -127,8 +130,7 @@ public class QuizPairs extends Quiz {
                     new SelectableCard(item.query, left, false);
             SelectableCard rightChoice =
                     new SelectableCard(item.answer, right, false);
-            pairingManager.registerPanel(leftChoice, true);
-            pairingManager.registerPanel(rightChoice, false);
+            pairingManager.registerPair(leftChoice, rightChoice);
 
             p.add(leftChoice, GridBagUtils.weighted(0, row, 0.5, 0.0,
                     GridBagConstraints.CENTER, GridBagConstraints.BOTH, new Insets(8,8,8,8)));

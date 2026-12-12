@@ -7,6 +7,7 @@ import objectview.render.Card;
 import objectview.plan.TypeShape;
 import objectview.plan.ViewConfigDesugar;
 import objectview.viewconfig.ViewConfig;
+import quiz.ui.ShowAnswerAction;
 
 import javax.swing.*;
 import java.awt.*;
@@ -164,7 +165,10 @@ public class QuizCategorize extends Quiz {
         nextButton.setEnabled(false);
         nextButton.addActionListener(e -> drawRound());
 
-        frame.add(nextButton,
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.CENTER));
+        actions.add(new JButton(new ShowAnswerAction(this::showAnswer)));
+        actions.add(nextButton);
+        frame.add(actions,
                 GridBagUtils.weighted(
                         0, 1,
                         1.0, 0.0,
@@ -320,8 +324,21 @@ public class QuizCategorize extends Quiz {
         }
     }
 
+    private void showAnswer() {
+        for (var entry : itemByPanel.entrySet()) {
+            markAssignedCategory(entry.getKey(), entry.getValue().category);
+        }
+        itemByPanel.clear();
+        selectedPanel = null;
+        nextButton.setEnabled(true);
+    }
+
     private void markCorrect(Card panel, ViewableGroup<?> category) {
         markCorrectTrial();
+        markAssignedCategory(panel, category);
+    }
+
+    private void markAssignedCategory(Card panel, ViewableGroup<?> category) {
         panel.setOpaque(true);
         panel.setBackground(new Color(170, 255, 170));
         panel.setBorder(BorderFactory.createLineBorder(Color.GREEN.darker(), 4, true));

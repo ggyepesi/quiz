@@ -3,6 +3,7 @@ package quiz.pairing;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -99,5 +100,20 @@ class PairingModelTest {
         assertTrue(model.isSolved());
         assertEquals(MATCHED, model.leftState("L1"));
         assertEquals(MATCHED, model.rightState("R1"));
+    }
+
+    @Test
+    void showingTheSolutionReplacesIncorrectPairsAndClearsSelection() {
+        PairingModel<String, String> model = new PairingModel<>(2);
+        model.chooseLeft("L1");
+        model.chooseRight("R2");
+        model.chooseLeft("L2");
+
+        model.showSolution(Map.of("L1", "R1", "L2", "R2"));
+
+        assertTrue(model.isSolved());
+        assertTrue(model.selectedLeft().isEmpty());
+        assertEquals("R1", model.leftMatch("L1").orElseThrow().right());
+        assertEquals("L2", model.rightMatch("R2").orElseThrow().left());
     }
 }

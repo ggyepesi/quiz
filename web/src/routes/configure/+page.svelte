@@ -4,6 +4,7 @@
   import FieldPicker from '$lib/FieldPicker.svelte';
   import GroupTree from '$lib/GroupTree.svelte';
   import { isTextualKind } from '$lib/fieldKinds.js';
+  import { usesConnectionFields } from '$lib/quiz/connectionModes.js';
 
   let domains = $state([]);
   let formats = $state([]);
@@ -31,7 +32,7 @@
 
   const types = $derived(domains.find((entry) => entry.name === domain)?.types ?? []);
   const format = $derived(formats.find((entry) => entry.mode === mode));
-  const sixDegrees = $derived(mode === 'SIX_DEGREES');
+  const connectionMode = $derived(usesConnectionFields(mode));
 
   onMount(async () => {
     try {
@@ -117,7 +118,7 @@
   }
 
   function toggleQuery(path, checked) {
-    if (sixDegrees) {
+    if (connectionMode) {
       cardFields = selectField(cardFields, path, checked);
       return;
     }
@@ -126,7 +127,7 @@
   }
 
   function toggleAnswer(path, checked) {
-    if (sixDegrees) {
+    if (connectionMode) {
       connectionFields = selectField(connectionFields, path, checked);
       if (checked) cardFields = cardFields.filter((field) => field !== path && !field.startsWith(`${path}.`));
       return;
@@ -144,7 +145,7 @@
     try {
       saved = await saveQuiz({
         domain, quiz: { name, className: typeLabel(type), mode, group, size,
-          ...(sixDegrees ? { queryFields: cardFields, connectionFields } : { queryFields: promptFields, answerFields }) }
+          ...(connectionMode ? { queryFields: cardFields, connectionFields } : { queryFields: promptFields, answerFields }) }
       }, basicCred(user, password));
     } catch (failure) {
       error = failure.message;
@@ -184,7 +185,7 @@
             </select>
           </label>
           {#if format}
-            <label>{sixDegrees ? 'Rounds' : mode === 'PAIRS' ? 'Pairs' : 'Questions'}
+            <label>{connectionMode ? 'Rounds' : mode === 'PAIRS' ? 'Pairs' : 'Questions'}
               <input type="number" min={format.min} max={format.max} required bind:value={size} />
             </label>
           {/if}
@@ -202,15 +203,15 @@
           {/if}
           {#if fields.length}
             <section aria-label="Quiz fields">
-              {#if sixDegrees}
+              {#if connectionMode}
                 <p class="hint">A group limits the starting and ending cards. Connections may pass through other loaded instances of the class.</p>
               {/if}
               <div class="fields">
                 {#key type}
-                  <FieldPicker {type} initialFields={fields} connectionMode={sixDegrees}
-                    promptFields={sixDegrees ? cardFields : promptFields}
-                    answerFields={sixDegrees ? connectionFields : answerFields}
-                    exclude={sixDegrees ? undefined : excluded} onPrompt={toggleQuery} onAnswer={toggleAnswer} />
+                  <FieldPicker {type} initialFields={fields} {connectionMode}
+                    promptFields={connectionMode ? cardFields : promptFields}
+                    answerFields={connectionMode ? connectionFields : answerFields}
+                    exclude={connectionMode ? undefined : excluded} onPrompt={toggleQuery} onAnswer={toggleAnswer} />
                 {/key}
               </div>
             </section>
@@ -220,7 +221,7 @@
           <label>Editor username <input required autocomplete="username" bind:value={user} /></label>
           <label>Editor password <input type="password" required autocomplete="current-password" bind:value={password} /></label>
         </div>
-        <button class="primary" disabled={loadingClass || (sixDegrees
+        <button class="primary" disabled={loadingClass || (connectionMode
           ? !cardFields.length || !connectionFields.length : !promptFields.length || !answerFields.length)}>
           {saving ? 'Checking and saving…' : 'Check and save quiz'}
         </button>

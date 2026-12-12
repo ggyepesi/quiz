@@ -3,7 +3,8 @@
   import { getSavedQuizzes, playSavedQuiz } from '$lib/api.js';
   import MultipleChoicePlayer from '$lib/quiz/MultipleChoicePlayer.svelte';
   import PairingPlayer from '$lib/quiz/PairingPlayer.svelte';
-  import SixDegreesPlayer from '$lib/quiz/SixDegreesPlayer.svelte';
+  import ConnectionPlayer from '$lib/quiz/ConnectionPlayer.svelte';
+  import { isConnectivity, usesConnectionFields } from '$lib/quiz/connectionModes.js';
 
   let catalogue = $state([]);
   let game = $state(null);
@@ -57,8 +58,8 @@
     {#key game}
       {#if current.quiz.mode === 'PAIRS'}
         <PairingPlayer {game} {replay} {leave} />
-      {:else if current.quiz.mode === 'SIX_DEGREES'}
-        <SixDegreesPlayer {game} {replay} {leave} />
+      {:else if usesConnectionFields(current.quiz.mode)}
+        <ConnectionPlayer {game} {replay} {leave} yesNo={isConnectivity(current.quiz.mode)} />
       {:else}
         <MultipleChoicePlayer {game} {replay} {leave} />
       {/if}

@@ -40,7 +40,8 @@ final class SavedQuizzes {
         static final List<Format> AVAILABLE = List.of(
                 new Format(QuizMode.ABCD, "Multiple choice", 10, 1, 50),
                 new Format(QuizMode.PAIRS, "Pairing", 12, 2, 40),
-                new Format(QuizMode.SIX_DEGREES, "Six Degrees", 10, 1, 50));
+                new Format(QuizMode.SIX_DEGREES, "Six Degrees", 10, 1, 50),
+                new Format(QuizMode.CONNECTIVITY, "Connected? (Yes/No)", 10, 1, 50));
     }
 
     private static final TypeReference<List<Definition>> DEFINITIONS = new TypeReference<>() { };
@@ -115,11 +116,11 @@ final class SavedQuizzes {
             throw new IllegalArgumentException("Choose between " + format.min() + " and " + format.max() + " items.");
         }
 
-        boolean sixDegrees = quiz.mode() == QuizMode.SIX_DEGREES;
+        boolean usesConnections = quiz.mode().usesConnectionFields();
         var query = quiz.queryFields().stream().map(FieldPath::parse).distinct().toList();
         var answers = quiz.answerFields().stream().map(FieldPath::parse).distinct().toList();
         var connections = quiz.connectionFields().stream().map(FieldPath::parse).distinct().toList();
-        if (sixDegrees) {
+        if (usesConnections) {
             if (query.isEmpty() || connections.isEmpty()) {
                 throw new IllegalArgumentException("Select at least one card field and one connection field.");
             }
@@ -141,7 +142,7 @@ final class SavedQuizzes {
         }
         var sample = values.iterator().next();
         var renderer = instances.renderer(address);
-        for (var field : Stream.concat(query.stream(), (sixDegrees ? connections : answers).stream()).distinct().toList()) {
+        for (var field : Stream.concat(query.stream(), (usesConnections ? connections : answers).stream()).distinct().toList()) {
             boolean known = field.size() > 0 && renderer.selectableFields(sample, field.parent().dotted()).stream()
                     .anyMatch(ref -> ref.name().equals(field.leaf()));
             if (!known) {
@@ -151,16 +152,19 @@ final class SavedQuizzes {
         if (!quiz.group().isBlank() && !instances.hasGroup(address, quiz.group())) {
             throw new IllegalArgumentException("The selected group is no longer available.");
         }
-        if (sixDegrees) {
+        if (usesConnections) {
             var references = renderer.selectableFields(sample, null).stream()
                     .filter(SixDegreesPaths::connectionField).map(field -> FieldPath.of(field.name())).toList();
             if (!references.containsAll(connections)) {
                 throw new IllegalArgumentException("Choose top-level reference fields for the connections.");
             }
-            var game = SixDegreesGame.generate(renderer, address, values, instances.members(address, quiz.group()),
-                    query, connections, quiz.size());
+            boolean yesNo = quiz.mode() == QuizMode.CONNECTIVITY;
+            var game = ConnectionGame.generate(renderer, address, values, instances.members(address, quiz.group()),
+                    query, connections, quiz.size(), yesNo);
             if (game.itemCount() == 0) {
-                throw new IllegalArgumentException("No pairs are connected in two to six steps using these fields and group.");
+                throw new IllegalArgumentException(yesNo
+                        ? "At least two cards in the selected group need a value in the chosen card fields."
+                        : "No pairs are connected in two to six steps using these fields and group.");
             }
             return game;
         }
@@ -177,7 +181,7 @@ final class SavedQuizzes {
         return switch (mode) {
             case ABCD -> QuizGenerator.generate(store, address, group, queryFields, answerFields, size);
             case PAIRS -> PairingGenerator.generate(store, address, group, queryFields, answerFields, size);
-            case LIST, SIX_DEGREES -> throw new IllegalArgumentException("Choose a supported web quiz type.");
+            case LIST, SIX_DEGREES, CONNECTIVITY -> throw new IllegalArgumentException("Choose a supported web quiz type.");
         };
     }
 

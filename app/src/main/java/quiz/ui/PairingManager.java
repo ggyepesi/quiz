@@ -4,8 +4,8 @@ import quiz.pairing.PairingModel;
 
 import javax.swing.*;
 import java.awt.*;
-import java.util.LinkedHashSet;
-import java.util.Set;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.function.Consumer;
 
 /**
@@ -16,9 +16,9 @@ import java.util.function.Consumer;
 public class PairingManager {
 
     private final PairingModel<SelectableCard, SelectableCard> model;
-    private final Set<SelectableCard> leftCards = new LinkedHashSet<>();
-    private final Set<SelectableCard> rightCards = new LinkedHashSet<>();
+    private final Map<SelectableCard, SelectableCard> solution = new LinkedHashMap<>();
     private Consumer<Boolean> onSolvedChanged = ignored -> {};
+    private boolean answerShown;
 
     private static final Color[] COLORS = {
             Color.RED,
@@ -39,15 +39,26 @@ public class PairingManager {
         onSolvedChanged.accept(model.isSolved());
     }
 
-    public void registerPanel(SelectableCard panel, boolean isLeft) {
-        if (panel == null) {
-            return;
-        }
+    public void registerPair(SelectableCard left, SelectableCard right) {
+        solution.put(left, right);
+        registerPanel(left, true);
+        registerPanel(right, false);
+        render();
+    }
 
-        (isLeft ? leftCards : rightCards).add(panel);
+    public void showAnswer() {
+        answerShown = true;
+        model.showSolution(solution);
+        render();
+    }
+
+    public boolean answerShown() {
+        return answerShown;
+    }
+
+    private void registerPanel(SelectableCard panel, boolean isLeft) {
         panel.setState(CardSelectionState.IDLE);
         panel.onSelected(ignored -> processClick(panel, isLeft));
-        render();
     }
 
     private void processClick(SelectableCard clicked, boolean isLeft) {
@@ -66,10 +77,10 @@ public class PairingManager {
     }
 
     private void render() {
-        for (SelectableCard card : leftCards) {
+        for (SelectableCard card : solution.keySet()) {
             render(card, model.leftState(card), model.leftMatch(card).orElse(null));
         }
-        for (SelectableCard card : rightCards) {
+        for (SelectableCard card : solution.values()) {
             render(card, model.rightState(card), model.rightMatch(card).orElse(null));
         }
         onSolvedChanged.accept(model.isSolved());

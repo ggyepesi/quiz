@@ -14,6 +14,7 @@ import objectview.field.FieldPath;
 import objectview.field.FieldRef;
 import objectview.field.FieldSchema;
 import objectview.field.FieldSet;
+import objectview.field.ResolvedFieldPath;
 import objectview.plan.Disclosure;
 import objectview.plan.DecisionRenderer;
 import objectview.plan.PlanResolver;
@@ -35,6 +36,7 @@ import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -125,32 +127,14 @@ public final class ViewableJson {
     }
 
     ViewableView.Field servedField(Viewable owner, String path) {
-        int dot = path == null ? -1 : path.indexOf('.');
-        if (dot < 0) {
-            return fieldOfSingle(owner, path);
-        }
-        String seg = path.substring(0, dot);
-        String rest = path.substring(dot + 1);
+        FieldPath field = FieldPath.parse(path);
+        var occurrences = ResolvedFieldPath.resolve(owner, field, this::schema).occurrences();
+        if (occurrences.isEmpty()) return null;
+        if (occurrences.size() == 1) return fieldOfSingle(occurrences.getFirst());
 
-        // Fan a collection segment out to ALL members so e.g.
-        // sharesBorderWith.chart yields every neighbour's chart (an image
-        // strip), not just the first.
-        List<Viewable> targets = stepIntoAll(owner, seg);
-        if (targets.isEmpty()) {
-            return null;
-        }
-        if (targets.size() == 1) {
-            return servedField(targets.get(0), rest);
-        }
-
-        List<ViewableView.Field> leaves = new ArrayList<>();
-        for (Viewable t : targets) {
-            ViewableView.Field f = servedField(t, rest);
-            if (f != null) {
-                leaves.add(f);
-            }
-        }
-        return combineLeaves(lastSegment(path), leaves);
+        var leaves = occurrences.stream().map(this::fieldOfSingle)
+                .filter(Objects::nonNull).toList();
+        return combineLeaves(field.leaf(), leaves);
     }
 
     private static String lastSegment(String path) {
@@ -166,12 +150,14 @@ public final class ViewableJson {
         if (leaves.isEmpty()) {
             return null;
         }
-        boolean allImages = leaves.stream().allMatch(f -> "image".equals(f.kind()));
+        boolean allImages = leaves.stream().allMatch(f -> "image".equals(f.kind()) || "images".equals(f.kind()));
         if (allImages) {
             List<String> urls = new ArrayList<>();
             for (ViewableView.Field f : leaves) {
                 if (f.url() != null) {
                     urls.add(f.url());
+                } else if (f.values() != null) {
+                    urls.addAll(f.values());
                 }
             }
             return urls.isEmpty() ? null : ViewableView.Field.images(name, urls);
@@ -381,21 +367,19 @@ public final class ViewableJson {
                 owner, objectview.field.FieldPath.parse(name));
     }
 
-    /** Render-model for a single named field of {@code owner}, or null. */
-    private ViewableView.Field fieldOfSingle(Viewable owner, String fieldName) {
-        // Resolve metadata from the FieldSet and the value through the shared path
-        // reader, then use the common builder. No dynamic/declared fork.
-        objectview.field.FieldSet fs = objectview.field.FieldSet.of(owner);
-        objectview.field.FieldRef fr = fs.field(fieldName);
-        if (fr == null) {
-            return null;
-        }
-        Object value = rawFieldValue(owner, fieldName);
+    /** Render-model for one leaf of a resolved quiz field path. */
+    private ViewableView.Field fieldOfSingle(ResolvedFieldPath.Occurrence occurrence) {
+        Object value = occurrence.value();
         if (!ViewableAdapter.isValidQuizValue(value)) {
             return null;
         }
+        FieldRef fr = occurrence.field();
+        String fieldName = fr.name();
         if (fr.role().renderedInHeader()) {
             return ViewableView.Field.text(fieldName, asString(value)).withHeading(fr.label());
+        }
+        if (!(occurrence.owner() instanceof Viewable owner)) {
+            return leaf(occurrence.renderOwner(), fr, value).withHeading(fr.label());
         }
         // The one field under the child config the card gives it, painted by the
         // same sink as the card.

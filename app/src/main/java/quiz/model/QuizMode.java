@@ -4,5 +4,10 @@ public enum QuizMode {
     LIST,
     ABCD,
     PAIRS,
-    SIX_DEGREES
+    SIX_DEGREES,
+    CONNECTIVITY;
+
+    public boolean usesConnectionFields() {
+        return this == SIX_DEGREES || this == CONNECTIVITY;
+    }
 }

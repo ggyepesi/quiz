@@ -62,6 +62,13 @@ public final class ViewableKeyExtractor {
                 ? TypeShape.ofClass(config.getCls()) : shape(viewable));
     }
 
+    /** The selected leaves presented on a card, including standalone references. */
+    public List<FieldPath> cardPaths(Viewable viewable, ViewConfig config) {
+        TypeShape shape = shape(viewable);
+        return LiteralPaths.leaves(literal(config, shape), shape).stream()
+                .map(objectview.field.ViewableFieldPaths.PathInfo::path).toList();
+    }
+
     /** The paths a selection puts into a key: the selection's value paths, the one
      * rule search, sort and quiz keys share ({@link LiteralPaths#selection}). Selecting
      * {@code Person.spouse} alone contributes its caption, never another Person's

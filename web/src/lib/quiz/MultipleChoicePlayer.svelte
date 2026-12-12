@@ -1,23 +1,27 @@
 <script>
   import ImageCarousel from '$lib/ImageCarousel.svelte';
   import QuizPrompt from './QuizPrompt.svelte';
+  import RoundActions from './RoundActions.svelte';
 
   let { game, replay, leave } = $props();
   let i = $state(0);
   let picked = $state(null);
+  let shown = $state(false);
   let score = $state(0);
 
   const q = $derived(game.questions[i]);
   const done = $derived(i >= game.questions.length);
+  const resolved = $derived(shown || picked !== null);
 
   function pick(option) {
-    if (picked !== null) return;
+    if (resolved) return;
     picked = option;
     if (option === q.answer) score++;
   }
 
   function next() {
     picked = null;
+    shown = false;
     i++;
   }
 </script>
@@ -47,9 +51,10 @@
       {#each q.options as opt, oi}
         <div
           class="opt"
-          class:correct={picked && opt === q.answer}
+          class:correct={resolved && opt === q.answer}
           class:wrong={picked === opt && opt !== q.answer}
-          class:disabled={!!picked}
+          class:disabled={resolved}
+          aria-disabled={resolved}
           role="button"
           tabindex="0"
           onclick={() => pick(opt)}
@@ -60,15 +65,14 @@
           {:else}
             {opt}
           {/if}
+          {#if shown && opt === q.answer}<span class="answer-label">Answer</span>{/if}
         </div>
       {/each}
     </div>
 
-    {#if picked}
-      <button class="primary next" onclick={next}>
-        {i + 1 < game.questions.length ? 'Next' : 'See results'}
-      </button>
-    {/if}
+    {#if shown}<p role="status">Answer shown.</p>{/if}
+    <RoundActions reveal={resolved ? null : () => shown = true} advance={resolved ? next : null}
+      advanceLabel={i + 1 < game.questions.length ? 'Next' : 'See results'} />
   </div>
 {/if}
 
@@ -110,6 +114,7 @@
   .opt:hover:not(.disabled) { border-color: var(--accent); background: var(--accent-weak); }
   .opt.disabled { cursor: default; pointer-events: none; }
   .opt.correct { background: #e7f7ec; border-color: #34a853; color: #14702f; }
+  .answer-label { display: block; font-size: 0.8rem; }
   .opt.wrong { background: #fdecea; border-color: #d93025; color: #b3271e; }
 
   .primary {
@@ -121,7 +126,6 @@
   }
   .primary:disabled { opacity: 0.5; cursor: default; }
   .ghost { padding: 10px 18px; border-radius: var(--radius-sm); border: 1px solid var(--line-strong); }
-  .next { margin-top: 18px; }
 
   .results { text-align: center; padding-top: 30px; }
   .results .big { font-size: 2.6rem; font-weight: 700; }

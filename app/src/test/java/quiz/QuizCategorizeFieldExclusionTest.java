@@ -26,18 +26,26 @@ import domain.transform.ui.ReflectionDomain;
 import quiz.ui.QuizCardFactory;
 import quiz.ui.QuizCardRole;
 
+import javax.swing.JButton;
+import javax.swing.JLabel;
+import javax.swing.SwingUtilities;
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.GraphicsEnvironment;
 import java.io.File;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Arrays;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 class QuizCategorizeFieldExclusionTest {
 
@@ -69,6 +77,38 @@ class QuizCategorizeFieldExclusionTest {
         assertFalse(questions.isAllFields());
         assertFalse(questions.hasField("league"));
         assertTrue(questions.hasField("city"));
+    }
+
+    @Test void categorizeShowsEveryAssignmentWithoutCountingCorrectTrials() throws Exception {
+        assumeFalse(GraphicsEnvironment.isHeadless());
+        var hockey = new Team();
+        var football = new Team();
+        football.city = "Boston";
+        var categories = new ViewableGroup("Leagues");
+        categories.getOrCreateChild("Hockey").addMember(hockey, false);
+        categories.getOrCreateChild("Football").addMember(football, false);
+        var ref = new java.util.concurrent.atomic.AtomicReference<QuizCategorize>();
+        SwingUtilities.invokeAndWait(() -> ref.set(new QuizCategorize(ViewConfig.of(Team.class), categories,
+                Map.of(hockey.city, hockey, football.city, football), true)));
+        var quiz = ref.get();
+        try {
+            assertNull(quiz.prepareQuiz());
+            quiz.run();
+            SwingUtilities.invokeAndWait(() -> {
+                var buttons = descendants(quiz.frame).filter(JButton.class::isInstance)
+                        .map(JButton.class::cast).toList();
+                var finish = buttons.stream().filter(button -> "Finish".equals(button.getText())).findFirst().orElseThrow();
+                assertFalse(finish.isEnabled());
+                buttons.stream().filter(button -> "Show answer".equals(button.getText())).findFirst().orElseThrow().doClick(0);
+                assertTrue(finish.isEnabled());
+                assertEquals(0, quiz.getTotalTrials());
+                var labels = descendants(quiz.frame).filter(JLabel.class::isInstance).map(JLabel.class::cast)
+                        .map(JLabel::getText).toList();
+                assertTrue(labels.containsAll(List.of("✓ Hockey", "✓ Football")));
+            });
+        } finally {
+            SwingUtilities.invokeAndWait(quiz.frame::dispose);
+        }
     }
 
     @Test void aSavedLeagueFacetHidesTheLeagueInTheEditorAndOnTheQuestionCard(@TempDir Path dir)
@@ -178,5 +218,10 @@ class QuizCategorizeFieldExclusionTest {
             }
         }
         return false;
+    }
+
+    private static Stream<Component> descendants(Container root) {
+        return Arrays.stream(root.getComponents()).flatMap(child -> child instanceof Container nested
+                ? Stream.concat(Stream.of(child), descendants(nested)) : Stream.of(child));
     }
 }

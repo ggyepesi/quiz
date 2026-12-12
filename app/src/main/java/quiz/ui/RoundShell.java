@@ -12,13 +12,14 @@ import javax.swing.JPanel;
 import javax.swing.SwingConstants;
 import java.awt.BorderLayout;
 import java.awt.Font;
+import java.awt.FlowLayout;
 import java.awt.event.ActionListener;
 import java.util.Objects;
 
 /**
  * Reusable desktop frame for one quiz round: progress and future player/score
  * context at the top, mode-specific content in the center, and one controlled
- * advance action at the bottom.
+ * footer for showing the answer and advancing.
  */
 public final class RoundShell extends JPanel {
     private final JLabel progressLabel = new JLabel();
@@ -26,6 +27,7 @@ public final class RoundShell extends JPanel {
     private final JLabel scoreLabel = new JLabel();
     private final JPanel contentHost = new JPanel(new BorderLayout());
     private final JButton advanceButton = new JButton("Next");
+    private final JButton showAnswerButton = new JButton();
 
     public RoundShell() {
         setLayout(new BorderLayout(0, 10));
@@ -52,7 +54,11 @@ public final class RoundShell extends JPanel {
 
         add(header, BorderLayout.NORTH);
         add(contentHost, BorderLayout.CENTER);
-        add(advanceButton, BorderLayout.SOUTH);
+        var actions = new JPanel(new FlowLayout(FlowLayout.CENTER));
+        actions.add(showAnswerButton);
+        actions.add(advanceButton);
+        add(actions, BorderLayout.SOUTH);
+        setSolution(null);
     }
 
     public void showRound(
@@ -82,10 +88,19 @@ public final class RoundShell extends JPanel {
                 "Round " + progress.currentRound() + " of " + progress.totalRounds());
         replaceContent(content);
         replaceAdvanceAction(onAdvance);
+        setSolution(null);
         advanceButton.setText(
                 advanceText == null || advanceText.isBlank() ? "Next" : advanceText);
         advanceButton.setEnabled(false);
         advanceButton.setVisible(true);
+    }
+
+    public void setSolution(Runnable reveal) {
+        showAnswerButton.setAction(reveal == null ? null : new ShowAnswerAction(() -> {
+            reveal.run();
+            setAdvanceEnabled(true);
+        }));
+        showAnswerButton.setVisible(reveal != null);
     }
 
     public void setAdvanceEnabled(boolean enabled) {
@@ -116,6 +131,7 @@ public final class RoundShell extends JPanel {
         completion.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 28));
         replaceContent(completion);
         replaceAdvanceAction(null);
+        setSolution(null);
         advanceButton.setEnabled(false);
         advanceButton.setVisible(false);
     }

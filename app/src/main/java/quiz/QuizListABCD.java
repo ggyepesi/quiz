@@ -11,6 +11,7 @@ import quiz.ui.SelectableCard;
 import quiz.ui.ChoiceBoard;
 import quiz.ui.ChoiceBoardPolicy;
 import quiz.ui.RoundShell;
+import quiz.ui.QuizCardRole;
 import quiz.ui.SearchableChoiceBoard;
 
 import javax.swing.*;
@@ -79,7 +80,7 @@ public class QuizListABCD extends Quiz {
             return;
         }
 
-        JComponent roundContent = createRoundContent(questionKey);
+        RoundContent roundContent = createRoundContent(questionKey);
         if (roundContent == null) {
             roundProgress.advance();
             drawNextRound();
@@ -88,14 +89,17 @@ public class QuizListABCD extends Quiz {
 
         roundShell.showRound(
                 roundProgress.snapshot(),
-                roundContent,
+                roundContent.panel(),
                 () -> {
             roundProgress.advance();
             drawNextRound();
         });
+        roundShell.setSolution(roundContent.reveal());
     }
 
-    JComponent createRoundContent(List<Object> questionKey) {
+    record RoundContent(JComponent panel, Runnable reveal) { }
+
+    RoundContent createRoundContent(List<Object> questionKey) {
         JPanel roundContent = new JPanel(new GridBagLayout());
         GridBagConstraints gbc = createGridBagConstraints();
 
@@ -117,15 +121,20 @@ public class QuizListABCD extends Quiz {
         gbc.gridy++;
         gbc.weighty = (mode == QuizMode.LIST ? LIST_ANSWER_WEIGHT : 0.55);
 
+        var correctKeys = answersToQuery.getOrDefault(questionKey, List.of());
+        var options = buildAnswerOptionKeys(questionKey);
+        List<Object> solution = mode == QuizMode.LIST
+                ? (correctKeys.isEmpty() ? null : correctKeys.getFirst())
+                : options.stream().filter(correctKeys::contains).findFirst().orElse(null);
+        if (solution == null || !answerContents.containsKey(solution)) return null;
+
         if (mode == QuizMode.LIST) {
             // -------- LIST mode: all answers through ObjectView search/sort/view --------
-            answerComponent = createListAnswerBoard(questionKey);
-            roundContent.add(answerComponent, gbc);
+            answerComponent = createListAnswerBoard(questionKey, options);
 
         } else {
             // -------- ABCD mode: 4 randomized options --------
-            List<List<Object>> optionKeys = buildAnswerOptionKeys(questionKey);
-            List<ChoiceBoard.CardItem> quizOptions = optionKeys.stream()
+            List<ChoiceBoard.CardItem> quizOptions = options.stream()
                     .map(this::answerCardItem)
                     .filter(Objects::nonNull)
                     .toList();
@@ -139,15 +148,27 @@ public class QuizListABCD extends Quiz {
             });
 
             answerComponent = new JScrollPane(answersPanel);
-            roundContent.add(answerComponent, gbc);
         }
 
-        return roundContent;
+        var answerArea = new JPanel(new BorderLayout());
+        answerArea.add(answerComponent);
+        roundContent.add(answerArea, gbc);
+        return new RoundContent(roundContent, () -> {
+            var answer = createAnswerPanel(solution, QuizCardRole.OPTION);
+            answerArea.removeAll();
+            answerArea.setBorder(BorderFactory.createTitledBorder("Answer"));
+            answerArea.add(new JScrollPane(answer));
+            answerArea.revalidate();
+            answerArea.repaint();
+        });
     }
     // --- Helper logic ---
 
     SearchableChoiceBoard createListAnswerBoard(List<Object> questionKey) {
-        List<List<Object>> choiceKeys = buildAnswerOptionKeys(questionKey);
+        return createListAnswerBoard(questionKey, buildAnswerOptionKeys(questionKey));
+    }
+
+    private SearchableChoiceBoard createListAnswerBoard(List<Object> questionKey, List<List<Object>> choiceKeys) {
         List<ChoiceBoard.CardItem> choices = choiceKeys.stream()
                 .map(this::answerCardItem)
                 .filter(Objects::nonNull)

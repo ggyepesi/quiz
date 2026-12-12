@@ -1,28 +1,51 @@
 <script>
   import QuizPrompt from './QuizPrompt.svelte';
+  import RoundActions from './RoundActions.svelte';
 
-  let { game, replay, leave } = $props();
+  let { game, replay, leave, yesNo } = $props();
   let index = $state(0);
   let revealed = $state(0);
+  let answer = $state(null);
+  let shown = $state(false);
 
   const round = $derived(game.rounds[index]);
   const visible = $derived(round?.steps.slice(0, revealed) ?? []);
   const fullyRevealed = $derived(revealed === round?.steps.length);
+  const connected = $derived((round?.steps.length ?? 0) > 0);
+  const answered = $derived(shown || answer !== null);
+
+  function showAnswer() {
+    shown = true;
+    revealed = round.steps.length;
+  }
+
+  function choose(choice) {
+    answer = choice;
+    revealed = round.steps.length;
+  }
 
   function advance() {
     index++;
     revealed = 0;
+    answer = null;
+    shown = false;
   }
 </script>
 
 {#if round}
   <p class="progress">Round {index + 1} of {game.rounds.length}</p>
-  <section class="game" aria-label="Find the connection">
-    <h2>How are these two connected?</h2>
+  <section class="game" aria-labelledby="connection-question">
+    <h2 id="connection-question">{yesNo ? 'Are these two connected?' : 'How are these two connected?'}</h2>
     <div class="cards">
       <div class="card"><QuizPrompt fields={round.start} /></div>
       <div class="card"><QuizPrompt fields={round.end} /></div>
     </div>
+    {#if yesNo && answered}
+      <p role="status">
+        {#if answer !== null}{answer === connected ? 'Correct.' : 'Incorrect.'}{/if}
+        {connected ? 'These two are connected. Here is the shortest path.' : 'There is no path between them in the loaded data.'}
+      </p>
+    {/if}
     {#if visible.length}
       <ol aria-label="Revealed path" aria-live="polite">
         {#each visible as step}
@@ -31,11 +54,18 @@
         {/each}
       </ol>
     {/if}
-    <div class="actions">
-      <button onclick={() => revealed++} disabled={fullyRevealed}>Reveal next step</button>
-      <button onclick={() => revealed = round.steps.length} disabled={fullyRevealed}>Reveal full path</button>
-      <button class="primary" onclick={advance}>{index + 1 < game.rounds.length ? 'Next round' : 'Finish'}</button>
-    </div>
+    <RoundActions reveal={(yesNo ? answered : fullyRevealed) ? null : showAnswer}
+      advance={!yesNo || answered ? advance : null}
+      advanceLabel={index + 1 < game.rounds.length ? 'Next round' : 'Finish'}>
+      {#if yesNo}
+        {#if !answered}
+          <button onclick={() => choose(true)}>Yes</button>
+          <button onclick={() => choose(false)}>No</button>
+        {/if}
+      {:else}
+        <button onclick={() => revealed++} disabled={fullyRevealed}>Reveal next step</button>
+      {/if}
+    </RoundActions>
   </section>
 {:else}
   <p>All rounds complete.</p>

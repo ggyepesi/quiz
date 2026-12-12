@@ -42,6 +42,9 @@ choose **Character** with **father** and **mother** as the connection fields. Ea
 shortest path of two to six links. The group limits the starting and ending cards, and paths may
 pass through other loaded instances of the class. Play can reveal one step or the full path.
 
+**Connected? (Yes/No)** uses the same card and connection fields. Follow links in either
+direction with no step limit. After you answer, Play shows the shortest path when one exists.
+
 Set `MODELBUILDER_PASSWORD` when starting the API to enable saves. Configure uses the existing
 editor credentials, with `MODELBUILDER_USER` defaulting to `builder`. Use the default same-origin
 frontend proxy and TLS when serving the editor remotely.
@@ -49,6 +52,7 @@ frontend proxy and TLS when serving the editor remotely.
 **Play quizzes** lists the saved definitions per domain and starts each quiz against the
 loaded domain. Definitions live in `quizzes.json` in the owning domain folder and survive
 server restarts. Saved domains and their snapshots are managed in Unified Workbench.
+Use **Show answer** to see the current solution and continue without earning credit for it.
 
 ## How it maps to the API
 

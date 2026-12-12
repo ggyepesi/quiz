@@ -82,74 +82,107 @@ test('Configure checks and saves named quizzes and Play runs both formats by dom
   await expect(page.getByText('Question 1 of 1 · Score 0')).toBeVisible();
   await page.getByRole('button', { name: 'Helium' }).click();
   await expect(page.getByText('Question 1 of 1 · Score 1')).toBeVisible();
+  await page.getByRole('button', { name: 'See results' }).click();
+  await page.getByRole('button', { name: 'Play again' }).click();
+  await page.getByRole('button', { name: 'Show answer' }).click();
+  await expect(page.getByRole('button', { name: 'Helium' })).toHaveClass(/correct/);
+  await expect(page.getByText('Question 1 of 1 · Score 0')).toBeVisible();
+  await page.getByRole('button', { name: 'See results' }).click();
   await page.getByRole('button', { name: 'All saved quizzes' }).click();
   await page.getByRole('button', { name: /Pair elements/ }).click();
   await page.getByRole('button', { name: 'He', exact: true }).click();
   await page.getByRole('button', { name: 'Helium' }).click();
   await expect(page.getByText('Round 1 of 1 · Matched 1')).toBeVisible();
+  await page.getByRole('button', { name: 'See results' }).click();
+  await page.getByRole('button', { name: 'Play again' }).click();
+  await page.getByRole('button', { name: 'Show answer' }).click();
+  await expect(page.getByText('Pair 1', { exact: true })).toHaveCount(2);
+  await expect(page.getByText('Round 1 of 1 · Matched 0')).toBeVisible();
+  await page.getByRole('button', { name: 'See results' }).click();
 });
 
-test('Six Degrees uses connection fields and reveals one step or the full path', async ({ page }) => {
-  let saved;
-  const title = 'Family connections';
-  const display = (value) => ({ name: '@view:display', heading: 'Display label', kind: 'text', value });
-  const steps = [
-    { from: 'A', to: 'B', relationship: 'father', forward: true },
-    { from: 'B', to: 'C', relationship: 'mother', forward: false }
-  ];
-  await page.route('**/api/**', async (route) => {
-    switch (new URL(route.request().url()).pathname) {
-      case '/api/quiz-setup':
-        return route.fulfill({ json: {
-          domains: [{ name: 'Mythology', types: ['Mythology:Character'] }],
-          formats: [{ mode: 'SIX_DEGREES', label: 'Six Degrees', defaultSize: 10, min: 1, max: 50 }]
-        } });
-      case '/api/fields':
-        return route.fulfill({ json: [
-          { name: '@view:display', label: 'Display label', kind: 'text', connection: false },
-          { name: 'father', label: 'father', kind: 'refs', connection: true },
-          { name: 'mother', label: 'mother', kind: 'refs', connection: true }
-        ] });
-      case '/api/groups':
-        return route.fulfill({ json: null });
-      case '/api/dimensions':
-        return route.fulfill({ json: [] });
-      case '/api/quiz-setup/save':
-        saved = route.request().postDataJSON().quiz;
-        expect(saved.mode).toBe('SIX_DEGREES');
-        expect(saved.connectionFields).toEqual(['father', 'mother']);
-        expect(saved.queryFields).toEqual(['@view:display']);
-        return route.fulfill({ status: 201, json: { quiz: saved, count: 1 } });
-      case '/api/saved-quizzes':
-        return route.fulfill({ json: [{ domain: 'Mythology', quizzes: [saved] }] });
-      case '/api/saved-quizzes/play':
-        return route.fulfill({ json: { rounds: [{ start: [display('A')], end: [display('C')], steps }] } });
-      default:
-        return route.fulfill({ status: 404 });
+for (const [mode, label] of [['SIX_DEGREES', 'Six Degrees'], ['CONNECTIVITY', 'Connected? (Yes/No)']]) {
+  test(`${label} saves connection fields and reveals the path in Play`, async ({ page }) => {
+    let saved;
+    const title = 'Family connections';
+    const yesNo = mode === 'CONNECTIVITY';
+    const display = (value) => ({ name: '@view:display', heading: 'Display label', kind: 'text', value });
+    const steps = [
+      { from: 'A', to: 'B', relationship: 'father', forward: true },
+      { from: 'B', to: 'C', relationship: 'mother', forward: false }
+    ];
+    await page.route('**/api/**', async (route) => {
+      switch (new URL(route.request().url()).pathname) {
+        case '/api/quiz-setup':
+          return route.fulfill({ json: {
+            domains: [{ name: 'Mythology', types: ['Mythology:Character'] }],
+            formats: [{ mode: 'SIX_DEGREES', label: 'Six Degrees', defaultSize: 10, min: 1, max: 50 },
+              { mode: 'CONNECTIVITY', label: 'Connected? (Yes/No)', defaultSize: 10, min: 1, max: 50 }]
+          } });
+        case '/api/fields':
+          return route.fulfill({ json: [
+            { name: '@view:display', label: 'Display label', kind: 'text', connection: false },
+            { name: 'father', label: 'father', kind: 'refs', connection: true },
+            { name: 'mother', label: 'mother', kind: 'refs', connection: true }
+          ] });
+        case '/api/groups':
+          return route.fulfill({ json: null });
+        case '/api/dimensions':
+          return route.fulfill({ json: [] });
+        case '/api/quiz-setup/save':
+          saved = route.request().postDataJSON().quiz;
+          expect(saved.mode).toBe(mode);
+          expect(saved.connectionFields).toEqual(['father', 'mother']);
+          expect(saved.queryFields).toEqual(['@view:display']);
+          return route.fulfill({ status: 201, json: { quiz: saved, count: yesNo ? 2 : 1 } });
+        case '/api/saved-quizzes':
+          return route.fulfill({ json: [{ domain: 'Mythology', quizzes: [saved] }] });
+        case '/api/saved-quizzes/play': {
+          const rounds = [{ start: [display('A')], end: [display('C')], steps }];
+          if (yesNo) rounds.push({ start: [display('A')], end: [display('D')], steps: [] });
+          return route.fulfill({ json: { rounds } });
+        }
+        default:
+          return route.fulfill({ status: 404 });
+      }
+    });
+
+    await page.goto('/configure');
+    await page.getByRole('textbox', { name: 'Quiz name' }).fill(title);
+    await page.getByLabel('Editor password').fill('editor');
+    await page.getByLabel('Quiz type').selectOption(mode);
+    await expect(page.getByRole('checkbox', { name: 'Card field Display label' })).toBeChecked();
+    await expect(page.getByRole('checkbox', { name: 'Connection field Display label' })).toHaveCount(0);
+    await page.getByRole('checkbox', { name: 'Card field father' }).check();
+    await page.getByRole('checkbox', { name: 'Connection field father' }).check();
+    await expect(page.getByRole('checkbox', { name: 'Card field father' })).toHaveCount(0);
+    await page.getByRole('checkbox', { name: 'Connection field mother' }).check();
+    await page.getByRole('button', { name: 'Check and save quiz' }).click();
+    await page.getByRole('link', { name: 'Play saved quizzes' }).click();
+    await page.getByRole('button', { name: /Family connections/ }).click();
+    const path = page.getByRole('list', { name: 'Revealed path' });
+    await expect(page.getByText('Display label', { exact: true })).toHaveCount(2);
+    await expect(page.getByText('@view:display', { exact: true })).toHaveCount(0);
+    await expect(path).toHaveCount(0);
+    if (yesNo) {
+      await expect(page.getByRole('heading', { name: 'Are these two connected?' })).toBeVisible();
+      await page.getByRole('button', { name: 'Yes', exact: true }).click();
+      await expect(page.getByRole('status')).toContainText('Correct.');
+      await expect(path.getByRole('listitem')).toHaveText(['A → father → B', 'B ← mother ← C']);
+      await page.getByRole('button', { name: 'Next round' }).click();
+      await expect(path).toHaveCount(0);
+      await page.getByRole('button', { name: 'Show answer' }).click();
+      await expect(page.getByRole('status')).toContainText('There is no path between them in the loaded data.');
+      await expect(page.getByRole('status')).not.toContainText('Correct.');
+      await expect(path).toHaveCount(0);
+    } else {
+      await page.getByRole('button', { name: 'Reveal next step' }).click();
+      await expect(path.getByRole('listitem')).toHaveText(['A → father → B']);
+      await page.getByRole('button', { name: 'Show answer' }).click();
+      await expect(path.getByRole('listitem')).toHaveText(['A → father → B', 'B ← mother ← C']);
+      await expect(page.getByRole('button', { name: 'Reveal next step' })).toBeDisabled();
     }
+    await page.getByRole('button', { name: 'Finish' }).click();
+    await expect(page.getByText('All rounds complete.')).toBeVisible();
   });
-
-  await page.goto('/configure');
-  await page.getByRole('textbox', { name: 'Quiz name' }).fill(title);
-  await page.getByLabel('Editor password').fill('editor');
-  await expect(page.getByRole('checkbox', { name: 'Card field Display label' })).toBeChecked();
-  await expect(page.getByRole('checkbox', { name: 'Connection field Display label' })).toHaveCount(0);
-  await page.getByRole('checkbox', { name: 'Card field father' }).check();
-  await page.getByRole('checkbox', { name: 'Connection field father' }).check();
-  await expect(page.getByRole('checkbox', { name: 'Card field father' })).toHaveCount(0);
-  await page.getByRole('checkbox', { name: 'Connection field mother' }).check();
-  await page.getByRole('button', { name: 'Check and save quiz' }).click();
-  await page.getByRole('link', { name: 'Play saved quizzes' }).click();
-  await page.getByRole('button', { name: /Family connections/ }).click();
-  const path = page.getByRole('list', { name: 'Revealed path' });
-  await expect(page.getByText('Display label', { exact: true })).toHaveCount(2);
-  await expect(page.getByText('@view:display', { exact: true })).toHaveCount(0);
-  await expect(path).toHaveCount(0);
-  await page.getByRole('button', { name: 'Reveal next step' }).click();
-  await expect(path.getByRole('listitem')).toHaveText(['A → father → B']);
-  await page.getByRole('button', { name: 'Reveal full path' }).click();
-  await expect(path.getByRole('listitem')).toHaveText(['A → father → B', 'B ← mother ← C']);
-  await expect(page.getByRole('button', { name: 'Reveal next step' })).toBeDisabled();
-  await page.getByRole('button', { name: 'Finish' }).click();
-  await expect(page.getByText('All rounds complete.')).toBeVisible();
-});
+}

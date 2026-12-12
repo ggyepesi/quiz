@@ -41,7 +41,7 @@ class SavedQuizzesTest {
         String norse = quiz("Norse", "PAIRS", "question", "answer", "");
         try {
             var setup = json(get(client, server, "/api/quiz-setup"));
-            assertEquals(3, setup.path("formats").size());
+            assertEquals(4, setup.path("formats").size());
             assertEquals(2, setup.path("domains").size());
             assertEquals(401, post(client, server, greece, false).statusCode());
             assertEquals(405, get(client, server, SAVE, true).statusCode());
@@ -108,6 +108,9 @@ class SavedQuizzesTest {
             var invalid = post(client, server, definition.replace("father", "question"), true);
             assertEquals(400, invalid.statusCode());
             assertTrue(json(invalid).path("error").asText().contains("reference fields"));
+            var blankEndpoint = post(client, server, definition.replace("@view:display", "clue"), true);
+            assertEquals(400, blankEndpoint.statusCode());
+            assertTrue(json(blankEndpoint).path("error").asText().contains("No pairs"));
 
             var game = json(get(client, server, play("Greece")));
             var round = game.path("rounds").get(0);
@@ -117,8 +120,49 @@ class SavedQuizzesTest {
             assertEquals(round.path("steps").get(0).path("from").asText(),
                     round.path("start").get(0).path("value").asText());
             assertEquals("Display label", round.path("start").get(0).path("heading").asText());
+
+            var nested = post(client, server, definition.replace(TITLE, "Nested card fields")
+                    .replace("@view:display", "related.clue"), true);
+            assertEquals(201, nested.statusCode(), nested.body());
+            var nestedRound = json(get(client, server, PLAY + "?domain=Greece&name=Nested%20card%20fields"))
+                    .path("rounds").get(0);
+            assertEquals("First clue", nestedRound.path("start").get(0).path("values").get(0).asText());
+            assertEquals("First clue", nestedRound.path("end").get(0).path("values").get(0).asText());
         } finally {
             server.stop();
+        }
+    }
+
+    @Test void connectivitySavesConnectionFieldsAndPlaysYesAndNoAfterReopen() throws Exception {
+        var storage = DomainStorage.in(directory.toFile());
+        try (var client = HttpClient.newHttpClient()) {
+            var server = start(storage, true);
+            try {
+                String definition = ViewableJson.mapper().writeValueAsString(Map.of("domain", "Greece", "quiz", Map.of(
+                        "name", TITLE, "className", "Character", "mode", "CONNECTIVITY", "size", 6,
+                        "group", "All Character/Greece & neighbours",
+                        "queryFields", List.of("@view:display"), "connectionFields", List.of("father", "mother"))));
+                var saved = post(client, server, definition, true);
+                assertEquals(201, saved.statusCode(), saved.body());
+                assertEquals(6, json(saved).path("count").asInt());
+            } finally {
+                server.stop();
+            }
+
+            server = start(storage, true);
+            try {
+                var game = json(get(client, server, play("Greece")));
+                assertEquals(6, game.path("rounds").size());
+                var pathSizes = new java.util.ArrayList<Integer>();
+                for (var round : game.path("rounds")) {
+                    assertFalse(round.path("start").isEmpty());
+                    assertFalse(round.path("end").isEmpty());
+                    pathSizes.add(round.path("steps").size());
+                }
+                assertEquals(List.of(0, 0, 0, 1, 1, 2), pathSizes.stream().sorted().toList());
+            } finally {
+                server.stop();
+            }
         }
     }
 
@@ -152,6 +196,8 @@ class SavedQuizzesTest {
                 new Character(domain, 3), new Character(domain, 4));
         members.get(0).father = members.get(1);
         members.get(2).mother = members.get(1);
+        members.get(0).related = List.of(members.get(1), members.get(0));
+        members.get(2).related = List.of(members.get(1), members.get(0));
         store.register(new ViewableSource() {
             @Override public String type() { return "Character"; }
             @Override public List<Character> load() { return members; }
@@ -200,13 +246,16 @@ class SavedQuizzesTest {
         private final String answer;
         private final String unused = "";
         private final int index;
+        private final String clue;
         @Reference private Character father;
         @Reference private Character mother;
+        @Reference private List<Character> related = List.of();
 
         Character(String domain, int index) {
             this.index = index;
             question = domain + " question " + index;
             answer = domain + " answer " + index;
+            clue = index == 1 ? "First clue" : " ";
         }
 
         @Override public String getIdentifier() { return "Q" + index; }
