@@ -6,7 +6,7 @@ Three processes, in this order:
 2. **Vite dev server** — `cd web && npm run dev`, `:5173`. `vite.config.js` sets
    `host: true` (so a phone on the same Wi-Fi can reach it), `allowedHosts: true`,
    and proxies `/api` → `http://localhost:7070`.
-3. **A tunnel**, optional — `cloudflared tunnel --url http://localhost:5173`
+3. **A tunnel**, optional — `cloudflared tunnel --protocol http2 --url http://localhost:5173`
    (or `ngrok http 5173`, which has the interstitial problem below).
 
 QuizApp and the web service open the same saved domains, including accepted curation.
@@ -73,8 +73,15 @@ The tunnel this project uses now, because it has no interstitial:
 
 ```
 brew install cloudflared
-cloudflared tunnel --url http://localhost:5173
+cloudflared tunnel --protocol http2 --url http://localhost:5173
 ```
+
+**Why `--protocol http2`.** cloudflared connects to Cloudflare over QUIC (UDP) by default.
+Where a network, VPN or router blocks or cuts UDP, the tunnel starts but keeps dropping: the
+log repeats `failed to run the datagram handler error="context canceled"` and
+`control stream encountered a failure while serving`, then `Retrying connection`, and the
+public URL never answers reliably. `--protocol http2` uses TCP instead and holds the
+connection; a healthy start logs `Registered tunnel connection … protocol=http2`.
 
 A **quick tunnel**: no account, no login, no card. It prints
 `https://<words>.trycloudflare.com` and serves the app directly. Vite's

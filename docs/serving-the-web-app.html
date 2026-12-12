@@ -48,7 +48,7 @@
 <li><strong>Vite dev server</strong> — <code>cd web &amp;&amp; npm run dev</code>, <code>:5173</code>. <code>vite.config.js</code> sets
 <code>host: true</code> (so a phone on the same Wi-Fi can reach it), <code>allowedHosts: true</code>,
 and proxies <code>/api</code> → <code>http://localhost:7070</code>.</li>
-<li><strong>A tunnel</strong>, optional — <code>cloudflared tunnel --url http://localhost:5173</code>
+<li><strong>A tunnel</strong>, optional — <code>cloudflared tunnel --protocol http2 --url http://localhost:5173</code>
 (or <code>ngrok http 5173</code>, which has the interstitial problem below).</li>
 </ol>
 <p>QuizApp and the web service open the same saved domains, including accepted curation.
@@ -94,8 +94,14 @@ interstitial and works with this setup unchanged, pointed at 5173.</p>
 <h2 id="cloudflare-tunnel">Cloudflare Tunnel</h2>
 <p>The tunnel this project uses now, because it has no interstitial:</p>
 <pre><code>brew install cloudflared
-cloudflared tunnel --url http://localhost:5173
+cloudflared tunnel --protocol http2 --url http://localhost:5173
 </code></pre>
+<p><strong>Why <code>--protocol http2</code>.</strong> cloudflared connects to Cloudflare over QUIC (UDP) by default.
+Where a network, VPN or router blocks or cuts UDP, the tunnel starts but keeps dropping: the
+log repeats <code>failed to run the datagram handler error="context canceled"</code> and
+<code>control stream encountered a failure while serving</code>, then <code>Retrying connection</code>, and the
+public URL never answers reliably. <code>--protocol http2</code> uses TCP instead and holds the
+connection; a healthy start logs <code>Registered tunnel connection … protocol=http2</code>.</p>
 <p>A <strong>quick tunnel</strong>: no account, no login, no card. It prints
 <code>https://&lt;words&gt;.trycloudflare.com</code> and serves the app directly. Vite's
 <code>allowedHosts: true</code> is what lets that random hostname through; without it Vite answers
