@@ -28,7 +28,19 @@ public class FakeWikidataApiClient extends WikidataApiClient {
             new LinkedHashMap<>();
 
     public FakeWikidataApiClient() {
-        super("FakeWikidataApiClient/1.0 (test)");
+        // Offline, so a call this fake does not answer fails instead of quietly asking live
+        // Wikidata — which is how USPresidentsBuildTest came to read a live edit (#627).
+        super("FakeWikidataApiClient/1.0 (test)",
+                new domain.datasource.http.SharedHttpTransport(new OfflineHttpClient()));
+    }
+
+    /**
+     * A run keeps answering from this fake. The inherited copy is a plain client on the same
+     * transport, so Build's per-run client used to bypass every recorded entity and statement.
+     */
+    @Override
+    public WikidataApiClient newRunClient() {
+        return this;
     }
 
     /** Register an entity's label and its outgoing entity-claim QIDs (e.g. P31). */
