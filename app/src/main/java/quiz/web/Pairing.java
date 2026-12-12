@@ -13,7 +13,13 @@ import java.util.List;
  * answer (e.g. two teams in one league) both accept that answer.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
-public record Pairing(String type, String prompt, String ask, List<Pair> pairs) {
+public record Pairing(String type, String prompt, String ask, List<Pair> pairs) implements QuizGame {
+
+    @Override public int itemCount() { return pairs.size(); }
+
+    @Override public java.util.stream.Stream<ViewableView.Field> promptFields() {
+        return pairs.stream().flatMap(item -> item.prompts().stream());
+    }
 
     public record Pair(List<ViewableView.Field> prompts, String answer) {}
 }

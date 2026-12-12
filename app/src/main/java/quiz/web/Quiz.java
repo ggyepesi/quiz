@@ -18,7 +18,13 @@ public record Quiz(
         String type,
         String prompt,
         String ask,
-        List<Question> questions) {
+        List<Question> questions) implements QuizGame {
+
+    @Override public int itemCount() { return questions.size(); }
+
+    @Override public java.util.stream.Stream<ViewableView.Field> promptFields() {
+        return questions.stream().flatMap(item -> item.prompts().stream());
+    }
 
     public record Question(
             List<ViewableView.Field> prompts,

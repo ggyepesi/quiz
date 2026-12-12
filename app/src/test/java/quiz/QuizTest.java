@@ -578,7 +578,7 @@ class QuizGenerationTest {
         assertEquals(
                 "Question and answer fields must be disjoint. Used on both sides: "
                         + "name, office.holder.name.",
-                Quiz.disjointFieldProblem(
+                QuizInputs.disjointFieldProblem(
                         List.of(
                                 objectview.field.FieldPath.of("name"),
                                 objectview.field.FieldPath.parse("office.holder.name"),
@@ -587,7 +587,7 @@ class QuizGenerationTest {
                                 objectview.field.FieldPath.of("name"),
                                 objectview.field.FieldPath.parse("office.holder.name"),
                                 objectview.field.FieldPath.parse("position.name"))));
-        assertNull(Quiz.disjointFieldProblem(
+        assertNull(QuizInputs.disjointFieldProblem(
                 List.of(objectview.field.FieldPath.parse("person.name")),
                 List.of(objectview.field.FieldPath.parse("position.name"))),
                 "equal leaf names under different owners are different fields");

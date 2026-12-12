@@ -1,5 +1,6 @@
 package quiz.web;
 
+import dataset.DomainStorage;
 import domain.runtime.WikidataDynamicObject;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -11,6 +12,7 @@ import domain.workbench.modelbuilder.web.ModelBuilderApi;
 import domain.workbench.modelbuilder.web.ModelBuilderAuth;
 import objectview.media.ImageRef;
 import objectview.Viewable;
+import quiz.graph.SixDegreesPaths;
 import quiz.ordering.EqualValuePolicy;
 import quiz.ordering.OrderKey;
 import quiz.ordering.OrderValueType;
@@ -26,13 +28,12 @@ import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Executors;
 
 /**
- * Minimal read-only JSON API over a {@link ViewableStore}, on the JDK's
+ * JSON API for browsing instances and playing or configuring quizzes over a {@link ViewableStore}, on the JDK's
  * built-in HTTP server (no extra dependency). Endpoints:
  * <ul>
  *   <li>{@code GET /api/types} — registered type names</li>
@@ -51,6 +52,8 @@ public class ViewableHttpServer {
             Executors.newCachedThreadPool();
     private final RequestLogFilter logFilter = new RequestLogFilter();
     private HttpServer server;
+    private SavedQuizzes savedQuizzes;
+    private com.sun.net.httpserver.Authenticator quizAuthors;
 
     // Domain → its type names, for grouping the client's class list as the number
     // of domains grows. Insertion-ordered; set by the bootstrap from the registry.
@@ -74,6 +77,17 @@ public class ViewableHttpServer {
         return this;
     }
 
+    public ViewableHttpServer savedQuizzes(DomainStorage storage, Map<String, List<String>> classes) {
+        return savedQuizzes(storage, classes, new ModelBuilderAuth(true));
+    }
+
+    ViewableHttpServer savedQuizzes(DomainStorage storage, Map<String, List<String>> classes,
+            com.sun.net.httpserver.Authenticator authors) {
+        savedQuizzes = new SavedQuizzes(storage, store, classes);
+        quizAuthors = authors;
+        return this;
+    }
+
     public void start(int port) throws IOException {
         server = HttpServer.create(new InetSocketAddress(port), 0);
         context("/api/types", this::handleTypes);
@@ -81,9 +95,13 @@ public class ViewableHttpServer {
         context("/api/viewables", this::handleList);
         context("/api/viewable/", this::handleDetail);
         context("/api/image/", this::handleImage);
-        context("/api/quiz", this::handleQuiz);
         context("/api/ordering", this::handleOrdering);
-        context("/api/pairing", this::handlePairing);
+        if (savedQuizzes != null) {
+            context("/api/quiz-setup", this::handleQuizSetup);
+            secured("/api/quiz-setup/save", this::handleSaveQuiz, quizAuthors);
+            context("/api/saved-quizzes", this::handleSavedQuizzes);
+            context("/api/saved-quizzes/play", this::handlePlaySavedQuiz);
+        }
         context("/api/fields", this::handleFields);
         context("/api/groups", this::handleGroups);
         context("/api/dimensions", this::handleDimensions);
@@ -382,31 +400,14 @@ public class ViewableHttpServer {
                 return;
             }
 
-            boolean nested = path != null && !path.isBlank();
-
-            LinkedHashMap<String, String> kinds = new LinkedHashMap<>();
-            LinkedHashMap<String, String> labels = new LinkedHashMap<>();
-            for (objectview.field.FieldRef field
-                    : objectview.field.ViewableContractFieldSet.fieldRefs()) {
-                kinds.put(field.name(), "text");
-                labels.put(field.name(), field.label());
-            }
-            // The type's schema names its fields; an instance only names the type.
             Viewable first = qs.isEmpty() ? null : qs.iterator().next();
-            for (objectview.field.FieldRef field
-                    : store.renderer(address).servedFields(first, nested ? path : null)) {
-                if (field.structural()) continue;
-                kinds.putIfAbsent(field.name(), ViewableJson.webKind(field));
-                labels.putIfAbsent(field.name(), field.label());
-            }
-
             List<Map<String, Object>> out = new ArrayList<>();
-            kinds.forEach((name, kind) -> out.add(Map.of(
-                    "name", name,
-                    "label", labels.getOrDefault(name, name),
-                    "kind", kind,
-                    // ref/refs fields can be expanded to configure their own fields
-                    "expandable", "ref".equals(kind) || "refs".equals(kind))));
+            for (var field : store.renderer(address).selectableFields(first, path)) {
+                String kind = ViewableJson.webKind(field);
+                out.add(Map.of("name", field.name(), "label", field.label(), "kind", kind,
+                        "expandable", "ref".equals(kind) || "refs".equals(kind),
+                        "connection", SixDegreesPaths.connectionField(field)));
+            }
             writeJson(ex, 200, out);
         } catch (Exception e) {
             writeJson(ex, 500, Map.of("error", String.valueOf(e.getMessage())));
@@ -461,36 +462,75 @@ public class ViewableHttpServer {
         }
     }
 
-    // GET /api/quiz?type=&group=&prompt=&ask=&n= -> a multiple-choice quiz.
-    private void handleQuiz(HttpExchange ex) throws IOException {
-        String type = queryParam(ex, "type");
-        String group = queryParam(ex, "group");
-        String prompt = queryParam(ex, "prompt");
-        String ask = queryParam(ex, "ask");
-        int n = intParam(ex, "n", 10);
+    private void handleQuizSetup(HttpExchange ex) throws IOException {
+        if (quizMethod(ex, "GET")) writeJson(ex, 200, savedQuizzes.setup());
+    }
 
-        if (type == null || prompt == null || ask == null) {
-            writeJson(ex, 400, Map.of("error", "need type, prompt, ask"));
+    private void handleSaveQuiz(HttpExchange ex) throws IOException {
+        if (!quizMethod(ex, "POST")) return;
+        String contentType = ex.getRequestHeaders().getFirst("Content-Type");
+        if (contentType == null || !contentType.split(";", 2)[0].strip().equalsIgnoreCase("application/json")) {
+            writeJson(ex, 415, Map.of("error", "Send the quiz definition as JSON."));
             return;
         }
-
-        try {
-            Quiz quiz = QuizGenerator.generate(
-                    store, addressed(ex, type), group, csv(prompt), csv(ask), n);
-            for (Quiz.Question q : quiz.questions()) {
-                for (ViewableView.Field f : q.prompts()) {
-                    prewarm(f);
-                }
+        try (var body = ex.getRequestBody()) {
+            int maximum = 32 * 1024;
+            byte[] data = body.readNBytes(maximum + 1);
+            if (data.length > maximum) {
+                writeJson(ex, 413, Map.of("error", "The quiz definition is too large."));
+                return;
             }
-            writeJson(ex, 200, quiz);
+            var request = mapper.readValue(data, SavedQuizzes.SaveRequest.class);
+            writeJson(ex, 201, savedQuizzes.save(request));
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            writeJson(ex, 400, Map.of("error", "The quiz definition could not be read."));
+        } catch (IllegalArgumentException e) {
+            writeJson(ex, 400, Map.of("error", e.getMessage()));
         } catch (Exception e) {
-            writeJson(ex, 500, Map.of("error", String.valueOf(e.getMessage())));
+            writeJson(ex, 500, Map.of("error", "Could not save the quiz."));
         }
     }
 
+    private void handleSavedQuizzes(HttpExchange ex) throws IOException {
+        if (!quizMethod(ex, "GET")) return;
+        try {
+            writeJson(ex, 200, savedQuizzes.catalogue());
+        } catch (IOException e) {
+            writeJson(ex, 500, Map.of("error", "Could not read the saved quizzes."));
+        }
+    }
+
+    private void handlePlaySavedQuiz(HttpExchange ex) throws IOException {
+        if (!quizMethod(ex, "GET")) return;
+        try {
+            String domain = queryParam(ex, "domain");
+            var quiz = savedQuizzes.find(domain, queryParam(ex, "name"));
+            if (quiz == null) {
+                writeJson(ex, 404, Map.of("error", "This saved quiz could not be found."));
+                return;
+            }
+            writeQuizGame(ex, savedQuizzes.generate(domain, quiz));
+        } catch (IllegalArgumentException e) {
+            writeJson(ex, 400, Map.of("error", e.getMessage()));
+        } catch (Exception e) {
+            writeJson(ex, 500, Map.of("error", "Could not open the saved quiz."));
+        }
+    }
+
+    private boolean quizMethod(HttpExchange ex, String method) throws IOException {
+        if (method.equals(ex.getRequestMethod())) return true;
+        ex.getResponseHeaders().set("Allow", method);
+        writeJson(ex, 405, Map.of("error", "Use " + method + " for this action."));
+        return false;
+    }
+
+    private void writeQuizGame(HttpExchange ex, QuizGame game) throws IOException {
+        game.promptFields().forEach(this::prewarm);
+        writeJson(ex, 200, game);
+    }
+
     // GET /api/ordering?type=&group=&prompt=&answer=&order=&valueType=&n=
-    // -> a stateless ordered-card deck. Kept separate from /api/quiz so the
-    // existing ABCD JSON contract and client behaviour remain untouched.
+    // -> a stateless ordered-card deck. Generated from its URL parameters.
     private void handleOrdering(HttpExchange ex) throws IOException {
         String type = queryParam(ex, "type");
         String group = queryParam(ex, "group");
@@ -603,33 +643,6 @@ public class ViewableHttpServer {
         }
     }
 
-    // GET /api/pairing?type=&group=&prompt=&ask=&n= -> a matching game.
-    private void handlePairing(HttpExchange ex) throws IOException {
-        String type = queryParam(ex, "type");
-        String group = queryParam(ex, "group");
-        String prompt = queryParam(ex, "prompt");
-        String ask = queryParam(ex, "ask");
-        int n = intParam(ex, "n", 12);
-
-        if (type == null || prompt == null || ask == null) {
-            writeJson(ex, 400, Map.of("error", "need type, prompt, ask"));
-            return;
-        }
-
-        try {
-            Pairing pairing = PairingGenerator.generate(
-                    store, addressed(ex, type), group, csv(prompt), csv(ask), n);
-            for (Pairing.Pair p : pairing.pairs()) {
-                for (ViewableView.Field f : p.prompts()) {
-                    prewarm(f);
-                }
-            }
-            writeJson(ex, 200, pairing);
-        } catch (Exception e) {
-            writeJson(ex, 500, Map.of("error", String.valueOf(e.getMessage())));
-        }
-    }
-
     private static List<String> csv(String s) {
         if (s == null || s.isBlank()) {
             return List.of();
@@ -705,7 +718,7 @@ public class ViewableHttpServer {
     }
 
     private static String queryParam(HttpExchange ex, String key) {
-        String query = ex.getRequestURI().getQuery();
+        String query = ex.getRequestURI().getRawQuery();
         if (query == null) {
             return null;
         }

@@ -1,33 +1,29 @@
 package quiz;
 
 import objectview.Viewable;
-import objectview.utils.swing.GridBagUtils;
+import objectview.field.FieldPath;
+import objectview.field.FieldSchema;
+import objectview.group.ViewableGroup;
 import objectview.render.Card;
+import objectview.utils.swing.GridBagUtils;
 import objectview.viewconfig.ViewConfig;
-import org.jgrapht.Graph;
-import org.jgrapht.GraphPath;
-import org.jgrapht.alg.shortestpath.BFSShortestPath;
-import quiz.graph.ViewableEdge;
-import quiz.graph.ViewableGraphBuilder;
+import quiz.graph.SixDegreesPaths;
 
 import javax.swing.*;
 import java.awt.*;
-import java.util.*;
+import java.util.Collection;
 import java.util.List;
-import objectview.group.ViewableGroup;
+import java.util.Map;
+import java.util.function.Function;
 
 public class QuizSixDegrees extends Quiz {
-
-    private static final int MAX_TRIES_TO_FIND_PAIR = 200;
-    private static final int MIN_PATH_LENGTH = 1;
-    private static final int MAX_PATH_LENGTH = 6;
-
-    private Graph<Viewable, ViewableEdge> graph;
-    private List<Viewable> nodes;
-
-    private Viewable source;
-    private Viewable target;
-    private GraphPath<Viewable, ViewableEdge> currentPath;
+    private static final int ROUNDS = 10;
+    private final Collection<? extends Viewable> loaded;
+    private final List<FieldPath> connections;
+    private Function<Viewable, FieldSchema> schemas = value -> null;
+    private List<SixDegreesPaths.Round> rounds;
+    private int roundIndex;
+    private SixDegreesPaths.Round current;
 
     private JPanel pathPanel;
     private JButton revealNextButton;
@@ -36,61 +32,44 @@ public class QuizSixDegrees extends Quiz {
 
     private int revealedEdges = 0;
 
-    public QuizSixDegrees(ViewConfig viewConfig,
-                          ViewableGroup<?> group,
-                          Map<String, ? extends Viewable> viewables) {
-        this(viewConfig, group, viewables, false);
+    QuizSixDegrees(ViewConfig viewConfig, ViewableGroup<?> group,
+                   Map<String, ? extends Viewable> viewables, Collection<? extends Viewable> loaded,
+                   List<FieldPath> connections) {
+        super(viewConfig, viewConfig, group, viewables, true);
+        frame.setTitle("Six Degrees");
+        this.loaded = loaded;
+        this.connections = List.copyOf(connections);
     }
 
-    QuizSixDegrees(ViewConfig viewConfig,
-                   ViewableGroup<?> group,
-                   Map<String, ? extends Viewable> viewables,
-                   boolean deferIndexing) {
-        super(viewConfig, viewConfig, group, viewables, deferIndexing);
+    @Override public String prepareQuiz() {
+        if (connections.isEmpty()) return "Select at least one connection field.";
+        var endpoints = group == null ? loaded : group.getMembers();
+        rounds = SixDegreesPaths.rounds(loaded, endpoints, connections, schemas, value -> true, ROUNDS, random);
+        return rounds.isEmpty() ? "No pairs are connected in two to six steps using these fields and group." : null;
     }
 
-    @Override
-    protected boolean requiresDisjointQuestionAndAnswerFields() {
-        return false;
+    @Override void setSchemas(Function<Viewable, FieldSchema> valueSchemas, Function<String, FieldSchema> typeSchemas) {
+        super.setSchemas(valueSchemas, typeSchemas);
+        schemas = valueSchemas;
     }
 
-    @Override
-    public void run() {
-        graph = new ViewableGraphBuilder().build(viewables.values());
-
-        System.out.println("Graph: "
-                                   + graph.vertexSet().size()
-                                   + " vertices, "
-                                   + graph.edgeSet().size()
-                                   + " edges");
-        int isolated = 0;
-        int degreeOne = 0;
-
-        for (Viewable q : graph.vertexSet()) {
-            int d = graph.degreeOf(q);
-            if (d == 0) isolated++;
-            if (d == 1) degreeOne++;
-        }
-
-        System.out.println("isolated = " + isolated);
-        System.out.println("degree 1 = " + degreeOne);
-
-        nodes = new ArrayList<>(graph.vertexSet());
-
+    @Override public void run() {
+        String problem = rounds == null ? prepareQuiz() : null;
         SwingUtilities.invokeLater(() -> {
-            frame.getContentPane().removeAll();
             frame.setLayout(new GridBagLayout());
-            drawNextRound();
+            if (problem == null) drawNextRound();
+            else showDone(problem);
             frame.setVisible(true);
         });
     }
 
     private void drawNextRound() {
-        if (!findPair()) {
-            showDone("No connected pair found.");
+        if (roundIndex == rounds.size()) {
+            showDone("All connections explored.");
             return;
         }
 
+        current = rounds.get(roundIndex++);
         revealedEdges = 0;
 
         frame.getContentPane().removeAll();
@@ -106,17 +85,8 @@ public class QuizSixDegrees extends Quiz {
                 GridBagConstraints.HORIZONTAL,
                 new Insets(12, 12, 20, 12)));
 
-        Card left = new Card(
-                source,
-                withRootClass(queryConfig, source),
-                viewables.values(),
-                false);
-
-        Card right = new Card(
-                target,
-                withRootClass(queryConfig, target),
-                viewables.values(),
-                false);
+        Card left = createQueryPanel(current.start());
+        Card right = createQueryPanel(current.end());
 
         main.add(left, GridBagUtils.weighted(
                 0, 1, 1.0, 0.35,
@@ -174,42 +144,14 @@ public class QuizSixDegrees extends Quiz {
         frame.repaint();
     }
 
-    private boolean findPair() {
-        if (nodes == null || nodes.size() < 2) return false;
-
-        BFSShortestPath<Viewable, ViewableEdge> bfs =
-                new BFSShortestPath<>(graph);
-
-        for (int i = 0; i < MAX_TRIES_TO_FIND_PAIR; i++) {
-            Viewable a = nodes.get(random.nextInt(nodes.size()));
-            Viewable b = nodes.get(random.nextInt(nodes.size()));
-
-            if (a == b) continue;
-
-            GraphPath<Viewable, ViewableEdge> path = bfs.getPath(a, b);
-            if (path == null) continue;
-
-            int len = path.getLength();
-
-            if (len >= MIN_PATH_LENGTH && len <= MAX_PATH_LENGTH) {
-                source = a;
-                target = b;
-                currentPath = path;
-                return true;
-            }
-        }
-
-        return false;
-    }
-
     private void addStartHint() {
         pathPanel.removeAll();
 
         JLabel label = new JLabel(
                 "Try to guess the connection from "
-                        + safeName(source)
+                        + safeName(current.start())
                         + " to "
-                        + safeName(target)
+                        + safeName(current.end())
                         + ".");
 
         label.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
@@ -220,51 +162,25 @@ public class QuizSixDegrees extends Quiz {
     }
 
     private void revealNext() {
-        if (currentPath == null) return;
+        if (revealedEdges == current.steps().size()) return;
+        if (revealedEdges == 0) pathPanel.removeAll();
 
-        if (revealedEdges >= currentPath.getEdgeList().size()) {
-            revealNextButton.setEnabled(false);
-            return;
-        }
-
-        ViewableEdge edge = currentPath.getEdgeList().get(revealedEdges);
-        revealedEdges++;
-
-        addEdgeRow(edge, revealedEdges);
-
-        if (revealedEdges >= currentPath.getEdgeList().size()) {
-            revealNextButton.setEnabled(false);
-        }
-    }
-
-    private void revealAll() {
-        if (currentPath == null) return;
-
-        while (revealedEdges < currentPath.getEdgeList().size()) {
-            revealNext();
-        }
-    }
-
-    private void addEdgeRow(ViewableEdge edge, int step) {
-        if (revealedEdges == 1) {
-            pathPanel.removeAll();
-        }
-
-        JLabel label = new JLabel(
-                step
-                        + ". "
-                        + safeName(edge.getFrom())
-                        + " -- "
-                        + edge.getField()
-                        + " -- "
-                        + safeName(edge.getTo()));
-
+        var step = current.steps().get(revealedEdges++);
+        String arrow = step.forward() ? " → " : " ← ";
+        var label = new JLabel(safeName(step.from()) + arrow + step.relationship() + arrow + safeName(step.to()));
         label.setFont(label.getFont().deriveFont(Font.PLAIN, 18f));
         label.setBorder(BorderFactory.createEmptyBorder(6, 10, 6, 10));
-
         pathPanel.add(label);
         pathPanel.revalidate();
         pathPanel.repaint();
+
+        boolean more = revealedEdges < current.steps().size();
+        revealNextButton.setEnabled(more);
+        revealAllButton.setEnabled(more);
+    }
+
+    private void revealAll() {
+        while (revealedEdges < current.steps().size()) revealNext();
     }
 
     private void showDone(String text) {

@@ -1,0 +1,190 @@
+package quiz.web;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import dataset.DomainStorage;
+import domain.persistence.ProjectSaveGuard;
+import objectview.field.FieldPath;
+import quiz.QuizInputs;
+import quiz.model.QuizMode;
+import quiz.graph.SixDegreesPaths;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Stream;
+
+/** Named quiz definitions beside their domains, with one generator for checking and playing. */
+final class SavedQuizzes {
+    record Definition(String name, String className, QuizMode mode, String group,
+                      List<String> queryFields, List<String> answerFields, int size,
+                      @JsonInclude(JsonInclude.Include.NON_EMPTY)
+                      List<String> connectionFields) {
+        Definition {
+            name = name == null ? "" : name.strip();
+            group = group == null ? "" : group;
+            queryFields = queryFields == null ? List.of() : List.copyOf(queryFields);
+            answerFields = answerFields == null ? List.of() : List.copyOf(answerFields);
+            connectionFields = connectionFields == null ? List.of() : List.copyOf(connectionFields);
+        }
+    }
+
+    record SaveRequest(String domain, Definition quiz) { }
+    record Saved(Definition quiz, int count) { }
+    record DomainQuizzes(String domain, List<Definition> quizzes) { }
+    record Format(QuizMode mode, String label, int defaultSize, int min, int max) {
+        static final List<Format> AVAILABLE = List.of(
+                new Format(QuizMode.ABCD, "Multiple choice", 10, 1, 50),
+                new Format(QuizMode.PAIRS, "Pairing", 12, 2, 40),
+                new Format(QuizMode.SIX_DEGREES, "Six Degrees", 10, 1, 50));
+    }
+
+    private static final TypeReference<List<Definition>> DEFINITIONS = new TypeReference<>() { };
+    private final DomainStorage storage;
+    private final ViewableStore instances;
+    private final Map<String, List<String>> classes;
+    private final ObjectMapper json = ViewableJson.mapper();
+
+    SavedQuizzes(DomainStorage storage, ViewableStore instances, Map<String, List<String>> classes) {
+        this.storage = storage;
+        this.instances = instances;
+        this.classes = new java.util.LinkedHashMap<>(classes);
+    }
+
+    Map<String, Object> setup() {
+        var domains = classes.entrySet().stream().map(entry -> Map.of("name", entry.getKey(),
+                "types", entry.getValue().stream()
+                        .map(type -> new ViewableStore.Address(entry.getKey(), type).toString()).toList()))
+                .toList();
+        return Map.of("domains", domains, "formats", Format.AVAILABLE);
+    }
+
+    List<DomainQuizzes> catalogue() throws IOException {
+        var domains = new ArrayList<DomainQuizzes>();
+        for (String domain : classes.keySet()) {
+            var definitions = definitions(domain);
+            if (!definitions.isEmpty()) domains.add(new DomainQuizzes(domain, definitions));
+        }
+        return List.copyOf(domains);
+    }
+
+    Definition find(String domain, String name) throws IOException {
+        if (!classes.containsKey(domain) || name == null) return null;
+        return definitions(domain).stream().filter(quiz -> quiz.name().equals(name)).findFirst().orElse(null);
+    }
+
+    Saved save(SaveRequest request) throws Exception {
+        if (request == null || request.quiz() == null) throw new IllegalArgumentException("Enter a quiz definition.");
+        String domain = request.domain();
+        Definition quiz = request.quiz();
+        if (quiz.name().isBlank() || quiz.name().length() > 120) {
+            throw new IllegalArgumentException("Enter a quiz name between 1 and 120 characters.");
+        }
+        var game = generate(domain, quiz);
+        return ProjectSaveGuard.exclusive(storage, () -> {
+            var definitions = new ArrayList<>(definitions(domain));
+            if (definitions.stream().anyMatch(existing -> existing.name().equalsIgnoreCase(quiz.name()))) {
+                throw new IllegalArgumentException("A quiz with that name already exists in this domain.");
+            }
+            definitions.add(quiz);
+            Path file = file(domain);
+            Files.createDirectories(file.getParent());
+            Path temporary = Files.createTempFile(file.getParent(), "quizzes-", ".tmp");
+            try {
+                json.writerWithDefaultPrettyPrinter().writeValue(temporary.toFile(), definitions);
+                DomainStorage.replaceAtomically(temporary.toFile(), file.toFile());
+            } finally {
+                Files.deleteIfExists(temporary);
+            }
+            return new Saved(quiz, game.itemCount());
+        });
+    }
+
+    QuizGame generate(String domain, Definition quiz) throws Exception {
+        var allowedClasses = classes.getOrDefault(domain, List.of());
+        if (quiz.className() == null || !allowedClasses.contains(quiz.className())) {
+            throw new IllegalArgumentException("Choose a quiz class from the selected domain.");
+        }
+        var format = Format.AVAILABLE.stream().filter(candidate -> candidate.mode() == quiz.mode())
+                .findFirst().orElseThrow(() -> new IllegalArgumentException("Choose a quiz type."));
+        if (quiz.size() < format.min() || quiz.size() > format.max()) {
+            throw new IllegalArgumentException("Choose between " + format.min() + " and " + format.max() + " items.");
+        }
+
+        boolean sixDegrees = quiz.mode() == QuizMode.SIX_DEGREES;
+        var query = quiz.queryFields().stream().map(FieldPath::parse).distinct().toList();
+        var answers = quiz.answerFields().stream().map(FieldPath::parse).distinct().toList();
+        var connections = quiz.connectionFields().stream().map(FieldPath::parse).distinct().toList();
+        if (sixDegrees) {
+            if (query.isEmpty() || connections.isEmpty()) {
+                throw new IllegalArgumentException("Select at least one card field and one connection field.");
+            }
+            if (query.stream().anyMatch(card -> connections.stream().anyMatch(card::startsWith))) {
+                throw new IllegalArgumentException("Keep the connection fields off the cards so they stay hidden until reveal.");
+            }
+        } else {
+            if (query.isEmpty() || answers.isEmpty()) {
+                throw new IllegalArgumentException("Select at least one query field and one answer field.");
+            }
+            String overlap = QuizInputs.disjointFieldProblem(query, answers);
+            if (overlap != null) throw new IllegalArgumentException(overlap);
+        }
+
+        var address = new ViewableStore.Address(domain, quiz.className());
+        var values = instances.list(address);
+        if (values == null || values.isEmpty()) {
+            throw new IllegalArgumentException("This quiz class has no saved instances.");
+        }
+        var sample = values.iterator().next();
+        var renderer = instances.renderer(address);
+        for (var field : Stream.concat(query.stream(), (sixDegrees ? connections : answers).stream()).distinct().toList()) {
+            boolean known = field.size() > 0 && renderer.selectableFields(sample, field.parent().dotted()).stream()
+                    .anyMatch(ref -> ref.name().equals(field.leaf()));
+            if (!known) {
+                throw new IllegalArgumentException("The selected class no longer offers the field “" + field.dotted() + "”.");
+            }
+        }
+        if (!quiz.group().isBlank() && !instances.hasGroup(address, quiz.group())) {
+            throw new IllegalArgumentException("The selected group is no longer available.");
+        }
+        if (sixDegrees) {
+            var references = renderer.selectableFields(sample, null).stream()
+                    .filter(SixDegreesPaths::connectionField).map(field -> FieldPath.of(field.name())).toList();
+            if (!references.containsAll(connections)) {
+                throw new IllegalArgumentException("Choose top-level reference fields for the connections.");
+            }
+            var game = SixDegreesGame.generate(renderer, address, values, instances.members(address, quiz.group()),
+                    query, connections, quiz.size());
+            if (game.itemCount() == 0) {
+                throw new IllegalArgumentException("No pairs are connected in two to six steps using these fields and group.");
+            }
+            return game;
+        }
+        var game = generate(instances, quiz.mode(), address, quiz.group(),
+                query.stream().map(FieldPath::dotted).toList(), answers.stream().map(FieldPath::dotted).toList(), quiz.size());
+        if (game.itemCount() == 0) {
+            throw new IllegalArgumentException("These settings produce no playable items. Choose different fields or a larger group.");
+        }
+        return game;
+    }
+
+    static QuizGame generate(ViewableStore store, QuizMode mode, ViewableStore.Address address,
+            String group, List<String> queryFields, List<String> answerFields, int size) throws Exception {
+        return switch (mode) {
+            case ABCD -> QuizGenerator.generate(store, address, group, queryFields, answerFields, size);
+            case PAIRS -> PairingGenerator.generate(store, address, group, queryFields, answerFields, size);
+            case LIST, SIX_DEGREES -> throw new IllegalArgumentException("Choose a supported web quiz type.");
+        };
+    }
+
+    private Path file(String domain) { return storage.directory(domain).toPath().resolve("quizzes.json"); }
+
+    private List<Definition> definitions(String domain) throws IOException {
+        Path file = file(domain);
+        return Files.exists(file) ? json.readValue(file.toFile(), DEFINITIONS) : List.of();
+    }
+}

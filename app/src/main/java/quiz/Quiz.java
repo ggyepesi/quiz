@@ -108,7 +108,7 @@ public abstract class Quiz extends Thread {
                     .filter(Objects::nonNull)
                     .filter(this::isInSelectedGroup)
                     .findFirst().orElse(null);
-            String overlap = disjointFieldProblem(
+            String overlap = QuizInputs.disjointFieldProblem(
                     keyExtractor.paths(sample, queryConfig),
                     keyExtractor.paths(sample, answerConfig));
             if (overlap != null) return overlap;
@@ -128,19 +128,6 @@ public abstract class Quiz extends Thread {
      * fields. Quiz kinds with one presentation config override this. */
     protected boolean requiresDisjointQuestionAndAnswerFields() {
         return true;
-    }
-
-    static String disjointFieldProblem(
-            Collection<FieldPath> questionFields,
-            Collection<FieldPath> answerFields) {
-        if (questionFields == null || answerFields == null) return null;
-        LinkedHashSet<FieldPath> overlaps = new LinkedHashSet<>(questionFields);
-        overlaps.retainAll(new LinkedHashSet<>(answerFields));
-        if (overlaps.isEmpty()) return null;
-        String fields = overlaps.stream().map(FieldPath::dotted)
-                .collect(java.util.stream.Collectors.joining(", "));
-        return "Question and answer fields must be disjoint. Used on both sides: "
-                + fields + ".";
     }
 
     public void show() {

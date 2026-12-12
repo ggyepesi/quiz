@@ -91,7 +91,7 @@ class QuizCategorizeFieldExclusionTest {
                 converted.memberRoots(), List.of(new WikidataDynamicObjectJsonStore.GroupRootBinding(
                         group.memberType(), group.root())), snapshot, original);
         var loaded = DomainCatalog.open(snapshot, new File(""), DomainStorage.in(dir.toFile()));
-        assertEquals(List.of(new QuizFactory.QuizClass("Team", 2)), QuizFactory.quizClasses(loaded),
+        assertEquals(List.of(new QuizInputs.QuizClass("Team", 2)), QuizInputs.classes(loaded),
                 "snapshot group-storage classes are not quiz input classes");
         var source = QuizFactory.sourceFor(loaded, "Team");
         var savedFacet = source.root().getChildren().iterator().next();
@@ -151,7 +151,7 @@ class QuizCategorizeFieldExclusionTest {
         store.save(model, modelFile);
         new WikidataDynamicObjectJsonStore().saveWithFieldGraph(pool, snapshot, model);
         var loaded = DomainCatalog.openProject(snapshot, modelFile, storage);
-        assertEquals(List.of(new QuizFactory.QuizClass("SportTeam", 2)), QuizFactory.quizClasses(loaded));
+        assertEquals(List.of(new QuizInputs.QuizClass("SportTeam", 2)), QuizInputs.classes(loaded));
 
         var categories = QuizFactory.sourceFor(loaded, "SportTeam").root().getChildren().iterator().next();
         assertEquals(Map.of("Major League Baseball", List.of("Q504339"),

@@ -1,0 +1,216 @@
+package quiz.web;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.sun.net.httpserver.BasicAuthenticator;
+import dataset.DomainStorage;
+import objectview.ViewableAdapter;
+import objectview.annotations.Reference;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.IOException;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Base64;
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class SavedQuizzesTest {
+    private static final String TITLE = "Names & places + people";
+    private static final String PLAY = "/api/saved-quizzes/play";
+    private static final String SAVE = "/api/quiz-setup/save";
+    private static final String LIST = "/api/saved-quizzes";
+
+    @TempDir Path directory;
+
+    @Test void onlyAuthorizedNonemptyQuizzesAreSavedAndBothTypesPlayAfterServerRestart() throws Exception {
+        var storage = DomainStorage.in(directory.toFile());
+        var server = start(storage, true);
+        var client = HttpClient.newHttpClient();
+        String greece = quiz("Greece", "ABCD", "question", "answer", "All Character/Greece & neighbours");
+        String norse = quiz("Norse", "PAIRS", "question", "answer", "");
+        try {
+            var setup = json(get(client, server, "/api/quiz-setup"));
+            assertEquals(3, setup.path("formats").size());
+            assertEquals(2, setup.path("domains").size());
+            assertEquals(401, post(client, server, greece, false).statusCode());
+            assertEquals(405, get(client, server, SAVE, true).statusCode());
+
+            var noValues = post(client, server, quiz("Greece", "ABCD", "question", "unused", ""), true);
+            assertEquals(400, noValues.statusCode(), noValues.body());
+            assertTrue(json(noValues).path("error").asText().contains("no playable items"));
+            assertEquals(0, json(get(client, server, LIST)).size());
+            assertFalse(Files.exists(storage.directory("Greece").toPath().resolve("quizzes.json")));
+
+            var overlap = post(client, server, quiz("Greece", "ABCD", "question", "question", ""), true);
+            assertEquals(400, overlap.statusCode());
+            assertTrue(json(overlap).path("error").asText().contains("disjoint"));
+            assertEquals(400, post(client, server, quiz("Elsewhere", "ABCD", "question", "answer", ""), true).statusCode());
+
+            var saved = post(client, server, greece, true);
+            assertEquals(201, saved.statusCode(), saved.body());
+            assertEquals(4, json(saved).path("count").asInt());
+            assertEquals(201, post(client, server, norse, true).statusCode());
+            assertEquals(400, post(client, server, greece, true).statusCode());
+        } finally {
+            server.stop();
+        }
+
+        server = start(storage, true);
+        try {
+            var catalogue = json(get(client, server, LIST));
+            assertEquals(2, catalogue.size());
+            var greekQuiz = json(get(client, server, play("Greece"))).path("questions");
+            var norseQuiz = json(get(client, server, play("Norse"))).path("pairs");
+            assertEquals(4, greekQuiz.size());
+            assertEquals(4, norseQuiz.size());
+            greekQuiz.forEach(question -> {
+                assertTrue(question.path("answer").asText().startsWith("Greece"));
+                assertEquals(4, question.path("options").size());
+            });
+            norseQuiz.forEach(pair -> assertTrue(pair.path("answer").asText().startsWith("Norse")));
+            assertEquals(404, get(client, server, play("Elsewhere")).statusCode());
+        } finally {
+            server.stop();
+        }
+
+        server = start(storage, false);
+        try {
+            var missingGroup = get(client, server, play("Greece"));
+            assertEquals(400, missingGroup.statusCode());
+            assertTrue(json(missingGroup).path("error").asText().contains("group is no longer available"));
+        } finally {
+            server.stop();
+        }
+    }
+
+    @Test void sixDegreesSavesAndPlaysAPathThroughACardOutsideTheEndpointGroup() throws Exception {
+        var storage = DomainStorage.in(directory.toFile());
+        var server = start(storage, true);
+        try (var client = HttpClient.newHttpClient()) {
+            String definition = ViewableJson.mapper().writeValueAsString(Map.of("domain", "Greece", "quiz", Map.of(
+                    "name", TITLE, "className", "Character", "mode", "SIX_DEGREES", "size", 4,
+                    "group", "All Character/Selected endpoints",
+                    "queryFields", List.of("@view:display"), "connectionFields", List.of("father", "mother"))));
+            var saved = post(client, server, definition, true);
+            assertEquals(201, saved.statusCode(), saved.body());
+            assertEquals(1, json(saved).path("count").asInt());
+            var invalid = post(client, server, definition.replace("father", "question"), true);
+            assertEquals(400, invalid.statusCode());
+            assertTrue(json(invalid).path("error").asText().contains("reference fields"));
+
+            var game = json(get(client, server, play("Greece")));
+            var round = game.path("rounds").get(0);
+            assertEquals(2, round.path("steps").size());
+            assertEquals("Greece question 2", round.path("steps").get(0).path("to").asText());
+            assertEquals("Greece question 2", round.path("steps").get(1).path("from").asText());
+            assertEquals(round.path("steps").get(0).path("from").asText(),
+                    round.path("start").get(0).path("value").asText());
+            assertEquals("Display label", round.path("start").get(0).path("heading").asText());
+        } finally {
+            server.stop();
+        }
+    }
+
+    private static String quiz(String domain, String mode, String query, String answer, String group) throws Exception {
+        return ViewableJson.mapper().writeValueAsString(Map.of("domain", domain, "quiz", Map.of(
+                "name", TITLE, "className", "Character", "mode", mode, "group", group,
+                "queryFields", List.of(query), "answerFields", List.of(answer), "size", 4)));
+    }
+
+    private static String play(String domain) {
+        return PLAY + "?domain=" + domain + "&name=" + URLEncoder.encode(TITLE, StandardCharsets.UTF_8);
+    }
+
+    private static ViewableHttpServer start(DomainStorage storage, boolean withGreekGroup) throws Exception {
+        var store = new ViewableStore();
+        register(store, "Greece", withGreekGroup);
+        register(store, "Norse", false);
+        var server = new ViewableHttpServer(store).savedQuizzes(storage,
+                Map.of("Greece", List.of("Character"), "Norse", List.of("Character")),
+                new BasicAuthenticator("quiz test") {
+                    @Override public boolean checkCredentials(String user, String password) {
+                        return user.equals("test") && password.equals("editor");
+                    }
+                });
+        server.start(0);
+        return server;
+    }
+
+    private static void register(ViewableStore store, String domain, boolean withGroup) {
+        var members = List.of(new Character(domain, 1), new Character(domain, 2),
+                new Character(domain, 3), new Character(domain, 4));
+        members.get(0).father = members.get(1);
+        members.get(2).mother = members.get(1);
+        store.register(new ViewableSource() {
+            @Override public String type() { return "Character"; }
+            @Override public List<Character> load() { return members; }
+            @Override public objectview.group.ViewableGroup<?> rootGroup() {
+                if (!withGroup) return null;
+                var root = new domain.group.ViewableGroup("All Character");
+                var group = root.getOrCreateChild("Greece & neighbours");
+                members.forEach(member -> group.addMember(member, false));
+                var endpoints = root.getOrCreateChild("Selected endpoints");
+                endpoints.addMember(members.get(0), false);
+                endpoints.addMember(members.get(2), false);
+                return root;
+            }
+        }, domain);
+    }
+
+    private static HttpRequest.Builder request(ViewableHttpServer server, String path, boolean authorization) {
+        var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + server.port() + path));
+        if (authorization) request.header("Authorization", "Basic "
+                + Base64.getEncoder().encodeToString("test:editor".getBytes(StandardCharsets.UTF_8)));
+        return request;
+    }
+
+    private static HttpResponse<String> get(HttpClient client, ViewableHttpServer server, String path) throws Exception {
+        return get(client, server, path, false);
+    }
+
+    private static HttpResponse<String> get(HttpClient client, ViewableHttpServer server, String path,
+            boolean authorized) throws Exception {
+        return client.send(request(server, path, authorized).GET().build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    private static HttpResponse<String> post(HttpClient client, ViewableHttpServer server, String json,
+            boolean authorized) throws Exception {
+        var request = request(server, SAVE, authorized).header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(json)).build();
+        return client.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    private static JsonNode json(HttpResponse<String> response) throws IOException {
+        return ViewableJson.mapper().readTree(response.body());
+    }
+
+    static final class Character extends ViewableAdapter {
+        private final String question;
+        private final String answer;
+        private final String unused = "";
+        private final int index;
+        @Reference private Character father;
+        @Reference private Character mother;
+
+        Character(String domain, int index) {
+            this.index = index;
+            question = domain + " question " + index;
+            answer = domain + " answer " + index;
+        }
+
+        @Override public String getIdentifier() { return "Q" + index; }
+        @Override public String getDisplayName() { return question; }
+        @Override public String typeName() { return "Character"; }
+    }
+}

@@ -295,6 +295,11 @@ public class ViewableStore {
                 .toList();
     }
 
+    synchronized boolean hasGroup(Address address, String groupName) throws Exception {
+        var root = rootGroup(address);
+        return root != null && findGroup(root, groupName) != null;
+    }
+
     private static ViewableGroup<?> findGroup(
             ViewableGroup<?> g, String fullName) {
         if (fullName.equals(g.getFullName())) {

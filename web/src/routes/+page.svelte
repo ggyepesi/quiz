@@ -108,8 +108,8 @@
     <div class="actions">
       <a class="play ghost" href="/quality">Quality</a>
       <a class="play ghost" href="/builder">Builder</a>
-      <a class="play ghost" href="/pairing">Pair up →</a>
-      <a class="play" href="/quiz">Play quiz →</a>
+      <a class="play ghost" href="/configure">Configure quiz</a>
+      <a class="play" href="/play">Play quizzes</a>
     </div>
   </header>
 

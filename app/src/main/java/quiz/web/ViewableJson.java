@@ -32,6 +32,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -394,7 +395,7 @@ public final class ViewableJson {
             return null;
         }
         if (fr.role().renderedInHeader()) {
-            return ViewableView.Field.text(fieldName, asString(value));
+            return ViewableView.Field.text(fieldName, asString(value)).withHeading(fr.label());
         }
         // The one field under the child config the card gives it, painted by the
         // same sink as the card.
@@ -478,7 +479,7 @@ public final class ViewableJson {
      * a loaded object carries, with the registered structural fields and internal "__"
      * plumbing marked structural. Null for a declared class, whose reflected fields are
      * its schema. Never the keys an object happens to hold. */
-    private FieldSchema schema(Viewable q) {
+    FieldSchema schema(Viewable q) {
         FieldSchema base = typeSchemas.apply(q.typeName());
         if (base == null) base = FieldSet.carriedSchema(q);
         if (base == null) return null;
@@ -516,6 +517,18 @@ public final class ViewableJson {
             }
         }
         return shape == null ? List.of() : shape.fields();
+    }
+
+    /** The field choices offered by Configure and accepted by a saved quiz. */
+    List<FieldRef> selectableFields(Viewable instance, String path) {
+        var declared = servedFields(instance, path);
+        if (path != null && !path.isBlank() && declared.isEmpty()) return List.of();
+        var fields = new LinkedHashMap<String, FieldRef>();
+        for (var field : objectview.field.ViewableContractFieldSet.fieldRefs()) fields.put(field.name(), field);
+        for (var field : declared) {
+            if (!field.structural()) fields.putIfAbsent(field.name(), field);
+        }
+        return List.copyOf(fields.values());
     }
 
     /** The kind a field is painted as on the web, from its schema. */

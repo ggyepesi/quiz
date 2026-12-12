@@ -1,0 +1,155 @@
+import { test, expect } from '@playwright/test';
+
+test('Configure checks and saves named quizzes and Play runs both formats by domain', async ({ page }) => {
+  const saved = [];
+  const formats = [
+    { mode: 'ABCD', label: 'Multiple choice', defaultSize: 10, min: 1, max: 50 },
+    { mode: 'PAIRS', label: 'Pairing', defaultSize: 12, min: 2, max: 40 }
+  ];
+  const fields = [
+    { name: 'symbol', label: 'Symbol', kind: 'text' },
+    { name: 'name', label: 'Name', kind: 'text' },
+    { name: 'empty', label: 'Empty', kind: 'text' }
+  ];
+  const prompts = [{ name: 'Symbol', kind: 'text', value: 'He' }];
+  await page.route('**/api/**', async (route) => {
+    const url = new URL(route.request().url());
+    switch (url.pathname) {
+      case '/api/quiz-setup':
+        return route.fulfill({ json: { domains: [{ name: 'Periodic Table', types: ['Periodic Table:Element'] }], formats } });
+      case '/api/fields':
+        return route.fulfill({ json: fields });
+      case '/api/groups':
+        return route.fulfill({ json: null });
+      case '/api/dimensions':
+        return route.fulfill({ json: [] });
+      case '/api/quiz-setup/save': {
+        expect(route.request().headers().authorization).toBeTruthy();
+        const { domain, quiz } = route.request().postDataJSON();
+        expect(domain).toBe('Periodic Table');
+        expect(quiz.className).toBe('Element');
+        expect(quiz.queryFields).toEqual(['symbol']);
+        if (quiz.answerFields.includes('empty')) {
+          return route.fulfill({ status: 400, json: { error: 'These settings produce no playable items.' } });
+        }
+        expect(quiz.answerFields).toEqual(['name']);
+        saved.push(quiz);
+        return route.fulfill({ status: 201, json: { quiz, count: 2 } });
+      }
+      case '/api/saved-quizzes':
+        return route.fulfill({ json: [{ domain: 'Periodic Table', quizzes: saved }] });
+      case '/api/saved-quizzes/play': {
+        expect(url.searchParams.get('domain')).toBe('Periodic Table');
+        const quiz = saved.find((entry) => entry.name === url.searchParams.get('name'));
+        if (quiz.mode === 'PAIRS') {
+          return route.fulfill({ json: { ask: 'Name', pairs: [{ prompts, answer: 'Helium' }] } });
+        }
+        return route.fulfill({ json: { ask: 'Name', questions: [
+          { prompts, options: ['Hydrogen', 'Helium'], answer: 'Helium' }
+        ] } });
+      }
+      default:
+        return route.fulfill({ status: 404 });
+    }
+  });
+
+  await page.goto('/configure');
+  await page.getByRole('textbox', { name: 'Quiz name' }).fill('Element names');
+  await page.getByLabel('Editor password').fill('editor');
+  const save = page.getByRole('button', { name: 'Check and save quiz' });
+  const answer = page.getByRole('checkbox', { name: 'Answer field Name' });
+  const empty = page.getByRole('checkbox', { name: 'Answer field Empty' });
+  await expect(answer).toBeChecked();
+  await answer.uncheck();
+  await empty.check();
+  await save.click();
+  await expect(page.getByRole('alert')).toHaveText('These settings produce no playable items.');
+  expect(saved).toHaveLength(0);
+
+  await empty.uncheck();
+  await answer.check();
+  await save.click();
+  await expect(page.getByRole('status')).toContainText('Saved “Element names” with 2 playable items.');
+  await page.getByLabel('Quiz type').selectOption('PAIRS');
+  await page.getByRole('textbox', { name: 'Quiz name' }).fill('Pair elements');
+  await save.click();
+  await expect(page.getByRole('status')).toContainText('Saved “Pair elements”');
+
+  await page.getByRole('link', { name: 'Play saved quizzes' }).click();
+  await expect(page.getByRole('heading', { name: 'Periodic Table' })).toBeVisible();
+  await expect(page.getByLabel('Quiz type')).toHaveCount(0);
+  await page.getByRole('button', { name: /Element names/ }).click();
+  await expect(page.getByText('Question 1 of 1 · Score 0')).toBeVisible();
+  await page.getByRole('button', { name: 'Helium' }).click();
+  await expect(page.getByText('Question 1 of 1 · Score 1')).toBeVisible();
+  await page.getByRole('button', { name: 'All saved quizzes' }).click();
+  await page.getByRole('button', { name: /Pair elements/ }).click();
+  await page.getByRole('button', { name: 'He', exact: true }).click();
+  await page.getByRole('button', { name: 'Helium' }).click();
+  await expect(page.getByText('Round 1 of 1 · Matched 1')).toBeVisible();
+});
+
+test('Six Degrees uses connection fields and reveals one step or the full path', async ({ page }) => {
+  let saved;
+  const title = 'Family connections';
+  const display = (value) => ({ name: '@view:display', heading: 'Display label', kind: 'text', value });
+  const steps = [
+    { from: 'A', to: 'B', relationship: 'father', forward: true },
+    { from: 'B', to: 'C', relationship: 'mother', forward: false }
+  ];
+  await page.route('**/api/**', async (route) => {
+    switch (new URL(route.request().url()).pathname) {
+      case '/api/quiz-setup':
+        return route.fulfill({ json: {
+          domains: [{ name: 'Mythology', types: ['Mythology:Character'] }],
+          formats: [{ mode: 'SIX_DEGREES', label: 'Six Degrees', defaultSize: 10, min: 1, max: 50 }]
+        } });
+      case '/api/fields':
+        return route.fulfill({ json: [
+          { name: '@view:display', label: 'Display label', kind: 'text', connection: false },
+          { name: 'father', label: 'father', kind: 'refs', connection: true },
+          { name: 'mother', label: 'mother', kind: 'refs', connection: true }
+        ] });
+      case '/api/groups':
+        return route.fulfill({ json: null });
+      case '/api/dimensions':
+        return route.fulfill({ json: [] });
+      case '/api/quiz-setup/save':
+        saved = route.request().postDataJSON().quiz;
+        expect(saved.mode).toBe('SIX_DEGREES');
+        expect(saved.connectionFields).toEqual(['father', 'mother']);
+        expect(saved.queryFields).toEqual(['@view:display']);
+        return route.fulfill({ status: 201, json: { quiz: saved, count: 1 } });
+      case '/api/saved-quizzes':
+        return route.fulfill({ json: [{ domain: 'Mythology', quizzes: [saved] }] });
+      case '/api/saved-quizzes/play':
+        return route.fulfill({ json: { rounds: [{ start: [display('A')], end: [display('C')], steps }] } });
+      default:
+        return route.fulfill({ status: 404 });
+    }
+  });
+
+  await page.goto('/configure');
+  await page.getByRole('textbox', { name: 'Quiz name' }).fill(title);
+  await page.getByLabel('Editor password').fill('editor');
+  await expect(page.getByRole('checkbox', { name: 'Card field Display label' })).toBeChecked();
+  await expect(page.getByRole('checkbox', { name: 'Connection field Display label' })).toHaveCount(0);
+  await page.getByRole('checkbox', { name: 'Card field father' }).check();
+  await page.getByRole('checkbox', { name: 'Connection field father' }).check();
+  await expect(page.getByRole('checkbox', { name: 'Card field father' })).toHaveCount(0);
+  await page.getByRole('checkbox', { name: 'Connection field mother' }).check();
+  await page.getByRole('button', { name: 'Check and save quiz' }).click();
+  await page.getByRole('link', { name: 'Play saved quizzes' }).click();
+  await page.getByRole('button', { name: /Family connections/ }).click();
+  const path = page.getByRole('list', { name: 'Revealed path' });
+  await expect(page.getByText('Display label', { exact: true })).toHaveCount(2);
+  await expect(page.getByText('@view:display', { exact: true })).toHaveCount(0);
+  await expect(path).toHaveCount(0);
+  await page.getByRole('button', { name: 'Reveal next step' }).click();
+  await expect(path.getByRole('listitem')).toHaveText(['A → father → B']);
+  await page.getByRole('button', { name: 'Reveal full path' }).click();
+  await expect(path.getByRole('listitem')).toHaveText(['A → father → B', 'B ← mother ← C']);
+  await expect(page.getByRole('button', { name: 'Reveal next step' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Finish' }).click();
+  await expect(page.getByText('All rounds complete.')).toBeVisible();
+});

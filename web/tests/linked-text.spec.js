@@ -46,8 +46,11 @@ test('the generic card renders every linked text run at its own destination', as
 test('quiz and pairing treat linked text as an ordinary textual answer field', async ({ page }) => {
   await page.route('**/api/**', async (route) => {
     const url = new URL(route.request().url());
-    if (url.pathname === '/api/domains') {
-      await route.fulfill({ json: contract.domains });
+    if (url.pathname === '/api/quiz-setup') {
+      await route.fulfill({ json: { domains: contract.domains, formats: [
+        { mode: 'ABCD', label: 'Multiple choice', defaultSize: 10, min: 1, max: 50 },
+        { mode: 'PAIRS', label: 'Pairing', defaultSize: 12, min: 2, max: 40 }
+      ] } });
     } else if (url.pathname === '/api/fields') {
       await route.fulfill({ json: [
         { name: 'image', label: 'Image', kind: 'image', expandable: false },
@@ -62,9 +65,9 @@ test('quiz and pairing treat linked text as an ordinary textual answer field', a
     }
   });
 
-  for (const path of ['/quiz', '/pairing']) {
-    await page.goto(path);
-    const source = page.locator('.frow').filter({ hasText: 'Source' });
-    await expect(source.locator('input').nth(1)).toBeChecked();
-  }
+  await page.goto('/configure');
+  const source = page.getByRole('checkbox', { name: 'Answer field Source' });
+  await expect(source).toBeChecked();
+  await page.getByLabel('Quiz type').selectOption('PAIRS');
+  await expect(source).toBeChecked();
 });

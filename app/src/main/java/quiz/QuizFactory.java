@@ -1,7 +1,10 @@
 package quiz;
 
 import objectview.Viewable;
+import quiz.QuizInputs.QuizClass;
+import quiz.graph.SixDegreesPaths;
 import objectview.field.FieldPath;
+import objectview.field.FieldSet;
 import objectview.group.ViewableGroup;
 import objectview.viewconfig.ViewConfig;
 import objectview.media.ImageBlurrer;
@@ -21,8 +24,6 @@ import java.awt.*;
 import java.awt.event.ItemEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -60,14 +61,8 @@ public class QuizFactory {
     private final RenderContext.ReferenceOpener links;
     private final boolean configuredGrouping;
     private final Map<String, ? extends Viewable> viewables;
+    private final List<Viewable> instances;
     private final GroupView rootView;
-
-    record QuizClass(String name, int instances) {
-        @Override public String toString() {
-            return name + "  (" + instances + " instance"
-                    + (instances == 1 ? "" : "s") + ")";
-        }
-    }
 
     record QuizSource(
             String type,
@@ -219,6 +214,7 @@ public class QuizFactory {
         QuizSource source = sourceFor(domain, type);
         this.type = source.type();
         this.viewables = source.viewables();
+        this.instances = source.instances();
         this.configuredGrouping = source.configuredGrouping();
         this.rootView = new GroupView(
                 source.root(), domain.configSample(type), domain.fieldTypes(type),
@@ -229,38 +225,6 @@ public class QuizFactory {
         if (value == null) return null;
         String actual = domain.mostSpecificClass(value);
         return domain.fieldSchema(actual == null ? value.typeName() : actual);
-    }
-
-    static List<QuizClass> quizClasses(DomainModel domain) {
-        if (domain == null) return List.of();
-        // Count eligible classes in one pass over the loaded domain, including membership
-        // inherited by an instance, without counting a multi-stamped instance twice.
-        Map<String, Integer> counts = new LinkedHashMap<>();
-        for (String name : domain.quizInputTypes()) {
-            if (name != null && !name.isBlank()) counts.putIfAbsent(name, 0);
-        }
-        Map<String, List<String>> ancestry = new LinkedHashMap<>();
-        for (Viewable instance : domain.instances()) {
-            Set<String> classes = domain.directClasses(instance);
-            if (classes.size() == 1) {
-                classMembership(domain, ancestry, counts.keySet(), classes.iterator().next())
-                        .forEach(name -> counts.computeIfPresent(name, (key, count) -> count + 1));
-            } else if (!classes.isEmpty()) {
-                Set<String> inherited = new HashSet<>();
-                classes.forEach(name -> inherited.addAll(
-                        classMembership(domain, ancestry, counts.keySet(), name)));
-                inherited.forEach(name -> counts.computeIfPresent(name, (key, count) -> count + 1));
-            }
-        }
-        return counts.entrySet().stream()
-                .filter(entry -> entry.getValue() > 0)
-                .map(entry -> new QuizClass(entry.getKey(), entry.getValue())).toList();
-    }
-
-    private static List<String> classMembership(DomainModel domain,
-            Map<String, List<String>> cache, Set<String> types, String type) {
-        return cache.computeIfAbsent(type, name -> types.stream()
-                .filter(candidate -> domain.isSubclassOf(name, candidate)).toList());
     }
 
     static QuizSource sourceFor(DomainModel domain, String type) {
@@ -371,7 +335,7 @@ public class QuizFactory {
      *  is shared so one inspection window serves them all. */
     static JPanel domainSetupPanel(DomainModel domain, RenderContext.ReferenceOpener links) {
         JPanel panel = new JPanel(new BorderLayout());
-        List<QuizClass> classes = quizClasses(domain);
+        List<QuizClass> classes = QuizInputs.classes(domain);
         JComboBox<QuizClass> picker = new JComboBox<>(classes.toArray(QuizClass[]::new));
         picker.setName("quiz.inputClass");
         JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT));
@@ -468,7 +432,7 @@ public class QuizFactory {
         panel.add(mainSplit);
 
         for (QuizAnswerType type : QuizAnswerType.values()) {
-            JRadioButton radioButton = new JRadioButton(type.name());
+            JRadioButton radioButton = new JRadioButton(type == QuizAnswerType.SIXDEGREES ? "Six Degrees" : type.name());
             radioButton.setActionCommand(type.name());
             String unavailable = quizTypeUnavailableReason(
                     type, this.type, configuredGrouping);
@@ -477,8 +441,13 @@ public class QuizFactory {
                 radioButton.setToolTipText(unavailable);
             }
             radioButton.addActionListener(event -> {
+                boolean sixDegrees = type == QuizAnswerType.SIXDEGREES;
+                queryEditorPanel.setBorder(BorderFactory.createTitledBorder(sixDegrees ? "Card fields" : "Query fields"));
+                answerEditorPanel.setBorder(BorderFactory.createTitledBorder(
+                        sixDegrees ? "Connection fields (top level)" : "Answer fields"));
+                answerEditor.setExcludedFieldPaths(sixDegrees ? nonConnectionFields() : Set.of());
                 hideAnswerLinks.setEnabled(type.requiresDisjointQuestionAndAnswerFields());
-                updateCategoryFieldExclusion(group, queryEditor, categoryFieldNotice);
+                updateFieldExclusions(group, queryEditor, answerEditor, categoryFieldNotice);
                 // Choosing a type that needs disjoint fields resolves an existing
                 // overlap in favour of the answer, the smaller deliberate choice.
                 if (requiresDisjoint(group)) keepDisjoint(answerEditor, queryEditor);
@@ -493,11 +462,15 @@ public class QuizFactory {
             if (requiresDisjoint(group)) keepDisjoint(queryEditor, answerEditor);
         });
         answerEditor.setChangeListener(() -> {
-            if (requiresDisjoint(group)) keepDisjoint(answerEditor, queryEditor);
+            if (selectedQuizType(group) == QuizAnswerType.SIXDEGREES) {
+                updateFieldExclusions(group, queryEditor, answerEditor, categoryFieldNotice);
+            } else if (requiresDisjoint(group)) {
+                keepDisjoint(answerEditor, queryEditor);
+            }
         });
 
-        rootView.setSelectionHandler(selected -> updateCategoryFieldExclusion(
-                group, queryEditor, categoryFieldNotice));
+        rootView.setSelectionHandler(selected -> updateFieldExclusions(
+                group, queryEditor, answerEditor, categoryFieldNotice));
 
         panel.add(createQuizButton);
         return panel;
@@ -518,12 +491,33 @@ public class QuizFactory {
                 : null;
     }
 
-    private void updateCategoryFieldExclusion(
+    private Set<FieldPath> nonConnectionFields() {
+        var sample = domain.configSample(type);
+        var schema = domain.fieldSchema(type);
+        var fields = sample != null ? FieldSet.of(sample, schema).fields()
+                : schema == null ? List.<objectview.field.FieldRef>of() : schema.fields();
+        var excluded = fields.stream().filter(field -> !SixDegreesPaths.connectionField(field))
+                .map(field -> FieldPath.of(field.name())).collect(java.util.stream.Collectors.toSet());
+        excluded.add(FieldPath.of(objectview.field.ViewableContractFieldSet.DISPLAY_KEY));
+        return excluded;
+    }
+
+    private static List<FieldPath> topLevelConnections(ViewConfigEditor editor) {
+        return editor.selectedFieldPaths().stream().filter(path -> path.size() == 1).toList();
+    }
+
+    private void updateFieldExclusions(
             ButtonGroup quizTypes,
             ViewConfigEditor queryEditor,
+            ViewConfigEditor answerEditor,
             JLabel notice) {
-        Set<FieldPath> excluded = categorizeExcludedFields(
-                selectedQuizType(quizTypes), rootView.selectedGroup());
+        var quizType = selectedQuizType(quizTypes);
+        if (quizType == QuizAnswerType.SIXDEGREES) {
+            queryEditor.setExcludedFieldPaths(Set.copyOf(topLevelConnections(answerEditor)));
+            notice.setVisible(false);
+            return;
+        }
+        Set<FieldPath> excluded = categorizeExcludedFields(quizType, rootView.selectedGroup());
         queryEditor.setExcludedFieldPaths(excluded);
         if (excluded.isEmpty()) {
             notice.setText("");
@@ -561,7 +555,7 @@ public class QuizFactory {
             java.util.Collection<FieldPath> questionFields,
             java.util.Collection<FieldPath> answerFields) {
         return type != null && type.requiresDisjointQuestionAndAnswerFields()
-                ? Quiz.disjointFieldProblem(questionFields, answerFields)
+                ? QuizInputs.disjointFieldProblem(questionFields, answerFields)
                 : null;
     }
 
@@ -581,8 +575,8 @@ public class QuizFactory {
 
             // Read the editor only after applying the current quiz/group policy. This
             // keeps creation and the visible list of allowed fields on one answer.
-            updateCategoryFieldExclusion(
-                    group, queryEditor, categoryFieldNotice);
+            updateFieldExclusions(
+                    group, queryEditor, answerEditor, categoryFieldNotice);
 
             ViewConfig queryConfig = queryEditor.getConfig().copy();
             ViewConfig answerConfig = answerEditor.getConfig().copy();
@@ -609,7 +603,7 @@ public class QuizFactory {
             Quiz quiz;
             try {
                 quiz = createQuiz(queryConfig, answerConfig, answerType,
-                        selectedGroup, viewables);
+                        selectedGroup, viewables, topLevelConnections(answerEditor));
             } catch (RuntimeException failure) {
                 showQuizCreationFailure(failure);
                 return;
@@ -636,7 +630,8 @@ public class QuizFactory {
                             ViewConfig answerConfig,
                             QuizAnswerType answerType,
                             ViewableGroup<?> selectedGroup,
-                            Map<String, ? extends Viewable> viewables) {
+                            Map<String, ? extends Viewable> viewables,
+                            List<FieldPath> connections) {
         Quiz quiz = switch (answerType) {
             case ABCD, LIST ->
                     new QuizListABCD(queryConfig, answerConfig, answerType,
@@ -646,8 +641,7 @@ public class QuizFactory {
                                   viewables, true);
             case CATEGORIZE -> new QuizCategorize(queryConfig, selectedGroup,
                                                   viewables, true);
-            case SIXDEGREES -> new QuizSixDegrees(queryConfig, selectedGroup,
-                                                  viewables, true);
+            case SIXDEGREES -> new QuizSixDegrees(queryConfig, selectedGroup, viewables, instances, connections);
             default -> throw new IllegalArgumentException();
         };
         quiz.setSchemas(this::fieldSchemaFor, domain::fieldSchema);

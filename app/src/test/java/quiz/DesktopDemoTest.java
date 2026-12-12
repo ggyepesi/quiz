@@ -531,7 +531,7 @@ class DesktopDemoTest {
 
     private static void createAbcdQuiz(JPanel setup, String type, int size, FieldPath queryField) {
         var picker = component(setup, JComboBox.class, box -> "quiz.inputClass".equals(box.getName()));
-        var selectedClass = new QuizFactory.QuizClass(type, size);
+        var selectedClass = new QuizInputs.QuizClass(type, size);
         picker.setSelectedItem(selectedClass);
         assertEquals(selectedClass, picker.getSelectedItem());
         component(setup, JRadioButton.class, choice -> "ABCD".equals(choice.getText())).doClick(0);

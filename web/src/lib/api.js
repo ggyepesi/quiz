@@ -103,13 +103,6 @@ export function getGroups(type) {
   return json(`${apiBase()}/api/groups?type=${encodeURIComponent(type)}`);
 }
 
-/** @returns {Promise<object|null>} a generated multiple-choice quiz */
-export function getQuiz(type, { prompt = 'logo', ask = '@view:display', n = 10, group = '' } = {}) {
-  const p = new URLSearchParams({ type, prompt, ask, n: String(n) });
-  if (group) p.set('group', group);
-  return json(`${apiBase()}/api/quiz?${p}`);
-}
-
 /** A stateless ordered-card deck. `order` is the comparable field path;
  *  prompt and answer are independent ViewConfig field selections. */
 export function getOrderingQuiz(
@@ -132,12 +125,25 @@ export function getOrderingQuiz(
   return json(`${apiBase()}/api/ordering?${p}`);
 }
 
-/** @returns {Promise<object|null>} a matching game (prompts vs answers) */
-export function getPairing(type, { prompt = 'logo', ask = '@view:display', n = 12, group = '' } = {}) {
-  const p = new URLSearchParams({ type, prompt, ask, n: String(n) });
-  if (group) p.set('group', group);
-  return json(`${apiBase()}/api/pairing?${p}`);
+// Saved quiz definitions and generated play data.
+async function quizRequest(path, options = {}) {
+  const response = await fetch(`${apiBase()}${path}`, { cache: 'no-store', ...options,
+    headers: { 'ngrok-skip-browser-warning': '1', ...options.headers } });
+  if (response.status === 401) throw new Error('Use the quiz editor credentials configured on the server.');
+  const result = await response.json().catch(() => null);
+  if (!response.ok || result === null) throw new Error(result?.error ?? 'Could not reach the quiz service.');
+  return result;
 }
+
+export const getQuizSetup = () => quizRequest('/api/quiz-setup');
+export const getSavedQuizzes = () => quizRequest('/api/saved-quizzes');
+export const playSavedQuiz = (domain, name) =>
+  quizRequest(`/api/saved-quizzes/play?${new URLSearchParams({ domain, name })}`);
+export const saveQuiz = (definition, credentials) => quizRequest('/api/quiz-setup/save', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json', Authorization: `Basic ${credentials}` },
+  body: JSON.stringify(definition)
+});
 
 // --- Model builder (password-gated) -------------------------------------
 

@@ -7,12 +7,14 @@
   // onPrompt/onAnswer(path, checked) toggle membership in those arrays.
   let {
     type,
+    initialFields = null,
     path = '',
     promptFields,
     answerFields,
     onPrompt,
     onAnswer,
     depth = 0,
+    connectionMode = false,
     // Field paths to hide — the dimension(s) the current quiz group is scoped by are
     // constant across its members, so they'd be a degenerate prompt / giveaway answer.
     exclude = new Set()
@@ -23,16 +25,21 @@
   let open = $state({}); // full path -> expanded?
 
   onMount(async () => {
-    fields = (await getFields(type, path)) ?? [];
+    fields = initialFields ?? (await getFields(type, path)) ?? [];
     loading = false;
   });
 
   const full = (name) => (path ? `${path}.${name}` : name);
+  const leftLabel = $derived(connectionMode ? 'Card' : 'Query');
+  const rightLabel = $derived(connectionMode ? 'Connection' : 'Answer');
+  const cardField = (fieldPath) => !connectionMode || !answerFields.some(
+    (connection) => fieldPath === connection || fieldPath.startsWith(`${connection}.`));
+
 </script>
 
 {#if depth === 0}
   <div class="fhead">
-    <span class="fname">Field</span><span class="cb">Show</span><span class="cb">Guess</span>
+    <span class="fname">Field</span><span class="cb">{leftLabel}</span><span class="cb">{rightLabel}</span>
   </div>
 {/if}
 
@@ -44,18 +51,28 @@
     {#if !exclude.has(fp)}
     <div class="frow">
       <span class="fname" style="padding-left:{depth * 14}px">
-        {#if f.expandable}
+        {#if f.expandable && cardField(fp)}
           <button class="exp" onclick={() => (open = { ...open, [fp]: !open[fp] })} aria-label="expand">{open[fp] ? '▾' : '▸'}</button>
         {:else}
           <span class="exp"></span>
         {/if}
         <span class="nm" title={f.name}>{f.label ?? f.name}</span> <span class="kind">{f.kind}</span>
       </span>
-      <span class="cb"><input type="checkbox" checked={promptFields.includes(fp)} onchange={(e) => onPrompt(fp, e.currentTarget.checked)} /></span>
-      <span class="cb"><input type="checkbox" checked={answerFields.includes(fp)} onchange={(e) => onAnswer(fp, e.currentTarget.checked)} /></span>
+      <span class="cb">
+        {#if cardField(fp)}
+          <input type="checkbox" aria-label={`${leftLabel} field ${f.label ?? f.name}`}
+            checked={promptFields.includes(fp)} onchange={(e) => onPrompt(fp, e.currentTarget.checked)} />
+        {/if}
+      </span>
+      <span class="cb">
+        {#if !connectionMode || (depth === 0 && f.connection)}
+          <input type="checkbox" aria-label={`${rightLabel} field ${f.label ?? f.name}`}
+            checked={answerFields.includes(fp)} onchange={(e) => onAnswer(fp, e.currentTarget.checked)} />
+        {/if}
+      </span>
     </div>
-    {#if f.expandable && open[fp]}
-      <Self {type} path={fp} {promptFields} {answerFields} {onPrompt} {onAnswer} {exclude} depth={depth + 1} />
+    {#if f.expandable && open[fp] && cardField(fp)}
+      <Self {type} path={fp} {promptFields} {answerFields} {onPrompt} {onAnswer} {exclude} {connectionMode} depth={depth + 1} />
     {/if}
     {/if}
   {/each}
@@ -92,7 +109,7 @@
     white-space: nowrap;
   }
   .cb {
-    width: 48px;
+    width: 64px;
     flex: none;
     display: flex;
     justify-content: center;

@@ -150,9 +150,9 @@ class QuizFactoryConfiguredDomainTest {
         DomainModel domain = domain(List.of(person, office), offices);
 
         assertEquals(List.of(
-                        new QuizFactory.QuizClass("Person", 1),
-                        new QuizFactory.QuizClass("Office", 1)),
-                QuizFactory.quizClasses(domain));
+                        new QuizInputs.QuizClass("Person", 1),
+                        new QuizInputs.QuizClass("Office", 1)),
+                QuizInputs.classes(domain));
 
         QuizFactory.QuizSource people = QuizFactory.sourceFor(domain, "Person");
         assertEquals(List.of(person), people.instances());
@@ -208,9 +208,9 @@ class QuizFactoryConfiguredDomainTest {
                 return "Person".equals(type) || "Office".equals(type) ? "Record" : null;
             }
         };
-        assertEquals(List.of(new QuizFactory.QuizClass("Person", 1),
-                new QuizFactory.QuizClass("Office", 1), new QuizFactory.QuizClass("Record", 2)),
-                QuizFactory.quizClasses(domain));
+        assertEquals(List.of(new QuizInputs.QuizClass("Person", 1),
+                new QuizInputs.QuizClass("Office", 1), new QuizInputs.QuizClass("Record", 2)),
+                QuizInputs.classes(domain));
         assertEquals(List.of(person, office), QuizFactory.sourceFor(domain, "Record").instances());
         assertEquals(List.of("Person"), domain.servedTypes());
 
@@ -250,8 +250,8 @@ class QuizFactoryConfiguredDomainTest {
         var pool = new java.util.ArrayList<>(List.of(member, detail, annotation));
         var copy = project.copy();
         var loaded = domain.compile.transform.ProductCompiler.compile(copy, pool);
-        assertEquals(List.of(new QuizFactory.QuizClass("PublicAdmission", 1)),
-                QuizFactory.quizClasses(loaded), "eligibility follows role and configuration, not names");
+        assertEquals(List.of(new QuizInputs.QuizClass("PublicAdmission", 1)),
+                QuizInputs.classes(loaded), "eligibility follows role and configuration, not names");
         assertEquals(List.of(detail), loaded.instancesOf("Details"));
         assertEquals(List.of(member), loaded.instancesOf("MembershipRole"));
         assertThrows(IllegalArgumentException.class, () -> QuizFactory.sourceFor(loaded, "Details"));

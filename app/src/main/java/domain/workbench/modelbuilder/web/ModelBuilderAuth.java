@@ -16,14 +16,19 @@ public class ModelBuilderAuth extends BasicAuthenticator {
     private final String password;
 
     public ModelBuilderAuth() {
+        this(false);
+    }
+
+    /** Authoring requires a configured password even when read-only builder access has a development default. */
+    public ModelBuilderAuth(boolean requireConfiguredPassword) {
         super("modelbuilder");
         this.user = envOr("MODELBUILDER_USER", "builder");
-        this.password = envOr("MODELBUILDER_PASSWORD", "builder");
+        this.password = envOr("MODELBUILDER_PASSWORD", requireConfiguredPassword ? null : "builder");
     }
 
     @Override
     public boolean checkCredentials(String u, String p) {
-        return user.equals(u) && password.equals(p);
+        return password != null && user.equals(u) && password.equals(p);
     }
 
     private static String envOr(String key, String dflt) {
