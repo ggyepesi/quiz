@@ -6,6 +6,7 @@ import objectview.field.FieldPath;
 import objectview.field.ViewableContractFieldSet;
 import org.junit.jupiter.api.Test;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
@@ -14,6 +15,7 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SixDegreesPathsTest {
@@ -171,6 +173,43 @@ class SixDegreesPathsTest {
         var yesNo = SixDegreesPaths.connectivityRounds(countries, endpoints, List.of(sharedCurrency),
                 ignored -> null, ignored -> cards, 10, new Random(2));
         assertEquals(List.of(0, 0, 2), yesNo.stream().map(round -> round.steps().size()).sorted().toList());
+    }
+
+    /**
+     * A shared value linked every pair of cards that had it, so a value on 20,000 cards — a
+     * Yes/No field on a large class — needed about 200 million edges and ran the server out of
+     * memory. The value is now kept once with its members, and two members are still one step apart.
+     */
+    @Test void aValueSharedByTwentyThousandCardsStaysOneStepWithoutPairingEveryCard() {
+        var countries = new ArrayList<LanguageCountry>();
+        for (int i = 0; i < 20_000; i++) countries.add(new LanguageCountry("English " + i, "English"));
+        var bridge = new LanguageCountry("Bridge", "English", "Greek");
+        var greek = new LanguageCountry("Greek only", "Greek");
+        countries.add(bridge);
+        countries.add(greek);
+        var start = countries.getFirst();
+        var sharedLanguage = new ConnectionRule(FieldPath.of("languages"), ConnectionRule.Kind.SHARED_VALUE);
+        var cards = List.of(FieldPath.of(ViewableContractFieldSet.DISPLAY_KEY));
+
+        assertTimeoutPreemptively(Duration.ofSeconds(10), () -> {
+            var game = SixDegreesPaths.game(countries, List.of(start, greek), List.of(sharedLanguage),
+                    ignored -> null, ignored -> cards, 1, new Random(2));
+            assertEquals(1, game.rounds().size());
+            var steps = game.rounds().getFirst().steps();
+            assertEquals(List.of(bridge, greek), steps.stream().map(SixDegreesPaths.Step::to).toList(),
+                    steps.toString());
+            assertEquals(List.of(new SixDegreesPaths.Reason("Shared languages (English)", false, true)),
+                    steps.getFirst().reasons());
+
+            // Any other English card is one step from the start, and the hint still leads through the bridge.
+            var path = List.of(SixDegreesPaths.nodeKey(start));
+            var other = game.playGraph().next(path, SixDegreesPaths.nodeKey(greek),
+                    SixDegreesPaths.nodeKey(countries.get(19_999)));
+            assertEquals(countries.get(19_999), other.to());
+            assertEquals(bridge, game.playGraph().next(path, SixDegreesPaths.nodeKey(greek), null).to());
+            assertThrows(IllegalArgumentException.class, () -> game.playGraph().next(path,
+                    SixDegreesPaths.nodeKey(greek), SixDegreesPaths.nodeKey(greek)));
+        });
     }
 
     @Test void sharedLanguageRoundsVaryTheirDestinationsWhenSeveralAreReachable() {

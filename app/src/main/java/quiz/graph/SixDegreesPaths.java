@@ -7,11 +7,6 @@ import objectview.field.FieldSchema;
 import objectview.field.FieldSet;
 import objectview.field.LinkedTextSequence;
 import objectview.field.ValuePresence;
-import org.jgrapht.Graph;
-import org.jgrapht.alg.connectivity.ConnectivityInspector;
-import org.jgrapht.graph.SimpleGraph;
-import org.jgrapht.graph.MaskSubgraph;
-import org.jgrapht.traverse.BreadthFirstIterator;
 
 import java.lang.reflect.Array;
 import java.util.ArrayList;
@@ -25,6 +20,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.function.Predicate;
 import java.util.function.Function;
 import java.util.stream.Stream;
 import java.util.stream.IntStream;
@@ -79,15 +75,92 @@ public final class SixDegreesPaths {
     }
 
     private record Explanation(ConnectionRule rule, String relationship) { }
-    /** One undirected edge for the search, retaining every reason the cards are connected. */
+    /** The direct links between two cards, each with the cards whose field states it. */
     private static final class Edge {
         private final Map<Explanation, LinkedHashSet<Identity>> evidence = new LinkedHashMap<>();
     }
     private record SharedValue(ConnectionRule rule, Object key) { }
     private record SharedMembers(Explanation explanation, LinkedHashSet<Identity> members) { }
+
+    /**
+     * Cards connected by direct links and by shared values. A shared value is kept once with
+     * its members rather than as an edge between every pair of them: a value most cards share,
+     * such as a Yes/No field, would otherwise need a number of edges that grows with the square
+     * of its members. Two members of one shared value are still one step apart.
+     */
+    private static final class Connections {
+        private final Map<Identity, Map<Identity, Edge>> direct = new HashMap<>();
+        private final Map<Identity, List<SharedMembers>> shared = new HashMap<>();
+
+        boolean adjacent(Identity from, Identity to) {
+            return direct.getOrDefault(from, Map.of()).containsKey(to)
+                    || shared.getOrDefault(from, List.of()).stream().anyMatch(group -> group.members().contains(to));
+        }
+
+        List<Reason> reasons(Identity from, Identity to) {
+            var reasons = new ArrayList<Reason>();
+            var edge = direct.getOrDefault(from, Map.of()).get(to);
+            if (edge != null) {
+                edge.evidence.forEach((explanation, sources) -> reasons.add(
+                        new Reason(explanation.relationship(), sources.contains(from), sources.size() > 1)));
+            }
+            for (var group : shared.getOrDefault(from, List.of())) {
+                if (group.members().contains(to)) reasons.add(new Reason(group.explanation().relationship(), false, true));
+            }
+            return List.copyOf(reasons);
+        }
+
+        /**
+         * Breadth-first distances from {@code root}, skipping excluded cards. Each shared value
+         * is expanded once, from the first member the search reaches, so the search stays linear
+         * in the stored links and memberships.
+         */
+        Search search(Identity root, Predicate<Identity> excluded, int maxDepth, Identity stopAt) {
+            var search = new Search(new LinkedHashMap<>(), new HashMap<>());
+            var expanded = Collections.newSetFromMap(new java.util.IdentityHashMap<SharedMembers, Boolean>());
+            var queue = new java.util.ArrayDeque<Identity>();
+            search.depth().put(root, 0);
+            queue.add(root);
+            while (!queue.isEmpty()) {
+                Identity node = queue.poll();
+                if (node.equals(stopAt)) break;
+                int depth = search.depth().get(node);
+                if (depth >= maxDepth) continue;
+                var reach = new ArrayList<>(direct.getOrDefault(node, Map.of()).keySet());
+                for (var group : shared.getOrDefault(node, List.of())) {
+                    if (expanded.add(group)) reach.addAll(group.members());
+                }
+                for (Identity next : reach) {
+                    if (search.depth().containsKey(next) || excluded.test(next)) continue;
+                    search.depth().put(next, depth + 1);
+                    search.parent().put(next, node);
+                    queue.add(next);
+                }
+            }
+            return search;
+        }
+
+        /** The cards in each connected part of the graph. */
+        Map<Identity, Integer> components(Collection<Identity> cards) {
+            var component = new HashMap<Identity, Integer>();
+            int index = 0;
+            for (Identity card : cards) {
+                if (component.containsKey(card)) continue;
+                for (Identity reached : search(card, ignored -> false, Integer.MAX_VALUE, null).depth().keySet()) {
+                    component.put(reached, index);
+                }
+                index++;
+            }
+            return component;
+        }
+    }
+
+    /** Visited cards in breadth-first order with their distance and the card they were reached from. */
+    private record Search(LinkedHashMap<Identity, Integer> depth, Map<Identity, Identity> parent) { }
+
     private record Board(PlayGraph playGraph, List<Identity> candidates) {
         Map<Identity, Viewable> instances() { return playGraph.instances; }
-        Graph<Identity, Edge> graph() { return playGraph.graph; }
+        Connections graph() { return playGraph.graph; }
     }
     private record Pair(Identity start, Identity end) { }
 
@@ -120,16 +193,13 @@ public final class SixDegreesPaths {
         while (rounds.size() < count && !starts.isEmpty()) {
             for (var remaining = starts.iterator(); remaining.hasNext() && rounds.size() < count; ) {
                 Identity start = remaining.next();
-                var search = new BreadthFirstIterator<>(board.graph(), start);
+                var search = board.graph().search(start, ignored -> false, MAX_STEPS, null);
                 var destinations = new ArrayList<Identity>();
-                while (search.hasNext()) {
-                    Identity end = search.next();
-                    int steps = search.getDepth(end);
-                    if (steps > MAX_STEPS) break;
+                search.depth().forEach((end, steps) -> {
                     if (steps >= MIN_STEPS && candidates.contains(end) && !usedPairs.contains(new Pair(start, end))) {
                         destinations.add(end);
                     }
-                }
+                });
                 if (destinations.isEmpty()) {
                     remaining.remove();
                     continue;
@@ -138,7 +208,7 @@ public final class SixDegreesPaths {
                 Collections.shuffle(destinations, random);
                 Identity end = Collections.min(destinations,
                         Comparator.comparingInt(destination -> destinationUses.getOrDefault(destination, 0)));
-                rounds.add(round(search, board.instances(), start, end));
+                rounds.add(round(search, board.graph(), board.instances(), start, end));
                 usedPairs.add(new Pair(start, end));
                 usedPairs.add(new Pair(end, start));
                 destinationUses.merge(end, 1, Integer::sum);
@@ -157,7 +227,7 @@ public final class SixDegreesPaths {
     public static final class PlayGraph {
         private final Map<Identity, Viewable> instances;
         private final Map<String, Identity> keys = new HashMap<>();
-        private final Graph<Identity, Edge> graph;
+        private final Connections graph;
 
         private PlayGraph(Map<Identity, Viewable> instances, List<ConnectionRule> connections,
                 Function<Viewable, FieldSchema> schemas, boolean playable) {
@@ -168,14 +238,14 @@ public final class SixDegreesPaths {
 
         /** Apply a guess or suggest one step along a shortest continuation of the current path. */
         public Step next(List<String> travelled, String destination, String guess) {
-            if (travelled == null || travelled.isEmpty() || travelled.size() > instances.size()) {
+            if (graph == null || travelled == null || travelled.isEmpty() || travelled.size() > instances.size()) {
                 throw new IllegalArgumentException("The current path is unavailable. Restart this round.");
             }
             var visited = new HashSet<Identity>();
             Identity from = null;
             for (String key : travelled) {
                 Identity current = keys.get(key);
-                if (current == null || !visited.add(current) || from != null && !graph.containsEdge(from, current)) {
+                if (current == null || !visited.add(current) || from != null && !graph.adjacent(from, current)) {
                     throw new IllegalArgumentException("The current path is unavailable. Restart this round.");
                 }
                 from = current;
@@ -188,20 +258,15 @@ public final class SixDegreesPaths {
                 Identity to = keys.get(guess);
                 if (to == null) throw new IllegalArgumentException("Choose a card from the list.");
                 if (visited.contains(to)) throw new IllegalArgumentException("That card is already on your path.");
-                Edge edge = graph.getEdge(from, to);
-                if (edge == null) throw new IllegalArgumentException("That card is not connected to the current node.");
-                return step(instances, from, to, edge);
+                if (!graph.adjacent(from, to)) throw new IllegalArgumentException("That card is not connected to the current node.");
+                return step(instances, graph, from, to);
             }
             // Search back from the destination. The current node's parent is the
             // next node to visit, and the earlier guesses are excluded from the search.
             visited.remove(from);
-            var search = new BreadthFirstIterator<>(new MaskSubgraph<>(graph, visited::contains, ignored -> false), goal);
-            while (search.hasNext()) {
-                if (search.next().equals(from)) {
-                    return step(instances, from, search.getParent(from), search.getSpanningTreeEdge(from));
-                }
-            }
-            return null;
+            var search = graph.search(goal, visited::contains, Integer.MAX_VALUE, from);
+            Identity next = search.parent().get(from);
+            return next == null ? null : step(instances, graph, from, next);
         }
     }
 
@@ -214,12 +279,8 @@ public final class SixDegreesPaths {
         Board board = board(loaded, endpoints, connections, schemas, cardFields, random);
         if (board.candidates().size() < 2) return List.of();
 
-        var components = new ConnectivityInspector<>(board.graph()).connectedSets();
-        Map<Identity, Integer> componentByVertex = new HashMap<>();
-        for (int index = 0; index < components.size(); index++) {
-            for (Identity vertex : components.get(index)) componentByVertex.put(vertex, index);
-        }
         var candidates = board.candidates();
+        var componentByVertex = board.graph().components(candidates);
         int[] component = candidates.stream().mapToInt(componentByVertex::get).toArray();
         var connected = pairs(candidates, component, true, count);
         var disconnected = pairs(candidates, component, false, count);
@@ -269,13 +330,9 @@ public final class SixDegreesPaths {
     }
 
     private static Round connectedRound(Board board, Pair pair) {
-        var search = new BreadthFirstIterator<>(board.graph(), pair.start());
-        while (search.hasNext()) {
-            if (search.next().equals(pair.end())) {
-                return round(search, board.instances(), pair.start(), pair.end());
-            }
-        }
-        throw new IllegalStateException("No path inside a connected component");
+        var search = board.graph().search(pair.start(), ignored -> false, Integer.MAX_VALUE, pair.end());
+        if (!search.depth().containsKey(pair.end())) throw new IllegalStateException("No path inside a connected component");
+        return round(search, board.graph(), board.instances(), pair.start(), pair.end());
     }
 
     private static Board board(Collection<? extends Viewable> loaded, Collection<? extends Viewable> endpoints,
@@ -302,10 +359,9 @@ public final class SixDegreesPaths {
                 && ValuePresence.isPresent(FieldAccess.getPathValues(value, path, schemas)));
     }
 
-    private static Graph<Identity, Edge> graph(Map<Identity, Viewable> instances,
+    private static Connections graph(Map<Identity, Viewable> instances,
             List<ConnectionRule> connections, Function<Viewable, FieldSchema> schemas) {
-        var graph = new SimpleGraph<Identity, Edge>(null, null, false);
-        instances.keySet().forEach(graph::addVertex);
+        var graph = new Connections();
         Map<SharedValue, SharedMembers> shared = new LinkedHashMap<>();
         instances.forEach((source, value) -> {
             var fields = FieldSet.of(value, schemas.apply(value));
@@ -335,22 +391,21 @@ public final class SixDegreesPaths {
             }
         });
         for (var group : shared.values()) {
-            var members = List.copyOf(group.members());
-            for (int i = 0; i < members.size() - 1; i++) {
-                for (int j = i + 1; j < members.size(); j++) {
-                    connect(graph, members.get(i), members.get(j), group.explanation(), null);
-                }
+            if (group.members().size() < 2) continue;
+            for (Identity member : group.members()) {
+                graph.shared.computeIfAbsent(member, ignored -> new ArrayList<>()).add(group);
             }
         }
         return graph;
     }
 
-    private static void connect(Graph<Identity, Edge> graph, Identity from, Identity to,
+    private static void connect(Connections graph, Identity from, Identity to,
                                 Explanation explanation, Identity subject) {
-        var edge = graph.getEdge(from, to);
+        var edge = graph.direct.computeIfAbsent(from, ignored -> new HashMap<>()).get(to);
         if (edge == null) {
             edge = new Edge();
-            graph.addEdge(from, to, edge);
+            graph.direct.get(from).put(to, edge);
+            graph.direct.computeIfAbsent(to, ignored -> new HashMap<>()).put(from, edge);
         }
         edge.evidence.computeIfAbsent(explanation, ignored -> new LinkedHashSet<>()).add(subject);
     }
@@ -374,29 +429,19 @@ public final class SixDegreesPaths {
         return value instanceof CharSequence text ? text.toString() : value;
     }
 
-    private static Round round(BreadthFirstIterator<Identity, Edge> search, Map<Identity, Viewable> instances,
+    private static Round round(Search search, Connections graph, Map<Identity, Viewable> instances,
             Identity start, Identity end) {
         List<Step> steps = new ArrayList<>();
         for (Identity to = end; !to.equals(start); ) {
-            Identity from = search.getParent(to);
-            Edge edge = search.getSpanningTreeEdge(to);
-            steps.add(step(instances, from, to, edge));
+            Identity from = search.parent().get(to);
+            steps.add(step(instances, graph, from, to));
             to = from;
         }
         Collections.reverse(steps);
         return new Round(instances.get(start), instances.get(end), List.copyOf(steps));
     }
 
-    private static Step step(Map<Identity, Viewable> instances, Identity from, Identity to, Edge edge) {
-        return new Step(instances.get(from), instances.get(to), reasons(edge, from));
-    }
-
-    private static List<Reason> reasons(Edge edge, Identity from) {
-        return edge.evidence.entrySet().stream().map(entry -> {
-            var explanation = entry.getKey();
-            var sources = entry.getValue();
-            return new Reason(explanation.relationship(), sources.contains(from),
-                    explanation.rule().kind() == ConnectionRule.Kind.SHARED_VALUE || sources.size() > 1);
-        }).toList();
+    private static Step step(Map<Identity, Viewable> instances, Connections graph, Identity from, Identity to) {
+        return new Step(instances.get(from), instances.get(to), graph.reasons(from, to));
     }
 }
