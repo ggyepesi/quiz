@@ -11,6 +11,7 @@ import quiz.QuizCategories;
 import quiz.QuizInputs;
 import quiz.QuizHints;
 import quiz.model.QuizMode;
+import quiz.graph.ConnectionRule;
 import quiz.graph.SixDegreesPaths;
 
 import java.io.IOException;
@@ -26,7 +27,9 @@ final class SavedQuizzes {
     record Definition(String name, String className, QuizMode mode, String group,
                       List<String> queryFields, List<String> answerFields, int size,
                       @JsonInclude(JsonInclude.Include.NON_EMPTY)
-                      List<String> connectionFields, String hintField,
+                      List<String> connectionFields,
+                      @JsonInclude(JsonInclude.Include.NON_EMPTY)
+                      List<String> sharedValueFields, String hintField,
                       @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean hideQueryLinks,
                       @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean hideAnswerLinks) {
         Definition {
@@ -35,11 +38,14 @@ final class SavedQuizzes {
             queryFields = queryFields == null ? List.of() : List.copyOf(queryFields);
             answerFields = answerFields == null ? List.of() : List.copyOf(answerFields);
             connectionFields = connectionFields == null ? List.of() : List.copyOf(connectionFields);
+            sharedValueFields = sharedValueFields == null ? List.of() : List.copyOf(sharedValueFields);
             hintField = hintField == null || hintField.isBlank() ? null : hintField.strip();
         }
     }
 
     record SaveRequest(String domain, Definition quiz) { }
+    record NodeRequest(String domain, String name, List<String> path, String endNode, String guess) { }
+    record NextNode(ConnectionGame.Step step) { }
     record Saved(Definition quiz, int count) { }
     record DomainQuizzes(String domain, List<Definition> quizzes) { }
     record Format(QuizMode mode, String label, int defaultSize, int min, int max) {
@@ -57,6 +63,9 @@ final class SavedQuizzes {
     private final ViewableStore instances;
     private final Map<String, List<String>> classes;
     private final ObjectMapper json = ViewableJson.mapper();
+    private volatile ConnectionGraph lastConnectionGraph;
+
+    private record ConnectionGraph(String domain, Definition definition, SixDegreesPaths.PlayGraph graph) { }
 
     SavedQuizzes(DomainStorage storage, ViewableStore instances, Map<String, List<String>> classes) {
         this.storage = storage;
@@ -84,6 +93,39 @@ final class SavedQuizzes {
     Definition find(String domain, String name) throws IOException {
         if (!classes.containsKey(domain) || name == null) return null;
         return definitions(domain).stream().filter(quiz -> quiz.name().equals(name)).findFirst().orElse(null);
+    }
+
+    QuizGame play(String domain, Definition quiz) throws Exception {
+        var game = generate(domain, quiz);
+        if (game instanceof ConnectionGame connection && connection.playGraph() != null) {
+            lastConnectionGraph = new ConnectionGraph(domain, quiz, connection.playGraph());
+        }
+        return game;
+    }
+
+    NextNode nextNode(NodeRequest request) throws Exception {
+        if (request == null) throw new IllegalArgumentException("The current round is unavailable.");
+        var quiz = find(request.domain(), request.name());
+        if (quiz == null || quiz.mode() != QuizMode.SIX_DEGREES) {
+            throw new IllegalArgumentException("This Six Degrees quiz could not be found.");
+        }
+        var cached = lastConnectionGraph;
+        if (cached == null || !cached.domain().equals(request.domain()) || !cached.definition().equals(quiz)) {
+            var address = new ViewableStore.Address(request.domain(), quiz.className());
+            var renderer = instances.renderer(address);
+            cached = new ConnectionGraph(request.domain(), quiz, SixDegreesPaths.playGraph(
+                    instances.list(address), connectionRules(quiz), renderer::schema));
+            lastConnectionGraph = cached;
+        }
+        var step = cached.graph().next(request.path(), request.endNode(), request.guess());
+        return new NextNode(step == null ? null : ConnectionGame.Step.of(step));
+    }
+
+    private static List<ConnectionRule> connectionRules(Definition quiz) {
+        return Stream.concat(
+                quiz.connectionFields().stream().map(field -> new ConnectionRule(FieldPath.parse(field), ConnectionRule.Kind.RELATION)),
+                quiz.sharedValueFields().stream().map(field -> new ConnectionRule(FieldPath.parse(field), ConnectionRule.Kind.SHARED_VALUE)))
+                .distinct().toList();
     }
 
     Saved save(SaveRequest request) throws Exception {
@@ -135,8 +177,9 @@ final class SavedQuizzes {
         var query = quiz.queryFields().stream().map(FieldPath::parse).distinct()
                 .filter(path -> categoryPath == null || !path.startsWith(categoryPath)).toList();
         var answers = quiz.answerFields().stream().map(FieldPath::parse).distinct().toList();
-        var connections = quiz.connectionFields().stream().map(FieldPath::parse).distinct().toList();
-        var responseFields = usesConnections ? connections : categorize
+        var connections = connectionRules(quiz);
+        var connectionPaths = connections.stream().map(ConnectionRule::field).distinct().toList();
+        var responseFields = usesConnections ? connectionPaths : categorize
                 ? (categoryPath == null ? List.<FieldPath>of() : List.of(categoryPath)) : answers;
         var used = Stream.concat(query.stream(), responseFields.stream()).distinct().toList();
         var hintPath = quiz.hintField() == null ? null : FieldPath.parse(quiz.hintField());
@@ -148,7 +191,10 @@ final class SavedQuizzes {
             if (query.isEmpty() || connections.isEmpty()) {
                 throw new IllegalArgumentException("Select at least one card field and one connection field.");
             }
-            if (query.stream().anyMatch(card -> connections.stream().anyMatch(card::startsWith))) {
+            if (connectionPaths.size() != connections.size()) {
+                throw new IllegalArgumentException("Choose one connection rule per field.");
+            }
+            if (query.stream().anyMatch(card -> connectionPaths.stream().anyMatch(card::startsWith))) {
                 throw new IllegalArgumentException("Keep the connection fields off the cards so they stay hidden until reveal.");
             }
         } else if (categorize) {
@@ -176,10 +222,13 @@ final class SavedQuizzes {
             }
         }
         if (usesConnections) {
-            var references = renderer.selectableFields(sample, null).stream()
-                    .filter(SixDegreesPaths::connectionField).map(field -> FieldPath.of(field.name())).toList();
-            if (!references.containsAll(connections)) {
-                throw new IllegalArgumentException("Choose top-level reference fields for the connections.");
+            var fields = renderer.selectableFields(sample, null);
+            for (var rule : connections) {
+                if (fields.stream().noneMatch(field -> field.name().equals(rule.field().leaf()) && rule.supports(field))) {
+                    throw new IllegalArgumentException(rule.kind() == ConnectionRule.Kind.RELATION
+                            ? "Choose top-level reference fields for direct links."
+                            : "Choose top-level fields with comparable values for shared-value connections.");
+                }
             }
             boolean yesNo = quiz.mode() == QuizMode.CONNECTIVITY;
             var game = ConnectionGame.generate(renderer, address, values, instances.members(address, quiz.group()),

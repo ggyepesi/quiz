@@ -4,6 +4,7 @@ import domain.group.ViewableGroup;
 import objectview.ViewableAdapter;
 import objectview.annotations.Reference;
 import objectview.field.FieldPath;
+import quiz.graph.ConnectionRule;
 import objectview.field.ViewableContractFieldSet;
 import objectview.render.Card;
 import objectview.render.TextBlock;
@@ -11,6 +12,7 @@ import objectview.viewconfig.ViewConfig;
 import org.junit.jupiter.api.Test;
 
 import javax.swing.JButton;
+import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.SwingUtilities;
 import java.awt.Component;
@@ -31,13 +33,19 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 class QuizSixDegreesTest {
-    @Test void desktopRevealsSeparateStepsUsingTheSamePathFinderAsPlay() throws Exception {
+    private static ConnectionRule relation(String field) {
+        return new ConnectionRule(FieldPath.of(field), ConnectionRule.Kind.RELATION);
+    }
+
+    @Test void desktopAcceptsGuessesAndCanUndoADeadEndBeforeRevealingTheNextNode() throws Exception {
         assumeFalse(GraphicsEnvironment.isHeadless());
         var first = new Character("First");
         var parent = new Character("Parent");
         var last = new Character("Last");
         first.father = parent;
         last.mother = parent;
+        var deadEnd = new Character("Dead end");
+        parent.father = deadEnd;
         var group = new ViewableGroup("Endpoints");
         group.addMember(first, false);
         group.addMember(last, false);
@@ -46,21 +54,27 @@ class QuizSixDegreesTest {
         config.addField(ViewableContractFieldSet.DISPLAY_KEY, ViewConfig.leaf());
         var ref = new AtomicReference<QuizSixDegrees>();
         SwingUtilities.invokeAndWait(() -> ref.set(new QuizSixDegrees(config, group,
-                Map.of("First", first, "Parent", parent, "Last", last), List.of(first, parent, last),
-                List.of(FieldPath.of("father"), FieldPath.of("mother")))));
+                Map.of("First", first, "Parent", parent, "Last", last), List.of(first, parent, last, deadEnd),
+                List.of(relation("father"), relation("mother")))));
         var quiz = ref.get();
         try {
             assertNull(quiz.prepareQuiz());
             quiz.run();
             SwingUtilities.invokeAndWait(() -> {
                 assertTrue(steps(quiz).isEmpty());
-                button(quiz, "Reveal next step").doClick(0);
+                enter(quiz, "Parent");
                 assertEquals(1, steps(quiz).size());
                 assertTrue(steps(quiz).getFirst().endsWith("→ Parent"));
-                button(quiz, "Show answer").doClick(0);
+                enter(quiz, "Dead end");
+                assertEquals(2, steps(quiz).size());
+                button(quiz, "Reveal next node").doClick(0);
+                assertTrue(labels(quiz).anyMatch(label -> label.contains("Dead end. Undo a step")));
+                button(quiz, "Undo last step").doClick(0);
+                assertEquals(1, steps(quiz).size());
+                button(quiz, "Reveal next node").doClick(0);
                 assertEquals(2, steps(quiz).size());
                 assertTrue(steps(quiz).getLast().startsWith("Parent ←"));
-                assertFalse(button(quiz, "Reveal next step").isEnabled());
+                assertFalse(button(quiz, "Reveal next node").isEnabled());
                 assertFalse(button(quiz, "Show answer").isEnabled());
             });
         } finally {
@@ -80,7 +94,7 @@ class QuizSixDegreesTest {
         config.addField("clue", ViewConfig.leaf());
         var ref = new AtomicReference<QuizSixDegrees>();
         SwingUtilities.invokeAndWait(() -> ref.set(new QuizSixDegrees(config, null, Map.of(),
-                List.of(first, middle, last), List.of(FieldPath.of("father")))));
+                List.of(first, middle, last), List.of(relation("father")))));
         var quiz = ref.get();
         try {
             assertNotNull(quiz.prepareQuiz());
@@ -120,6 +134,13 @@ class QuizSixDegreesTest {
     private static JButton button(QuizSixDegrees quiz, String label) {
         return descendants(quiz.frame).filter(JButton.class::isInstance).map(JButton.class::cast)
                 .filter(button -> label.equals(button.getText())).findFirst().orElseThrow();
+    }
+
+    private static void enter(QuizSixDegrees quiz, String name) {
+        var picker = descendants(quiz.frame).filter(JComboBox.class::isInstance)
+                .map(JComboBox.class::cast).findFirst().orElseThrow();
+        picker.getEditor().setItem(name);
+        button(quiz, "Add node").doClick(0);
     }
 
     private static Stream<Component> descendants(Component component) {

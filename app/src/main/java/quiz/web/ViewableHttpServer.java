@@ -12,7 +12,7 @@ import domain.workbench.modelbuilder.web.ModelBuilderApi;
 import domain.workbench.modelbuilder.web.ModelBuilderAuth;
 import objectview.media.ImageRef;
 import objectview.Viewable;
-import quiz.graph.SixDegreesPaths;
+import quiz.graph.ConnectionRule;
 import quiz.ordering.EqualValuePolicy;
 import quiz.ordering.OrderKey;
 import quiz.ordering.OrderValueType;
@@ -101,6 +101,7 @@ public class ViewableHttpServer {
             secured("/api/quiz-setup/save", this::handleSaveQuiz, quizAuthors);
             context("/api/saved-quizzes", this::handleSavedQuizzes);
             context("/api/saved-quizzes/play", this::handlePlaySavedQuiz);
+            context("/api/saved-quizzes/next-node", this::handleNextQuizNode);
         }
         context("/api/fields", this::handleFields);
         context("/api/groups", this::handleGroups);
@@ -406,7 +407,8 @@ public class ViewableHttpServer {
                 String kind = ViewableJson.webKind(field);
                 out.add(Map.of("name", field.name(), "label", field.label(), "kind", kind,
                         "expandable", "ref".equals(kind) || "refs".equals(kind),
-                        "connection", SixDegreesPaths.connectionField(field)));
+                        "connection", ConnectionRule.Kind.RELATION.supports(field),
+                        "sharedValueConnection", ConnectionRule.Kind.SHARED_VALUE.supports(field)));
             }
             writeJson(ex, 200, out);
         } catch (Exception e) {
@@ -509,12 +511,31 @@ public class ViewableHttpServer {
                 writeJson(ex, 404, Map.of("error", "This saved quiz could not be found."));
                 return;
             }
-            writeQuizGame(ex, savedQuizzes.generate(domain, quiz),
+            writeQuizGame(ex, savedQuizzes.play(domain, quiz),
                     new ViewableStore.Address(domain, quiz.className()));
         } catch (IllegalArgumentException e) {
             writeJson(ex, 400, Map.of("error", e.getMessage()));
         } catch (Exception e) {
             writeJson(ex, 500, Map.of("error", "Could not open the saved quiz."));
+        }
+    }
+
+    private void handleNextQuizNode(HttpExchange ex) throws IOException {
+        if (!quizMethod(ex, "POST")) return;
+        try (var body = ex.getRequestBody()) {
+            int maximum = 32 * 1024;
+            byte[] data = body.readNBytes(maximum + 1);
+            if (data.length > maximum) {
+                writeJson(ex, 413, Map.of("error", "The current path is too long."));
+                return;
+            }
+            writeJson(ex, 200, savedQuizzes.nextNode(mapper.readValue(data, SavedQuizzes.NodeRequest.class)));
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            writeJson(ex, 400, Map.of("error", "The current path could not be read."));
+        } catch (IllegalArgumentException e) {
+            writeJson(ex, 400, Map.of("error", e.getMessage()));
+        } catch (Exception e) {
+            writeJson(ex, 500, Map.of("error", "Could not check the next node."));
         }
     }
 

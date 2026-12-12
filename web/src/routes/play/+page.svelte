@@ -1,6 +1,6 @@
 <script>
   import { onMount } from 'svelte';
-  import { getSavedQuizzes, playSavedQuiz } from '$lib/api.js';
+  import { getSavedQuizzes, nextSavedQuizNode, playSavedQuiz } from '$lib/api.js';
   import MultipleChoicePlayer from '$lib/quiz/MultipleChoicePlayer.svelte';
   import PairingPlayer from '$lib/quiz/PairingPlayer.svelte';
   import ConnectionPlayer from '$lib/quiz/ConnectionPlayer.svelte';
@@ -57,7 +57,8 @@
       {#if current.quiz.mode === 'PAIRS'}
         <PairingPlayer {game} {replay} {leave} />
       {:else if usesConnectionFields(current.quiz.mode)}
-        <ConnectionPlayer {game} {replay} {leave} yesNo={isConnectivity(current.quiz.mode)} />
+        <ConnectionPlayer {game} {replay} {leave} yesNo={isConnectivity(current.quiz.mode)}
+          nextNode={(path, endNode, guess) => nextSavedQuizNode(current.domain, current.quiz.name, path, endNode, guess)} />
       {:else}
         <MultipleChoicePlayer {game} {replay} {leave} mode={current.quiz.mode} />
       {/if}

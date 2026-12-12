@@ -214,6 +214,20 @@ class SavedQuizzesTest {
             assertEquals(round.path("steps").get(0).path("from").asText(),
                     round.path("start").get(0).path("value").asText());
             assertEquals("Display label", round.path("start").get(0).path("heading").asText());
+            assertFalse(game.has("playGraph"), "Only the server needs the graph");
+            assertEquals(4, game.path("nodeChoices").size());
+            String start = round.path("startNode").asText();
+            String end = round.path("endNode").asText();
+            var wrong = nextNode(client, server, List.of(start), end, end);
+            assertEquals(400, wrong.statusCode(), wrong.body());
+            assertTrue(json(wrong).path("error").asText().contains("not connected"));
+            var hint = nextNode(client, server, List.of(start), end, null);
+            assertEquals(200, hint.statusCode(), hint.body());
+            var first = json(hint).path("step");
+            assertEquals("Greece question 2", first.path("to").asText());
+            var accepted = nextNode(client, server, List.of(start, first.path("toNode").asText()), end, end);
+            assertEquals(200, accepted.statusCode(), accepted.body());
+            assertEquals(end, json(accepted).path("step").path("toNode").asText());
 
             var nested = post(client, server, definition.replace(TITLE, "Nested card fields")
                     .replace("@view:display", "related.clue"), true);
@@ -254,6 +268,45 @@ class SavedQuizzesTest {
                     pathSizes.add(round.path("steps").size());
                 }
                 assertEquals(List.of(0, 0, 0, 1, 1, 2), pathSizes.stream().sorted().toList());
+            } finally {
+                server.stop();
+            }
+        }
+    }
+
+    @Test void mixedConnectionRulesSurviveSaveAndReopenAndExplainOneEdge() throws Exception {
+        var storage = DomainStorage.in(directory.toFile());
+        try (var client = HttpClient.newHttpClient()) {
+            var server = start(storage, true);
+            try {
+                var fields = json(get(client, server, "/api/fields?type=Greece%3ACharacter"));
+                var codes = values(fields).filter(field -> field.path("name").asText().equals("codes"))
+                        .findFirst().orElseThrow();
+                assertTrue(codes.path("sharedValueConnection").asBoolean());
+                assertFalse(codes.path("connection").asBoolean());
+                String definition = ViewableJson.mapper().writeValueAsString(Map.of("domain", "Greece", "quiz", Map.of(
+                        "name", TITLE, "className", "Character", "mode", "SIX_DEGREES", "size", 4,
+                        "group", "All Character/Selected endpoints", "queryFields", List.of("@view:display"),
+                        "connectionFields", List.of("father"), "sharedValueFields", List.of("codes"))));
+                var saved = post(client, server, definition, true);
+                assertEquals(201, saved.statusCode(), saved.body());
+                assertEquals(1, json(saved).path("count").asInt());
+                assertEquals("codes", json(saved).path("quiz").path("sharedValueFields").get(0).asText());
+            } finally {
+                server.stop();
+            }
+
+            server = start(storage, true);
+            try {
+                var game = json(get(client, server, play("Greece")));
+                var steps = game.path("rounds").get(0).path("steps");
+                assertEquals(2, steps.size());
+                var direct = values(steps).filter(step -> step.path("relationship").asText().equals("father"))
+                        .findFirst().orElseThrow();
+                assertEquals("Shared codes (X)", direct.path("additionalReasons").get(0).path("relationship").asText());
+                assertTrue(direct.path("additionalReasons").get(0).path("undirected").asBoolean());
+                assertTrue(values(steps).anyMatch(step -> step.path("undirected").asBoolean()
+                        && step.path("relationship").asText().equals("Shared codes (Y)")));
             } finally {
                 server.stop();
             }
@@ -375,6 +428,15 @@ class SavedQuizzesTest {
         return client.send(request, HttpResponse.BodyHandlers.ofString());
     }
 
+    private static HttpResponse<String> nextNode(HttpClient client, ViewableHttpServer server, List<String> path,
+            String end, String guess) throws Exception {
+        var action = new SavedQuizzes.NodeRequest("Greece", TITLE, path, end, guess);
+        var request = request(server, "/api/saved-quizzes/next-node", false)
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(ViewableJson.mapper().writeValueAsString(action))).build();
+        return client.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
     private static JsonNode json(HttpResponse<String> response) throws IOException {
         return ViewableJson.mapper().readTree(response.body());
     }
@@ -391,6 +453,7 @@ class SavedQuizzesTest {
         private final String clue;
         private final String sharedPrompt;
         private final String kind;
+        private final List<String> codes;
         private final objectview.media.MediaValue emblem;
         private LinkedTextSequence linkedStory;
         @Reference private Character father;
@@ -404,6 +467,12 @@ class SavedQuizzesTest {
             clue = index == 1 ? "First clue" : " ";
             sharedPrompt = index < 3 ? "shared" : question;
             kind = index < 3 ? "Mortal" : "Deity";
+            codes = switch (index) {
+                case 1 -> List.of("X");
+                case 2 -> List.of("X", "Y");
+                case 3 -> List.of("Y");
+                default -> List.of(" ");
+            };
             emblem = new objectview.media.MediaValueData("Emblem " + index, "https://example.org/" + index + ".png", false);
         }
 

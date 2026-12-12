@@ -1,12 +1,12 @@
 package quiz;
 
 import objectview.Viewable;
-import objectview.field.FieldPath;
 import objectview.field.FieldSchema;
 import objectview.group.ViewableGroup;
 import objectview.render.Card;
 import objectview.utils.swing.GridBagUtils;
 import objectview.viewconfig.ViewConfig;
+import quiz.graph.ConnectionRule;
 import quiz.graph.SixDegreesPaths;
 import quiz.ui.QuizCardRole;
 import quiz.ui.ShowAnswerAction;
@@ -14,6 +14,7 @@ import quiz.ui.HintPanel;
 
 import javax.swing.*;
 import java.awt.*;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -22,22 +23,27 @@ import java.util.function.Function;
 public class QuizSixDegrees extends Quiz {
     private static final int ROUNDS = 10;
     private final Collection<? extends Viewable> loaded;
-    private final List<FieldPath> connections;
+    private final List<ConnectionRule> connections;
     private Function<Viewable, FieldSchema> schemas = value -> null;
     private List<SixDegreesPaths.Round> rounds;
+    private SixDegreesPaths.PlayGraph playGraph;
+    private List<SixDegreesPaths.Choice> choices;
     private int roundIndex;
     private SixDegreesPaths.Round current;
 
     private JPanel pathPanel;
     private JButton revealNextButton;
     private ShowAnswerAction showAnswer;
-    private JButton nextButton;
-
-    private int revealedEdges = 0;
+    private JButton addNodeButton;
+    private JButton undoButton;
+    private JComboBox<SixDegreesPaths.Choice> nodePicker;
+    private JLabel feedback;
+    private final List<SixDegreesPaths.Step> path = new ArrayList<>();
+    private boolean shown;
 
     QuizSixDegrees(ViewConfig viewConfig, ViewableGroup<?> group,
                    Map<String, ? extends Viewable> viewables, Collection<? extends Viewable> loaded,
-                   List<FieldPath> connections) {
+                   List<ConnectionRule> connections) {
         super(viewConfig, viewConfig, group, viewables, true);
         frame.setTitle("Six Degrees");
         this.loaded = loaded;
@@ -47,8 +53,11 @@ public class QuizSixDegrees extends Quiz {
     @Override public String prepareQuiz() {
         if (connections.isEmpty()) return "Select at least one connection field.";
         var endpoints = group == null ? loaded : group.getMembers();
-        rounds = SixDegreesPaths.rounds(loaded, endpoints, connections, schemas,
+        var game = SixDegreesPaths.game(loaded, endpoints, connections, schemas,
                 value -> keyExtractor.cardPaths(value, queryConfig), ROUNDS, random);
+        rounds = game.rounds();
+        playGraph = game.playGraph();
+        choices = SixDegreesPaths.choices(loaded);
         return rounds.isEmpty() ? "No pairs are connected in two to six steps using these fields and group." : null;
     }
 
@@ -74,7 +83,8 @@ public class QuizSixDegrees extends Quiz {
         }
 
         current = rounds.get(roundIndex++);
-        revealedEdges = 0;
+        path.clear();
+        shown = false;
 
         frame.getContentPane().removeAll();
 
@@ -108,7 +118,7 @@ public class QuizSixDegrees extends Quiz {
 
         pathPanel = new JPanel();
         pathPanel.setLayout(new BoxLayout(pathPanel, BoxLayout.Y_AXIS));
-        pathPanel.setBorder(BorderFactory.createTitledBorder("Shortest path"));
+        pathPanel.setBorder(BorderFactory.createTitledBorder("Your path"));
 
         JScrollPane pathScroll = new JScrollPane(pathPanel);
 
@@ -118,22 +128,52 @@ public class QuizSixDegrees extends Quiz {
                 GridBagConstraints.BOTH,
                 new Insets(12, 8, 12, 8)));
 
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.CENTER, 12, 8));
+        JPanel controls = new JPanel(new BorderLayout());
+        JPanel nextNode = new JPanel(new FlowLayout(FlowLayout.CENTER, 8, 4));
+        nodePicker = new JComboBox<>(choices.toArray(SixDegreesPaths.Choice[]::new));
+        nodePicker.setEditable(true);
+        nodePicker.setSelectedIndex(-1);
+        var nextLabel = new JLabel("Next node");
+        nextLabel.setLabelFor(nodePicker);
+        addNodeButton = new JButton("Add node");
+        addNodeButton.addActionListener(event -> guessNode());
+        if (nodePicker.getEditor().getEditorComponent() instanceof JTextField text) {
+            text.setColumns(20);
+            text.addActionListener(event -> {
+                if (!nodePicker.isPopupVisible() && addNodeButton.isEnabled()) guessNode();
+            });
+        }
+        feedback = new JLabel(" ", SwingConstants.CENTER);
+        nextNode.add(nextLabel);
+        nextNode.add(nodePicker);
+        nextNode.add(addNodeButton);
+        controls.add(nextNode, BorderLayout.NORTH);
+        controls.add(feedback, BorderLayout.CENTER);
 
-        revealNextButton = new JButton("Reveal next step");
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.CENTER, 12, 8));
+        revealNextButton = new JButton("Reveal next node");
         showAnswer = new ShowAnswerAction(this::revealAll);
-        nextButton = new JButton("Next");
+        var nextButton = new JButton(roundIndex < rounds.size() ? "Next round" : "Finish");
+        undoButton = new JButton("Undo last step");
 
         revealNextButton.addActionListener(e -> revealNext());
+        undoButton.addActionListener(e -> {
+            if (path.isEmpty() || shown) return;
+            path.removeLast();
+            feedback.setText("Last step undone.");
+            repaintPath();
+        });
         nextButton.addActionListener(e -> drawNextRound());
 
         var hint = HintPanel.button(leftHint, rightHint);
         if (hint != null) buttons.add(hint);
         buttons.add(revealNextButton);
+        buttons.add(undoButton);
         buttons.add(new JButton(showAnswer));
         buttons.add(nextButton);
+        controls.add(buttons, BorderLayout.SOUTH);
 
-        main.add(buttons, GridBagUtils.weighted(
+        main.add(controls, GridBagUtils.weighted(
                 0, 3, 2.0, 0.0,
                 GridBagConstraints.CENTER,
                 GridBagConstraints.HORIZONTAL,
@@ -145,8 +185,7 @@ public class QuizSixDegrees extends Quiz {
                 GridBagConstraints.BOTH,
                 new Insets(0, 0, 0, 0)));
 
-        frame.revalidate();
-        frame.repaint();
+        repaintPath();
     }
 
     private Card endpointCard(Viewable endpoint) {
@@ -156,25 +195,68 @@ public class QuizSixDegrees extends Quiz {
                 keyExtractor.cardPaths(endpoint, queryConfig));
     }
 
-    private void revealNext() {
-        if (revealedEdges == current.steps().size()) return;
+    private void guessNode() {
+        Object entry = nodePicker.getEditor().getItem();
+        var choice = entry instanceof SixDegreesPaths.Choice selected ? selected
+                : choices.stream().filter(value -> value.label().equalsIgnoreCase(
+                        java.util.Objects.toString(entry, "").strip())).findFirst().orElse(null);
+        if (choice == null) {
+            feedback.setText("Choose a card from the list.");
+            return;
+        }
+        extend(choice.key());
+    }
 
-        var step = current.steps().get(revealedEdges++);
-        String arrow = step.forward() ? " → " : " ← ";
-        var label = new JLabel(safeName(step.from()) + arrow + step.relationship() + arrow + safeName(step.to()));
-        label.setFont(label.getFont().deriveFont(Font.PLAIN, 18f));
-        label.setBorder(BorderFactory.createEmptyBorder(6, 10, 6, 10));
-        pathPanel.add(label);
-        pathPanel.revalidate();
-        pathPanel.repaint();
+    private void revealNext() { extend(null); }
 
-        boolean more = revealedEdges < current.steps().size();
+    private void extend(String guess) {
+        var travelled = new ArrayList<String>();
+        travelled.add(SixDegreesPaths.nodeKey(current.start()));
+        for (var step : path) travelled.add(SixDegreesPaths.nodeKey(step.to()));
+        try {
+            var step = playGraph.next(travelled, SixDegreesPaths.nodeKey(current.end()), guess);
+            if (step == null) {
+                feedback.setText("Dead end. Undo a step to try another route.");
+                return;
+            }
+            path.add(step);
+            nodePicker.setSelectedIndex(-1);
+            nodePicker.getEditor().setItem(null);
+            feedback.setText(step.to() == current.end() ? "Path complete."
+                    : guess == null ? "Next node revealed." : " ");
+            repaintPath();
+        } catch (IllegalArgumentException failure) {
+            feedback.setText(failure.getMessage());
+        }
+    }
+
+    private void repaintPath() {
+        pathPanel.removeAll();
+        for (var step : path) {
+            for (var reason : step.reasons()) {
+                String arrow = reason.undirected() ? " — " : reason.forward() ? " → " : " ← ";
+                var label = new JLabel(safeName(step.from()) + arrow + reason.relationship() + arrow + safeName(step.to()));
+                label.setFont(label.getFont().deriveFont(Font.PLAIN, 18f));
+                label.setBorder(BorderFactory.createEmptyBorder(6, 10, 6, 10));
+                pathPanel.add(label);
+            }
+        }
+        boolean more = !shown && (path.isEmpty() || path.getLast().to() != current.end());
         revealNextButton.setEnabled(more);
         showAnswer.setEnabled(more);
+        addNodeButton.setEnabled(more);
+        nodePicker.setEnabled(more);
+        undoButton.setEnabled(!shown && !path.isEmpty());
+        pathPanel.revalidate();
+        pathPanel.repaint();
     }
 
     private void revealAll() {
-        while (revealedEdges < current.steps().size()) revealNext();
+        shown = true;
+        path.clear();
+        path.addAll(current.steps());
+        feedback.setText("Shortest path shown.");
+        repaintPath();
     }
 
     private void showDone(String text) {

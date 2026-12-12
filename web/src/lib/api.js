@@ -129,7 +129,9 @@ export function getOrderingQuiz(
 async function quizRequest(path, options = {}) {
   const response = await fetch(`${apiBase()}${path}`, { cache: 'no-store', ...options,
     headers: { 'ngrok-skip-browser-warning': '1', ...options.headers } });
-  if (response.status === 401) throw new Error('Use the quiz editor credentials configured on the server.');
+  if (response.status === 401) {
+    throw new Error('Check the editor username and password. The server needs an editor password configured to save quizzes.');
+  }
   const result = await response.json().catch(() => null);
   if (!response.ok || result === null) throw new Error(result?.error ?? 'Could not reach the quiz service.');
   return result;
@@ -139,8 +141,16 @@ export const getQuizSetup = () => quizRequest('/api/quiz-setup');
 export const getSavedQuizzes = () => quizRequest('/api/saved-quizzes');
 export const playSavedQuiz = (domain, name) =>
   quizRequest(`/api/saved-quizzes/play?${new URLSearchParams({ domain, name })}`);
+export const nextSavedQuizNode = (domain, name, path, endNode, guess) =>
+  quizRequest('/api/saved-quizzes/next-node', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ domain, name, path, endNode, guess })
+  });
 export const saveQuiz = (definition, credentials) => quizRequest('/api/quiz-setup/save', {
   method: 'POST',
+  // Use the credentials from the form and let it handle any authentication error.
+  credentials: 'omit',
   headers: { 'Content-Type': 'application/json', Authorization: `Basic ${credentials}` },
   body: JSON.stringify(definition)
 });

@@ -1,7 +1,10 @@
 package quiz.web;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import objectview.Viewable;
 import objectview.field.FieldPath;
+import quiz.graph.ConnectionRule;
 import quiz.graph.SixDegreesPaths;
 
 import java.util.Collection;
@@ -12,30 +15,44 @@ import java.util.Random;
 import java.util.stream.Stream;
 
 /** The shared shortest paths projected to ordinary web quiz cards. */
-record ConnectionGame(List<Round> rounds) implements QuizGame {
+record ConnectionGame(List<Round> rounds,
+                      @JsonInclude(JsonInclude.Include.NON_EMPTY) List<SixDegreesPaths.Choice> nodeChoices,
+                      @JsonIgnore SixDegreesPaths.PlayGraph playGraph) implements QuizGame {
     record Round(List<ViewableView.Field> start, List<ViewableView.Field> end, List<Step> steps,
-                 ViewableView.Field startHint, ViewableView.Field endHint) { }
-    record Step(String from, String to, String relationship, boolean forward) { }
+                 ViewableView.Field startHint, ViewableView.Field endHint, String startNode, String endNode) { }
+    record Step(String from, String to, String relationship, boolean forward, boolean undirected,
+                @JsonInclude(JsonInclude.Include.NON_EMPTY) List<SixDegreesPaths.Reason> additionalReasons,
+                String fromNode, String toNode) {
+        static Step of(SixDegreesPaths.Step step) {
+            var first = step.reasons().getFirst();
+            return new Step(step.from().getDisplayName(), step.to().getDisplayName(),
+                    first.relationship(), first.forward(), first.undirected(),
+                    step.reasons().subList(1, step.reasons().size()),
+                    SixDegreesPaths.nodeKey(step.from()), SixDegreesPaths.nodeKey(step.to()));
+        }
+    }
 
     static ConnectionGame generate(ViewableJson renderer, ViewableStore.Address address,
             Collection<Viewable> loaded, Collection<Viewable> scope, List<FieldPath> cards,
-            List<FieldPath> connections, int count, boolean yesNo, HintField hint, boolean hideQueryLinks) {
+            List<ConnectionRule> connections, int count, boolean yesNo, HintField hint, boolean hideQueryLinks) {
         var fields = QuizGenerator.withoutCoveredParents(cards.stream().map(FieldPath::dotted).toList());
         var cardPaths = fields.stream().map(FieldPath::parse).toList();
         var random = new Random();
-        var rounds = yesNo
+        var playable = yesNo ? null : SixDegreesPaths.game(loaded, scope, connections, renderer::schema,
+                ignored -> cardPaths, count, random);
+        var rounds = playable == null
                 ? SixDegreesPaths.connectivityRounds(loaded, scope, connections, renderer::schema,
                         ignored -> cardPaths, count, random)
-                : SixDegreesPaths.rounds(loaded, scope, connections, renderer::schema,
-                        ignored -> cardPaths, count, random);
+                : playable.rounds();
         var prompts = new IdentityHashMap<Viewable, List<ViewableView.Field>>();
         return new ConnectionGame(rounds.stream().map(round -> new Round(
                 prompts.computeIfAbsent(round.start(), value -> prompt(renderer, address, fields, value, hideQueryLinks)),
                 prompts.computeIfAbsent(round.end(), value -> prompt(renderer, address, fields, value, hideQueryLinks)),
-                round.steps().stream().map(step -> new Step(step.from().getDisplayName(),
-                        step.to().getDisplayName(), step.relationship(), step.forward())).toList(),
+                round.steps().stream().map(Step::of).toList(),
                 hint == null ? null : hint.render(renderer, address.toString(), round.start()),
-                hint == null ? null : hint.render(renderer, address.toString(), round.end()))).toList());
+                hint == null ? null : hint.render(renderer, address.toString(), round.end()),
+                SixDegreesPaths.nodeKey(round.start()), SixDegreesPaths.nodeKey(round.end()))).toList(),
+                yesNo ? List.of() : SixDegreesPaths.choices(loaded), playable == null ? null : playable.playGraph());
     }
 
     private static List<ViewableView.Field> prompt(ViewableJson renderer, ViewableStore.Address address,

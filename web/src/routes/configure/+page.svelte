@@ -21,7 +21,7 @@
   let promptFields = $state([]);
   let answerFields = $state([]);
   let cardFields = $state([]);
-  let connectionFields = $state([]);
+  let connectionRules = $state({});
   let hintField = $state('');
   let hideQueryLinks = $state(false);
   let hideAnswerLinks = $state(false);
@@ -41,6 +41,7 @@
   const categorize = $derived(mode === 'CATEGORIZE');
   const currentGroup = $derived(group ? findNode(groupTree, group) : groupTree);
   const querySelection = $derived(connectionMode ? cardFields : promptFields.filter((path) => !hidden(path)));
+  const connectionFields = $derived(Object.keys(connectionRules));
   const responseSelection = $derived(connectionMode ? connectionFields : answerFields.filter((path) => !hidden(path)));
   const ready = $derived(!loadingClass && querySelection.length > 0 &&
     (categorize ? currentGroup?.canCategorize : responseSelection.length > 0));
@@ -76,7 +77,7 @@
     promptFields = [];
     answerFields = [];
     cardFields = [];
-    connectionFields = [];
+    connectionRules = {};
     hintField = '';
     answerTab = 'answers';
     error = '';
@@ -155,12 +156,17 @@
   }
 
   function toggleAnswer(path, checked) {
-    if (connectionMode) {
-      connectionFields = selectField(connectionFields, path, checked);
-      if (checked) cardFields = cardFields.filter((field) => !contains(path, field));
+    answerFields = selectField(answerFields, path, checked);
+    if (checked) promptFields = selectField(promptFields, path, false);
+    clearUsedHint();
+  }
+
+  function chooseConnection(field, rule) {
+    if (rule) {
+      connectionRules[field] = rule;
+      cardFields = cardFields.filter((path) => !contains(field, path));
     } else {
-      answerFields = selectField(answerFields, path, checked);
-      if (checked) promptFields = selectField(promptFields, path, false);
+      delete connectionRules[field];
     }
     clearUsedHint();
   }
@@ -178,7 +184,10 @@
           ...(hideQueryLinks ? { hideQueryLinks } : {}),
           ...(hideAnswerLinks && !connectionMode && !categorize ? { hideAnswerLinks } : {}),
           queryFields: querySelection,
-          ...(connectionMode ? { connectionFields } : categorize ? {} : { answerFields: responseSelection }) }
+          ...(connectionMode ? {
+            connectionFields: connectionFields.filter((field) => connectionRules[field] === 'RELATION'),
+            sharedValueFields: connectionFields.filter((field) => connectionRules[field] === 'SHARED_VALUE')
+          } : categorize ? {} : { answerFields: responseSelection }) }
       }, basicCred(user, password));
     } catch (failure) {
       error = failure.message;
@@ -253,16 +262,28 @@
                     <p class="hint">{currentGroup?.canCategorize
                       ? 'The selected group’s immediate subgroups supply the answers.'
                       : 'Select a group with at least two eligible subgroups.'}</p>
+                  {:else if connectionMode}
+                    <div class="fields">
+                      {#each fields.filter((field) => field.connection || field.sharedValueConnection) as field (field.name)}
+                        <label class="connection-rule">
+                          <span>{field.label ?? field.name}</span>
+                          <select aria-label={`Connection rule for ${field.label ?? field.name}`}
+                            value={connectionRules[field.name] ?? ''}
+                            onchange={(event) => chooseConnection(field.name, event.currentTarget.value)}>
+                            <option value="">No connection</option>
+                            {#if field.connection}<option value="RELATION">Direct link</option>{/if}
+                            {#if field.sharedValueConnection}<option value="SHARED_VALUE">Shared value</option>{/if}
+                          </select>
+                        </label>
+                      {/each}
+                    </div>
                   {:else}
                     <div class="fields">
-                      <FieldPicker {type} initialFields={fields} label={connectionMode ? 'Connection' : 'Answer'}
+                      <FieldPicker {type} initialFields={fields} label="Answer"
                         selected={responseSelection} onToggle={toggleAnswer}
-                        canSelect={(field, path, depth) => connectionMode ? depth === 0 && field.connection : !hidden(path)}
-                        canExpand={(_, path) => !connectionMode && !hidden(path)} />
+                        canSelect={(_, path) => !hidden(path)} canExpand={(_, path) => !hidden(path)} />
                     </div>
-                    {#if !connectionMode}
-                      <label class="inline"><input type="checkbox" bind:checked={hideAnswerLinks} /> Hide links to instances</label>
-                    {/if}
+                    <label class="inline"><input type="checkbox" bind:checked={hideAnswerLinks} /> Hide links to instances</label>
                   {/if}
                 </section>
               </div>
@@ -297,6 +318,8 @@
   fieldset { display: grid; gap: 14px; margin: 0; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); min-width: 0; }
   label { display: grid; gap: 4px; color: var(--muted); min-width: 0; }
   label.inline { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+  label.connection-rule { grid-template-columns: minmax(0, 1fr) minmax(8rem, 1fr); align-items: center; gap: 8px; padding: 3px 0; }
+  label.connection-rule span { overflow-wrap: anywhere; }
   input:not([type='checkbox']), select { width: 100%; padding: 8px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); }
   .row, .field-panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; }
   .field-panels section { min-width: 0; }

@@ -14,6 +14,15 @@ test('Configure checks and saves named quizzes and Play runs both formats by dom
   ];
   const prompts = [{ name: 'Symbol', kind: 'text', value: 'He' }];
   const hint = { name: 'Atomic mass', kind: 'text', value: '4.0026' };
+  await page.addInitScript(() => {
+    const fetch = window.fetch;
+    window.fetch = (input, options) => {
+      if (String(input).endsWith('/api/quiz-setup/save')) {
+        window.quizSaveCredentialsMode = options?.credentials;
+      }
+      return fetch(input, options);
+    };
+  });
   await page.route('**/api/**', async (route) => {
     const url = new URL(route.request().url());
     switch (url.pathname) {
@@ -26,7 +35,11 @@ test('Configure checks and saves named quizzes and Play runs both formats by dom
       case '/api/dimensions':
         return route.fulfill({ json: [] });
       case '/api/quiz-setup/save': {
-        expect(route.request().headers().authorization).toBeTruthy();
+        const credentials = route.request().headers().authorization;
+        if (credentials === 'Basic ' + Buffer.from('builder:wrong').toString('base64')) {
+          return route.fulfill({ status: 401, headers: { 'WWW-Authenticate': 'Basic realm="modelbuilder"' } });
+        }
+        expect(credentials).toBe('Basic ' + Buffer.from('builder:editor').toString('base64'));
         const { domain, quiz } = route.request().postDataJSON();
         expect(domain).toBe('Periodic Table');
         expect(quiz.className).toBe('Element');
@@ -58,8 +71,14 @@ test('Configure checks and saves named quizzes and Play runs both formats by dom
 
   await page.goto('/configure');
   await page.getByRole('textbox', { name: 'Quiz name' }).fill('Element names');
-  await page.getByLabel('Editor password').fill('editor');
+  const password = page.getByLabel('Editor password');
+  await password.fill('wrong');
   const save = page.getByRole('button', { name: 'Check and save quiz' });
+  await save.click();
+  await expect(page.getByRole('alert')).toContainText('Check the editor username and password.');
+  expect(await page.evaluate(() => window.quizSaveCredentialsMode)).toBe('omit');
+  expect(saved).toHaveLength(0);
+  await password.fill('editor');
   const answer = page.getByRole('checkbox', { name: 'Answer field Name' });
   const empty = page.getByRole('checkbox', { name: 'Answer field Empty' });
   await expect(answer).toBeChecked();
@@ -237,8 +256,9 @@ for (const [mode, label] of [['SIX_DEGREES', 'Six Degrees'], ['CONNECTIVITY', 'C
     const yesNo = mode === 'CONNECTIVITY';
     const display = (value) => ({ name: '@view:display', heading: 'Display label', kind: 'text', value });
     const steps = [
-      { from: 'A', to: 'B', relationship: 'father', forward: true },
-      { from: 'B', to: 'C', relationship: 'mother', forward: false }
+      { from: 'A', to: 'B', fromNode: 'a', toNode: 'b', relationship: 'father', forward: true,
+        additionalReasons: [{ relationship: 'Shared language (Greek)', undirected: true }] },
+      { from: 'B', to: 'C', fromNode: 'b', toNode: 'c', relationship: 'Shared language (Latin)', undirected: true }
     ];
     await page.route('**/api/**', async (route) => {
       switch (new URL(route.request().url()).pathname) {
@@ -253,6 +273,7 @@ for (const [mode, label] of [['SIX_DEGREES', 'Six Degrees'], ['CONNECTIVITY', 'C
             { name: '@view:display', label: 'Display label', kind: 'text', connection: false },
             { name: 'father', label: 'father', kind: 'refs', connection: true },
             { name: 'mother', label: 'mother', kind: 'refs', connection: true },
+            { name: 'language', label: 'language', kind: 'list', sharedValueConnection: true },
             { name: 'kind', label: 'Character type', kind: 'text' }
           ] });
         case '/api/groups':
@@ -263,17 +284,42 @@ for (const [mode, label] of [['SIX_DEGREES', 'Six Degrees'], ['CONNECTIVITY', 'C
           saved = route.request().postDataJSON().quiz;
           expect(saved.mode).toBe(mode);
           expect(saved.connectionFields).toEqual(['father', 'mother']);
+          expect(saved.sharedValueFields).toEqual(['language']);
           expect(saved.queryFields).toEqual(['@view:display']);
           expect(saved.hintField).toBe('kind');
           return route.fulfill({ status: 201, json: { quiz: saved, count: yesNo ? 2 : 1 } });
         case '/api/saved-quizzes':
           return route.fulfill({ json: [{ domain: 'Mythology', quizzes: [saved] }] });
         case '/api/saved-quizzes/play': {
-          const rounds = [{ start: [display('A')], end: [display('C')], steps,
+          const rounds = [{ start: [display('A')], end: [display('C')], startNode: 'a', endNode: 'c', steps,
             startHint: { name: 'Character type', kind: 'text', value: 'Mortal' },
             endHint: { name: 'Character type', kind: 'text', value: 'Deity' } }];
           if (yesNo) rounds.push({ start: [display('A')], end: [display('D')], steps: [] });
-          return route.fulfill({ json: { rounds } });
+          return route.fulfill({ json: { rounds, nodeChoices: yesNo ? [] :
+            ['A', 'B', 'C', 'D'].map((label) => ({ label, key: label.toLowerCase() })) } });
+        }
+        case '/api/saved-quizzes/next-node': {
+          expect(yesNo).toBe(false);
+          const request = route.request().postDataJSON();
+          expect(request.name).toBe(title);
+          expect(request.endNode).toBe('c');
+          if (request.guess === 'd') {
+            expect(request.path).toEqual(['a']);
+            return route.fulfill({ json: { step: {
+              from: 'A', to: 'D', fromNode: 'a', toNode: 'd', relationship: 'mother', forward: true
+            } } });
+          }
+          if (request.path.at(-1) === 'd') {
+            expect(request.guess).toBeNull();
+            return route.fulfill({ json: { step: null } });
+          }
+          if (request.guess === null) {
+            expect(request.path).toEqual(['a']);
+            return route.fulfill({ json: { step: steps[0] } });
+          }
+          expect(request.path).toEqual(['a', 'b']);
+          expect(request.guess).toBe('c');
+          return route.fulfill({ json: { step: steps[1] } });
         }
         default:
           return route.fulfill({ status: 404 });
@@ -285,18 +331,19 @@ for (const [mode, label] of [['SIX_DEGREES', 'Six Degrees'], ['CONNECTIVITY', 'C
     await page.getByLabel('Editor password').fill('editor');
     await page.getByLabel('Quiz type').selectOption(mode);
     await expect(page.getByRole('checkbox', { name: 'Card field Display label' })).toBeChecked();
-    await expect(page.getByRole('checkbox', { name: 'Connection field Display label' })).toHaveCount(0);
+    await expect(page.getByRole('combobox', { name: 'Connection rule for Display label' })).toHaveCount(0);
     await page.getByRole('checkbox', { name: 'Card field father' }).check();
-    await page.getByRole('checkbox', { name: 'Connection field father' }).check();
+    await page.getByRole('combobox', { name: 'Connection rule for father' }).selectOption({ label: 'Direct link' });
     await expect(page.getByRole('checkbox', { name: 'Card field father' })).toHaveCount(0);
-    await page.getByRole('checkbox', { name: 'Connection field mother' }).check();
+    await page.getByRole('combobox', { name: 'Connection rule for mother' }).selectOption({ label: 'Direct link' });
+    await page.getByRole('combobox', { name: 'Connection rule for language' }).selectOption({ label: 'Shared value' });
     await page.getByRole('button', { name: 'Hint', exact: true }).click();
     await expect(page.getByRole('checkbox', { name: 'Hint field father' })).toHaveCount(0);
     await page.getByRole('checkbox', { name: 'Hint field Character type' }).check();
     await page.getByRole('button', { name: 'Check and save quiz' }).click();
     await page.getByRole('main').getByRole('link', { name: 'Play quizzes' }).click();
     await page.getByRole('button', { name: /Family connections/ }).click();
-    const path = page.getByRole('list', { name: 'Revealed path' });
+    const path = page.getByRole('list', { name: yesNo ? 'Revealed path' : 'Your path' });
     await expect(page.getByText('Display label', { exact: true })).toHaveCount(2);
     await expect(page.getByText('@view:display', { exact: true })).toHaveCount(0);
     await expect(path).toHaveCount(0);
@@ -307,9 +354,12 @@ for (const [mode, label] of [['SIX_DEGREES', 'Six Degrees'], ['CONNECTIVITY', 'C
     await expect(path).toHaveCount(0);
     if (yesNo) {
       await expect(page.getByRole('heading', { name: 'Are these two connected?' })).toBeVisible();
+      await expect(page.getByLabel('Next node', { exact: true })).toHaveCount(0);
       await page.getByRole('button', { name: 'Yes', exact: true }).click();
       await expect(page.getByRole('status')).toContainText('Correct.');
-      await expect(path.getByRole('listitem')).toHaveText(['A → father → B', 'B ← mother ← C']);
+      await expect(path.getByRole('listitem')).toHaveCount(2);
+      await expect(path.getByRole('listitem').first()).toContainText('A — Shared language (Greek) — B');
+      await expect(path.getByRole('listitem').last()).toHaveText('B — Shared language (Latin) — C');
       await page.getByRole('button', { name: 'Next round' }).click();
       await expect(path).toHaveCount(0);
       await page.getByRole('button', { name: 'Show answer' }).click();
@@ -317,11 +367,28 @@ for (const [mode, label] of [['SIX_DEGREES', 'Six Degrees'], ['CONNECTIVITY', 'C
       await expect(page.getByRole('status')).not.toContainText('Correct.');
       await expect(path).toHaveCount(0);
     } else {
-      await page.getByRole('button', { name: 'Reveal next step' }).click();
-      await expect(path.getByRole('listitem')).toHaveText(['A → father → B']);
+      const next = page.getByLabel('Next node', { exact: true });
+      await next.fill('D');
+      await next.press('Enter');
+      await expect(path.getByRole('listitem')).toHaveText('A → mother → D');
+      await page.getByRole('button', { name: 'Reveal next node' }).click();
+      await expect(page.getByRole('status')).toContainText('Dead end');
+      await expect(path.getByRole('listitem')).toHaveCount(1);
+      await page.getByRole('button', { name: 'Undo last step' }).click();
+      await expect(path).toHaveCount(0);
+      await page.getByRole('button', { name: 'Reveal next node' }).click();
+      await expect(path.getByRole('listitem')).toHaveCount(1);
+      await expect(path.getByRole('listitem').first()).toContainText('A → father → B');
+      await expect(path.getByRole('listitem').first()).toContainText('A — Shared language (Greek) — B');
+      await next.fill('C');
+      await page.getByRole('button', { name: 'Add node' }).click();
+      await expect(page.getByRole('status')).toHaveText('Path complete.');
+      await expect(path.getByRole('listitem').last()).toHaveText('B — Shared language (Latin) — C');
+      await page.getByRole('button', { name: 'Undo last step' }).click();
       await page.getByRole('button', { name: 'Show answer' }).click();
-      await expect(path.getByRole('listitem')).toHaveText(['A → father → B', 'B ← mother ← C']);
-      await expect(page.getByRole('button', { name: 'Reveal next step' })).toBeDisabled();
+      await expect(path.getByRole('listitem')).toHaveCount(2);
+      await expect(path.getByRole('listitem').last()).toHaveText('B — Shared language (Latin) — C');
+      await expect(page.getByRole('button', { name: 'Reveal next node' })).toBeDisabled();
     }
     await page.getByRole('button', { name: 'Finish' }).click();
     await expect(page.getByText('All rounds complete.')).toBeVisible();

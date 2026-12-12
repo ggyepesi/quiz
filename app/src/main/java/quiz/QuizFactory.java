@@ -2,8 +2,10 @@ package quiz;
 
 import objectview.Viewable;
 import quiz.QuizInputs.QuizClass;
-import quiz.graph.SixDegreesPaths;
+import quiz.graph.ConnectionRule;
+import quiz.ui.QuizConnectionEditor;
 import objectview.field.FieldPath;
+import objectview.field.FieldRef;
 import objectview.field.FieldSet;
 import objectview.field.ViewableFieldPaths.PathInfo;
 import objectview.group.ViewableGroup;
@@ -409,6 +411,8 @@ public class QuizFactory {
         hideAnswerLinks.setEnabled(false);
         answerEditorPanel.add(hideAnswerLinks);
 
+        var connections = new QuizConnectionEditor(connectionFields());
+        var connectionsPanel = new JScrollPane(connections);
         var fieldTabs = new JTabbedPane();
         fieldTabs.addTab("Answers", answerEditorPanel);
         var hintPanel = new JPanel(new BorderLayout());
@@ -446,7 +450,7 @@ public class QuizFactory {
         ButtonGroup group = new ButtonGroup();
 
         JButton createQuizButton = getCreateQuizButton(
-                group, queryEditor, answerEditor, hintEditor, categoryFieldNotice,
+                group, queryEditor, answerEditor, connections, hintEditor, categoryFieldNotice,
                 hideQueryLinks, hideAnswerLinks);
         createQuizButton.addPropertyChangeListener("enabled",
                 event -> classPicker.setEnabled(createQuizButton.isEnabled()));
@@ -467,12 +471,10 @@ public class QuizFactory {
             radioButton.addActionListener(event -> {
                 boolean sixDegrees = type == QuizAnswerType.SIXDEGREES;
                 queryEditorPanel.setBorder(BorderFactory.createTitledBorder(sixDegrees ? "Card fields" : "Query fields"));
-                answerEditorPanel.setBorder(BorderFactory.createTitledBorder(
-                        sixDegrees ? "Connection fields (top level)" : "Answer fields"));
+                fieldTabs.setComponentAt(0, sixDegrees ? connectionsPanel : answerEditorPanel);
                 fieldTabs.setTitleAt(0, sixDegrees ? "Connections" : "Answers");
-                answerEditor.setExcludedFieldPaths(sixDegrees ? nonConnectionFields() : Set.of());
                 hideAnswerLinks.setEnabled(type.requiresDisjointQuestionAndAnswerFields());
-                updateFieldExclusions(group, queryEditor, answerEditor, categoryFieldNotice);
+                updateFieldExclusions(group, queryEditor, connections, categoryFieldNotice);
                 // Choosing a type that needs disjoint fields resolves an existing
                 // overlap in favour of the answer, the smaller deliberate choice.
                 if (requiresDisjoint(group)) keepDisjoint(answerEditor, queryEditor);
@@ -487,15 +489,12 @@ public class QuizFactory {
             if (requiresDisjoint(group)) keepDisjoint(queryEditor, answerEditor);
         });
         answerEditor.setChangeListener(() -> {
-            if (selectedQuizType(group) == QuizAnswerType.SIXDEGREES) {
-                updateFieldExclusions(group, queryEditor, answerEditor, categoryFieldNotice);
-            } else if (requiresDisjoint(group)) {
-                keepDisjoint(answerEditor, queryEditor);
-            }
+            if (requiresDisjoint(group)) keepDisjoint(answerEditor, queryEditor);
         });
+        connections.onChange(() -> updateFieldExclusions(group, queryEditor, connections, categoryFieldNotice));
 
         rootView.setSelectionHandler(selected -> updateFieldExclusions(
-                group, queryEditor, answerEditor, categoryFieldNotice));
+                group, queryEditor, connections, categoryFieldNotice));
 
         panel.add(createQuizButton);
         return panel;
@@ -516,29 +515,22 @@ public class QuizFactory {
                 : null;
     }
 
-    private Set<FieldPath> nonConnectionFields() {
+    private List<FieldRef> connectionFields() {
         var sample = domain.configSample(type);
         var schema = domain.fieldSchema(type);
-        var fields = sample != null ? FieldSet.of(sample, schema).fields()
-                : schema == null ? List.<objectview.field.FieldRef>of() : schema.fields();
-        var excluded = fields.stream().filter(field -> !SixDegreesPaths.connectionField(field))
-                .map(field -> FieldPath.of(field.name())).collect(java.util.stream.Collectors.toSet());
-        excluded.add(FieldPath.of(objectview.field.ViewableContractFieldSet.DISPLAY_KEY));
-        return excluded;
-    }
-
-    private static List<FieldPath> topLevelConnections(ViewConfigEditor editor) {
-        return editor.selectedFieldPaths().stream().filter(path -> path.size() == 1).toList();
+        return sample != null ? FieldSet.of(sample, schema).fields()
+                : schema == null ? List.of() : schema.fields();
     }
 
     private void updateFieldExclusions(
             ButtonGroup quizTypes,
             ViewConfigEditor queryEditor,
-            ViewConfigEditor answerEditor,
+            QuizConnectionEditor connections,
             JLabel notice) {
         var quizType = selectedQuizType(quizTypes);
         if (quizType == QuizAnswerType.SIXDEGREES) {
-            queryEditor.setExcludedFieldPaths(Set.copyOf(topLevelConnections(answerEditor)));
+            queryEditor.setExcludedFieldPaths(connections.rules().stream().map(ConnectionRule::field)
+                    .collect(java.util.stream.Collectors.toSet()));
             notice.setVisible(false);
             return;
         }
@@ -587,6 +579,7 @@ public class QuizFactory {
     private JButton getCreateQuizButton(ButtonGroup group,
                                         ViewConfigEditor queryEditor,
                                         ViewConfigEditor answerEditor,
+                                        QuizConnectionEditor connections,
                                         AtomicReference<ViewConfigEditor> hintEditor,
                                         JLabel categoryFieldNotice,
                                         JCheckBox hideQueryLinks,
@@ -602,7 +595,7 @@ public class QuizFactory {
             // Read the editor only after applying the current quiz/group policy. This
             // keeps creation and the visible list of allowed fields on one answer.
             updateFieldExclusions(
-                    group, queryEditor, answerEditor, categoryFieldNotice);
+                    group, queryEditor, connections, categoryFieldNotice);
 
             ViewConfig queryConfig = queryEditor.getConfig().copy();
             ViewConfig answerConfig = answerEditor.getConfig().copy();
@@ -628,10 +621,11 @@ public class QuizFactory {
 
             Quiz quiz;
             try {
+                var rules = connections.rules();
                 var hint = configuredHint(hintEditor.get(), queryConfig, answerConfig, answerType, selectedGroup,
-                        topLevelConnections(answerEditor));
+                        rules.stream().map(ConnectionRule::field).toList());
                 quiz = createQuiz(queryConfig, answerConfig, answerType,
-                        selectedGroup, viewables, topLevelConnections(answerEditor));
+                        selectedGroup, viewables, rules);
                 if (hint != null) quiz.setHint(hint.path(), hint.config());
             } catch (RuntimeException failure) {
                 showQuizCreationFailure(failure);
@@ -688,7 +682,7 @@ public class QuizFactory {
                             QuizAnswerType answerType,
                             ViewableGroup<?> selectedGroup,
                             Map<String, ? extends Viewable> viewables,
-                            List<FieldPath> connections) {
+                            List<ConnectionRule> connections) {
         Quiz quiz = switch (answerType) {
             case ABCD, LIST ->
                     new QuizListABCD(queryConfig, answerConfig, answerType,

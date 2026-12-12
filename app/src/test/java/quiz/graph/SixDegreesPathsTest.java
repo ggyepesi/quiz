@@ -12,6 +12,8 @@ import java.util.Random;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SixDegreesPathsTest {
@@ -34,9 +36,9 @@ class SixDegreesPathsTest {
         assertEquals(Set.of(left, right), Set.of(path.start(), path.end()));
         assertEquals(parent, path.steps().getFirst().to());
         assertEquals(parent, path.steps().getLast().from());
-        assertEquals(List.of(true, false), path.steps().stream().map(SixDegreesPaths.Step::forward).toList());
+        assertEquals(List.of(true, false), path.steps().stream().map(step -> step.reasons().getFirst().forward()).toList());
         assertEquals(Set.of("father", "mother"), Set.copyOf(path.steps().stream()
-                .map(SixDegreesPaths.Step::relationship).toList()));
+                .map(step -> step.reasons().getFirst().relationship()).toList()));
         assertTrue(rounds(pool, endpoints, "father").isEmpty());
     }
 
@@ -68,7 +70,7 @@ class SixDegreesPathsTest {
         right.clues = List.of(" ");
         var pool = List.of(left, middle, right);
         var endpoints = List.of(left, right);
-        var connections = List.of(FieldPath.of("father"));
+        var connections = List.of(relation("father"));
         var cards = List.of(FieldPath.of("clues"));
 
         assertTrue(SixDegreesPaths.rounds(pool, endpoints, connections, ignored -> null,
@@ -86,7 +88,7 @@ class SixDegreesPathsTest {
         for (int i = 0; i < 9; i++) chain.add(new Character("Character " + i));
         for (int i = 0; i < 7; i++) chain.get(i).father = List.of(chain.get(i + 1));
         var endpoints = List.of(chain.getFirst(), chain.get(7), chain.getLast());
-        var connections = List.of(FieldPath.of("father"));
+        var connections = List.of(relation("father"));
         var cards = List.of(FieldPath.of(ViewableContractFieldSet.DISPLAY_KEY));
         var rounds = SixDegreesPaths.connectivityRounds(chain, endpoints, connections, ignored -> null,
                 ignored -> cards, 10, new Random(2));
@@ -101,12 +103,12 @@ class SixDegreesPathsTest {
                 assertEquals(round.start(), round.steps().getFirst().from());
                 assertEquals(round.end(), round.steps().getLast().to());
                 boolean forward = round.start() == chain.getFirst();
-                assertTrue(round.steps().stream().allMatch(step -> step.forward() == forward));
+                assertTrue(round.steps().stream().allMatch(step -> step.reasons().getFirst().forward() == forward));
             }
         }
 
         chain.get(7).mother = chain.getFirst();
-        rounds = SixDegreesPaths.connectivityRounds(chain, endpoints, List.of(connections.getFirst(), FieldPath.of("mother")),
+        rounds = SixDegreesPaths.connectivityRounds(chain, endpoints, List.of(connections.getFirst(), relation("mother")),
                 ignored -> null, ignored -> cards, 2, new Random(2));
         assertEquals(List.of(0, 1), rounds.stream().map(round -> round.steps().size()).sorted().toList());
     }
@@ -124,12 +126,12 @@ class SixDegreesPathsTest {
         var cards = List.of(FieldPath.of(ViewableContractFieldSet.DISPLAY_KEY));
 
         // Enumerating pairs in order paired the first shuffled child with every other one.
-        var three = SixDegreesPaths.connectivityRounds(pool, children, List.of(FieldPath.of("father")),
+        var three = SixDegreesPaths.connectivityRounds(pool, children, List.of(relation("father")),
                 ignored -> null, ignored -> cards, 3, new Random(3));
         assertEquals(6, three.stream().flatMap(round -> java.util.stream.Stream.of(round.start(), round.end()))
                 .distinct().count());
 
-        var five = SixDegreesPaths.connectivityRounds(pool, children, List.of(FieldPath.of("father")),
+        var five = SixDegreesPaths.connectivityRounds(pool, children, List.of(relation("father")),
                 ignored -> null, ignored -> cards, 5, new Random(3));
         assertEquals(5, five.stream().map(round -> Set.of(round.start(), round.end())).distinct().count());
         var uses = new java.util.HashMap<Character, Integer>();
@@ -140,11 +142,137 @@ class SixDegreesPathsTest {
         assertTrue(uses.values().stream().allMatch(count -> count <= 2), uses.toString());
     }
 
+    @Test void matchingCurrenciesAndDirectLinksGiveOneStepWithBothReasons() {
+        var austria = new Country("Austria", new Currency("Euro", "EUR"));
+        var france = new Country("France", new Currency("Euro", "EUR"), new Currency("CFP franc", "XPF"));
+        var newCaledonia = new Country("New Caledonia", new Currency("CFP franc", "XPF"));
+        var lookalike = new Country("Lookalike", new Currency("Euro", "different currency"));
+        austria.neighbours = List.of(france);
+        france.neighbours = List.of(austria);
+        var countries = List.of(austria, france, newCaledonia, lookalike);
+        var endpoints = List.of(austria, newCaledonia, lookalike);
+        var cards = List.of(FieldPath.of(ViewableContractFieldSet.DISPLAY_KEY));
+        var sharedCurrency = new ConnectionRule(FieldPath.of("currency"), ConnectionRule.Kind.SHARED_VALUE);
+        var rules = List.of(relation("neighbours"), sharedCurrency);
+        var rounds = SixDegreesPaths.rounds(countries, endpoints, rules, ignored -> null, ignored -> cards,
+                10, new Random(2));
+        assertEquals(1, rounds.size());
+        var steps = rounds.getFirst().steps();
+        assertEquals(2, steps.size());
+        assertEquals(france, steps.getFirst().to());
+        var reasons = steps.stream().flatMap(step -> step.reasons().stream()).toList();
+        assertEquals(3, reasons.size());
+        assertEquals(Set.of("neighbours", "Shared currency (Euro)", "Shared currency (CFP franc)"),
+                Set.copyOf(reasons.stream().map(SixDegreesPaths.Reason::relationship).toList()));
+        assertTrue(reasons.stream().allMatch(SixDegreesPaths.Reason::undirected));
+
+        assertTrue(SixDegreesPaths.rounds(countries, endpoints, List.of(relation("currency")),
+                ignored -> null, ignored -> cards, 10, new Random(2)).isEmpty());
+        var yesNo = SixDegreesPaths.connectivityRounds(countries, endpoints, List.of(sharedCurrency),
+                ignored -> null, ignored -> cards, 10, new Random(2));
+        assertEquals(List.of(0, 0, 2), yesNo.stream().map(round -> round.steps().size()).sorted().toList());
+    }
+
+    @Test void sharedLanguageRoundsVaryTheirDestinationsWhenSeveralAreReachable() {
+        var countries = List.of(
+                new LanguageCountry("English A", "English"), new LanguageCountry("English B", "English"),
+                new LanguageCountry("English C", "English"), new LanguageCountry("English D", "English"),
+                new LanguageCountry("Greek A", "Greek"), new LanguageCountry("Greek B", "Greek"),
+                new LanguageCountry("Greek C", "Greek"), new LanguageCountry("Greek D", "Greek"),
+                new LanguageCountry("Bilingual", "English", "Greek"));
+        var sharedLanguage = new ConnectionRule(FieldPath.of("languages"), ConnectionRule.Kind.SHARED_VALUE);
+        var cards = List.of(FieldPath.of(ViewableContractFieldSet.DISPLAY_KEY));
+
+        var rounds = SixDegreesPaths.rounds(countries, countries, List.of(sharedLanguage), ignored -> null,
+                ignored -> cards, 5, new Random(2));
+        assertEquals(5, rounds.size());
+        assertEquals(5, rounds.stream().map(SixDegreesPaths.Round::end).distinct().count(), rounds.toString());
+
+        var all = SixDegreesPaths.rounds(countries, countries, List.of(sharedLanguage), ignored -> null,
+                ignored -> cards, 20, new Random(2));
+        assertEquals(16, all.size());
+        assertEquals(16, all.stream().map(round -> Set.of(round.start(), round.end())).distinct().count());
+        assertTrue(all.stream().allMatch(round -> round.steps().size() == 2));
+    }
+
+    @Test void guessesCanDetourAndHintsAvoidTheNodesAlreadyOnThePath() {
+        var start = new Character("Start");
+        var goal = new Character("Goal");
+        var shortRoute = new Character("Short route");
+        var deadEnd = new Character("Dead end");
+        var detour = new Character("Detour");
+        var continuation = new Character("Continuation");
+        start.father = List.of(shortRoute, deadEnd, detour);
+        shortRoute.father = List.of(goal);
+        detour.father = List.of(continuation);
+        continuation.father = List.of(goal);
+        var graph = SixDegreesPaths.playGraph(List.of(start, goal, shortRoute, deadEnd, detour, continuation),
+                List.of(relation("father")), ignored -> null);
+
+        var first = SixDegreesPaths.nodeKey(start);
+        var last = SixDegreesPaths.nodeKey(goal);
+        var dead = SixDegreesPaths.nodeKey(deadEnd);
+        assertThrows(IllegalArgumentException.class, () -> graph.next(List.of(first), last, last));
+        assertEquals(deadEnd, graph.next(List.of(first), last, dead).to());
+        assertNull(graph.next(List.of(first, dead), last, null));
+        assertThrows(IllegalArgumentException.class, () -> graph.next(List.of(first, dead), last, first));
+        assertEquals(shortRoute, graph.next(List.of(first), last, null).to());
+
+        var detourKey = SixDegreesPaths.nodeKey(detour);
+        assertEquals(detour, graph.next(List.of(first), last, detourKey).to());
+        assertEquals(continuation, graph.next(List.of(first, detourKey), last, null).to());
+        assertEquals(goal, graph.next(List.of(first, detourKey, SixDegreesPaths.nodeKey(continuation)), last, null).to());
+    }
+
     private static List<SixDegreesPaths.Round> rounds(List<Character> loaded, List<Character> endpoints,
             String... fields) {
-        return SixDegreesPaths.rounds(loaded, endpoints, List.of(fields).stream().map(FieldPath::of).toList(),
+        return SixDegreesPaths.rounds(loaded, endpoints, List.of(fields).stream().map(SixDegreesPathsTest::relation).toList(),
                 ignored -> null, ignored -> List.of(FieldPath.of(ViewableContractFieldSet.DISPLAY_KEY)),
                 10, new Random(1));
+    }
+
+    private static ConnectionRule relation(String field) {
+        return new ConnectionRule(FieldPath.of(field), ConnectionRule.Kind.RELATION);
+    }
+
+    private static class Country extends ViewableAdapter {
+        private final String label;
+        @Reference private final List<Currency> currency;
+        @Reference private List<Country> neighbours = List.of();
+
+        Country(String label, Currency... currency) {
+            this.label = label;
+            this.currency = List.of(currency);
+        }
+
+        @Override public String getDisplayName() { return label; }
+        @Override public String getIdentifier() { return label; }
+    }
+
+    private static class LanguageCountry extends ViewableAdapter {
+        private final String label;
+        private final List<String> languages;
+
+        LanguageCountry(String label, String... languages) {
+            this.label = label;
+            this.languages = List.of(languages);
+        }
+
+        @Override public String getDisplayName() { return label; }
+        @Override public String getIdentifier() { return label; }
+    }
+
+    private static class Currency extends ViewableAdapter {
+        private final String label;
+        private final String identifier;
+
+        Currency(String label, String identifier) {
+            this.label = label;
+            this.identifier = identifier;
+        }
+
+        @Override public String getDisplayName() { return label; }
+        @Override public String getIdentifier() { return identifier; }
     }
 
     private static class Character extends ViewableAdapter {
