@@ -62,7 +62,6 @@
 
 <div class="wrap">
   <header>
-    <a class="back" href="/">← Browse</a>
     <h1>Model builder <span class="tag">read-only</span></h1>
   </header>
 
@@ -117,7 +116,6 @@
 <style>
   .wrap { max-width: 1000px; margin: 0 auto; padding: 20px 24px; }
   header { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
-  .back { color: var(--accent); font-weight: 600; }
   h1 { font-size: 18px; font-weight: 650; }
   .tag {
     font-size: 11px; font-weight: 600; color: var(--muted);

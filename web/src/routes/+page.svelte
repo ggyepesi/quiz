@@ -1,6 +1,7 @@
 <script>
   import { onMount } from 'svelte';
-  import { getDomains, getList, getViewable, getDimensions, getGroups, typeLabel } from '$lib/api.js';
+  import { getDomains, getList, getViewable, getDimensions, getGroups } from '$lib/api.js';
+  import DomainClassPicker from '$lib/DomainClassPicker.svelte';
   import ViewableCard from '$lib/ViewableCard.svelte';
 
   let domains = $state([]);
@@ -86,32 +87,6 @@
 </script>
 
 <div class="app">
-  <header class="topbar">
-    <div class="brand">Quiz<span class="dot">·</span><span class="sub">explorer</span></div>
-    <nav class="tabs">
-      {#each domains as d}
-        <label class="domain" class:active={d.types.includes(type)} title={d.name}>
-          <span class="domain-name">{d.name}</span>
-          <select
-            class="domain-select"
-            value={d.types.includes(type) ? type : ''}
-            onchange={(e) => e.currentTarget.value && selectType(e.currentTarget.value)}
-          >
-            {#if !d.types.includes(type)}<option value="" disabled>Class…</option>{/if}
-            {#each d.types as t}
-              <option value={t}>{typeLabel(t)}</option>
-            {/each}
-          </select>
-        </label>
-      {/each}
-    </nav>
-    <div class="actions">
-      <a class="play ghost" href="/quality">Quality</a>
-      <a class="play ghost" href="/builder">Builder</a>
-      <a class="play ghost" href="/configure">Configure quiz</a>
-      <a class="play" href="/play">Play quizzes</a>
-    </div>
-  </header>
 
   {#if error}
     <div class="banner">{error}</div>
@@ -119,6 +94,9 @@
 
   <div class="body" class:show-detail={!!selected}>
     <aside class="sidebar">
+      <div class="choose">
+        <DomainClassPicker {domains} {type} onselect={selectType} />
+      </div>
       <div class="search">
         <input placeholder="Search…" bind:value={q} />
       </div>
@@ -188,66 +166,7 @@
 </div>
 
 <style>
-  .app { display: flex; flex-direction: column; height: 100vh; overflow-x: hidden; }
-
-  .topbar {
-    display: flex;
-    align-items: center;
-    gap: 22px;
-    padding: 0 20px;
-    height: 54px;
-    background: var(--panel);
-    border-bottom: 1px solid var(--line);
-    flex: none;
-  }
-  .brand { flex: none; font-weight: 650; font-size: 15px; letter-spacing: -0.01em; }
-  .brand .dot { color: var(--accent); margin: 0 3px; }
-  .brand .sub { color: var(--muted); font-weight: 500; }
-
-  /* The domain row scrolls inside itself. As a flex item it would otherwise keep its
-     full width, push the page wider than the window, and choosing a domain far right
-     scrolled the whole page — list and card with it — sideways (#367). */
-  .tabs {
-    display: flex;
-    gap: 14px;
-    align-items: center;
-    flex: 1 1 auto;
-    min-width: 0;
-    overflow-x: auto;
-    scrollbar-width: thin;
-  }
-  .domain { flex: none; display: flex; align-items: center; gap: 4px; }
-  .domain + .domain { border-left: 1px solid var(--border, #2a2a2a); padding-left: 14px; }
-  .domain-name {
-    font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: var(--muted);
-    margin-right: 2px;
-  }
-  .domain.active .domain-name { color: var(--accent); }
-  .domain-select {
-    padding: 4px 8px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--line-strong);
-    background: var(--chip-bg);
-    color: var(--fg);
-    font-weight: 500;
-    max-width: 150px;
-  }
-  .domain.active .domain-select { border-color: var(--accent); color: var(--accent); }
-  .domain-select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-weak); }
-
-  .actions { flex: none; margin-left: auto; display: flex; gap: 8px; align-items: center; }
-  .play {
-    padding: 6px 14px;
-    border-radius: 999px;
-    background: var(--accent);
-    color: #fff;
-    font-weight: 600;
-  }
-  .play.ghost { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
-  .play:hover { text-decoration: none; filter: brightness(1.05); }
+  .app { display: flex; flex-direction: column; height: 100%; overflow-x: hidden; }
 
   .banner {
     background: #fff4f4;
@@ -272,6 +191,7 @@
     border-right: 1px solid var(--line);
     background: var(--panel);
   }
+  .choose { padding: 12px 12px 0; }
   .search { padding: 12px; border-bottom: 1px solid var(--line); }
   .search input {
     width: 100%;
@@ -368,15 +288,6 @@
 
   /* Phone: single column master-detail (list, then card with a back link) */
   @media (max-width: 720px) {
-    .topbar {
-      height: auto;
-      flex-wrap: wrap;
-      gap: 8px 12px;
-      padding: 8px 14px;
-    }
-    .tabs { overflow-x: auto; max-width: 100%; }
-    .actions { margin-left: auto; }
-
     .body { grid-template-columns: 1fr; }
     .sidebar { border-right: none; }
     .content { display: none; }

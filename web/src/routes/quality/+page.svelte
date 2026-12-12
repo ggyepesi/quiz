@@ -1,6 +1,7 @@
 <script>
   import { onMount } from 'svelte';
   import { getDomains, getCoverage } from '$lib/api.js';
+  import DomainClassPicker from '$lib/DomainClassPicker.svelte';
 
   let domains = $state([]);
   let type = $state('');
@@ -42,22 +43,8 @@
 
 <div class="page">
   <header>
-    <a class="back" href="/">← Explorer</a>
     <h1>Data quality</h1>
-    <div class="picker">
-      {#each domains as d}
-        <label class="dom">
-          <span class="dn">{d.name}</span>
-          <select
-            value={d.types.includes(type) ? type : ''}
-            onchange={(e) => e.currentTarget.value && selectType(e.currentTarget.value)}
-          >
-            {#if !d.types.includes(type)}<option value="" disabled>Class…</option>{/if}
-            {#each d.types as t}<option value={t}>{t}</option>{/each}
-          </select>
-        </label>
-      {/each}
-    </div>
+    <div class="picker"><DomainClassPicker {domains} {type} onselect={selectType} /></div>
   </header>
 
   {#if error}<div class="banner">{error}</div>{/if}
@@ -86,9 +73,11 @@
                 <span class="nm">{r.label}</span>
                 {#if r.path !== r.label}<span class="path">{r.path}</span>{/if}
               </td>
-              <td class="cov">
-                <div class="bar"><div class="fill {r.verdict}" style="width:{pct(r)}%"></div></div>
-                <span class="pctn">{pct(r)}%</span>
+              <td>
+                <div class="cov">
+                  <div class="bar"><div class="fill {r.verdict}" style="width:{pct(r)}%"></div></div>
+                  <span class="pctn">{pct(r)}%</span>
+                </div>
               </td>
               <td class="num">{r.present.toLocaleString()}</td>
               <td class="num" class:miss={r.total - r.present > 0}>{(r.total - r.present).toLocaleString()}</td>
@@ -111,15 +100,8 @@
 <style>
   .page { max-width: 900px; margin: 0 auto; padding: 22px 24px; }
   header { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
-  .back { color: var(--accent); font-weight: 600; }
   h1 { font-size: 20px; font-weight: 650; }
-  .picker { margin-left: auto; display: flex; gap: 12px; flex-wrap: wrap; }
-  .dom { display: flex; align-items: center; gap: 5px; }
-  .dn { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
-  .picker select {
-    padding: 4px 8px; border-radius: var(--radius-sm);
-    border: 1px solid var(--line-strong); background: var(--chip-bg); color: var(--fg);
-  }
+  .picker { margin-left: auto; min-width: 280px; }
 
   .banner { background: #fff4f4; color: #b42318; padding: 8px 12px; border-radius: var(--radius-sm); }
   .hint { color: var(--muted); }
@@ -136,10 +118,11 @@
   .num { text-align: right; font-variant-numeric: tabular-nums; }
   td.miss { color: #b7791f; font-weight: 600; }
 
-  .fld { display: flex; flex-direction: column; }
-  .fld .nm { font-weight: 550; }
-  .fld .path { font-size: 11px; color: var(--faint); }
+  .fld .nm { display: block; font-weight: 550; }
+  .fld .path { display: block; font-size: 11px; color: var(--faint); }
 
+  /* Cells keep display:table-cell. Two neighbouring td styled display:flex were wrapped into
+     one table cell, which pushed every later value one column left of its heading. */
   .cov { display: flex; align-items: center; gap: 8px; min-width: 160px; }
   .bar { flex: 1; height: 7px; background: var(--line); border-radius: 999px; overflow: hidden; }
   .fill { height: 100%; border-radius: 999px; background: var(--accent); }

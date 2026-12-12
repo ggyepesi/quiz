@@ -72,7 +72,8 @@ test('Japan and Japanese open each other from the saved projects', async ({ page
   test.skip(process.env.QUIZ_SAVED_PROJECTS !== 'true', 'Requires the saved Countries and Languages projects on the Java server');
 
   await page.goto('/');
-  await page.locator('label.domain[title="Countries"] select').selectOption('Countries:Country');
+  await page.getByLabel('Domain').selectOption('Countries');
+  await page.getByLabel('Class').selectOption('Countries:Country');
   await page.getByPlaceholder('Search…').fill('Japan');
   await page.getByRole('button', { name: 'Japan', exact: true }).click();
 

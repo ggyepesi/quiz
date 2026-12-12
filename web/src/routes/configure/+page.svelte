@@ -171,7 +171,6 @@
 </script>
 
 <main>
-  <nav><a href="/">Browse</a><a href="/play">Play</a></nav>
   <h1>Configure quiz</h1>
   {#if loading}
     <p role="status">Loading quiz classes…</p>
@@ -247,14 +246,13 @@
   {#if error}<p class="error" role="alert">{error}</p>{/if}
   {#if saved}
     <p role="status">Saved “{saved.quiz.name}” with {saved.count} playable {saved.count === 1 ? 'item' : 'items'}.
-      <a href="/play">Play saved quizzes</a>
+      <a href="/play">Play quizzes</a>
     </p>
   {/if}
 </main>
 
 <style>
   main { width: min(100% - 32px, 620px); margin: 24px auto; }
-  nav { display: flex; gap: 18px; }
   h1 { margin: 14px 0; font-size: 1.45rem; }
   h2 { margin: 0 0 6px; font-size: 0.9rem; }
   fieldset { display: grid; gap: 14px; margin: 0; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); min-width: 0; }

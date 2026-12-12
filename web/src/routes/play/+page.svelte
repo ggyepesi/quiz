@@ -47,9 +47,7 @@
 </script>
 
 <main>
-  <nav><a href="/">Browse</a><a href="/configure">Configure</a>
-    {#if game}<button class="text-button" onclick={leave}>All saved quizzes</button>{/if}
-  </nav>
+  {#if game}<button class="text-button back-to-list" onclick={leave}>All saved quizzes</button>{/if}
 
   {#if loading}
     <p role="status">Loading quizzes…</p>
@@ -68,7 +66,7 @@
     <h1>Play a quiz</h1>
     {#if error}<p class="error" role="alert">{error}</p>{/if}
     {#if !catalogue.length && !error}
-      <p>No saved quizzes yet. <a href="/configure">Configure a quiz</a>.</p>
+      <p>No saved quizzes yet. Open <a href="/configure">Configure quiz</a> to add one.</p>
     {/if}
     {#each catalogue as entry (entry.domain)}
       <section>
@@ -90,7 +88,7 @@
 
 <style>
   main { width: min(100% - 32px, 660px); margin: 24px auto; display: grid; justify-items: center; }
-  nav { display: flex; gap: 18px; justify-self: stretch; }
+  .back-to-list { justify-self: start; }
   h1 { margin: 18px 0 8px; font-size: 1.45rem; }
   h2 { margin: 14px 0 8px; font-size: 1.06rem; }
   section, ul { width: 100%; }

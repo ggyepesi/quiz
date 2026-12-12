@@ -80,7 +80,7 @@ test('Configure checks and saves named quizzes and Play runs both formats by dom
   await save.click();
   await expect(page.getByRole('status')).toContainText('Saved “Pair elements”');
 
-  await page.getByRole('link', { name: 'Play saved quizzes' }).click();
+  await page.getByRole('main').getByRole('link', { name: 'Play quizzes' }).click();
   await expect(page.getByRole('heading', { name: 'Periodic Table' })).toBeVisible();
   await expect(page.getByLabel('Quiz type')).toHaveCount(0);
   await page.getByRole('button', { name: /Element names/ }).click();
@@ -177,7 +177,7 @@ for (const [mode, label] of [['SIX_DEGREES', 'Six Degrees'], ['CONNECTIVITY', 'C
     await expect(page.getByRole('checkbox', { name: 'Hint field father' })).toHaveCount(0);
     await page.getByRole('checkbox', { name: 'Hint field Character type' }).check();
     await page.getByRole('button', { name: 'Check and save quiz' }).click();
-    await page.getByRole('link', { name: 'Play saved quizzes' }).click();
+    await page.getByRole('main').getByRole('link', { name: 'Play quizzes' }).click();
     await page.getByRole('button', { name: /Family connections/ }).click();
     const path = page.getByRole('list', { name: 'Revealed path' });
     await expect(page.getByText('Display label', { exact: true })).toHaveCount(2);
