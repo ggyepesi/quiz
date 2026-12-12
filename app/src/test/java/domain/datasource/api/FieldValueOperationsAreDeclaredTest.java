@@ -36,7 +36,8 @@ class FieldValueOperationsAreDeclaredTest {
             "wikipedia/article-introduction",
             "wikipedia/article-section-text",
             "wikipedia/infobox-image",
-            "wikipedia/infobox-parameter");
+            "wikipedia/infobox-parameter",
+            "wikipedia/table-row-references");
 
     @Test void onlyTheDeclaredOperationsSupplyFieldValues() {
         var actual = new TreeSet<String>();

@@ -30,6 +30,7 @@ class FieldLoadersRecordTheirSourceTest {
             "Infobox", "domain/build/WikipediaInfoboxAcquisition.java",
             "ArticleIntroductions", "domain/build/WikipediaArticleIntroductionAcquisition.java",
             "WikipediaArticleSectionAcquisition", "domain/build/WikipediaArticleSectionAcquisition.java",
+            "WikipediaTableReferenceFieldAcquisition", "domain/build/WikipediaTableReferenceFieldAcquisition.java",
             "Pageviews", "domain/build/PageviewsFieldAcquisition.java",
             "NaturalEarthOutlines", "domain/build/NaturalEarthOutlineAcquisition.java");
 

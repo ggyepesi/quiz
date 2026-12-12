@@ -108,6 +108,7 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
             new InfoboxRowLinks(),
             new ArticleSentenceLinks(),
             new ArticleTableColumnLinks(),
+            new WikipediaTableReferenceFieldOperation(),
             new ArticleTableRowInstances(),
             new ArticleIntroduction(),
             new ArticleSectionText(),

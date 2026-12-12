@@ -153,12 +153,13 @@
             <div><h3>Configure it</h3><p>For a category-driven class, select a Wikipedia category as its population source. To add candidates from a list article, choose <b>Add candidates from another source</b> under the class’s Population settings, then supply the article title and table column heading. For article-derived fields, open <b>Reads from → Wikipedia</b> and choose <b>Article introduction</b>, <b>Text from a selected section</b>, or <b>Infobox value</b>. Use <b>Choose…</b> to see introduction parts, retained infobox keys, or heading paths for the selected operation. For section text, the picker previews headings from all retained articles for that class. Use <b>Search headings</b> to filter by the full path, such as Description &gt; Bark. You can also enter a heading yourself. Put your preferred section first. Generate and Enrich use the first heading in the list that has text and keep the resulting field value.</p></div>
             <div><h3>What happens to the result</h3><p>Population acquisition resolves category articles or linked table cells to Wikidata QIDs. Additional candidates join the primary population and pass through the class’s configured checks. Field acquisition fills values. An article section field uses the retained revision when available and fetches a temporary copy if the page has yet to be read. The selected text and article link are saved. Other configured operations can retain versioned article or infobox evidence. Find data uses that evidence to propose values, links, or new instances. Only recipes specifically configured to run during Build can apply links there; the Sources list shows which run and what they may change.</p></div>
           </div>
+          <p><b>Links from matching table rows</b> fills a reference collection from one shared article. The instance column identifies each loaded owner, and the links column supplies references to loaded targets. For example, Countries reads the same border table for both neighbour fields and selects entries by their land or maritime markers.</p>
           <p>To build groups from a structured list, add a group template and choose <b>Groups from a Wikipedia list</b>. Choose the member class and the article, then preview how the entry links match loaded instances. Build publishes the resolved groups with their revision links and leaves unclear entries in <b>Membership review</b>.</p>
           <p class="note"><strong>Planned retirement:</strong> Don’t copy <em>Article sentence links during Build</em>
             or recipes restricted to a single owner into new models. The <a href="datasource-architecture.html#retire-per-instance-configuration">#592 plan</a>
             is to move those per-instance decisions into curation.</p>
           <details>
-            <summary>Registered operations (18)</summary>
+            <summary>Registered operations (19)</summary>
             <div class="table-wrap"><table>
               <thead><tr><th scope="col">Operation</th><th scope="col">ID</th><th scope="col">Registry scope</th></tr></thead>
               <tbody>
@@ -172,6 +173,7 @@
               <tr><td>Rendered infobox row links</td><td><code>infobox-row-links</code></td><td>FIELD_VALUE</td></tr>
               <tr><td>Article sentence links during Build</td><td><code>article-sentence-links</code></td><td>FIELD_VALUE</td></tr>
               <tr><td>Article table-column links</td><td><code>article-table-column-links</code></td><td>FIELD_VALUE</td></tr>
+              <tr><td>Links from matching table rows</td><td><code>table-row-references</code></td><td>FIELD_VALUE</td></tr>
               <tr><td>Article table-row instances</td><td><code>article-table-row-instances</code></td><td>FIELD_VALUE</td></tr>
               <tr><td>Article introduction</td><td><code>article-introduction</code></td><td>FIELD_VALUE</td></tr>
               <tr><td>Text from a selected section</td><td><code>article-section-text</code></td><td>FIELD_VALUE</td></tr>

@@ -45,6 +45,7 @@ public final class StandardExternalSourceFamilies {
         return new ExternalSourceFamilyRegistry(List.of(
                 new WikidataRelationRoutes(), new WikidataComputed(), new Dbpedia(), new Categories(),
                 new ArticleIntroductions(), new WikipediaArticleSectionAcquisition(),
+                new WikipediaTableReferenceFieldAcquisition(),
                 new Infobox(), new Pageviews(), new NaturalEarthOutlines()));
     }
 

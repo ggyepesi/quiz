@@ -20,12 +20,34 @@ public final class WikipediaTableRows {
     public record SelectedCell(
             String column,
             String text,
-            List<WikipediaArticle.ArticleLink> links) {
+            List<WikipediaArticle.ArticleLink> links,
+            List<WikipediaArticle.TableCell> sourceCells) {
         public SelectedCell {
             column = clean(column);
             text = clean(text);
             links = links == null ? List.of() : List.copyOf(links);
+            sourceCells = sourceCells == null ? List.of() : List.copyOf(sourceCells);
         }
+    }
+
+    public record LinkedEntry(String title, String text) { }
+
+    /** Project the first article link in each line kept by the HTML table reader. */
+    public static List<LinkedEntry> linkedEntries(SelectedCell selection) {
+        var entries = new ArrayList<LinkedEntry>();
+        for (var cell : selection.sourceCells()) {
+            int start = cell.start();
+            for (String line : cell.value().lines().toList()) {
+                int end = start + line.length();
+                for (var link : cell.links()) {
+                    if (link.start() < start || link.end() > end) continue;
+                    entries.add(new LinkedEntry(link.targetTitle(), line));
+                    break;
+                }
+                start = end + 1;
+            }
+        }
+        return List.copyOf(entries);
     }
 
     public record SelectedRow(
@@ -205,7 +227,7 @@ public final class WikipediaTableRows {
         if (cells.isEmpty()) return null;
         return new SelectedCell(label, cells.stream().map(WikipediaArticle.TableCell::value)
                 .filter(value -> !clean(value).isBlank()).collect(Collectors.joining(" ")),
-                cells.stream().flatMap(cell -> cell.links().stream()).distinct().toList());
+                cells.stream().flatMap(cell -> cell.links().stream()).distinct().toList(), cells);
     }
 
     private static void addEntries(Mutable result, String path, WikipediaArticle.ArticleTable table,
@@ -226,7 +248,7 @@ public final class WikipediaTableRows {
             // A link within a description is evidence to show, not an identity to resolve.
             var identifying = links.stream().filter(link -> same(text, link.text())).toList();
             result.rows.add(new SelectedRow(path, tableName(table), name.label(), text,
-                    identifying, List.of(new SelectedCell(name.label(), text, links), detail), start, end, table));
+                    identifying, List.of(new SelectedCell(name.label(), text, links, List.of()), detail), start, end, table));
         }
     }
 

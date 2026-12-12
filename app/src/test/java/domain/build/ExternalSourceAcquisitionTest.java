@@ -28,7 +28,7 @@ class ExternalSourceAcquisitionTest {
         assertEquals(0, result.values());
         assertEquals("0 relation-route value(s), 0 Wikidata computed value(s), "
                         + "0 category membership(s), "
-                        + "0 introduction value(s), 0 article section value(s), 0 infobox value(s), "
+                        + "0 introduction value(s), 0 article section value(s), 0 table reference value(s), 0 infobox value(s), "
                         + "0 DBpedia value(s), 0 pageview value(s), 0 outline(s)",
                 result.summary());
     }
