@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import QuizPrompt from './QuizPrompt.svelte';
   import RoundActions from './RoundActions.svelte';
+  import QuizHint from './QuizHint.svelte';
 
   const ROUND = 4;
   const COLORS = ['#34a853', '#1a73e8', '#d93025', '#9334e6', '#e8710a', '#0891b2', '#b8860b'];
@@ -31,7 +32,7 @@
 
   function setupRound(idx) {
     const slice = game.pairs.slice(idx * ROUND, idx * ROUND + ROUND);
-    left = slice.map((p) => ({ prompts: p.prompts, answer: p.answer, matched: false, color: null }));
+    left = slice.map((p) => ({ prompts: p.prompts, answer: p.answer, hint: p.hint, hintShown: false, matched: false, color: null }));
     right = shuffle(slice.map((p) => p.answer)).map((a) => ({ answer: a, matched: false, color: null }));
     selected = null;
     wrong = null;
@@ -114,6 +115,7 @@
             <QuizPrompt fields={item.prompts} compact />
             {#if shown}<span class="pair-number">Pair {item.pair}</span>{/if}
           </div>
+          {#if item.hintShown}<QuizHint field={item.hint} />{/if}
         {/each}
       </div>
       <div class="col">
@@ -135,6 +137,7 @@
 
     {#if shown}<p role="status">Matching pairs shown.</p>{/if}
     <RoundActions reveal={roundSolved ? null : showAnswer} advance={roundSolved ? next : null}
+      hint={left[selected]?.hint && !left[selected].hintShown ? () => left[selected].hintShown = true : null}
       advanceLabel={roundIdx + 1 < roundCount ? 'Next round' : 'See results'} />
   </div>
 {/if}

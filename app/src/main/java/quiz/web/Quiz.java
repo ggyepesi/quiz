@@ -1,6 +1,7 @@
 package quiz.web;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import quiz.QuizHints;
 
 import java.util.List;
 
@@ -35,13 +36,19 @@ public record Quiz(
             // single image is one-element and a collection (e.g. a set of
             // border charts) is many — rendered as a carousel. Null when the
             // answer isn't an image.
-            List<List<String>> optionImages) {
+            List<List<String>> optionImages,
+            QuizHints.Clue<ViewableView.Field> hint) {
 
         public Question(
                 List<ViewableView.Field> prompts,
                 List<String> options,
                 String answer) {
-            this(prompts, options, answer, null);
+            this(prompts, options, answer, null, null);
+        }
+
+        public Question(List<ViewableView.Field> prompts, List<String> options, String answer,
+                        List<List<String>> optionImages) {
+            this(prompts, options, answer, optionImages, null);
         }
     }
 }

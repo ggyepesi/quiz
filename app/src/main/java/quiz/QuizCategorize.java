@@ -8,6 +8,7 @@ import objectview.plan.TypeShape;
 import objectview.plan.ViewConfigDesugar;
 import objectview.viewconfig.ViewConfig;
 import quiz.ui.ShowAnswerAction;
+import quiz.ui.HintPanel;
 
 import javax.swing.*;
 import java.awt.*;
@@ -213,7 +214,7 @@ public class QuizCategorize extends Quiz {
                 }
             });
 
-            panel.add(card,
+            panel.add(HintPanel.attach(card, hintFor(item.viewable)),
                     GridBagUtils.weighted(
                             col, row,
                             1.0, 0.0,

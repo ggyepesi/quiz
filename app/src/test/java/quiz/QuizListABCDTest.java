@@ -175,6 +175,38 @@ class QuizListABCDTest {
         return null;
     }
 
+    @Test void hintForAnAmbiguousPromptRevealsANewValueWithoutAdvancing() throws Exception {
+        var items = new LinkedHashMap<String, Item>();
+        items.put("one", new Item("one", "shared", "a1", " "));
+        items.put("two", new Item("two", "shared", "a2", "A usable clue"));
+        items.put("three", new Item("three", "other", "a3", "Other clue"));
+        SwingUtilities.invokeAndWait(() -> {
+            var quiz = new QuizListABCD(selected("question"), selected("answer"),
+                    QuizAnswerType.LIST, null, items, true);
+            try {
+                quiz.setHint(FieldPath.of("clue"), selected("clue"));
+                assertEquals(null, quiz.prepareQuiz());
+                var round = quiz.createRoundContent(List.of("shared"));
+                var shell = new RoundShell();
+                shell.showRound(new RoundProgress(2).snapshot(), round.panel(), () -> {});
+                var hint = findButton(shell, "Hint");
+                assertNotNull(hint);
+                var prompt = (Container) ((JScrollPane) round.panel().getComponent(0)).getViewport().getView();
+                var content = (Container) prompt.getComponent(0);
+                var clue = (JPanel) content.getComponent(1);
+                assertFalse(clue.isVisible());
+                hint.doClick(0);
+                assertTrue(clue.isVisible());
+                assertFalse(hint.isEnabled());
+                assertFalse(shell.isAdvanceEnabled());
+                var rendered = (Card) clue.getComponent(0);
+                assertEquals("A usable clue", FieldSet.of(rendered.renderedInstance()).read("clue"));
+            } finally {
+                quiz.frame.dispose();
+            }
+        });
+    }
+
     private static QuizListABCD quiz(QuizAnswerType type) {
         Map<String, Item> items = new LinkedHashMap<>();
         items.put("one", new Item("one", "q1", "a1"));
@@ -209,11 +241,17 @@ class QuizListABCDTest {
         private final String id;
         private final String question;
         private final String answer;
+        private final String clue;
 
         private Item(String id, String question, String answer) {
+            this(id, question, answer, null);
+        }
+
+        private Item(String id, String question, String answer, String clue) {
             this.id = id;
             this.question = question;
             this.answer = answer;
+            this.clue = clue;
         }
 
         @Override public String getIdentifier() { return id; }

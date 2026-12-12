@@ -2,17 +2,21 @@ package quiz;
 
 import objectview.Viewable;
 import objectview.field.FieldPath;
+import objectview.field.FieldSchema;
 import objectview.render.Card;
 
 import objectview.viewconfig.ViewConfig;
 import quiz.data.ViewableKeyExtractor;
 import quiz.ui.QuizCardFactory;
 import quiz.ui.QuizCardRole;
+import quiz.ui.HintPanel;
 
 import java.awt.*;
 import java.awt.event.MouseListener;
 import java.util.*;
 import java.util.List;
+import java.util.function.Function;
+import java.util.stream.Stream;
 import javax.swing.*;
 import objectview.group.ViewableGroup;
 
@@ -34,6 +38,12 @@ public abstract class Quiz extends Thread {
             new LinkedHashMap<>();
     protected final ViewableKeyExtractor keyExtractor = new ViewableKeyExtractor();
     protected final QuizCardFactory cardFactory;
+    private FieldPath hintPath;
+    private ViewConfig hintConfig;
+    private Function<Viewable, FieldSchema> hintSchemas = ignored -> null;
+    private final Map<List<Object>, List<HintSource>> hintSources = new HashMap<>();
+
+    private record HintSource(Viewable owner, Object value, List<List<Object>> answers) { }
 
     protected final Random random = new Random();
     protected volatile boolean stopped = false;
@@ -191,6 +201,7 @@ public abstract class Quiz extends Thread {
             queryContents.clear();
             answerViewables.clear();
             answerContents.clear();
+            hintSources.clear();
             correctAnswerUseCount.clear();
             answerKeyByCard.clear();
             indexProblem = tooMany.getMessage();
@@ -214,11 +225,18 @@ public abstract class Quiz extends Thread {
             List<List<Object>> answerKeys = keyExtractor.combinations(viewable, answerPaths);
             if (queryKeys.isEmpty() || answerKeys.isEmpty()) continue;
 
+            HintSource hint = null;
+            if (hintPath != null) {
+                var visible = Stream.concat(queryPaths.stream(), answerPaths.stream()).toList();
+                hint = new HintSource(viewable, QuizHints.newValue(viewable, hintPath, visible, hintSchemas), answerKeys);
+            }
+
             // Every question key produced by one instance has the same correct answers.
             // Keep that list once and share it; appending every q x a pair made large,
             // multi-valued domains retain the Cartesian product as separate list entries.
             List<List<Object>> sharedAnswers = answerKeys;
             for (List<Object> qk : queryKeys) {
+                if (hint != null) hintSources.computeIfAbsent(qk, ignored -> new ArrayList<>()).add(hint);
                 List<List<Object>> previous = answersToQuery.putIfAbsent(
                         qk, sharedAnswers);
                 if (previous != null) {
@@ -392,6 +410,37 @@ public abstract class Quiz extends Thread {
             java.util.function.Function<String, objectview.field.FieldSchema> typeSchemas) {
         cardFactory.setSchemas(valueSchemas, typeSchemas);
         keyExtractor.setSchemas(valueSchemas, typeSchemas);
+        hintSchemas = valueSchemas;
+    }
+
+    void setHint(FieldPath path, ViewConfig config) {
+        hintPath = path;
+        hintConfig = config;
+        if (config != null) config.setBlurImages(true);
+    }
+
+    protected JComponent hintFor(Viewable owner) {
+        if (hintPath == null) return null;
+        var visible = keyExtractor.cardPaths(owner, queryConfig);
+        Object value = QuizHints.newValue(owner, hintPath, visible, hintSchemas);
+        return value == null ? null : hintCard(owner, false);
+    }
+
+    protected JComponent hintFor(List<Object> question, List<List<Object>> offeredAnswers) {
+        var sources = hintSources.get(question);
+        if (sources == null) return null;
+        var preferred = sources.stream().filter(source -> source.value() != null)
+                .filter(source -> offeredAnswers == null || offeredAnswers.stream().anyMatch(source.answers()::contains))
+                .findFirst().orElse(null);
+        if (preferred == null) return null;
+        var values = Stream.concat(Stream.of(preferred), sources.stream().map(source -> source.value() == null ? null : source));
+        var clue = QuizHints.choose(values.iterator(), HintSource::value);
+        return hintCard(clue.field().owner(), clue.example());
+    }
+
+    private JComponent hintCard(Viewable owner, boolean example) {
+        var card = cardFactory.create(owner, hintConfig, QuizCardRole.PROMPT, List.of(), List.of(hintPath));
+        return HintPanel.label(card, example);
     }
 
     /** Follows links to other domains from this quiz's cards. */

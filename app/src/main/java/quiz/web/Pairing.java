@@ -21,5 +21,10 @@ public record Pairing(String type, String prompt, String ask, List<Pair> pairs) 
         return pairs.stream().flatMap(item -> item.prompts().stream());
     }
 
-    public record Pair(List<ViewableView.Field> prompts, String answer) {}
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record Pair(List<ViewableView.Field> prompts, String answer, ViewableView.Field hint) {
+        public Pair(List<ViewableView.Field> prompts, String answer) {
+            this(prompts, answer, null);
+        }
+    }
 }

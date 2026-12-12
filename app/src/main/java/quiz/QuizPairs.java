@@ -5,6 +5,7 @@ import objectview.utils.swing.GridBagUtils;
 import objectview.render.Card;
 import quiz.round.RoundProgress;
 import quiz.ui.PairingManager;
+import quiz.ui.HintPanel;
 import quiz.ui.QuizCardRole;
 import quiz.ui.RoundShell;
 import quiz.ui.SelectableCard;
@@ -132,7 +133,7 @@ public class QuizPairs extends Quiz {
                     new SelectableCard(item.answer, right, false);
             pairingManager.registerPair(leftChoice, rightChoice);
 
-            p.add(leftChoice, GridBagUtils.weighted(0, row, 0.5, 0.0,
+            p.add(HintPanel.attach(leftChoice, hintFor(item.queryKey, List.of(item.answerKey))), GridBagUtils.weighted(0, row, 0.5, 0.0,
                     GridBagConstraints.CENTER, GridBagConstraints.BOTH, new Insets(8,8,8,8)));
             p.add(rightChoice, GridBagUtils.weighted(1, row++, 0.5, 0.0,
                     GridBagConstraints.CENTER, GridBagConstraints.BOTH, new Insets(8,8,8,8)));

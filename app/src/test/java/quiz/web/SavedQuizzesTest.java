@@ -172,6 +172,41 @@ class SavedQuizzesTest {
                 "queryFields", List.of(query), "answerFields", List.of(answer), "size", 4)));
     }
 
+    @Test void savedHintUsesAnAvailableExampleForAQuestionWithSeveralAnswers() throws Exception {
+        var storage = DomainStorage.in(directory.toFile());
+        var server = start(storage, true);
+        try (var client = HttpClient.newHttpClient()) {
+            String definition = ViewableJson.mapper().writeValueAsString(Map.of("domain", "Greece", "quiz", Map.of(
+                    "name", TITLE, "className", "Character", "mode", "ABCD", "size", 4,
+                    "queryFields", List.of("sharedPrompt"), "answerFields", List.of("answer"), "hintField", "clue")));
+            var invalid = post(client, server, definition.replace("\"clue\"", "\"answer\""), true);
+            assertEquals(400, invalid.statusCode());
+            assertTrue(json(invalid).path("error").asText().contains("separate"));
+            var saved = post(client, server, definition, true);
+            assertEquals(201, saved.statusCode(), saved.body());
+            assertEquals("clue", json(saved).path("quiz").path("hintField").asText());
+
+            // Each play reshuffles, so repeat to cover both orders of the two shared-prompt entries.
+            for (int attempt = 0; attempt < 20; attempt++) {
+                var game = json(get(client, server, play("Greece")));
+                int ambiguous = 0;
+                for (var question : game.path("questions")) {
+                    if (!"shared".equals(question.path("prompts").get(0).path("value").asText())) continue;
+                    ambiguous++;
+                    assertEquals("Greece answer 1", question.path("answer").asText());
+                    var hint = question.path("hint");
+                    assertTrue(hint.path("example").asBoolean());
+                    assertEquals("First clue", hint.path("field").path("value").asText());
+                }
+                // Entries sharing a prompt are one question; both once became the same question.
+                assertEquals(1, ambiguous);
+                assertEquals(3, game.path("questions").size());
+            }
+        } finally {
+            server.stop();
+        }
+    }
+
     private static String play(String domain) {
         return PLAY + "?domain=" + domain + "&name=" + URLEncoder.encode(TITLE, StandardCharsets.UTF_8);
     }
@@ -247,6 +282,7 @@ class SavedQuizzesTest {
         private final String unused = "";
         private final int index;
         private final String clue;
+        private final String sharedPrompt;
         @Reference private Character father;
         @Reference private Character mother;
         @Reference private List<Character> related = List.of();
@@ -256,6 +292,7 @@ class SavedQuizzesTest {
             question = domain + " question " + index;
             answer = domain + " answer " + index;
             clue = index == 1 ? "First clue" : " ";
+            sharedPrompt = index < 3 ? "shared" : question;
         }
 
         @Override public String getIdentifier() { return "Q" + index; }

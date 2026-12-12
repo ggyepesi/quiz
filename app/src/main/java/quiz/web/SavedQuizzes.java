@@ -7,6 +7,7 @@ import dataset.DomainStorage;
 import domain.persistence.ProjectSaveGuard;
 import objectview.field.FieldPath;
 import quiz.QuizInputs;
+import quiz.QuizHints;
 import quiz.model.QuizMode;
 import quiz.graph.SixDegreesPaths;
 
@@ -23,13 +24,14 @@ final class SavedQuizzes {
     record Definition(String name, String className, QuizMode mode, String group,
                       List<String> queryFields, List<String> answerFields, int size,
                       @JsonInclude(JsonInclude.Include.NON_EMPTY)
-                      List<String> connectionFields) {
+                      List<String> connectionFields, String hintField) {
         Definition {
             name = name == null ? "" : name.strip();
             group = group == null ? "" : group;
             queryFields = queryFields == null ? List.of() : List.copyOf(queryFields);
             answerFields = answerFields == null ? List.of() : List.copyOf(answerFields);
             connectionFields = connectionFields == null ? List.of() : List.copyOf(connectionFields);
+            hintField = hintField == null || hintField.isBlank() ? null : hintField.strip();
         }
     }
 
@@ -120,6 +122,13 @@ final class SavedQuizzes {
         var query = quiz.queryFields().stream().map(FieldPath::parse).distinct().toList();
         var answers = quiz.answerFields().stream().map(FieldPath::parse).distinct().toList();
         var connections = quiz.connectionFields().stream().map(FieldPath::parse).distinct().toList();
+        var responseFields = usesConnections ? connections : answers;
+        var used = Stream.concat(query.stream(), responseFields.stream()).distinct().toList();
+        var hintPath = quiz.hintField() == null ? null : FieldPath.parse(quiz.hintField());
+        if (QuizHints.overlaps(hintPath, used)) {
+            throw new IllegalArgumentException("Choose a hint field that is separate from the question, answer and connection fields.");
+        }
+        HintField hint = hintPath == null ? null : new HintField(hintPath, used);
         if (usesConnections) {
             if (query.isEmpty() || connections.isEmpty()) {
                 throw new IllegalArgumentException("Select at least one card field and one connection field.");
@@ -142,7 +151,7 @@ final class SavedQuizzes {
         }
         var sample = values.iterator().next();
         var renderer = instances.renderer(address);
-        for (var field : Stream.concat(query.stream(), (usesConnections ? connections : answers).stream()).distinct().toList()) {
+        for (var field : Stream.concat(used.stream(), Stream.ofNullable(hintPath)).toList()) {
             boolean known = field.size() > 0 && renderer.selectableFields(sample, field.parent().dotted()).stream()
                     .anyMatch(ref -> ref.name().equals(field.leaf()));
             if (!known) {
@@ -160,7 +169,7 @@ final class SavedQuizzes {
             }
             boolean yesNo = quiz.mode() == QuizMode.CONNECTIVITY;
             var game = ConnectionGame.generate(renderer, address, values, instances.members(address, quiz.group()),
-                    query, connections, quiz.size(), yesNo);
+                    query, connections, quiz.size(), yesNo, hint);
             if (game.itemCount() == 0) {
                 throw new IllegalArgumentException(yesNo
                         ? "At least two cards in the selected group need a value in the chosen card fields."
@@ -169,7 +178,7 @@ final class SavedQuizzes {
             return game;
         }
         var game = generate(instances, quiz.mode(), address, quiz.group(),
-                query.stream().map(FieldPath::dotted).toList(), answers.stream().map(FieldPath::dotted).toList(), quiz.size());
+                query.stream().map(FieldPath::dotted).toList(), answers.stream().map(FieldPath::dotted).toList(), quiz.size(), hint);
         if (game.itemCount() == 0) {
             throw new IllegalArgumentException("These settings produce no playable items. Choose different fields or a larger group.");
         }
@@ -178,9 +187,14 @@ final class SavedQuizzes {
 
     static QuizGame generate(ViewableStore store, QuizMode mode, ViewableStore.Address address,
             String group, List<String> queryFields, List<String> answerFields, int size) throws Exception {
+        return generate(store, mode, address, group, queryFields, answerFields, size, null);
+    }
+
+    private static QuizGame generate(ViewableStore store, QuizMode mode, ViewableStore.Address address,
+            String group, List<String> queryFields, List<String> answerFields, int size, HintField hint) throws Exception {
         return switch (mode) {
-            case ABCD -> QuizGenerator.generate(store, address, group, queryFields, answerFields, size);
-            case PAIRS -> PairingGenerator.generate(store, address, group, queryFields, answerFields, size);
+            case ABCD -> QuizGenerator.generate(store, address, group, queryFields, answerFields, size, hint);
+            case PAIRS -> PairingGenerator.generate(store, address, group, queryFields, answerFields, size, hint);
             case LIST, SIX_DEGREES, CONNECTIVITY -> throw new IllegalArgumentException("Choose a supported web quiz type.");
         };
     }

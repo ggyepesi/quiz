@@ -53,6 +53,9 @@ frontend proxy and TLS when serving the editor remotely.
 loaded domain. Definitions live in `quizzes.json` in the owning domain folder and survive
 server restarts. Saved domains and their snapshots are managed in Unified Workbench.
 Use **Show answer** to see the current solution and continue without earning credit for it.
+Choose an optional field in the **Hint** column to let players reveal that value on request.
+When a prompt can take several answers, Play prefers a shared clue and labels a clue that
+describes one possible answer.
 
 ## How it maps to the API
 

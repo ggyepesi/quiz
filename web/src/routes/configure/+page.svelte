@@ -21,6 +21,7 @@
   let answerFields = $state([]);
   let cardFields = $state([]);
   let connectionFields = $state([]);
+  let hintField = $state('');
   let user = $state('builder');
   let password = $state('');
   let loading = $state(true);
@@ -56,6 +57,7 @@
   function selectMode(next) {
     mode = next;
     size = formats.find((entry) => entry.mode === next)?.defaultSize;
+    clearUsedHint();
   }
 
   async function selectClass(next) {
@@ -69,6 +71,7 @@
     answerFields = [];
     cardFields = [];
     connectionFields = [];
+    hintField = '';
     error = '';
     if (!type) return;
     loadingClass = true;
@@ -111,6 +114,15 @@
     const skip = excludedPaths(group);
     promptFields = promptFields.filter((path) => !skip.has(path));
     answerFields = answerFields.filter((path) => !skip.has(path));
+    if (!connectionMode && skip.has(hintField)) hintField = '';
+  }
+
+  function clearUsedHint() {
+    if (!hintField) return;
+    const used = usesConnectionFields(mode) ? [...cardFields, ...connectionFields] : [...promptFields, ...answerFields];
+    if (used.some((path) => path === hintField || path.startsWith(`${hintField}.`) || hintField.startsWith(`${path}.`))) {
+      hintField = '';
+    }
   }
 
   function selectField(selection, path, checked) {
@@ -120,20 +132,22 @@
   function toggleQuery(path, checked) {
     if (connectionMode) {
       cardFields = selectField(cardFields, path, checked);
-      return;
+    } else {
+      promptFields = selectField(promptFields, path, checked);
+      if (checked) answerFields = selectField(answerFields, path, false);
     }
-    promptFields = selectField(promptFields, path, checked);
-    if (checked) answerFields = selectField(answerFields, path, false);
+    clearUsedHint();
   }
 
   function toggleAnswer(path, checked) {
     if (connectionMode) {
       connectionFields = selectField(connectionFields, path, checked);
       if (checked) cardFields = cardFields.filter((field) => field !== path && !field.startsWith(`${path}.`));
-      return;
+    } else {
+      answerFields = selectField(answerFields, path, checked);
+      if (checked) promptFields = selectField(promptFields, path, false);
     }
-    answerFields = selectField(answerFields, path, checked);
-    if (checked) promptFields = selectField(promptFields, path, false);
+    clearUsedHint();
   }
 
   async function save(event) {
@@ -145,6 +159,7 @@
     try {
       saved = await saveQuiz({
         domain, quiz: { name, className: typeLabel(type), mode, group, size,
+          ...(hintField ? { hintField } : {}),
           ...(connectionMode ? { queryFields: cardFields, connectionFields } : { queryFields: promptFields, answerFields }) }
       }, basicCred(user, password));
     } catch (failure) {
@@ -211,6 +226,7 @@
                   <FieldPicker {type} initialFields={fields} {connectionMode}
                     promptFields={connectionMode ? cardFields : promptFields}
                     answerFields={connectionMode ? connectionFields : answerFields}
+                    {hintField} onHint={(field) => hintField = field}
                     exclude={connectionMode ? undefined : excluded} onPrompt={toggleQuery} onAnswer={toggleAnswer} />
                 {/key}
               </div>

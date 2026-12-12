@@ -9,9 +9,11 @@ test('Configure checks and saves named quizzes and Play runs both formats by dom
   const fields = [
     { name: 'symbol', label: 'Symbol', kind: 'text' },
     { name: 'name', label: 'Name', kind: 'text' },
-    { name: 'empty', label: 'Empty', kind: 'text' }
+    { name: 'empty', label: 'Empty', kind: 'text' },
+    { name: 'mass', label: 'Atomic mass', kind: 'text' }
   ];
   const prompts = [{ name: 'Symbol', kind: 'text', value: 'He' }];
+  const hint = { name: 'Atomic mass', kind: 'text', value: '4.0026' };
   await page.route('**/api/**', async (route) => {
     const url = new URL(route.request().url());
     switch (url.pathname) {
@@ -33,6 +35,7 @@ test('Configure checks and saves named quizzes and Play runs both formats by dom
           return route.fulfill({ status: 400, json: { error: 'These settings produce no playable items.' } });
         }
         expect(quiz.answerFields).toEqual(['name']);
+        expect(quiz.hintField).toBe('mass');
         saved.push(quiz);
         return route.fulfill({ status: 201, json: { quiz, count: 2 } });
       }
@@ -42,10 +45,10 @@ test('Configure checks and saves named quizzes and Play runs both formats by dom
         expect(url.searchParams.get('domain')).toBe('Periodic Table');
         const quiz = saved.find((entry) => entry.name === url.searchParams.get('name'));
         if (quiz.mode === 'PAIRS') {
-          return route.fulfill({ json: { ask: 'Name', pairs: [{ prompts, answer: 'Helium' }] } });
+          return route.fulfill({ json: { ask: 'Name', pairs: [{ prompts, answer: 'Helium', hint }] } });
         }
         return route.fulfill({ json: { ask: 'Name', questions: [
-          { prompts, options: ['Hydrogen', 'Helium'], answer: 'Helium' }
+          { prompts, options: ['Hydrogen', 'Helium'], answer: 'Helium', hint: { field: hint, example: true } }
         ] } });
       }
       default:
@@ -68,6 +71,8 @@ test('Configure checks and saves named quizzes and Play runs both formats by dom
 
   await empty.uncheck();
   await answer.check();
+  await expect(page.getByRole('checkbox', { name: 'Hint field Name' })).toHaveCount(0);
+  await page.getByRole('checkbox', { name: 'Hint field Atomic mass' }).check();
   await save.click();
   await expect(page.getByRole('status')).toContainText('Saved “Element names” with 2 playable items.');
   await page.getByLabel('Quiz type').selectOption('PAIRS');
@@ -79,6 +84,11 @@ test('Configure checks and saves named quizzes and Play runs both formats by dom
   await expect(page.getByRole('heading', { name: 'Periodic Table' })).toBeVisible();
   await expect(page.getByLabel('Quiz type')).toHaveCount(0);
   await page.getByRole('button', { name: /Element names/ }).click();
+  await expect(page.getByText('4.0026')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Hint', exact: true }).click();
+  await expect(page.getByText('4.0026')).toBeVisible();
+  await expect(page.getByText('Clue for one possible answer')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'See results' })).toHaveCount(0);
   await expect(page.getByText('Question 1 of 1 · Score 0')).toBeVisible();
   await page.getByRole('button', { name: 'Helium' }).click();
   await expect(page.getByText('Question 1 of 1 · Score 1')).toBeVisible();
@@ -90,7 +100,10 @@ test('Configure checks and saves named quizzes and Play runs both formats by dom
   await page.getByRole('button', { name: 'See results' }).click();
   await page.getByRole('button', { name: 'All saved quizzes' }).click();
   await page.getByRole('button', { name: /Pair elements/ }).click();
+  await expect(page.getByRole('button', { name: 'Hint', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'He', exact: true }).click();
+  await page.getByRole('button', { name: 'Hint', exact: true }).click();
+  await expect(page.getByText('4.0026')).toBeVisible();
   await page.getByRole('button', { name: 'Helium' }).click();
   await expect(page.getByText('Round 1 of 1 · Matched 1')).toBeVisible();
   await page.getByRole('button', { name: 'See results' }).click();
@@ -123,7 +136,8 @@ for (const [mode, label] of [['SIX_DEGREES', 'Six Degrees'], ['CONNECTIVITY', 'C
           return route.fulfill({ json: [
             { name: '@view:display', label: 'Display label', kind: 'text', connection: false },
             { name: 'father', label: 'father', kind: 'refs', connection: true },
-            { name: 'mother', label: 'mother', kind: 'refs', connection: true }
+            { name: 'mother', label: 'mother', kind: 'refs', connection: true },
+            { name: 'kind', label: 'Character type', kind: 'text' }
           ] });
         case '/api/groups':
           return route.fulfill({ json: null });
@@ -134,11 +148,14 @@ for (const [mode, label] of [['SIX_DEGREES', 'Six Degrees'], ['CONNECTIVITY', 'C
           expect(saved.mode).toBe(mode);
           expect(saved.connectionFields).toEqual(['father', 'mother']);
           expect(saved.queryFields).toEqual(['@view:display']);
+          expect(saved.hintField).toBe('kind');
           return route.fulfill({ status: 201, json: { quiz: saved, count: yesNo ? 2 : 1 } });
         case '/api/saved-quizzes':
           return route.fulfill({ json: [{ domain: 'Mythology', quizzes: [saved] }] });
         case '/api/saved-quizzes/play': {
-          const rounds = [{ start: [display('A')], end: [display('C')], steps }];
+          const rounds = [{ start: [display('A')], end: [display('C')], steps,
+            startHint: { name: 'Character type', kind: 'text', value: 'Mortal' },
+            endHint: { name: 'Character type', kind: 'text', value: 'Deity' } }];
           if (yesNo) rounds.push({ start: [display('A')], end: [display('D')], steps: [] });
           return route.fulfill({ json: { rounds } });
         }
@@ -157,12 +174,19 @@ for (const [mode, label] of [['SIX_DEGREES', 'Six Degrees'], ['CONNECTIVITY', 'C
     await page.getByRole('checkbox', { name: 'Connection field father' }).check();
     await expect(page.getByRole('checkbox', { name: 'Card field father' })).toHaveCount(0);
     await page.getByRole('checkbox', { name: 'Connection field mother' }).check();
+    await expect(page.getByRole('checkbox', { name: 'Hint field father' })).toHaveCount(0);
+    await page.getByRole('checkbox', { name: 'Hint field Character type' }).check();
     await page.getByRole('button', { name: 'Check and save quiz' }).click();
     await page.getByRole('link', { name: 'Play saved quizzes' }).click();
     await page.getByRole('button', { name: /Family connections/ }).click();
     const path = page.getByRole('list', { name: 'Revealed path' });
     await expect(page.getByText('Display label', { exact: true })).toHaveCount(2);
     await expect(page.getByText('@view:display', { exact: true })).toHaveCount(0);
+    await expect(path).toHaveCount(0);
+    await expect(page.getByText('Mortal')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Hint', exact: true }).click();
+    await expect(page.getByText('Mortal')).toBeVisible();
+    await expect(page.getByText('Deity')).toBeVisible();
     await expect(path).toHaveCount(0);
     if (yesNo) {
       await expect(page.getByRole('heading', { name: 'Are these two connected?' })).toBeVisible();

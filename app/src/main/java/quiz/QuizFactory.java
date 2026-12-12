@@ -5,9 +5,13 @@ import quiz.QuizInputs.QuizClass;
 import quiz.graph.SixDegreesPaths;
 import objectview.field.FieldPath;
 import objectview.field.FieldSet;
+import objectview.field.ViewableFieldPaths.PathInfo;
 import objectview.group.ViewableGroup;
 import objectview.viewconfig.ViewConfig;
 import objectview.media.ImageBlurrer;
+import objectview.plan.LiteralPaths;
+import objectview.plan.TypeShape;
+import objectview.plan.ViewConfigDesugar;
 import objectview.render.GroupView;
 import objectview.viewconfig.ViewConfigEditor;
 import domain.DomainModel;
@@ -27,6 +31,8 @@ import java.awt.event.WindowEvent;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Stream;
 import java.util.prefs.Preferences;
 
 import javax.swing.*;
@@ -273,6 +279,10 @@ public class QuizFactory {
             config.setAllFields(false);
             config.addField(displayKey(sample), ViewConfig.leaf());
         }
+        return fieldEditor(domain, type, config, sample);
+    }
+
+    private static ViewConfigEditor fieldEditor(DomainModel domain, String type, ViewConfig config, Viewable sample) {
         // Object fields and their children are independent selections. DISPLAY is an
         // ordinary child field: checking Person.spouse selects the object-field caption
         // only, until the reader explicitly checks spouse.Display label or another
@@ -371,6 +381,7 @@ public class QuizFactory {
     private JPanel classSetupPanel(JComboBox<?> classPicker) {
         ViewConfigEditor queryEditor = fieldEditor(false);
         ViewConfigEditor answerEditor = fieldEditor(true);
+        var hintEditor = new AtomicReference<ViewConfigEditor>();
 
         JPanel queryEditorPanel = new JPanel();
         queryEditorPanel.setLayout(new BoxLayout(queryEditorPanel, BoxLayout.Y_AXIS));
@@ -398,10 +409,23 @@ public class QuizFactory {
         hideAnswerLinks.setEnabled(false);
         answerEditorPanel.add(hideAnswerLinks);
 
+        var fieldTabs = new JTabbedPane();
+        fieldTabs.addTab("Answers", answerEditorPanel);
+        var hintPanel = new JPanel(new BorderLayout());
+        hintPanel.add(new JLabel("Choose one optional field to reveal as a hint."), BorderLayout.NORTH);
+        fieldTabs.addTab("Hint", hintPanel);
+        fieldTabs.addChangeListener(event -> {
+            if (fieldTabs.getSelectedComponent() != hintPanel || hintEditor.get() != null) return;
+            var editor = fieldEditor(domain, type, ViewConfig.leaf(), domain.configSample(type));
+            hintEditor.set(editor);
+            hintPanel.add(new JScrollPane(editor), BorderLayout.CENTER);
+            hintPanel.revalidate();
+        });
+
         JSplitPane configSplit = new JSplitPane(
                 JSplitPane.HORIZONTAL_SPLIT,
                 queryEditorPanel,
-                answerEditorPanel
+                fieldTabs
         );
         configSplit.setResizeWeight(0.5);
         configSplit.setOneTouchExpandable(true);
@@ -422,7 +446,7 @@ public class QuizFactory {
         ButtonGroup group = new ButtonGroup();
 
         JButton createQuizButton = getCreateQuizButton(
-                group, queryEditor, answerEditor, categoryFieldNotice,
+                group, queryEditor, answerEditor, hintEditor, categoryFieldNotice,
                 hideQueryLinks, hideAnswerLinks);
         createQuizButton.addPropertyChangeListener("enabled",
                 event -> classPicker.setEnabled(createQuizButton.isEnabled()));
@@ -445,6 +469,7 @@ public class QuizFactory {
                 queryEditorPanel.setBorder(BorderFactory.createTitledBorder(sixDegrees ? "Card fields" : "Query fields"));
                 answerEditorPanel.setBorder(BorderFactory.createTitledBorder(
                         sixDegrees ? "Connection fields (top level)" : "Answer fields"));
+                fieldTabs.setTitleAt(0, sixDegrees ? "Connections" : "Answers");
                 answerEditor.setExcludedFieldPaths(sixDegrees ? nonConnectionFields() : Set.of());
                 hideAnswerLinks.setEnabled(type.requiresDisjointQuestionAndAnswerFields());
                 updateFieldExclusions(group, queryEditor, answerEditor, categoryFieldNotice);
@@ -562,6 +587,7 @@ public class QuizFactory {
     private JButton getCreateQuizButton(ButtonGroup group,
                                         ViewConfigEditor queryEditor,
                                         ViewConfigEditor answerEditor,
+                                        AtomicReference<ViewConfigEditor> hintEditor,
                                         JLabel categoryFieldNotice,
                                         JCheckBox hideQueryLinks,
                                         JCheckBox hideAnswerLinks) {
@@ -602,8 +628,11 @@ public class QuizFactory {
 
             Quiz quiz;
             try {
+                var hint = configuredHint(hintEditor.get(), queryConfig, answerConfig, answerType, selectedGroup,
+                        topLevelConnections(answerEditor));
                 quiz = createQuiz(queryConfig, answerConfig, answerType,
                         selectedGroup, viewables, topLevelConnections(answerEditor));
+                if (hint != null) quiz.setHint(hint.path(), hint.config());
             } catch (RuntimeException failure) {
                 showQuizCreationFailure(failure);
                 return;
@@ -618,6 +647,34 @@ public class QuizFactory {
                     this::showQuizCreationFailure);
         });
         return createQuizButton;
+    }
+
+    private record HintSelection(FieldPath path, ViewConfig config) { }
+
+    private HintSelection configuredHint(ViewConfigEditor editor, ViewConfig query, ViewConfig answer,
+            QuizAnswerType mode, ViewableGroup<?> group, List<FieldPath> connections) {
+        if (editor == null || editor.selectedFieldPaths().isEmpty()) return null;
+        var shape = TypeShape.of(domain.configSample(type), domain.fieldSchema(type), domain::fieldSchema);
+        var config = ViewConfigDesugar.preparedSelection(editor.getConfig().copy(), shape);
+        var selected = LiteralPaths.selection(config, shape, false);
+        if (selected.size() != 1 || LiteralPaths.leaves(config, shape).size() != 1) {
+            throw new IllegalArgumentException("Choose one value field for the hint.");
+        }
+        FieldPath path = selected.getFirst().path();
+        var blocked = switch (mode) {
+            case CATEGORIZE -> categorizeExcludedFields(mode, group);
+            case SIXDEGREES -> connections;
+            default -> LiteralPaths.leaves(ViewConfigDesugar.preparedSelection(answer, shape), shape)
+                    .stream().map(PathInfo::path).toList();
+        };
+        var prompt = LiteralPaths.leaves(ViewConfigDesugar.preparedSelection(query, shape), shape)
+                .stream().map(PathInfo::path);
+        if (QuizHints.overlaps(path, Stream.concat(prompt, blocked.stream()).toList())) {
+            throw new IllegalArgumentException("Choose a hint field that is separate from the question, answer and connection fields.");
+        }
+        config.setAddListener(false);
+        config.instanceTextLinksVisible(query.showsInstanceTextLinks());
+        return new HintSelection(path, config);
     }
 
     private void showQuizCreationFailure(Throwable failure) {

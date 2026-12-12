@@ -2,11 +2,13 @@
   import ImageCarousel from '$lib/ImageCarousel.svelte';
   import QuizPrompt from './QuizPrompt.svelte';
   import RoundActions from './RoundActions.svelte';
+  import QuizHint from './QuizHint.svelte';
 
   let { game, replay, leave } = $props();
   let i = $state(0);
   let picked = $state(null);
   let shown = $state(false);
+  let hintShown = $state(false);
   let score = $state(0);
 
   const q = $derived(game.questions[i]);
@@ -22,6 +24,7 @@
   function next() {
     picked = null;
     shown = false;
+    hintShown = false;
     i++;
   }
 </script>
@@ -71,7 +74,9 @@
     </div>
 
     {#if shown}<p role="status">Answer shown.</p>{/if}
+    {#if hintShown && q.hint}<QuizHint field={q.hint.field} example={q.hint.example} />{/if}
     <RoundActions reveal={resolved ? null : () => shown = true} advance={resolved ? next : null}
+      hint={!resolved && !hintShown && q.hint ? () => hintShown = true : null}
       advanceLabel={i + 1 < game.questions.length ? 'Next' : 'See results'} />
   </div>
 {/if}

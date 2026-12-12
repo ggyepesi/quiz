@@ -11,6 +11,7 @@ import quiz.ui.SelectableCard;
 import quiz.ui.ChoiceBoard;
 import quiz.ui.ChoiceBoardPolicy;
 import quiz.ui.RoundShell;
+import quiz.ui.HintPanel;
 import quiz.ui.QuizCardRole;
 import quiz.ui.SearchableChoiceBoard;
 
@@ -106,8 +107,11 @@ public class QuizListABCD extends Quiz {
         // --- 1️⃣ QUESTION ------------------------------------------------------
         queryComponent = createQueryPanel(questionKey);
         if (queryComponent == null) return null;
+        var correctKeys = answersToQuery.getOrDefault(questionKey, List.of());
+        var options = buildAnswerOptionKeys(questionKey);
+        var hint = hintFor(questionKey, mode == QuizMode.LIST ? null : options);
         JScrollPane queryScroll = new JScrollPane(
-                queryComponent,
+                HintPanel.attach(queryComponent, hint),
                 JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
                 JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
         queryScroll.setBorder(BorderFactory.createEmptyBorder());
@@ -121,8 +125,6 @@ public class QuizListABCD extends Quiz {
         gbc.gridy++;
         gbc.weighty = (mode == QuizMode.LIST ? LIST_ANSWER_WEIGHT : 0.55);
 
-        var correctKeys = answersToQuery.getOrDefault(questionKey, List.of());
-        var options = buildAnswerOptionKeys(questionKey);
         List<Object> solution = mode == QuizMode.LIST
                 ? (correctKeys.isEmpty() ? null : correctKeys.getFirst())
                 : options.stream().filter(correctKeys::contains).findFirst().orElse(null);

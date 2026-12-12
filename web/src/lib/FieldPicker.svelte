@@ -13,6 +13,8 @@
     answerFields,
     onPrompt,
     onAnswer,
+    hintField = '',
+    onHint = null,
     depth = 0,
     connectionMode = false,
     // Field paths to hide — the dimension(s) the current quiz group is scoped by are
@@ -34,12 +36,15 @@
   const rightLabel = $derived(connectionMode ? 'Connection' : 'Answer');
   const cardField = (fieldPath) => !connectionMode || !answerFields.some(
     (connection) => fieldPath === connection || fieldPath.startsWith(`${connection}.`));
+  const canHint = (fieldPath) => ![...promptFields, ...answerFields].some(
+    (used) => used === fieldPath || used.startsWith(`${fieldPath}.`) || fieldPath.startsWith(`${used}.`));
 
 </script>
 
 {#if depth === 0}
   <div class="fhead">
     <span class="fname">Field</span><span class="cb">{leftLabel}</span><span class="cb">{rightLabel}</span>
+    {#if onHint}<span class="cb">Hint</span>{/if}
   </div>
 {/if}
 
@@ -70,9 +75,17 @@
             checked={answerFields.includes(fp)} onchange={(e) => onAnswer(fp, e.currentTarget.checked)} />
         {/if}
       </span>
+      {#if onHint}
+        <span class="cb">
+          {#if canHint(fp)}
+            <input type="checkbox" aria-label={`Hint field ${f.label ?? f.name}`} checked={hintField === fp}
+              onchange={(e) => onHint(e.currentTarget.checked ? fp : '')} />
+          {/if}
+        </span>
+      {/if}
     </div>
     {#if f.expandable && open[fp] && cardField(fp)}
-      <Self {type} path={fp} {promptFields} {answerFields} {onPrompt} {onAnswer} {exclude} {connectionMode} depth={depth + 1} />
+      <Self {type} path={fp} {promptFields} {answerFields} {onPrompt} {onAnswer} {hintField} {onHint} {exclude} {connectionMode} depth={depth + 1} />
     {/if}
     {/if}
   {/each}

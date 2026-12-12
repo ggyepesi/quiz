@@ -10,6 +10,7 @@ import objectview.viewconfig.ViewConfig;
 import quiz.graph.SixDegreesPaths;
 import quiz.ui.QuizCardRole;
 import quiz.ui.ShowAnswerAction;
+import quiz.ui.HintPanel;
 
 import javax.swing.*;
 import java.awt.*;
@@ -90,14 +91,16 @@ public class QuizSixDegrees extends Quiz {
 
         Card left = endpointCard(current.start());
         Card right = endpointCard(current.end());
+        var leftHint = hintFor(current.start());
+        var rightHint = hintFor(current.end());
 
-        main.add(left, GridBagUtils.weighted(
+        main.add(HintPanel.withClue(left, leftHint), GridBagUtils.weighted(
                 0, 1, 1.0, 0.35,
                 GridBagConstraints.NORTHWEST,
                 GridBagConstraints.BOTH,
                 new Insets(8, 8, 8, 8)));
 
-        main.add(right, GridBagUtils.weighted(
+        main.add(HintPanel.withClue(right, rightHint), GridBagUtils.weighted(
                 1, 1, 1.0, 0.35,
                 GridBagConstraints.NORTHWEST,
                 GridBagConstraints.BOTH,
@@ -124,6 +127,8 @@ public class QuizSixDegrees extends Quiz {
         revealNextButton.addActionListener(e -> revealNext());
         nextButton.addActionListener(e -> drawNextRound());
 
+        var hint = HintPanel.button(leftHint, rightHint);
+        if (hint != null) buttons.add(hint);
         buttons.add(revealNextButton);
         buttons.add(new JButton(showAnswer));
         buttons.add(nextButton);

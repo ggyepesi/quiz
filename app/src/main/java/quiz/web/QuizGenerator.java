@@ -1,6 +1,7 @@
 package quiz.web;
 
 import objectview.Viewable;
+import quiz.QuizHints;
 import quiz.data.FixedChoiceOptions;
 import quiz.ocr.QuizImageBlurrer;
 
@@ -33,6 +34,11 @@ public final class QuizGenerator {
             List<String> promptFields,
             List<String> answerFields,
             int n) throws Exception {
+        return generate(store, address, group, promptFields, answerFields, n, null);
+    }
+
+    static Quiz generate(ViewableStore store, ViewableStore.Address address, String group,
+            List<String> promptFields, List<String> answerFields, int n, HintField hint) throws Exception {
 
         String type = address.toString();
 
@@ -55,7 +61,7 @@ public final class QuizGenerator {
         // one of them. For a collection answer field (e.g. sharesBorderWith) the
         // question asks about ONE member, and the other members are excluded
         // from the distractor pool so they aren't offered as wrong answers.
-        record Entry(List<ViewableView.Field> prompts, String answer, Set<String> exclude) {}
+        record Entry(List<ViewableView.Field> prompts, String answer, Set<String> exclude, ViewableView.Field clue) {}
 
         // A single answer field can be image-valued -> render options as
         // pictures; and if it's a collection, we quiz one member at a time.
@@ -130,19 +136,39 @@ public final class QuizGenerator {
                 answerPool.add(answer);
             }
 
-            entries.add(new Entry(prompts, answer, exclude));
+            entries.add(new Entry(prompts, answer, exclude, hint == null ? null : hint.render(renderer, type, q)));
+        }
+
+        var alternatives = new java.util.HashMap<List<ViewableView.Field>, List<Entry>>();
+        if (hint != null) {
+            for (Entry entry : entries) alternatives.computeIfAbsent(entry.prompts(), ignored -> new ArrayList<>()).add(entry);
         }
 
         List<String> pool = new ArrayList<>(answerPool);
         Collections.shuffle(entries, R);
 
-        int count = Math.min(n, entries.size());
         List<Quiz.Question> questions = new ArrayList<>();
 
         boolean hasImages = !answerImages.isEmpty();
+        // Entries sharing a prompt are one question: asking it uses all of them up, so a borrowed
+        // clue or a later alternative can't repeat it.
+        var used = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<Entry, Boolean>());
 
-        for (int i = 0; i < count; i++) {
+        for (int i = 0; i < entries.size() && questions.size() < n; i++) {
             Entry e = entries.get(i);
+            if (!used.add(e)) continue;
+            QuizHints.Clue<ViewableView.Field> clue = null;
+            if (hint != null) {
+                var matching = alternatives.get(e.prompts());
+                used.addAll(matching);
+                if (e.clue() == null) {
+                    e = matching.stream().filter(entry -> entry.clue() != null).findFirst().orElse(e);
+                }
+                // The example must still describe the answer offered for this round.
+                var candidates = java.util.stream.Stream.concat(java.util.stream.Stream.of(e.clue()),
+                        matching.stream().map(Entry::clue));
+                clue = QuizHints.choose(candidates.iterator(), java.util.function.Function.identity());
+            }
             List<String> opts = FixedChoiceOptions.choose(
                     List.of(e.answer()), e.exclude(), pool, OPTIONS, R);
             List<List<String>> optImages = null;
@@ -152,7 +178,7 @@ public final class QuizGenerator {
                     optImages.add(answerImages.get(o)); // null for a few is fine
                 }
             }
-            questions.add(new Quiz.Question(e.prompts(), opts, e.answer(), optImages));
+            questions.add(new Quiz.Question(e.prompts(), opts, e.answer(), optImages, clue));
         }
 
         return new Quiz(type, join(promptFields), join(answerFields), questions);

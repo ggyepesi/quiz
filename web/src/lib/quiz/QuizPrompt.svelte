@@ -2,6 +2,7 @@
   import { assetUrl } from '$lib/api.js';
   import ImageCarousel from '$lib/ImageCarousel.svelte';
   import ZoomableImage from '$lib/ZoomableImage.svelte';
+  import Self from './QuizPrompt.svelte';
 
   let { fields, compact = false } = $props();
 
@@ -10,6 +11,7 @@
       case 'list': return field.values.join(', ');
       case 'refs': return field.refs.map((ref) => ref.name).join(', ');
       case 'ref': return field.ref?.name ?? '';
+      case 'link': return field.label || field.url;
       default: return field.value ?? '';
     }
   }
@@ -22,6 +24,11 @@
   {:else if field.kind === 'images'}
     <ImageCarousel urls={field.values} maxWidth={compact ? '120px' : '240px'}
       maxHeight={compact ? '64px' : '180px'} />
+  {:else if field.kind === 'inline'}
+    {#each field.nodes as node}
+      {#if node.name}<span>{node.name}</span>{/if}
+      <Self fields={node.fields} {compact} />
+    {/each}
   {:else if compact}
     <span class="compact">{text(field)}</span>
   {:else}

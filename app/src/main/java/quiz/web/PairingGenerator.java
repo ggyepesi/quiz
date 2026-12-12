@@ -28,6 +28,11 @@ public final class PairingGenerator {
             List<String> promptFields,
             List<String> answerFields,
             int n) throws Exception {
+        return generate(store, address, group, promptFields, answerFields, n, null);
+    }
+
+    static Pairing generate(ViewableStore store, ViewableStore.Address address, String group,
+            List<String> promptFields, List<String> answerFields, int n, HintField hint) throws Exception {
 
         String type = address.toString();
 
@@ -66,7 +71,8 @@ public final class PairingGenerator {
                 continue;
             }
 
-            pairs.add(new Pairing.Pair(prompts, String.join(JOIN, answerParts)));
+            pairs.add(new Pairing.Pair(prompts, String.join(JOIN, answerParts),
+                    hint == null ? null : hint.render(renderer, type, q)));
         }
 
         Collections.shuffle(pairs, R);

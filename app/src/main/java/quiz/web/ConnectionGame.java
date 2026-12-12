@@ -13,12 +13,13 @@ import java.util.stream.Stream;
 
 /** The shared shortest paths projected to ordinary web quiz cards. */
 record ConnectionGame(List<Round> rounds) implements QuizGame {
-    record Round(List<ViewableView.Field> start, List<ViewableView.Field> end, List<Step> steps) { }
+    record Round(List<ViewableView.Field> start, List<ViewableView.Field> end, List<Step> steps,
+                 ViewableView.Field startHint, ViewableView.Field endHint) { }
     record Step(String from, String to, String relationship, boolean forward) { }
 
     static ConnectionGame generate(ViewableJson renderer, ViewableStore.Address address,
             Collection<Viewable> loaded, Collection<Viewable> scope, List<FieldPath> cards,
-            List<FieldPath> connections, int count, boolean yesNo) {
+            List<FieldPath> connections, int count, boolean yesNo, HintField hint) {
         var fields = QuizGenerator.withoutCoveredParents(cards.stream().map(FieldPath::dotted).toList());
         var cardPaths = fields.stream().map(FieldPath::parse).toList();
         var random = new Random();
@@ -32,7 +33,9 @@ record ConnectionGame(List<Round> rounds) implements QuizGame {
                 prompts.computeIfAbsent(round.start(), value -> prompt(renderer, address, fields, value)),
                 prompts.computeIfAbsent(round.end(), value -> prompt(renderer, address, fields, value)),
                 round.steps().stream().map(step -> new Step(step.from().getDisplayName(),
-                        step.to().getDisplayName(), step.relationship(), step.forward())).toList())).toList());
+                        step.to().getDisplayName(), step.relationship(), step.forward())).toList(),
+                hint == null ? null : hint.render(renderer, address.toString(), round.start()),
+                hint == null ? null : hint.render(renderer, address.toString(), round.end()))).toList());
     }
 
     private static List<ViewableView.Field> prompt(ViewableJson renderer, ViewableStore.Address address,

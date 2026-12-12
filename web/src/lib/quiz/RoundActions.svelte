@@ -1,9 +1,10 @@
 <script>
-  let { reveal, advance, advanceLabel, children } = $props();
+  let { reveal, advance, advanceLabel, hint = null, children } = $props();
 </script>
 
 <div class="actions">
   {@render children?.()}
+  {#if hint}<button onclick={hint}>Hint</button>{/if}
   {#if reveal}
     <button onclick={reveal}>Show answer</button>
   {/if}
