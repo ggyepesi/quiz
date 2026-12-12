@@ -1,5 +1,7 @@
 package wikidata.explore;
 
+import java.net.URI;
+import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 
@@ -62,6 +64,33 @@ public final class CommonsMedia {
                     java.nio.charset.StandardCharsets.UTF_8);
         } catch (Exception e) {
             return s;
+        }
+    }
+
+    /** The original Commons file name, including when a page shows a thumbnail. */
+    public static String commonsFileName(String url) {
+        if (url == null || url.isBlank()) return "";
+        try {
+            URI uri = URI.create(url);
+            String host = uri.getHost();
+            String path = uri.getRawPath();
+            if (path == null) return "";
+            String filename;
+            if ("commons.wikimedia.org".equalsIgnoreCase(host) && path.startsWith("/wiki/Special:FilePath/")) {
+                filename = path.substring("/wiki/Special:FilePath/".length());
+            } else if (("upload.wikimedia.org".equalsIgnoreCase(host)
+                    || "thumb.wikimedia.org".equalsIgnoreCase(host)) && path.startsWith("/wikipedia/commons/")) {
+                String[] parts = path.split("/");
+                int index = parts.length - (path.startsWith("/wikipedia/commons/thumb/") ? 2 : 1);
+                if (index < 5) return "";
+                filename = parts[index];
+            } else {
+                return "";
+            }
+            return URLDecoder.decode(filename.replace("+", "%2B"), StandardCharsets.UTF_8)
+                    .replace('_', ' ').strip();
+        } catch (IllegalArgumentException invalid) {
+            return "";
         }
     }
 

@@ -64,6 +64,11 @@ public final class WikipediaArticle extends ViewableAdapter {
         @Inline private final List<Section> sections;
         @Hidden private final int start;
         @Hidden private final int end;
+        @Hidden @JsonInclude(JsonInclude.Include.NON_EMPTY) private final String anchor;
+
+        public Section(String heading, int level, List<Block> blocks, List<Section> sections, int start, int end) {
+            this(heading, level, blocks, sections, start, end, "");
+        }
 
         @JsonCreator
         public Section(
@@ -72,7 +77,8 @@ public final class WikipediaArticle extends ViewableAdapter {
                 @JsonProperty("blocks") List<Block> blocks,
                 @JsonProperty("sections") List<Section> sections,
                 @JsonProperty("start") int start,
-                @JsonProperty("end") int end) {
+                @JsonProperty("end") int end,
+                @JsonProperty("anchor") String anchor) {
             this.heading = clean(heading, "Introduction");
             this.level = Math.max(0, level);
             this.blocks = immutable(blocks);
@@ -82,9 +88,11 @@ public final class WikipediaArticle extends ViewableAdapter {
             }
             this.start = start;
             this.end = end;
+            this.anchor = anchor == null ? "" : anchor.strip();
         }
 
         public String heading() { return heading; }
+        public String anchor() { return anchor; }
         public int level() { return level; }
         public List<Block> blocks() { return blocks; }
         public List<Section> sections() { return sections; }
@@ -216,8 +224,13 @@ public final class WikipediaArticle extends ViewableAdapter {
         @Label("Article text") private final String value;
         @Inline private final List<ArticleLink> links;
         @Inline private final List<ArticleList> lists;
+        @Hidden @JsonInclude(JsonInclude.Include.NON_EMPTY) private final List<WikipediaFragment.Media> media;
         @Hidden private final int start;
         @Hidden private final int end;
+
+        public ListItem(String item, String value, List<ArticleLink> links, List<ArticleList> lists, int start, int end) {
+            this(item, value, links, lists, start, end, List.of());
+        }
 
         @JsonCreator
         public ListItem(
@@ -226,11 +239,13 @@ public final class WikipediaArticle extends ViewableAdapter {
                 @JsonProperty("links") List<ArticleLink> links,
                 @JsonProperty("lists") List<ArticleList> lists,
                 @JsonProperty("start") int start,
-                @JsonProperty("end") int end) {
+                @JsonProperty("end") int end,
+                @JsonProperty("media") List<WikipediaFragment.Media> media) {
             this.item = clean(item, "List item");
             this.value = value == null ? "" : value.trim();
             this.links = immutable(links);
             this.lists = immutable(lists);
+            this.media = immutable(media);
             if (start < 0 || end < start) {
                 throw new IllegalArgumentException("Article list-item range is invalid");
             }
@@ -241,6 +256,7 @@ public final class WikipediaArticle extends ViewableAdapter {
         public String value() { return value; }
         public List<ArticleLink> links() { return links; }
         public List<ArticleList> lists() { return lists; }
+        public List<WikipediaFragment.Media> media() { return media; }
         public int start() { return start; }
         public int end() { return end; }
         @Override public String getIdentifier() { return item + '@' + start; }

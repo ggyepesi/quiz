@@ -88,7 +88,7 @@ public final class WikipediaHtmlFragmentParser {
         if (block) appendBoundary(text);
     }
 
-    private static WikipediaFragment.Media image(Element image) {
+    static WikipediaFragment.Media image(Element image) {
         String source = image.attr("src").trim();
         if (source.isBlank()) source = image.attr("data-src").trim();
         if (source.isBlank()) return null;

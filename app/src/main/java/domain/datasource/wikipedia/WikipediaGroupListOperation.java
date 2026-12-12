@@ -2,7 +2,6 @@ package domain.datasource.wikipedia;
 
 import domain.datasource.SourceRef;
 import domain.datasource.api.BindingScope;
-import domain.datasource.api.DatasourceOperation;
 import domain.datasource.api.ParameterDescriptor;
 import domain.datasource.api.PreparedSourceOperation;
 import domain.datasource.api.SourceBinding;
@@ -36,7 +35,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 /** A structured list supplies groups of existing members, with uncertainty retained for review. */
-public final class WikipediaGroupListOperation implements DatasourceOperation {
+public final class WikipediaGroupListOperation implements WikipediaGroupSource {
     public static final String ID = "article-list-groups";
     public static final String ARTICLE = "article";
     public static final String SECTIONS = "sections";
@@ -60,7 +59,7 @@ public final class WikipediaGroupListOperation implements DatasourceOperation {
                         .withBlankValueLabel("Any"));
     }
 
-    private static ParameterDescriptor text(String key, String label, boolean required, String help) {
+    static ParameterDescriptor text(String key, String label, boolean required, String help) {
         return new ParameterDescriptor(key, label, ParameterDescriptor.Kind.TEXT, required, "", List.of(), help);
     }
 
@@ -78,38 +77,10 @@ public final class WikipediaGroupListOperation implements DatasourceOperation {
     private record Settings(String article, List<String> sections, List<String> tags, String property, Integer count) { }
     private record Entry(String caption, String section, List<ArticleLink> links) { }
 
-    public record ListEntry(String caption, String section, String groupQid, SourceRef source,
-                            List<Viewable> members, List<String> linkedArticles, List<String> problems,
-                            Map<String, List<String>> identities) {
-        public boolean awaitingReview() { return !problems.isEmpty(); }
-    }
-    public record Group(String id, List<ListEntry> entries) {
-        public ListEntry first() { return entries.getFirst(); }
 
-        public List<Viewable> matchedMembers() {
-            return entries.stream().flatMap(entry -> entry.members().stream()).distinct().toList();
-        }
+    @Override public void validate(SourceRecipe recipe) { settings(recipe); }
 
-        public List<String> linkedArticles() {
-            return entries.stream().flatMap(entry -> entry.linkedArticles().stream()).distinct().toList();
-        }
-
-        public String reviewReason() {
-            var first = first();
-            boolean conflict = entries.stream().skip(1).anyMatch(other ->
-                    other.awaitingReview() != first.awaitingReview()
-                            || !Set.copyOf(other.members()).equals(Set.copyOf(first.members())));
-            String details = conflict ? "Several list entries make different claims about this group. " : "";
-            return (details + entries.stream().flatMap(entry -> entry.problems().stream()).distinct()
-                    .collect(Collectors.joining(" "))).strip();
-        }
-    }
-
-    public record Reading(List<Group> groups) { }
-
-    public void validate(SourceRecipe recipe) { settings(recipe); }
-
-    public Integer membersPerEntry(SourceRecipe recipe) { return settings(recipe).count(); }
+    @Override public Integer membersPerEntry(SourceRecipe recipe) { return settings(recipe).count(); }
 
     private static Settings settings(SourceRecipe recipe) {
         var property = recipe.parameter(MEMBER_PROPERTY).strip();
@@ -120,15 +91,15 @@ public final class WikipediaGroupListOperation implements DatasourceOperation {
         if (!count.isBlank() && !count.matches("[1-9][0-9]{0,8}")) {
             throw new IllegalArgumentException("Members per entry must be a positive whole number.");
         }
-        return new Settings(articleTitle(recipe.parameter(ARTICLE)), terms(recipe.parameter(SECTIONS)),
-                terms(recipe.parameter(CONTEXT_LINKS)), property, count.isBlank() ? null : Integer.valueOf(count));
+        return new Settings(articleTitle(recipe.parameter(ARTICLE)), terms(recipe.parameter(SECTIONS), ","),
+                terms(recipe.parameter(CONTEXT_LINKS), ","), property, count.isBlank() ? null : Integer.valueOf(count));
     }
 
-    private static List<String> terms(String text) {
-        return Arrays.stream(text.split(",")).map(String::strip).filter(value -> !value.isBlank()).distinct().toList();
+    static List<String> terms(String text, String separator) {
+        return Arrays.stream(text.split(separator)).map(String::strip).filter(value -> !value.isBlank()).distinct().toList();
     }
 
-    public Query<Reading> query(SourceRecipe recipe, List<? extends Viewable> cards) {
+    @Override public Query<Reading> query(SourceRecipe recipe, List<? extends Viewable> cards) {
         var settings = settings(recipe);
         var members = List.copyOf(cards);
         return new Query<>() {
@@ -141,18 +112,26 @@ public final class WikipediaGroupListOperation implements DatasourceOperation {
         };
     }
 
-    private static Reading read(Settings settings, List<? extends Viewable> cards, QueryContext context) throws Exception {
+    /** The structured article at its exact revision, as both group sources read it. */
+    static WikipediaArticle structuredArticle(String title, QueryContext context) throws Exception {
         var client = context.optional(WikipediaArticleClient.class);
         if (client == null) client = new WikipediaArticleClient();
-        var lookup = context.optional(WikimediaEntityLookup.class);
-        if (lookup == null) lookup = new WikimediaEntityLookup();
-        var page = client.structuredByTitle(settings.article()).execute(context);
+        var page = client.structuredByTitle(title).execute(context);
         if (page == null || page.article().structuredArticle() == null) {
-            throw new IOException("Wikipedia could not supply a structured article for " + settings.article());
+            throw new IOException("Wikipedia could not supply a structured article for " + title);
         }
         var article = page.article().structuredArticle();
+        if (!article.document().revision().matches("[0-9]+")) {
+            throw new IOException("Wikipedia did not supply the revision of " + title);
+        }
+        return article;
+    }
+
+    private static Reading read(Settings settings, List<? extends Viewable> cards, QueryContext context) throws Exception {
+        var article = structuredArticle(settings.article(), context);
         String revision = article.document().revision();
-        if (!revision.matches("[0-9]+")) throw new IOException("Wikipedia did not supply the revision of " + settings.article());
+        var lookup = context.optional(WikimediaEntityLookup.class);
+        if (lookup == null) lookup = new WikimediaEntityLookup();
         var entries = entries(article, settings.tags()).stream()
                 .filter(entry -> settings.sections().isEmpty() || settings.sections().contains(entry.section())).toList();
         var resolver = new WikipediaLinkedReferenceResolver(cards);
@@ -166,8 +145,13 @@ public final class WikipediaGroupListOperation implements DatasourceOperation {
         for (int start = 0; start < unknown.size(); start += 50) {
             records.putAll(lookup.byQids(unknown.subList(start, Math.min(start + 50, unknown.size()))).execute(context));
         }
-        var groups = entries.stream().map(entry -> resolve(settings, entry,
-                page.article().title(), revision, resolver, qids, records)).collect(Collectors.groupingBy(
+        var resolved = entries.stream().map(entry -> resolve(settings, entry,
+                article.document().title(), revision, resolver, qids, records)).toList();
+        return reading(article, resolved);
+    }
+
+    static Reading reading(WikipediaArticle article, List<ListEntry> entries) {
+        var groups = entries.stream().collect(Collectors.groupingBy(
                         entry -> groupId(article.document().documentId(), entry), LinkedHashMap::new, Collectors.toList()));
         return new Reading(groups.entrySet().stream()
                 .map(group -> new Group(group.getKey(), List.copyOf(group.getValue()))).toList());
@@ -224,15 +208,18 @@ public final class WikipediaGroupListOperation implements DatasourceOperation {
         } else if (memberIds.isEmpty() && problems.isEmpty()) {
             problems.add("This list entry does not identify any loaded members.");
         }
-        String source = PERMANENT_LINK + revision;
-        if (!entry.section().equals("Introduction")) {
-            int parent = entry.section().lastIndexOf(" / ");
-            String heading = parent < 0 ? entry.section() : entry.section().substring(parent + 3);
-            source += '#' + URLEncoder.encode(heading.replace(' ', '_'), StandardCharsets.UTF_8);
-        }
-        return new ListEntry(entry.caption(), entry.section(), groupQid, new SourceRef("Wikipedia", article, source),
+        int parent = entry.section().lastIndexOf(" / ");
+        String heading = parent < 0 ? entry.section() : entry.section().substring(parent + 3);
+        String anchor = entry.section().equals("Introduction") ? "" : heading.replace(' ', '_');
+        return new ListEntry(entry.caption(), entry.section(), groupQid, source(article, revision, anchor),
                 List.copyOf(candidates), entry.links().stream().map(ArticleLink::targetTitle).distinct().toList(),
                 List.copyOf(problems), java.util.Collections.unmodifiableMap(identities));
+    }
+
+    static SourceRef source(String article, String revision, String anchor) {
+        String url = PERMANENT_LINK + revision;
+        if (!anchor.isBlank()) url += '#' + URLEncoder.encode(anchor, StandardCharsets.UTF_8);
+        return new SourceRef("Wikipedia", article, url);
     }
 
     private static String retainedQid(WikipediaLinkedReferenceResolver resolver, ArticleLink link) {

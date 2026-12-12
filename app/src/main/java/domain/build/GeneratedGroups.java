@@ -8,10 +8,13 @@ import domain.config.GeneratedGroupRule;
 import domain.config.GeneratedProjectModel;
 import domain.config.GroupTemplate;
 import domain.curation.ManualCuration;
+import domain.datasource.Datasources;
+import domain.datasource.wikipedia.WikipediaGroupSource;
 import domain.runtime.BuiltGroupMembership;
 import domain.runtime.GenerationLog;
 import domain.runtime.TemplateGroupSnapshot;
 import domain.runtime.WikidataDynamicObject;
+import domain.transform.app.DomainCatalog;
 import objectview.Viewable;
 import wikidata.WikidataIds;
 import wikidata.WikidataSparqlClient;
@@ -20,6 +23,7 @@ import wikidata.query.core.WikidataAccess;
 import wikidata.query.template.rule.RuleNodeQueryBuilder;
 import work.QueryContext;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -69,7 +73,7 @@ final class GeneratedGroups {
 
     static Result apply(GeneratedProjectModel model, GenerationRun current, QueryContext context,
                         Consumer<String> report, BuiltGroupMembership membership,
-                        List<TemplateGroupSnapshot> previous, ManualCuration curation) throws Exception {
+                        List<TemplateGroupSnapshot> previous, File snapshotFile, ManualCuration curation) throws Exception {
         var instances = current.dynamicObjects();
         var filled = new ArrayList<Filled>();
         var pool = new ArrayList<>(instances);
@@ -107,8 +111,11 @@ final class GeneratedGroups {
         if (sourcedTemplates.isEmpty()) return new Result(withPool(model, current, List.copyOf(pool)), String.join(". ", summaries));
         var choices = curation.membershipReviewChoices();
         var candidates = instances.stream().filter(value -> !value.isPart()).toList();
+        var imageCandidates = sourcedTemplates.stream().anyMatch(GeneratedGroups::matchesImages)
+                ? DomainCatalog.curatedGroupInputs(model, candidates, snapshotFile, curation) : candidates;
         for (var template : sourcedTemplates) {
-            var snapshot = WikipediaListGroups.apply(model, template, candidates, previous, choices, context);
+            var snapshot = WikipediaListGroups.apply(model, template, matchesImages(template) ? imageCandidates : candidates,
+                    previous, choices, context);
             membership.write(snapshot);
             int waiting = snapshot.reviewEntries().size();
             String summary = template.name() + " — " + snapshot.nodes().size() + " groups, "
@@ -118,6 +125,11 @@ final class GeneratedGroups {
         }
         return new Result(filled.isEmpty() ? current : withPool(model, current, List.copyOf(pool)),
                 String.join(". ", summaries));
+    }
+
+    private static boolean matchesImages(GroupTemplate template) {
+        return template.groupSourceBinding().resolve(Datasources.standard()) instanceof WikipediaGroupSource source
+                && !source.memberImageField(template.groupSource()).isBlank();
     }
 
     /** The same run, its instances materialized again from the filled pool. */

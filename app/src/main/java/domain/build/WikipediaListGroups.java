@@ -4,8 +4,8 @@ import domain.config.GeneratedProjectModel;
 import domain.config.GroupTemplate;
 import domain.datasource.Datasources;
 import domain.datasource.evidence.ContentDigest;
-import domain.datasource.wikipedia.WikipediaGroupListOperation;
-import domain.datasource.wikipedia.WikipediaGroupListOperation.ListEntry;
+import domain.datasource.wikipedia.WikipediaGroupSource;
+import domain.datasource.wikipedia.WikipediaGroupSource.ListEntry;
 import domain.membership.CorroboratedMembership.ReviewChoice;
 import domain.runtime.TemplateGroupSnapshot;
 import domain.runtime.TemplateGroupSnapshot.InstanceRef;
@@ -28,7 +28,7 @@ final class WikipediaListGroups {
     static TemplateGroupSnapshot apply(GeneratedProjectModel model, GroupTemplate template,
             List<? extends Viewable> instances, List<TemplateGroupSnapshot> previous,
             List<ReviewChoice> choices, QueryContext context) throws Exception {
-        var operation = (WikipediaGroupListOperation) template.groupSourceBinding().resolve(Datasources.standard());
+        var operation = (WikipediaGroupSource) template.groupSourceBinding().resolve(Datasources.standard());
         var available = TemplateGroupSnapshot.reviewMembers(model, template, instances);
         var reading = operation.query(template.groupSource(), List.copyOf(available.values())).execute(context);
         var priorNodes = new LinkedHashMap<String, Node>();
@@ -47,7 +47,7 @@ final class WikipediaListGroups {
             var candidates = group.matchedMembers().stream()
                     .map(card -> new ReviewCandidate(InstanceRef.of(model, card), card.getDisplayName())).distinct().toList();
             String evidenceKey = evidenceKey(model, template, group.entries());
-            var review = new ReviewEntry(id, first.caption(), reason, first.source(), group.linkedArticles(), candidates,
+            var review = new ReviewEntry(id, first.caption(), reason, first.source(), group.linkedPages(), candidates,
                     operation.membersPerEntry(template.groupSource()), evidenceKey);
             var choice = review.savedChoice(template.id(), choices, available.keySet());
             if (choice == null) pending.add(review);

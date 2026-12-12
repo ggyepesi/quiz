@@ -12,7 +12,7 @@ import domain.config.GeneratedClassModel;
 import domain.config.GeneratedFieldModel;
 import domain.config.GeneratedProjectModel;
 import domain.config.GroupTemplate;
-import domain.datasource.wikipedia.WikipediaGroupListOperation;
+import domain.datasource.wikipedia.WikipediaGroupSource;
 import domain.workbench.execution.ui.BuildProjectWorkflow;
 import domain.transform.DynamicViewable;
 import objectview.view.SearchableView;
@@ -261,7 +261,7 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
             return;
         }
         try {
-            var operation = (WikipediaGroupListOperation) template.groupSourceBinding().resolve(Datasources.standard());
+            var operation = (WikipediaGroupSource) template.groupSourceBinding().resolve(Datasources.standard());
             groupPreviewRunner.runOnCompletion(operation.query(template.groupSource(), members), result -> {
                 if (projectModel != project || selected != template) return;
                 var cards = new java.util.ArrayList<DynamicViewable>();
@@ -270,7 +270,7 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
                     String reason = group.reviewReason();
                     cards.add(BuildProjectWorkflow.groupListCard(group.id(), template.name(),
                             entry.caption(), reason.isBlank() ? "Resolved" : "Needs review",
-                            reason, entry.source(), group.linkedArticles(), group.matchedMembers()));
+                            reason, entry.source(), group.linkedPages(), group.matchedMembers()));
                 }
                 if (cards.isEmpty()) {
                     Dialogs.showMessage(this, "No entries match the configured list settings.", "Preview groups",

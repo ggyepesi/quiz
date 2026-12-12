@@ -78,7 +78,7 @@ public final class BuildProjectWorkflow {
                 RecordTypes.text("Because"), RecordTypes.text("Detail"));
         RecordTypes.declare("Group list entry", RecordTypes.text("Group template"), RecordTypes.text("Decision"),
                 RecordTypes.text("Reason"), RecordTypes.value("Wikipedia entry"),
-                RecordTypes.value("Linked articles"), RecordTypes.value("Matched members"),
+                RecordTypes.value("Linked pages"), RecordTypes.value("Matched members"),
                 RecordTypes.value("Accepted members"));
         RecordTypes.declare("Build pass", stepFields);
         var buildStepFields = new ArrayList<>(stepFields);
@@ -885,7 +885,7 @@ public final class BuildProjectWorkflow {
         entry.put("Decision", decision);
         if (!reason.isBlank()) entry.put("Reason", reason);
         entry.put("Wikipedia entry", GroupSource.link(source));
-        if (!linkedArticles.isEmpty()) entry.put("Linked articles", linkedArticles);
+        if (!linkedArticles.isEmpty()) entry.put("Linked pages", linkedArticles);
         if (!members.isEmpty()) entry.put("Matched members", members);
         return entry;
     }

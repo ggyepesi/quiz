@@ -101,6 +101,7 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
             new WikipediaCategoryPopulationOperation(),
             new WikipediaTablePopulationOperation(),
             new WikipediaGroupListOperation(),
+            new WikipediaSectionImageGroupOperation(),
             new WikipediaCategoryDiscoveryOperation(),
             new InfoboxParameter(),
             new InfoboxImage(),

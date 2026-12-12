@@ -45,13 +45,18 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class CountriesModelTest {
     private static final File MODEL = new File("../data/wikidata/countries/countries.model.json");
 
-    @Test void theShippedModelIsValidAndBuildsWithGenerateThenSave(@TempDir File directory) throws Exception {
+    @Test void theShippedModelGeneratesInstancesAndBuildsFlagColorGroupsBeforeSaving(@TempDir File directory) throws Exception {
         var model = new GeneratedProjectModelStore().load(MODEL);
         var validation = GeneratedProjectModelValidator.validate(model);
         assertTrue(validation.valid(), validation.format());
         assertFalse(CompiledPipelineRun.compile(PipelineRequest.generateDomain(model)).blocked());
-        assertEquals(List.of("Generate project", "Save project"), ProjectBuild.plan(model, DomainStorage.in(directory))
+        assertEquals(List.of("Generate project", "Fill generated groups — Flag color combinations from Wikipedia", "Save project"),
+                ProjectBuild.plan(model, DomainStorage.in(directory))
                 .stream().map(ProjectBuild.Step::description).toList());
+        var flags = model.groupTemplates().stream().filter(template -> template.name().equals("Flag color combinations"))
+                .findFirst().orElseThrow();
+        assertEquals(domain.datasource.wikipedia.WikipediaSectionImageGroupOperation.ID, flags.groupSource().operationId());
+        assertTrue(flags.problems(model).isEmpty(), flags.problems(model).toString());
         assertEquals(Set.of("Country", "USState", "Capital", "Currency", "CountryGroup"),
                 Set.copyOf(model.classes().stream().filter(clazz -> !clazz.isReferenced())
                         .map(GeneratedClassModel::className).toList()));

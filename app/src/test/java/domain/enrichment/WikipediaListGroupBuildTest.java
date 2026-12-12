@@ -8,14 +8,18 @@ import domain.build.ProjectBuild;
 import domain.build.ProjectLoad;
 import domain.build.ProjectSave;
 import domain.config.BuildOperation;
+import domain.config.FieldCardinality;
 import domain.config.GeneratedProjectModel;
 import domain.config.GeneratedProjectModelStore;
 import domain.config.GroupTemplate;
 import domain.datasource.Datasources;
 import domain.datasource.api.BindingScope;
 import domain.datasource.api.SourceRecipe;
+import domain.datasource.evidence.WikipediaFragment;
+import domain.datasource.schema.FieldType;
 import domain.datasource.wikipedia.WikipediaGroupListOperation;
 import domain.datasource.wikipedia.WikipediaDatasourceProvider;
+import domain.datasource.wikipedia.WikipediaSectionImageGroupOperation;
 import domain.curation.ManualCuration;
 import domain.membership.CorroboratedMembership.Identity;
 import domain.provenance.SourceIdentities;
@@ -32,6 +36,7 @@ import process.ProcessRunner;
 import process.ProcessStatus;
 import process.ProcessWorkflowPipeline;
 import wikipedia.WikipediaArticleClient;
+import wikidata.explore.CommonsMedia;
 import work.CancellationToken;
 import work.QueryContext;
 
@@ -208,6 +213,93 @@ class WikipediaListGroupBuildTest {
         var curation = new ManualCuration(dir.resolve("mythology.curation.json").toFile());
         assertTrue(curation.instances().stream().noneMatch(instance -> instance.id().equals("Q637209")));
         assertTrue(curation.corrections().stream().noneMatch(correction -> correction.qid().endsWith("/Q637209")));
+    }
+
+    @Test void articleSectionsBuildGroupsFromTheExactDisplayedFilesAndKeepSharedImagesForReview() throws Exception {
+        var model = new GeneratedProjectModel();
+        model.name("Media groups");
+        var member = model.getOrCreateClass("Place");
+        model.rootClass(member);
+        member.addField("image", FieldType.IMAGE, FieldCardinality.COLLECTION);
+        var recipe = new SourceRecipe(WikipediaDatasourceProvider.ID, WikipediaSectionImageGroupOperation.ID, Map.of(
+                "article", ARTICLE, "sections", "Colors / White, red | Colors / White, blue",
+                "memberImageField", "image"));
+        var template = GroupTemplate.fromDatasource("color-sections", "Color combinations", member, recipe);
+        assertTrue(template.problems(model).isEmpty());
+        // Image matching is its own operation: the list operation has no image setting, and this
+        // one requires an image field on the member class.
+        assertTrue(new WikipediaGroupListOperation().parameters().stream()
+                .noneMatch(parameter -> parameter.key().equals(WikipediaSectionImageGroupOperation.MEMBER_IMAGE_FIELD)));
+        var noField = GroupTemplate.fromDatasource("no-field", "No field", member, new SourceRecipe(
+                WikipediaDatasourceProvider.ID, WikipediaSectionImageGroupOperation.ID, Map.of("article", ARTICLE)));
+        assertTrue(noField.problems(model).toString().contains("memberImageField"), noField.problems(model).toString());
+        var notImage = GroupTemplate.fromDatasource("not-image", "Not an image", member, new SourceRecipe(
+                WikipediaDatasourceProvider.ID, WikipediaSectionImageGroupOperation.ID,
+                Map.of("article", ARTICLE, "memberImageField", "missing")));
+        assertEquals(List.of("Choose an image field on Place."), notImage.problems(model));
+        model.putGroupTemplate(template);
+        model.buildOperations(List.of(new BuildOperation(BuildOperation.Kind.SAVE_PROJECT_RESULT, "")));
+        var storage = DomainStorage.in(directory.toFile());
+        var snapshot = storage.snapshotFile(model.name());
+        var pool = List.of(place("Q1", "Place A", "Old_A.svg"), place("Q2", "Place B", "Shared.svg"),
+                place("Q3", "Place C", "Shared.svg"));
+        ProjectSave.plan(new ProjectSave.Input(model,
+                new ProjectSave.Run(pool, List.of(), null, model), null, List.of()), storage).write();
+        Files.writeString(ManualCuration.fileForSnapshot(snapshot).toPath(), """
+                {"corrections":[{"type":"Place","qid":"Q1","field":"image","origin":"manual",
+                  "valueKind":"media[]","value":["https://commons.wikimedia.org/wiki/Special:FilePath/Current_A.svg"]}]}
+                """);
+        String html = """
+                <div class='mw-parser-output'>
+                <h2 id='Colors'>Colors</h2>
+                <h3><span class='mw-headline' id='White,_red_2'>White, red</span></h3>
+                <ul>
+                  <li><img src='//thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Current_A.svg/40px-Current_A.svg.png'>Place A</li>
+                  <li><img src='//upload.wikimedia.org/wikipedia/commons/a/ab/Old_B.svg'>Place B</li>
+                </ul>
+                <h3 id='White,_blue'>White, blue</h3>
+                <ul><li><img src='//upload.wikimedia.org/wikipedia/commons/a/ab/Shared.svg'>
+                    <img src='//upload.wikimedia.org/wikipedia/commons/a/ab/Another.svg'>An ambiguous image</li></ul>
+                <h3 id='Other'>Other</h3>
+                <ul><li><img src='//upload.wikimedia.org/wikipedia/commons/a/ab/Shared.svg'>Outside the selection</li></ul>
+                </div>
+                """;
+        String response = JSON.writeValueAsString(Map.of("parse",
+                Map.of("title", ARTICLE, "pageid", 1, "revid", 71, "text", html)));
+        var context = new QueryContext().with(WikipediaArticleClient.class, new WikipediaArticleClient(uri -> response))
+                .with(WikimediaEntityLookup.class, new WikimediaEntityLookup(uri -> {
+                    throw new AssertionError("File matching must not look up the linked title: " + uri);
+                }));
+        var outcome = ProjectBuild.run(model, storage, context, null);
+        assertEquals(ProjectBuild.State.CURRENT, outcome.outcome(), outcome.toString());
+        var groups = ProjectLoad.read(snapshot).templateGroups().getFirst();
+        var savedCard = ProjectLoad.read(snapshot).objects().stream().filter(card -> card.getIdentifier().equals("Q1"))
+                .findFirst().orElseThrow();
+        assertTrue(savedCard.get("image") instanceof List<?> images
+                && images.getFirst() instanceof objectview.media.MediaValue media && media.mediaUrl().endsWith("Old_A.svg"));
+        assertEquals(1, groups.nodes().size());
+        var red = groups.nodes().getFirst();
+        assertEquals("White, red", red.label());
+        assertEquals(List.of("Q1"), red.members().stream().map(ref -> ref.id()).toList());
+        assertTrue(red.groupSource().recordUrl().endsWith("/71#White%2C_red_2"));
+        var review = groups.reviewEntries().getFirst();
+        assertEquals("White, blue", review.caption());
+        assertEquals(Set.of("Place B", "Place C"), Set.copyOf(review.matchedMembers()));
+        assertEquals(List.of("File:Shared.svg"), review.linkedArticles());
+        assertTrue(review.reason().contains("several images"));
+
+        var reopened = DomainCatalog.open(snapshot, storage.modelFile(model.name()), storage);
+        var outline = ConfiguredGroups.bindingForGroupClass(reopened.groupRootBindings(), template.name());
+        var redGroup = outline.root().getChildren().iterator().next();
+        assertEquals("White, red", redGroup.getDisplayName());
+        assertEquals(List.of("Q1"), redGroup.getMembers().stream().map(SourceIdentities::wikidataQid).toList());
+    }
+
+    private static WikidataDynamicObject place(String qid, String label, String image) {
+        var card = new WikidataDynamicObject(qid, label);
+        card.type("Place");
+        card.put("image", List.of(new WikipediaFragment.Media(image, CommonsMedia.filePathUrl(image), true)));
+        return card;
     }
 
     private static void assertPickedPair(domain.DomainModel domain, GroupTemplate template, String caption) {

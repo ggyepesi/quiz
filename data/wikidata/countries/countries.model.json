@@ -2566,6 +2566,22 @@
       "name" : "Country roster groups",
       "sourceClassId" : "decl:142c05ab-f814-429e-809d-7f4be2fa3476",
       "membersField" : "members"
+    }, {
+      "id" : "decl:10bc8072-cd36-4af4-8eac-76973dd8a94b",
+      "name" : "Flag color combinations",
+      "sourceClassId" : "",
+      "memberClassId" : "decl:a9ea3d19-f6cd-40ec-8dc5-5aaefb2bfff6",
+      "memberClassName" : "Country",
+      "groupSource" : {
+        "providerId" : "wikipedia",
+        "operationId" : "article-section-image-groups",
+        "parameters" : {
+          "@class" : "java.util.ImmutableCollections$MapN",
+          "article" : "List of flags by color combination",
+          "memberImageField" : "currentFlag",
+          "sections" : "White / White, red | White / White, blue | Gold / Gold, red, green"
+        }
+      }
     }
   ] ],
   "selections" : [ "java.util.ArrayList", [ {

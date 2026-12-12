@@ -404,13 +404,30 @@ public final class DomainCatalog {
             List<WikidataDynamicObject> roots, File snapshot, ManualCuration curation, BuiltGroupMembership membership) {
         var pool = WikidataObjectGraph.reachable(PoolCopy.deepCopy(roots));
         var schema = ProductCompiler.classSchemas(model);
-        applyCuration(snapshot, pool, curation, type -> {
-            var declared = model.findClass(type);
-            return declared == null ? null : declared.baseClassName();
-        }, schema::fieldSchema);
+        applyGroupInputCuration(model, snapshot, pool, curation, schema);
         BareReferenceCollapse.apply(pool);
         var domain = ProductCompiler.compileBuiltGroups(model, pool, schema, membership);
         return ConfiguredGroups.snapshotTemplates(model, domain);
+    }
+
+    /** Read the same effective card values as the preview, without changing Build's instance pool. */
+    public static List<WikidataDynamicObject> curatedGroupInputs(GeneratedProjectModel model,
+            List<WikidataDynamicObject> roots, File snapshot, ManualCuration curation) {
+        var copies = PoolCopy.deepCopy(roots);
+        var pool = WikidataObjectGraph.reachable(copies);
+        var curated = applyGroupInputCuration(model, snapshot, pool, curation, ProductCompiler.classSchemas(model));
+        Set<WikidataDynamicObject> candidates = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        candidates.addAll(copies);
+        candidates.addAll(curated);
+        return pool.stream().filter(candidates::contains).toList();
+    }
+
+    private static List<WikidataDynamicObject> applyGroupInputCuration(GeneratedProjectModel model,
+            File snapshot, List<WikidataDynamicObject> pool, ManualCuration curation, ProductSchema schema) {
+        return applyCuration(snapshot, pool, curation, type -> {
+            var declared = model.findClass(type);
+            return declared == null ? null : declared.baseClassName();
+        }, schema::fieldSchema);
     }
 
     private static List<WikidataDynamicObject> applyCuration(File snapshot, List<WikidataDynamicObject> pool,

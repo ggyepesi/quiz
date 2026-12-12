@@ -4,7 +4,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import domain.datasource.Datasources;
 import domain.datasource.api.BindingScope;
 import domain.datasource.api.SourceBinding;
-import domain.datasource.wikipedia.WikipediaGroupListOperation;
+import domain.datasource.wikipedia.WikipediaGroupSource;
 import domain.datasource.api.SourceBindingSlot;
 import domain.datasource.api.SourceBindingTarget;
 import domain.datasource.api.SourceRecipe;
@@ -244,13 +244,26 @@ public record GroupTemplate(String id, String name, String sourceClassId,
         List<String> problems = new ArrayList<>();
         if (id.isBlank() || name.isBlank()) problems.add("Name the group template.");
         if (groupSource != null) {
+            String media = "";
             try {
                 var operation = groupSourceBinding().resolve(Datasources.standard());
-                if (operation instanceof WikipediaGroupListOperation list) list.validate(groupSource);
+                if (operation instanceof WikipediaGroupSource source) {
+                    source.validate(groupSource);
+                    media = source.memberImageField(groupSource);
+                }
             } catch (IllegalArgumentException invalid) {
                 problems.add(invalid.getMessage());
             }
-            if (memberClass(project) == null) problems.add("Choose a member class.");
+            var member = memberClass(project);
+            if (member == null) {
+                problems.add("Choose a member class.");
+            } else {
+                String image = media;
+                if (!image.isBlank() && member.effectiveFields(project).stream()
+                        .noneMatch(field -> field.name().equals(image) && field.type() == FieldType.IMAGE)) {
+                    problems.add("Choose an image field on " + member.className() + ".");
+                }
+            }
             return List.copyOf(problems);
         }
         var source = source(project);

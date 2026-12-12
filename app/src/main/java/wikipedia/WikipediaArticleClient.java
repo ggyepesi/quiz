@@ -21,6 +21,7 @@ import java.util.HexFormat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /** Reads immutable, versioned page text from English Wikipedia or another MediaWiki site. */
 public final class WikipediaArticleClient {
@@ -363,7 +364,7 @@ public final class WikipediaArticleClient {
             Element body, String text, List<ArticleIntroduction.Link> links,
             java.util.Map<Element, String> outcomes,
             java.util.Map<Element, WikipediaHtmlFragmentParser.Span> spans) {
-        MutableSection introduction = new MutableSection("Introduction", 0, 0);
+        MutableSection introduction = new MutableSection("Introduction", 0, 0, "");
         List<MutableSection> roots = new ArrayList<>();
         roots.add(introduction);
         List<MutableSection> stack = new ArrayList<>();
@@ -386,7 +387,9 @@ public final class WikipediaArticleClient {
                 while (!stack.isEmpty() && stack.getLast().level >= level) {
                     stack.removeLast().end = start;
                 }
-                MutableSection section = new MutableSection(heading, level, start);
+                Element headline = element.selectFirst(".mw-headline[id]");
+                String anchor = headline == null ? element.id() : headline.id();
+                MutableSection section = new MutableSection(heading, level, start, anchor);
                 if (stack.size() == 1 && stack.getFirst() == introduction) {
                     roots.add(section);
                 } else {
@@ -568,7 +571,9 @@ public final class WikipediaArticleClient {
         return new WikipediaArticle.ListItem("Item " + path,
                 text.substring(span.start(), span.end()),
                 linksInRange(links, span.start(), span.end()), nestedLists,
-                span.start(), span.end());
+                span.start(), span.end(), item.select("img").stream()
+                        .filter(image -> image.closest("li") == item)
+                        .map(WikipediaHtmlFragmentParser::image).filter(Objects::nonNull).distinct().toList());
     }
 
     /** Nested lists whose nearest list-item ancestor is this item. */
@@ -697,21 +702,23 @@ public final class WikipediaArticleClient {
         private final String heading;
         private final int level;
         private final int start;
+        private final String anchor;
         private int end;
         private final List<WikipediaArticle.Block> blocks = new ArrayList<>();
         private final List<MutableSection> children = new ArrayList<>();
 
-        private MutableSection(String heading, int level, int start) {
+        private MutableSection(String heading, int level, int start, String anchor) {
             this.heading = heading;
             this.level = level;
             this.start = start;
+            this.anchor = anchor;
         }
 
         private WikipediaArticle.Section freeze(int articleEnd) {
             int resolvedEnd = end <= 0 ? articleEnd : end;
             return new WikipediaArticle.Section(heading, level, blocks,
                     children.stream().map(child -> child.freeze(resolvedEnd)).toList(),
-                    start, resolvedEnd);
+                    start, resolvedEnd, anchor);
         }
     }
 

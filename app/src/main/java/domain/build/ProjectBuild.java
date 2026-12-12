@@ -794,7 +794,7 @@ public final class ProjectBuild {
                     try {
                         filled = GeneratedGroups.apply(model, run, context, say, groupMembership,
                                 saved.projection() == null ? List.of() : saved.projection().templateGroups(),
-                                ManualCuration.forSnapshot(snapshot, guard));
+                                snapshot, ManualCuration.forSnapshot(snapshot, guard));
                     } catch (java.io.IOException | IllegalStateException
                              | batch.BatchExecutor.BatchFailedException failure) {
                         context.cancellation().throwIfCancelled();
