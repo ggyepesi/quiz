@@ -3,7 +3,7 @@
   import { getViewable } from './api.js';
   import ViewableCard from './ViewableCard.svelte';
 
-  let { node, selected, onSelect, depth = 0 } = $props();
+  let { node, selected, onSelect, selectFacets = false, depth = 0 } = $props();
 
   let open = $state(depth < 1); // root expanded, deeper levels collapsed
   const hasKids = $derived(!!node.children && node.children.length > 0);
@@ -29,22 +29,22 @@
 
 <div class="row" style="padding-left: {depth * 16}px">
   {#if hasKids}
-    <button class="tog" onclick={() => (open = !open)} aria-label="toggle">{open ? '▾' : '▸'}</button>
+    <button type="button" class="tog" onclick={() => (open = !open)} aria-label="toggle" aria-expanded={open}>{open ? '▾' : '▸'}</button>
   {:else}
     <span class="tog"></span>
   {/if}
-  {#if isFacet}
-    <button class="lbl facet" onclick={() => (open = !open)}>
+  {#if isFacet && !selectFacets}
+    <button type="button" class="lbl facet" onclick={() => (open = !open)}>
       <span class="nm">{node.name}</span>
       <span class="ct">{node.count}</span>
     </button>
   {:else}
-    <button class="lbl" class:sel={selected === node.fullName} onclick={() => onSelect(node.fullName)}>
+    <button type="button" class="lbl" class:sel={selected === node.fullName} onclick={() => onSelect(node.fullName)}>
       <span class="nm">{node.name}</span>
       <span class="ct">{node.count}</span>
     </button>
     {#if node.ref}
-      <button class="peek" class:on={showCard} onclick={peek} title="Show {node.ref.name}">ⓘ</button>
+      <button type="button" class="peek" class:on={showCard} onclick={peek} title="Show {node.ref.name}">ⓘ</button>
     {/if}
   {/if}
 </div>
@@ -63,7 +63,7 @@
 
 {#if open && hasKids}
   {#each node.children as c}
-    <Self node={c} {selected} {onSelect} depth={depth + 1} />
+    <Self node={c} {selected} {onSelect} {selectFacets} depth={depth + 1} />
   {/each}
 {/if}
 

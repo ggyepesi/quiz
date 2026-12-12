@@ -283,8 +283,7 @@ public class ViewableStore {
             return list(address);
         }
 
-        ViewableGroup<?> root = rootGroup(address);
-        ViewableGroup<?> group = root == null ? null : findGroup(root, groupFullName);
+        ViewableGroup<?> group = group(address, groupFullName);
         if (group == null) {
             return list(address);
         }
@@ -295,9 +294,10 @@ public class ViewableStore {
                 .toList();
     }
 
-    synchronized boolean hasGroup(Address address, String groupName) throws Exception {
+    synchronized ViewableGroup<?> group(Address address, String groupName) throws Exception {
         var root = rootGroup(address);
-        return root != null && findGroup(root, groupName) != null;
+        if (root == null || groupName == null || groupName.isBlank()) return root;
+        return findGroup(root, groupName);
     }
 
     private static ViewableGroup<?> findGroup(

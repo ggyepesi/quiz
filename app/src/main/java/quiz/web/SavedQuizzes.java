@@ -5,7 +5,9 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dataset.DomainStorage;
 import domain.persistence.ProjectSaveGuard;
+import domain.transform.FacetGroup;
 import objectview.field.FieldPath;
+import quiz.QuizCategories;
 import quiz.QuizInputs;
 import quiz.QuizHints;
 import quiz.model.QuizMode;
@@ -24,7 +26,9 @@ final class SavedQuizzes {
     record Definition(String name, String className, QuizMode mode, String group,
                       List<String> queryFields, List<String> answerFields, int size,
                       @JsonInclude(JsonInclude.Include.NON_EMPTY)
-                      List<String> connectionFields, String hintField) {
+                      List<String> connectionFields, String hintField,
+                      @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean hideQueryLinks,
+                      @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean hideAnswerLinks) {
         Definition {
             name = name == null ? "" : name.strip();
             group = group == null ? "" : group;
@@ -40,8 +44,10 @@ final class SavedQuizzes {
     record DomainQuizzes(String domain, List<Definition> quizzes) { }
     record Format(QuizMode mode, String label, int defaultSize, int min, int max) {
         static final List<Format> AVAILABLE = List.of(
-                new Format(QuizMode.ABCD, "Multiple choice", 10, 1, 50),
+                new Format(QuizMode.ABCD, "ABCD", 10, 1, 50),
+                new Format(QuizMode.LIST, "List", 10, 1, 50),
                 new Format(QuizMode.PAIRS, "Pairing", 12, 2, 40),
+                new Format(QuizMode.CATEGORIZE, "Categorize", 10, 1, 50),
                 new Format(QuizMode.SIX_DEGREES, "Six Degrees", 10, 1, 50),
                 new Format(QuizMode.CONNECTIVITY, "Connected? (Yes/No)", 10, 1, 50));
     }
@@ -119,16 +125,25 @@ final class SavedQuizzes {
         }
 
         boolean usesConnections = quiz.mode().usesConnectionFields();
-        var query = quiz.queryFields().stream().map(FieldPath::parse).distinct().toList();
+        boolean categorize = quiz.mode() == QuizMode.CATEGORIZE;
+        var address = new ViewableStore.Address(domain, quiz.className());
+        var root = quiz.group().isBlank() && !categorize ? null : instances.group(address, quiz.group());
+        if (!quiz.group().isBlank() && root == null) {
+            throw new IllegalArgumentException("The selected group is no longer available.");
+        }
+        var categoryPath = categorize ? FacetGroup.fieldPathOf(root).orElse(null) : null;
+        var query = quiz.queryFields().stream().map(FieldPath::parse).distinct()
+                .filter(path -> categoryPath == null || !path.startsWith(categoryPath)).toList();
         var answers = quiz.answerFields().stream().map(FieldPath::parse).distinct().toList();
         var connections = quiz.connectionFields().stream().map(FieldPath::parse).distinct().toList();
-        var responseFields = usesConnections ? connections : answers;
+        var responseFields = usesConnections ? connections : categorize
+                ? (categoryPath == null ? List.<FieldPath>of() : List.of(categoryPath)) : answers;
         var used = Stream.concat(query.stream(), responseFields.stream()).distinct().toList();
         var hintPath = quiz.hintField() == null ? null : FieldPath.parse(quiz.hintField());
         if (QuizHints.overlaps(hintPath, used)) {
             throw new IllegalArgumentException("Choose a hint field that is separate from the question, answer and connection fields.");
         }
-        HintField hint = hintPath == null ? null : new HintField(hintPath, used);
+        HintField hint = hintPath == null ? null : new HintField(hintPath, used, quiz.hideQueryLinks());
         if (usesConnections) {
             if (query.isEmpty() || connections.isEmpty()) {
                 throw new IllegalArgumentException("Select at least one card field and one connection field.");
@@ -136,6 +151,8 @@ final class SavedQuizzes {
             if (query.stream().anyMatch(card -> connections.stream().anyMatch(card::startsWith))) {
                 throw new IllegalArgumentException("Keep the connection fields off the cards so they stay hidden until reveal.");
             }
+        } else if (categorize) {
+            if (query.isEmpty()) throw new IllegalArgumentException("Choose a query field besides the category field.");
         } else {
             if (query.isEmpty() || answers.isEmpty()) {
                 throw new IllegalArgumentException("Select at least one query field and one answer field.");
@@ -144,22 +161,19 @@ final class SavedQuizzes {
             if (overlap != null) throw new IllegalArgumentException(overlap);
         }
 
-        var address = new ViewableStore.Address(domain, quiz.className());
         var values = instances.list(address);
         if (values == null || values.isEmpty()) {
             throw new IllegalArgumentException("This quiz class has no saved instances.");
         }
         var sample = values.iterator().next();
         var renderer = instances.renderer(address);
-        for (var field : Stream.concat(used.stream(), Stream.ofNullable(hintPath)).toList()) {
+        var selected = categorize ? query : used;
+        for (var field : Stream.concat(selected.stream(), Stream.ofNullable(hintPath)).toList()) {
             boolean known = field.size() > 0 && renderer.selectableFields(sample, field.parent().dotted()).stream()
                     .anyMatch(ref -> ref.name().equals(field.leaf()));
             if (!known) {
                 throw new IllegalArgumentException("The selected class no longer offers the field “" + field.dotted() + "”.");
             }
-        }
-        if (!quiz.group().isBlank() && !instances.hasGroup(address, quiz.group())) {
-            throw new IllegalArgumentException("The selected group is no longer available.");
         }
         if (usesConnections) {
             var references = renderer.selectableFields(sample, null).stream()
@@ -169,7 +183,7 @@ final class SavedQuizzes {
             }
             boolean yesNo = quiz.mode() == QuizMode.CONNECTIVITY;
             var game = ConnectionGame.generate(renderer, address, values, instances.members(address, quiz.group()),
-                    query, connections, quiz.size(), yesNo, hint);
+                    query, connections, quiz.size(), yesNo, hint, quiz.hideQueryLinks());
             if (game.itemCount() == 0) {
                 throw new IllegalArgumentException(yesNo
                         ? "At least two cards in the selected group need a value in the chosen card fields."
@@ -177,8 +191,16 @@ final class SavedQuizzes {
             }
             return game;
         }
-        var game = generate(instances, quiz.mode(), address, quiz.group(),
-                query.stream().map(FieldPath::dotted).toList(), answers.stream().map(FieldPath::dotted).toList(), quiz.size(), hint);
+        QuizGame game;
+        if (categorize) {
+            var categories = QuizCategories.of(root, values.size());
+            if (categories.size() < 2) throw new IllegalArgumentException(QuizCategories.NEEDS_SUBGROUPS);
+            game = CategoryQuizGenerator.generate(renderer, address, categories, query, quiz.size(), hint, quiz.hideQueryLinks());
+        } else {
+            game = generate(instances, quiz.mode(), address, quiz.group(),
+                    query.stream().map(FieldPath::dotted).toList(), answers.stream().map(FieldPath::dotted).toList(),
+                    quiz.size(), hint, quiz.hideQueryLinks(), quiz.hideAnswerLinks());
+        }
         if (game.itemCount() == 0) {
             throw new IllegalArgumentException("These settings produce no playable items. Choose different fields or a larger group.");
         }
@@ -187,15 +209,18 @@ final class SavedQuizzes {
 
     static QuizGame generate(ViewableStore store, QuizMode mode, ViewableStore.Address address,
             String group, List<String> queryFields, List<String> answerFields, int size) throws Exception {
-        return generate(store, mode, address, group, queryFields, answerFields, size, null);
+        return generate(store, mode, address, group, queryFields, answerFields, size, null, false, false);
     }
 
     private static QuizGame generate(ViewableStore store, QuizMode mode, ViewableStore.Address address,
-            String group, List<String> queryFields, List<String> answerFields, int size, HintField hint) throws Exception {
+            String group, List<String> queryFields, List<String> answerFields, int size, HintField hint,
+            boolean hideQueryLinks, boolean hideAnswerLinks) throws Exception {
         return switch (mode) {
-            case ABCD -> QuizGenerator.generate(store, address, group, queryFields, answerFields, size, hint);
-            case PAIRS -> PairingGenerator.generate(store, address, group, queryFields, answerFields, size, hint);
-            case LIST, SIX_DEGREES, CONNECTIVITY -> throw new IllegalArgumentException("Choose a supported web quiz type.");
+            case ABCD, LIST -> QuizGenerator.generate(store, address, group, queryFields, answerFields, size, hint,
+                    mode == QuizMode.LIST, hideQueryLinks, hideAnswerLinks);
+            case PAIRS -> PairingGenerator.generate(store, address, group, queryFields, answerFields, size, hint,
+                    hideQueryLinks, hideAnswerLinks);
+            case CATEGORIZE, SIX_DEGREES, CONNECTIVITY -> throw new IllegalArgumentException("Choose a quiz type with query and answer fields.");
         };
     }
 

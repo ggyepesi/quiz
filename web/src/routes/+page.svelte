@@ -1,7 +1,9 @@
 <script>
   import { onMount } from 'svelte';
+  import { page } from '$app/state';
   import { getDomains, getList, getViewable, getDimensions, getGroups } from '$lib/api.js';
   import DomainClassPicker from '$lib/DomainClassPicker.svelte';
+  import { preferredClass, rememberClass } from '$lib/domainClassSelection.js';
   import ViewableCard from '$lib/ViewableCard.svelte';
 
   let domains = $state([]);
@@ -34,8 +36,14 @@
   onMount(async () => {
     try {
       domains = (await getDomains()) ?? [];
-      const first = domains.find((d) => d.types?.length);
-      if (first) await selectType(first.types[0]);
+      const linkedType = page.url.searchParams.get('type');
+      const linkedId = page.url.searchParams.get('id');
+      const preferred = domains.some((entry) => entry.types.includes(linkedType)) ? linkedType : preferredClass(domains);
+      if (preferred) {
+        rememberClass(preferred);
+        await selectType(preferred);
+      }
+      if (linkedType && linkedId) await open({ type: linkedType, id: linkedId });
     } catch (e) {
       error = 'Cannot reach the API. Is ViewableServerMain running on :7070?';
     }

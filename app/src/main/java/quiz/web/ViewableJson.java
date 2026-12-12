@@ -127,12 +127,16 @@ public final class ViewableJson {
     }
 
     ViewableView.Field servedField(Viewable owner, String path) {
+        return servedField(owner, path, false);
+    }
+
+    ViewableView.Field servedField(Viewable owner, String path, boolean hideInstanceLinks) {
         FieldPath field = FieldPath.parse(path);
         var occurrences = ResolvedFieldPath.resolve(owner, field, this::schema).occurrences();
         if (occurrences.isEmpty()) return null;
-        if (occurrences.size() == 1) return fieldOfSingle(occurrences.getFirst());
+        if (occurrences.size() == 1) return fieldOfSingle(occurrences.getFirst(), hideInstanceLinks);
 
-        var leaves = occurrences.stream().map(this::fieldOfSingle)
+        var leaves = occurrences.stream().map(occurrence -> fieldOfSingle(occurrence, hideInstanceLinks))
                 .filter(Objects::nonNull).toList();
         return combineLeaves(field.leaf(), leaves);
     }
@@ -368,13 +372,22 @@ public final class ViewableJson {
     }
 
     /** Render-model for one leaf of a resolved quiz field path. */
-    private ViewableView.Field fieldOfSingle(ResolvedFieldPath.Occurrence occurrence) {
+    private ViewableView.Field fieldOfSingle(ResolvedFieldPath.Occurrence occurrence, boolean hideInstanceLinks) {
         Object value = occurrence.value();
         if (!ViewableAdapter.isValidQuizValue(value)) {
             return null;
         }
         FieldRef fr = occurrence.field();
         String fieldName = fr.name();
+        if (value instanceof objectview.field.LinkedTextSequence original) {
+            var linked = hideInstanceLinks ? original.withoutInstanceLinks() : original;
+            return ViewableView.Field.linkedText(fieldName, linked.text(), linked.parts().stream().map(part -> {
+                var target = part.reference();
+                var ref = target == null ? null : new ViewableView.Ref(target.getIdentifier(), target.getDisplayName(),
+                        target.typeName(), null, null);
+                return new ViewableView.LinkPart(part.text(), part.url().isBlank() ? null : part.url(), ref);
+            }).toList()).withHeading(fr.label());
+        }
         if (fr.role().renderedInHeader()) {
             return ViewableView.Field.text(fieldName, asString(value)).withHeading(fr.label());
         }
@@ -385,6 +398,7 @@ public final class ViewableJson {
         // same sink as the card.
         ViewConfig child = viewConfig(owner, null).getFieldConfig(fieldName);
         ViewConfig one = ViewConfig.leaf();
+        one.instanceTextLinksVisible(!hideInstanceLinks);
         one.addField(fieldName, child == null ? ViewConfig.leaf() : child);
         return card(owner, one, owner, FieldPath.ROOT, renderExecutor(Disclosure.INITIAL)).fields().stream()
                 .filter(field -> fieldName.equals(field.name()))

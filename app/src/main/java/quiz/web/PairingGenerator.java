@@ -28,11 +28,12 @@ public final class PairingGenerator {
             List<String> promptFields,
             List<String> answerFields,
             int n) throws Exception {
-        return generate(store, address, group, promptFields, answerFields, n, null);
+        return generate(store, address, group, promptFields, answerFields, n, null, false, false);
     }
 
     static Pairing generate(ViewableStore store, ViewableStore.Address address, String group,
-            List<String> promptFields, List<String> answerFields, int n, HintField hint) throws Exception {
+            List<String> promptFields, List<String> answerFields, int n, HintField hint,
+            boolean hideQueryLinks, boolean hideAnswerLinks) throws Exception {
 
         String type = address.toString();
 
@@ -51,7 +52,7 @@ public final class PairingGenerator {
         for (Viewable q : all) {
             List<ViewableView.Field> prompts = new ArrayList<>();
             for (String pf : promptFields) {
-                ViewableView.Field fv = renderer.servedField(q, pf);
+                ViewableView.Field fv = renderer.servedField(q, pf, hideQueryLinks);
                 if (fv != null) {
                     prompts.add(QuizGenerator.blurredIfNeeded(type, q, pf, fv));
                 }
@@ -71,8 +72,9 @@ public final class PairingGenerator {
                 continue;
             }
 
-            pairs.add(new Pairing.Pair(prompts, String.join(JOIN, answerParts),
-                    hint == null ? null : hint.render(renderer, type, q)));
+            String answer = String.join(JOIN, answerParts);
+            pairs.add(new Pairing.Pair(prompts, answer, hint == null ? null : hint.render(renderer, type, q),
+                    QuizGenerator.answerPresentation(renderer, type, q, answerFields, answer, hideAnswerLinks)));
         }
 
         Collections.shuffle(pairs, R);

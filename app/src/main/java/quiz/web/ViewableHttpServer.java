@@ -420,7 +420,7 @@ public class ViewableHttpServer {
         try {
             var address = addressed(ex, type);
             var root = store.rootGroup(address);
-            writeJson(ex, 200, root == null ? null : GroupNode.of(root), address);
+            writeJson(ex, 200, root == null ? null : GroupNode.of(root, store.list(address).size()), address);
         } catch (Exception e) {
             writeJson(ex, 500, Map.of("error", String.valueOf(e.getMessage())));
         }
@@ -509,7 +509,8 @@ public class ViewableHttpServer {
                 writeJson(ex, 404, Map.of("error", "This saved quiz could not be found."));
                 return;
             }
-            writeQuizGame(ex, savedQuizzes.generate(domain, quiz));
+            writeQuizGame(ex, savedQuizzes.generate(domain, quiz),
+                    new ViewableStore.Address(domain, quiz.className()));
         } catch (IllegalArgumentException e) {
             writeJson(ex, 400, Map.of("error", e.getMessage()));
         } catch (Exception e) {
@@ -524,9 +525,9 @@ public class ViewableHttpServer {
         return false;
     }
 
-    private void writeQuizGame(HttpExchange ex, QuizGame game) throws IOException {
+    private void writeQuizGame(HttpExchange ex, QuizGame game, ViewableStore.Address address) throws IOException {
         game.promptFields().forEach(this::prewarm);
-        writeJson(ex, 200, game);
+        writeJson(ex, 200, game, address);
     }
 
     // GET /api/ordering?type=&group=&prompt=&answer=&order=&valueType=&n=

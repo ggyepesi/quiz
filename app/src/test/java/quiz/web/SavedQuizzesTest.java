@@ -3,8 +3,11 @@ package quiz.web;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.sun.net.httpserver.BasicAuthenticator;
 import dataset.DomainStorage;
+import domain.transform.EditableGroup;
+import domain.transform.FacetGroup;
 import objectview.ViewableAdapter;
 import objectview.annotations.Reference;
+import objectview.field.LinkedTextSequence;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -41,7 +44,9 @@ class SavedQuizzesTest {
         String norse = quiz("Norse", "PAIRS", "question", "answer", "");
         try {
             var setup = json(get(client, server, "/api/quiz-setup"));
-            assertEquals(4, setup.path("formats").size());
+            assertEquals(List.of("ABCD", "LIST", "PAIRS", "CATEGORIZE", "SIX_DEGREES", "CONNECTIVITY"),
+                    values(setup.path("formats")).map(format -> format.path("mode").asText()).toList());
+            assertEquals("ABCD", setup.path("formats").get(0).path("label").asText());
             assertEquals(2, setup.path("domains").size());
             assertEquals(401, post(client, server, greece, false).statusCode());
             assertEquals(405, get(client, server, SAVE, true).statusCode());
@@ -89,6 +94,95 @@ class SavedQuizzesTest {
             var missingGroup = get(client, server, play("Greece"));
             assertEquals(400, missingGroup.statusCode());
             assertTrue(json(missingGroup).path("error").asText().contains("group is no longer available"));
+        } finally {
+            server.stop();
+        }
+    }
+
+    @Test void listOffersAllAnswersAndCategorizeUsesTheSelectedFacetsChildrenAfterReopen() throws Exception {
+        var storage = DomainStorage.in(directory.toFile());
+        var server = start(storage, true);
+        try (var client = HttpClient.newHttpClient()) {
+            try {
+                var list = post(client, server, quiz("Greece", "LIST", "sharedPrompt", "answer", ""), true);
+                assertEquals(201, list.statusCode(), list.body());
+                assertEquals(3, json(list).path("count").asInt());
+                String facet = "All Character/Greece & neighbours/Character kind";
+                var groups = json(get(client, server, "/api/groups?type=Greece%3ACharacter"));
+                var group = groups.path("children").get(0).path("children").get(0);
+                assertEquals(facet, group.path("fullName").asText());
+                assertTrue(group.path("canCategorize").asBoolean());
+                assertEquals("kind", group.path("categoryField").asText());
+                String categorize = ViewableJson.mapper().writeValueAsString(Map.of("domain", "Greece", "quiz", Map.of(
+                        "name", "Character categories", "className", "Character", "mode", "CATEGORIZE", "size", 4,
+                        "group", facet, "queryFields", List.of("question", "kind"))));
+                var saved = post(client, server, categorize, true);
+                assertEquals(201, saved.statusCode(), saved.body());
+                var invalid = post(client, server, categorize.replace(facet, "All Character/Selected endpoints"), true);
+                assertEquals(400, invalid.statusCode(), invalid.body());
+                assertTrue(json(invalid).path("error").asText().contains("at least two"));
+            } finally {
+                server.stop();
+            }
+
+            server = start(storage, true);
+            try {
+                var list = json(get(client, server, play("Greece")));
+                assertEquals(4, list.path("choices").size());
+                var shared = values(list.path("questions"))
+                        .filter(q -> "shared".equals(q.path("prompts").get(0).path("value").asText()))
+                        .findFirst().orElseThrow();
+                assertEquals(java.util.Set.of("Greece answer 1", "Greece answer 2"),
+                        values(shared.path("correctAnswers")).map(JsonNode::asText).collect(java.util.stream.Collectors.toSet()));
+                var game = json(get(client, server, PLAY + "?domain=Greece&name=Character%20categories"));
+                assertEquals(4, game.path("questions").size());
+                assertEquals(List.of("Mortal", "Deity"),
+                        values(game.path("choices")).map(choice -> choice.path("label").asText()).toList());
+                game.path("questions").forEach(question -> {
+                    assertEquals(1, question.path("prompts").size());
+                    assertEquals("question", question.path("prompts").get(0).path("name").asText());
+                });
+            } finally {
+                server.stop();
+            }
+        }
+    }
+
+    @Test void linkVisibilityIsSavedPerSideAndKeepsExternalLinks() throws Exception {
+        var server = start(DomainStorage.in(directory.toFile()), true);
+        try (var client = HttpClient.newHttpClient()) {
+            String linked = quiz("Greece", "LIST", "linkedStory", "answer", "");
+            var visible = post(client, server, linked, true);
+            assertEquals(201, visible.statusCode(), visible.body());
+            var prompt = json(get(client, server, play("Greece"))).path("questions").get(0).path("prompts").get(0);
+            assertEquals("Greece:Character", prompt.path("links").get(1).path("reference").path("type").asText());
+            String masked = quiz("Greece", "LIST", "question", "linkedStory", "").replace(TITLE, "Masked");
+            masked = masked.replace("\"mode\"", "\"hideAnswerLinks\":true,\"mode\"");
+            var saved = post(client, server, masked, true);
+            assertEquals(201, saved.statusCode(), saved.body());
+            assertTrue(json(saved).path("quiz").path("hideAnswerLinks").asBoolean());
+            var answer = json(get(client, server, PLAY + "?domain=Greece&name=Masked"))
+                    .path("choices").get(0).path("fields").get(0);
+            assertEquals("companion", answer.path("links").get(1).path("text").asText());
+            assertFalse(answer.path("links").get(1).has("reference"));
+            assertEquals("https://example.org/source", answer.path("links").get(2).path("url").asText());
+        } finally {
+            server.stop();
+        }
+    }
+
+    @Test void pairingRendersAnImageSelectedAsTheAnswer() throws Exception {
+        var server = start(DomainStorage.in(directory.toFile()), true);
+        try (var client = HttpClient.newHttpClient()) {
+            var saved = post(client, server, quiz("Greece", "PAIRS", "question", "emblem", ""), true);
+            assertEquals(201, saved.statusCode(), saved.body());
+            var pairs = json(get(client, server, play("Greece"))).path("pairs");
+            assertEquals(4, pairs.size());
+            pairs.forEach(pair -> {
+                var answer = pair.path("answerFields").get(0);
+                assertEquals("image", answer.path("kind").asText());
+                assertTrue(answer.path("url").asText().startsWith("https://example.org/"));
+            });
         } finally {
             server.stop();
         }
@@ -233,17 +327,26 @@ class SavedQuizzesTest {
         members.get(2).mother = members.get(1);
         members.get(0).related = List.of(members.get(1), members.get(0));
         members.get(2).related = List.of(members.get(1), members.get(0));
+        members.forEach(member -> member.linkedStory = LinkedTextSequence.of(
+                LinkedTextSequence.text(member.question + " meets "),
+                LinkedTextSequence.reference("companion", members.get(1)),
+                LinkedTextSequence.link(" in the source", "https://example.org/source")));
         store.register(new ViewableSource() {
             @Override public String type() { return "Character"; }
             @Override public List<Character> load() { return members; }
             @Override public objectview.group.ViewableGroup<?> rootGroup() {
                 if (!withGroup) return null;
-                var root = new domain.group.ViewableGroup("All Character");
-                var group = root.getOrCreateChild("Greece & neighbours");
-                members.forEach(member -> group.addMember(member, false));
-                var endpoints = root.getOrCreateChild("Selected endpoints");
-                endpoints.addMember(members.get(0), false);
-                endpoints.addMember(members.get(2), false);
+                var root = new EditableGroup("All Character");
+                root.replaceMembers(members);
+                var group = new EditableGroup("Greece & neighbours");
+                group.replaceMembers(members);
+                var kind = new FacetGroup("Character kind", "Character", "kind");
+                kind.reproduce(members);
+                group.addGroup(kind);
+                root.addGroup(group);
+                var endpoints = new EditableGroup("Selected endpoints");
+                endpoints.replaceMembers(List.of(members.get(0), members.get(2)));
+                root.addGroup(endpoints);
                 return root;
             }
         }, domain);
@@ -276,6 +379,10 @@ class SavedQuizzesTest {
         return ViewableJson.mapper().readTree(response.body());
     }
 
+    private static java.util.stream.Stream<JsonNode> values(JsonNode array) {
+        return java.util.stream.StreamSupport.stream(array.spliterator(), false);
+    }
+
     static final class Character extends ViewableAdapter {
         private final String question;
         private final String answer;
@@ -283,6 +390,9 @@ class SavedQuizzesTest {
         private final int index;
         private final String clue;
         private final String sharedPrompt;
+        private final String kind;
+        private final objectview.media.MediaValue emblem;
+        private LinkedTextSequence linkedStory;
         @Reference private Character father;
         @Reference private Character mother;
         @Reference private List<Character> related = List.of();
@@ -293,6 +403,8 @@ class SavedQuizzesTest {
             answer = domain + " answer " + index;
             clue = index == 1 ? "First clue" : " ";
             sharedPrompt = index < 3 ? "shared" : question;
+            kind = index < 3 ? "Mortal" : "Deity";
+            emblem = new objectview.media.MediaValueData("Emblem " + index, "https://example.org/" + index + ".png", false);
         }
 
         @Override public String getIdentifier() { return "Q" + index; }

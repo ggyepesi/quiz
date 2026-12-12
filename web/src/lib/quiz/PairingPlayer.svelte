@@ -33,7 +33,9 @@
   function setupRound(idx) {
     const slice = game.pairs.slice(idx * ROUND, idx * ROUND + ROUND);
     left = slice.map((p) => ({ prompts: p.prompts, answer: p.answer, hint: p.hint, hintShown: false, matched: false, color: null }));
-    right = shuffle(slice.map((p) => p.answer)).map((a) => ({ answer: a, matched: false, color: null }));
+    right = shuffle(slice).map((pair) => ({
+      answer: pair.answer, fields: pair.answerFields, matched: false, color: null
+    }));
     selected = null;
     wrong = null;
     shown = false;
@@ -109,8 +111,8 @@
             style={item.matched ? `border-color:${item.color}; box-shadow: inset 0 0 0 2px ${item.color}` : ''}
             role="button"
             tabindex={item.matched ? -1 : 0}
-            onclick={() => clickLeft(i)}
-            onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); clickLeft(i); } }}
+            onclick={(event) => { if (!event.target.closest('a, button')) clickLeft(i); }}
+            onkeydown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); clickLeft(i); } }}
           >
             <QuizPrompt fields={item.prompts} compact />
             {#if shown}<span class="pair-number">Pair {item.pair}</span>{/if}
@@ -120,17 +122,24 @@
       </div>
       <div class="col">
         {#each right as item, j}
-          <button
+          <div
             class="cell answer-cell"
             class:matched={item.matched}
             class:wrong={wrong && wrong.r === j}
             style={item.matched ? `border-color:${item.color}; box-shadow: inset 0 0 0 2px ${item.color}` : ''}
-            disabled={item.matched}
-            onclick={() => clickRight(j)}
+            role="button"
+            tabindex={item.matched ? -1 : 0}
+            aria-disabled={item.matched}
+            onclick={(event) => { if (!event.target.closest('a, button')) clickRight(j); }}
+            onkeydown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); clickRight(j); } }}
           >
-            {item.answer}
+            {#if item.fields?.length}
+              <QuizPrompt fields={item.fields} compact />
+            {:else}
+              {item.answer}
+            {/if}
             {#if shown}<span class="pair-number">Pair {item.pair}</span>{/if}
-          </button>
+          </div>
         {/each}
       </div>
     </div>

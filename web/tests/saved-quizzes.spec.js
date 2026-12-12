@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 test('Configure checks and saves named quizzes and Play runs both formats by domain', async ({ page }) => {
   const saved = [];
   const formats = [
-    { mode: 'ABCD', label: 'Multiple choice', defaultSize: 10, min: 1, max: 50 },
+    { mode: 'ABCD', label: 'ABCD', defaultSize: 10, min: 1, max: 50 },
     { mode: 'PAIRS', label: 'Pairing', defaultSize: 12, min: 2, max: 40 }
   ];
   const fields = [
@@ -71,6 +71,10 @@ test('Configure checks and saves named quizzes and Play runs both formats by dom
 
   await empty.uncheck();
   await answer.check();
+  await expect(page.getByRole('region', { name: 'Query fields' }).getByLabel('Query field Symbol')).toBeChecked();
+  const answerSetup = page.getByRole('region', { name: 'Answer setup' });
+  await expect(answerSetup.getByLabel('Answer field Name')).toBeChecked();
+  await answerSetup.getByRole('button', { name: 'Hint', exact: true }).click();
   await expect(page.getByRole('checkbox', { name: 'Hint field Name' })).toHaveCount(0);
   await page.getByRole('checkbox', { name: 'Hint field Atomic mass' }).check();
   await save.click();
@@ -112,6 +116,118 @@ test('Configure checks and saves named quizzes and Play runs both formats by dom
   await expect(page.getByText('Pair 1', { exact: true })).toHaveCount(2);
   await expect(page.getByText('Round 1 of 1 · Matched 0')).toBeVisible();
   await page.getByRole('button', { name: 'See results' }).click();
+});
+
+test('Configure follows the browsing selection and saves List and Categorize', async ({ page }) => {
+  const saved = [];
+  const domains = [
+    { name: 'Countries', types: ['Countries:Country'] },
+    { name: 'Mythology', types: ['Mythology:Work', 'Mythology:Character'] }
+  ];
+  const formats = [
+    ['ABCD', 'ABCD'], ['LIST', 'List'], ['PAIRS', 'Pairing'], ['CATEGORIZE', 'Categorize'],
+    ['SIX_DEGREES', 'Six Degrees'], ['CONNECTIVITY', 'Connected? (Yes/No)']
+  ].map(([mode, label]) => ({ mode, label, defaultSize: 10, min: 1, max: 50 }));
+  const group = 'All Character/Kind';
+  const fields = [
+    { name: 'story', label: 'Story', expandable: true, kind: 'ref' },
+    { name: 'name', label: 'Name', kind: 'text' },
+    { name: 'kind', label: 'Kind', kind: 'text' },
+    { name: 'clue', label: 'Clue', kind: 'text' }
+  ];
+  const prompts = [{ name: 'Story', kind: 'text', value: 'A traveler returns home' }];
+
+  await page.route('**/api/**', async (route) => {
+    const url = new URL(route.request().url());
+    switch (url.pathname) {
+      case '/api/domains': return route.fulfill({ json: domains });
+      case '/api/quiz-setup': return route.fulfill({ json: { domains, formats } });
+      case '/api/viewables': case '/api/dimensions': return route.fulfill({ json: [] });
+      case '/api/fields':
+        return route.fulfill({ json: url.searchParams.get('path') === 'story'
+          ? [{ name: 'opening', label: 'Opening', kind: 'text' }] : fields });
+      case '/api/groups':
+        return route.fulfill({ json: {
+          name: 'All Character', fullName: 'All Character', count: 4, children: [
+            { name: 'Kind', fullName: group, count: 4, role: 'FACET', canCategorize: true, categoryField: 'kind',
+              children: [{ name: 'Mortals', fullName: `${group}/Mortals` }, { name: 'Deities', fullName: `${group}/Deities` }] }
+          ]
+        } });
+      case '/api/quiz-setup/save': {
+        const { quiz, domain } = route.request().postDataJSON();
+        expect(domain).toBe('Mythology');
+        expect(quiz.className).toBe('Character');
+        expect(quiz.queryFields).toEqual(['story.opening']);
+        if (quiz.mode === 'CATEGORIZE') {
+          expect(quiz.group).toBe(group);
+          expect(quiz.answerFields).toBeUndefined();
+        } else {
+          expect(quiz.answerFields).toEqual(['name']);
+          expect(quiz.hideQueryLinks).toBe(true);
+          expect(quiz.hideAnswerLinks).toBe(true);
+        }
+        saved.push(quiz);
+        return route.fulfill({ status: 201, json: { quiz, count: 1 } });
+      }
+      case '/api/saved-quizzes': return route.fulfill({ json: [{ domain: 'Mythology', quizzes: saved }] });
+      case '/api/saved-quizzes/play': {
+        const list = url.searchParams.get('name') === 'Characters in a list';
+        const [correct, other] = list ? ['Odysseus', 'Athena'] : ['Mortals', 'Deities'];
+        return route.fulfill({ json: {
+          ask: list ? 'name' : 'category',
+          choices: [correct, other].map((value) => ({ value, label: value })),
+          questions: [{ prompts, answer: correct, correctAnswers: [correct] }]
+        } });
+      }
+      default: return route.fulfill({ status: 404 });
+    }
+  });
+
+  await page.goto('/');
+  await page.getByLabel('Domain').selectOption('Mythology');
+  await page.getByLabel('Class').selectOption('Mythology:Character');
+  await page.getByRole('link', { name: 'Configure quiz' }).click();
+  await expect(page.getByLabel('Domain')).toHaveValue('Mythology');
+  await expect(page.getByLabel('Class')).toHaveValue('Mythology:Character');
+  await expect(page.getByLabel('Quiz type').locator('option')).toHaveText(formats.map(({ label }) => label));
+  const query = page.getByRole('region', { name: 'Query fields' });
+  const answers = page.getByRole('region', { name: 'Answer setup' });
+  await page.getByLabel('Quiz type').selectOption('LIST');
+  await query.getByLabel('Query field Story', { exact: true }).uncheck();
+  await query.getByRole('button', { name: 'Expand Story' }).click();
+  await query.getByLabel('Query field Opening').check();
+  await expect(answers.getByLabel('Answer field Opening')).toHaveCount(0);
+  await query.getByLabel('Hide links to instances').check();
+  await answers.getByLabel('Hide links to instances').check();
+  await page.getByLabel('Editor password').fill('editor');
+  await page.getByLabel('Quiz name').fill('Characters in a list');
+  const save = page.getByRole('button', { name: 'Check and save quiz' });
+  await save.click();
+  await expect(page.getByRole('status')).toContainText('Saved “Characters in a list”');
+
+  await page.getByLabel('Quiz type').selectOption('CATEGORIZE');
+  await expect(save).toBeDisabled();
+  await page.getByRole('button', { name: 'Kind 4' }).click();
+  await expect(query.getByLabel('Query field Kind')).toHaveCount(0);
+  await expect(answers.getByText('The selected group’s immediate subgroups supply the answers.')).toBeVisible();
+  await page.getByLabel('Quiz name').fill('Categorize characters');
+  await save.click();
+  await expect(page.getByRole('status')).toContainText('Saved “Categorize characters”');
+
+  await page.getByRole('main').getByRole('link', { name: 'Play quizzes' }).click();
+  await page.getByRole('button', { name: /Characters in a list/ }).click();
+  const search = page.getByRole('searchbox', { name: 'Search answers' });
+  await search.fill('Athena');
+  await expect(page.getByRole('button', { name: 'Odysseus', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Athena', exact: true }).click();
+  await expect(page.getByRole('status')).toContainText('Try another answer.');
+  await page.getByRole('button', { name: 'Show answer' }).click();
+  await expect(page.getByRole('button', { name: /Odysseus.*Answer/ })).toHaveClass(/correct/);
+  await page.getByRole('button', { name: 'All saved quizzes' }).click();
+  await page.getByRole('button', { name: /Categorize characters/ }).click();
+  await expect(page.getByText('Which category?')).toBeVisible();
+  await page.getByRole('button', { name: 'Mortals', exact: true }).click();
+  await expect(page.getByText('Question 1 of 1 · Score 1')).toBeVisible();
 });
 
 for (const [mode, label] of [['SIX_DEGREES', 'Six Degrees'], ['CONNECTIVITY', 'Connected? (Yes/No)']]) {
@@ -174,6 +290,7 @@ for (const [mode, label] of [['SIX_DEGREES', 'Six Degrees'], ['CONNECTIVITY', 'C
     await page.getByRole('checkbox', { name: 'Connection field father' }).check();
     await expect(page.getByRole('checkbox', { name: 'Card field father' })).toHaveCount(0);
     await page.getByRole('checkbox', { name: 'Connection field mother' }).check();
+    await page.getByRole('button', { name: 'Hint', exact: true }).click();
     await expect(page.getByRole('checkbox', { name: 'Hint field father' })).toHaveCount(0);
     await page.getByRole('checkbox', { name: 'Hint field Character type' }).check();
     await page.getByRole('button', { name: 'Check and save quiz' }).click();

@@ -4,6 +4,9 @@ import objectview.Viewable;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import objectview.group.ViewableGroup;
+import domain.transform.FacetGroup;
+import objectview.field.FieldPath;
+import quiz.QuizCategories;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -19,12 +22,16 @@ import java.util.Set;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record GroupNode(
         String name, String fullName, String role, int count,
-        ViewableView.Ref ref, List<GroupNode> children) {
+        ViewableView.Ref ref, List<GroupNode> children, boolean canCategorize, String categoryField) {
 
     public static GroupNode of(ViewableGroup<?> g) {
+        return of(g, g.getMembers().size());
+    }
+
+    static GroupNode of(ViewableGroup<?> g, int classSize) {
         List<GroupNode> kids = new ArrayList<>();
         for (ViewableGroup<?> c : g.getChildren()) {
-            kids.add(of(c));
+            kids.add(of(c, classSize));
         }
 
         Set<String> ids = new HashSet<>();
@@ -40,7 +47,8 @@ public record GroupNode(
 
         return new GroupNode(
                 g.getName(), g.getFullName(), g.getRole().name(),
-                ids.size(), ref, kids.isEmpty() ? null : kids);
+                ids.size(), ref, kids.isEmpty() ? null : kids, QuizCategories.of(g, classSize).size() >= 2,
+                FacetGroup.fieldPathOf(g).map(FieldPath::dotted).orElse(null));
     }
 
 }

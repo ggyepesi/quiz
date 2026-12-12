@@ -103,19 +103,15 @@ public class QuizCategorize extends Quiz {
     @Override
     public String prepareQuiz() {
         remainingItems.clear();
-        int categories = 0;
-        for (ViewableGroup<?> category : categoryRoot.getChildren()) {
-            var members = category.getMembers();
-            if (members.isEmpty() || members.size() == viewables.size()) continue;
-            categories++;
-            for (Viewable member : members) {
-                remainingItems.add(new CategoryItem(member.getName(), member, category));
+        var categories = QuizCategories.of(categoryRoot, viewables.size());
+        for (var category : categories) {
+            for (Viewable member : category.members()) {
+                remainingItems.add(new CategoryItem(member.getName(), member, category.group()));
             }
         }
 
-        if (categories < 2) {
-            return "Select a group with at least two non-empty subgroups that do not "
-                    + "contain the entire class. Categorize uses the selected group's immediate subgroups.";
+        if (categories.size() < 2) {
+            return QuizCategories.NEEDS_SUBGROUPS + " Categorize uses the selected group's immediate subgroups.";
         }
         Collections.shuffle(remainingItems, random);
         return null;

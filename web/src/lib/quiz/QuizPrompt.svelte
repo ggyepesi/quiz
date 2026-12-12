@@ -1,6 +1,7 @@
 <script>
   import { assetUrl } from '$lib/api.js';
   import ImageCarousel from '$lib/ImageCarousel.svelte';
+  import LinkedText from '$lib/LinkedText.svelte';
   import ZoomableImage from '$lib/ZoomableImage.svelte';
   import Self from './QuizPrompt.svelte';
 
@@ -17,6 +18,16 @@
   }
 </script>
 
+{#snippet value(field)}
+  {#if field.kind === 'linked-text'}
+    <LinkedText parts={field.links} text={field.value} />
+  {:else if field.kind === 'link' && field.url}
+    <LinkedText parts={[{ text: field.label || field.url, url: field.url }]} />
+  {:else}
+    {text(field)}
+  {/if}
+{/snippet}
+
 {#each fields as field}
   {#if field.kind === 'image'}
     {#if compact}<img src={assetUrl(field.url)} alt="" />{/if}
@@ -30,9 +41,9 @@
       <Self fields={node.fields} {compact} />
     {/each}
   {:else if compact}
-    <span class="compact">{text(field)}</span>
+    <span class="compact">{@render value(field)}</span>
   {:else}
-    <div class="prompt-line"><span class="label">{field.heading ?? field.name}</span>{text(field)}</div>
+    <div class="prompt-line"><span class="label">{field.heading ?? field.name}</span>{@render value(field)}</div>
   {/if}
 {/each}
 

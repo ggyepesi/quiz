@@ -59,7 +59,7 @@
       {:else if usesConnectionFields(current.quiz.mode)}
         <ConnectionPlayer {game} {replay} {leave} yesNo={isConnectivity(current.quiz.mode)} />
       {:else}
-        <MultipleChoicePlayer {game} {replay} {leave} />
+        <MultipleChoicePlayer {game} {replay} {leave} mode={current.quiz.mode} />
       {/if}
     {/key}
   {:else}

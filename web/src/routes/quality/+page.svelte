@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { getDomains, getCoverage } from '$lib/api.js';
   import DomainClassPicker from '$lib/DomainClassPicker.svelte';
+  import { preferredClass, rememberClass } from '$lib/domainClassSelection.js';
 
   let domains = $state([]);
   let type = $state('');
@@ -24,8 +25,11 @@
   onMount(async () => {
     try {
       domains = (await getDomains()) ?? [];
-      const first = domains.find((d) => d.types?.length);
-      if (first) await selectType(first.types[0]);
+      const preferred = preferredClass(domains);
+      if (preferred) {
+        rememberClass(preferred);
+        await selectType(preferred);
+      }
     } catch (e) {
       error = 'Cannot reach the API. Is ViewableServerMain running on :7070?';
     }

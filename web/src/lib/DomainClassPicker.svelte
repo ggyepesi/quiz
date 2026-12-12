@@ -1,5 +1,6 @@
 <script>
   import { typeLabel } from '$lib/api.js';
+  import { rememberClass } from '$lib/domainClassSelection.js';
 
   // Choose a domain, then one of its classes. Choosing a domain opens its first class.
   let { domains = [], type = '', onselect } = $props();
@@ -9,7 +10,12 @@
 
   function chooseDomain(name) {
     const domain = domains.find((d) => d.name === name);
-    if (domain?.types?.length) onselect(domain.types[0]);
+    if (domain?.types?.length) chooseClass(domain.types[0]);
+  }
+
+  function chooseClass(type) {
+    rememberClass(type);
+    onselect(type);
   }
 </script>
 
@@ -25,7 +31,7 @@
   </label>
   <label>
     <span>Class</span>
-    <select value={type} disabled={!current} onchange={(e) => onselect(e.currentTarget.value)}>
+    <select value={type} disabled={!current} onchange={(e) => chooseClass(e.currentTarget.value)}>
       {#each current?.types ?? [] as t}
         <option value={t}>{typeLabel(t)}</option>
       {/each}

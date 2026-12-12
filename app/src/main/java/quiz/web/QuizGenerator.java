@@ -14,10 +14,10 @@ import java.util.Random;
 import java.util.Set;
 
 /**
- * Builds a multiple-choice {@link Quiz} from a dataset: each question shows
+ * Builds an ABCD or List {@link Quiz} from a dataset: each question shows
  * the {@code promptFields} of one Viewable (e.g. its logo, or name + group)
  * and asks for the combination of its {@code answerFields}, with distractors
- * drawn from other items.
+ * drawn from other items or from the entire answer pool.
  */
 public final class QuizGenerator {
 
@@ -34,11 +34,12 @@ public final class QuizGenerator {
             List<String> promptFields,
             List<String> answerFields,
             int n) throws Exception {
-        return generate(store, address, group, promptFields, answerFields, n, null);
+        return generate(store, address, group, promptFields, answerFields, n, null, false, false, false);
     }
 
     static Quiz generate(ViewableStore store, ViewableStore.Address address, String group,
-            List<String> promptFields, List<String> answerFields, int n, HintField hint) throws Exception {
+            List<String> promptFields, List<String> answerFields, int n, HintField hint,
+            boolean allOptions, boolean hideQueryLinks, boolean hideAnswerLinks) throws Exception {
 
         String type = address.toString();
 
@@ -73,6 +74,7 @@ public final class QuizGenerator {
         // answer identity -> its image URL list (single image => 1 element;
         // a collection => the whole set, rendered as a carousel).
         java.util.Map<String, List<String>> answerImages = new java.util.HashMap<>();
+        java.util.Map<String, List<ViewableView.Field>> renderedAnswers = new java.util.HashMap<>();
 
         // All selected paths (prompt + answer) — used to decide whether a
         // collection's member names are being revealed.
@@ -82,7 +84,7 @@ public final class QuizGenerator {
         for (Viewable q : all) {
             List<ViewableView.Field> prompts = new ArrayList<>();
             for (String pf : promptFields) {
-                ViewableView.Field fv = imageField(renderer, type, q, pf, selected);
+                ViewableView.Field fv = imageField(renderer, type, q, pf, selected, hideQueryLinks);
                 if (fv != null) {
                     prompts.add(fv);
                 }
@@ -97,7 +99,7 @@ public final class QuizGenerator {
             // An image-valued answer field renders options as pictures; the
             // whole value (a single chart, or a set of charts) is one option.
             List<String> imgs = singleAnswer
-                    ? imageUrls(imageField(renderer, type, q, soleField, selected))
+                    ? imageUrls(imageField(renderer, type, q, soleField, selected, hideAnswerLinks))
                     : List.of();
 
             if (singleAnswer && !imgs.isEmpty()) {
@@ -136,13 +138,15 @@ public final class QuizGenerator {
                 answerPool.add(answer);
             }
 
+            if (imgs.isEmpty() && !renderedAnswers.containsKey(answer)) {
+                var presentation = answerPresentation(renderer, type, q, answerFields, answer, hideAnswerLinks);
+                if (presentation != null) renderedAnswers.put(answer, presentation);
+            }
             entries.add(new Entry(prompts, answer, exclude, hint == null ? null : hint.render(renderer, type, q)));
         }
 
         var alternatives = new java.util.HashMap<List<ViewableView.Field>, List<Entry>>();
-        if (hint != null) {
-            for (Entry entry : entries) alternatives.computeIfAbsent(entry.prompts(), ignored -> new ArrayList<>()).add(entry);
-        }
+        for (Entry entry : entries) alternatives.computeIfAbsent(entry.prompts(), ignored -> new ArrayList<>()).add(entry);
 
         List<String> pool = new ArrayList<>(answerPool);
         Collections.shuffle(entries, R);
@@ -150,17 +154,16 @@ public final class QuizGenerator {
         List<Quiz.Question> questions = new ArrayList<>();
 
         boolean hasImages = !answerImages.isEmpty();
-        // Entries sharing a prompt are one question: asking it uses all of them up, so a borrowed
-        // clue or a later alternative can't repeat it.
-        var used = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<Entry, Boolean>());
+        var asked = new java.util.HashSet<List<ViewableView.Field>>();
 
         for (int i = 0; i < entries.size() && questions.size() < n; i++) {
             Entry e = entries.get(i);
-            if (!used.add(e)) continue;
+            if (!asked.add(e.prompts())) continue;
+            var matching = alternatives.get(e.prompts());
+            Set<String> correct = new LinkedHashSet<>();
+            matching.forEach(entry -> correct.addAll(entry.exclude()));
             QuizHints.Clue<ViewableView.Field> clue = null;
             if (hint != null) {
-                var matching = alternatives.get(e.prompts());
-                used.addAll(matching);
                 if (e.clue() == null) {
                     e = matching.stream().filter(entry -> entry.clue() != null).findFirst().orElse(e);
                 }
@@ -169,8 +172,12 @@ public final class QuizGenerator {
                         matching.stream().map(Entry::clue));
                 clue = QuizHints.choose(candidates.iterator(), java.util.function.Function.identity());
             }
+            if (allOptions) {
+                questions.add(new Quiz.Question(e.prompts(), null, e.answer(), null, clue, List.copyOf(correct), null));
+                continue;
+            }
             List<String> opts = FixedChoiceOptions.choose(
-                    List.of(e.answer()), e.exclude(), pool, OPTIONS, R);
+                    List.of(e.answer()), correct, pool, OPTIONS, R);
             List<List<String>> optImages = null;
             if (hasImages) {
                 optImages = new ArrayList<>(opts.size());
@@ -178,10 +185,30 @@ public final class QuizGenerator {
                     optImages.add(answerImages.get(o)); // null for a few is fine
                 }
             }
-            questions.add(new Quiz.Question(e.prompts(), opts, e.answer(), optImages, clue));
+            var optionFields = opts.stream().anyMatch(renderedAnswers::containsKey)
+                    ? opts.stream().map(renderedAnswers::get).toList() : null;
+            questions.add(new Quiz.Question(e.prompts(), opts, e.answer(), optImages, clue, null, optionFields));
         }
 
-        return new Quiz(type, join(promptFields), join(answerFields), questions);
+        var choices = allOptions ? pool.stream().sorted(String.CASE_INSENSITIVE_ORDER).map(value ->
+                new Quiz.Choice(value, value, answerImages.get(value), renderedAnswers.get(value))).toList() : null;
+        return new Quiz(type, join(promptFields), join(answerFields), questions, choices);
+    }
+
+    static List<ViewableView.Field> answerPresentation(ViewableJson renderer, String type, Viewable owner,
+            List<String> paths, String answer, boolean hideInstanceLinks) {
+        Set<String> selected = Set.copyOf(paths);
+        var fields = paths.stream().map(path -> imageField(renderer, type, owner, path, selected, hideInstanceLinks))
+                .filter(java.util.Objects::nonNull).toList();
+        if (fields.stream().noneMatch(field -> switch (field.kind()) {
+            case "image", "images", "linked-text", "link" -> true;
+            default -> false;
+        })) return null;
+        // A single collection is quizzed one member at a time. Do not render
+        // the whole collection as the label of one of its text choices.
+        if (paths.size() == 1 && "linked-text".equals(fields.getFirst().kind())
+                && !answer.equals(fields.getFirst().value())) return null;
+        return fields;
     }
 
     // The (possibly blurred) image field for a prompt/answer path, or the plain
@@ -189,8 +216,8 @@ public final class QuizGenerator {
     // member unless the sibling display field is also selected (so it doesn't reveal
     // the answer); a top-level image uses the name-blur endpoint as before.
     private static ViewableView.Field imageField(
-            ViewableJson renderer, String type, Viewable q, String field, Set<String> selected) {
-        ViewableView.Field fv = renderer.servedField(q, field);
+            ViewableJson renderer, String type, Viewable q, String field, Set<String> selected, boolean hideInstanceLinks) {
+        ViewableView.Field fv = renderer.servedField(q, field, hideInstanceLinks);
         if (fv == null) {
             return null;
         }

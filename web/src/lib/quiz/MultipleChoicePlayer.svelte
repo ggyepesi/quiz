@@ -4,27 +4,43 @@
   import RoundActions from './RoundActions.svelte';
   import QuizHint from './QuizHint.svelte';
 
-  let { game, replay, leave } = $props();
+  let { game, replay, leave, mode = 'ABCD' } = $props();
   let i = $state(0);
   let picked = $state(null);
   let shown = $state(false);
   let hintShown = $state(false);
   let score = $state(0);
+  let search = $state('');
+  let wrong = $state(null);
 
   const q = $derived(game.questions[i]);
   const done = $derived(i >= game.questions.length);
   const resolved = $derived(shown || picked !== null);
+  const retry = $derived(mode === 'LIST' || mode === 'CATEGORIZE');
+  const choices = $derived(game.choices ?? q?.options?.map((value, index) => ({
+    value, label: value, images: q.optionImages?.[index], fields: q.optionFields?.[index]
+  })) ?? []);
+  const correct = $derived(q?.correctAnswers ?? [q?.answer]);
+  const visible = $derived(choices.filter((choice) => shown ? correct.includes(choice.value)
+    : choice.label.toLowerCase().includes(search.trim().toLowerCase())));
 
   function pick(option) {
     if (resolved) return;
+    if (retry && !correct.includes(option)) {
+      wrong = option;
+      return;
+    }
     picked = option;
-    if (option === q.answer) score++;
+    wrong = null;
+    if (correct.includes(option)) score++;
   }
 
   function next() {
     picked = null;
     shown = false;
     hintShown = false;
+    search = '';
+    wrong = null;
     i++;
   }
 </script>
@@ -45,37 +61,48 @@
       <QuizPrompt fields={q.prompts} />
     </div>
     <p class="ask">
-      {q.prompts.length === 1 && (q.prompts[0].kind === 'image' || q.prompts[0].kind === 'images')
+      {mode !== 'CATEGORIZE' && q.prompts.length === 1 && (q.prompts[0].kind === 'image' || q.prompts[0].kind === 'images')
         ? 'Which one is this?'
         : `Which ${game.ask}?`}
     </p>
 
-    <div class="options" class:image-options={q.optionImages}>
-      {#each q.options as opt, oi}
+    {#if mode === 'LIST' && !resolved}
+      <label class="search">Search answers <input type="search" bind:value={search} /></label>
+    {/if}
+    <div class="options" class:list={mode === 'LIST'}>
+      {#each (shown && !retry ? choices : visible) as option (option.value)}
         <div
           class="opt"
-          class:correct={resolved && opt === q.answer}
-          class:wrong={picked === opt && opt !== q.answer}
+          class:correct={resolved && correct.includes(option.value)}
+          class:wrong={wrong === option.value || (picked === option.value && !correct.includes(option.value))}
           class:disabled={resolved}
           aria-disabled={resolved}
           role="button"
-          tabindex="0"
-          onclick={() => pick(opt)}
-          onkeydown={(e) => e.key === 'Enter' && pick(opt)}
+          tabindex={resolved ? -1 : 0}
+          onclick={(event) => { if (!event.target.closest('a, button')) pick(option.value); }}
+          onkeydown={(event) => {
+            if (event.target !== event.currentTarget || !['Enter', ' '].includes(event.key)) return;
+            event.preventDefault();
+            pick(option.value);
+          }}
         >
-          {#if q.optionImages && q.optionImages[oi] && q.optionImages[oi].length}
-            <ImageCarousel urls={q.optionImages[oi]} maxWidth="100%" maxHeight="150px" />
+          {#if option.images?.length}
+            <ImageCarousel urls={option.images} maxWidth="100%" maxHeight="150px" />
+          {:else if option.fields?.length}
+            <QuizPrompt fields={option.fields} compact />
           {:else}
-            {opt}
+            {option.label}
           {/if}
-          {#if shown && opt === q.answer}<span class="answer-label">Answer</span>{/if}
+          {#if shown && correct.includes(option.value)}<span class="answer-label">Answer</span>{/if}
         </div>
       {/each}
     </div>
 
+    {#if !visible.length && mode === 'LIST'}<p role="status">No answers match your search.</p>{/if}
+    {#if wrong}<p role="status">Try another answer.</p>{/if}
     {#if shown}<p role="status">Answer shown.</p>{/if}
     {#if hintShown && q.hint}<QuizHint field={q.hint.field} example={q.hint.example} />{/if}
-    <RoundActions reveal={resolved ? null : () => shown = true} advance={resolved ? next : null}
+    <RoundActions reveal={resolved ? null : () => { wrong = null; shown = true; }} advance={resolved ? next : null}
       hint={!resolved && !hintShown && q.hint ? () => hintShown = true : null}
       advanceLabel={i + 1 < game.questions.length ? 'Next' : 'See results'} />
   </div>
@@ -107,6 +134,9 @@
   .ask { color: var(--muted); margin: 14px 0 16px; }
 
   .options { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .options.list { grid-template-columns: 1fr; max-height: 340px; overflow-y: auto; }
+  .search { display: grid; gap: 4px; text-align: left; margin-bottom: 10px; color: var(--muted); }
+  .search input { width: 100%; padding: 8px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); }
   .opt {
     padding: 12px;
     border: 1px solid var(--line-strong);
@@ -117,7 +147,7 @@
     text-align: center;
   }
   .opt:hover:not(.disabled) { border-color: var(--accent); background: var(--accent-weak); }
-  .opt.disabled { cursor: default; pointer-events: none; }
+  .opt.disabled { cursor: default; }
   .opt.correct { background: #e7f7ec; border-color: #34a853; color: #14702f; }
   .answer-label { display: block; font-size: 0.8rem; }
   .opt.wrong { background: #fdecea; border-color: #d93025; color: #b3271e; }

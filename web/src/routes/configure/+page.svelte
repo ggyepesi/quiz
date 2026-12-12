@@ -1,14 +1,15 @@
 <script>
   import { onMount } from 'svelte';
   import { basicCred, getDimensions, getFields, getGroups, getQuizSetup, saveQuiz, typeLabel } from '$lib/api.js';
+  import DomainClassPicker from '$lib/DomainClassPicker.svelte';
   import FieldPicker from '$lib/FieldPicker.svelte';
   import GroupTree from '$lib/GroupTree.svelte';
+  import { preferredClass } from '$lib/domainClassSelection.js';
   import { isTextualKind } from '$lib/fieldKinds.js';
   import { usesConnectionFields } from '$lib/quiz/connectionModes.js';
 
   let domains = $state([]);
   let formats = $state([]);
-  let domain = $state('');
   let type = $state('');
   let name = $state('');
   let mode = $state('');
@@ -22,6 +23,9 @@
   let cardFields = $state([]);
   let connectionFields = $state([]);
   let hintField = $state('');
+  let hideQueryLinks = $state(false);
+  let hideAnswerLinks = $state(false);
+  let answerTab = $state('answers');
   let user = $state('builder');
   let password = $state('');
   let loading = $state(true);
@@ -31,9 +35,15 @@
   let saved = $state(null);
   let classRequest = 0;
 
-  const types = $derived(domains.find((entry) => entry.name === domain)?.types ?? []);
+  const domain = $derived(domains.find((entry) => entry.types.includes(type))?.name);
   const format = $derived(formats.find((entry) => entry.mode === mode));
   const connectionMode = $derived(usesConnectionFields(mode));
+  const categorize = $derived(mode === 'CATEGORIZE');
+  const currentGroup = $derived(group ? findNode(groupTree, group) : groupTree);
+  const querySelection = $derived(connectionMode ? cardFields : promptFields.filter((path) => !hidden(path)));
+  const responseSelection = $derived(connectionMode ? connectionFields : answerFields.filter((path) => !hidden(path)));
+  const ready = $derived(!loadingClass && querySelection.length > 0 &&
+    (categorize ? currentGroup?.canCategorize : responseSelection.length > 0));
 
   onMount(async () => {
     try {
@@ -41,7 +51,7 @@
       domains = setup.domains;
       formats = setup.formats;
       if (formats.length) selectMode(formats[0].mode);
-      if (domains.length) await selectDomain(domains[0].name);
+      await selectClass(preferredClass(domains));
     } catch (failure) {
       error = failure.message;
     } finally {
@@ -49,14 +59,10 @@
     }
   });
 
-  function selectDomain(next) {
-    domain = next;
-    return selectClass(domains.find((entry) => entry.name === next)?.types[0] ?? '');
-  }
-
   function selectMode(next) {
     mode = next;
     size = formats.find((entry) => entry.mode === next)?.defaultSize;
+    if (next !== 'CATEGORIZE' && findNode(groupTree, group)?.role === 'FACET') group = '';
     clearUsedHint();
   }
 
@@ -72,9 +78,11 @@
     cardFields = [];
     connectionFields = [];
     hintField = '';
+    answerTab = 'answers';
     error = '';
-    if (!type) return;
-    loadingClass = true;
+    saved = null;
+    loadingClass = !!next;
+    if (!next) return;
     try {
       const [available, groups, facets] = await Promise.all([
         getFields(next), getGroups(next), getDimensions(next)
@@ -98,31 +106,38 @@
     }
   }
 
-  function excludedPaths(value) {
-    const path = value.split('/');
-    const labelToPath = new Map(dimensions.map((dimension) => [dimension.label, dimension.path]));
-    const paths = new Set();
-    for (let index = 1; index < path.length; index += 2) {
-      if (labelToPath.has(path[index])) paths.add(labelToPath.get(path[index]));
+  function findNode(node, fullName) {
+    if (!node || !fullName || node.fullName === fullName) return node;
+    for (const child of node.children ?? []) {
+      const result = findNode(child, fullName);
+      if (result) return result;
     }
-    return paths;
+    return null;
   }
-  const excluded = $derived(excludedPaths(group));
+
+  function hidden(path) {
+    if (connectionMode) return connectionFields.some((edge) => contains(edge, path));
+    if (categorize) return !!currentGroup?.categoryField && contains(currentGroup.categoryField, path);
+    const segments = group.split('/');
+    return dimensions.some((dimension) => segments.some((segment, i) =>
+      i % 2 === 1 && segment === dimension.label && contains(dimension.path, path)));
+  }
 
   function selectGroup(next) {
     group = next === groupTree?.fullName ? '' : next;
-    const skip = excludedPaths(group);
-    promptFields = promptFields.filter((path) => !skip.has(path));
-    answerFields = answerFields.filter((path) => !skip.has(path));
-    if (!connectionMode && skip.has(hintField)) hintField = '';
+    clearUsedHint();
+  }
+
+  const contains = (parent, path) => path === parent || path.startsWith(`${parent}.`);
+  const overlaps = (a, b) => contains(a, b) || contains(b, a);
+
+  function canHint(field, path) {
+    const used = categorize ? querySelection : [...querySelection, ...responseSelection];
+    return !field.expandable && !hidden(path) && !used.some((selected) => overlaps(selected, path));
   }
 
   function clearUsedHint() {
-    if (!hintField) return;
-    const used = usesConnectionFields(mode) ? [...cardFields, ...connectionFields] : [...promptFields, ...answerFields];
-    if (used.some((path) => path === hintField || path.startsWith(`${hintField}.`) || hintField.startsWith(`${path}.`))) {
-      hintField = '';
-    }
+    if (hintField && !canHint({}, hintField)) hintField = '';
   }
 
   function selectField(selection, path, checked) {
@@ -134,7 +149,7 @@
       cardFields = selectField(cardFields, path, checked);
     } else {
       promptFields = selectField(promptFields, path, checked);
-      if (checked) answerFields = selectField(answerFields, path, false);
+      if (checked && !categorize) answerFields = selectField(answerFields, path, false);
     }
     clearUsedHint();
   }
@@ -142,7 +157,7 @@
   function toggleAnswer(path, checked) {
     if (connectionMode) {
       connectionFields = selectField(connectionFields, path, checked);
-      if (checked) cardFields = cardFields.filter((field) => field !== path && !field.startsWith(`${path}.`));
+      if (checked) cardFields = cardFields.filter((field) => !contains(path, field));
     } else {
       answerFields = selectField(answerFields, path, checked);
       if (checked) promptFields = selectField(promptFields, path, false);
@@ -152,7 +167,7 @@
 
   async function save(event) {
     event.preventDefault();
-    if (saving) return;
+    if (saving || !ready) return;
     saving = true;
     error = '';
     saved = null;
@@ -160,7 +175,10 @@
       saved = await saveQuiz({
         domain, quiz: { name, className: typeLabel(type), mode, group, size,
           ...(hintField ? { hintField } : {}),
-          ...(connectionMode ? { queryFields: cardFields, connectionFields } : { queryFields: promptFields, answerFields }) }
+          ...(hideQueryLinks ? { hideQueryLinks } : {}),
+          ...(hideAnswerLinks && !connectionMode && !categorize ? { hideAnswerLinks } : {}),
+          queryFields: querySelection,
+          ...(connectionMode ? { connectionFields } : categorize ? {} : { answerFields: responseSelection }) }
       }, basicCred(user, password));
     } catch (failure) {
       error = failure.message;
@@ -179,20 +197,9 @@
   {:else if domains.length}
     <form onsubmit={save}>
       <fieldset disabled={saving}>
-        <label>Quiz name <input required maxlength="120" bind:value={name} /></label>
+        <DomainClassPicker {domains} {type} onselect={selectClass} />
         <div class="row">
-          <label>Domain
-            <select value={domain} onchange={(event) => selectDomain(event.currentTarget.value)}>
-              {#each domains as entry}<option value={entry.name}>{entry.name}</option>{/each}
-            </select>
-          </label>
-          <label>Class
-            <select value={type} onchange={(event) => selectClass(event.currentTarget.value)}>
-              {#each types as address}<option value={address}>{typeLabel(address)}</option>{/each}
-            </select>
-          </label>
-        </div>
-        <div class="row">
+          <label>Quiz name <input required maxlength="120" bind:value={name} /></label>
           <label>Quiz type
             <select value={mode} onchange={(event) => selectMode(event.currentTarget.value)}>
               {#each formats as option}<option value={option.mode}>{option.label}</option>{/each}
@@ -211,33 +218,65 @@
             <section aria-label="Group">
               <h2>Group</h2>
               <div class="group-tree">
-                <GroupTree node={groupTree} selected={group || groupTree.fullName} onSelect={selectGroup} />
+                <GroupTree node={groupTree} selected={group || groupTree.fullName} onSelect={selectGroup} selectFacets={categorize} />
               </div>
             </section>
           {/if}
           {#if fields.length}
-            <section aria-label="Quiz fields">
-              {#if connectionMode}
+            {#key `${type}:${connectionMode}:${categorize}`}
+              <div class="field-panels">
+                <section aria-label={connectionMode ? 'Card fields' : 'Query fields'}>
+                  <h2>{connectionMode ? 'Card fields' : 'Query fields'}</h2>
+                  <div class="fields">
+                    <FieldPicker {type} initialFields={fields} label={connectionMode ? 'Card' : 'Query'}
+                      selected={querySelection} onToggle={toggleQuery}
+                      canSelect={(_, path) => !hidden(path)} canExpand={(_, path) => !hidden(path)} />
+                  </div>
+                  <label class="inline"><input type="checkbox" bind:checked={hideQueryLinks} /> Hide links to instances</label>
+                </section>
+                <section aria-label="Answer setup">
+                  <div class="field-tabs" aria-label="Answer setup views">
+                    <button type="button" aria-pressed={answerTab === 'answers'} onclick={() => answerTab = 'answers'}>
+                      {connectionMode ? 'Connection fields' : 'Answer fields'}
+                    </button>
+                    <button type="button" aria-pressed={answerTab === 'hint'} onclick={() => answerTab = 'hint'}>
+                      Hint{hintField ? ' ✓' : ''}
+                    </button>
+                  </div>
+                  {#if answerTab === 'hint'}
+                    <h2 class="sr-only">Hint field</h2>
+                    <div class="fields">
+                      <FieldPicker {type} initialFields={fields} label="Hint" selected={hintField ? [hintField] : []}
+                        canSelect={canHint} onToggle={(path, checked) => hintField = checked ? path : ''} />
+                    </div>
+                  {:else if categorize}
+                    <p class="hint">{currentGroup?.canCategorize
+                      ? 'The selected group’s immediate subgroups supply the answers.'
+                      : 'Select a group with at least two eligible subgroups.'}</p>
+                  {:else}
+                    <div class="fields">
+                      <FieldPicker {type} initialFields={fields} label={connectionMode ? 'Connection' : 'Answer'}
+                        selected={responseSelection} onToggle={toggleAnswer}
+                        canSelect={(field, path, depth) => connectionMode ? depth === 0 && field.connection : !hidden(path)}
+                        canExpand={(_, path) => !connectionMode && !hidden(path)} />
+                    </div>
+                    {#if !connectionMode}
+                      <label class="inline"><input type="checkbox" bind:checked={hideAnswerLinks} /> Hide links to instances</label>
+                    {/if}
+                  {/if}
+                </section>
+              </div>
+              {#if connectionMode && group}
                 <p class="hint">A group limits the starting and ending cards. Connections may pass through other loaded instances of the class.</p>
               {/if}
-              <div class="fields">
-                {#key type}
-                  <FieldPicker {type} initialFields={fields} {connectionMode}
-                    promptFields={connectionMode ? cardFields : promptFields}
-                    answerFields={connectionMode ? connectionFields : answerFields}
-                    {hintField} onHint={(field) => hintField = field}
-                    exclude={connectionMode ? undefined : excluded} onPrompt={toggleQuery} onAnswer={toggleAnswer} />
-                {/key}
-              </div>
-            </section>
+            {/key}
           {/if}
         {/if}
         <div class="row">
           <label>Editor username <input required autocomplete="username" bind:value={user} /></label>
           <label>Editor password <input type="password" required autocomplete="current-password" bind:value={password} /></label>
         </div>
-        <button class="primary" disabled={loadingClass || (connectionMode
-          ? !cardFields.length || !connectionFields.length : !promptFields.length || !answerFields.length)}>
+        <button class="primary" disabled={!ready}>
           {saving ? 'Checking and saving…' : 'Check and save quiz'}
         </button>
       </fieldset>
@@ -252,16 +291,22 @@
 </main>
 
 <style>
-  main { width: min(100% - 32px, 620px); margin: 24px auto; }
+  main { width: min(100% - 32px, 910px); margin: 24px auto; }
   h1 { margin: 14px 0; font-size: 1.45rem; }
   h2 { margin: 0 0 6px; font-size: 0.9rem; }
   fieldset { display: grid; gap: 14px; margin: 0; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); min-width: 0; }
   label { display: grid; gap: 4px; color: var(--muted); min-width: 0; }
-  input, select { width: 100%; padding: 8px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); }
-  .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
-  .fields, .group-tree { max-height: 260px; overflow-y: auto; padding: 8px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); }
+  label.inline { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+  input:not([type='checkbox']), select { width: 100%; padding: 8px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); }
+  .row, .field-panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; }
+  .field-panels section { min-width: 0; }
+  .fields, .group-tree { max-height: 280px; overflow-y: auto; padding: 8px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); }
+  .field-tabs { display: flex; gap: 8px; margin-bottom: 6px; }
+  .field-tabs button { font-size: 0.9rem; padding: 0 4px; color: var(--muted); border-bottom: 2px solid transparent; }
+  .field-tabs button[aria-pressed='true'] { color: var(--fg); border-color: var(--accent); font-weight: 650; }
   .primary { justify-self: start; padding: 9px 16px; border-radius: var(--radius-sm); background: var(--accent); color: white; font-weight: 600; }
   .primary:disabled { opacity: 0.55; }
-  .hint { margin: 0 0 8px; color: var(--muted); }
+  .hint { margin: 0; color: var(--muted); }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .error { color: #b00020; }
 </style>

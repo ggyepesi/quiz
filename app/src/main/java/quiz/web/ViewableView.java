@@ -23,7 +23,10 @@ public record ViewableView(
         List<Field> fields) {
 
     /** One run of visible text; a non-null URL makes only this run clickable. */
-    public record LinkPart(String text, String url) {}
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record LinkPart(String text, String url, Ref reference) {
+        public LinkPart(String text, String url) { this(text, url, null); }
+    }
 
     /** A chip. {@code links} partitions its visible name into independently linked and
      * plain runs; {@code url} remains the single-destination form. {@code inline} is

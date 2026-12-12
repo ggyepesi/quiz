@@ -22,9 +22,10 @@ public record Pairing(String type, String prompt, String ask, List<Pair> pairs) 
     }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record Pair(List<ViewableView.Field> prompts, String answer, ViewableView.Field hint) {
+    public record Pair(List<ViewableView.Field> prompts, String answer, ViewableView.Field hint,
+                       List<ViewableView.Field> answerFields) {
         public Pair(List<ViewableView.Field> prompts, String answer) {
-            this(prompts, answer, null);
+            this(prompts, answer, null, null);
         }
     }
 }
