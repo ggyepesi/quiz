@@ -25,14 +25,20 @@ jobs:
       - name: Install a virtual display for Swing
         run: |
           sudo apt-get update
-          sudo apt-get install -y xvfb xauth
+          sudo apt-get install -y xvfb xauth xdotool
 
+      # A large screen with the pointer parked in its corner keeps test windows from opening
+      # under the pointer. The JDK's X11 toolkit can spin on the resulting enter/leave event and
+      # block every later AWT call (#150).
       - name: Run Quiz and ObjectView tests
-        run: xvfb-run --auto-servernum mvn --batch-mode --no-transfer-progress -pl app -am test
+        run: |
+          xvfb-run --auto-servernum --server-args='-screen 0 2560x1600x24' sh -c \
+            'xdotool mousemove 2559 1599 && mvn --batch-mode --no-transfer-progress -pl app -am test'
 
       - name: Verify the three offline demos
         # A separate network namespace leaves the demo with no route to external sources.
         run: |
           sudo unshare --net --setgid="$(id -g)" --setuid="$(id -u)" \
             env "HOME=$HOME" "JAVA_HOME=$JAVA_HOME" "PATH=$PATH" \
-            xvfb-run --auto-servernum ./scripts/demo.sh verify --batch-mode --offline
+            xvfb-run --auto-servernum --server-args='-screen 0 2560x1600x24' sh -c \
+              'xdotool mousemove 2559 1599 && ./scripts/demo.sh verify --batch-mode --offline'
