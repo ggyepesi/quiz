@@ -27,6 +27,7 @@ import objectview.render.TextBlock;
 import objectview.render.TextRow;
 import objectview.virtual.VirtualizedCardList;
 import objectview.viewconfig.ViewConfigEditor;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -96,6 +97,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @Timeout(value = 2, unit = TimeUnit.MINUTES, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
 @ExtendWith(DesktopDemoTest.ThreadDumpOnTimeout.class)
 class DesktopDemoTest {
+    /**
+     * MouseEvent's class initializer takes the AWT lock, and the X11 thread creates MouseEvents
+     * while holding it. If a test thread initializes the class while a window receives a pointer
+     * crossing event, each waits for the other (#150). Initialize it before any window opens.
+     */
+    @BeforeAll
+    static void initializeMouseEventsBeforeAnyWindowOpens() throws Exception {
+        SwingUtilities.invokeAndWait(() -> MouseEvent.getMouseModifiersText(0));
+    }
+
     static final class ThreadDumpOnTimeout implements TestExecutionExceptionHandler {
         @Override
         public void handleTestExecutionException(ExtensionContext context, Throwable failure)
