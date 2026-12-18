@@ -159,10 +159,9 @@ live Wikidata and Wikipedia yourself.
 
 ## Status
 
-Working software under active development, not a released product. The domains above are
-generated from their saved models; which of them the web client sees is a separate
-dataset registry, and the first release is still being finished. Interfaces change without
-deprecation cycles.
+0.1.0 is the first public release. This is working software under active development,
+and interfaces still change without deprecation cycles. The domains above are generated
+from their saved models; which of them the web client sees is a separate dataset registry.
 
 ## Licence
 
