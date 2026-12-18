@@ -50,7 +50,7 @@ to check browsing and quiz generation from a fresh demo workspace. If you have a
 demo workspace, set `QUIZ_DEMO_DIR` to a new directory for both launch commands.
 
 The [First Eight Elements walkthrough](docs/first-eight-elements-demo.html) covers live
-Build. The [first release demo plan](https://github.com/ggyepesi/quiz/issues/605)
+Build. The [first release demo plan](https://github.com/ggyepesi/quiz/issues/131)
 tracks the release checklist and image credits.
 
 ## The idea
@@ -93,13 +93,10 @@ reproducible from the model that made it.
 
 ## Building
 
-Java 21 and Maven. To try the current workbench development branch, clone with its
-ObjectView submodule and build through the reactor.
-
-<!-- Remove the branch option when the release is available on the default branch. -->
+Java 21 and Maven. Clone with the ObjectView submodule and build through the reactor.
 
 ```bash
-git clone --branch quizable-web-ui --recurse-submodules https://github.com/ggyepesi/quiz.git
+git clone --recurse-submodules https://github.com/ggyepesi/quiz.git
 cd quiz
 mvn -pl app -am test            # app + objectview suites
 ```
