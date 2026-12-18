@@ -76,7 +76,8 @@ class AstronomySavedModelTest {
         assertEquals(FieldProductionKind.CHILD_OBJECTS,
                 galaxyStars.mapping().productionKind());
         assertEquals(6, galaxyStars.mapping().limit());
-        assertEquals("apparentMagnitude", galaxyStars.sortFieldName());
+        assertEquals(java.util.List.of(RelatedRankCriterion.value("apparentMagnitude", false)),
+                galaxyStars.mapping().relatedRanking());
         assertEquals("Discovery", model.findClass("Discovery").importedFrom());
         EntityRepresentationRule owner = model.entityRepresentationRules().stream()
                 .filter(rule -> rule.roleClassName().equals("Owner"))

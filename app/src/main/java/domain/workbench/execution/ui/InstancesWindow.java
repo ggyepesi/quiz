@@ -34,6 +34,8 @@ import javax.swing.JPanel;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.FlowLayout;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
@@ -457,13 +459,21 @@ public final class InstancesWindow implements AutoCloseable {
         context.setValueLinker(WikidataLinks.valueLinker());
         if (nameCollisionInspection != null) nameCollisionInspection.close();
         nameCollisionInspection = new NameCollisionInspectionPanel(
-                runState.nameCollisions(), context, instances.schemaDomain());
+                runState.nameCollisions(), context, instances.schemaDomain(), instances.activeRenderContext());
 
         if (nameCollisionsWindow == null || !nameCollisionsWindow.isDisplayable()) {
-            nameCollisionsWindow = new JFrame("Name collisions");
-            nameCollisionsWindow.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
-            nameCollisionsWindow.setSize(1200, 760);
-            nameCollisionsWindow.setLocationByPlatform(true);
+            var frame = new JFrame("Name collisions");
+            frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+            frame.setSize(1200, 760);
+            frame.setLocationByPlatform(true);
+            frame.addWindowListener(new WindowAdapter() {
+                @Override public void windowClosed(WindowEvent event) {
+                    if (nameCollisionsWindow != frame) return;
+                    nameCollisionsWindow = null;
+                    discardNameCollisionInspection();
+                }
+            });
+            nameCollisionsWindow = frame;
         }
         nameCollisionsWindow.getContentPane().removeAll();
         nameCollisionsWindow.add(nameCollisionInspection, BorderLayout.CENTER);

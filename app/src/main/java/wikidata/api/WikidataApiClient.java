@@ -1764,50 +1764,53 @@ public class WikidataApiClient {
             JsonNode root, String statementPid,
             StatementDetail detail,
             Map<String, List<ApiStatement>> out) {
-        StatementDetail requested = detail == null ? StatementDetail.VALUE_ONLY : detail;
         int[] n = {0};
         root.path("entities").fields().forEachRemaining(entry -> {
             JsonNode entity = entry.getValue();
             if (entity.has("missing")) return;
             String qid = entity.path("id").asText("");
             if (!WikidataIds.isQid(qid)) return;
-
-            JsonNode claims = entity.path("claims").path(statementPid);
-            if (!claims.isArray() || claims.isEmpty()) return;
-
-            List<ApiStatement> stmts = new ArrayList<>();
-            Iterable<JsonNode> selected = requested == StatementDetail.VALUE_ONLY
-                    ? truthy(claims) : claims;
-            for (JsonNode claim : selected) {
-                if (requested != StatementDetail.VALUE_ONLY
-                        && "deprecated".equals(claim.path("rank").asText())) continue;
-                JsonNode datavalue = claim.path("mainsnak").path("datavalue");
-                String value = snakValue(datavalue);
-                if (value == null && requested != StatementDetail.RANKED) continue;
-
-                Map<String, List<String>> quals = requested != StatementDetail.VALUE_ONLY
-                        ? parseSnaks(claim.path("qualifiers")) : Map.of();
-                List<ApiReference> references = new ArrayList<>();
-                JsonNode referenceNodes = requested == StatementDetail.FULL
-                        ? claim.path("references") : null;
-                if (referenceNodes != null && referenceNodes.isArray()) {
-                    for (JsonNode reference : referenceNodes) {
-                        references.add(new ApiReference(
-                                reference.path("hash").asText(""),
-                                parseSnaks(reference.path("snaks"))));
-                    }
-                }
-                stmts.add(new ApiStatement(
-                        claim.path("id").asText(""), value,
-                        datavalue.path("type").asText(""), quals,
-                        claim.path("rank").asText("normal"), references));
-            }
-            if (!stmts.isEmpty()) {
-                out.put(qid, stmts);
+            List<ApiStatement> statements = decodeStatements(entity.path("claims").path(statementPid), detail);
+            if (!statements.isEmpty()) {
+                out.put(qid, statements);
                 n[0]++;
             }
         });
         return n[0];
+    }
+
+    /** Decode one Wikibase property array, also used for Commons MediaInfo statements. */
+    public static List<ApiStatement> decodeStatements(JsonNode claims, StatementDetail detail) {
+        if (!claims.isArray() || claims.isEmpty()) return List.of();
+        StatementDetail requested = detail == null ? StatementDetail.VALUE_ONLY : detail;
+        List<ApiStatement> stmts = new ArrayList<>();
+        Iterable<JsonNode> selected = requested == StatementDetail.VALUE_ONLY
+                ? truthy(claims) : claims;
+        for (JsonNode claim : selected) {
+            if (requested != StatementDetail.VALUE_ONLY
+                    && "deprecated".equals(claim.path("rank").asText())) continue;
+            JsonNode datavalue = claim.path("mainsnak").path("datavalue");
+            String value = snakValue(datavalue);
+            if (value == null && requested != StatementDetail.RANKED) continue;
+
+            Map<String, List<String>> quals = requested != StatementDetail.VALUE_ONLY
+                    ? parseSnaks(claim.path("qualifiers")) : Map.of();
+            List<ApiReference> references = new ArrayList<>();
+            JsonNode referenceNodes = requested == StatementDetail.FULL
+                    ? claim.path("references") : null;
+            if (referenceNodes != null && referenceNodes.isArray()) {
+                for (JsonNode reference : referenceNodes) {
+                    references.add(new ApiReference(
+                            reference.path("hash").asText(""),
+                            parseSnaks(reference.path("snaks"))));
+                }
+            }
+            stmts.add(new ApiStatement(
+                    claim.path("id").asText(""), value,
+                    datavalue.path("type").asText(""), quals,
+                    claim.path("rank").asText("normal"), references));
+        }
+        return stmts;
     }
 
     private static String inferredValueType(String value) {

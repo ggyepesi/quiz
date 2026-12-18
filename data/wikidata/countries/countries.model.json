@@ -65,8 +65,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -131,8 +129,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -187,6 +183,153 @@
       "fields" : [ "java.util.ArrayList", [ ] ]
     }, {
       "@class" : "domain.config.GeneratedFieldModel",
+      "name" : "flagDetails",
+      "type" : "ENTITY",
+      "entityClassName" : "EmblemDetails",
+      "entityDeclarationId" : "decl:87e82326-1163-437a-8ff0-be22e1bbb4af",
+      "unclassedEntity" : false,
+      "cardinality" : "SINGLE",
+      "renderMode" : "INLINE_DETAILS",
+      "required" : false,
+      "filterOperator" : null,
+      "filterValue" : null,
+      "edgeMembership" : "INHERIT",
+      "unit" : "",
+      "mapping" : {
+        "@class" : "domain.config.FieldSourceMapping",
+        "sourceQid" : "",
+        "sourceLabel" : "",
+        "propertyPid" : "",
+        "propertyLabel" : "",
+        "qualifierPid" : "",
+        "qualifierLabel" : "",
+        "subjectField" : "",
+        "matchValueField" : "",
+        "matchRoleField" : "",
+        "inverseField" : "",
+        "direction" : "ROOT_TO_ITEM",
+        "requireLabel" : true,
+        "labelLanguage" : "en",
+        "valueLanguage" : "",
+        "requireSitelink" : false,
+        "limit" : 200,
+        "rankBy" : "",
+        "rankDescending" : true,
+        "productionKind" : "OWNED_COMPONENT",
+        "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "sourceType" : "SPARQL"
+      },
+      "ownedFieldSources" : [ "java.util.ArrayList", [ {
+        "fieldPath" : "depictedObjects",
+        "mapping" : {
+          "@class" : "domain.config.FieldSourceMapping",
+          "sourceQid" : "",
+          "sourceLabel" : "",
+          "propertyPid" : "",
+          "propertyLabel" : "",
+          "qualifierPid" : "",
+          "qualifierLabel" : "",
+          "subjectField" : "",
+          "matchValueField" : "",
+          "matchRoleField" : "",
+          "inverseField" : "",
+          "direction" : "ROOT_TO_ITEM",
+          "requireLabel" : true,
+          "labelLanguage" : "en",
+          "valueLanguage" : "",
+          "requireSitelink" : false,
+          "limit" : 200,
+          "rankBy" : "",
+          "rankDescending" : true,
+          "productionKind" : "AUTO",
+          "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
+          "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+          "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+          "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+          "sourceType" : "DATASOURCE"
+        },
+        "sourceBindings" : [ "java.util.ArrayList", [ {
+          "target" : {
+            "scope" : "FIELD_VALUE",
+            "className" : "EmblemDetails",
+            "fieldPath" : "depictedObjects",
+            "slot" : "PRIMARY_FIELD_VALUE",
+            "classDeclarationId" : "decl:87e82326-1163-437a-8ff0-be22e1bbb4af",
+            "contextClassName" : "Country",
+            "contextFieldPath" : "flagDetails",
+            "contextClassDeclarationId" : "decl:a9ea3d19-f6cd-40ec-8dc5-5aaefb2bfff6"
+          },
+          "recipe" : {
+            "providerId" : "wikimedia-image-statements",
+            "operationId" : "depicts-and-inscription",
+            "parameters" : {
+              "@class" : "java.util.ImmutableCollections$MapN",
+              "imageField" : "currentFlag",
+              "imageProperty" : "P18",
+              "itemProperty" : "P163",
+              "value" : "Depicts"
+            }
+          }
+        } ] ]
+      }, {
+        "fieldPath" : "inscriptions",
+        "mapping" : {
+          "@class" : "domain.config.FieldSourceMapping",
+          "sourceQid" : "",
+          "sourceLabel" : "",
+          "propertyPid" : "",
+          "propertyLabel" : "",
+          "qualifierPid" : "",
+          "qualifierLabel" : "",
+          "subjectField" : "",
+          "matchValueField" : "",
+          "matchRoleField" : "",
+          "inverseField" : "",
+          "direction" : "ROOT_TO_ITEM",
+          "requireLabel" : true,
+          "labelLanguage" : "en",
+          "valueLanguage" : "",
+          "requireSitelink" : false,
+          "limit" : 200,
+          "rankBy" : "",
+          "rankDescending" : true,
+          "productionKind" : "AUTO",
+          "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
+          "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+          "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+          "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+          "sourceType" : "DATASOURCE"
+        },
+        "sourceBindings" : [ "java.util.ArrayList", [ {
+          "target" : {
+            "scope" : "FIELD_VALUE",
+            "className" : "EmblemDetails",
+            "fieldPath" : "inscriptions",
+            "slot" : "PRIMARY_FIELD_VALUE",
+            "classDeclarationId" : "decl:87e82326-1163-437a-8ff0-be22e1bbb4af",
+            "contextClassName" : "Country",
+            "contextFieldPath" : "flagDetails",
+            "contextClassDeclarationId" : "decl:a9ea3d19-f6cd-40ec-8dc5-5aaefb2bfff6"
+          },
+          "recipe" : {
+            "providerId" : "wikimedia-image-statements",
+            "operationId" : "depicts-and-inscription",
+            "parameters" : {
+              "@class" : "java.util.ImmutableCollections$MapN",
+              "imageField" : "currentFlag",
+              "imageProperty" : "P18",
+              "itemProperty" : "P163",
+              "value" : "Inscription"
+            }
+          }
+        } ] ]
+      } ] ],
+      "fields" : [ "java.util.ArrayList", [ ] ]
+    }, {
+      "@class" : "domain.config.GeneratedFieldModel",
       "name" : "reverseFlag",
       "type" : "IMAGE",
       "entityClassName" : "",
@@ -197,8 +340,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -259,6 +400,153 @@
       "fields" : [ "java.util.ArrayList", [ ] ]
     }, {
       "@class" : "domain.config.GeneratedFieldModel",
+      "name" : "reverseFlagDetails",
+      "type" : "ENTITY",
+      "entityClassName" : "EmblemDetails",
+      "entityDeclarationId" : "decl:87e82326-1163-437a-8ff0-be22e1bbb4af",
+      "unclassedEntity" : false,
+      "cardinality" : "SINGLE",
+      "renderMode" : "INLINE_DETAILS",
+      "required" : false,
+      "filterOperator" : null,
+      "filterValue" : null,
+      "edgeMembership" : "INHERIT",
+      "unit" : "",
+      "mapping" : {
+        "@class" : "domain.config.FieldSourceMapping",
+        "sourceQid" : "",
+        "sourceLabel" : "",
+        "propertyPid" : "",
+        "propertyLabel" : "",
+        "qualifierPid" : "",
+        "qualifierLabel" : "",
+        "subjectField" : "",
+        "matchValueField" : "",
+        "matchRoleField" : "",
+        "inverseField" : "",
+        "direction" : "ROOT_TO_ITEM",
+        "requireLabel" : true,
+        "labelLanguage" : "en",
+        "valueLanguage" : "",
+        "requireSitelink" : false,
+        "limit" : 200,
+        "rankBy" : "",
+        "rankDescending" : true,
+        "productionKind" : "OWNED_COMPONENT",
+        "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "sourceType" : "SPARQL"
+      },
+      "ownedFieldSources" : [ "java.util.ArrayList", [ {
+        "fieldPath" : "depictedObjects",
+        "mapping" : {
+          "@class" : "domain.config.FieldSourceMapping",
+          "sourceQid" : "",
+          "sourceLabel" : "",
+          "propertyPid" : "",
+          "propertyLabel" : "",
+          "qualifierPid" : "",
+          "qualifierLabel" : "",
+          "subjectField" : "",
+          "matchValueField" : "",
+          "matchRoleField" : "",
+          "inverseField" : "",
+          "direction" : "ROOT_TO_ITEM",
+          "requireLabel" : true,
+          "labelLanguage" : "en",
+          "valueLanguage" : "",
+          "requireSitelink" : false,
+          "limit" : 200,
+          "rankBy" : "",
+          "rankDescending" : true,
+          "productionKind" : "AUTO",
+          "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
+          "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+          "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+          "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+          "sourceType" : "DATASOURCE"
+        },
+        "sourceBindings" : [ "java.util.ArrayList", [ {
+          "target" : {
+            "scope" : "FIELD_VALUE",
+            "className" : "EmblemDetails",
+            "fieldPath" : "depictedObjects",
+            "slot" : "PRIMARY_FIELD_VALUE",
+            "classDeclarationId" : "decl:87e82326-1163-437a-8ff0-be22e1bbb4af",
+            "contextClassName" : "Country",
+            "contextFieldPath" : "reverseFlagDetails",
+            "contextClassDeclarationId" : "decl:a9ea3d19-f6cd-40ec-8dc5-5aaefb2bfff6"
+          },
+          "recipe" : {
+            "providerId" : "wikimedia-image-statements",
+            "operationId" : "depicts-and-inscription",
+            "parameters" : {
+              "@class" : "java.util.ImmutableCollections$MapN",
+              "imageField" : "reverseFlag",
+              "imageProperty" : "P18",
+              "itemProperty" : "P163",
+              "value" : "Depicts"
+            }
+          }
+        } ] ]
+      }, {
+        "fieldPath" : "inscriptions",
+        "mapping" : {
+          "@class" : "domain.config.FieldSourceMapping",
+          "sourceQid" : "",
+          "sourceLabel" : "",
+          "propertyPid" : "",
+          "propertyLabel" : "",
+          "qualifierPid" : "",
+          "qualifierLabel" : "",
+          "subjectField" : "",
+          "matchValueField" : "",
+          "matchRoleField" : "",
+          "inverseField" : "",
+          "direction" : "ROOT_TO_ITEM",
+          "requireLabel" : true,
+          "labelLanguage" : "en",
+          "valueLanguage" : "",
+          "requireSitelink" : false,
+          "limit" : 200,
+          "rankBy" : "",
+          "rankDescending" : true,
+          "productionKind" : "AUTO",
+          "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
+          "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+          "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+          "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+          "sourceType" : "DATASOURCE"
+        },
+        "sourceBindings" : [ "java.util.ArrayList", [ {
+          "target" : {
+            "scope" : "FIELD_VALUE",
+            "className" : "EmblemDetails",
+            "fieldPath" : "inscriptions",
+            "slot" : "PRIMARY_FIELD_VALUE",
+            "classDeclarationId" : "decl:87e82326-1163-437a-8ff0-be22e1bbb4af",
+            "contextClassName" : "Country",
+            "contextFieldPath" : "reverseFlagDetails",
+            "contextClassDeclarationId" : "decl:a9ea3d19-f6cd-40ec-8dc5-5aaefb2bfff6"
+          },
+          "recipe" : {
+            "providerId" : "wikimedia-image-statements",
+            "operationId" : "depicts-and-inscription",
+            "parameters" : {
+              "@class" : "java.util.ImmutableCollections$MapN",
+              "imageField" : "reverseFlag",
+              "imageProperty" : "P18",
+              "itemProperty" : "P163",
+              "value" : "Inscription"
+            }
+          }
+        } ] ]
+      } ] ],
+      "fields" : [ "java.util.ArrayList", [ ] ]
+    }, {
+      "@class" : "domain.config.GeneratedFieldModel",
       "name" : "usesTheFlagOf",
       "type" : "ENTITY",
       "entityClassName" : "Country",
@@ -270,8 +558,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -315,8 +601,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -358,8 +642,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -414,6 +696,153 @@
       "fields" : [ "java.util.ArrayList", [ ] ]
     }, {
       "@class" : "domain.config.GeneratedFieldModel",
+      "name" : "coatOfArmsDetails",
+      "type" : "ENTITY",
+      "entityClassName" : "EmblemDetails",
+      "entityDeclarationId" : "decl:87e82326-1163-437a-8ff0-be22e1bbb4af",
+      "unclassedEntity" : false,
+      "cardinality" : "SINGLE",
+      "renderMode" : "INLINE_DETAILS",
+      "required" : false,
+      "filterOperator" : null,
+      "filterValue" : null,
+      "edgeMembership" : "INHERIT",
+      "unit" : "",
+      "mapping" : {
+        "@class" : "domain.config.FieldSourceMapping",
+        "sourceQid" : "",
+        "sourceLabel" : "",
+        "propertyPid" : "",
+        "propertyLabel" : "",
+        "qualifierPid" : "",
+        "qualifierLabel" : "",
+        "subjectField" : "",
+        "matchValueField" : "",
+        "matchRoleField" : "",
+        "inverseField" : "",
+        "direction" : "ROOT_TO_ITEM",
+        "requireLabel" : true,
+        "labelLanguage" : "en",
+        "valueLanguage" : "",
+        "requireSitelink" : false,
+        "limit" : 200,
+        "rankBy" : "",
+        "rankDescending" : true,
+        "productionKind" : "OWNED_COMPONENT",
+        "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "sourceType" : "SPARQL"
+      },
+      "ownedFieldSources" : [ "java.util.ArrayList", [ {
+        "fieldPath" : "depictedObjects",
+        "mapping" : {
+          "@class" : "domain.config.FieldSourceMapping",
+          "sourceQid" : "",
+          "sourceLabel" : "",
+          "propertyPid" : "",
+          "propertyLabel" : "",
+          "qualifierPid" : "",
+          "qualifierLabel" : "",
+          "subjectField" : "",
+          "matchValueField" : "",
+          "matchRoleField" : "",
+          "inverseField" : "",
+          "direction" : "ROOT_TO_ITEM",
+          "requireLabel" : true,
+          "labelLanguage" : "en",
+          "valueLanguage" : "",
+          "requireSitelink" : false,
+          "limit" : 200,
+          "rankBy" : "",
+          "rankDescending" : true,
+          "productionKind" : "AUTO",
+          "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
+          "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+          "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+          "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+          "sourceType" : "DATASOURCE"
+        },
+        "sourceBindings" : [ "java.util.ArrayList", [ {
+          "target" : {
+            "scope" : "FIELD_VALUE",
+            "className" : "EmblemDetails",
+            "fieldPath" : "depictedObjects",
+            "slot" : "PRIMARY_FIELD_VALUE",
+            "classDeclarationId" : "decl:87e82326-1163-437a-8ff0-be22e1bbb4af",
+            "contextClassName" : "Country",
+            "contextFieldPath" : "coatOfArmsDetails",
+            "contextClassDeclarationId" : "decl:a9ea3d19-f6cd-40ec-8dc5-5aaefb2bfff6"
+          },
+          "recipe" : {
+            "providerId" : "wikimedia-image-statements",
+            "operationId" : "depicts-and-inscription",
+            "parameters" : {
+              "@class" : "java.util.ImmutableCollections$MapN",
+              "imageField" : "coatOfArms",
+              "imageProperty" : "P18",
+              "itemProperty" : "P237",
+              "value" : "Depicts"
+            }
+          }
+        } ] ]
+      }, {
+        "fieldPath" : "inscriptions",
+        "mapping" : {
+          "@class" : "domain.config.FieldSourceMapping",
+          "sourceQid" : "",
+          "sourceLabel" : "",
+          "propertyPid" : "",
+          "propertyLabel" : "",
+          "qualifierPid" : "",
+          "qualifierLabel" : "",
+          "subjectField" : "",
+          "matchValueField" : "",
+          "matchRoleField" : "",
+          "inverseField" : "",
+          "direction" : "ROOT_TO_ITEM",
+          "requireLabel" : true,
+          "labelLanguage" : "en",
+          "valueLanguage" : "",
+          "requireSitelink" : false,
+          "limit" : 200,
+          "rankBy" : "",
+          "rankDescending" : true,
+          "productionKind" : "AUTO",
+          "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
+          "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+          "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+          "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+          "sourceType" : "DATASOURCE"
+        },
+        "sourceBindings" : [ "java.util.ArrayList", [ {
+          "target" : {
+            "scope" : "FIELD_VALUE",
+            "className" : "EmblemDetails",
+            "fieldPath" : "inscriptions",
+            "slot" : "PRIMARY_FIELD_VALUE",
+            "classDeclarationId" : "decl:87e82326-1163-437a-8ff0-be22e1bbb4af",
+            "contextClassName" : "Country",
+            "contextFieldPath" : "coatOfArmsDetails",
+            "contextClassDeclarationId" : "decl:a9ea3d19-f6cd-40ec-8dc5-5aaefb2bfff6"
+          },
+          "recipe" : {
+            "providerId" : "wikimedia-image-statements",
+            "operationId" : "depicts-and-inscription",
+            "parameters" : {
+              "@class" : "java.util.ImmutableCollections$MapN",
+              "imageField" : "coatOfArms",
+              "imageProperty" : "P18",
+              "itemProperty" : "P237",
+              "value" : "Inscription"
+            }
+          }
+        } ] ]
+      } ] ],
+      "fields" : [ "java.util.ArrayList", [ ] ]
+    }, {
+      "@class" : "domain.config.GeneratedFieldModel",
       "name" : "outline",
       "type" : "IMAGE",
       "entityClassName" : "",
@@ -424,8 +853,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -487,8 +914,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -555,8 +980,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -641,8 +1064,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -712,8 +1133,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -780,8 +1199,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -823,8 +1240,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -888,8 +1303,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -932,8 +1345,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "NONE",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -1046,8 +1457,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -1117,8 +1526,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -1188,8 +1595,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "population",
-      "sortDescending" : true,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -1217,7 +1622,13 @@
         "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
         "allowedTypeQids" : [ "java.util.LinkedHashSet", [ "Q515", "Q3957", "Q486972" ] ],
         "includeRelatedSubclasses" : true,
-        "prioritizeRelatedTypes" : true,
+        "relatedRanking" : [ "java.util.ArrayList", [ {
+          "kind" : "TYPE"
+        }, {
+          "kind" : "FIELD",
+          "field" : "population",
+          "descending" : true
+        } ] ],
         "additionalRankedCandidates" : "capitals",
         "excludedTypeQids" : [ "java.util.LinkedHashSet", [ "Q1907114", "Q1768043", "Q3333855", "Q423790" ] ],
         "sourceType" : "SPARQL"
@@ -1510,8 +1921,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -1576,8 +1985,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -1632,6 +2039,153 @@
       "fields" : [ "java.util.ArrayList", [ ] ]
     }, {
       "@class" : "domain.config.GeneratedFieldModel",
+      "name" : "flagDetails",
+      "type" : "ENTITY",
+      "entityClassName" : "EmblemDetails",
+      "entityDeclarationId" : "decl:87e82326-1163-437a-8ff0-be22e1bbb4af",
+      "unclassedEntity" : false,
+      "cardinality" : "SINGLE",
+      "renderMode" : "INLINE_DETAILS",
+      "required" : false,
+      "filterOperator" : null,
+      "filterValue" : null,
+      "edgeMembership" : "INHERIT",
+      "unit" : "",
+      "mapping" : {
+        "@class" : "domain.config.FieldSourceMapping",
+        "sourceQid" : "",
+        "sourceLabel" : "",
+        "propertyPid" : "",
+        "propertyLabel" : "",
+        "qualifierPid" : "",
+        "qualifierLabel" : "",
+        "subjectField" : "",
+        "matchValueField" : "",
+        "matchRoleField" : "",
+        "inverseField" : "",
+        "direction" : "ROOT_TO_ITEM",
+        "requireLabel" : true,
+        "labelLanguage" : "en",
+        "valueLanguage" : "",
+        "requireSitelink" : false,
+        "limit" : 200,
+        "rankBy" : "",
+        "rankDescending" : true,
+        "productionKind" : "OWNED_COMPONENT",
+        "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "sourceType" : "SPARQL"
+      },
+      "ownedFieldSources" : [ "java.util.ArrayList", [ {
+        "fieldPath" : "depictedObjects",
+        "mapping" : {
+          "@class" : "domain.config.FieldSourceMapping",
+          "sourceQid" : "",
+          "sourceLabel" : "",
+          "propertyPid" : "",
+          "propertyLabel" : "",
+          "qualifierPid" : "",
+          "qualifierLabel" : "",
+          "subjectField" : "",
+          "matchValueField" : "",
+          "matchRoleField" : "",
+          "inverseField" : "",
+          "direction" : "ROOT_TO_ITEM",
+          "requireLabel" : true,
+          "labelLanguage" : "en",
+          "valueLanguage" : "",
+          "requireSitelink" : false,
+          "limit" : 200,
+          "rankBy" : "",
+          "rankDescending" : true,
+          "productionKind" : "AUTO",
+          "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
+          "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+          "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+          "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+          "sourceType" : "DATASOURCE"
+        },
+        "sourceBindings" : [ "java.util.ArrayList", [ {
+          "target" : {
+            "scope" : "FIELD_VALUE",
+            "className" : "EmblemDetails",
+            "fieldPath" : "depictedObjects",
+            "slot" : "PRIMARY_FIELD_VALUE",
+            "classDeclarationId" : "decl:87e82326-1163-437a-8ff0-be22e1bbb4af",
+            "contextClassName" : "Country",
+            "contextFieldPath" : "flagDetails",
+            "contextClassDeclarationId" : "decl:a9ea3d19-f6cd-40ec-8dc5-5aaefb2bfff6"
+          },
+          "recipe" : {
+            "providerId" : "wikimedia-image-statements",
+            "operationId" : "depicts-and-inscription",
+            "parameters" : {
+              "@class" : "java.util.ImmutableCollections$MapN",
+              "imageField" : "currentFlag",
+              "imageProperty" : "P18",
+              "itemProperty" : "P163",
+              "value" : "Depicts"
+            }
+          }
+        } ] ]
+      }, {
+        "fieldPath" : "inscriptions",
+        "mapping" : {
+          "@class" : "domain.config.FieldSourceMapping",
+          "sourceQid" : "",
+          "sourceLabel" : "",
+          "propertyPid" : "",
+          "propertyLabel" : "",
+          "qualifierPid" : "",
+          "qualifierLabel" : "",
+          "subjectField" : "",
+          "matchValueField" : "",
+          "matchRoleField" : "",
+          "inverseField" : "",
+          "direction" : "ROOT_TO_ITEM",
+          "requireLabel" : true,
+          "labelLanguage" : "en",
+          "valueLanguage" : "",
+          "requireSitelink" : false,
+          "limit" : 200,
+          "rankBy" : "",
+          "rankDescending" : true,
+          "productionKind" : "AUTO",
+          "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
+          "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+          "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+          "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+          "sourceType" : "DATASOURCE"
+        },
+        "sourceBindings" : [ "java.util.ArrayList", [ {
+          "target" : {
+            "scope" : "FIELD_VALUE",
+            "className" : "EmblemDetails",
+            "fieldPath" : "inscriptions",
+            "slot" : "PRIMARY_FIELD_VALUE",
+            "classDeclarationId" : "decl:87e82326-1163-437a-8ff0-be22e1bbb4af",
+            "contextClassName" : "Country",
+            "contextFieldPath" : "flagDetails",
+            "contextClassDeclarationId" : "decl:a9ea3d19-f6cd-40ec-8dc5-5aaefb2bfff6"
+          },
+          "recipe" : {
+            "providerId" : "wikimedia-image-statements",
+            "operationId" : "depicts-and-inscription",
+            "parameters" : {
+              "@class" : "java.util.ImmutableCollections$MapN",
+              "imageField" : "currentFlag",
+              "imageProperty" : "P18",
+              "itemProperty" : "P163",
+              "value" : "Inscription"
+            }
+          }
+        } ] ]
+      } ] ],
+      "fields" : [ "java.util.ArrayList", [ ] ]
+    }, {
+      "@class" : "domain.config.GeneratedFieldModel",
       "name" : "reverseFlag",
       "type" : "IMAGE",
       "entityClassName" : "",
@@ -1642,8 +2196,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -1704,6 +2256,153 @@
       "fields" : [ "java.util.ArrayList", [ ] ]
     }, {
       "@class" : "domain.config.GeneratedFieldModel",
+      "name" : "reverseFlagDetails",
+      "type" : "ENTITY",
+      "entityClassName" : "EmblemDetails",
+      "entityDeclarationId" : "decl:87e82326-1163-437a-8ff0-be22e1bbb4af",
+      "unclassedEntity" : false,
+      "cardinality" : "SINGLE",
+      "renderMode" : "INLINE_DETAILS",
+      "required" : false,
+      "filterOperator" : null,
+      "filterValue" : null,
+      "edgeMembership" : "INHERIT",
+      "unit" : "",
+      "mapping" : {
+        "@class" : "domain.config.FieldSourceMapping",
+        "sourceQid" : "",
+        "sourceLabel" : "",
+        "propertyPid" : "",
+        "propertyLabel" : "",
+        "qualifierPid" : "",
+        "qualifierLabel" : "",
+        "subjectField" : "",
+        "matchValueField" : "",
+        "matchRoleField" : "",
+        "inverseField" : "",
+        "direction" : "ROOT_TO_ITEM",
+        "requireLabel" : true,
+        "labelLanguage" : "en",
+        "valueLanguage" : "",
+        "requireSitelink" : false,
+        "limit" : 200,
+        "rankBy" : "",
+        "rankDescending" : true,
+        "productionKind" : "OWNED_COMPONENT",
+        "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "sourceType" : "SPARQL"
+      },
+      "ownedFieldSources" : [ "java.util.ArrayList", [ {
+        "fieldPath" : "depictedObjects",
+        "mapping" : {
+          "@class" : "domain.config.FieldSourceMapping",
+          "sourceQid" : "",
+          "sourceLabel" : "",
+          "propertyPid" : "",
+          "propertyLabel" : "",
+          "qualifierPid" : "",
+          "qualifierLabel" : "",
+          "subjectField" : "",
+          "matchValueField" : "",
+          "matchRoleField" : "",
+          "inverseField" : "",
+          "direction" : "ROOT_TO_ITEM",
+          "requireLabel" : true,
+          "labelLanguage" : "en",
+          "valueLanguage" : "",
+          "requireSitelink" : false,
+          "limit" : 200,
+          "rankBy" : "",
+          "rankDescending" : true,
+          "productionKind" : "AUTO",
+          "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
+          "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+          "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+          "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+          "sourceType" : "DATASOURCE"
+        },
+        "sourceBindings" : [ "java.util.ArrayList", [ {
+          "target" : {
+            "scope" : "FIELD_VALUE",
+            "className" : "EmblemDetails",
+            "fieldPath" : "depictedObjects",
+            "slot" : "PRIMARY_FIELD_VALUE",
+            "classDeclarationId" : "decl:87e82326-1163-437a-8ff0-be22e1bbb4af",
+            "contextClassName" : "Country",
+            "contextFieldPath" : "reverseFlagDetails",
+            "contextClassDeclarationId" : "decl:a9ea3d19-f6cd-40ec-8dc5-5aaefb2bfff6"
+          },
+          "recipe" : {
+            "providerId" : "wikimedia-image-statements",
+            "operationId" : "depicts-and-inscription",
+            "parameters" : {
+              "@class" : "java.util.ImmutableCollections$MapN",
+              "imageField" : "reverseFlag",
+              "imageProperty" : "P18",
+              "itemProperty" : "P163",
+              "value" : "Depicts"
+            }
+          }
+        } ] ]
+      }, {
+        "fieldPath" : "inscriptions",
+        "mapping" : {
+          "@class" : "domain.config.FieldSourceMapping",
+          "sourceQid" : "",
+          "sourceLabel" : "",
+          "propertyPid" : "",
+          "propertyLabel" : "",
+          "qualifierPid" : "",
+          "qualifierLabel" : "",
+          "subjectField" : "",
+          "matchValueField" : "",
+          "matchRoleField" : "",
+          "inverseField" : "",
+          "direction" : "ROOT_TO_ITEM",
+          "requireLabel" : true,
+          "labelLanguage" : "en",
+          "valueLanguage" : "",
+          "requireSitelink" : false,
+          "limit" : 200,
+          "rankBy" : "",
+          "rankDescending" : true,
+          "productionKind" : "AUTO",
+          "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
+          "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+          "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+          "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+          "sourceType" : "DATASOURCE"
+        },
+        "sourceBindings" : [ "java.util.ArrayList", [ {
+          "target" : {
+            "scope" : "FIELD_VALUE",
+            "className" : "EmblemDetails",
+            "fieldPath" : "inscriptions",
+            "slot" : "PRIMARY_FIELD_VALUE",
+            "classDeclarationId" : "decl:87e82326-1163-437a-8ff0-be22e1bbb4af",
+            "contextClassName" : "Country",
+            "contextFieldPath" : "reverseFlagDetails",
+            "contextClassDeclarationId" : "decl:a9ea3d19-f6cd-40ec-8dc5-5aaefb2bfff6"
+          },
+          "recipe" : {
+            "providerId" : "wikimedia-image-statements",
+            "operationId" : "depicts-and-inscription",
+            "parameters" : {
+              "@class" : "java.util.ImmutableCollections$MapN",
+              "imageField" : "reverseFlag",
+              "imageProperty" : "P18",
+              "itemProperty" : "P163",
+              "value" : "Inscription"
+            }
+          }
+        } ] ]
+      } ] ],
+      "fields" : [ "java.util.ArrayList", [ ] ]
+    }, {
+      "@class" : "domain.config.GeneratedFieldModel",
       "name" : "usesTheFlagOf",
       "type" : "ENTITY",
       "entityClassName" : "Country",
@@ -1715,8 +2414,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -1760,8 +2457,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -1803,8 +2498,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -1859,6 +2552,153 @@
       "fields" : [ "java.util.ArrayList", [ ] ]
     }, {
       "@class" : "domain.config.GeneratedFieldModel",
+      "name" : "coatOfArmsDetails",
+      "type" : "ENTITY",
+      "entityClassName" : "EmblemDetails",
+      "entityDeclarationId" : "decl:87e82326-1163-437a-8ff0-be22e1bbb4af",
+      "unclassedEntity" : false,
+      "cardinality" : "SINGLE",
+      "renderMode" : "INLINE_DETAILS",
+      "required" : false,
+      "filterOperator" : null,
+      "filterValue" : null,
+      "edgeMembership" : "INHERIT",
+      "unit" : "",
+      "mapping" : {
+        "@class" : "domain.config.FieldSourceMapping",
+        "sourceQid" : "",
+        "sourceLabel" : "",
+        "propertyPid" : "",
+        "propertyLabel" : "",
+        "qualifierPid" : "",
+        "qualifierLabel" : "",
+        "subjectField" : "",
+        "matchValueField" : "",
+        "matchRoleField" : "",
+        "inverseField" : "",
+        "direction" : "ROOT_TO_ITEM",
+        "requireLabel" : true,
+        "labelLanguage" : "en",
+        "valueLanguage" : "",
+        "requireSitelink" : false,
+        "limit" : 200,
+        "rankBy" : "",
+        "rankDescending" : true,
+        "productionKind" : "OWNED_COMPONENT",
+        "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "sourceType" : "SPARQL"
+      },
+      "ownedFieldSources" : [ "java.util.ArrayList", [ {
+        "fieldPath" : "depictedObjects",
+        "mapping" : {
+          "@class" : "domain.config.FieldSourceMapping",
+          "sourceQid" : "",
+          "sourceLabel" : "",
+          "propertyPid" : "",
+          "propertyLabel" : "",
+          "qualifierPid" : "",
+          "qualifierLabel" : "",
+          "subjectField" : "",
+          "matchValueField" : "",
+          "matchRoleField" : "",
+          "inverseField" : "",
+          "direction" : "ROOT_TO_ITEM",
+          "requireLabel" : true,
+          "labelLanguage" : "en",
+          "valueLanguage" : "",
+          "requireSitelink" : false,
+          "limit" : 200,
+          "rankBy" : "",
+          "rankDescending" : true,
+          "productionKind" : "AUTO",
+          "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
+          "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+          "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+          "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+          "sourceType" : "DATASOURCE"
+        },
+        "sourceBindings" : [ "java.util.ArrayList", [ {
+          "target" : {
+            "scope" : "FIELD_VALUE",
+            "className" : "EmblemDetails",
+            "fieldPath" : "depictedObjects",
+            "slot" : "PRIMARY_FIELD_VALUE",
+            "classDeclarationId" : "decl:87e82326-1163-437a-8ff0-be22e1bbb4af",
+            "contextClassName" : "Country",
+            "contextFieldPath" : "coatOfArmsDetails",
+            "contextClassDeclarationId" : "decl:a9ea3d19-f6cd-40ec-8dc5-5aaefb2bfff6"
+          },
+          "recipe" : {
+            "providerId" : "wikimedia-image-statements",
+            "operationId" : "depicts-and-inscription",
+            "parameters" : {
+              "@class" : "java.util.ImmutableCollections$MapN",
+              "imageField" : "coatOfArms",
+              "imageProperty" : "P18",
+              "itemProperty" : "P237",
+              "value" : "Depicts"
+            }
+          }
+        } ] ]
+      }, {
+        "fieldPath" : "inscriptions",
+        "mapping" : {
+          "@class" : "domain.config.FieldSourceMapping",
+          "sourceQid" : "",
+          "sourceLabel" : "",
+          "propertyPid" : "",
+          "propertyLabel" : "",
+          "qualifierPid" : "",
+          "qualifierLabel" : "",
+          "subjectField" : "",
+          "matchValueField" : "",
+          "matchRoleField" : "",
+          "inverseField" : "",
+          "direction" : "ROOT_TO_ITEM",
+          "requireLabel" : true,
+          "labelLanguage" : "en",
+          "valueLanguage" : "",
+          "requireSitelink" : false,
+          "limit" : 200,
+          "rankBy" : "",
+          "rankDescending" : true,
+          "productionKind" : "AUTO",
+          "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
+          "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+          "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+          "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+          "sourceType" : "DATASOURCE"
+        },
+        "sourceBindings" : [ "java.util.ArrayList", [ {
+          "target" : {
+            "scope" : "FIELD_VALUE",
+            "className" : "EmblemDetails",
+            "fieldPath" : "inscriptions",
+            "slot" : "PRIMARY_FIELD_VALUE",
+            "classDeclarationId" : "decl:87e82326-1163-437a-8ff0-be22e1bbb4af",
+            "contextClassName" : "Country",
+            "contextFieldPath" : "coatOfArmsDetails",
+            "contextClassDeclarationId" : "decl:a9ea3d19-f6cd-40ec-8dc5-5aaefb2bfff6"
+          },
+          "recipe" : {
+            "providerId" : "wikimedia-image-statements",
+            "operationId" : "depicts-and-inscription",
+            "parameters" : {
+              "@class" : "java.util.ImmutableCollections$MapN",
+              "imageField" : "coatOfArms",
+              "imageProperty" : "P18",
+              "itemProperty" : "P237",
+              "value" : "Inscription"
+            }
+          }
+        } ] ]
+      } ] ],
+      "fields" : [ "java.util.ArrayList", [ ] ]
+    }, {
+      "@class" : "domain.config.GeneratedFieldModel",
       "name" : "outline",
       "type" : "IMAGE",
       "entityClassName" : "",
@@ -1869,8 +2709,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -1932,8 +2770,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -2000,8 +2836,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -2086,8 +2920,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -2157,8 +2989,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -2225,8 +3055,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -2268,8 +3096,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -2333,8 +3159,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -2377,8 +3201,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "NONE",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -2491,8 +3313,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -2562,8 +3382,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -2633,8 +3451,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "population",
-      "sortDescending" : true,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -2662,7 +3478,13 @@
         "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
         "allowedTypeQids" : [ "java.util.LinkedHashSet", [ "Q515", "Q3957", "Q486972" ] ],
         "includeRelatedSubclasses" : true,
-        "prioritizeRelatedTypes" : true,
+        "relatedRanking" : [ "java.util.ArrayList", [ {
+          "kind" : "TYPE"
+        }, {
+          "kind" : "FIELD",
+          "field" : "population",
+          "descending" : true
+        } ] ],
         "additionalRankedCandidates" : "capitals",
         "excludedTypeQids" : [ "java.util.LinkedHashSet", [ "Q1907114", "Q1768043", "Q3333855", "Q423790" ] ],
         "sourceType" : "SPARQL"
@@ -2953,8 +3775,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -3019,8 +3839,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -3085,8 +3903,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -3152,8 +3968,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -3218,8 +4032,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -3438,8 +4250,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -3482,8 +4292,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -3526,8 +4334,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -3569,8 +4375,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -3635,8 +4439,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -3826,8 +4628,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -3993,8 +4793,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -4161,8 +4959,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -4328,8 +5124,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "NONE",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -4372,8 +5166,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -4438,8 +5230,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -4504,8 +5294,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -4570,8 +5358,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -4636,8 +5422,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -4702,8 +5486,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "km²",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -4768,8 +5550,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -4833,8 +5613,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -4900,8 +5678,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -5122,8 +5898,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -5165,8 +5939,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -5208,8 +5980,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -5351,8 +6121,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -5512,8 +6280,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -5625,8 +6391,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -5765,6 +6529,198 @@
         }
       }
     } ] ],
+    "canonical" : {
+      "@class" : "domain.config.CanonicalSpec",
+      "keyFields" : [ "java.util.ArrayList", [ ] ],
+      "reductions" : {
+        "@class" : "java.util.LinkedHashMap"
+      },
+      "missingKeyPolicy" : "INCOMPLETE_GROUP",
+      "duplicatePolicy" : [ "domain.config.CanonicalSpec$DuplicatePolicy", "KEEP_ONE" ],
+      "displayNameMode" : "LABEL",
+      "displayNameField" : "",
+      "displayNameTemplate" : "",
+      "labelLanguage" : "en",
+      "primaryListField" : ""
+    }
+  }, {
+    "@class" : "domain.config.GeneratedClassModel",
+    "declarationId" : "decl:87e82326-1163-437a-8ff0-be22e1bbb4af",
+    "className" : "EmblemDetails",
+    "baseClassName" : "",
+    "discriminatorPid" : "",
+    "discriminatorQid" : "",
+    "subclassCondition" : {
+      "kind" : "NONE",
+      "includeDescendants" : false
+    },
+    "alias" : "Emblem details",
+    "importedFrom" : "",
+    "classKind" : "OWNED",
+    "graphSource" : null,
+    "generationDepth" : 1,
+    "instanceMapping" : {
+      "@class" : "domain.config.FieldSourceMapping",
+      "sourceQid" : "",
+      "sourceLabel" : "",
+      "propertyPid" : "",
+      "propertyLabel" : "",
+      "qualifierPid" : "",
+      "qualifierLabel" : "",
+      "subjectField" : "",
+      "matchValueField" : "",
+      "matchRoleField" : "",
+      "inverseField" : "",
+      "direction" : "ITEM_TO_ROOT",
+      "requireLabel" : true,
+      "labelLanguage" : "en",
+      "valueLanguage" : "",
+      "requireSitelink" : false,
+      "limit" : 200,
+      "rankBy" : "",
+      "rankDescending" : true,
+      "productionKind" : "AUTO",
+      "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
+      "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+      "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+      "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+      "sourceType" : "SPARQL"
+    },
+    "membership" : {
+      "kind" : "UNBOUNDED",
+      "qids" : [ "java.util.ImmutableCollections$ListN", [ ] ],
+      "relationPid" : "",
+      "selectionName" : "",
+      "selectionId" : "",
+      "includeDescendants" : false
+    },
+    "fields" : [ "java.util.ArrayList", [ {
+      "@class" : "domain.config.GeneratedFieldModel",
+      "name" : "owner",
+      "type" : "ENTITY",
+      "entityClassName" : "Country",
+      "entityDeclarationId" : "decl:a9ea3d19-f6cd-40ec-8dc5-5aaefb2bfff6",
+      "unclassedEntity" : false,
+      "cardinality" : "SINGLE",
+      "renderMode" : "REFERENCE",
+      "required" : false,
+      "filterOperator" : null,
+      "filterValue" : null,
+      "edgeMembership" : "INHERIT",
+      "unit" : "",
+      "mapping" : {
+        "@class" : "domain.config.FieldSourceMapping",
+        "sourceQid" : "",
+        "sourceLabel" : "",
+        "propertyPid" : "",
+        "propertyLabel" : "",
+        "qualifierPid" : "",
+        "qualifierLabel" : "",
+        "subjectField" : "",
+        "matchValueField" : "",
+        "matchRoleField" : "",
+        "inverseField" : "",
+        "direction" : "ROOT_TO_ITEM",
+        "requireLabel" : true,
+        "labelLanguage" : "en",
+        "valueLanguage" : "",
+        "requireSitelink" : false,
+        "limit" : 200,
+        "rankBy" : "",
+        "rankDescending" : true,
+        "productionKind" : "OWNER_REFERENCE",
+        "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "sourceType" : "SPARQL"
+      },
+      "fields" : [ "java.util.ArrayList", [ ] ]
+    }, {
+      "@class" : "domain.config.GeneratedFieldModel",
+      "name" : "depictedObjects",
+      "type" : "STRING",
+      "entityClassName" : "",
+      "unclassedEntity" : false,
+      "cardinality" : "COLLECTION",
+      "renderMode" : "WITH_SOURCES",
+      "required" : false,
+      "filterOperator" : null,
+      "filterValue" : null,
+      "edgeMembership" : "INHERIT",
+      "unit" : "",
+      "mapping" : {
+        "@class" : "domain.config.FieldSourceMapping",
+        "sourceQid" : "",
+        "sourceLabel" : "",
+        "propertyPid" : "",
+        "propertyLabel" : "",
+        "qualifierPid" : "",
+        "qualifierLabel" : "",
+        "subjectField" : "",
+        "matchValueField" : "",
+        "matchRoleField" : "",
+        "inverseField" : "",
+        "direction" : "ROOT_TO_ITEM",
+        "requireLabel" : true,
+        "labelLanguage" : "en",
+        "valueLanguage" : "",
+        "requireSitelink" : false,
+        "limit" : 200,
+        "rankBy" : "",
+        "rankDescending" : true,
+        "productionKind" : "AUTO",
+        "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "sourceType" : "MANUAL"
+      },
+      "fields" : [ "java.util.ArrayList", [ ] ]
+    }, {
+      "@class" : "domain.config.GeneratedFieldModel",
+      "name" : "inscriptions",
+      "type" : "STRING",
+      "entityClassName" : "",
+      "unclassedEntity" : false,
+      "cardinality" : "COLLECTION",
+      "renderMode" : "WITH_SOURCES",
+      "required" : false,
+      "filterOperator" : null,
+      "filterValue" : null,
+      "edgeMembership" : "INHERIT",
+      "unit" : "",
+      "mapping" : {
+        "@class" : "domain.config.FieldSourceMapping",
+        "sourceQid" : "",
+        "sourceLabel" : "",
+        "propertyPid" : "",
+        "propertyLabel" : "",
+        "qualifierPid" : "",
+        "qualifierLabel" : "",
+        "subjectField" : "",
+        "matchValueField" : "",
+        "matchRoleField" : "",
+        "inverseField" : "",
+        "direction" : "ROOT_TO_ITEM",
+        "requireLabel" : true,
+        "labelLanguage" : "en",
+        "valueLanguage" : "",
+        "requireSitelink" : false,
+        "limit" : 200,
+        "rankBy" : "",
+        "rankDescending" : true,
+        "productionKind" : "AUTO",
+        "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "sourceType" : "MANUAL"
+      },
+      "fields" : [ "java.util.ArrayList", [ ] ]
+    } ] ],
+    "seedQids" : [ "java.util.ArrayList", [ ] ],
+    "populationMode" : "GENERATED",
     "canonical" : {
       "@class" : "domain.config.CanonicalSpec",
       "keyFields" : [ "java.util.ArrayList", [ ] ],

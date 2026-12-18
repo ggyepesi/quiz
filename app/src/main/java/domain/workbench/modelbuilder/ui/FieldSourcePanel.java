@@ -16,6 +16,7 @@ import domain.provenance.WikidataStatementSource;
 import domain.datasource.wikidata.WikidataDatasourceProvider;
 import wikidata.ui.WikidataLabels;
 import domain.workbench.ui.OrderedChoiceList;
+import domain.config.RelatedRankCriterion;
 import objectview.Viewable;
 import domain.config.ModelSourceExecutionPlan;
 import domain.datasource.EvidenceRecipes;
@@ -176,9 +177,10 @@ public class FieldSourcePanel extends JPanel {
     private FormRow qualifierConditionRow;
     private FormRow startingSubjectsRow;
     private FormRow relatedLimitRow;
-    private FormRow rankRelatedTypesRow;
+    private FormRow relatedRankingRow;
     private FormRow additionalRankedCandidatesRow;
-    private final JCheckBox rankRelatedTypes = new JCheckBox("Use the configured type order");
+    private final OrderedChoiceList<RelatedRankCriterion> relatedRanking = new OrderedChoiceList<>(
+            true, java.util.function.UnaryOperator.identity(), key -> List.of(key.kind(), key.field()));
     private final JButton chooseRankedCandidates = new JButton(SourceChoicePicker.CHOOSE);
     private String additionalRankedCandidates = "";
     private final StartingInstancesEditor startingInstances = new StartingInstancesEditor(this::resolveStartingSubject);
@@ -244,10 +246,6 @@ public class FieldSourcePanel extends JPanel {
     private final JCheckBox onlyRelatedOfTypeBox =
             new JCheckBox("only related items that are the chosen class", true);
 
-    private static final String NO_SORT = "(none)";
-    private final JComboBox<String> sortFieldBox = new JComboBox<>();
-    private final JComboBox<String> sortDirBox =
-            new JComboBox<>(new String[]{"ascending", "descending"});
     private final JTextField relatedLimit = new JTextField(5);
 
     private final JComboBox<FieldType> typeBox = fieldDefinitionPanel.typeBox();
@@ -619,9 +617,9 @@ public class FieldSourcePanel extends JPanel {
         boolean relatedObjects = acquired && productionBox.getSelectedItem() == FieldProductionKind.CHILD_OBJECTS
                 && selectedSourceType() == FieldSourceType.SPARQL;
         applicable(startingSubjectsRow, relatedObjects);
-        applicable(relatedLimitRow, relatedObjects);
-        applicable(rankRelatedTypesRow, relatedObjects);
-        applicable(additionalRankedCandidatesRow, relatedObjects && rankRelatedTypes.isSelected());
+        applicable(relatedLimitRow, relatedObjects && shapeBox.getSelectedItem() == FieldCardinality.COLLECTION);
+        applicable(relatedRankingRow, relatedObjects);
+        applicable(additionalRankedCandidatesRow, relatedObjects && ranksAdditionalCandidates());
         applicable(additionalRelationRow, relatedObjects);
         readsFrom.setEnabled(acquired);
         introductionProjection.setEditingEnabled(acquired);
@@ -703,6 +701,7 @@ public class FieldSourcePanel extends JPanel {
         editable &= !inspectingSavedField;
         allowsImportedSourceOverrides = allowsSiteEdits && !inspectingSavedField;
         EditableComponents.setEditable(this, editable);
+        relatedRanking.setEditingEnabled(editable);
         if (editable) refreshRecipeShapeAccess();
         refreshImportedSourceEditability();
     }
@@ -723,8 +722,7 @@ public class FieldSourcePanel extends JPanel {
         EditableComponents.setEditable(acquisitionForm, localSite);
         EditableComponents.setEditable(startingInstances, false);
         relatedLimit.setEditable(false);
-        sortFieldBox.setEnabled(false);
-        sortDirBox.setEnabled(false);
+        relatedRanking.setEditingEnabled(false);
         EditableComponents.setEditable(additionalRelationSettings, false);
         refreshStatementFieldControls();
         qualifierPidField.setEnabled(localSite && contextReadsOwnerClaim());
@@ -1135,17 +1133,12 @@ public class FieldSourcePanel extends JPanel {
         refreshEdgeMembershipControl();
         onlyRelatedOfTypeBox.setSelected(field.edgeMembership()
                                                  != domain.config.EdgeMembershipMode.NONE);
-        refreshSortFieldBox(field.entityClassName());
-        sortFieldBox.setSelectedItem(
-                field.hasSort() ? field.sortFieldName() : NO_SORT);
-        sortDirBox.setSelectedItem(
-                field.sortDescending() ? "descending" : "ascending");
         relatedLimit.setText(m.limit() > 0 ? Integer.toString(m.limit()) : "");
         showProductionKind(m.productionKind());
         startingInstances.edit(m.startingSubjects(), m.allowedTypeQids(),
                 m.includeRelatedSubclasses(), m.excludedTypeQids());
-        rankRelatedTypes.setSelected(m.prioritizeRelatedTypes());
-        startingInstances.showTypeOrder(m.prioritizeRelatedTypes());
+        relatedRanking.show(m.relatedRanking(), List.of());
+        startingInstances.showTypeOrder(hasRankedType());
         showRankedCandidates(m.additionalRankedCandidates());
         var additional = m.additionalRelation();
         additionalRelationProperty.setText(additional == null ? "" : additional.propertyPid());
@@ -1385,6 +1378,7 @@ public class FieldSourcePanel extends JPanel {
         datasourceOperationForm.operationChooserVisible(false);
         datasourceOperationForm.wikipediaSectionInstances(this::sourceMembers);
         datasourceOperationForm.classFields(this::siblingFieldNames);
+        datasourceOperationForm.ownerImageFields(this::ownerImageFieldNames);
         datasourceOperationForm.onOpenAdvanced(() -> configurationTree().selectDetail(FieldConfigurationProjection.ADVANCED));
         var legacyOperations = FieldSourceBindings.sourceTypeCoverage();
         var registeredOperations = datasourceOperationForm.choices();
@@ -2377,25 +2371,20 @@ public class FieldSourcePanel extends JPanel {
         buildAdditionalRelationSettings();
         additionalRelationRow = FormRow.add(form, c, y++, "Additional relationship:", additionalRelationSettings);
         startingSubjectsRow = FormRow.add(form, c, y++, "Starting instances:", startingInstances);
-        JPanel rankedResults = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
         relatedLimit.setName("field.source.relatedLimit");
         relatedLimit.setToolTipText("Maximum results for each starting instance. Leave blank for no limit.");
-        sortFieldBox.setName("field.source.relatedSortField");
-        sortDirBox.setName("field.source.relatedSortDirection");
-        rankedResults.add(relatedLimit);
-        rankedResults.add(new JLabel("Sort by"));
-        rankedResults.add(sortFieldBox);
-        rankedResults.add(sortDirBox);
-        relatedLimitRow = FormRow.add(form, c, y++, "Limit per starting instance:", rankedResults);
-        rankRelatedTypes.setToolTipText("Rank by type first, then by the sort field. Values without the sort field come last.");
-        rankRelatedTypesRow = FormRow.add(form, c, y++, "Ranking:", rankRelatedTypes);
+        relatedLimitRow = FormRow.add(form, c, y++, "Limit per starting instance:", relatedLimit);
+        relatedRanking.setName("field.source.relatedRanking");
+        relatedRanking.describe(FieldSourcePanel::rankCriterionLabel);
+        relatedRanking.chooseUsing("Add criterion…", this::chooseRankCriterion);
+        relatedRankingRow = FormRow.add(form, c, y++, "Rank by:", relatedRanking);
         chooseRankedCandidates.setToolTipText("Choose a field that supplies additional objects for this list.");
         chooseRankedCandidates.addActionListener(event -> chooseRankedCandidates());
         additionalRankedCandidatesRow = FormRow.add(
                 form, c, y++, "Also rank values from:", chooseRankedCandidates);
-        rankRelatedTypes.addActionListener(event -> {
-            startingInstances.showTypeOrder(rankRelatedTypes.isSelected());
-            applicable(additionalRankedCandidatesRow, rankRelatedTypes.isSelected());
+        relatedRanking.onChange(() -> {
+            startingInstances.showTypeOrder(hasRankedType());
+            applicable(additionalRankedCandidatesRow, ranksAdditionalCandidates());
         });
         assignRows(detailForRow, primaryStart, y, FieldConfigurationProjection.PRIMARY);
 
@@ -2764,12 +2753,6 @@ public class FieldSourcePanel extends JPanel {
         shapeBox.addActionListener(e -> refreshMembershipPolicyControl());
         typeBox.addActionListener(e -> refreshCollectionChart());
         objectTypeBox.addActionListener(e -> refreshCollectionChart());
-        objectTypeBox.addActionListener(e -> {
-            if (updatingObjectTypeBox) return;
-            Object sortField = sortFieldBox.getSelectedItem();
-            refreshSortFieldBox((String) objectTypeBox.getSelectedItem());
-            if (sortField != null) sortFieldBox.setSelectedItem(sortField);
-        });
         shapeBox.addActionListener(e -> refreshCollectionChart());
         typeBox.addActionListener(e -> refreshLinkPopulation(selectedLinkPopulation()));
         objectTypeBox.addActionListener(e -> {
@@ -3201,13 +3184,11 @@ public class FieldSourcePanel extends JPanel {
             m.allowedTypeQids().addAll(startingInstances.commonTypes());
             m.excludedTypeQids().addAll(startingInstances.excludedTypes());
             m.limit(limit);
-            Object sort = sortFieldBox.getSelectedItem();
-            field.sortFieldName(sort == null || NO_SORT.equals(sort) ? "" : sort.toString());
-            field.sortDescending("descending".equals(sortDirBox.getSelectedItem()));
         }
+        var ranks = relatedObjects ? relatedRanking.chosen() : List.<RelatedRankCriterion>of();
+        m.relatedRanking(ranks);
         m.includeRelatedSubclasses(relatedObjects && startingInstances.includesSubclasses());
-        m.prioritizeRelatedTypes(relatedObjects && rankRelatedTypes.isSelected());
-        m.additionalRankedCandidates(m.prioritizeRelatedTypes() ? additionalRankedCandidates : "");
+        m.additionalRankedCandidates(!relatedObjects || !ranksAdditionalCandidates() ? "" : additionalRankedCandidates);
         boolean ownedComponent = pk == FieldProductionKind.OWNED_COMPONENT;
         boolean inverse = pk == FieldProductionKind.INVERT;
         boolean union = pk == FieldProductionKind.UNION;
@@ -3755,8 +3736,8 @@ public class FieldSourcePanel extends JPanel {
         var owner = ownerClass();
         return field != null && owner != null && !owner.isImported() && !inspectingSavedField
                 && productionBox.getSelectedItem() == FieldProductionKind.CHILD_OBJECTS
-                && selectedSourceType() == FieldSourceType.SPARQL && rankRelatedTypes.isEnabled()
-                && rankRelatedTypes.isSelected() && !startingInstances.isRestricted();
+                && selectedSourceType() == FieldSourceType.SPARQL && relatedRanking.isEnabled()
+                && hasRankedType() && !startingInstances.isRestricted();
     }
 
     // The class that owns the field being edited (so we can sample its
@@ -3828,6 +3809,14 @@ public class FieldSourcePanel extends JPanel {
                 .map(GeneratedFieldModel::name)
                 .filter(name -> field == null || !name.equals(field.name()))
                 .toList();
+    }
+
+    private List<String> ownerImageFieldNames() {
+        OwnedComponentSite site = selectedSourceSite();
+        GeneratedClassModel owner = site == null ? null : projectModel.findClass(site.ownerClass());
+        return owner == null ? List.of() : owner.effectiveFields(projectModel).stream()
+                .filter(field -> field.type() == FieldType.IMAGE)
+                .map(GeneratedFieldModel::name).toList();
     }
 
     private GeneratedClassModel ownerClass() {
@@ -4104,24 +4093,42 @@ public class FieldSourcePanel extends JPanel {
     // the first class and misleadingly show "Constellation".
     private static final String NO_TYPE = FieldDefinitionPanel.NO_CLASS;
 
-    // Populates the "Sort children by" box with the child class's own
-    // (non-name) field names, so you can sort the edge's entities by e.g.
-    // apparentMagnitude. Only meaningful for a child-object field.
-    private void refreshSortFieldBox(String childClassName) {
-        sortFieldBox.removeAllItems();
-        sortFieldBox.addItem(NO_SORT);
-        if (projectModel != null && childClassName != null
-                && !childClassName.isBlank()) {
-            GeneratedClassModel cls = projectModel.findClass(childClassName);
-            if (cls != null) {
-                for (GeneratedFieldModel f : cls.effectiveFields(projectModel)) {
-                    if (f != null && !f.isNameField()) {
-                        sortFieldBox.addItem(f.name());
-                    }
-                }
-            }
-        }
+    private boolean hasRankedType() {
+        return relatedRanking.chosen().stream().anyMatch(key -> key.kind() == RelatedRankCriterion.Kind.TYPE);
     }
+
+    private boolean ranksAdditionalCandidates() {
+        return shapeBox.getSelectedItem() == FieldCardinality.COLLECTION && !relatedRanking.chosen().isEmpty();
+    }
+
+    private static String rankCriterionLabel(RelatedRankCriterion key) {
+        String label = objectview.render.FieldLabels.humanize(key.field());
+        return switch (key.kind()) {
+            case TYPE -> "Use the configured type order";
+            case PRESENT -> label + " known first";
+            case FIELD -> label + (key.descending() ? " · descending" : " · ascending") + " · missing last";
+        };
+    }
+
+    private void chooseRankCriterion() {
+        var target = projectModel == null ? null : projectModel.findClass(selectedEntityClass());
+        var keys = new java.util.ArrayList<RelatedRankCriterion>();
+        keys.add(RelatedRankCriterion.typeOrder());
+        if (target != null) {
+            target.effectiveFields(projectModel).stream().filter(RelatedRankCriterion::canRankBy).forEach(f -> {
+                keys.add(RelatedRankCriterion.value(f.name(), false));
+                keys.add(RelatedRankCriterion.value(f.name(), true));
+                keys.add(RelatedRankCriterion.present(f.name()));
+            });
+        }
+        var choices = keys.stream().filter(key -> relatedRanking.chosen().stream()
+                        .noneMatch(chosen -> chosen.kind() == key.kind() && chosen.field().equals(key.field())))
+                .map(key -> new SourceChoicePicker.Choice<>(key, rankCriterionLabel(key))).toList();
+        SourceChoicePicker.choose(this, "Add ranking criterion", "Search criteria", choices,
+                "The criteria higher in Rank by take precedence.", null, null, relatedRanking::append);
+    }
+
+    OrderedChoiceList<RelatedRankCriterion> relatedRankingEditor() { return relatedRanking; }
 
     private void refreshObjectTypeBox(String selectedClass) {
         updatingObjectTypeBox = true;

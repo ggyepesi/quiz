@@ -456,7 +456,7 @@ public final class PopulationSourceExecution {
         root.rankBySitelinks(false);
         root.rankPropertyPid("");
         root.rankBand(RuleNode.UNBOUNDED, RuleNode.UNBOUNDED);
-        root.sortFieldName("");
+        root.relatedRanking(List.of());
         root.includedQids().clear();
         root.excludedQids().clear();
         root.allowedTypeQids().clear();

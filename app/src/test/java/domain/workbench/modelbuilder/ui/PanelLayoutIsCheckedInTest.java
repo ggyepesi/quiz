@@ -413,8 +413,19 @@ class PanelLayoutIsCheckedInTest {
             return "tabs: " + IntStream.range(0, tabs.getTabCount()).mapToObj(tabs::getTitleAt)
                     .toList() + " (selected: " + tabs.getTitleAt(tabs.getSelectedIndex()) + ")";
         }
-        if (component instanceof JList<?>) return "list";
+        if (component instanceof JList<?> list) {
+            return javax.swing.SwingUtilities.getAncestorNamed("field.source.relatedRanking", list) == null
+                    ? "list" : rankingList(list);
+        }
         return null;
+    }
+
+    private static <T> String rankingList(JList<T> list) {
+        return "list: " + IntStream.range(0, list.getModel().getSize()).mapToObj(index -> {
+            Component cell = list.getCellRenderer().getListCellRendererComponent(
+                    list, list.getModel().getElementAt(index), index, false, false);
+            return cell instanceof JLabel label ? plain(label.getText()) : "";
+        }).toList();
     }
 
     private static String titledBorder(Component component) {

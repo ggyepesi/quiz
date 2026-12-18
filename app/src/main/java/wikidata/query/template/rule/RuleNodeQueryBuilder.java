@@ -3,6 +3,7 @@ package wikidata.query.template.rule;
 import wikidata.WikidataIds;
 
 import domain.config.RuleDirection;
+import domain.config.RelatedRankCriterion;
 import domain.compile.rule.RuleLabelConfig;
 import domain.compile.rule.RuleIncludedField;
 import domain.compile.rule.RuleEdge;
@@ -13,7 +14,9 @@ import wikidata.query.WikidataQueryBuilder;
 import wikidata.query.LabelService;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Builds all SPARQL queries for a RuleNode.
@@ -954,7 +957,7 @@ public final class RuleNodeQueryBuilder {
                 RankedRead.UNRANKED, List.of(), List.of(), false);
     }
 
-    public enum RankedRead { UNRANKED, WITH_MEASURE, WITHOUT_MEASURE }
+    public enum RankedRead { UNRANKED, WITH_MEASURE, WITHOUT_MEASURE, ALL_VALUES }
 
     public static String childQueryForParent(
             RuleNode node, String parentQid, int limit,
@@ -962,7 +965,7 @@ public final class RuleNodeQueryBuilder {
             RankedRead read, List<String> explicitCandidates, java.util.Collection<String> selected,
             boolean bindParentFirst) {
         return childQueryForParent(node, parentQid, limit, membershipTypes, allowedTypes,
-                read, explicitCandidates, selected, bindParentFirst, "");
+                read, explicitCandidates, selected, bindParentFirst, "", Map.of(), false);
     }
 
     /** Same ranking, but bind the parent's candidates and measure before following the type path. */
@@ -971,16 +974,31 @@ public final class RuleNodeQueryBuilder {
             String typeRoot, RankedRead read, List<String> explicitCandidates,
             java.util.Collection<String> selected) {
         return childQueryForParent(node, parentQid, limit, membershipTypes, List.of(),
-                read, explicitCandidates, selected, true, RuleNode.cleanQid(typeRoot));
+                read, explicitCandidates, selected, true, RuleNode.cleanQid(typeRoot), Map.of(), false);
+    }
+
+    /** A single limit over the configured comparison, including type when it breaks ties. */
+    public static String orderedChildQuery(
+            RuleNode node, String parentQid, int limit, java.util.Collection<String> membershipTypes,
+            Map<String, Integer> typeRanks, List<String> explicitCandidates, boolean subclassPaths) {
+        if (!node.includeRelatedSubclasses() && !subclassPaths && node.relatedRanking().stream()
+                .noneMatch(criterion -> criterion.kind() == RelatedRankCriterion.Kind.TYPE)) {
+            return childQueryForParent(node, parentQid, limit, membershipTypes, typeRanks.keySet(),
+                    RankedRead.ALL_VALUES, explicitCandidates, List.of(), false, "", Map.of(), false);
+        }
+        return childQueryForParent(node, parentQid, limit, membershipTypes, List.of(),
+                RankedRead.ALL_VALUES, explicitCandidates, List.of(), !typeRanks.isEmpty(), "", typeRanks, subclassPaths);
     }
 
     private static String childQueryForParent(
             RuleNode node, String parentQid, int limit,
             java.util.Collection<String> membershipTypes, java.util.Collection<String> allowedTypes,
             RankedRead read, List<String> explicitCandidates, java.util.Collection<String> selected,
-            boolean bindParentFirst, String subclassRoot) {
-        boolean subclassPath = !subclassRoot.isBlank();
-        boolean ranked = read != RankedRead.UNRANKED;
+            boolean bindParentFirst, String subclassRoot, Map<String, Integer> typeRanks, boolean subclassPaths) {
+        boolean subclassPath = !subclassRoot.isBlank() || subclassPaths;
+        var criteria = node.relatedRanking();
+        boolean rankTypesTogether = !typeRanks.isEmpty()
+                && criteria.stream().anyMatch(criterion -> criterion.kind() == RelatedRankCriterion.Kind.TYPE);
         boolean resolvedTypes = node.hasMembershipFilter()
                 && node.membershipFilterIncludesDescendants()
                 && membershipTypes != null && !membershipTypes.isEmpty();
@@ -1020,9 +1038,16 @@ public final class RuleNodeQueryBuilder {
         // with MIN (ascending) / MAX (descending) — both the value to order by
         // AND the value shown — so e.g. a star's brightest magnitude drives the
         // ranking; other fields stay SAMPLEd.
-        String sortField = node.hasSort() ? node.sortFieldName() : null;
-        boolean sortDesc = node.sortDescending();
-        String sortExpression = null;
+        String sortField = criteria.stream().filter(key -> key.kind() == RelatedRankCriterion.Kind.FIELD)
+                .findFirst().map(RelatedRankCriterion::field).orElse("");
+        var fieldOrders = new LinkedHashMap<String, Boolean>();
+        for (var criterion : criteria) {
+            if (criterion.kind() == RelatedRankCriterion.Kind.FIELD) {
+                fieldOrders.put(criterion.field(), criterion.descending());
+            }
+        }
+        var orderExpressions = new LinkedHashMap<String, String>();
+        var presenceVariables = new LinkedHashMap<String, String>();
 
         // Dedup (R13): a value filter on the same property as an included field
         // binds that field's SAMPLE-source var (?<var>_s) instead of a second
@@ -1036,23 +1061,28 @@ public final class RuleNodeQueryBuilder {
         for (RuleIncludedField f : node.includedFields()) {
             if (f != null && f.propertyPid() != null && !f.propertyPid().isBlank()) {
                 String var = RuleIncludedFieldSparql.variableName(f, index);
-                boolean isSort = sortField != null && sortField.equals(f.fieldName());
-                String agg = isSort ? (sortDesc ? "MAX" : "MIN") : "SAMPLE";
+                boolean isSort = sortField.equals(f.fieldName());
+                Boolean descending = fieldOrders.get(f.fieldName());
+                String agg = descending == null ? "SAMPLE" : descending ? "MAX" : "MIN";
                 // DATE fields never share the filter's truthy binding: that leg
                 // cannot carry their calendar or precision.
                 boolean dated = RuleIncludedFieldSparql.readsValueNode(f);
                 if (!isSort || read != RankedRead.WITHOUT_MEASURE) {
                     q.selectRaw("(" + agg + "(?" + var + "_s) AS ?" + var + ")");
                 }
-                if (isSort) {
+                if (descending != null) {
                     // Recover the typed time from THE packed value selected above.
                     // A separately aggregated time can come from another statement.
-                    if (dated) {
-                        sortExpression = RuleIncludedFieldSparql
-                                .packedTimeExpression(var);
-                    } else {
-                        sortExpression = "?" + var;
-                    }
+                    String expression = dated ? RuleIncludedFieldSparql.packedTimeExpression(var) : "?" + var;
+                    orderExpressions.put(f.fieldName(), expression);
+                }
+                boolean presenceNeeded = f.optional() && criteria.stream().anyMatch(criterion ->
+                        criterion.field().equals(f.fieldName())
+                        && criterion.kind() != RelatedRankCriterion.Kind.TYPE)
+                        && (!isSort || read == RankedRead.ALL_VALUES || read == RankedRead.UNRANKED);
+                if (presenceNeeded) {
+                    q.selectRaw("(COUNT(?" + var + "_s) AS ?" + var + "_rankingCount)");
+                    presenceVariables.put(f.fieldName(), "?" + var + "_rankingCount");
                 }
                 // When the value filter binds this var (?<var>_s), don't emit the
                 // field's own binding too.
@@ -1063,7 +1093,7 @@ public final class RuleNodeQueryBuilder {
                                     f.propertyPid(), RuleDirection.ROOT_TO_ITEM,
                                     f.qualifierCondition(), "?value", "?" + var + "_s")
                                     + "\n";
-                    if (ranked && isSort) {
+                    if (isSort && (read == RankedRead.WITH_MEASURE || read == RankedRead.WITHOUT_MEASURE)) {
                         if (read == RankedRead.WITHOUT_MEASURE) q.filterNotExists(triple.trim());
                         else if (subclassPath) earlyMeasure = triple;
                         else includedPatterns.append(triple);
@@ -1075,7 +1105,8 @@ public final class RuleNodeQueryBuilder {
             index++;
         }
 
-        boolean expandedRelatedTypes = ranked || node.includeRelatedSubclasses() && !allowedTypes.isEmpty();
+        boolean expandedRelatedTypes = subclassPath || !typeRanks.isEmpty()
+                || !allowedTypes.isEmpty() && (node.ranksTypeFirst() || node.includeRelatedSubclasses());
         if (resolvedTypes || expandedRelatedTypes || node.hasQualifiedMembershipFilter()) {
             q.rawWhere("hint:Query hint:optimizer \"None\" .");
         }
@@ -1086,9 +1117,20 @@ public final class RuleNodeQueryBuilder {
             if (explicitCandidates.isEmpty()) appendRelatedCandidates(q, node, pid, parentTerm);
             else q.valuesQids("value", explicitCandidates);
             q.rawWhere(earlyMeasure);
-            q.triple("?value", "p:P31", "?relatedTypeStatement");
+            if (expandedRelatedTypes) q.triple("?value", "p:P31", "?relatedTypeStatement");
         }
-        if (subclassPath) {
+        if (!typeRanks.isEmpty()) {
+            if (rankTypesTogether) {
+                var rows = typeRanks.entrySet().stream()
+                        .map(entry -> "(wd:" + RuleNode.cleanQid(entry.getKey()) + " " + entry.getValue() + ")")
+                        .toList();
+                q.valuesTuples(List.of("allowedType", "typePriority"), rows);
+                q.selectRaw("(MIN(?typePriority) AS ?relatedTypeRank)");
+            } else {
+                q.valuesQids("allowedType", List.copyOf(typeRanks.keySet()));
+            }
+            q.triple("?relatedTypeStatement", subclassPath ? "ps:P31/wdt:P279*" : "ps:P31", "?allowedType");
+        } else if (subclassPath) {
             q.triple("?relatedTypeStatement", "ps:P31/wdt:P279*", "wd:" + subclassRoot);
         } else if (expandedRelatedTypes) {
             q.valuesQids("allowedType", List.copyOf(allowedTypes));
@@ -1145,17 +1187,33 @@ public final class RuleNodeQueryBuilder {
         }
 
         q.groupBy("value");
-        String measureOrder = sortExpression != null && read != RankedRead.WITHOUT_MEASURE
-                ? (sortDesc ? "DESC(" : "ASC(") + sortExpression + ")" : "";
-        if (sortExpression != null) {
-            if (!measureOrder.isEmpty()) q.orderByRaw(measureOrder);
+        var order = new ArrayList<String>();
+        for (var criterion : criteria) {
+            switch (criterion.kind()) {
+                case TYPE -> {
+                    if (rankTypesTogether) order.add("ASC(?relatedTypeRank)");
+                }
+                case PRESENT, FIELD -> {
+                    String count = presenceVariables.get(criterion.field());
+                    // Counts only distinguish missing from known, not the number of source rows.
+                    if (count != null) order.add("DESC(" + count + " > 0)");
+                    String expression = orderExpressions.get(criterion.field());
+                    if (criterion.kind() == RelatedRankCriterion.Kind.FIELD && expression != null
+                            && !(read == RankedRead.WITHOUT_MEASURE && sortField.equals(criterion.field()))) {
+                        order.add(ordering(expression, criterion.descending()));
+                    }
+                }
+            }
+        }
+        if (!criteria.isEmpty()) {
             // Entities sharing the sort value at the limit would otherwise be chosen by
             // WDQS evaluation order (five constellations tie between their 6th and 7th
             // brightest star). The entity's IRI text breaks the tie: STR, because
             // Blazegraph orders a bare IRI by internal term id, which differs between
             // WDQS servers. The kept set is then stable across runs (#390).
-            q.orderByRaw("ASC(STR(?value))");
+            order.add("ASC(STR(?value))");
         }
+        order.forEach(q::orderByRaw);
         if (limit > 0) {
             q.limit(limit);
         }
@@ -1164,9 +1222,12 @@ public final class RuleNodeQueryBuilder {
         var labelled = new WikidataQueryBuilder().distinct(false)
                 .where("{\n" + q.build() + "}")
                 .where(LabelService.service(lang, "value", "valueLabel"));
-        if (!measureOrder.isEmpty()) labelled.orderByRaw(measureOrder);
-        if (sortExpression != null) labelled.orderByRaw("ASC(STR(?value))");
+        order.forEach(labelled::orderByRaw);
         return labelled.build();
+    }
+
+    private static String ordering(String expression, boolean descending) {
+        return (descending ? "DESC(" : "ASC(") + expression + ")";
     }
 
     private static void appendRelatedCandidates(WikidataQueryBuilder q, RuleNode node,

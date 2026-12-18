@@ -104,8 +104,6 @@
       "qualifierCondition" : null
     } ] ],
     "limit" : 200,
-    "sortFieldName" : "",
-    "sortDescending" : false,
     "includedQids" : [ "java.util.LinkedHashSet", [ ] ],
     "excludedQids" : [ "java.util.LinkedHashSet", [ "Q4158896" ] ],
     "excludedPredicateObjects" : [ "java.util.ArrayList", [ ] ],
@@ -194,8 +192,10 @@
           }
         } ] ],
         "limit" : 6,
-        "sortFieldName" : "apparentMagnitude",
-        "sortDescending" : false,
+        "relatedRanking" : [ "java.util.ArrayList", [ {
+          "kind" : "FIELD",
+          "field" : "apparentMagnitude"
+        } ] ],
         "includedQids" : [ "java.util.LinkedHashSet", [ ] ],
         "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
         "excludedPredicateObjects" : [ "java.util.ArrayList", [ ] ],
@@ -343,8 +343,10 @@
           "qualifierCondition" : null
         } ] ],
         "limit" : 6,
-        "sortFieldName" : "apparentMagnitude",
-        "sortDescending" : false,
+        "relatedRanking" : [ "java.util.ArrayList", [ {
+          "kind" : "FIELD",
+          "field" : "apparentMagnitude"
+        } ] ],
         "includedQids" : [ "java.util.LinkedHashSet", [ ] ],
         "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
         "excludedPredicateObjects" : [ "java.util.ArrayList", [ ] ],
@@ -442,8 +444,10 @@
               }
             } ] ],
             "limit" : 6,
-            "sortFieldName" : "apparentMagnitude",
-            "sortDescending" : false,
+            "relatedRanking" : [ "java.util.ArrayList", [ {
+              "kind" : "FIELD",
+              "field" : "apparentMagnitude"
+            } ] ],
             "includedQids" : [ "java.util.LinkedHashSet", [ ] ],
             "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
             "excludedPredicateObjects" : [ "java.util.ArrayList", [ ] ],

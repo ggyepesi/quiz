@@ -67,8 +67,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "NONE",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -133,8 +131,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -199,8 +195,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -265,8 +259,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "km",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -331,8 +323,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -397,8 +387,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -470,8 +458,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -514,8 +500,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -583,8 +567,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -786,8 +768,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "NONE",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -852,8 +832,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -918,8 +896,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -984,8 +960,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "km",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -1050,8 +1024,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -1116,8 +1088,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -1189,8 +1159,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -1233,8 +1201,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -1302,8 +1268,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -1506,8 +1470,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -1592,8 +1554,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -1658,8 +1618,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -1724,8 +1682,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -1790,8 +1746,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -1857,8 +1811,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -1923,8 +1875,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -1989,8 +1939,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -2060,8 +2008,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -2127,8 +2073,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -2332,8 +2276,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -2375,8 +2317,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "km",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -2418,8 +2358,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "km",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",

@@ -109,7 +109,9 @@ public final class FieldDefinitionPanel extends JPanel {
 
     private void refreshRenderModes() {
         if (updatingRenderModes) return;
-        boolean withSources = statementQualifier && definition().isUnclassedEntityList();
+        FieldDefinition definition = definition();
+        boolean withSources = FieldRenderMode.supportsTextSources(definition)
+                || statementQualifier && definition.isUnclassedEntityList();
         updatingRenderModes = true;
         try {
             if (renderMode.getItemCount() == 0) {

@@ -89,7 +89,7 @@ public final class Dialogs {
         showRaisedMessage(parent, body, title, messageType);
     }
 
-    static JScrollPane scrollableMessage(String message) {
+    public static JScrollPane scrollableMessage(String message) {
         JScrollPane body = new JScrollPane(wrapped(message));
         body.setBorder(null);
         body.setOpaque(false);

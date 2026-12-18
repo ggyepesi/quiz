@@ -68,8 +68,7 @@ final class RankedRelatedFields {
                 if (child.additionalRankedCandidates().isBlank()) continue;
                 var path = FieldPath.parse(child.additionalRankedCandidates());
                 for (var item : pool) {
-                    if (!item.directClassNames().contains(owner.className()) || !edge.readsSubject(item.qid())
-                            || edge.allowedTypesForSubject(item.qid()).isEmpty()) continue;
+                    if (!item.directClassNames().contains(owner.className()) || !edge.readsSubject(item.qid())) continue;
                     var candidates = new LinkedHashMap<String, WikidataDynamicObject>();
                     candidates(item.get(edge.fieldName())).filter(value -> WikidataIds.isQid(value.qid()))
                             .forEach(value -> candidates.putIfAbsent(value.qid(), value));

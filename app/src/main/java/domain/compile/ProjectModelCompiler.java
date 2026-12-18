@@ -272,15 +272,11 @@ public final class ProjectModelCompiler {
                                 : project.resolveClass(
                                         field.entityDeclarationId(), field.entityClassName());
 
-                String resolvedSort =
-                        resolveSortField(project, field, referenced);
-
                 result.add(CompiledField.from(
                         field,
                         referenced == null
                                 ? ""
                                 : referenced.className(),
-                        resolvedSort,
                         compileFields(
                                 project,
                                 field.fields(),
@@ -291,44 +287,6 @@ public final class ProjectModelCompiler {
         }
 
         return result;
-    }
-
-    /**
-     * A sort name belongs to the referenced entity class, not to the owning
-     * class. Resolve it once here and preserve the configured name separately.
-     */
-    private static String resolveSortField(
-            GeneratedProjectModel project,
-            GeneratedFieldModel field,
-            GeneratedClassModel referencedClass) {
-
-        String configured = clean(field.sortFieldName());
-
-        if (configured.isBlank()) {
-            return "";
-        }
-
-        if (referencedClass == null) {
-            throw semanticError(
-                    field.name(),
-                    "sort field '" + configured
-                            + "' requires a modeled entity class");
-        }
-
-        for (GeneratedFieldModel candidate
-                : referencedClass.effectiveFields(project)) {
-            if (candidate != null
-                    && configured.equalsIgnoreCase(
-                            candidate.name())) {
-                return candidate.name();
-            }
-        }
-
-        throw semanticError(
-                field.name(),
-                "sort field '" + configured
-                        + "' does not exist on class "
-                        + referencedClass.className());
     }
 
     private static Map<String, CompiledField> fieldIndex(

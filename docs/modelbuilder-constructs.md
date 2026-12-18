@@ -398,11 +398,19 @@ nature of statement), **Applies to part** (P518), and **Object of statement has
 role** (P3831). Multiple claims for the same pair retain the distinct values from
 each property. Both cards show the linked key beside these details.
 
-**Generate** and **Preview** show the ranked related-object lookup. With an
-ordered list of types, the lookup checks one type at a time while there is room
-in the list. It checks all needed types for known values before considering
-missing values. During **Build**, a configured fallback can fill a missing capital
-from Wikipedia. Generate does not add capitals to **Largest settlements**.
+For a related-object field, **Rank by** lists criteria in order. Each
+criterion breaks ties left by the preceding ones. Add the configured type
+order, a single-value field read directly from Wikidata in either direction,
+or a criterion that puts known values first. Missing values sort last for
+their field within any group of candidates tied on the preceding criteria.
+A starting instance without a type list uses the remaining criteria. A field
+that holds one related object keeps the first result.
+
+**Largest Settlements** ranks cities before towns and other settlements. Within
+each type it ranks by population descending, with unknown population last.
+**Generate** and **Preview** use this order while acquiring candidates. During
+**Build**, a configured fallback can fill a missing capital from Wikipedia.
+Generate does not add capitals to **Largest Settlements**.
 Before saving, Build adds every capital that is not already listed, whether it came
 from Wikidata or Wikipedia, and ranks the list again.
 

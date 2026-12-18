@@ -25,6 +25,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class WikidataDynamicObjectJsonStoreMergeTest {
 
+    @Test void mergingCollectionValuesKeepsTheSingletonShapeAndEncounterOrder() {
+        var owner = new WikidataDynamicObject("Q1", "Owner");
+        var first = new WikidataDynamicObject("Q9", "First");
+        var second = new WikidataDynamicObject("Q2", "Second");
+        owner.mergeCollection("links", List.of(first));
+        assertEquals(List.of(first), owner.get("links"));
+
+        owner.mergeCollection("links", List.of(new WikidataDynamicObject("Q9", "Same item"), second));
+        assertEquals(List.of(first, second), owner.get("links"));
+    }
+
     private static Object typeValue(WikidataDynamicObject o) {
         return o.get("type");
     }

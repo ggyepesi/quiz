@@ -27,7 +27,12 @@ public final class RuleTreeCompiler {
     }
 
     private static RuleEdge relatedObjectsEdge(String field, RuleNode child, boolean collection,
-            Map<String, FieldSourceMapping.StartingSubject> subjects) {
+            Map<String, FieldSourceMapping.StartingSubject> subjects, List<RelatedRankCriterion> ranking) {
+        child.relatedRanking(ranking.stream().map(criterion -> child.includedFields().stream()
+                .map(RuleIncludedField::fieldName)
+                .filter(name -> name.equalsIgnoreCase(criterion.field()))
+                .findFirst().map(name -> new RelatedRankCriterion(criterion.kind(), name, criterion.descending()))
+                .orElse(criterion)).toList());
         RuleEdge edge = new RuleEdge(field, child, collection);
         if (subjects != null) {
             var typesBySubject = new LinkedHashMap<String, List<String>>();
@@ -252,19 +257,14 @@ public final class RuleTreeCompiler {
             child.propertyLabel(m.propertyLabel());
             child.additionalRelation(m.additionalRelation());
             child.includeRelatedSubclasses(m.includeRelatedSubclasses());
-            child.prioritizeRelatedTypes(m.prioritizeRelatedTypes());
             child.additionalRankedCandidates(m.additionalRankedCandidates());
             addExcludedTypes(child, m.excludedTypeQids());
             child.direction(m.direction());
-            child.limit(m.limit());
+            child.limit(!field.collection() && !m.relatedRanking().isEmpty() ? 1 : m.limit());
             child.membershipQualifierCondition(m.qualifierCondition());
             m.allowedTypeQids().stream().map(RuleNode::cleanQid)
                     .filter(WikidataIds::isQid).forEach(child.allowedTypeQids()::add);
             child.labelConfig(parent.labelConfig());
-            // Sort the child entities (e.g. by apparentMagnitude ascending =
-            // brightest first) so the per-parent limit keeps the brightest.
-            child.sortFieldName(field.sortFieldName());
-            child.sortDescending(field.sortDescending());
 
             // Pull in the referenced class's own fields so the child objects
             // carry them (e.g. a Star's magnitude), not just a name. The
@@ -318,7 +318,8 @@ public final class RuleTreeCompiler {
                 }
             }
 
-            parent.edges().add(relatedObjectsEdge(field.name(), child, field.collection(), m.startingSubjects()));
+            parent.edges().add(relatedObjectsEdge(field.name(), child, field.collection(),
+                    m.startingSubjects(), m.relatedRanking()));
             return;
         }
 
@@ -551,17 +552,14 @@ public final class RuleTreeCompiler {
             child.propertyLabel(m.propertyLabel());
             child.additionalRelation(m.additionalRelation());
             child.includeRelatedSubclasses(m.includeRelatedSubclasses());
-            child.prioritizeRelatedTypes(m.prioritizeRelatedTypes());
             child.additionalRankedCandidates(m.additionalRankedCandidates());
             addExcludedTypes(child, m.excludedTypeQids());
             child.direction(m.direction());
-            child.limit(m.limit());
+            child.limit(!field.collection() && !m.relatedRanking().isEmpty() ? 1 : m.limit());
             child.membershipQualifierCondition(m.qualifierCondition());
             m.allowedTypeQids().stream().map(RuleNode::cleanQid)
                     .filter(WikidataIds::isQid).forEach(child.allowedTypeQids()::add);
             child.labelConfig(parent.labelConfig());
-            child.sortFieldName(field.sortFieldName());
-            child.sortDescending(field.sortDescending());
 
             CompiledClass childClass = project == null
                     ? null
@@ -593,7 +591,8 @@ public final class RuleTreeCompiler {
                 }
             }
 
-            parent.edges().add(relatedObjectsEdge(field.name(), child, field.collection(), m.startingSubjects()));
+            parent.edges().add(relatedObjectsEdge(field.name(), child, field.collection(),
+                    m.startingSubjects(), m.relatedRanking()));
             return;
         }
 

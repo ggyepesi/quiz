@@ -54,6 +54,13 @@ public final class CommonsMedia {
         return isSvg(fileName) ? filePathForName(fileName) + "?width=640" : "";
     }
 
+    /** The Commons description page of a file. */
+    public static String filePageUrl(String filename) {
+        return "https://commons.wikimedia.org/wiki/File:"
+                + java.net.URLEncoder.encode(filename.replace(' ', '_'), java.nio.charset.StandardCharsets.UTF_8)
+                .replace("+", "%20");
+    }
+
     public static String fileName(String filenameOrUrl) {
         if (filenameOrUrl == null || filenameOrUrl.isBlank()) {
             return filenameOrUrl;

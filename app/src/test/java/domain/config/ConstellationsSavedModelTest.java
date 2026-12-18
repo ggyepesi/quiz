@@ -1,6 +1,8 @@
 package domain.config;
 
 import org.junit.jupiter.api.Test;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import wikidata.query.template.rule.RuleNodeQueryBuilder;
 
 import java.io.File;
 
@@ -84,7 +86,8 @@ class ConstellationsSavedModelTest {
         assertTrue(galaxies.membershipFilterIncludesDescendants());
         assertTrue(galaxies.requireSitelink());
         assertEquals(6, galaxies.limit());
-        assertEquals("apparentMagnitude", galaxies.sortFieldName());
+        assertEquals(java.util.List.of(RelatedRankCriterion.value("apparentMagnitude", false)),
+                galaxies.relatedRanking());
 
         domain.compile.rule.RuleNode galaxyStars = galaxies.edges().stream()
                 .filter(edge -> edge.fieldName().equals("stars"))
@@ -97,6 +100,17 @@ class ConstellationsSavedModelTest {
         assertTrue(galaxyStars.membershipFilterIncludesDescendants());
         assertTrue(galaxyStars.requireSitelink());
         assertEquals(6, galaxyStars.limit());
-        assertEquals("apparentMagnitude", galaxyStars.sortFieldName());
+        assertEquals(java.util.List.of(RelatedRankCriterion.value("apparentMagnitude", false)),
+                galaxyStars.relatedRanking());
+
+        var savedRule = new ObjectMapper().readTree(new File(MODEL.getParentFile(), "constellations.ruletree.json"));
+        assertEquals(3, savedRule.findValues("relatedRanking").size());
+        for (var ranking : savedRule.findValues("relatedRanking")) {
+            assertEquals("FIELD", ranking.at("/1/0/kind").asText());
+            assertEquals("apparentMagnitude", ranking.at("/1/0/field").asText());
+            assertTrue(!ranking.at("/1/0/descending").asBoolean());
+        }
+        String brightest = RuleNodeQueryBuilder.childQueryForParent(stars, "Q10578", stars.limit());
+        assertTrue(brightest.matches("(?s).*ORDER BY ASC\\(\\?apparentMagnitude_\\d+\\).*LIMIT 6.*"), brightest);
     }
 }

@@ -82,8 +82,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -127,8 +125,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -172,8 +168,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -217,8 +211,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -281,8 +273,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -411,8 +401,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -456,8 +444,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -501,8 +487,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -546,8 +530,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -610,8 +592,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -717,8 +697,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -889,8 +867,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
@@ -1060,8 +1036,6 @@
       "filterOperator" : null,
       "filterValue" : null,
       "edgeMembership" : "INHERIT",
-      "sortFieldName" : "",
-      "sortDescending" : false,
       "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",

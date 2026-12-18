@@ -45,7 +45,7 @@ class DateValueNodeQueryTest {
             // Sorting is declared on the node the compiler produces (a collection
             // field carries it down); set it here rather than model a nesting the
             // point does not need.
-            node.sortFieldName("born");
+            node.relatedRanking(java.util.List.of(domain.config.RelatedRankCriterion.value("born", false)));
         }
         return RuleNodeQueryBuilder.valuesQuery(node);
     }
@@ -123,7 +123,7 @@ class DateValueNodeQueryTest {
         // wrong way round — the era a history model is mostly made of.
         GeneratedProjectModel p = rulers(true);
         RuleNode node = RuleTreeCompiler.compileClass(p.rootClass(), p);
-        node.sortFieldName("born");
+        node.relatedRanking(java.util.List.of(domain.config.RelatedRankCriterion.value("born", false)));
 
         String sparql = RuleNodeQueryBuilder.childQueryForParent(node, "wd:Q1", 50);
 
@@ -138,7 +138,7 @@ class DateValueNodeQueryTest {
         assertTrue(sparql.contains("SAMPLE(?house_1_s)"), sparql);
         // Equal sort values at the limit are broken by the entity, so the kept set
         // does not depend on evaluation order (#390).
-        assertTrue(sparql.matches("(?s).*ORDER BY ASC\\(xsd:dateTime\\(STRBEFORE\\(\\?born_0, \"\\|\"\\)\\)\\)\\s+ASC\\(STR\\(\\?value\\)\\).*"),
-                sparql);
+        assertTrue(sparql.contains("ORDER BY DESC(?born_0_rankingCount > 0) "
+                + "ASC(xsd:dateTime(STRBEFORE(?born_0, \"|\"))) ASC(STR(?value))"), sparql);
     }
 }

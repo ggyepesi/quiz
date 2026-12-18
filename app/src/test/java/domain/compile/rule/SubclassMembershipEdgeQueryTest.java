@@ -49,7 +49,7 @@ class SubclassMembershipEdgeQueryTest {
         field.mapping().direction(RuleDirection.ITEM_TO_ROOT);
         field.mapping().productionKind(FieldProductionKind.CHILD_OBJECTS);
         field.mapping().limit(6);
-        field.sortFieldName("apparentMagnitude");
+        field.mapping().relatedRanking(java.util.List.of(domain.config.RelatedRankCriterion.value("apparentMagnitude", false)));
 
         GeneratedProjectModel project = new GeneratedProjectModel();
         project.addClass(star);

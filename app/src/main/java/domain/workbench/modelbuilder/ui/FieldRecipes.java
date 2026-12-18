@@ -12,6 +12,7 @@ import domain.config.GeneratedClassModel;
 import domain.config.GeneratedFieldModel;
 import domain.config.GeneratedProjectModel;
 import domain.config.RuleDirection;
+import domain.config.RelatedRankCriterion;
 
 import java.util.List;
 
@@ -70,8 +71,7 @@ public final class FieldRecipes {
                     f.entityClassName("Star");
                     f.renderMode(FieldRenderMode.AUTO);
                     f.edgeMembership(EdgeMembershipMode.NONE);
-                    f.sortFieldName("apparentMagnitude");
-                    f.sortDescending(false);
+                    f.mapping().relatedRanking(List.of(RelatedRankCriterion.value("apparentMagnitude", false)));
                     FieldSourceMapping m = f.mapping();
                     m.sourceType(FieldSourceType.SPARQL);
                     m.propertyPid("P59");

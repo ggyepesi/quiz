@@ -121,9 +121,10 @@ public final class GeneratedProjectModelValidator {
                             "Choose a published population of this field's cross-domain target class."));
                 }
                 if (field.renderMode() == FieldRenderMode.WITH_SOURCES
+                        && !FieldRenderMode.supportsTextSources(field.definition())
                         && !StatementFieldSemantics.isUnclassedEntityQualifierList(clazz, field)) {
                     problems.add(Problem.error(path(clazz, field),
-                            "With sources is available for a list of unclassed entity qualifiers."));
+                            "With sources is available for text lists and unclassed entity qualifier lists."));
                 }
                 var chart = field.collectionChart();
                 if (chart == null) continue;
@@ -787,27 +788,49 @@ public final class GeneratedProjectModelValidator {
             if (field == null) continue;
             var mapping = field.mapping();
             String candidates = mapping.additionalRankedCandidates();
-            if (!mapping.prioritizeRelatedTypes() && candidates.isBlank()) continue;
+            var ranking = mapping.relatedRanking();
+            if (ranking.isEmpty() && candidates.isBlank()) continue;
 
             String where = path(owner, field);
             var targetClass = project.findClass(field.entityClassName());
-            var measure = ConfigurationReferenceInventory.resolveField(
-                    project, field.entityClassName(), field.sortFieldName());
-            if (field.type() != FieldType.ENTITY || field.cardinality() != FieldCardinality.COLLECTION
-                    || mapping.productionKind() != FieldProductionKind.CHILD_OBJECTS
-                    || mapping.sourceType() != FieldSourceType.SPARQL || owner.reifiesStatements()
-                    || targetClass == null || mapping.allowedTypeQids().isEmpty()
-                    || mapping.allowedTypeQids().stream().anyMatch(type -> !WikidataIds.isQid(type))
-                    || mapping.limit() <= 0 || measure == null || measure.type() != FieldType.NUMBER
-                    || measure.mapping().sourceType() != FieldSourceType.SPARQL
-                    || !WikidataIds.isPid(measure.mapping().propertyPid())
-                    || measure.cardinality() == FieldCardinality.COLLECTION) {
-                problems.add(Problem.error(where, "Ranking by type needs related objects with an ordered type list, "
-                        + "a numeric sort field and a positive limit."));
+            boolean relatedField = field.type() == FieldType.ENTITY && field.cardinality() != FieldCardinality.MAP
+                    && mapping.productionKind() == FieldProductionKind.CHILD_OBJECTS
+                    && mapping.sourceType() == FieldSourceType.SPARQL && !owner.reifiesStatements()
+                    && targetClass != null && mapping.limit() > 0;
+            if (!ranking.isEmpty()) {
+                if (!relatedField) {
+                    problems.add(Problem.error(where, "Rank by needs a related-object field with a positive limit."));
+                }
+                var seen = new HashSet<List<String>>();
+                for (var criterion : ranking) {
+                    if (criterion.kind() == null) {
+                        problems.add(Problem.error(where, "Choose a kind for each ranking criterion."));
+                        continue;
+                    }
+                    if (!seen.add(List.of(criterion.kind().name(), criterion.field().toLowerCase(java.util.Locale.ROOT)))) {
+                        problems.add(Problem.error(where, "Each ranking criterion may appear only once."));
+                    }
+                    if (criterion.kind() == RelatedRankCriterion.Kind.TYPE) {
+                        boolean defaultTypes = !mapping.allowedTypeQids().isEmpty()
+                                && mapping.allowedTypeQids().stream().allMatch(WikidataIds::isQid);
+                        var subjects = mapping.startingSubjects();
+                        boolean subjectTypes = subjects != null && !subjects.isEmpty()
+                                && subjects.values().stream().anyMatch(subject ->
+                                        subject != null && !subject.allowedTypeQids().isEmpty()
+                                                && subject.allowedTypeQids().stream().allMatch(WikidataIds::isQid));
+                        if (!criterion.field().isBlank() || !defaultTypes && !subjectTypes) {
+                            problems.add(Problem.error(where, "Type order needs an ordered list of allowed types."));
+                        }
+                    } else if (criterion.field().contains(".") || !RelatedRankCriterion.canRankBy(ConfigurationReferenceInventory.resolveField(
+                            project, field.entityClassName(), criterion.field()))) {
+                        problems.add(Problem.error(where, "Choose a single-value field read directly from Wikidata for Rank by: "
+                                + criterion.field()));
+                    }
+                }
             }
             if (candidates.isBlank()) continue;
             var related = ConfigurationReferenceInventory.resolveField(project, owner.className(), candidates);
-            if (!mapping.prioritizeRelatedTypes() || candidates.equals(field.name())
+            if (ranking.isEmpty() || !field.collection() || candidates.equals(field.name())
                     || candidates.startsWith(field.name() + ".") || related == null
                     || related.type() != FieldType.ENTITY
                     || !field.entityClassName().equals(related.cardinality() == FieldCardinality.MAP

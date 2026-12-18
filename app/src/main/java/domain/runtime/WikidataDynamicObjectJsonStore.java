@@ -12,6 +12,7 @@ import domain.config.GeneratedProjectModel;
 import domain.provenance.InstanceSources;
 import domain.datasource.api.acquisition.PopulationSource;
 import domain.provenance.QualifierSources;
+import domain.provenance.CitedText;
 import domain.datasource.graph.GraphDiscoveryState;
 import objectview.field.FieldSchema;
 
@@ -514,6 +515,13 @@ public class WikidataDynamicObjectJsonStore {
         e.populationSources.addAll(populationSources.values());
         instances.stream().flatMap(instance -> instance.qualifierSources().stream()).distinct()
                 .forEach(e.qualifierSources::add);
+        for (var instance : instances) {
+            instance.citedText().forEach((field, entries) -> {
+                var combined = new java.util.LinkedHashSet<>(e.citedText.getOrDefault(field, List.of()));
+                combined.addAll(entries);
+                e.citedText.put(field, List.copyOf(combined));
+            });
+        }
         java.util.LinkedHashMap<String, domain.provenance.WikidataStatementSource> statements =
                 new java.util.LinkedHashMap<>();
         for (WikidataDynamicObject o : instances) {
@@ -1001,6 +1009,7 @@ public class WikidataDynamicObjectJsonStore {
         object.enwikiTitle(e.enwikiTitle);
         object.addPopulationSources(e.populationSources);
         object.addQualifierSources(e.qualifierSources);
+        object.mergeCitedText(e.citedText);
         object.wikidataStatementSources(e.wikidataStatements);
         object.wikidataRelationRouteMatches(e.wikidataRelationRouteMatches);
         object.membershipDecisions(e.membershipDecisions);
@@ -1187,6 +1196,7 @@ public class WikidataDynamicObjectJsonStore {
         e.enwikiTitle = w.enwikiTitle();
         e.populationSources.addAll(w.populationSources());
         e.qualifierSources.addAll(w.qualifierSources());
+        e.citedText.putAll(w.citedText());
         e.wikidataStatements.addAll(w.wikidataStatementSources());
         e.wikidataRelationRouteMatches.addAll(w.wikidataRelationRouteMatches());
         e.membershipDecisions.putAll(w.membershipDecisions());
@@ -1232,6 +1242,7 @@ public class WikidataDynamicObjectJsonStore {
         o.enwikiTitle(e.enwikiTitle);
         o.addPopulationSources(e.populationSources);
         o.addQualifierSources(e.qualifierSources);
+        o.mergeCitedText(e.citedText);
         o.wikidataStatementSources(e.wikidataStatements);
         o.wikidataRelationRouteMatches(e.wikidataRelationRouteMatches);
         o.membershipDecisions(e.membershipDecisions);
@@ -1317,6 +1328,8 @@ public class WikidataDynamicObjectJsonStore {
         public List<PopulationSource> populationSources = new ArrayList<>();
         @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
         public List<QualifierSources.Assertion> qualifierSources = new ArrayList<>();
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+        public Map<String, List<CitedText>> citedText = new LinkedHashMap<>();
         /** Full source triples for statement-derived records. */
         public List<domain.provenance.WikidataStatementSource> wikidataStatements =
                 new ArrayList<>();

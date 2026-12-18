@@ -21,7 +21,9 @@ public record ParameterDescriptor(
         RELATION_ROUTES,
         SECTION_PATHS,
         /** Another field of the class that owns the binding, chosen from its declared fields. */
-        MODEL_FIELD
+        MODEL_FIELD,
+        /** An image field on the instance that produces this owned component. */
+        OWNER_IMAGE_FIELD
     }
 
     public ParameterDescriptor(

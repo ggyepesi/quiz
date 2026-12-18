@@ -75,16 +75,20 @@ class EnrichScopeTest {
             var available = availableFields(editor);
             layout(scope);
             assertEquals(available.getModel().getElementAt(0), available.getSelectedValue());
-            assertTrue(available.getLastVisibleIndex() >= 3, "Show at least four choices before scrolling");
+            assertTrue(available.getLastVisibleIndex() >= 5, "Show at least six choices before scrolling");
             assertTrue(button(editor, "Add").isEnabled());
             available.setSelectedValue(population, true);
             button(editor, "Add").doClick();
             layout(scope);
 
-            var fields = find(editor, JList.class);
+            var fields = Arrays.stream(allComponents(editor))
+                    .filter(JList.class::isInstance).map(JList.class::cast)
+                    .filter(list -> list != available).findFirst().orElseThrow();
             assertEquals(population, fields.getModel().getElementAt(0));
             assertEquals(0, fields.getFirstVisibleIndex(), "The added field must be visible");
             assertTrue(fields.getVisibleRect().width > 100, "The added field must have room for its name");
+            assertTrue(available.getVisibleRect().height > fields.getVisibleRect().height,
+                    "Give the available fields more room than the added fields");
             assertEquals(available.getModel().getElementAt(0), available.getSelectedValue());
             assertTrue(action.plan().executable());
 
@@ -134,21 +138,21 @@ class EnrichScopeTest {
             var available = availableFields(list);
             var add = Arrays.stream(allComponents(list)).filter(JButton.class::isInstance).map(JButton.class::cast)
                     .filter(button -> "Add".equals(button.getText())).findFirst().orElseThrow();
-            var wanted = new ArrayList<Object>();
+            var wanted = new ArrayList<Integer>();
             for (int i = 0; i < available.getModel().getSize(); i++) {
                 var item = available.getModel().getElementAt(i);
                 if (item instanceof SourceExecutionPlan.Field field
                         && (picker.describe(field).startsWith("Scientific synonym · English Name")
                         || picker.describe(field).startsWith("Scientific synonym · Hungarian Name"))) {
-                    wanted.add(item);
+                    wanted.add(i);
                 }
             }
             assertEquals(2, wanted.size());
-            for (int i = 0; i < wanted.size(); i++) {
-                available.setSelectedValue(wanted.get(i), true);
-                add.doClick();
-                assertEquals(i + 1, externalPhase(action).explanation().examples().size());
-            }
+            available.setSelectedIndices(wanted.stream().mapToInt(Integer::intValue).toArray());
+            assertEquals(2, available.getSelectedValuesList().size());
+            assertFalse(action.plan().executable(), "Highlighting fields does not add them");
+            add.doClick();
+            assertEquals(2, externalPhase(action).explanation().examples().size());
             assertTrue(action.plan().executable());
             assertEquals(Set.of("TaxonSynonym.englishName", "TaxonSynonym.hungarianName"),
                     Set.of(action.process().plan().parameters().get("Scope").split(", ")));

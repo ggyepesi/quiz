@@ -528,7 +528,8 @@ public final class ProjectBuild {
     public static boolean hasRankedLookupRecovery(GeneratedProjectModel model) {
         return model.classes().stream()
                 .flatMap(clazz -> clazz.fields().stream())
-                .anyMatch(field -> field.mapping().prioritizeRelatedTypes() && field.mapping().includeRelatedSubclasses());
+                .anyMatch(field -> field.mapping().includeRelatedSubclasses()
+                        && !field.mapping().relatedRanking().isEmpty());
     }
 
     private static String lookupFingerprint(GeneratedProjectModel model) throws Exception {

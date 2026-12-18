@@ -77,14 +77,16 @@
         <a href="#wikipedia">Wikipedia</a>
         <a href="#dbpedia">DBpedia</a>
         <a href="#wikimedia-pageviews">Wikimedia Pageviews</a>
+        <a href="#wikimedia-image-statements">Wikidata and Wikimedia Commons</a>
         <a href="#natural-earth">Natural Earth</a>
+        <a href="#glottolog">Glottolog</a>
         <a href="#met-collection">Metropolitan Museum of Art Collection</a>
       <a href="#inspection">Inspecting sources</a>
     </nav>
     <main>
       <section class="intro" id="orientation">
-        <h2>Seven registered providers</h2>
-        <p>The standard registry in this checkout has five built-in providers and one installed from configuration. A <strong>provider</strong> registers operations; a <strong>site</strong> is where an operation reads; a <strong>binding</strong> is the model’s choice to use an operation at a particular class or field.</p>
+        <h2>Registered providers</h2>
+        <p>A <strong>provider</strong> registers operations. A <strong>site</strong> is where an operation reads. A <strong>binding</strong> is the model’s choice to use an operation at a particular class or field.</p>
         <p><strong>Perseus is a datasource in the ordinary sense</strong>, like Wikisource. Neither needs its own registry entry for this workflow: both are site choices under <strong>Configured text sources</strong>. Apollodorus and the Prose Edda are the works, not the sites.</p>
         <p>Use <strong>Build → Sources</strong> to see the operations configured in the current project and which run during Build. Use the field’s <strong>Candidate evidence</strong> section and the <strong>Datasource</strong> tab for explicit review recipes. The Discovery tree shows available inspection actions, not a full inventory of registry entries.</p>
         <p class="note">A test checks these operation tables against <code>Datasources.standard()</code>. An operation’s registry scope says what kind of binding it accepts, not when it runs.</p>
@@ -225,6 +227,25 @@
             </table></div>
           </details>
         </section>
+        <section class="source" id="wikimedia-image-statements">
+          <div class="source-top"><code>wikimedia-image-statements</code><span class="tag">Structured image data</span></div>
+          <h2>Wikidata and Wikimedia Commons</h2>
+          <p class="source-lede">Depicted objects or inscriptions reported for a saved Commons image.</p>
+          <div class="columns">
+            <div><h3>Configure it</h3><p>On an owned text list, choose <strong>Statements about a saved image</strong> at the ownership site. Pick the owner’s image field, the Wikidata relationship to the pictured item and the property that identifies its image. Choose <strong>Depicts</strong> or <strong>Inscription</strong>.</p></div>
+            <div><h3>What happens to the result</h3><p>Generate and Enrich read each exact Commons file plus the Wikidata item whose image matches it. If that item also has another image without an end date, only inscriptions recorded on the matching image statement can be assigned to that file. <strong>With sources</strong> shows the statements beside each value and names the file when the field contains several images. The Countries configuration reads the front, reverse and coat of arms separately.</p></div>
+          </div>
+          <details>
+            <summary>Registered operations (1)</summary>
+            <div class="table-wrap"><table>
+              <thead><tr><th scope="col">Operation</th><th scope="col">ID</th><th scope="col">Registry scope</th></tr></thead>
+              <tbody>
+              <tr><td>Statements about a saved image</td><td><code>depicts-and-inscription</code></td><td>FIELD_VALUE</td></tr>
+              </tbody>
+            </table></div>
+          </details>
+        </section>
+
         <section class="source" id="natural-earth">
           <div class="source-top"><code>natural-earth</code><span class="tag">Image field</span></div>
           <h2>Natural Earth</h2>

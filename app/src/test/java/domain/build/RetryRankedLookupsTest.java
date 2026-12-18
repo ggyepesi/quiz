@@ -4,8 +4,10 @@ import dataset.DomainStorage;
 import domain.config.BuildOperation;
 import domain.config.FieldCardinality;
 import domain.config.FieldProductionKind;
+import domain.config.FieldSourceMapping;
 import domain.config.GeneratedProjectModel;
 import domain.config.GeneratedProjectModelStore;
+import domain.config.RelatedRankCriterion;
 import domain.config.RuleDirection;
 import domain.datasource.schema.FieldType;
 import domain.runtime.GenerationLog;
@@ -101,7 +103,7 @@ class RetryRankedLookupsTest {
             }, null).run(process, new CancellationToken());
             assertEquals(ProcessStatus.SUCCEEDED, complete.status(), complete.toString());
             assertEquals(ProjectBuild.State.CURRENT, complete.result().outcome());
-            assertEquals(List.of("city known", "town known", "settlement known", "city unknown", "town unknown"),
+            assertEquals(List.of("city known", "city unknown", "town known", "town unknown"),
                     source.retryStages);
             assertTrue(savedLog.get().contains("Build lookups: 2 reused · 1 retried"), savedLog.get());
             assertTrue(savedLog.get().contains(
@@ -111,7 +113,7 @@ class RetryRankedLookupsTest {
             assertFalse(storage.buildLookupRecoveryFile(reopened.name()).exists());
             var saved = ProjectLoad.read(snapshot).memberRoots();
             assertEquals(List.of("Q11", "Q12", "Q13", "Q14", "Q15"), places(saved, "Q1"));
-            assertEquals(List.of("Q21", "Q22", "Q23", "Q24", "Q25"), places(saved, "Q2"));
+            assertEquals(List.of("Q21", "Q22", "Q24", "Q23", "Q25"), places(saved, "Q2"));
             assertEquals(List.of(), places(saved, "Q3"));
 
             source.phase = Phase.FRESH;
@@ -158,6 +160,33 @@ class RetryRankedLookupsTest {
         assertEquals(List.of("Q16", "Q11", "Q12", "Q13", "Q14"), places(List.of(area), "Q1"));
     }
 
+    @Test void aStartingInstanceWithoutTypesStillRanksAdditionalLinksByPopulation() throws Exception {
+        var model = project();
+        model.rootClass().addField("capital", FieldType.ENTITY, FieldCardinality.SINGLE).entityClassName("Place");
+        var mapping = model.rootClass().fields().getFirst().mapping();
+        mapping.allowedTypeQids().clear();
+        mapping.startingSubjects(Map.of("Q1", new FieldSourceMapping.StartingSubject("Area", List.of()),
+                "Q2", new FieldSourceMapping.StartingSubject("Another area", List.of("Q515"))));
+        mapping.additionalRankedCandidates("capital");
+        var area = new WikidataDynamicObject("Q1", "Area");
+        area.type("Area");
+        area.put("largestPlaces", List.of(new WikidataDynamicObject("Q11", "Original")));
+        area.put("capital", new WikidataDynamicObject("Q12", "Capital"));
+        assertTrue(domain.config.GeneratedProjectModelValidator.validate(model).valid());
+
+        try (var source = new WikidataSparqlClient("rank-untyped-start-test", 1) {
+            @Override public List<WikidataBinding> query(String query) {
+                assertTrue(query.contains("VALUES ?value { wd:Q11 wd:Q12 }"), query);
+                assertFalse(query.contains("?allowedType"), query);
+                assertTrue(query.contains("DESC(?population_0)"), query);
+                return RankedSource.rows(true, "Q12", "Q11");
+            }
+        }) {
+            RankedRelatedFields.apply(model, List.of(area), WikidataAccess.of(source, null).bind(), GenerationLog.NOOP);
+        }
+        assertEquals(List.of("Q12", "Q11"), places(List.of(area), "Q1"));
+    }
+
     private static void verifyRetryPlanAfterOpening(DomainStorage storage, GeneratedProjectModel model)
             throws Exception {
         var domain = DomainCatalog.open(storage.snapshotFile(model.name()), storage.modelFile(model.name()), storage);
@@ -199,15 +228,14 @@ class RetryRankedLookupsTest {
         place.addField("population", FieldType.NUMBER, FieldCardinality.SINGLE).mapping().propertyPid("P1082");
         var field = area.addField("largestPlaces", FieldType.ENTITY, FieldCardinality.COLLECTION);
         field.entityClassName(place.className());
-        field.sortFieldName("population");
-        field.sortDescending(true);
         var mapping = field.mapping();
         mapping.propertyPid("P17");
         mapping.direction(RuleDirection.ITEM_TO_ROOT);
         mapping.productionKind(FieldProductionKind.CHILD_OBJECTS);
         mapping.allowedTypeQids().addAll(List.of("Q515", "Q3957", "Q486972"));
         mapping.includeRelatedSubclasses(true);
-        mapping.prioritizeRelatedTypes(true);
+        mapping.relatedRanking(List.of(RelatedRankCriterion.typeOrder(),
+                RelatedRankCriterion.value("population", true)));
         mapping.excludedTypeQids().add("Q1907114");
         mapping.limit(5);
         model.buildOperations(List.of(new BuildOperation(BuildOperation.Kind.GENERATE_PROJECT, ""),

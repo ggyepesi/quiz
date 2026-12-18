@@ -188,6 +188,10 @@ public final class WikidataStatementSource extends ViewableAdapter
 
     /** Exact machine-readable Wikibase REST representation of this statement. */
     public String statementUrl() {
+        return statementUrl(statement);
+    }
+
+    public static String statementUrl(String statement) {
         if (statement.isBlank()) return "";
         return "https://www.wikidata.org/w/rest.php/wikibase/v1/statements/"
                 + URLEncoder.encode(statement, StandardCharsets.UTF_8)

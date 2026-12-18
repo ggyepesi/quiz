@@ -29,7 +29,7 @@ final class EnrichScopePanel extends JPanel {
     private final JRadioButton whole = new JRadioButton("Whole domain", true);
     private final JRadioButton fields = new JRadioButton("Selected fields");
     private final OrderedChoiceList<SourceExecutionPlan.Field> chosen =
-            new OrderedChoiceList<>(false, "Available fields:", 4);
+            new OrderedChoiceList<>("Available fields", "Fields to enrich");
     private final List<Runnable> changeListeners = new ArrayList<>();
     private volatile SourceExecutionPlan selection;
 
@@ -47,7 +47,6 @@ final class EnrichScopePanel extends JPanel {
         whole.addActionListener(event -> updateSelection());
         fields.addActionListener(event -> updateSelection());
         chosen.setName("enrich.fields");
-        chosen.title("Fields to enrich");
         chosen.describe(this::describe);
         chosen.show(List.of(), List.copyOf(descriptions.keySet()));
         chosen.onChange(this::updateSelection);

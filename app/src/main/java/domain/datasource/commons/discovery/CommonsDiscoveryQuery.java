@@ -15,8 +15,6 @@ import domain.runtime.WikidataDynamicObject;
 import work.Query;
 import work.QueryContext;
 
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -469,12 +467,6 @@ public final class CommonsDiscoveryQuery
         return value == null ? "" : value.trim();
     }
 
-    private static String filePage(String filename) {
-        return "https://commons.wikimedia.org/wiki/File:"
-                + URLEncoder.encode(filename.replace(' ', '_'), StandardCharsets.UTF_8)
-                .replace("+", "%20");
-    }
-
     private static final class MutableMedia {
         private final String mediaId;
         private final String imageUrl;
@@ -517,7 +509,7 @@ public final class CommonsDiscoveryQuery
             return new MediaRepresentation(mediaId, caption, imageUrl,
                     List.copyOf(selected), depictions.values().stream()
                     .map(value -> value.freeze(labels)).toList(),
-                    filename + "|" + filePage(filename),
+                    filename + "|" + CommonsMedia.filePageUrl(filename),
                     sources(creators, labels), nonBlank(dates), sources(media, labels),
                     sources(collections, labels), sources(locations, labels),
                     sources(digitalRepresentations, labels), sources(mainSubjects, labels));

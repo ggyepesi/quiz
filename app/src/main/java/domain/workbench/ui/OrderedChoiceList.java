@@ -51,9 +51,10 @@ public final class OrderedChoiceList<T> extends AddRemoveList<T> {
         this(ordered, UnaryOperator.identity(), Function.identity());
     }
 
-    /** Keeps the available choices in view and highlights the first one for Add. */
-    public OrderedChoiceList(boolean ordered, String availableLabel, int visibleRows) {
-        this(ordered, UnaryOperator.identity(), Function.identity(), availableLabel, visibleRows);
+    /** Keeps the available choices in view and lets Add take several at once. */
+    public OrderedChoiceList(String availableLabel, String chosenLabel) {
+        this(false, UnaryOperator.identity(), Function.identity(), availableLabel, 8);
+        chosenListTitle(chosenLabel);
     }
 
     /** Add creates an occurrence. A null key means a choice may be used repeatedly. */
@@ -70,11 +71,11 @@ public final class OrderedChoiceList<T> extends AddRemoveList<T> {
             available = null;
             availableList = new JList<>(options);
             availableList.setName("available.choices");
-            availableList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+            availableList.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
             availableList.setVisibleRowCount(visibleRows);
             availableList.getAccessibleContext().setAccessibleName(availableLabel);
             availableList.addListSelectionListener(event -> refreshEnablement());
-            specifier(availableLabel, new JScrollPane(availableList));
+            primarySpecifier(availableLabel, new JScrollPane(availableList), 3);
         } else {
             available = new JComboBox<>(options);
             availableList = null;
@@ -83,8 +84,9 @@ public final class OrderedChoiceList<T> extends AddRemoveList<T> {
         }
         chosen.addListSelectionListener(event -> refreshEnablement());
         add.addActionListener(event -> {
-            if (browse == null) append(availableChoice());
-            else browse.run();
+            if (browse != null) browse.run();
+            else if (availableList != null) appendAll(availableList.getSelectedValuesList());
+            else append(availableChoice());
         });
         remove.addActionListener(event -> removeSelected());
         up.addActionListener(event -> move(-1));
@@ -208,14 +210,21 @@ public final class OrderedChoiceList<T> extends AddRemoveList<T> {
 
     /** Adds the value returned by a picker. */
     public void append(T candidate) {
-        if (candidate == null || alreadyChosen(candidate)) return;
-        // Adding to a default REPLACES it: the shown component was never chosen, and
-        // keeping it beside the first real choice would silently make a compound key
-        // out of one selection.
-        if (mode == Mode.REPLACED_BY_ADDING) chosenModel.clear();
-        chosenModel.addElement(newOccurrence.apply(candidate));
+        if (candidate != null) appendAll(List.of(candidate));
+    }
+
+    private void appendAll(List<T> candidates) {
+        boolean changed = false;
+        for (T candidate : candidates) {
+            if (alreadyChosen(candidate)) continue;
+            // The default is replaced by the first real choice.
+            if (!changed && mode == Mode.REPLACED_BY_ADDING) chosenModel.clear();
+            chosenModel.addElement(newOccurrence.apply(candidate));
+            if (uniqueKey.apply(candidate) != null) options.removeElement(candidate);
+            changed = true;
+        }
+        if (!changed) return;
         chosen.ensureIndexIsVisible(chosenModel.size() - 1);
-        if (uniqueKey.apply(candidate) != null) options.removeElement(candidate);
         resetAvailableSelection();
         refreshEnablement();
         onChange.run();

@@ -4,6 +4,7 @@ import domain.config.DomainReference;
 import domain.datasource.EntityRef;
 import domain.provenance.InstanceSources;
 import domain.provenance.QualifierSources;
+import domain.provenance.CitedText;
 import domain.datasource.api.acquisition.PopulationSource;
 import domain.datasource.SourceRef;
 import domain.datasource.evidence.ExtractedClaim;
@@ -240,6 +241,28 @@ public class WikidataDynamicObject extends objectview.ViewableAdapter
         var merged = new java.util.LinkedHashSet<>(qualifierSources);
         merged.addAll(sources);
         qualifierSources = List.copyOf(merged);
+    }
+
+    @Hidden
+    private final Map<String, List<CitedText>> citedText = new LinkedHashMap<>();
+
+    public Map<String, List<CitedText>> citedText() { return Map.copyOf(citedText); }
+
+    public List<CitedText> citedText(String field) {
+        return citedText.getOrDefault(field, List.of());
+    }
+
+    public void citedText(String field, List<CitedText> entries) {
+        if (entries.isEmpty()) citedText.remove(field);
+        else citedText.put(field, List.copyOf(entries));
+    }
+
+    public void mergeCitedText(Map<String, List<CitedText>> sources) {
+        sources.forEach((field, entries) -> {
+            var combined = new java.util.LinkedHashSet<>(citedText(field));
+            combined.addAll(entries);
+            citedText(field, List.copyOf(combined));
+        });
     }
 
     @Hidden
@@ -933,6 +956,7 @@ public class WikidataDynamicObject extends objectview.ViewableAdapter
         copy.enwikiTitle = enwikiTitle;
         copy.populationSources = populationSources;
         copy.qualifierSources = qualifierSources;
+        copy.citedText.putAll(citedText);
         // Provenance is a declared field, but unlike domain references its values are
         // immutable source descriptors. Carry the exact values here; PoolCopy only
         // rewires the dynamic domain-field graph supplied by its caller.
@@ -973,6 +997,19 @@ public class WikidataDynamicObject extends objectview.ViewableAdapter
         list.add(existing);
         addIfMissing(list, value);
         dynamicFields.put(fieldName, list);
+    }
+
+    /** A declared collection keeps its shape when only one value has arrived. */
+    public void mergeCollection(String fieldName, java.util.Collection<?> values) {
+        if (values.isEmpty()) return;
+        Object existing = get(fieldName);
+        List<Object> merged = new ArrayList<>();
+        if (existing instanceof java.util.Collection<?> collection) merged.addAll(collection);
+        else if (existing != null) merged.add(existing);
+        for (Object value : values) {
+            if (value != null) addIfMissing(merged, value);
+        }
+        if (!merged.isEmpty()) put(fieldName, merged);
     }
 
     private static String normalizeIdentifier(String identifier) {

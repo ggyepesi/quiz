@@ -107,8 +107,6 @@
       "qualifierCondition" : null
     } ] ],
     "limit" : 200,
-    "sortFieldName" : "",
-    "sortDescending" : false,
     "includedQids" : [ "java.util.LinkedHashSet", [ ] ],
     "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
     "excludedPredicateObjects" : [ "java.util.ArrayList", [ ] ],
@@ -252,8 +250,6 @@
           "qualifierCondition" : null
         } ] ],
         "limit" : 200,
-        "sortFieldName" : "",
-        "sortDescending" : false,
         "includedQids" : [ "java.util.LinkedHashSet", [ ] ],
         "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
         "excludedPredicateObjects" : [ "java.util.ArrayList", [ ] ],
@@ -331,8 +327,13 @@
           "qualifierCondition" : null
         } ] ],
         "limit" : 5,
-        "sortFieldName" : "population",
-        "sortDescending" : true,
+        "relatedRanking" : [ "java.util.ArrayList", [ {
+          "kind" : "TYPE"
+        }, {
+          "kind" : "FIELD",
+          "field" : "population",
+          "descending" : true
+        } ] ],
         "includedQids" : [ "java.util.LinkedHashSet", [ ] ],
         "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
         "allowedTypeQids" : [ "java.util.LinkedHashSet", [ "Q515", "Q3957", "Q486972" ] ],
@@ -360,7 +361,6 @@
         "rankUntil" : -1,
         "membershipConstraints" : [ "java.util.ArrayList", [ ] ],
         "includeRelatedSubclasses" : true,
-        "prioritizeRelatedTypes" : true,
         "additionalRankedCandidates" : "capitals"
       },
       "collection" : true

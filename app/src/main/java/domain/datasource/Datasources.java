@@ -1,6 +1,7 @@
 package domain.datasource;
 
 import domain.datasource.api.DatasourceRegistry;
+import domain.datasource.commons.ImageStatementSources;
 import domain.datasource.text.TextDatasourceProvider;
 import domain.datasource.wikidata.WikidataDatasourceProvider;
 import domain.datasource.wikipedia.WikipediaDatasourceProvider;
@@ -56,6 +57,7 @@ public final class Datasources {
                 new WikidataDatasourceProvider(),
                 new PageviewsDatasourceProvider(),
                 new GlottologDatasourceProvider(),
+                new ImageStatementSources(),
                 new domain.datasource.naturalearth.NaturalEarthDatasourceProvider());
     }
 }

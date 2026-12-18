@@ -56,6 +56,11 @@
     "kind" : "CLASS",
     "artifact" : "countries.snapshot.json"
   }, {
+    "declarationId" : "decl:87e82326-1163-437a-8ff0-be22e1bbb4af",
+    "name" : "EmblemDetails",
+    "kind" : "CLASS",
+    "artifact" : "countries.snapshot.json"
+  }, {
     "declarationId" : "decl:6835e996-94ef-3df9-89e1-cca5eaaebd9e",
     "name" : "Languages:Language",
     "kind" : "CLASS",

@@ -2,11 +2,15 @@ package domain.workbench.execution.ui;
 
 import objectview.Viewable;
 import objectview.ViewableAdapter;
+import objectview.render.Card;
 import objectview.render.RenderContext;
 import objectview.render.RenderingMode;
 import org.junit.jupiter.api.Test;
 import domain.workbench.execution.NameCollision;
 
+import java.awt.Component;
+import java.awt.Container;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -43,7 +47,7 @@ class NameCollisionInspectionTest {
         AtomicReference<NameCollisionInspectionPanel> panel = new AtomicReference<>();
 
         SwingUtilities.invokeAndWait(() -> panel.set(new NameCollisionInspectionPanel(
-                List.of(lycus, agenor), new RenderContext(), null)));
+                List.of(lycus, agenor), new RenderContext(), null, null)));
         try {
             assertEquals(List.of("Agenor", "Lycus"), panel.get().collisions().stream()
                     .map(NameCollision::name).toList());
@@ -51,16 +55,25 @@ class NameCollisionInspectionTest {
             assertNotNull(panel.get().collisionView().search(),
                     "collision names themselves must have ObjectView search controls");
             assertEquals(agenor, panel.get().selectedCollision());
-            assertEquals(List.of(agenorMember), panel.get().membersView().cardList()
-                    .getVirtualList().items());
+            assertEquals(List.of(agenorMember), components(panel.get(), Card.class).stream()
+                    .map(Card::getViewable).toList());
 
             SwingUtilities.invokeAndWait(() -> panel.get().selectForInspection(lycus));
             assertEquals(lycus, panel.get().selectedCollision());
-            assertEquals(List.of(lycusMember), panel.get().membersView().cardList()
-                    .getVirtualList().items());
+            assertEquals(List.of(lycusMember), components(panel.get(), Card.class).stream()
+                    .map(Card::getViewable).toList());
         } finally {
             SwingUtilities.invokeAndWait(panel.get()::close);
         }
+    }
+
+    static <T extends Component> List<T> components(Component component, Class<T> type) {
+        var matches = new ArrayList<T>();
+        if (type.isInstance(component)) matches.add(type.cast(component));
+        if (component instanceof Container container) {
+            for (Component child : container.getComponents()) matches.addAll(components(child, type));
+        }
+        return matches;
     }
 
     private static final class StubViewable extends ViewableAdapter {

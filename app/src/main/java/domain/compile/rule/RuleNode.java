@@ -4,6 +4,7 @@ import wikidata.WikidataIds;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import domain.config.AdditionalRelation;
+import domain.config.RelatedRankCriterion;
 import domain.config.RuleDirection;
 import domain.compile.filter.WikidataValueFilter;
 
@@ -65,11 +66,6 @@ public class RuleNode {
     // -----------------------------------------------------------------
 
     private int limit = 200;
-
-    // Sort the node's entities by one of its included fields before the limit
-    // (e.g. apparentMagnitude ascending = brightest stars first). Blank = none.
-    private String  sortFieldName = "";
-    private boolean sortDescending = false;
 
     private final Set<String>  includedQids = new LinkedHashSet<>();
     private final Set<String>  excludedQids = new LinkedHashSet<>();
@@ -149,7 +145,7 @@ public class RuleNode {
         s.excludedPredicateObjectsText(excludedPredicateObjectsText());
         s.allowedTypeQids().addAll(allowedTypeQids);
         s.includeRelatedSubclasses(includeRelatedSubclasses);
-        s.prioritizeRelatedTypes(prioritizeRelatedTypes);
+        s.relatedRanking(relatedRanking);
         s.additionalRankedCandidates(additionalRankedCandidates);
 
         valueFilters().forEach(s::addValueFilter);
@@ -357,11 +353,6 @@ public class RuleNode {
     public int  limit() { return limit; }
     public void limit(int limit) { this.limit = Math.max(1, limit); }
 
-    public String  sortFieldName() { return sortFieldName == null ? "" : sortFieldName; }
-    public void    sortFieldName(String s) { this.sortFieldName = s == null ? "" : s.trim(); }
-    public boolean sortDescending() { return sortDescending; }
-    public void    sortDescending(boolean d) { this.sortDescending = d; }
-    public boolean hasSort() { return sortFieldName != null && !sortFieldName.isBlank(); }
 
     public Set<String>  includedQids() { return includedQids; }
     public Set<String>  excludedQids()  { return excludedQids; }
@@ -371,12 +362,18 @@ public class RuleNode {
     private boolean includeRelatedSubclasses;
     public boolean includeRelatedSubclasses() { return includeRelatedSubclasses; }
     public void includeRelatedSubclasses(boolean value) { includeRelatedSubclasses = value; }
-    @JsonInclude(JsonInclude.Include.NON_DEFAULT)
-    private boolean prioritizeRelatedTypes;
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    private List<RelatedRankCriterion> relatedRanking = List.of();
     @JsonInclude(JsonInclude.Include.NON_EMPTY)
     private String additionalRankedCandidates = "";
-    public boolean prioritizeRelatedTypes() { return prioritizeRelatedTypes; }
-    public void prioritizeRelatedTypes(boolean value) { prioritizeRelatedTypes = value; }
+    public List<RelatedRankCriterion> relatedRanking() { return relatedRanking; }
+    public void relatedRanking(List<RelatedRankCriterion> criteria) {
+        relatedRanking = criteria == null ? List.of() : List.copyOf(criteria);
+    }
+    public boolean hasRelatedRanking() { return !relatedRanking.isEmpty(); }
+    public boolean ranksTypeFirst() {
+        return !relatedRanking.isEmpty() && relatedRanking.getFirst().kind() == RelatedRankCriterion.Kind.TYPE;
+    }
     public String additionalRankedCandidates() { return additionalRankedCandidates; }
     public void additionalRankedCandidates(String path) { additionalRankedCandidates = path; }
 

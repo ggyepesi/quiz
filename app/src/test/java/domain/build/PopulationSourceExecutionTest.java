@@ -181,7 +181,6 @@ class PopulationSourceExecutionTest {
         node.requireSitelink(true);
         node.rankBySitelinks(true);
         node.rankPropertyPid("P1082");
-        node.sortFieldName("label");
         node.labelConfig().requireLabel(true);
         domain.compile.rule.RuleIncludedField required =
                 new domain.compile.rule.RuleIncludedField(

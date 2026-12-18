@@ -3,8 +3,10 @@ package domain.config;
 import domain.datasource.api.DatasourceOperation;
 import domain.datasource.api.DatasourceRegistry;
 import domain.datasource.api.ModelConfigurationReference;
+import domain.datasource.api.ParameterDescriptor;
 import domain.datasource.api.SourceBinding;
 import domain.datasource.api.SourceExecutionPlan;
+import domain.datasource.schema.FieldType;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -41,11 +43,18 @@ public final class FieldSourceCompatibility {
         for (ModelConfigurationReference input : operation.modelFieldInputs(binding)) {
             String className = input.className();
             String path = input.fieldPath();
-            if (ConfigurationReferenceInventory.resolveField(project, className, path) == null) {
+            var inputField = ConfigurationReferenceInventory.resolveField(project, className, path);
+            if (inputField == null) {
                 throw new IllegalArgumentException(input.role() + " '" + className + "." + path
                         + "' does not exist.");
             }
-            if (path.equals(binding.target().fieldPath())) {
+            boolean ownerImage = operation.parameters().stream().anyMatch(parameter ->
+                    parameter.key().equals(input.fieldParameterKey())
+                    && parameter.kind() == ParameterDescriptor.Kind.OWNER_IMAGE_FIELD);
+            if (ownerImage && inputField.type() != FieldType.IMAGE) {
+                throw new IllegalArgumentException(input.role() + " must hold an image.");
+            }
+            if (className.equals(binding.target().className()) && path.equals(binding.target().fieldPath())) {
                 throw new IllegalArgumentException(input.role() + " must name another field.");
             }
         }
@@ -56,7 +65,7 @@ public final class FieldSourceCompatibility {
      * new type and a source together checks the source against the type being applied.
      */
     public static void requireCompatible(SourceBinding binding,
-            DatasourceOperation operation, domain.datasource.schema.FieldType fieldType,
+            DatasourceOperation operation, FieldType fieldType,
             boolean fieldCollection) {
         if (binding == null || operation == null || !fillsField(binding)) return;
         String incompatible = operation.outputSchema().incompatibility(

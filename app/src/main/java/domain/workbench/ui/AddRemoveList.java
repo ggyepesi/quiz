@@ -1,5 +1,6 @@
 package domain.workbench.ui;
 
+import javax.swing.BorderFactory;
 import javax.swing.DefaultListCellRenderer;
 import javax.swing.DefaultListModel;
 import javax.swing.JButton;
@@ -24,6 +25,7 @@ public abstract class AddRemoveList<T> extends JPanel {
     protected final JButton remove = new JButton("Remove");
     protected final JButton up = new JButton("Up");
     protected final JButton down = new JButton("Down");
+    private final JScrollPane chosenScroll = new JScrollPane(chosen);
     private final JPanel controls = new JPanel(new BorderLayout(4, 0));
     private final JLabel specifierLabel = new JLabel();
     private JComponent specifier;
@@ -40,7 +42,7 @@ public abstract class AddRemoveList<T> extends JPanel {
             buttons.add(down);
         }
         controls.add(buttons, BorderLayout.EAST);
-        add(new JScrollPane(chosen), BorderLayout.CENTER);
+        add(chosenScroll, BorderLayout.CENTER);
         add(controls, BorderLayout.SOUTH);
     }
 
@@ -51,6 +53,28 @@ public abstract class AddRemoveList<T> extends JPanel {
         specifierLabel.setLabelFor(input);
         controls.add(specifierLabel, BorderLayout.WEST, 0);
         controls.add(input, BorderLayout.CENTER, 1);
+    }
+
+    /** Give the available choices the main area when the input is itself a list. */
+    protected final void primarySpecifier(String label, JComponent input, int chosenRows) {
+        var choices = new JPanel(new BorderLayout(0, 4));
+        specifierLabel.setText(label);
+        specifierLabel.setLabelFor(input);
+        choices.add(specifierLabel, BorderLayout.NORTH);
+        choices.add(input, BorderLayout.CENTER);
+        specifier = choices;
+
+        chosen.setVisibleRowCount(chosenRows);
+        var selection = new JPanel(new BorderLayout(0, 4));
+        selection.add(chosenScroll, BorderLayout.CENTER);
+        selection.add(controls, BorderLayout.SOUTH);
+        add(choices, BorderLayout.CENTER);
+        add(selection, BorderLayout.SOUTH);
+    }
+
+    protected final void chosenListTitle(String title) {
+        chosenScroll.setBorder(BorderFactory.createTitledBorder(title));
+        chosen.getAccessibleContext().setAccessibleName(title);
     }
 
     protected final void showSpecifier(boolean visible) {

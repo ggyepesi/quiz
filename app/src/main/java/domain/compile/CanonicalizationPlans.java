@@ -50,12 +50,17 @@ public final class CanonicalizationPlans {
             // candidate in that partition already agrees on it.
             if (keyFieldPaths.contains(field.name())) continue;
             Reduction chosen = clazz.canonical().reductions().get(field.name());
-            reductions.put(field.name(), chosen != null ? chosen
-                    : Reduction.defaultFor(field.cardinality() == FieldCardinality.COLLECTION));
+            reductions.put(field.name(), chosen != null ? chosen : defaultReduction(field));
         }
 
         return new CanonicalizationPlan(clazz.className(), key,
                 clazz.canonical().missingKeyPolicy(), reductions);
+    }
+
+    private static Reduction defaultReduction(GeneratedFieldModel field) {
+        // The acquired top results already have an order. The ordinary union sorts by identity.
+        if (!field.mapping().relatedRanking().isEmpty()) return Reduction.REQUIRE_AGREEMENT;
+        return Reduction.defaultFor(field.cardinality() == FieldCardinality.COLLECTION);
     }
 
     /**

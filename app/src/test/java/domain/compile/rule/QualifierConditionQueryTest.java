@@ -51,8 +51,7 @@ class QualifierConditionQueryTest {
         stars.mapping().direction(RuleDirection.ITEM_TO_ROOT);
         stars.mapping().productionKind(FieldProductionKind.CHILD_OBJECTS);
         stars.mapping().limit(6);
-        stars.sortFieldName("apparentMagnitude");
-        stars.sortDescending(false);
+        stars.mapping().relatedRanking(java.util.List.of(domain.config.RelatedRankCriterion.value("apparentMagnitude", false)));
 
         GeneratedProjectModel project = new GeneratedProjectModel();
         project.addClass(star);

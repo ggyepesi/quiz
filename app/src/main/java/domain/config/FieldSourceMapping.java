@@ -109,8 +109,8 @@ public class FieldSourceMapping {
     private final Set<String> allowedTypeQids = new LinkedHashSet<>();
     @JsonInclude(JsonInclude.Include.NON_DEFAULT)
     private boolean includeRelatedSubclasses;
-    @JsonInclude(JsonInclude.Include.NON_DEFAULT)
-    private boolean prioritizeRelatedTypes;
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    private List<RelatedRankCriterion> relatedRanking = List.of();
     @JsonInclude(JsonInclude.Include.NON_EMPTY)
     private String additionalRankedCandidates = "";
     private final Set<String> excludedTypeQids = new LinkedHashSet<>();
@@ -358,8 +358,10 @@ public class FieldSourceMapping {
 
     public boolean includeRelatedSubclasses() { return includeRelatedSubclasses; }
     public void includeRelatedSubclasses(boolean value) { includeRelatedSubclasses = value; }
-    public boolean prioritizeRelatedTypes() { return prioritizeRelatedTypes; }
-    public void prioritizeRelatedTypes(boolean value) { prioritizeRelatedTypes = value; }
+    public List<RelatedRankCriterion> relatedRanking() { return relatedRanking; }
+    public void relatedRanking(List<RelatedRankCriterion> criteria) {
+        relatedRanking = criteria == null ? List.of() : List.copyOf(criteria);
+    }
     public String additionalRankedCandidates() { return clean(additionalRankedCandidates); }
     public void additionalRankedCandidates(String path) { additionalRankedCandidates = clean(path); }
 
@@ -452,7 +454,7 @@ public class FieldSourceMapping {
         startingSubjects(other.startingSubjects);
         additionalRelation = other.additionalRelation;
         includeRelatedSubclasses = other.includeRelatedSubclasses;
-        prioritizeRelatedTypes = other.prioritizeRelatedTypes;
+        relatedRanking(other.relatedRanking());
         additionalRankedCandidates = other.additionalRankedCandidates();
         allowedTypeQids.clear();
         allowedTypeQids.addAll(other.allowedTypeQids);
@@ -495,7 +497,7 @@ public class FieldSourceMapping {
         startingSubjects(other.startingSubjects);
         additionalRelation = other.additionalRelation;
         includeRelatedSubclasses = other.includeRelatedSubclasses;
-        prioritizeRelatedTypes = other.prioritizeRelatedTypes;
+        relatedRanking(other.relatedRanking());
         additionalRankedCandidates = other.additionalRankedCandidates();
         allowedTypeQids.clear();
         allowedTypeQids.addAll(other.allowedTypeQids);

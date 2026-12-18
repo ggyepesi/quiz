@@ -22,17 +22,18 @@ class FieldLoadersRecordTheirSourceTest {
 
     /** Family (its implementation's simple name) → the loader that writes its field values,
      *  or "" when the family writes no field values at all. */
-    private static final Map<String, String> WRITERS = Map.of(
-            "WikidataRelationRoutes", "domain/build/WikidataRelationRouteFieldAcquisition.java",
-            "WikidataComputed", "domain/build/WikidataComputedFieldAcquisition.java",
-            "Dbpedia", "domain/runtime/DBpediaEnrichment.java",
-            "Categories", "",   // retains category memberships as evidence; writes no field
-            "Infobox", "domain/build/WikipediaInfoboxAcquisition.java",
-            "ArticleIntroductions", "domain/build/WikipediaArticleIntroductionAcquisition.java",
-            "WikipediaArticleSectionAcquisition", "domain/build/WikipediaArticleSectionAcquisition.java",
-            "WikipediaTableReferenceFieldAcquisition", "domain/build/WikipediaTableReferenceFieldAcquisition.java",
-            "Pageviews", "domain/build/PageviewsFieldAcquisition.java",
-            "NaturalEarthOutlines", "domain/build/NaturalEarthOutlineAcquisition.java");
+    private static final Map<String, String> WRITERS = Map.ofEntries(
+            Map.entry("WikidataRelationRoutes", "domain/build/WikidataRelationRouteFieldAcquisition.java"),
+            Map.entry("WikidataComputed", "domain/build/WikidataComputedFieldAcquisition.java"),
+            Map.entry("Dbpedia", "domain/runtime/DBpediaEnrichment.java"),
+            Map.entry("Categories", ""),   // retains category memberships as evidence; writes no field
+            Map.entry("Infobox", "domain/build/WikipediaInfoboxAcquisition.java"),
+            Map.entry("ArticleIntroductions", "domain/build/WikipediaArticleIntroductionAcquisition.java"),
+            Map.entry("WikipediaArticleSectionAcquisition", "domain/build/WikipediaArticleSectionAcquisition.java"),
+            Map.entry("WikipediaTableReferenceFieldAcquisition", "domain/build/WikipediaTableReferenceFieldAcquisition.java"),
+            Map.entry("Pageviews", "domain/build/PageviewsFieldAcquisition.java"),
+            Map.entry("NaturalEarthOutlines", "domain/build/NaturalEarthOutlineAcquisition.java"),
+            Map.entry("ImageStatementAcquisition", "domain/build/ImageStatementAcquisition.java"));
 
     @Test void everyRegisteredFamilyNamesTheLoaderThatWritesItsValues() {
         Set<String> registered = StandardExternalSourceFamilies.create().families().stream()

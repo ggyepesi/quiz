@@ -26,9 +26,6 @@ public record CompiledField(
         WikidataValueFilterOperator filterOperator,
         Double filterValue,
         EdgeMembershipMode edgeMembership,
-        String configuredSortFieldName,
-        String sortFieldName,
-        boolean sortDescending,
         String unit,
         CompiledFieldSource source,
         List<CompiledField> nestedFields) {
@@ -51,8 +48,6 @@ public record CompiledField(
         edgeMembership = edgeMembership == null
                 ? EdgeMembershipMode.INHERIT
                 : edgeMembership;
-        configuredSortFieldName = clean(configuredSortFieldName);
-        sortFieldName = clean(sortFieldName);
         unit = clean(unit);
         source = source == null ? CompiledFieldSource.from(null) : source;
         nestedFields = nestedFields == null
@@ -72,14 +67,9 @@ public record CompiledField(
         return filterOperator != null && filterValue != null;
     }
 
-    public boolean hasSort() {
-        return !sortFieldName.isBlank();
-    }
-
     public static CompiledField from(
             GeneratedFieldModel field,
             String resolvedEntityClassName,
-            String resolvedSortFieldName,
             List<CompiledField> nestedFields) {
 
         return new CompiledField(
@@ -95,9 +85,6 @@ public record CompiledField(
                 field.filterOperator(),
                 field.filterValue(),
                 field.edgeMembership(),
-                field.sortFieldName(),
-                resolvedSortFieldName,
-                field.sortDescending(),
                 field.unit(),
                 CompiledFieldSource.from(field.mapping()),
                 nestedFields);

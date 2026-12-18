@@ -506,6 +506,14 @@ public class WikidataQueryBuilder {
         return this;
     }
 
+    public WikidataQueryBuilder valuesTuples(Collection<String> variables, Collection<String> rows) {
+        String names = variables.stream().map(this::var)
+                .collect(java.util.stream.Collectors.joining(" "));
+        where.append("  VALUES (").append(names).append(") { ")
+                .append(String.join(" ", rows)).append(" }\n");
+        return this;
+    }
+
     // ------------------------------------------------------------------
     // Raw where
     // ------------------------------------------------------------------

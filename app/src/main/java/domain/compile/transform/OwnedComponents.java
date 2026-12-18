@@ -409,7 +409,10 @@ public final class OwnedComponents {
         for (GeneratedFieldModel field : target.effectiveFields(project)) {
             if (field == null || field.isNameField()) continue;
             Object value = source.get(field.name());
-            if (value != null) destination.put(field.name(), value);
+            if (value != null) {
+                destination.put(field.name(), value);
+                destination.citedText(field.name(), source.citedText(field.name()));
+            }
         }
     }
 

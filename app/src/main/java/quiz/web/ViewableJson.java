@@ -756,7 +756,8 @@ public final class ViewableJson {
                 return ViewableView.Field.images(name, images).collection(items.size(), open);
             }
 
-            if (decision.field().field().terminalReferenceCollection()) {
+            if (decision.field().field().terminalReferenceCollection()
+                    || decision.field().field().valueText() != null) {
                 var values = new ArrayList<ViewableView.Ref>();
                 int index = 0;
                 for (Object item : items) {
@@ -764,7 +765,7 @@ public final class ViewableJson {
                     if (member.kind() != RenderExecutor.Kind.LEAF) continue;
                     Object display = member.displayValue(owner);
                     if (display instanceof objectview.field.LinkedTextSequence linked) {
-                        String label = item instanceof Viewable entity ? entity.getDisplayName() : linked.text();
+                        String label = item instanceof Viewable entity ? entity.getDisplayName() : ScalarText.of(item);
                         values.add(new ViewableView.Ref(null, label,
                                 null, null, null, null, null, ViewableJson.linkParts(linked)));
                     } else {

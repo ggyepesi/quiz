@@ -88,7 +88,7 @@ public final class ConfigurationReferenceInventory {
         UNION_SOURCE_FIELD,
         RANKED_CANDIDATE_FIELD,
         OWNED_FIELD_OVERRIDE,
-        CHILD_SORT_FIELD,
+        RELATED_RANKING_FIELD,
         COLLECTION_CHART_FIELD,
         TRANSFORMATION_STEP_FIELD,
         AGGREGATE_MEMBERS_FIELD,
@@ -524,10 +524,11 @@ public final class ConfigurationReferenceInventory {
                             mapping.inverseField()), Relation.INVERSE_FIELD,
                     "forward field", true, null);
         }
-        if (field.hasSort() && !field.entityClassName().isBlank()) {
-            addField(entries, source, fieldTarget(project, field.entityClassName(),
-                            field.sortFieldName()), Relation.CHILD_SORT_FIELD,
-                    "child sort field", true, null);
+        for (var rank : mapping.relatedRanking()) {
+            if (!rank.field().isBlank()) {
+                addField(entries, source, fieldTarget(project, field.entityClassName(), rank.field()),
+                        Relation.RELATED_RANKING_FIELD, "ranking field", true, null);
+            }
         }
         var chart = field.collectionChart();
         if (chart != null) {

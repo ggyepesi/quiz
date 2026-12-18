@@ -11,6 +11,7 @@ import wikidata.api.WikidataApiClient;
 import domain.config.RuleDirection;
 import wikidata.query.template.rule.RuleNodeQueryBuilder;
 import wikidata.query.template.rule.RuleNodeQueryBuilder.RankedRead;
+import domain.config.RelatedRankCriterion;
 import domain.compile.rule.RuleIncludedField;
 import domain.compile.rule.RuleEdge;
 import domain.compile.rule.RuleNode;
@@ -194,7 +195,7 @@ public class RuleTreeExtractor {
             if (edge == null || edge.childNode() == null) continue;
             RuleNode child = edge.childNode();
             if (!child.edges().isEmpty()) continue;
-            if (!child.includedFields().isEmpty()) continue; // has own fields -> full child objects
+            if (!child.includedFields().isEmpty() || child.hasRelatedRanking()) continue;
             if (!child.valueFilters().isEmpty()) continue;
             if (edge.restrictedToStartingSubjects() || child.hasQualifiedMembership()
                     || child.additionalRelation() != null || !child.allowedTypeQids().isEmpty()) continue;
@@ -532,19 +533,26 @@ public class RuleTreeExtractor {
                     ? edge.startingSubjectQids() : Set.of("Q_PARENT");
             if (child.includeRelatedSubclasses()) {
                 parentQids.stream().flatMap(parent -> edge.allowedTypesForSubject(parent).stream()).distinct()
-                        .forEach(type -> queries.add((child.prioritizeRelatedTypes() ? "# If this tier is needed, list the subclasses of "
+                        .forEach(type -> queries.add((child.ranksTypeFirst()
+                                ? "# If this tier is needed, list the subclasses of "
                                 : "# Once, list the subclasses of ") + type
                                 + " for edge \"" + edge.fieldName() + "\":\n"
                                 + RuleNodeQueryBuilder.descendantTypesQuery(type)));
             }
             for (String parentQid : parentQids) {
                 var allowed = edge.allowedTypesForSubject(parentQid);
-                boolean ranked = child.prioritizeRelatedTypes() && !allowed.isEmpty();
+                boolean ranked = child.ranksTypeFirst() && !allowed.isEmpty();
                 var first = ranked ? List.of(allowed.iterator().next()) : allowed;
-                String childPreview = RuleNodeQueryBuilder.childQueryForParent(queryNode, parentQid,
-                        child.limit(), types, first,
-                        ranked ? RankedRead.WITH_MEASURE : RankedRead.UNRANKED, List.of(), List.of(), false)
-                        .replace("wd:Q_PARENT", "wd:<parent>");
+                String childPreview;
+                if (!child.relatedRanking().isEmpty() && !ranked) {
+                    childPreview = RuleNodeQueryBuilder.orderedChildQuery(queryNode, parentQid, child.limit(),
+                            types, orderedTypes(first), List.of(), false);
+                } else {
+                    var read = ranked ? tierReads(child).getFirst() : RankedRead.UNRANKED;
+                    childPreview = RuleNodeQueryBuilder.childQueryForParent(queryNode, parentQid,
+                            child.limit(), types, first, read, List.of(), List.of(), false);
+                }
+                childPreview = childPreview.replace("wd:Q_PARENT", "wd:<parent>");
                 if (ranked && child.includeRelatedSubclasses()) {
                     childPreview = childPreview.replaceAll("VALUES \\?allowedType \\{[^}]*}",
                             "VALUES ?allowedType { <the first type and its subclasses from the lookup above> }");
@@ -563,8 +571,7 @@ public class RuleTreeExtractor {
                         + "\" (limit " + child.limit() + expanded + "):\n" + childPreview);
                 if (ranked) {
                     queries.add("# Move through the configured types in order only while slots remain. "
-                            + "Each query leaves out already selected items. Check every needed type for known values "
-                            + "before repeating the type order for missing values.");
+                            + "Each query leaves out already selected items. Finish each type before moving to the next.");
                 }
             }
             if (!outgoing.isEmpty()) {
@@ -1487,7 +1494,7 @@ public class RuleTreeExtractor {
         Map<String, Collection<String>> relatedTypes = new LinkedHashMap<>();
         try {
             membershipTypes = membershipTypes(child, progress);
-            if (!child.prioritizeRelatedTypes()) {
+            if (!child.hasRelatedRanking()) {
                 for (String parentQid : parents.keySet()) {
                     var roots = edge.allowedTypesForSubject(parentQid);
                     if (!child.includeRelatedSubclasses()) {
@@ -1526,7 +1533,7 @@ public class RuleTreeExtractor {
                     var roots = edge.allowedTypesForSubject(parentQid);
                     try {
                         List<WikidataBinding> rows;
-                        if (child.prioritizeRelatedTypes() && !roots.isEmpty()) {
+                        if (child.hasRelatedRanking()) {
                             try (var parentLog = progress.group(title)) {
                                 rows = rankedRelatedRows(parentClass, edge.fieldName(), entry.getValue(),
                                         queryNode, parentQid, membershipTypes, roots, List.of(), 0, parentLog);
@@ -1578,7 +1585,8 @@ public class RuleTreeExtractor {
         // fetching any subclasses before deciding whether its completed rows can be reused.
         String shape = RuleNodeQueryBuilder.childQueryForParent(rule, parentQid, rule.limit(),
                 membershipTypes, roots, RankedRead.WITH_MEASURE, candidates, List.of(), false);
-        String key = recovery.key(ownerClass, field, shape + "\nType order: " + roots);
+        String key = recovery.key(ownerClass, field, shape + "\nType order: " + roots
+                + "\nRanking: " + rule.relatedRanking());
         var saved = recovery.previous(key);
         if (saved != null && !saved.failed() && saved.rows().size() >= minimum) {
             recovery.reused();
@@ -1608,32 +1616,50 @@ public class RuleTreeExtractor {
         }
     }
 
-    /** Each tier owns only the slots its predecessors left open; missing measures are tried last. */
+    /** A leading type order can fill its slots without fetching the broader tiers. */
     private List<WikidataBinding> readRankedRelatedRows(RuleNode rule, String parentQid,
             List<String> membershipTypes, Collection<String> roots, List<String> candidates,
             boolean retry, GenerationLog progress) throws Exception {
-        var selected = new LinkedHashMap<String, WikidataBinding>();
-        for (RankedRead read : List.of(RankedRead.WITH_MEASURE, RankedRead.WITHOUT_MEASURE)) {
-            int tier = 0;
+        if (!rule.ranksTypeFirst() || roots.isEmpty()) {
+            var types = new LinkedHashMap<String, Integer>();
+            int position = 0;
+            boolean subclassPaths = retry && rule.includeRelatedSubclasses() && !roots.isEmpty();
             for (String root : roots) {
+                var members = rule.includeRelatedSubclasses() && !subclassPaths
+                        ? descendantsOf(root, progress) : List.of(root);
+                for (String member : members) types.putIfAbsent(member, position);
+                position++;
+            }
+            String query = RuleNodeQueryBuilder.orderedChildQuery(rule, parentQid, rule.limit(),
+                    membershipTypes, types, candidates, subclassPaths);
+            return readRelatedRows(query, progress, "Rank related objects", candidates.isEmpty() && !retry);
+        }
+        var selected = new LinkedHashMap<String, WikidataBinding>();
+        var reads = tierReads(rule);
+        int tier = 0;
+        for (String root : roots) {
+            tier++;
+            for (var read : reads) {
                 if (selected.size() == rule.limit() || !candidates.isEmpty() && selected.size() == candidates.size()) {
                     return List.copyOf(selected.values());
                 }
                 cancellation.throwIfCancelled();
-                ++tier;
                 int remaining = rule.limit() - selected.size();
                 String query;
                 if (retry) {
                     query = RuleNodeQueryBuilder.retryRankedChildQuery(rule, parentQid, remaining,
                             membershipTypes, root, read, candidates, selected.keySet());
                 } else {
-                    var allowed = rule.includeRelatedSubclasses() ? descendantsOf(root, progress) : List.of(root);
                     query = RuleNodeQueryBuilder.childQueryForParent(rule, parentQid, remaining,
-                            membershipTypes, allowed, read, candidates, selected.keySet(),
+                            membershipTypes, rule.includeRelatedSubclasses() ? descendantsOf(root, progress) : List.of(root),
+                            read, candidates, selected.keySet(),
                             tier > 1 || read == RankedRead.WITHOUT_MEASURE);
                 }
-                String title = "Type " + tier + (read == RankedRead.WITH_MEASURE
-                        ? " · with a value" : " · without a value");
+                String title = "Type " + tier + switch (read) {
+                    case WITH_MEASURE -> " · with a value";
+                    case WITHOUT_MEASURE -> " · without a value";
+                    default -> "";
+                };
                 for (var row : readRelatedRows(query, progress, title, candidates.isEmpty() && !retry)) {
                     String qid = row.qid("value");
                     if (WikidataIds.isQid(qid) && (candidates.isEmpty() || candidates.contains(qid))) {
@@ -1644,6 +1670,20 @@ public class RuleTreeExtractor {
             }
         }
         return List.copyOf(selected.values());
+    }
+
+    private static List<RankedRead> tierReads(RuleNode rule) {
+        if (rule.relatedRanking().size() > 1
+                && rule.relatedRanking().get(1).kind() == RelatedRankCriterion.Kind.FIELD) {
+            return List.of(RankedRead.WITH_MEASURE, RankedRead.WITHOUT_MEASURE);
+        }
+        return List.of(RankedRead.ALL_VALUES);
+    }
+
+    private static Map<String, Integer> orderedTypes(Collection<String> roots) {
+        var types = new LinkedHashMap<String, Integer>();
+        for (String root : roots) types.put(root, types.size());
+        return types;
     }
 
     private List<WikidataBinding> readRelatedRows(String query, GenerationLog progress,
@@ -1681,8 +1721,8 @@ public class RuleTreeExtractor {
             List<String> candidates, int minimum, GenerationLog progress) throws Exception {
         String parentQid = owner.qid();
         var roots = edge.allowedTypesForSubject(parentQid);
-        if (roots.isEmpty() || candidates.isEmpty()) return List.of();
         var child = edge.childNode();
+        if (candidates.isEmpty()) return List.of();
         var queryNode = edgeQueryNode(child, edgeOutgoingFields(edge));
         return rankedRelatedRows(ownerClass, edge.fieldName(), owner.getDisplayName(), queryNode, parentQid,
                 membershipTypes(child, progress), roots, candidates, minimum, progress)
@@ -1702,15 +1742,13 @@ public class RuleTreeExtractor {
         return edge.restrictedToStartingSubjects() || child.includeRelatedSubclasses() ? child.includedFields().stream()
                 .filter(RuleIncludedField::optional)
                 .filter(field -> field.direction() == RuleDirection.ROOT_TO_ITEM)
-                .filter(field -> !field.fieldName().equals(child.sortFieldName()))
+                .filter(field -> child.relatedRanking().stream().noneMatch(rank -> field.fieldName().equals(rank.field())))
                 .toList() : List.of();
     }
 
     private static RuleNode edgeQueryNode(RuleNode node, List<RuleIncludedField> fetchedViaApi) {
         if (fetchedViaApi.isEmpty()) return node;
         RuleNode query = node.sampleCopy(node.limit());
-        query.sortFieldName(node.sortFieldName());
-        query.sortDescending(node.sortDescending());
         node.includedFields().stream().filter(field -> !fetchedViaApi.contains(field))
                 .forEach(query::addIncludedField);
         return query;
@@ -1734,8 +1772,7 @@ public class RuleTreeExtractor {
                     trimChildren(children, childNode.limit());
 
             if (result.edge.collection()) {
-                for (WikidataDynamicObject child : trimmed)
-                    parent.merge(result.edge.fieldName(), child);
+                parent.mergeCollection(result.edge.fieldName(), trimmed);
             } else {
                 parent.merge(result.edge.fieldName(),
                              trimmed.isEmpty() ? null : trimmed.get(0));

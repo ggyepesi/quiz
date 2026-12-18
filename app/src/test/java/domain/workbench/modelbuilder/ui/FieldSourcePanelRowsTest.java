@@ -11,6 +11,7 @@ import domain.config.FieldCardinality;
 import domain.config.LinkPopulationBound;
 import domain.config.PopulationSelection;
 import domain.config.RuleDirection;
+import domain.config.RelatedRankCriterion;
 import domain.config.FieldProductionKind;
 import domain.config.FieldSourceType;
 import domain.config.FieldSourceMapping.StartingSubject;
@@ -34,6 +35,7 @@ import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JCheckBox;
 import javax.swing.JLabel;
+import javax.swing.JList;
 import javax.swing.JTextField;
 import java.awt.Component;
 import java.awt.Container;
@@ -210,15 +212,23 @@ class FieldSourcePanelRowsTest {
         cities.mapping().propertyPid("P17");
         cities.mapping().allowedTypeQids().add("Q515");
         var project = projectContaining(cities, true);
-        project.findClass("City").addField("population", FieldType.NUMBER, FieldCardinality.SINGLE);
+        project.findClass("City").addField("population", FieldType.NUMBER, FieldCardinality.SINGLE)
+                .mapping().propertyPid("P1082");
+        project.findClass("City").addField("area", FieldType.NUMBER, FieldCardinality.SINGLE)
+                .mapping().propertyPid("P2046");
         javax.swing.SwingUtilities.invokeAndWait(() -> {
             var panel = new FieldSourcePanel();
             panel.showLocalFieldEditor();
             panel.setProjectModel(project);
             panel.edit(cities);
             named(panel, JTextField.class, "field.source.relatedLimit").setText("5");
-            named(panel, JComboBox.class, "field.source.relatedSortField").setSelectedItem("population");
-            named(panel, JComboBox.class, "field.source.relatedSortDirection").setSelectedItem("descending");
+            var ranking = panel.relatedRankingEditor();
+            ranking.append(RelatedRankCriterion.typeOrder());
+            ranking.append(RelatedRankCriterion.value("area", false));
+            ranking.append(RelatedRankCriterion.value("population", true));
+            components(ranking, JList.class).getFirst().setSelectedIndex(2);
+            components(ranking, JButton.class).stream().filter(button -> "Up".equals(button.getText()))
+                    .findFirst().orElseThrow().doClick();
             named(panel, JCheckBox.class, "field.source.includeRelatedSubclasses").doClick();
             var exclusions = named(panel, WikidataIdListEditor.class, "field.source.excludedRelatedTypes");
             exclusions.draftField().setText("Q1907114");
@@ -231,10 +241,47 @@ class FieldSourcePanelRowsTest {
         store.save(project, file);
         var reopened = store.load(file).rootClass().fields().getFirst();
         assertEquals(5, reopened.mapping().limit());
-        assertEquals("population", reopened.sortFieldName());
-        assertTrue(reopened.sortDescending());
+        assertEquals(List.of(RelatedRankCriterion.typeOrder(), RelatedRankCriterion.value("population", true),
+                RelatedRankCriterion.value("area", false)), reopened.mapping().relatedRanking());
+        javax.swing.SwingUtilities.invokeAndWait(() -> {
+            var editor = new FieldSourcePanel();
+            editor.showLocalFieldEditor();
+            editor.setProjectModel(project);
+            editor.edit(cities);
+            assertEquals(reopened.mapping().relatedRanking(), editor.relatedRankingEditor().chosen());
+            assertFalse(editor.hasUnappliedEdits());
+        });
         assertTrue(reopened.mapping().includeRelatedSubclasses());
         assertEquals(Set.of("Q1907114"), reopened.mapping().excludedTypeQids());
+    }
+
+    @Test void aSingleRelatedObjectCanBeRankedByTextAndResaved(@TempDir Path temp) throws Exception {
+        var city = field("city", FieldType.ENTITY, FieldProductionKind.CHILD_OBJECTS, "City");
+        city.mapping().propertyPid("P17");
+        var project = projectContaining(city, true);
+        var title = project.findClass("City").addField("shortTitle", FieldType.STRING, FieldCardinality.SINGLE);
+        title.mapping().propertyPid("P1813");
+        assertTrue(RelatedRankCriterion.canRankBy(title));
+        javax.swing.SwingUtilities.invokeAndWait(() -> {
+            var panel = new FieldSourcePanel();
+            panel.showLocalFieldEditor();
+            panel.setProjectModel(project);
+            panel.edit(city);
+            panel.relatedRankingEditor().append(RelatedRankCriterion.value("shortTitle", false));
+            panel.applyEdits();
+        });
+        var store = new GeneratedProjectModelStore();
+        var file = temp.resolve("cities.model.json").toFile();
+        store.save(project, file);
+        var reopened = store.load(file);
+        var field = reopened.rootClass().fields().getFirst();
+        assertEquals(FieldCardinality.SINGLE, field.cardinality());
+        assertEquals(List.of(RelatedRankCriterion.value("shortTitle", false)), field.mapping().relatedRanking());
+        var compiled = domain.compile.ProjectModelCompiler.compile(reopened);
+        var child = domain.compile.rule.RuleTreeCompiler.compileProject(compiled).edges().getFirst().childNode();
+        var query = wikidata.query.template.rule.RuleNodeQueryBuilder.childQueryForParent(child, "Q28", child.limit());
+        assertTrue(query.contains("ASC(?shortTitle_0)"), query);
+        assertTrue(query.contains("LIMIT 1"), query);
     }
 
     @Test void aCrossDomainFieldCanChooseAndReopenItsPublishedPopulation(@TempDir Path temp)

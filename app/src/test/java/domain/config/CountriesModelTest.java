@@ -121,7 +121,8 @@ class CountriesModelTest {
         assertEquals(domain.datasource.wikipedia.WikipediaSectionImageGroupOperation.ID, flags.groupSource().operationId());
         assertTrue(flags.problems(model).isEmpty(), flags.problems(model).toString());
         assertEquals(Set.of("Country", "USState", "Settlement", "Currency", "Continent", "Region"),
-                model.classes().stream().filter(clazz -> !clazz.isReferenced() && !clazz.groupMembersOnly())
+                model.classes().stream().filter(clazz -> !clazz.isReferenced() && !clazz.groupMembersOnly()
+                                && !clazz.classKind().identityFromOwner())
                         .map(GeneratedClassModel::className).collect(Collectors.toSet()));
         var settlements = (PopulationSelection) model.findSelection("All settlements");
         assertEquals("Settlement", settlements.className());
@@ -767,10 +768,16 @@ class CountriesModelTest {
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
-    void settlementDiscoveryReadsOnlyTheNeededTiersAndRanksUnknownsLast(boolean includeHungary) throws Exception {
+    void settlementDiscoveryReadsOnlyTheNeededTiersAndRanksUnknownsLastWithinTheirType(boolean includeHungary) throws Exception {
         var model = new GeneratedProjectModelStore().load(MODEL);
         var compiled = ProjectModelCompiler.compile(model);
         var rule = RuleTreeCompiler.compileClass(compiled.findClass("Country").orElseThrow(), compiled);
+        var savedRule = new com.fasterxml.jackson.databind.ObjectMapper()
+                .readTree(new File(MODEL.getParentFile(), "countries.ruletree.json"));
+        var savedRanking = savedRule.findValue("relatedRanking");
+        assertEquals("TYPE", savedRanking.at("/1/0/kind").asText());
+        assertEquals("population", savedRanking.at("/1/1/field").asText());
+        assertTrue(savedRanking.at("/1/1/descending").asBoolean());
         rule.includedFields().clear();
         rule.edges().removeIf(edge -> !edge.fieldName().equals("largestSettlements"));
         var countries = includeHungary ? List.of("Q142", "Q28") : List.of("Q142");
@@ -837,9 +844,9 @@ class CountriesModelTest {
         assertEquals(List.of("city known"), stages.get("Q142"));
         assertEquals(includeHungary ? List.of("Q515", "Q3957", "Q486972") : List.of("Q515"), subclassLookups);
         if (includeHungary) {
-            assertEquals(List.of("city known", "town known", "settlement known",
-                    "city unknown", "town unknown", "settlement unknown"), stages.get("Q28"));
-            assertEquals(List.of(registry.get("Q1781"), registry.get("Q101"), registry.get("Q102")),
+            assertEquals(List.of("city known", "city unknown", "town known",
+                    "town unknown", "settlement known", "settlement unknown"), stages.get("Q28"));
+            assertEquals(List.of(registry.get("Q1781"), registry.get("Q102"), registry.get("Q101")),
                     registry.get("Q28").get("largestSettlements"));
         }
         assertSame(registry.get("Q90"), assertInstanceOf(List.class, registry.get("Q142").get("largestSettlements")).getFirst());

@@ -32,6 +32,7 @@ class FieldValueOperationsAreDeclaredTest {
             "wikidata/property-value",
             "wikidata/relation-routes",
             "wikidata/sitelink-count",
+            "wikimedia-image-statements/depicts-and-inscription",
             "wikimedia-pageviews/article-views",
             "wikipedia/article-introduction",
             "wikipedia/article-section-text",

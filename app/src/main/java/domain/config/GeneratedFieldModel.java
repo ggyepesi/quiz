@@ -110,20 +110,8 @@ public class GeneratedFieldModel {
     private domain.compile.filter.WikidataValueFilterOperator filterOperator;
     private Double filterValue;
 
-    // For an entity/child-object field: whether this edge applies the referenced
-    // class's membership (P31 = its instance QID) or drops it. Dropping lets a
-    // relationship include bright NAMED stars typed as a subclass (variable /
-    // double star), reached via P59 + magnitude + label, while the root Star
-    // class keeps its Q523 membership. INHERIT = use the class's membership.
+    // Whether the relationship inherits the referenced class's membership restriction.
     private EdgeMembershipMode edgeMembership = EdgeMembershipMode.INHERIT;
-
-    // For an entity/child-object field: sort the child entities by one of the
-    // child class's (numeric) fields before applying the per-parent limit, so a
-    // constellation keeps its BRIGHTEST stars, not 6 arbitrary in-range ones.
-    // Empty = no sort. Ascending by default (e.g. lowest apparentMagnitude =
-    // brightest first).
-    private String sortFieldName = "";
-    private boolean sortDescending = false;
 
     // Unit symbol for a quantity field (e.g. "K", "g/cm³"), resolved once for
     // the whole field — Wikidata's truthy value drops it. Blank = dimensionless.
@@ -301,22 +289,6 @@ public class GeneratedFieldModel {
         this.edgeMembership = mode == null ? EdgeMembershipMode.INHERIT : mode;
     }
 
-    public String sortFieldName() {
-        return sortFieldName == null ? "" : sortFieldName;
-    }
-
-    public void sortFieldName(String name) {
-        this.sortFieldName = name == null ? "" : name.trim();
-    }
-
-    public boolean sortDescending() { return sortDescending; }
-
-    public void sortDescending(boolean desc) { this.sortDescending = desc; }
-
-    public boolean hasSort() {
-        return sortFieldName != null && !sortFieldName.isBlank();
-    }
-
     public String unit() {
         return unit == null ? "" : unit;
     }
@@ -346,8 +318,6 @@ public class GeneratedFieldModel {
         c.filterOperator = filterOperator;
         c.filterValue = filterValue;
         c.edgeMembership = edgeMembership;
-        c.sortFieldName = sortFieldName;
-        c.sortDescending = sortDescending;
         c.unit = unit;
         c.mapping.copyFrom(mapping);
         if (fallbackMapping != null) {

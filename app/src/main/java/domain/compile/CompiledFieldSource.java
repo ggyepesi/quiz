@@ -44,7 +44,7 @@ public record CompiledFieldSource(
         Set<String> additionalTypeQids,
         Set<String> allowedTypeQids,
         boolean includeRelatedSubclasses,
-        boolean prioritizeRelatedTypes,
+        List<RelatedRankCriterion> relatedRanking,
         String additionalRankedCandidates,
         Map<String, FieldSourceMapping.StartingSubject> startingSubjects,
         Set<String> excludedTypeQids,
@@ -85,6 +85,7 @@ public record CompiledFieldSource(
         excludedQids = immutable(excludedQids);
         additionalTypeQids = immutable(additionalTypeQids);
         allowedTypeQids = immutable(allowedTypeQids);
+        relatedRanking = relatedRanking == null ? List.of() : List.copyOf(relatedRanking);
         additionalRankedCandidates = clean(additionalRankedCandidates);
         startingSubjects = startingSubjects == null ? null
                 : Collections.unmodifiableMap(new LinkedHashMap<>(startingSubjects));
@@ -139,7 +140,7 @@ public record CompiledFieldSource(
                 source.additionalTypeQids(),
                 source.allowedTypeQids(),
                 source.includeRelatedSubclasses(),
-                source.prioritizeRelatedTypes(),
+                source.relatedRanking(),
                 source.additionalRankedCandidates(),
                 source.startingSubjects(),
                 source.excludedTypeQids(),

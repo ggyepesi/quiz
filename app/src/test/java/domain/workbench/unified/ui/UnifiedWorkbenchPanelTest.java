@@ -2167,8 +2167,9 @@ class UnifiedWorkbenchPanelTest {
 
             SwingUtilities.invokeAndWait(() -> find(panel.get(), JButton.class,
                     button -> "Execute".equals(button.getText())).doClick());
-            await(() -> descendants(panel.get()).filter(JLabel.class::isInstance).map(JLabel.class::cast)
-                    .anyMatch(label -> label.getText() != null && label.getText().contains("since this copy")),
+            await(() -> descendants(panel.get()).map(component -> component instanceof JLabel label ? label.getText()
+                    : component instanceof javax.swing.text.JTextComponent text ? text.getText() : null)
+                    .anyMatch(text -> text != null && text.contains("since this copy")),
                     "the stale build did not report the external save");
             assertFalse(storage.buildManifestFile(saved.name()).isFile());
             assertEquals(externalSave, Files.readString(modelFile.toPath()));

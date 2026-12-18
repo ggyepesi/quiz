@@ -27,6 +27,7 @@ import domain.config.PopulationSelection;
 import domain.config.StatementFieldSemantics;
 import domain.enrichment.TextPassageLinks;
 import domain.provenance.QualifierSources;
+import domain.provenance.CitedText;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -393,6 +394,11 @@ public final class ProductCompiler {
                 declaration = FieldRef.withValueText(declaration,
                         (record, value) -> QualifierSources.linkedLabel(record, property, value));
             }
+        } else if (f.renderMode() == FieldRenderMode.WITH_SOURCES
+                && FieldRenderMode.supportsTextSources(f.definition())) {
+            declaration = FieldRef.withValueText(declaration,
+                    (record, value) -> record instanceof WikidataDynamicObject instance
+                            ? CitedText.links(value, instance.citedText(f.name())) : null);
         }
         return field.withDeclaration(declaration);
     }

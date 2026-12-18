@@ -837,7 +837,7 @@ subjects from Person
     label: Holds:
     combo: 8 item(s)
     label: Of class:
-    combo: 17 item(s)
+    combo: 18 item(s)
       text: [(none)]
     check: no class (keep label)
     label: Count:
@@ -869,7 +869,7 @@ subjects from Person
     label: Holds:
     combo: 8 item(s)
     label: Of class:
-    combo: 17 item(s)
+    combo: 18 item(s)
       text: [Settlement]
     check: no class (keep label)
     label: Count:
@@ -933,11 +933,13 @@ subjects from Person
     button: Open  (disabled)
   label: Limit per starting instance:
   text: [5]
-  label: Sort by
-  combo: 6 item(s)
-  combo: 2 item(s)
-  label: Ranking:
-  check: Use the configured type order
+  label: Rank by:
+  piece: OrderedChoiceList
+    list: [Use the configured type order, Population · descending · missing last]
+    button: Add criterion…
+    button: Remove  (disabled)
+    button: Up  (disabled)
+    button: Down  (disabled)
   label: Also rank values from:
   button: Capitals
   label: Found on:

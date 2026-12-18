@@ -236,9 +236,10 @@ final class ClassIdentityEditor extends JPanel {
             GeneratedFieldModel model = field(field);
             JComboBox<Reduction> box = new JComboBox<>(valid(model));
             box.setSelectedItem(entry.getValue());
-            box.setToolTipText(defaulted.containsKey(field)
-                    ? "Nobody chose this; it follows from the field's cardinality."
-                    : "Chosen for this field.");
+            String defaultReason = model != null && !model.mapping().relatedRanking().isEmpty()
+                    ? "Keeps the order supplied by Rank by."
+                    : "Follows from whether the field holds one value or a collection.";
+            box.setToolTipText(defaulted.containsKey(field) ? defaultReason : "Chosen for this field.");
             box.addActionListener(event -> {
                 clazz.canonical().reductions().put(field, (Reduction) box.getSelectedItem());
                 afterChange.accept(null);

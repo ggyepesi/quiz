@@ -366,7 +366,7 @@ public final class SwingProcessWorkflow {
                         : outcome.error() != null ? failureMessage(outcome.error())
                         : "No result was produced.";
                 if (embedded != null) {
-                    JPanel panel = page(failure != null ? "Process failed" : "Process stopped", message);
+                    JPanel panel = resultPage(failure != null ? "Process failed" : "Process stopped", message);
                     if (pipelinePanel != null) panel.add(pipelinePanel, BorderLayout.CENTER);
                     JButton close = new JButton("Close");
                     close.addActionListener(event -> dismiss());
@@ -402,10 +402,9 @@ public final class SwingProcessWorkflow {
          * page failed. Actions with one safe result (generation) can still be accepted. */
         void showFallbackResults(String summary, Throwable failure,
                                  ProcessWorkflowResults<D> results, ProcessStatus status) {
-            JPanel panel = page(reviewingPrepared ? "Review" : "3 · Results", summary);
-            JLabel message = new JLabel("<html>The detailed result preview could not be "
-                    + "rendered.<br>" + html(failureMessage(failure)) + "</html>");
-            panel.add(message, BorderLayout.CENTER);
+            JPanel panel = resultPage(reviewingPrepared ? "Review" : "3 · Results", summary);
+            panel.add(Dialogs.scrollableMessage("The detailed result preview could not be rendered.\n"
+                    + failureMessage(failure)), BorderLayout.CENTER);
             JButton close = new JButton(results == null
                     ? "Close without applying" : results.closeVerb());
             boolean wholeResult = results != null && results.resultDecision() != null;
@@ -430,7 +429,7 @@ public final class SwingProcessWorkflow {
             applyVerb = results.applyVerb();
             boolean applicationAllowed = action.applyAllowed(status);
             boolean hasDecision = results.resultDecision() != null || results.tabs().stream().anyMatch(this::actionable);
-            JPanel panel = page(reviewingPrepared ? "Review" : "3 · Results", results.summary()
+            JPanel panel = resultPage(reviewingPrepared ? "Review" : "3 · Results", results.summary()
                     + (status == ProcessStatus.PARTIAL && hasDecision
                     ? applicationAllowed ? " (partial result)"
                     : " (partial result — applying is disabled by execution settings)"
@@ -471,9 +470,8 @@ public final class SwingProcessWorkflow {
                     tabs.setComponentAt(index, resultTab(
                             tab, selected, applySelected, applicationAllowed));
                 } catch (Throwable failure) {
-                    tabs.setComponentAt(index, new JLabel("  Could not render this tab: "
-                            + (failure.getMessage() == null
-                            ? failure.getClass().getSimpleName() : failure.getMessage())));
+                    tabs.setComponentAt(index, Dialogs.scrollableMessage("Could not render this tab:\n"
+                            + failureMessage(failure)));
                 }
             };
             Runnable syncApplyToTab = () -> {
@@ -685,6 +683,13 @@ public final class SwingProcessWorkflow {
             return page(new JLabel(heading(stage, description)));
         }
 
+        private JPanel resultPage(String stage, String summary) {
+            JPanel heading = new JPanel(new BorderLayout());
+            heading.add(new JLabel("<html><b>" + html(stage) + "</b></html>"), BorderLayout.NORTH);
+            heading.add(Dialogs.scrollableMessage(summary), BorderLayout.CENTER);
+            return page(heading);
+        }
+
         private void refreshRunningHeading() {
             String wait = pipeline == null ? "" : pipeline.decisionWait();
             String stage = "Running";
@@ -701,7 +706,7 @@ public final class SwingProcessWorkflow {
             return "<html><b>" + html(stage) + "</b><br>" + html(description) + "</html>";
         }
 
-        private JPanel page(JLabel heading) {
+        private JPanel page(JComponent heading) {
             JPanel panel = new JPanel(new BorderLayout(8, 8));
             panel.setBorder(javax.swing.BorderFactory.createEmptyBorder(10, 10, 10, 10));
             panel.add(heading, BorderLayout.NORTH);

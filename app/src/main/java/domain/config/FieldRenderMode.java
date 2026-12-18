@@ -1,5 +1,6 @@
 package domain.config;
 
+import domain.datasource.schema.FieldType;
 import objectview.field.FieldRef;
 import objectview.field.FieldRole;
 
@@ -13,6 +14,11 @@ public enum FieldRenderMode {
     public boolean inline() { return this == INLINE || this == INLINE_DETAILS; }
 
     public boolean opensWithOwner() { return this == INLINE_DETAILS; }
+
+    public static boolean supportsTextSources(FieldDefinition field) {
+        return field.type() == FieldType.STRING
+                && field.cardinality() == FieldCardinality.COLLECTION;
+    }
 
     public FieldRef describe(FieldRef field, FieldRole role) {
         return FieldRef.described(field.name(), field.label(), role,

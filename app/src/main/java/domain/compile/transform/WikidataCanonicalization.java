@@ -118,6 +118,7 @@ public final class WikidataCanonicalization {
             aliases.addAll(candidate.aliases());
             carrier.addPopulationSources(candidate.populationSources());
             carrier.addQualifierSources(candidate.qualifierSources());
+            if (candidate != carrier) carrier.mergeCitedText(candidate.citedText());
             candidate.wikidataStatementSources().forEach(source ->
                     statements.putIfAbsent(source.statement(), source));
             categories.addAll(candidate.categoryMemberships());
