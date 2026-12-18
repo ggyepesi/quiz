@@ -27,6 +27,13 @@
   const folded = (f) => f.open === false && (f.name in toggled ? !toggled[f.name] : true);
   const foldable = (f) => f.open != null && (f.size ?? 0) > 0;
   const toggle = (f) => { toggled[f.name] = folded(f); };
+  let entryChoices = $state({});
+  const entryOpen = (field, entry, index) => entryChoices[field.name]?.[index] ?? entry.detailsOpen ?? false;
+  const toggleEntry = (field, entry, index) => {
+    const open = !entryOpen(field, entry, index);
+    entryChoices[field.name] ??= {};
+    entryChoices[field.name][index] = open;
+  };
 
   let detached = $state(false);
   let windowPane = $state();
@@ -89,7 +96,7 @@
       <div class="field">
         <dt title={f.name}>
           {#if foldable(f)}
-            <button class="fold" onclick={() => toggle(f)}>
+            <button class="fold" aria-expanded={!folded(f)} onclick={() => toggle(f)}>
               <span class="tri" class:open={!folded(f)}>▸</span>{fieldLabel(f)}
             </button>
           {:else}
@@ -125,10 +132,19 @@
             </div>
           {:else if f.kind === 'map'}
             <div class="refs">
-              {#each f.entries as entry}
+              {#each f.entries as entry, index}
                 <div>
+                  {#if entry.key && entry.details}
+                    <button class="fold" aria-expanded={entryOpen(f, entry, index)}
+                      aria-label={`Details for ${entry.key.name}`}
+                      onclick={() => toggleEntry(f, entry, index)}>
+                      <span class="tri" class:open={entryOpen(f, entry, index)}>▸</span>
+                    </button>
+                  {/if}
                   {#if entry.key}<ViewableChip ref={entry.key} depth={depth + 1} ancestors={path} {onNavigate} />{/if}
-                  {#if entry.details}<Self view={entry.details} depth={depth + 1} ancestors={path} {onNavigate} />{/if}
+                  {#if entry.details && (!entry.key || entryOpen(f, entry, index))}
+                    <Self view={entry.details} depth={depth + 1} ancestors={path} {onNavigate} />
+                  {/if}
                 </div>
               {/each}
             </div>

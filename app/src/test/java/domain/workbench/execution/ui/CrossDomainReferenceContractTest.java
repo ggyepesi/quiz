@@ -18,12 +18,15 @@ import domain.transform.app.DomainCatalog;
 import domain.workbench.unified.ui.UnifiedWorkbenchPanel;
 import objectview.field.TypedMapEntries;
 import objectview.Viewable;
+import objectview.demo.MultiView;
 import objectview.field.FieldPath;
+import objectview.field.FieldProperties;
 import objectview.field.FieldSet;
 import objectview.render.Card;
 import objectview.render.ReferenceRow;
 import objectview.render.TextRow;
 import objectview.viewconfig.ViewConfig;
+import objectview.virtual.VirtualizedCardList;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.io.TempDir;
@@ -40,6 +43,7 @@ import wikidata.query.core.WikidataAccess;
 import work.QueryContext;
 
 import javax.swing.JButton;
+import javax.swing.JPanel;
 import javax.swing.JTabbedPane;
 import javax.swing.SwingUtilities;
 import java.awt.Component;
@@ -70,6 +74,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -126,6 +131,67 @@ class CrossDomainReferenceContractTest {
         assertAddress(relationship(japanese, "languageOfCountries", "Q17").getKey(), "Countries:Country", "Q17");
         assertWorkbenchClick(countries, japan, "languages." + TypedMapEntries.KEY, "Languages", "Japanese", "iso6391", List.of("ja"));
         assertWorkbenchClick(languages, japanese, "languageOfCountries." + TypedMapEntries.KEY, "Countries", "Japan", "isoCode", "JP");
+    }
+
+    @Test
+    @EnabledIfSystemProperty(named = "cross.domain.saved", matches = "true")
+    void savedAlbaniaCapitalOpensTheTiranaSettlementCard() throws Exception {
+        var storage = savedProjectStorage();
+        var model = new GeneratedProjectModelStore().load(storage.modelFile("Countries"));
+        var domain = DomainCatalog.runBacked(storage).stream()
+                .filter(entry -> entry.name().equals("Countries")).findFirst().orElseThrow().opener().open();
+        var albania = domain.instancesOf("Country").stream()
+                .filter(value -> value.getIdentifier().equals("Q222")).findFirst().orElseThrow();
+        var tirana = domain.instancesOf("Settlement").stream()
+                .filter(value -> value.getIdentifier().equals("Q19689")).findFirst().orElseThrow();
+        assertSame(tirana, relationship(albania, "capitals", "Q19689").getKey());
+        assertSame(albania, relationship(tirana, "capitalOfCountries", "Q222").getKey());
+        SwingUtilities.invokeAndWait(() -> {
+            var viewer = new QueryObjectResultPanel();
+            viewer.hiddenClassSections(Set.of("Settlement"));
+            ProjectInstancesPresentation.showSaved(viewer, model, domain, List.of());
+            any(viewer, MultiView.class).sectionsPerTab(1);
+            assertFalse(viewer.displayedObjectsByType().containsKey("Settlement"));
+            var context = viewer.activeRenderContext();
+            assertTrue(context.focusTopLevel(albania));
+            var card = findCard(viewer, albania);
+            assertNotNull(card);
+            var path = "capitals." + TypedMapEntries.KEY;
+            if (card.expandCollectionsOnPath(FieldPath.parse(path))) card.refresh();
+            click(find(card, ReferenceRow.class, path, row -> row.matchesRenderedText(List.of("Tirana"), true)));
+            assertTrue(viewer.displayedObjectsByType().containsKey("Settlement"));
+            var settlementCard = findCard(viewer, tirana);
+            assertNotNull(settlementCard);
+            var instanceTabs = find(viewer, JTabbedPane.class, "objectview.sections.tabs");
+            assertNotNull(instanceTabs);
+            assertTrue(SwingUtilities.isDescendingFrom(settlementCard, instanceTabs.getSelectedComponent()),
+                    "Following Tirana selects the tab containing Settlement");
+            assertFalse(SwingUtilities.isDescendingFrom(card, instanceTabs.getSelectedComponent()),
+                    "The Albania card is on a different tab");
+            assertTrue(context.back());
+            assertTrue(SwingUtilities.isDescendingFrom(card, instanceTabs.getSelectedComponent()),
+                    "Back selects the tab containing Albania");
+
+            var settlements = (VirtualizedCardList) settlementCard.getParent();
+            var floating = new JPanel();
+            var placeholder = new JPanel();
+            settlements.openCardWindow(tirana, settlementCard, "Tirana", (owner, content, title, returned) -> {
+                floating.add(content);
+                return new VirtualizedCardList.CardWindow(placeholder, returned);
+            });
+            try {
+                var countryCard = findCard(viewer, albania);
+                assertNotNull(countryCard);
+                var border = settlementCard.getBorder();
+                click(find(countryCard, ReferenceRow.class, path,
+                        row -> row.matchesRenderedText(List.of("Tirana"), true)));
+                assertNotSame(border, settlementCard.getBorder(), "Navigation should highlight the detached card");
+                assertSame(floating, settlementCard.getParent());
+                assertTrue(context.back());
+            } finally {
+                settlements.closeCardWindows();
+            }
+        });
     }
 
     private static Map.Entry<Viewable, WikidataDynamicObject> relationship(Viewable owner, String field,
@@ -473,7 +539,10 @@ class CrossDomainReferenceContractTest {
     private static void click(ReferenceRow row) {
         assertNotNull(row, "The relation renders as a clickable card reference");
         row.setSize(row.getPreferredSize());
-        var point = new Point(Math.max(1, row.getWidth() - 3), row.getHeight() / 2);
+        var path = (FieldPath) row.getClientProperty(FieldProperties.FIELD_PATH_PROPERTY);
+        // A map key's name navigates while the disclosure next to it opens details.
+        var point = new Point(path != null && TypedMapEntries.KEY.equals(path.leaf())
+                ? 20 : Math.max(1, row.getWidth() - 3), row.getHeight() / 2);
         row.beginSelection(point);
         row.endSelection(point);
     }

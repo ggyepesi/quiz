@@ -737,10 +737,10 @@ public final class ViewableJson {
                     var details = entry.details();
                     entries.add(new ViewableView.MapEntry(reference,
                             details.object() != null && details.object().hasBody()
-                                    ? nested(details.object(), details.at(), ancestors) : null));
+                                    ? nested(details.object(), details.at(), ancestors) : null,
+                            !entry.foldableDetails() || details.open()));
                 }
-                var field = ViewableView.Field.map(name, entries);
-                return decision.singleMemberInline() ? field : field.collection(decision.size(), decision.open());
+                return ViewableView.Field.map(name, entries).collection(decision.size(), decision.open());
             }
             Collection<?> items = RenderExecutor.members(decision.value());
             boolean open = decision.open();

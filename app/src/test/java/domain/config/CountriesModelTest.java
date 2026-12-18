@@ -325,13 +325,26 @@ class CountriesModelTest {
                 .build();
         var card = new Card(owner, view.search().viewEditor().getConfig(), view.renderContext(), false);
         var qualifierPath = FieldPath.parse(field + ".objectOfStatementHasRole");
-        assertTrue(components(card).filter(TextRow.class::isInstance).map(TextRow.class::cast)
-                .anyMatch(row -> row.represents(qualifierPath)
-                        && row.matchesRenderedText(List.of("seat of government"), true)),
-                "The default browser view should show the saved qualifier for " + field);
+        assertFalse(hasCapitalQualifier(card, qualifierPath));
+        assertTrue(card.expandCollectionsOnPath(FieldPath.of(field, TypedMapEntries.KEY)));
+        card.refresh();
+        assertFalse(hasCapitalQualifier(card, qualifierPath), "Opening the map should show its keys only");
+        assertTrue(card.expandCollectionsOnPath(qualifierPath));
+        card.refresh();
+        assertTrue(hasCapitalQualifier(card, qualifierPath),
+                "Opening the entry should show its configured qualifier");
+    }
+
+    private static boolean hasCapitalQualifier(Card card, FieldPath path) {
+        return components(card).filter(TextRow.class::isInstance).map(TextRow.class::cast)
+                .anyMatch(row -> row.represents(path)
+                        && row.matchesRenderedText(List.of("seat of government"), true));
     }
 
     private static void clickMapKey(Card card, String field, String text) {
+        if (card.expandCollectionsOnPath(FieldPath.of(field, TypedMapEntries.KEY))) {
+            card.refresh();
+        }
         var row = components(card).filter(ReferenceRow.class::isInstance).map(ReferenceRow.class::cast)
                 .filter(link -> link.represents(FieldPath.of(field, TypedMapEntries.KEY))
                         && link.matchesRenderedText(List.of(text), true)).findFirst().orElseThrow();
@@ -347,8 +360,10 @@ class CountriesModelTest {
         JsonNode field = StreamSupport.stream(card.path("fields").spliterator(), false)
                 .filter(row -> row.path("name").asText().equals(fieldName)).findFirst().orElseThrow();
         assertEquals("map", field.path("kind").asText());
+        assertFalse(field.path("open").asBoolean(true));
         var entry = StreamSupport.stream(field.path("entries").spliterator(), false)
                 .filter(row -> keyId.equals(row.path("key").path("id").asText())).findFirst().orElseThrow();
+        assertFalse(entry.path("detailsOpen").asBoolean(true));
         var key = entry.path("key");
         assertEquals("Countries:" + keyType, key.path("type").asText());
         assertEquals(keyId, key.path("id").asText());

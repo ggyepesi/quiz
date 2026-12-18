@@ -737,9 +737,11 @@ construct per thing produced:
   explicitly opens a modeled field with its owner and defaults to the nested detail fields,
   leaving its DISPLAY and owner reference unticked. For a typed map, the entry's key is
   its DISPLAY field and remains ticked by default so the details identify the linked instance.
-  The key uses a reserved field name independent of the details class. A renderer paints the executor's
-  open/folded decision and makes none of its own. A view
-  may name config paths that open with their owner (`RenderContext.setOpensWithOwner`; the
+  The key uses a reserved field name independent of the details class. A map shows its
+  field name and count first, including with a single entry. Opening it shows
+  the keys. Each key's link still navigates to its card, and its own disclosure opens the
+  selected details. **Inline details** on a map selects those fields without opening the map.
+  Renderers use the executor's disclosure decision. A view may name config paths that open with their owner (`RenderContext.setOpensWithOwner`; the
   query log opens a run's `steps`) — an input to the rule, never an exception inside it.
   A card is the root occurrence of the same rule and the same choice store. In a view with
   the search bar every captioned root can fold, and whether roots start **open** or as

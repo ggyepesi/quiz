@@ -58,7 +58,7 @@ public record ViewableView(
         }
     }
 
-    public record MapEntry(Ref key, ViewableView details) { }
+    public record MapEntry(Ref key, ViewableView details, boolean detailsOpen) { }
 
     /** The config a lazily fetched member renders under: the child config at
      *  {@code path} of the card {@code type}/{@code id}. */

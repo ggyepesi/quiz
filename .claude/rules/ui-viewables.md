@@ -92,6 +92,10 @@ Discovery's results had no search box, because they were a `JTable` rather than 
   labelled members. When an inline-details field reads an inverse, its default shows the
   related instance links and details and leaves the field pointing back to the owner unticked.
   Explicit View Config ticks still apply.
+  A map starts at its field name and count even when it has a single entry.
+  Opening it shows the keys. A key's disclosure opens its selected details separately
+  from its navigation link. Inline details on a map selects the default detail fields
+  while the map and its keyed details start closed.
   A root card is that rule's root occurrence, in the same choice store; whether roots start
   open or as captions only is the view config's `rootsFolded`, set by View Config's
   **Top-level cards: captions only** (#407). More than one level at once is the explicit
@@ -199,7 +203,8 @@ only in groups** keeps the class's cards within their groups and its schema avai
 references, while hiding the standalone class panel in the instances window, web app and QuizApp.
 Build results show each graph's saved candidates, decisions and reasons. **Review graph decisions**
 under **Build project** reopens the saved annotations for inspection and editing.
-Following an instance link raises the window containing the destination card.
+Following an instance link reveals the tab containing the destination card and raises its window.
+When the tab strip overflows, bring the selected tab into view in its existing position.
 The shared Back action raises the originating window and restores its tab and scroll
 position. Manual tab changes and search-hit navigation do not create a Back entry.
 In the workbench, **To window** moves one whole section, including both panes of a group.
@@ -211,7 +216,9 @@ window) returns the same section; the docked search applies to it again.
 On an individual instance card, **To window** moves the same card into a scrollable window.
 The desktop card's title menu and the web Browse card's title offer the action. Its original
 place shows a compact **Show window** row while the card is detached. Scrolling past that row
-keeps the window open. **Back to panel** or closing the window returns the card.
+keeps the window open. The desktop window stays on that instance, and its selection
+highlight follows the current list selection. **Back to panel** or closing the window returns
+the card.
 
 **Show source fields** sits beside **Show empty fields** and **Top-level captions only**
 in the instances display controls, including when a section moves to a window. An

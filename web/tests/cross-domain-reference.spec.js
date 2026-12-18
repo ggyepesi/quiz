@@ -165,17 +165,19 @@ test('Japan and Japanese open each other from the saved projects', async ({ page
   await page.getByPlaceholder('Search…').fill('Japan');
   await page.getByRole('button', { name: 'Japan', exact: true }).click();
 
+  const languages = page.locator('.field:has(> dt[title="languages"])');
+  await languages.getByRole('button', { name: /languages \(/i }).click();
   const openedLanguage = page.waitForResponse(response =>
     decodeURIComponent(new URL(response.url()).pathname) === '/api/viewable/Languages:Language/Q5287');
-  await page.locator('.field:has(> dt[title="languages"])')
-    .getByRole('link', { name: 'Japanese' }).click();
+  await languages.getByRole('link', { name: 'Japanese' }).click();
   expect((await openedLanguage).ok()).toBe(true);
   await expect(page.getByText('ja', { exact: true })).toBeVisible();
 
+  const countries = page.locator('.field:has(> dt[title="languageOfCountries"])');
+  await countries.getByRole('button', { name: /\(\d+\)/ }).click();
   const openedCountry = page.waitForResponse(response =>
     decodeURIComponent(new URL(response.url()).pathname) === '/api/viewable/Countries:Country/Q17');
-  await page.locator('.field:has(> dt[title="languageOfCountries"])')
-    .getByRole('link', { name: 'Japan' }).click();
+  await countries.getByRole('link', { name: 'Japan' }).click();
   expect((await openedCountry).ok()).toBe(true);
   await expect(page.getByText('JP', { exact: true })).toHaveCount(1);
 });
@@ -193,10 +195,12 @@ test('capital maps open both typed keys and show the shared details', async ({ p
     list: [germany, berlin],
     details: {
       [germany.type + '/' + germany.id]: {
-        ...germany, fields: [{ name: 'capitals', kind: 'map', entries: [{ key: berlin, details }] }]
+        ...germany, fields: [{ name: 'capitals', heading: 'Capitals', kind: 'map', size: 1, open: false,
+          entries: [{ key: berlin, details, detailsOpen: false }] }]
       },
       [berlin.type + '/' + berlin.id]: {
-        ...berlin, fields: [{ name: 'capitalOfCountries', kind: 'map', entries: [{ key: germany, details }] }]
+        ...berlin, fields: [{ name: 'capitalOfCountries', heading: 'Capital of countries', kind: 'map', size: 1, open: false,
+          entries: [{ key: germany, details, detailsOpen: false }] }]
       }
     }
   });
@@ -204,10 +208,23 @@ test('capital maps open both typed keys and show the shared details', async ({ p
   await page.goto('/');
   const title = page.locator('main .card.heading > .title .name');
   await page.getByRole('button', { name: 'Germany', exact: true }).click();
-  await expect(page.getByText('seat of government', { exact: true })).toBeVisible();
-  await page.getByRole('link', { name: 'Berlin', exact: true }).click();
+  const qualifier = page.getByText('seat of government', { exact: true });
+  const berlinLink = page.getByRole('link', { name: 'Berlin', exact: true });
+  await expect(berlinLink).toBeHidden();
+  await page.getByRole('button', { name: /capitals \(1\)/i }).click();
+  await expect(berlinLink).toBeVisible();
+  await expect(qualifier).toBeHidden();
+  const berlinDetails = page.getByRole('button', { name: 'Details for Berlin' });
+  await berlinDetails.click();
+  await expect(qualifier).toBeVisible();
+  await berlinDetails.click();
+  await expect(qualifier).toBeHidden();
+  await berlinLink.click();
   await expect(title).toHaveText('Berlin');
-  await expect(page.getByText('seat of government', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: /capital of countries \(1\)/i }).click();
+  await expect(qualifier).toBeHidden();
+  await page.getByRole('button', { name: 'Details for Germany' }).click();
+  await expect(qualifier).toBeVisible();
   await page.getByRole('link', { name: 'Germany', exact: true }).click();
   await expect(title).toHaveText('Germany');
   expect(requests).toEqual(['Countries:Country/Q183', 'Countries:Settlement/Q64', 'Countries:Country/Q183']);
