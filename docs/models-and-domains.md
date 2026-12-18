@@ -241,7 +241,7 @@ the missing construct without implementing an overlay or exception prematurely.
 
 ## Open: what a model owes its importers
 
-Tracked as [#136](https://github.com/ggyepesi/quiz/issues/136).
+Tracked as [#36](https://github.com/ggyepesi/quiz/issues/36).
 
 Only the importer knows about an import. A model records nothing about who uses it, and
 nothing asks it to. That is deliberate and it is the whole of the first version — it also

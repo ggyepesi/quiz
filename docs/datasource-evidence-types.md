@@ -1,7 +1,7 @@
 # Datasource evidence types and uses
 
 **Status: adopted for text-source declarations; proposed elsewhere.** The Text sources
-Overview is the first use of the four questions below (see [#600](https://github.com/ggyepesi/quiz/issues/600)).
+Overview is the first use of the four questions below (see [#128](https://github.com/ggyepesi/quiz/issues/128)).
 
 A datasource is not itself an evidence type. Wikipedia can supply a literal
 infobox value, a cited passage, a table, or an editorial category. MANTO and Wikidata both

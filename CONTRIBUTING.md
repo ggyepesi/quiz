@@ -14,6 +14,9 @@ work on both sides.
   class, and the run log or error text if there is one.
 - Labels in use: `bug`, `enhancement`, `question`, `documentation`, `modelbuilder`,
   `webclient`.
+- Issue numbers in older code comments and design notes refer to the project's earlier,
+  private repository. Its open issues were moved here under new numbers. The table in
+  [#131](https://github.com/ggyepesi/quiz/issues/131) maps old numbers to new ones.
 
 ## Setting up
 

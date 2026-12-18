@@ -1,6 +1,6 @@
 # Accepting curated data: classes, identities and configuration
 
-Status: agreed on [#603](https://github.com/ggyepesi/quiz/issues/603), 2026-12-01. The
+Status: agreed on [#130](https://github.com/ggyepesi/quiz/issues/130), 2026-12-01. The
 reviewed-admission path and the membership baseline are implemented; the identity register
 and the same-label rendering rule are agreed but not built yet.
 

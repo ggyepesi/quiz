@@ -125,7 +125,7 @@ Show the outcome of each source step:
 | Provider failure | The request failed before we could read the article. |
 | Not applicable | A Wikidata field source cannot serve a Wikipedia-only instance. This outcome is agreed under #603 and still to be implemented. |
 
-[Curation and source identity agreement](https://github.com/ggyepesi/quiz/issues/603)
+[Curation and source identity agreement](https://github.com/ggyepesi/quiz/issues/130)
 
 ## What a contribution can do
 
@@ -232,7 +232,7 @@ pending re-review. The user decides the class and identity for accepted candidat
 for the saved records and references before retiring either class, and keep a class if the
 user explicitly chooses to keep it. Contextual details such as a cave or deed can stay as
 cited evidence until the user decides how to model them.
-[#603 re-review and authorization](https://github.com/ggyepesi/quiz/issues/603) ·
+[#130 re-review and authorization](https://github.com/ggyepesi/quiz/issues/130) ·
 [Saved membership baseline](../data/wikidata/egyptiangods/egyptiangods.membership.tsv)
 
 **Drawing 5 — How the table should be reviewed**

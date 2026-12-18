@@ -141,6 +141,22 @@ things in, and for running it over a LAN or a tunnel.
 The [documentation index](docs/index.html) links to the ModelBuilder and datasource guides,
 step-by-step examples, instructions for serving the web app, and architecture references.
 
+## Projects in this repository
+
+Only the three demos ship with their instances. Every other project under `data/wikidata`
+is configuration: its model, rule tree, curation and saved counts. You build it against
+live Wikidata and Wikipedia yourself.
+
+- **Demos:** Periodic Table, Cats and Egyptian Gods (saved snapshots in `demo/`).
+- **Live Build walkthrough:** First Eight Elements.
+- **Work in progress:** Countries, Languages, Geography, Mammals, Canidae, Taxonomy,
+  Trees, Solar System, Constellations, Nobel Prizes, Oscar nominations, Movies,
+  Mythology, Norse Mythology, Sports Teams, US Presidents, History and Historical
+  Positions. Their models and results still change. Large ones such as History take
+  a long time to build.
+- **Shared models** imported by other projects: Person, Discovery, Astronomy,
+  Mythology Core and Historical Positions Spain.
+
 ## Status
 
 Working software under active development, not a released product. The domains above are

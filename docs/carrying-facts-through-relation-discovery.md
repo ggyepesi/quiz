@@ -121,5 +121,5 @@ already one of.
 
 **Not a new traversal.** This is `DiscoverEntityRelationQuery` carrying more per node. The
 same walk, used as an admission filter instead of a display, is also what
-[#120](https://github.com/ggyepesi/quiz/issues/120) asks for — one mechanism, two
+[#32](https://github.com/ggyepesi/quiz/issues/32) asks for — one mechanism, two
 questions.
