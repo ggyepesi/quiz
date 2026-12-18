@@ -1,0 +1,11 @@
+# Egyptian Gods — per-class counts, one row per save
+# counts every saved entity by class membership (ids include statement ids); classes overlap, so columns may exceed total
+2026-11-28T23:12:09	total=171	EgyptianDeity=162	DeityGroup=12
+2026-11-29T01:53:18	total=171	EgyptianDeity=162	DeityGroup=12
+2026-11-29T02:03:48	total=171	EgyptianDeity=162	DeityGroup=12
+2026-12-01T01:34:17	total=171	EgyptianDeity=162	DeityGroup=12
+2026-12-10T13:44:49	total=172	EgyptianDeity=163	DeityGroup=12
+2026-12-10T14:03:03	total=172	EgyptianDeity=163	DeityGroupDescription=12
+2026-12-10T14:25:47	total=172	EgyptianDeity=163	EgyptianDeityGroup=12
+2026-12-10T16:07:58	total=172	EgyptianDeity=163	EgyptianDeityGroup=12
+2026-12-10T16:57:17	total=172	EgyptianDeity=163	EgyptianDeityGroup=12

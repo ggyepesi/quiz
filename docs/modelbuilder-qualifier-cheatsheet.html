@@ -1,0 +1,142 @@
+<!doctype html>
+<!-- Generated from modelbuilder-qualifier-cheatsheet.md by DocsHtmlIsGeneratedTest. Edit the Markdown, then regenerate. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Model Builder — Qualifier Field Cheat‑Sheet · quiz docs</title>
+  <style>
+    :root { color-scheme: light; --paper: #f6f7f3; --card: #fff; --ink: #182721;
+      --muted: #485c51; --green: #176043; --line: #d6e1d9; --night: #143629; --code: #eef2ee; }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) { --paper: #121716; --card: #1a2120; --ink: #e3e9e6;
+        --muted: #9aa8a3; --green: #6cc4b2; --line: #2e3836; --night: #0e2219; --code: #222b29;
+        color-scheme: dark; }
+    }
+    :root[data-theme="dark"] { --paper: #121716; --card: #1a2120; --ink: #e3e9e6;
+      --muted: #9aa8a3; --green: #6cc4b2; --line: #2e3836; --night: #0e2219; --code: #222b29;
+      color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.6 system-ui, sans-serif; }
+    header { background: var(--night); color: #dcefe3; padding: .9rem 0; font-size: .9rem; }
+    header a { color: #f4fff8; }
+    .wrap { max-width: 56rem; margin: auto; padding: 0 1rem; }
+    main { margin: 1.5rem auto 3rem; padding: clamp(1rem, 3vw, 2rem); background: var(--card);
+      border: 1px solid var(--line); border-radius: .8rem; }
+    h1, h2, h3 { font-family: Georgia, serif; line-height: 1.2; }
+    h1 { margin-top: 0; font-size: clamp(1.8rem, 1.3rem + 2.2vw, 2.6rem); overflow-wrap: anywhere; }
+    a { color: var(--green); text-underline-offset: .18em; overflow-wrap: anywhere; }
+    code { background: var(--code); padding: .05em .3em; border-radius: .25em; font-size: .9em; }
+    pre { background: var(--code); padding: .8rem 1rem; border-radius: .5rem; overflow-x: auto; }
+    pre code { background: none; padding: 0; }
+    .table-wrap { overflow-x: auto; margin: 1rem 0; }
+    table { border-collapse: collapse; min-width: 100%; font-size: .92rem; }
+    th, td { border: 1px solid var(--line); padding: .4rem .6rem; text-align: left; vertical-align: top; }
+    th { background: var(--code); }
+    blockquote { margin: 1rem 0; padding: .2rem 1rem; border-left: 3px solid var(--green); color: var(--muted); }
+    footer { color: var(--muted); font-size: .85rem; padding-bottom: 2rem; }
+  </style>
+</head>
+<body>
+  <header><div class="wrap"><a href="index.html">Documentation</a> · Model Builder — Qualifier Field Cheat‑Sheet</div></header>
+  <div class="wrap">
+    <main>
+<h1 id="model-builder--qualifier-field-cheatsheet">Model Builder — Qualifier Field Cheat‑Sheet</h1>
+<p>Adding a <strong>qualifier‑sourced field</strong> to a reified statement class (e.g. giving
+<code>Nomination</code> a <code>year</code>, <code>forWork</code>, or <code>edition</code> field). This is the part the main
+<code>modelbuilder-guide.txt</code> doesn't cover. Print this; it's stop/start‑safe.</p>
+<p>Mental model: a reified class (one with <strong>Reify from</strong> set) turns each statement
+of a property (Oscar <code>Nomination</code> = each <code>nominated for</code> / <strong>P1411</strong> statement)
+into a record. Its fields come from the statement's <strong>qualifiers</strong>:
+<code>year ← P585</code>, <code>forWork ← P1686</code>, <code>edition ← P805</code> — all siblings on the same
+statement.</p>
+<hr>
+<h2 id="window-map-only-what-you-need-here">Window map (only what you need here)</h2>
+<ul>
+<li><strong>Left — "Domain &amp; Classes"</strong>: the class tree + buttons
+<code>Rename class | Add class | Add field | Suggest facets | Remove</code>.</li>
+<li><strong>Right — "Configuration"</strong>: editor for whatever you select —
+<ul>
+<li>select a <strong>reified class</strong> → the <strong>"Statement class"</strong> panel (read‑only
+derived view: <em>Identity / Roles / Dedup key / Qualifier fields</em>).</li>
+<li>select a <strong>field</strong> → the <strong>field editor</strong>.</li>
+</ul>
+</li>
+<li><strong>Toolbar</strong>: <code>Generate class instances</code> (selected class) · <code>Generate domain</code> (all
+classes) · <code>Remap (no download)</code> · <code>Save domain</code> · <code>Show rule tree</code> ·
+<code>Show query logs</code> · <code>Depth</code>.</li>
+</ul>
+<hr>
+<h2 id="steps--add-a-qualifier-field">Steps — add a qualifier field</h2>
+<ol>
+<li><strong>Left tree → select the reified class</strong> (e.g. <code>Nomination</code>).
+Glance at the <strong>Statement class</strong> panel on the right: <em>Statement property</em>
+should be the reified property (P1411), and <em>Qualifier fields</em> lists what's
+already mapped (<code>year (P585)</code>, <code>forWork (P1686)</code>, …).</li>
+<li>Click <strong><code>Add field</code></strong> (adds an AUTO field to that class).</li>
+<li>In the <strong>field editor</strong> (right), set:
+| Row | Set to | Note |
+|---|---|---|
+| <strong>Field name:</strong> | <code>edition</code> | becomes the JSON key |
+| <strong>Holds:</strong> | <code>Entity</code> | (or Date/String/Number for a scalar qualifier) |
+| <strong>Of class:</strong> | <code>Edition</code> | pick <strong><code>New class...</code></strong> to create it; Entity only |
+| <strong>Count:</strong> | <code>Single</code> | (Collection for a multi‑valued qualifier) |
+| <strong>Qualifier of:</strong> | <code>P805</code> | ← <strong>the key</strong> — this makes it a qualifier field |
+| <strong>Property:</strong> | <em>(leave blank)</em> | qualifier fields don't use the statement value |
+| <strong>Found on:</strong> | <em>(leave default)</em> | not used for qualifiers |</li>
+<li>Click <strong><code>Apply field source</code></strong> (watch for the confirmation next to the button).</li>
+<li><strong>Verify</strong> — re‑select the class; the <strong>Statement class</strong> panel should now
+list your field under <strong>Qualifier fields</strong>. Also read <strong>Roles</strong> and
+<strong>Dedup key</strong> (see the gotcha below).</li>
+</ol>
+<hr>
+<h2 id="regenerate">Regenerate</h2>
+<ul>
+<li>A new qualifier is <strong>new network data</strong> → use <strong><code>Generate domain</code></strong> (full
+re‑download). <strong>Not</strong> <code>Remap</code> — that re‑runs transforms on the <em>cached</em> pool
+and won't fetch the new PID.</li>
+<li>Set <strong>Depth ≥ 1</strong> if the qualifier's target class has its own fields to load
+(see the optional year step below).</li>
+<li><strong><code>Save domain</code></strong> → writes <code>model.json</code> / <code>ruletree.json</code> / <code>snapshot.json</code>
+under <code>data/wikidata/&lt;key&gt;/</code>.</li>
+</ul>
+<hr>
+<h2 id="-gotcha--entity-qualifiers-become-roles--identitykey-members">⚠ Gotcha — entity qualifiers become ROLES + identity‑key members</h2>
+<p>The reifier (<code>ModelStatementReifications</code>) treats a <strong>single‑ENTITY</strong> qualifier
+as a <strong>role</strong> <em>and</em> puts it in the <strong>dedup identity key</strong> — that's correct for
+<code>forWork</code> (it defines the atom). A <strong>DATE</strong> qualifier (<code>year</code>) is deliberately
+kept <strong>out</strong> of the key (it's a shared <em>attribute</em>, often missing on one copy).</p>
+<p>An entity qualifier that is really an <strong>attribute</strong> — like the ceremony
+<strong>edition</strong> (same for every nominee of a ceremony) — will therefore land in the
+identity key. If its PID (<code>P805</code>) is absent on one denormalized copy (the
+person‑side vs work‑side statement), those copies <strong>split into duplicates</strong>.</p>
+<ul>
+<li><strong>Check after regen</strong>: the <code>Nomination</code> count, and whether <code>edition</code> shows in
+<strong>Roles / Dedup key</strong> in the Statement class panel.</li>
+<li><strong>Clean fix (code)</strong>: treat entity‑<em>attribute</em> qualifiers like the DATE <code>year</code>
+— keep them out of the roles + key. Small <code>ModelStatementReifications</code> tweak —
+ask Claude if duplicates appear.</li>
+</ul>
+<hr>
+<h2 id="worked-example--edition-on-nomination">Worked example — <code>edition</code> on <code>Nomination</code></h2>
+<p><code>statement is subject of</code> (<strong>P805</strong>) → the ceremony (<code>98th Academy Awards</code>),
+which carries a date → the year. It's a sibling qualifier to <code>forWork</code> (P1686),
+covers <strong>99.5%</strong> of nominations (winners <em>and</em> losers), and is a real dimension
+(facet/group by ceremony).</p>
+<ul>
+<li>Field: <code>edition</code> · Holds <code>Entity</code> · Of class <code>Edition</code> (new) · Count <code>Single</code>
+· Qualifier of <code>P805</code> → <strong>Apply</strong> → <strong>Generate domain</strong> (Depth 1) →
+<strong>Save domain</strong>.</li>
+<li><strong>Fill <code>year</code> from the edition (optional, same pass)</strong>: on the new <code>Edition</code>
+class, <strong>Add field</strong> <code>date</code> · Holds <code>Date</code> · Property <code>P585</code>, and generate at
+<strong>Depth ≥ 1</strong> so the ceremony's own date loads. Then <code>year</code> can derive from
+<code>edition.date</code>. Without this, <code>edition</code> arrives as a bare <code>"98th Academy Awards"</code> reference — the dimension only, no year yet.</li>
+</ul>
+<p>Qualifier PID reference: <code>year = P585</code> · <code>forWork = P1686</code> · <code>edition = P805</code>
+(all on the same <code>nominated for</code> (P1411) / <code>award received</code> (P166) statement).</p>
+
+    </main>
+    <footer>Generated from <code>docs/modelbuilder-qualifier-cheatsheet.md</code>; edit the Markdown, not this page.</footer>
+  </div>
+</body>
+</html>

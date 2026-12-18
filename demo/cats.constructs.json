@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "constructs": [
+    {
+      "declarationId": "decl:1c998ccc-1104-4d40-b7fd-688cfcbd1916",
+      "name": "MammalSpecies",
+      "kind": "CLASS",
+      "artifact": "cats.snapshot.json"
+    },
+    {
+      "declarationId": "decl:a9e80dbb-f100-432a-a668-994c3c1be6d8",
+      "name": "AncestorTaxonDiscovery",
+      "kind": "GRAPH",
+      "artifact": ""
+    },
+    {
+      "declarationId": "decl:e5331b48-ba5d-4611-a6e4-0d516d9222b9",
+      "name": "Taxon",
+      "kind": "CLASS",
+      "artifact": "cats.snapshot.json"
+    },
+    {
+      "declarationId": "decl:960e0600-84cc-4d45-879b-9e4c3462385d",
+      "name": "Discovery",
+      "kind": "CLASS",
+      "artifact": "cats.snapshot.json"
+    },
+    {
+      "declarationId": "decl:403f9ae2-4696-3cac-9507-9b962b5bc3cd",
+      "name": "Owner",
+      "kind": "CLASS",
+      "artifact": "cats.snapshot.json"
+    },
+    {
+      "declarationId": "decl:77dc6386-8693-4268-864a-2b2eb4bcbb44",
+      "name": "Discoverer",
+      "kind": "CLASS",
+      "artifact": "cats.snapshot.json"
+    },
+    {
+      "declarationId": "decl:8bc9f38d-d5bf-4c60-a752-7e70331b6613",
+      "name": "Person",
+      "kind": "CLASS",
+      "artifact": "cats.snapshot.json"
+    },
+    {
+      "declarationId": "decl:9bd23022-231c-30ce-b125-183ee2d31295",
+      "name": "Name",
+      "kind": "CLASS",
+      "artifact": "cats.snapshot.json"
+    },
+    {
+      "declarationId": "decl:ad427201-fa3f-467e-a6bb-a375711937f9",
+      "name": "CountryOfCitizenship",
+      "kind": "SELECTION",
+      "artifact": "cats.model.json"
+    }
+  ]
+}

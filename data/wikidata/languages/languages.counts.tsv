@@ -1,0 +1,11 @@
+# Languages — per-class counts, one row per save
+# counts every saved entity by class membership (ids include statement ids); classes overlap, so columns may exceed total
+2026-12-09T15:51:59	total=789	Language=414	LanguageFamily=375
+2026-12-14T22:38:52	total=861	Language=487	LanguageFamily=376
+2026-12-15T08:03:18	total=861	Language=487	LanguageFamily=376
+2026-12-15T08:48:29	total=13399	Language=8385	LanguageFamily=5070
+2026-12-15T09:16:22	total=13399	Language=8385	LanguageFamily=5070
+2026-12-15T17:17:44	total=13397	Language=8384	LanguageFamily=5070
+2026-12-15T18:43:22	total=15652	Language=8384	LanguageFamily=5070	SpeakerCount=2255
+2026-12-16T09:56:17	total=15652	Language=8384	LanguageFamily=5070	SpeakerCount=2255
+2026-12-18T08:39:21	total=15652	Language=8384	LanguageFamily=5069	SpeakerCount=2255	RegionalLanguageGroup=1

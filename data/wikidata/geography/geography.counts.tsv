@@ -1,0 +1,10 @@
+# Geography — per-class counts, one row per save
+# counts every saved entity by class membership (ids include statement ids); classes overlap, so columns may exceed total
+2026-12-13T00:08:50	total=81	River=81
+2026-12-13T00:24:39	total=124	River=81	BodyOfWater=43
+2026-12-13T00:55:57	total=124	River=81	BodyOfWater=43
+2026-12-13T04:54:02	total=124	River=81	BodyOfWater=43
+2026-12-13T09:24:35	total=124	River=81	BodyOfWater=43
+2026-12-13T11:23:50	total=1914	River=1000	BodyOfWater=914
+2026-12-13T13:22:58	total=1914	River=1027	BodyOfWater=887
+2026-12-13T22:02:46	total=1915	River=1027	BodyOfWater=888

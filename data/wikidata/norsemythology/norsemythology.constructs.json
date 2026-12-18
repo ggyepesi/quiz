@@ -1,0 +1,120 @@
+{
+  "version" : 1,
+  "constructs" : [ {
+    "declarationId" : "decl:44a3fc15-b391-4fae-9a7d-f50c7bd1c507",
+    "name" : "NorseCharacter",
+    "kind" : "CLASS",
+    "artifact" : "norsemythology.snapshot.json"
+  }, {
+    "declarationId" : "decl:405bc35f-7a0d-4e26-9119-680939b34566",
+    "name" : "NorseDeity",
+    "kind" : "CLASS",
+    "artifact" : "norsemythology.snapshot.json"
+  }, {
+    "declarationId" : "decl:e1486c2b-ab50-4756-b834-53f86889feeb",
+    "name" : "Jotunn",
+    "kind" : "CLASS",
+    "artifact" : "norsemythology.snapshot.json"
+  }, {
+    "declarationId" : "decl:0a68c036-7e7a-46ce-b2ad-22bed0bbcbbe",
+    "name" : "NorseGiant",
+    "kind" : "CLASS",
+    "artifact" : "norsemythology.snapshot.json"
+  }, {
+    "declarationId" : "decl:6deaa4bc-9029-4a6b-8e4f-9035ff95f853",
+    "name" : "NorseDwarf",
+    "kind" : "CLASS",
+    "artifact" : "norsemythology.snapshot.json"
+  }, {
+    "declarationId" : "decl:bc09a558-b7fe-4491-b672-ac77d860b004",
+    "name" : "NorseCreature",
+    "kind" : "CLASS",
+    "artifact" : "norsemythology.snapshot.json"
+  }, {
+    "declarationId" : "decl:7cf25aed-0788-4829-b9d2-59b6bded291e",
+    "name" : "NorseAnimal",
+    "kind" : "CLASS",
+    "artifact" : "norsemythology.snapshot.json"
+  }, {
+    "declarationId" : "decl:f1512696-4799-4f5e-be39-ddda0d23fdff",
+    "name" : "NorseLocation",
+    "kind" : "CLASS",
+    "artifact" : "norsemythology.snapshot.json"
+  }, {
+    "declarationId" : "decl:590be49d-9028-4728-8d52-84c91abfc2cc",
+    "name" : "NorseRealm",
+    "kind" : "CLASS",
+    "artifact" : "norsemythology.snapshot.json"
+  }, {
+    "declarationId" : "decl:446c9be5-633e-4b32-a78a-9dc5a49272db",
+    "name" : "NorseArtifact",
+    "kind" : "CLASS",
+    "artifact" : "norsemythology.snapshot.json"
+  }, {
+    "declarationId" : "decl:38daeafe-f328-4b83-bf7e-bb22f417bbd2",
+    "name" : "NorseEvent",
+    "kind" : "CLASS",
+    "artifact" : "norsemythology.snapshot.json"
+  }, {
+    "declarationId" : "decl:0fb75b83-d15c-40ca-b531-c7562abf60f0",
+    "name" : "NorseGroup",
+    "kind" : "CLASS",
+    "artifact" : "norsemythology.snapshot.json"
+  }, {
+    "declarationId" : "decl:481862c7-c465-4c16-976c-dca7f85c737a",
+    "name" : "NorseWork",
+    "kind" : "CLASS",
+    "artifact" : "norsemythology.snapshot.json"
+  }, {
+    "declarationId" : "decl:7b29bd16-a901-4193-bb41-b67a7ed2d1ea",
+    "name" : "NorseLiteraryWork",
+    "kind" : "CLASS",
+    "artifact" : "norsemythology.snapshot.json"
+  }, {
+    "declarationId" : "decl:22e6829a-abd0-49dd-8481-0d9fc20843c2",
+    "name" : "MythologicalEntity",
+    "kind" : "CLASS",
+    "artifact" : "norsemythology.snapshot.json"
+  }, {
+    "declarationId" : "decl:d5846930-1721-45f7-84c3-5dcea475a221",
+    "name" : "MythologicalWork",
+    "kind" : "CLASS",
+    "artifact" : "norsemythology.snapshot.json"
+  }, {
+    "declarationId" : "decl:7f6c8794-2491-4ad7-9fc2-f62b5d254976",
+    "name" : "MythologicalBeing",
+    "kind" : "CLASS",
+    "artifact" : "norsemythology.snapshot.json"
+  }, {
+    "declarationId" : "decl:2a292dd1-3064-4aea-8128-532f71dd32ea",
+    "name" : "MythologicalEvent",
+    "kind" : "CLASS",
+    "artifact" : "norsemythology.snapshot.json"
+  }, {
+    "declarationId" : "decl:77a1d5ce-5498-42a8-9348-731457633fae",
+    "name" : "MythologicalLocation",
+    "kind" : "CLASS",
+    "artifact" : "norsemythology.snapshot.json"
+  }, {
+    "declarationId" : "decl:2c8710d1-444d-4b85-b0cd-782e12e9a26d",
+    "name" : "MythologicalCharacter",
+    "kind" : "CLASS",
+    "artifact" : "norsemythology.snapshot.json"
+  }, {
+    "declarationId" : "decl:b1d11c5c-d508-438f-b37b-c7d6024f5428",
+    "name" : "MythologicalCreature",
+    "kind" : "CLASS",
+    "artifact" : "norsemythology.snapshot.json"
+  }, {
+    "declarationId" : "decl:44968ef7-f3b0-40da-925e-ddfd83447a34",
+    "name" : "MythologicalArtifact",
+    "kind" : "CLASS",
+    "artifact" : "norsemythology.snapshot.json"
+  }, {
+    "declarationId" : "decl:8845f254-ab9f-4749-997e-2d72a7369f02",
+    "name" : "MythologicalGroup",
+    "kind" : "CLASS",
+    "artifact" : "norsemythology.snapshot.json"
+  } ],
+  "snapshotSignature" : "model-v2:a322c9f6129307ad3daeabf30064210ba97f7cb4a37759a13adea7211a962d79"
+}

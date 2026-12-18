@@ -1,0 +1,293 @@
+<!doctype html>
+<!-- Generated from declaration-change-plans.md by DocsHtmlIsGeneratedTest. Edit the Markdown, then regenerate. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Declaration change plans · quiz docs</title>
+  <style>
+    :root { color-scheme: light; --paper: #f6f7f3; --card: #fff; --ink: #182721;
+      --muted: #485c51; --green: #176043; --line: #d6e1d9; --night: #143629; --code: #eef2ee; }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) { --paper: #121716; --card: #1a2120; --ink: #e3e9e6;
+        --muted: #9aa8a3; --green: #6cc4b2; --line: #2e3836; --night: #0e2219; --code: #222b29;
+        color-scheme: dark; }
+    }
+    :root[data-theme="dark"] { --paper: #121716; --card: #1a2120; --ink: #e3e9e6;
+      --muted: #9aa8a3; --green: #6cc4b2; --line: #2e3836; --night: #0e2219; --code: #222b29;
+      color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.6 system-ui, sans-serif; }
+    header { background: var(--night); color: #dcefe3; padding: .9rem 0; font-size: .9rem; }
+    header a { color: #f4fff8; }
+    .wrap { max-width: 56rem; margin: auto; padding: 0 1rem; }
+    main { margin: 1.5rem auto 3rem; padding: clamp(1rem, 3vw, 2rem); background: var(--card);
+      border: 1px solid var(--line); border-radius: .8rem; }
+    h1, h2, h3 { font-family: Georgia, serif; line-height: 1.2; }
+    h1 { margin-top: 0; font-size: clamp(1.8rem, 1.3rem + 2.2vw, 2.6rem); overflow-wrap: anywhere; }
+    a { color: var(--green); text-underline-offset: .18em; overflow-wrap: anywhere; }
+    code { background: var(--code); padding: .05em .3em; border-radius: .25em; font-size: .9em; }
+    pre { background: var(--code); padding: .8rem 1rem; border-radius: .5rem; overflow-x: auto; }
+    pre code { background: none; padding: 0; }
+    .table-wrap { overflow-x: auto; margin: 1rem 0; }
+    table { border-collapse: collapse; min-width: 100%; font-size: .92rem; }
+    th, td { border: 1px solid var(--line); padding: .4rem .6rem; text-align: left; vertical-align: top; }
+    th { background: var(--code); }
+    blockquote { margin: 1rem 0; padding: .2rem 1rem; border-left: 3px solid var(--green); color: var(--muted); }
+    footer { color: var(--muted); font-size: .85rem; padding-bottom: 2rem; }
+  </style>
+</head>
+<body>
+  <header><div class="wrap"><a href="index.html">Documentation</a> · Declaration change plans</div></header>
+  <div class="wrap">
+    <main>
+<h1 id="declaration-change-plans">Declaration change plans</h1>
+<p>Status: reviewed against the code; corrected below. Implementation follows.</p>
+<p>The first version is deliberately smaller than the design that was agreed. Four things
+were cut because the code already answers them, answers them differently, or was never
+asked: see <em>What review changed</em> at the end.</p>
+<h2 id="purpose">Purpose</h2>
+<p>Copy and Remove are changes to a connected model, not operations on one isolated class.
+Before either action mutates anything, ModelBuilder must compute and show the complete
+declaration impact: deep class dependencies, owned rules and selections, target conflicts,
+and references that would otherwise be orphaned.</p>
+<p>The UI does not derive these answers. One model-level construct computes them; the dialog
+renders that result; Apply executes that exact result.</p>
+<h2 id="the-declaration-graph">The declaration graph</h2>
+<p><code>ModelDeclarationGraph</code> is the single index of declarations and their relationships.
+Its nodes are:</p>
+<ul>
+<li>classes;</li>
+<li>fields, including nested fields;</li>
+<li>selections;</li>
+<li>entity-kind rules.</li>
+</ul>
+<p>It records two kinds of edge.</p>
+<h3 id="ownership">Ownership</h3>
+<p>An owned declaration has no useful independent meaning when its owner is removed:</p>
+<ul>
+<li>class owns its fields recursively;</li>
+<li>class owns entity-kind rules that classify entities as that class;</li>
+<li>a role selection is owned by its declared class/field production site.</li>
+</ul>
+<p>Owned declarations follow their owner in both Copy and Remove.</p>
+<h3 id="reference">Reference</h3>
+<p>A reference means the source declaration needs the target to remain valid:</p>
+<ul>
+<li>class extends base class;</li>
+<li>entity field targets class or selection;</li>
+<li>statement source names a source class or value selection;</li>
+<li>aggregate source names its source class;</li>
+<li>source bindings name their class, field or selection target;</li>
+<li>any other declaration reference already validated by <code>GeneratedProjectModelValidator</code>.</li>
+</ul>
+<p>Reference edges have a path and a readable reason, for example:</p>
+<pre><code class="language-text">NobelPrize.laureates → Laureate
+Person.structuredName → Name
+Person classification rule → Person
+</code></pre>
+<p>The graph must reuse the model's existing reference-resolution rules. It must not introduce
+a second name-only interpretation of class, field or selection ownership.</p>
+<h2 id="one-plan-shape">One plan shape</h2>
+<p><code>DeclarationChangePlan</code> is immutable and contains:</p>
+<ul>
+<li>operation: <code>COPY</code> or <code>REMOVE</code>;</li>
+<li>requested declaration;</li>
+<li>ordered effects;</li>
+<li>blocking problems;</li>
+<li>the exact source and target projects where applicable.</li>
+</ul>
+<p>Each effect contains:</p>
+<ul>
+<li>declaration kind and visible name;</li>
+<li>action: <code>ADD</code>, <code>REPLACE</code>, <code>REMOVE</code>, <code>RETAIN</code>, <code>ORPHAN</code>, or <code>BLOCK</code>;</li>
+<li>reason;</li>
+<li>the dependency path from the requested class.</li>
+</ul>
+<p><code>RETAIN</code> is what a dependency the target already has is called when the user chooses not
+to bring it — the existing declaration stays and the copy binds to it. That choice is the
+dependency checkbox, which already exists and is tested. <code>RETAIN</code> is not a policy, not a
+compatibility check between two declarations, and not a third answer to "this name is
+already here": that question has two answers, replace or cancel.</p>
+<p><code>ORPHAN</code> reports a reference that will be left pointing at nothing. It does not stop the
+operation — see <em>Orphaned references</em> below.</p>
+<p><code>BLOCK</code> is reserved for what genuinely cannot be done, and is an answer rather than an
+exception discovered after confirmation. Today that is exactly two things: removing the
+root class, and importing a class whose name a local declaration already holds. A plan
+with blocking effects cannot be applied.</p>
+<h2 id="copy-semantics">Copy semantics</h2>
+<p>Copy follows the requested class forward through its complete required closure:</p>
+<ol>
+<li>the requested class;</li>
+<li>every required class dependency, recursively;</li>
+<li>fields owned by those classes;</li>
+<li>entity-kind rules owned by those classes;</li>
+<li>required selections.</li>
+</ol>
+<p>Incoming references do not follow the copy. A class that happens to refer to <code>Person</code> is not
+part of copying <code>Person</code>; the dialog may state this boundary, but it is not an effect.</p>
+<p>The target owns everything copied. There is no remaining relationship to the source.</p>
+<p>For every same-name target declaration, the plan says <code>REPLACE</code>; otherwise it says <code>ADD</code>.
+Replacement is never implicit in the dialog. The user either confirms the shown replacement
+or cancels — the two answers an ordinary paste offers. A dependency the user deselects is
+<code>RETAIN</code>: what is already there stays, and the copy binds to it.</p>
+<p>A class the source only IMPORTS cannot be copied from it. The source does not own that
+class, so the copy is taken from the model that does. This is already how the workbench
+behaves and the plan states it rather than re-deriving it.</p>
+<p>Example:</p>
+<pre><code class="language-text">Copy Person from Oscars to Person
+
+Classes
+  ADD      Person                 requested
+  ADD      Name                   Person.structuredName → Name
+
+Rules
+  ADD      P31 = Q5 → Person      owned by Person
+
+Selections
+  (none)
+</code></pre>
+<h2 id="remove-semantics">Remove semantics</h2>
+<p>Remove begins with the selected class and its owned declarations. It then walks references
+in the reverse direction.</p>
+<p>Owned consequences are safe members of the same removal:</p>
+<ul>
+<li>all fields of the removed class;</li>
+<li>its entity-kind rules;</li>
+<li>role selections owned exclusively by its fields.</li>
+</ul>
+<h3 id="orphaned-references">Orphaned references</h3>
+<p>Incoming references are never silently deleted, and they do not block the removal either.
+They are listed as <code>ORPHAN</code> effects, in full, before Apply.</p>
+<p>Blocking them would take a stricter position than the model itself holds. An entity field
+whose target class is gone is a WARNING and the project stays valid:</p>
+<pre><code class="language-text">AFTER removal, valid=true
+WARNING: Award.recipient: Referenced entity class 'Person' is not modeled;
+         the field renders as a string.
+</code></pre>
+<p>That is a recoverable state the validator already describes, with a stated consequence.
+Refusing the removal would be a second, stricter reading of one fact — the thing this
+design forbids itself two sections earlier. So Remove shows every orphan path and lets the
+reader decide, and the warning that follows is the standing reminder.</p>
+<p>If orphaning should instead be fatal, the fix is to make the validator say so; it is not to
+disagree with it here.</p>
+<h3 id="cascade-is-not-in-the-first-version">Cascade is not in the first version</h3>
+<p>Removing the referencing classes too, recursively, is deliberately left out. With orphans
+reported rather than blocking, nothing forces it: the reader can remove what they meant to
+remove and see exactly what it cost. Cascade is also the part most likely to take away
+declarations the reader was not thinking about, which is a poor thing to build before
+anyone has asked for it. A root class can never be removed at all.</p>
+<p>Shared declarations are not removed merely because they become unused. An unreferenced
+vocabulary can be cleaned up later by an explicit Remove action; unused is not owned.</p>
+<h3 id="removing-an-imported-class">Removing an imported class</h3>
+<p>Removing a class this project IMPORTS is a different operation and the plan must say so. It
+drops the import reference; it removes nothing from the model that owns the class, and it
+has no owned consequences here, because the declarations belong to that model. Its effects
+are the reference itself and any local <code>ORPHAN</code> left behind.</p>
+<p>Example:</p>
+<pre><code class="language-text">Remove Person
+
+Classes
+  REMOVE   Person                 requested
+
+Rules
+  REMOVE   P31 = Q5 → Person      owned by Person
+
+References left pointing at nothing
+  ORPHAN   Award.recipient        field targets Person
+                                  renders as a string until retargeted
+</code></pre>
+<p>The removal applies. <code>Award.recipient</code> keeps its name and becomes a string field, and the
+project's own validation carries the reminder from then on.</p>
+<p>Removing an imported class is the reference and nothing else:</p>
+<pre><code class="language-text">Remove Person   (imported from the People model)
+
+Imports
+  REMOVE   People.Person          this project stops using it
+
+References left pointing at nothing
+  ORPHAN   Award.recipient        field targets Person
+</code></pre>
+<p>Nothing is removed from People. Its Person, its fields and its rules are untouched, because
+they were never this project's to remove.</p>
+<h2 id="dialogs">Dialogs</h2>
+<p>Copy and Remove use the same plan renderer with operation-specific wording. Sections list
+actual declarations, never only counts:</p>
+<ul>
+<li>requested class;</li>
+<li>dependent classes;</li>
+<li>rules;</li>
+<li>selections;</li>
+<li>replacements;</li>
+<li>references left pointing at nothing;</li>
+<li>blockers, when there are any.</li>
+</ul>
+<p>Replacements and orphans are stated where they will be read, not below a screenful of
+description in a scrolling box. The line that says work will be lost is the one a reader
+must not have to go looking for.</p>
+<p>The confirmation button names the action (<code>Copy 2 classes</code>, <code>Remove Person and 1 rule</code>) and
+is disabled only when the plan contains <code>BLOCK</code> effects — never for an orphan, which is a
+consequence to be seen rather than a refusal. Nothing mutates while the dialog is open.</p>
+<h2 id="application">Application</h2>
+<p>The plan applies to a deep copy of the target model, validates the complete result, and only
+then replaces the live model. Preview and Apply must not recompute different closures.</p>
+<p>There is no stale-plan guard. The dialogs are modal and nothing else writes to the model
+while one is open, so the state it would detect cannot arise; detecting it would need a
+model version that does not exist. If a background writer ever appears, this is where it
+would be answered.</p>
+<p><code>ClassImportPlan</code> must not remain as a second dependency derivation. Its closure logic is
+factored into <code>ModelDeclarationGraph</code> and Copy delegates to <code>DeclarationChangePlan</code>.</p>
+<p>That closure has THREE callers, not two. Besides Copy and Remove, <code>ModelImportResolver</code>
+asks it for <code>dependencyClassNames()</code> every time an importing project is loaded — so it is
+on the path that opens Nobel and Oscars, and a change in what it returns changes what those
+domains resolve. Import uses the same forward closure but persists a live model reference
+instead of copied effects.</p>
+<h2 id="forcing-tests">Forcing tests</h2>
+<p>At minimum, tests establish that:</p>
+<ul>
+<li>a deep dependency chain is listed in order;</li>
+<li>copying <code>Person</code> includes <code>Name</code> and the <code>Q5</code> kind rule;</li>
+<li>incoming references are not copied;</li>
+<li>removing a class removes its owned rule;</li>
+<li>removing a referenced class reports every orphan path;</li>
+<li>cascade is recursive and refuses to absorb the root;</li>
+<li>a shared selection is retained;</li>
+<li>conflicts are visible as <code>REPLACE</code>, never discovered only during Apply;</li>
+<li>preview and Apply use the same effects;</li>
+<li>an orphaned reference is reported and the removal still applies;</li>
+<li>removing an imported class drops the reference and touches the owning model not at all;</li>
+<li>copying is refused from a project that only imports the class;</li>
+<li>the root class cannot be removed;</li>
+<li>resolving an importing project yields the same classes as before the closure moved,
+since <code>ModelImportResolver</code> shares it — Nobel and Oscars are the cases that matter.</li>
+</ul>
+<h2 id="what-review-changed">What review changed</h2>
+<p>The design was written before the reference-import work landed and against assumptions the
+code does not share. Four things were cut:</p>
+<ul>
+<li><strong><code>RETAIN</code> as a policy.</strong> It was <code>ConflictPolicy.REUSE_TARGET</code> under another name, and
+that was deleted deliberately: a name already here is replaced or the operation is
+cancelled. <code>RETAIN</code> survives only as the word for a deselected dependency.</li>
+<li><strong>Blocking on orphans.</strong> The validator calls an orphaned reference a warning and keeps
+the model valid. Blocking would have been a second opinion about one fact.</li>
+<li><strong>Cascade.</strong> Not forced once orphans are reported, and the most likely of these to remove
+something the reader did not intend.</li>
+<li><strong>The stale-plan guard.</strong> Modal dialogs; the state cannot arise.</li>
+</ul>
+<p>Two things were added: imported classes appear in both Copy and Remove, which the original
+did not mention although the workbench already treats them differently; and the closure's
+third caller is named, because it runs on every load of an importing project.</p>
+<h2 id="deliberately-outside-this-design">Deliberately outside this design</h2>
+<ul>
+<li>generated snapshots and their freshness;</li>
+<li>reverse tracking across saved domains;</li>
+<li>model versions or migration;</li>
+<li>automatic cleanup of merely unused declarations;</li>
+<li>inferred user choices during a cascade.</li>
+</ul>
+
+    </main>
+    <footer>Generated from <code>docs/declaration-change-plans.md</code>; edit the Markdown, not this page.</footer>
+  </div>
+</body>
+</html>

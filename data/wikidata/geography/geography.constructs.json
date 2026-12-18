@@ -1,0 +1,50 @@
+{
+  "version" : 1,
+  "constructs" : [ {
+    "declarationId" : "decl:486d3184-e6af-49a5-8059-f2a541056f76",
+    "name" : "River",
+    "kind" : "CLASS",
+    "artifact" : "geography.snapshot.json"
+  }, {
+    "declarationId" : "decl:ce15eb42-3d3e-4191-83c5-ab6f5d0115a7",
+    "name" : "BodyOfWater",
+    "kind" : "CLASS",
+    "artifact" : "geography.snapshot.json"
+  }, {
+    "declarationId" : "decl:7a3b479a-6edf-4a18-a1b1-2422ad88fc28",
+    "name" : "RiverBankLengths",
+    "kind" : "CLASS",
+    "artifact" : "geography.snapshot.json"
+  }, {
+    "declarationId" : "decl:0197ddb7-5739-30b0-a946-3ccd0da7e6f3",
+    "name" : "Countries:Country",
+    "kind" : "CLASS",
+    "artifact" : "geography.snapshot.json"
+  }, {
+    "declarationId" : "decl:e95b3e1f-b40d-3d73-8bf4-3f2d67c73bb8",
+    "name" : "Countries:Continent",
+    "kind" : "CLASS",
+    "artifact" : "geography.snapshot.json"
+  }, {
+    "declarationId" : "decl:53787a71-dba1-3388-ae4d-b2091b866649",
+    "name" : "Countries:Capital",
+    "kind" : "CLASS",
+    "artifact" : "geography.snapshot.json"
+  }, {
+    "declarationId" : "decl:724ffb7d-d844-34e2-a90a-e79168f2de6d",
+    "name" : "Countries:Currency",
+    "kind" : "CLASS",
+    "artifact" : "geography.snapshot.json"
+  }, {
+    "declarationId" : "decl:6835e996-94ef-3df9-89e1-cca5eaaebd9e",
+    "name" : "Languages:Language",
+    "kind" : "CLASS",
+    "artifact" : "geography.snapshot.json"
+  }, {
+    "declarationId" : "decl:0ce9ff5e-ed7c-3f34-b3da-f2ea8cda183f",
+    "name" : "Languages:LanguageFamily",
+    "kind" : "CLASS",
+    "artifact" : "geography.snapshot.json"
+  } ],
+  "snapshotSignature" : "model-v2:8846986858f10db276b365c7c8e84b7ef42dfea50cc5e7023deefa014aff669e"
+}

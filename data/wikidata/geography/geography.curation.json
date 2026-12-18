@@ -1,0 +1,329 @@
+{
+  "corrections" : [ {
+    "type" : "River",
+    "qid" : "Q1653",
+    "field" : "navigableBankLengthsByCountry",
+    "value" : [ {
+      "type" : "RiverBankLengths",
+      "id" : "danube-bank-length:Q183"
+    }, {
+      "type" : "RiverBankLengths",
+      "id" : "danube-bank-length:Q40"
+    }, {
+      "type" : "RiverBankLengths",
+      "id" : "danube-bank-length:Q214"
+    }, {
+      "type" : "RiverBankLengths",
+      "id" : "danube-bank-length:Q28"
+    }, {
+      "type" : "RiverBankLengths",
+      "id" : "danube-bank-length:Q224"
+    }, {
+      "type" : "RiverBankLengths",
+      "id" : "danube-bank-length:Q403"
+    }, {
+      "type" : "RiverBankLengths",
+      "id" : "danube-bank-length:Q219"
+    }, {
+      "type" : "RiverBankLengths",
+      "id" : "danube-bank-length:Q218"
+    }, {
+      "type" : "RiverBankLengths",
+      "id" : "danube-bank-length:Q217"
+    }, {
+      "type" : "RiverBankLengths",
+      "id" : "danube-bank-length:Q212"
+    } ],
+    "origin" : "manual",
+    "valueKind" : "reference[]",
+    "policy" : "REPLACE",
+    "source" : {
+      "kind" : "Danube Commission",
+      "entityId" : "Statistical Yearbook 2022, chart I.B",
+      "propertyId" : null,
+      "propertyLabel" : null,
+      "direction" : null,
+      "recordUrl" : "https://www.danubecommission.org/uploads/doc/2025/Stat_2022/en_stat_2022.pdf#page=7",
+      "evidence" : [ ]
+    }
+  } ],
+  "fieldDefinitions" : [ ],
+  "merges" : [ ],
+  "identityLinks" : [ ],
+  "sourceRecipes" : [ ],
+  "instances" : [ {
+    "type" : "RiverBankLengths",
+    "id" : "danube-bank-length:Q183",
+    "displayName" : "Germany",
+    "fields" : [ {
+      "field" : "country",
+      "value" : null,
+      "references" : [ {
+        "type" : "Countries:Country",
+        "id" : "Q183"
+      } ]
+    }, {
+      "field" : "leftBank",
+      "value" : 213,
+      "references" : [ ]
+    }, {
+      "field" : "rightBank",
+      "value" : 192,
+      "references" : [ ]
+    } ],
+    "source" : {
+      "kind" : "Danube Commission",
+      "entityId" : "Statistical Yearbook 2022, chart I.B",
+      "propertyId" : null,
+      "propertyLabel" : null,
+      "direction" : null,
+      "recordUrl" : "https://www.danubecommission.org/uploads/doc/2025/Stat_2022/en_stat_2022.pdf#page=7",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "RiverBankLengths",
+    "id" : "danube-bank-length:Q40",
+    "displayName" : "Austria",
+    "fields" : [ {
+      "field" : "country",
+      "value" : null,
+      "references" : [ {
+        "type" : "Countries:Country",
+        "id" : "Q40"
+      } ]
+    }, {
+      "field" : "leftBank",
+      "value" : 322,
+      "references" : [ ]
+    }, {
+      "field" : "rightBank",
+      "value" : 350,
+      "references" : [ ]
+    } ],
+    "source" : {
+      "kind" : "Danube Commission",
+      "entityId" : "Statistical Yearbook 2022, chart I.B",
+      "propertyId" : null,
+      "propertyLabel" : null,
+      "direction" : null,
+      "recordUrl" : "https://www.danubecommission.org/uploads/doc/2025/Stat_2022/en_stat_2022.pdf#page=7",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "RiverBankLengths",
+    "id" : "danube-bank-length:Q214",
+    "displayName" : "Slovakia",
+    "fields" : [ {
+      "field" : "country",
+      "value" : null,
+      "references" : [ {
+        "type" : "Countries:Country",
+        "id" : "Q214"
+      } ]
+    }, {
+      "field" : "leftBank",
+      "value" : 172,
+      "references" : [ ]
+    }, {
+      "field" : "rightBank",
+      "value" : 62,
+      "references" : [ ]
+    } ],
+    "source" : {
+      "kind" : "Danube Commission",
+      "entityId" : "Statistical Yearbook 2022, chart I.B",
+      "propertyId" : null,
+      "propertyLabel" : null,
+      "direction" : null,
+      "recordUrl" : "https://www.danubecommission.org/uploads/doc/2025/Stat_2022/en_stat_2022.pdf#page=7",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "RiverBankLengths",
+    "id" : "danube-bank-length:Q28",
+    "displayName" : "Hungary",
+    "fields" : [ {
+      "field" : "country",
+      "value" : null,
+      "references" : [ {
+        "type" : "Countries:Country",
+        "id" : "Q28"
+      } ]
+    }, {
+      "field" : "leftBank",
+      "value" : 275,
+      "references" : [ ]
+    }, {
+      "field" : "rightBank",
+      "value" : 378,
+      "references" : [ ]
+    } ],
+    "source" : {
+      "kind" : "Danube Commission",
+      "entityId" : "Statistical Yearbook 2022, chart I.B",
+      "propertyId" : null,
+      "propertyLabel" : null,
+      "direction" : null,
+      "recordUrl" : "https://www.danubecommission.org/uploads/doc/2025/Stat_2022/en_stat_2022.pdf#page=7",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "RiverBankLengths",
+    "id" : "danube-bank-length:Q224",
+    "displayName" : "Croatia",
+    "fields" : [ {
+      "field" : "country",
+      "value" : null,
+      "references" : [ {
+        "type" : "Countries:Country",
+        "id" : "Q224"
+      } ]
+    }, {
+      "field" : "rightBank",
+      "value" : 138,
+      "references" : [ ]
+    } ],
+    "source" : {
+      "kind" : "Danube Commission",
+      "entityId" : "Statistical Yearbook 2022, chart I.B",
+      "propertyId" : null,
+      "propertyLabel" : null,
+      "direction" : null,
+      "recordUrl" : "https://www.danubecommission.org/uploads/doc/2025/Stat_2022/en_stat_2022.pdf#page=7",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "RiverBankLengths",
+    "id" : "danube-bank-length:Q403",
+    "displayName" : "Serbia",
+    "fields" : [ {
+      "field" : "country",
+      "value" : null,
+      "references" : [ {
+        "type" : "Countries:Country",
+        "id" : "Q403"
+      } ]
+    }, {
+      "field" : "leftBank",
+      "value" : 358,
+      "references" : [ ]
+    }, {
+      "field" : "rightBank",
+      "value" : 450,
+      "references" : [ ]
+    } ],
+    "source" : {
+      "kind" : "Danube Commission",
+      "entityId" : "Statistical Yearbook 2022, chart I.B",
+      "propertyId" : null,
+      "propertyLabel" : null,
+      "direction" : null,
+      "recordUrl" : "https://www.danubecommission.org/uploads/doc/2025/Stat_2022/en_stat_2022.pdf#page=7",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "RiverBankLengths",
+    "id" : "danube-bank-length:Q219",
+    "displayName" : "Bulgaria",
+    "fields" : [ {
+      "field" : "country",
+      "value" : null,
+      "references" : [ {
+        "type" : "Countries:Country",
+        "id" : "Q219"
+      } ]
+    }, {
+      "field" : "rightBank",
+      "value" : 471,
+      "references" : [ ]
+    } ],
+    "source" : {
+      "kind" : "Danube Commission",
+      "entityId" : "Statistical Yearbook 2022, chart I.B",
+      "propertyId" : null,
+      "propertyLabel" : null,
+      "direction" : null,
+      "recordUrl" : "https://www.danubecommission.org/uploads/doc/2025/Stat_2022/en_stat_2022.pdf#page=7",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "RiverBankLengths",
+    "id" : "danube-bank-length:Q218",
+    "displayName" : "Romania",
+    "fields" : [ {
+      "field" : "country",
+      "value" : null,
+      "references" : [ {
+        "type" : "Countries:Country",
+        "id" : "Q218"
+      } ]
+    }, {
+      "field" : "leftBank",
+      "value" : 941,
+      "references" : [ ]
+    }, {
+      "field" : "rightBank",
+      "value" : 374,
+      "references" : [ ]
+    } ],
+    "source" : {
+      "kind" : "Danube Commission",
+      "entityId" : "Statistical Yearbook 2022, chart I.B",
+      "propertyId" : null,
+      "propertyLabel" : null,
+      "direction" : null,
+      "recordUrl" : "https://www.danubecommission.org/uploads/doc/2025/Stat_2022/en_stat_2022.pdf#page=7",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "RiverBankLengths",
+    "id" : "danube-bank-length:Q217",
+    "displayName" : "Moldova",
+    "fields" : [ {
+      "field" : "country",
+      "value" : null,
+      "references" : [ {
+        "type" : "Countries:Country",
+        "id" : "Q217"
+      } ]
+    }, {
+      "field" : "leftBank",
+      "value" : 0.34,
+      "references" : [ ]
+    } ],
+    "source" : {
+      "kind" : "Danube Commission",
+      "entityId" : "Statistical Yearbook 2022, chart I.B",
+      "propertyId" : null,
+      "propertyLabel" : null,
+      "direction" : null,
+      "recordUrl" : "https://www.danubecommission.org/uploads/doc/2025/Stat_2022/en_stat_2022.pdf#page=7",
+      "evidence" : [ ]
+    }
+  }, {
+    "type" : "RiverBankLengths",
+    "id" : "danube-bank-length:Q212",
+    "displayName" : "Ukraine",
+    "fields" : [ {
+      "field" : "country",
+      "value" : null,
+      "references" : [ {
+        "type" : "Countries:Country",
+        "id" : "Q212"
+      } ]
+    }, {
+      "field" : "leftBank",
+      "value" : 134,
+      "references" : [ ]
+    } ],
+    "source" : {
+      "kind" : "Danube Commission",
+      "entityId" : "Statistical Yearbook 2022, chart I.B",
+      "propertyId" : null,
+      "propertyLabel" : null,
+      "direction" : null,
+      "recordUrl" : "https://www.danubecommission.org/uploads/doc/2025/Stat_2022/en_stat_2022.pdf#page=7",
+      "evidence" : [ ]
+    }
+  } ]
+}

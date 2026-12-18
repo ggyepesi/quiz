@@ -1,0 +1,61 @@
+# Egyptian Gods — configuration graph (clean Build)
+
+## Overview
+box EgyptianDeity [fields folded]
+box DeityGroupMember
+box MaatAssessorRecord [fields folded]
+box DeityGroupDiscovery
+box OgdoadMemberAdmission
+box CavernDeityEntry [fields folded]
+box Group template · Groups of Egyptian deities (EgyptianDeityGroup) [fields folded]
+box Selection · Ogdoad only (selection:Ogdoad only)
+box Wikidata (datasource:Wikidata)
+box Wikipedia (datasource:Wikipedia)
+EgyptianDeity → DeityGroupMember: extends (inheritance)
+MaatAssessorRecord → DeityGroupMember: extends (inheritance)
+MaatAssessorRecord → EgyptianDeity: accepts (field)
+CavernDeityEntry → DeityGroupMember: extends (inheritance)
+CavernDeityEntry → EgyptianDeity: accepts (field)
+Group template · Groups of Egyptian deities (EgyptianDeityGroup) → DeityGroupMember: accepts (field)
+MaatAssessorRecord → Group template · Groups of Egyptian deities (EgyptianDeityGroup): 2 connections (default)
+CavernDeityEntry → Group template · Groups of Egyptian deities (EgyptianDeityGroup): 3 connections (default)
+Selection · Ogdoad only (selection:Ogdoad only) → OgdoadMemberAdmission: seeds graph discovery (default)
+OgdoadMemberAdmission → EgyptianDeity: sets population (default)
+Wikidata (datasource:Wikidata) → EgyptianDeity: 17 contributions (contribution)
+Wikidata (datasource:Wikidata) → MaatAssessorRecord: supplies names or identity (contribution)
+Wikidata (datasource:Wikidata) → CavernDeityEntry: supplies names or identity (contribution)
+Wikidata (datasource:Wikidata) → Group template · Groups of Egyptian deities (EgyptianDeityGroup): 4 contributions (contribution)
+Wikipedia (datasource:Wikipedia) → Group template · Groups of Egyptian deities (EgyptianDeityGroup): 5 contributions (contribution)
+Wikipedia (datasource:Wikipedia) → MaatAssessorRecord: proposes records (contribution)
+Wikipedia (datasource:Wikipedia) → CavernDeityEntry: proposes records (contribution)
+Wikipedia (datasource:Wikipedia) → EgyptianDeity: 3 contributions (contribution)
+EgyptianDeity → DeityGroupDiscovery: seeds graph discovery (default)
+DeityGroupDiscovery → Group template · Groups of Egyptian deities (EgyptianDeityGroup): sets population (default)
+
+## EgyptianDeityGroup fields in focus
+box DeityGroupMember
+box MaatAssessorRecord [fields folded]
+box CavernDeityEntry [fields folded]
+box Group template · Groups of Egyptian deities (EgyptianDeityGroup) [fields shown]
+box Field · Members (EgyptianDeityGroup.members)
+box Wikidata (datasource:Wikidata)
+box Wikipedia (datasource:Wikipedia)
+Group template · Groups of Egyptian deities (EgyptianDeityGroup) → Field · Members (EgyptianDeityGroup.members): uses as members (field)
+Field · Members (EgyptianDeityGroup.members) → DeityGroupMember: accepts (field)
+Wikidata (datasource:Wikidata) → Field · Members (EgyptianDeityGroup.members): supplies links or evidence (contribution)
+Wikipedia (datasource:Wikipedia) → Field · Members (EgyptianDeityGroup.members): 4 contributions (contribution)
+MaatAssessorRecord → Field · Members (EgyptianDeityGroup.members): review can link (default)
+CavernDeityEntry → Field · Members (EgyptianDeityGroup.members): review can link (default)
+
+## MaatAssessorRecord fields in focus
+box EgyptianDeity [fields folded]
+box MaatAssessorRecord [fields shown]
+box Field · Row Details (MaatAssessorRecord.rowDetails)
+box Field · Groups (MaatAssessorRecord.groups)
+box Field · Deities (MaatAssessorRecord.deities)
+box Group template · Groups of Egyptian deities (EgyptianDeityGroup) [fields folded]
+Field · Deities (MaatAssessorRecord.deities) → EgyptianDeity: accepts (field)
+Field · Groups (MaatAssessorRecord.groups) → Group template · Groups of Egyptian deities (EgyptianDeityGroup): member of (field)
+MaatAssessorRecord → Field · Row Details (MaatAssessorRecord.rowDetails): has field (field)
+MaatAssessorRecord → Field · Groups (MaatAssessorRecord.groups): has field (field)
+MaatAssessorRecord → Field · Deities (MaatAssessorRecord.deities): has field (field)

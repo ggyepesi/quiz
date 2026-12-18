@@ -1,0 +1,35 @@
+# Historical Positions — per-class counts, one row per save
+# counts every saved entity by class membership (ids include statement ids); classes overlap, so columns may exceed total
+2026-09-08T17:13:09	total=197	Position=197
+2026-09-08T17:28:14	total=198	Position=198
+2026-09-08T17:47:22	total=19834	AbstractPosition=19834
+2026-09-08T22:09:48	total=92282	AbstractPosition=92282
+2026-09-08T22:24:01	total=92282	AbstractPosition=92282
+2026-09-08T22:26:57	total=92282	AbstractPosition=92282
+2026-09-08T22:45:50	total=92282	AbstractPosition=92282
+2026-09-08T22:54:52	total=92282	AbstractPosition=92282
+2026-09-09T00:17:18	total=95540	Position=95540
+2026-09-11T23:53:01	total=75	PositionType=75
+2026-09-12T00:13:03	total=75	PositionType=75
+2026-09-12T00:37:23	total=75	PositionType=75
+2026-09-12T15:23:57	total=75	PositionType=75
+2026-09-12T16:50:46	total=92300	Position=92300
+2026-09-13T10:39:43	total=75	PositionType=75
+2026-09-15T22:33:46	total=1188	Position=1188
+2026-09-16T09:49:49	total=1314	Position=1314
+2026-09-16T11:04:09	total=1317	Position=1317
+2026-09-17T16:44:59	total=2615	GraphConstraint=1307	Position=1307	PositionDiscoveryStart=1
+2026-09-22T10:17:32	total=3223	Position=1915	GraphConstraint=1307	PositionDiscoveryStart=1
+2026-09-24T11:27:58	total=3227	Position=1505	GraphConstraint=1307	PositionWithHolders=438	ViewableGroup=4	PositionDiscoveryStart=1
+2026-09-24T17:24:21	total=3223	Position=1505	GraphConstraint=1307	PositionWithHolders=438	PositionDiscoveryStart=1
+2026-09-29T11:08:08	total=3223	Position=1505	GraphConstraint=1307	PositionWithHolders=438	PositionDiscoveryStart=1
+2026-09-29T11:53:29	total=3223	GraphConstraint=1307	Position=1290	PositionWithHolders=625	PositionDiscoveryStart=1
+2026-10-12T10:59:55	total=58158	OfficeHolding=32101	PositionHolder=23528	Position=2252	PositionWithHolders=190	PositionType=86	PositionDiscoveryStart=1
+2026-10-29T18:15:29	total=62552	OfficeHolding=34856	PositionHolder=25737	PositionWithHolders=963	Position=909	PositionType=86	PositionDiscoveryStart=1
+2026-10-30T07:03:30	total=62565	OfficeHolding=34868	PositionHolder=25738	PositionWithHolders=963	Position=909	PositionType=86	PositionDiscoveryStart=1
+2026-11-02T13:26:33	total=62653	OfficeHolding=34887	PositionHolder=25751	PositionWithHolders=1015	Position=913	PositionType=86	PositionDiscoveryStart=1
+2026-11-02T13:31:16	total=62653	OfficeHolding=34887	PositionHolder=25751	PositionWithHolders=1015	Position=913	PositionType=86	PositionDiscoveryStart=1
+2026-11-02T15:15:15	total=62605	OfficeHolding=34887	PositionHolder=25751	PositionWithHolders=961	Position=919	PositionType=86	PositionDiscoveryStart=1
+2026-11-02T16:08:40	total=62658	OfficeHolding=34887	PositionHolder=25751	Position=972	PositionWithHolders=961	PositionType=86	PositionDiscoveryStart=1
+2026-11-02T17:34:59	total=62672	OfficeHolding=34887	PositionHolder=25751	Position=1876	PositionType=86	PositionWithHolders=71	PositionDiscoveryStart=1
+2026-11-02T17:46:09	total=62087	OfficeHolding=34887	PositionHolder=25751	PositionWithHolders=1024	Position=338	PositionType=86	PositionDiscoveryStart=1

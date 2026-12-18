@@ -1,0 +1,295 @@
+<script>
+  import { onMount, tick } from 'svelte';
+  import { page } from '$app/state';
+  import { getDomains, getList, getViewable, getGroups } from '$lib/api.js';
+  import DomainClassPicker from '$lib/DomainClassPicker.svelte';
+  import { preferredClass, rememberClass } from '$lib/domainClassSelection.js';
+  import ViewableCard from '$lib/ViewableCard.svelte';
+
+  let domains = $state([]);
+  let type = $state(null);
+  let items = $state([]);
+  let selected = $state(null);
+  let selectedId = $state(null);
+  let content = $state(null);
+  let returnCards = $state.raw([]);
+  let windowCards = $state.raw([]);
+  let loadingList = $state(false);
+  let loadingCard = $state(false);
+  let error = $state(null);
+  let q = $state('');
+
+  let groups = $state(null);
+  let activeGroup = $state('');
+  let listRequest = 0;
+
+  const filtered = $derived(
+    items.filter((i) => i.name.toLowerCase().includes(q.toLowerCase()))
+  );
+  const cards = $derived(selected && !windowCards.includes(selected)
+    ? [...windowCards, selected] : windowCards);
+
+  onMount(async () => {
+    try {
+      domains = (await getDomains()) ?? [];
+      const linkedType = page.url.searchParams.get('type');
+      const linkedId = page.url.searchParams.get('id');
+      const preferred = domains.some((entry) => entry.types.includes(linkedType)) ? linkedType : preferredClass(domains);
+      if (preferred) {
+        rememberClass(preferred);
+        await selectType(preferred);
+      }
+      if (linkedType && linkedId) await open({ type: linkedType, id: linkedId });
+    } catch (e) {
+      error = 'Cannot reach the API. Is ViewableServerMain running on :7070?';
+    }
+  });
+
+  function selectType(t, group = '') {
+    type = t;
+    q = '';
+    groups = null;
+    return loadScope(group, true);
+  }
+
+  function selectGroup(group) {
+    returnCards = [];
+    return loadScope(group);
+  }
+
+  async function loadScope(group, readGroups = false) {
+    const request = ++listRequest;
+    activeGroup = group;
+    selected = null;
+    selectedId = null;
+    loadingList = true;
+    try {
+      const [list, tree] = await Promise.all([
+        getList(type, group),
+        readGroups ? getGroups(type).catch(() => null) : groups
+      ]);
+      if (request !== listRequest) return;
+      items = list ?? [];
+      groups = tree;
+    } finally {
+      if (request === listRequest) loadingList = false;
+    }
+  }
+
+  async function open(item, loaded = null, selectClass = false) {
+    loadingCard = true;
+    try {
+      if (selectClass && item.type !== type && domains.some(entry => entry.types.includes(item.type))) {
+        await selectType(item.type);
+      }
+      selectedId = item.id;
+      selected = windowCards.find(card => card.type === item.type && card.id === item.id)
+        ?? loaded ?? await getViewable(item.type, item.id);
+    } finally {
+      loadingCard = false;
+    }
+  }
+
+  function selectClass(t) {
+    returnCards = [];
+    return selectType(t);
+  }
+
+  function selectCard(item) {
+    returnCards = [];
+    return open(item);
+  }
+
+  async function navigate(target, card, from) {
+    const fromCurrentScope = from === selected || from.type === type;
+    const origin = { card: from, type: fromCurrentScope ? type : from.type,
+      group: fromCurrentScope ? activeGroup : '', scrollTop: content.scrollTop };
+    if (!target.anchor) await open(target, card, true);
+    returnCards = [...returnCards, origin];
+    await tick();
+    if (target.anchor) {
+      const shown = document.getElementById(target.anchor);
+      shown.focus({ preventScroll: true });
+      shown.scrollIntoView();
+    } else {
+      content.scrollTop = 0;
+    }
+  }
+
+  async function goBack() {
+    const origin = returnCards.at(-1);
+    returnCards = returnCards.slice(0, -1);
+    if (origin.type !== type) await selectType(origin.type, origin.group);
+    selected = origin.card;
+    selectedId = origin.card.id;
+    await tick();
+    content.scrollTop = origin.scrollTop;
+  }
+
+  async function cardWindowChanged(card, opened) {
+    if (opened) {
+      windowCards = [...windowCards, card];
+    } else {
+      if (selected !== card) await open(card, card, true);
+      windowCards = windowCards.filter(entry => entry !== card);
+    }
+  }
+</script>
+
+<div class="app">
+
+  {#if error}
+    <div class="banner">{error}</div>
+  {/if}
+
+  <div class="body" class:show-detail={!!selected}>
+    <aside class="sidebar">
+      <div class="choose">
+        <DomainClassPicker {domains} {type} onselect={selectClass}
+          groupRoot={groups} group={activeGroup} onSelectGroup={selectGroup} />
+      </div>
+      <div class="search">
+        <input placeholder="Search…" bind:value={q} />
+      </div>
+      <div class="list">
+        {#if loadingList}
+          <p class="hint">Loading…</p>
+        {:else if activeGroup && !items.length}
+          <p class="hint">No instances in this group.</p>
+        {:else}
+          {#each filtered as item}
+            <button
+              class="row"
+              class:active={selectedId === item.id}
+              onclick={() => selectCard(item)}
+              title={item.name}
+            >
+              {item.name}
+            </button>
+          {/each}
+        {/if}
+      </div>
+      {#if !loadingList}
+        <div class="count">{filtered.length} of {items.length}</div>
+      {/if}
+    </aside>
+
+    <main class="content" bind:this={content}>
+      {#if loadingCard}
+        <p class="hint center">Loading…</p>
+      {:else if !selected}
+        <div class="empty">
+          <div class="empty-mark">◵</div>
+          <p>Select an item to view its card.</p>
+        </div>
+      {/if}
+      {#if cards.length}
+        <div class="content-inner" class:empty-dock={!selected || loadingCard}>
+          {#if selected && !loadingCard}
+            <button class="back-mobile" onclick={() => { selected = null; selectedId = null; }}>← List</button>
+            {#if returnCards.length}
+              <button class="card-back" onclick={goBack}>← Back</button>
+            {/if}
+          {/if}
+          {#each cards as card (card)}
+            <ViewableCard view={card} heading={true} dockVisible={card === selected && !loadingCard}
+              onNavigate={(target, loaded) => navigate(target, loaded, card)}
+              onWindowChange={(opened) => cardWindowChanged(card, opened)} />
+          {/each}
+        </div>
+      {/if}
+    </main>
+  </div>
+</div>
+
+<style>
+  .app { display: flex; flex-direction: column; height: 100%; overflow-x: hidden; }
+
+  .banner {
+    background: #fff4f4;
+    color: #b42318;
+    border-bottom: 1px solid #f3c9c4;
+    padding: 8px 20px;
+    font-size: 13px;
+  }
+
+  .body {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 300px 1fr;
+    min-height: 0;
+  }
+
+  .sidebar {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    min-width: 0;
+    border-right: 1px solid var(--line);
+    background: var(--panel);
+  }
+  .choose { padding: 12px 12px 0; }
+  .search { padding: 12px; border-bottom: 1px solid var(--line); }
+  .search input {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-sm);
+    outline: none;
+  }
+  .search input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-weak); }
+
+  .list { flex: 1; overflow-y: auto; padding: 6px; }
+  .row {
+    display: block;
+    width: 100%;
+    text-align: left;
+    padding: 7px 10px;
+    border-radius: var(--radius-sm);
+    color: var(--fg);
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+  .row:hover { background: var(--chip-bg); }
+  .row.active { background: var(--accent-weak); color: var(--accent); font-weight: 550; }
+
+  .count { padding: 8px 12px; border-top: 1px solid var(--line); color: var(--faint); font-size: 12px; }
+
+  .content { overflow-y: auto; min-height: 0; min-width: 0; }
+  .card-back { margin-bottom: 12px; color: var(--accent); }
+  .content-inner { max-width: 720px; margin: 0 auto; padding: 26px 24px; }
+  .content-inner.empty-dock { padding: 0; }
+
+  .hint { color: var(--muted); }
+  .hint.center { text-align: center; padding-top: 40px; }
+
+  .empty {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    color: var(--faint);
+  }
+  .empty-mark { font-size: 34px; opacity: 0.5; }
+
+  .back-mobile {
+    display: none;
+    margin-bottom: 12px;
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  /* Phone: single column master-detail (list, then card with a back link) */
+  @media (max-width: 720px) {
+    .body { grid-template-columns: 1fr; }
+    .sidebar { border-right: none; }
+    .content { display: none; }
+    .content-inner { padding: 16px 14px; }
+
+    .body.show-detail .sidebar { display: none; }
+    .body.show-detail .content { display: block; }
+    .back-mobile { display: inline-block; }
+  }
+</style>

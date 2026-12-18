@@ -1,0 +1,144 @@
+<!doctype html>
+<!-- Generated from configured-rest-datasources.md by DocsHtmlIsGeneratedTest. Edit the Markdown, then regenerate. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Configuration-defined bounded REST datasources · quiz docs</title>
+  <style>
+    :root { color-scheme: light; --paper: #f6f7f3; --card: #fff; --ink: #182721;
+      --muted: #485c51; --green: #176043; --line: #d6e1d9; --night: #143629; --code: #eef2ee; }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) { --paper: #121716; --card: #1a2120; --ink: #e3e9e6;
+        --muted: #9aa8a3; --green: #6cc4b2; --line: #2e3836; --night: #0e2219; --code: #222b29;
+        color-scheme: dark; }
+    }
+    :root[data-theme="dark"] { --paper: #121716; --card: #1a2120; --ink: #e3e9e6;
+      --muted: #9aa8a3; --green: #6cc4b2; --line: #2e3836; --night: #0e2219; --code: #222b29;
+      color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.6 system-ui, sans-serif; }
+    header { background: var(--night); color: #dcefe3; padding: .9rem 0; font-size: .9rem; }
+    header a { color: #f4fff8; }
+    .wrap { max-width: 56rem; margin: auto; padding: 0 1rem; }
+    main { margin: 1.5rem auto 3rem; padding: clamp(1rem, 3vw, 2rem); background: var(--card);
+      border: 1px solid var(--line); border-radius: .8rem; }
+    h1, h2, h3 { font-family: Georgia, serif; line-height: 1.2; }
+    h1 { margin-top: 0; font-size: clamp(1.8rem, 1.3rem + 2.2vw, 2.6rem); overflow-wrap: anywhere; }
+    a { color: var(--green); text-underline-offset: .18em; overflow-wrap: anywhere; }
+    code { background: var(--code); padding: .05em .3em; border-radius: .25em; font-size: .9em; }
+    pre { background: var(--code); padding: .8rem 1rem; border-radius: .5rem; overflow-x: auto; }
+    pre code { background: none; padding: 0; }
+    .table-wrap { overflow-x: auto; margin: 1rem 0; }
+    table { border-collapse: collapse; min-width: 100%; font-size: .92rem; }
+    th, td { border: 1px solid var(--line); padding: .4rem .6rem; text-align: left; vertical-align: top; }
+    th { background: var(--code); }
+    blockquote { margin: 1rem 0; padding: .2rem 1rem; border-left: 3px solid var(--green); color: var(--muted); }
+    footer { color: var(--muted); font-size: .85rem; padding-bottom: 2rem; }
+  </style>
+</head>
+<body>
+  <header><div class="wrap"><a href="index.html">Documentation</a> · Configuration-defined bounded REST datasources</div></header>
+  <div class="wrap">
+    <main>
+<h1 id="configuration-defined-bounded-rest-datasources">Configuration-defined bounded REST datasources</h1>
+<h2 id="purpose">Purpose</h2>
+<p>A simple JSON REST source should not require a provider class, client, discovery query and
+result panel written again for that one site. A checked-in <code>*.datasource.json</code> file under
+<code>data/datasources/</code> now installs an ordinary <code>DatasourceProvider</code> whose related-record
+operations are exposed by the shared registry.</p>
+<p>The first real configuration is
+<code>data/datasources/met-collection.datasource.json</code>. It asks the Metropolitan Museum of Art
+Collection API which Egyptian Art objects are tagged with exact selected Wikidata entities.
+It is deliberately a discovery operation: it shows source-native <code>MuseumArtifact</code> records and
+the selected domain instances they match, but it does not add a class, field or instance to the
+project.</p>
+<h2 id="one-execution-path">One execution path</h2>
+<pre><code class="language-text">*.datasource.json
+        ↓ load and validate
+ConfiguredRestDatasourceProvider
+        ↓ ordinary registry capability
+RelatedRecordDiscoveryOperation
+        ↓ exact selected entity seeds
+bounded search requests
+        ↓ capped, deduplicated record IDs
+bounded detail requests
+        ↓ configured evidence test
+DiscoveredRelatedRecord
+        ↓
+ObjectView connected-object result
+</code></pre>
+<p>The operation uses <code>UrlOpener</code>, <code>BatchExecutor</code>, <code>SwingQuerySession</code> and the structured query
+log. It does not own another HTTP, retry, cancellation or result-rendering path. Search and
+detail requests run with the configured bounded concurrency. One unavailable request makes
+the result <code>PARTIAL</code> and names the failed work; records already read remain visible. A
+server-side status (429, 5xx) is retried on the batch budget first. A status the server will
+not reconsider (another 4xx) is not retried and costs only that one request, whether it
+answered a seed's search or a detail record. The refused request is marked failed, while its
+enclosing stage closes <code>PARTIAL</code> and counts it as refused.</p>
+<h2 id="supported-grammar">Supported grammar</h2>
+<p>This is intentionally not a general query language. One operation declares:</p>
+<ul>
+<li>its input identifier namespace;</li>
+<li>the maximum selected seeds, result IDs per seed and concurrent requests;</li>
+<li>one HTTP(S) search URL and fixed/template query parameters;</li>
+<li>the JSON path containing returned record IDs and, optionally, the source's total count;</li>
+<li>one HTTP(S) detail URL containing <code>${result.id}</code>;</li>
+<li>one detail-record JSON path whose values prove the relation to a seed;</li>
+<li>one record identity path, display path and ordered field list.</li>
+</ul>
+<p>Search query values may contain <code>${seed.id}</code>, <code>${seed.label}</code> and <code>${limit}</code>. The detail URL
+must contain <code>${result.id}</code>. Values are URL encoded by the shared configured-operation code;
+configuration contains no pre-encoded user value.</p>
+<p>JSON field paths are dot-separated field names. Appending <code>[]</code> projects every member of an
+array, for example:</p>
+<pre><code class="language-text">objectIDs[]
+tags[].Wikidata_URL
+tags[].term
+</code></pre>
+<p>Configured record fields currently support text, language text, dates, quantities, links and
+media. Entity references are deliberately not accepted yet: a truthful reference needs an
+explicit target namespace and identity mapping, which this first grammar does not define.</p>
+<p>The grammar has no arbitrary expressions, scripts, unbounded paging, link crawl, authentication
+or mutation instruction. A new need extends this one grammar only when a second real source
+forces it.</p>
+<h2 id="met-operation">Met operation</h2>
+<p>For each selected instance, the checked-in operation issues:</p>
+<pre><code class="language-text">GET /public/collection/v1.1/search
+    ?departmentId=10
+    &amp;hasImages=true
+    &amp;tags=true
+    &amp;limit=20
+    &amp;q=&lt;selected display label&gt;
+</code></pre>
+<p>The label search only nominates bounded candidates. A detail record is retained only when one
+of its <code>tags[].Wikidata_URL</code> values names a selected entity's exact QID, and it relates to every
+selected entity its evidence names — including one whose own search did not return it. Thus a title that merely
+contains “Anubis” does not relate an object to Anubis; a Met subject tag carrying
+<code>https://www.wikidata.org/wiki/Q47534</code> does.</p>
+<p>At most 10 selected instances enter one run and at most 20 record IDs are retained per seed.
+Duplicate IDs across seeds are fetched once. The result shows image, linked Met source, object
+type, subject tags, date/period/dynasty/reign, culture, medium, dimensions, geography and any
+object Wikidata source exposed by the detail record.</p>
+<h2 id="adding-another-configured-source">Adding another configured source</h2>
+<p>Add another <code>*.datasource.json</code> file under <code>data/datasources/</code> (beside <code>data/wikidata/</code>, from
+<code>aux.Constants.dataDirectory</code>) and restart the application. If its operation uses the existing
+bounded search/detail grammar, it appears as another Discovery workbench tab without Java
+changes.</p>
+<p>The directory is read once per process (<code>Datasources.configured()</code>), because every model
+validation, snapshot graph and generation composes the registry. An invalid file, a missing
+directory, or a provider id already used by a shipped or an earlier configured datasource is
+never silently ignored and never stops anything else: that provider is not installed, and the
+Discovery workbench shows a <strong>Configured datasources — not available</strong> tab naming the exact
+path and why. The same tab names an installed operation whose input namespace the workbench
+cannot supply — its selection admits instances by Wikidata QID — instead of offering a tab
+that could only fail at Fetch. Code-backed sources and the model editors are unaffected.</p>
+<p>If the source cannot honestly fit this grammar—for example it needs authentication, continuation
+tokens, POST bodies, a graph expansion or a different evidence relation—do not imitate it with
+misnamed fields. Raise that missing capability and extend the shared construct with forcing tests.</p>
+
+    </main>
+    <footer>Generated from <code>docs/configured-rest-datasources.md</code>; edit the Markdown, not this page.</footer>
+  </div>
+</body>
+</html>

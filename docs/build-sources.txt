@@ -1,0 +1,100 @@
+# Egyptian Gods — Datasource contributions (clean Build)
+== Wikidata ==
+EgyptianDeity
+  Finds instances: instance of → Egyptian deity, including subclasses; requires a Wikipedia article
+    How: Selects Wikidata items that match the configured statement.
+    When: Generate: decides which instances exist
+    - instance of → Egyptian deity, including subclasses; requires a Wikipedia article — configured at EgyptianDeity → Population — Build: 1 · Generate project; 6 · Generate project
+  Identity and names: Wikidata id (QID) · Label · Also known as · Wikipedia article
+    How: Uses the Wikidata item’s QID as its identity.
+         Matches the Wikidata item by QID and reads its names.
+         Matches the Wikidata item by QID and uses its Wikipedia sitelink.
+    When: Generate, Enrich: sets identity and names; retains source evidence
+    - Wikidata id (QID) — configured at EgyptianDeity → Identity — Build: 1 · Generate project; 6 · Generate project
+      When: Generate, Enrich: sets identity and names
+    - Label — configured at EgyptianDeity → Display name — Build: 1 · Generate project; 6 · Generate project
+      When: Generate, Enrich: sets identity and names
+    - Also known as — configured at EgyptianDeity → Display name — Build: 1 · Generate project; 6 · Generate project
+      When: Generate, Enrich: sets identity and names
+    - Wikipedia article — configured at EgyptianDeity → Source links — Build: 1 · Generate project; 6 · Generate project
+      When: Generate, Enrich: retains source evidence
+  Fills fields: Image ← P18 · Domain ← P2925 · Iconographic Symbol ← P4185 · Father ← P22 · Mother ← P25 · Spouse ← P26 · Child ← P40 · Sibling ← P3373 · Part Of ← P361 · Equivalent ← P460 · Worshipped By ← P1049 · Symbolized By ← P4878
+    How: Matches the Wikidata item by QID and reads its configured properties.
+    When: Generate, Enrich: fills the field
+    - Image ← P18 — configured at EgyptianDeity → Fields → image → Statement property — Build: 1 · Generate project; 6 · Generate project
+    - Domain ← P2925 — configured at EgyptianDeity → Fields → domain → Statement property — Build: 1 · Generate project; 6 · Generate project
+    - Iconographic Symbol ← P4185 — configured at EgyptianDeity → Fields → iconographicSymbol → Statement property — Build: 1 · Generate project; 6 · Generate project
+    - Father ← P22 — configured at EgyptianDeity → Fields → father → Statement property — Build: 1 · Generate project; 6 · Generate project
+    - Mother ← P25 — configured at EgyptianDeity → Fields → mother → Statement property — Build: 1 · Generate project; 6 · Generate project
+    - Spouse ← P26 — configured at EgyptianDeity → Fields → spouse → Statement property — Build: 1 · Generate project; 6 · Generate project
+    - Child ← P40 — configured at EgyptianDeity → Fields → child → Statement property — Build: 1 · Generate project; 6 · Generate project
+    - Sibling ← P3373 — configured at EgyptianDeity → Fields → sibling → Statement property — Build: 1 · Generate project; 6 · Generate project
+    - Part Of ← P361 — configured at EgyptianDeity → Fields → partOf → Statement property — Build: 1 · Generate project; 6 · Generate project
+    - Equivalent ← P460 — configured at EgyptianDeity → Fields → equivalent → Statement property — Build: 1 · Generate project; 6 · Generate project
+    - Worshipped By ← P1049 — configured at EgyptianDeity → Fields → worshippedBy → Statement property — Build: 1 · Generate project; 6 · Generate project
+    - Symbolized By ← P4878 — configured at EgyptianDeity → Fields → symbolizedBy → Statement property — Build: 1 · Generate project; 6 · Generate project
+MaatAssessorRecord
+  Identity and names: Wikidata id (QID) · Label · Also known as
+    How: Uses the Wikidata item’s QID as its identity.
+         Matches the Wikidata item by QID and reads its names.
+    When: Generate, Enrich: sets identity and names
+    - Wikidata id (QID) — configured at MaatAssessorRecord → Identity — Build: 1 · Generate project; 6 · Generate project
+    - Label — configured at MaatAssessorRecord → Display name — Build: 1 · Generate project; 6 · Generate project
+    - Also known as — configured at MaatAssessorRecord → Display name — Build: 1 · Generate project; 6 · Generate project
+CavernDeityEntry
+  Identity and names: Wikidata id (QID) · Label · Also known as
+    How: Uses the Wikidata item’s QID as its identity.
+         Matches the Wikidata item by QID and reads its names.
+    When: Generate, Enrich: sets identity and names
+    - Wikidata id (QID) — configured at CavernDeityEntry → Identity — Build: 1 · Generate project; 6 · Generate project
+    - Label — configured at CavernDeityEntry → Display name — Build: 1 · Generate project; 6 · Generate project
+    - Also known as — configured at CavernDeityEntry → Display name — Build: 1 · Generate project; 6 · Generate project
+EgyptianDeityGroup
+  Identity and names: Wikidata id (QID) · Label · Also known as
+    How: Uses the Wikidata item’s QID as its identity.
+         Matches the Wikidata item by QID and reads its names.
+    When: Generate, Enrich: sets identity and names
+    - Wikidata id (QID) — configured at EgyptianDeityGroup → Identity — Build: 1 · Generate project; 6 · Generate project
+    - Label — configured at EgyptianDeityGroup → Display name — Build: 1 · Generate project; 6 · Generate project
+    - Also known as — configured at EgyptianDeityGroup → Display name — Build: 1 · Generate project; 6 · Generate project
+  Links existing instances: Members ← Listed members (group-side list); Members with part of group (member-side claims); Members of group (member-side claims)
+    How: Starts at the item matched by QID and follows the configured statement paths.
+    When: Generate, Enrich: links already-loaded instances
+    - Members ← Listed members (group-side list); Members with part of group (member-side claims); Members of group (member-side claims) — configured at EgyptianDeityGroup → Fields → members → 3 bounded relation routes — Build: 1 · Generate project; 6 · Generate project
+== Wikipedia ==
+EgyptianDeity
+  Fills fields: Summary ← lead sentence · Symbol ← Infobox: Symbol
+    How: Follows the Wikipedia article link supplied by Wikidata. Reads configured parts of the article.
+    When: Generate, Enrich: fills the field
+    - Summary ← lead sentence — configured at EgyptianDeity → Fields → summary → Article introduction — Build: 1 · Generate project; 6 · Generate project
+    - Symbol ← Infobox: Symbol — configured at EgyptianDeity → Fields → symbol → Infobox value — Build: 1 · Generate project; 6 · Generate project
+  Evidence for Associated Animal: English Wikipedia categories 23 exact mapping(s)
+    How: Follows the Wikipedia article link supplied by Wikidata. Wikipedia categories
+    When: Generate: retains source evidence; Enrich: retains source evidence; Find data review: proposes changes for review
+    - English Wikipedia categories 23 exact mapping(s) — configured at EgyptianDeity → Fields → associatedAnimal → Wikipedia categories — Build: 1 · Generate project; 6 · Generate project
+EgyptianDeityGroup
+  Finds instances: Groups of Egyptian deities
+    How: Reads direct articles in the configured category and resolves their Wikidata QIDs.
+    When: Generate: decides which instances exist
+    - Groups of Egyptian deities — configured at EgyptianDeityGroup → Population — Build: 1 · Generate project; 6 · Generate project
+  Evidence for Members: table “List of names, provenances and tasks (Wilkinson et al)” · table “Deities of the first eleven caves (Hart)” for Q48803719 · table “Deities in the 10th cavern (Wilkinson)” for Q48803719 · Infobox row: Members (group-side list) · Wikipedia (English): Theban Triad (group-side list)
+    How: Follows the Wikipedia article link supplied by Wikidata. Article table-row instances
+         Follows the Wikipedia article link supplied by Wikidata. Reads links from the configured infobox row.
+         Uses the exact sentence selected in curation. Build reads its Wikipedia article only if no copy is retained.
+    When: Generate: retains source evidence; Enrich: retains source evidence; retains source evidence (only Q48803719); Find data review: proposes new instances, created only when accepted; proposes new instances, created only when accepted (only Q48803719); proposes changes for review; Build, before Save or Publish: retains source evidence
+    - table “List of names, provenances and tasks (Wilkinson et al)” — configured at EgyptianDeityGroup → Fields → members → Table rows — section ‘Description > List of names, provenances and tasks (Wilkinson et al)’, display column ‘Name of the deity’ — Build: Enrich retains evidence; changes need review
+      When: Enrich: retains source evidence; Find data review: proposes new instances, created only when accepted
+    - table “Deities of the first eleven caves (Hart)” for Q48803719 — configured at EgyptianDeityGroup → Fields → members → Table rows — section ‘Description and partition > Deities of the first eleven caves (Hart)’, display column ‘Deities’ paired with ‘Cavern’, owner Q48803719 — Build: Enrich retains evidence; changes need review
+      When: Enrich: retains source evidence (only Q48803719); Find data review: proposes new instances, created only when accepted (only Q48803719)
+    - table “Deities in the 10th cavern (Wilkinson)” for Q48803719 — configured at EgyptianDeityGroup → Fields → members → Table rows — section ‘Description and partition > Deities in the 10th cavern (Wilkinson)’, display column ‘Deities’ paired with ‘Beneficent deeds’, owner Q48803719 — Build: Enrich retains evidence; changes need review
+      When: Enrich: retains source evidence (only Q48803719); Find data review: proposes new instances, created only when accepted (only Q48803719)
+    - Infobox row: Members (group-side list) — configured at EgyptianDeityGroup → Fields → members → Infobox row links — Rendered.Members — group-side membership list — Build: 1 · Generate project; 6 · Generate project
+      When: Generate: retains source evidence; Enrich: retains source evidence; Find data review: proposes changes for review
+    - Wikipedia (English): Theban Triad (group-side list) — configured at Saved curation → Wikipedia (English): Theban Triad → selected membership sentence — Build: 7 · Save project
+      When: Build, before Save or Publish: retains source evidence
+== Saved curation ==
+EgyptianDeity
+  Admitted by review: Q169040
+    How: Adds the accepted identities through ordinary generation, without deciding group membership.
+    When: Generate: adds the accepted instance if missing
+    - Q169040 — configured at Saved curation → Q233458 → members — Build: 6 · Generate project

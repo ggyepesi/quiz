@@ -1,0 +1,531 @@
+import { test, expect } from '@playwright/test';
+
+test('a viewBox-only flag has a contrasting background in a quiz and when zoomed', async ({ page }) => {
+  const flagUrl = '/norway-flag.svg';
+  await page.route(`**${flagUrl}`, route => route.fulfill({
+    contentType: 'image/svg+xml',
+    body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 22 16"><rect width="22" height="16" fill="white"/><rect y="5" width="22" height="11" fill="red"/></svg>'
+  }));
+  await page.route('**/api/saved-quizzes', route => route.fulfill({ json: [
+    { domain: 'Countries', quizzes: [{ name: 'Flags', className: 'Country', mode: 'ABCD' }] }
+  ] }));
+  await page.route('**/api/quiz-setup', route => route.fulfill({ json: { formats: [{ mode: 'ABCD', label: 'ABCD' }] } }));
+  await page.route('**/api/saved-quizzes/play?**', route => route.fulfill({ json: { questions: [{
+    prompts: [{ name: 'currentFlag', kind: 'image', url: flagUrl }],
+    options: ['Svalbard and Jan Mayen', 'Denmark'],
+    answer: 'Svalbard and Jan Mayen'
+  }] } }));
+
+  await page.goto('/play');
+  await page.getByRole('button', { name: 'Flags Country' }).click();
+  const zoom = page.getByRole('button', { name: 'Zoom image' });
+  const image = zoom.locator('img');
+  await expect(image).toHaveJSProperty('complete', true);
+  await expect(image).toBeVisible();
+  await expect(image).toHaveCSS('background-color', 'rgb(203, 213, 225)');
+  await expect(image).toHaveCSS('box-shadow', 'rgb(203, 213, 225) 0px 0px 0px 4px');
+  await zoom.click();
+  const fullImage = page.locator('.overlay img');
+  await expect(fullImage).toBeVisible();
+  await expect(fullImage).toHaveCSS('background-color', 'rgb(203, 213, 225)');
+});
+
+test('a quiz image carousel can move past a failed download', async ({ page }) => {
+  const missing = '/unavailable-flag.svg';
+  const available = '/available-flag.svg';
+  await page.route(`**${missing}`, route => route.fulfill({ status: 502 }));
+  await page.route(`**${available}`, route => route.fulfill({
+    contentType: 'image/svg+xml',
+    body: '<svg xmlns="http://www.w3.org/2000/svg" width="22" height="16"><rect width="22" height="16" fill="red"/></svg>'
+  }));
+  await page.route('**/api/saved-quizzes', route => route.fulfill({ json: [
+    { domain: 'Countries', quizzes: [{ name: 'Flags', className: 'Country', mode: 'ABCD' }] }
+  ] }));
+  await page.route('**/api/quiz-setup', route => route.fulfill({ json: { formats: [{ mode: 'ABCD', label: 'ABCD' }] } }));
+  await page.route('**/api/saved-quizzes/play?**', route => route.fulfill({ json: { questions: [{
+    prompts: [{ name: 'Flags', kind: 'images', values: [missing, available] }],
+    options: ['First choice', 'Second choice'],
+    answer: 'First choice'
+  }] } }));
+
+  await page.goto('/play');
+  await page.getByRole('button', { name: 'Flags Country' }).click();
+  const status = page.getByText('Couldn’t load image', { exact: true });
+  await expect(status).toBeVisible();
+  await page.getByRole('button', { name: 'next', exact: true }).click();
+  await expect(status).toHaveCount(0);
+  await expect(page.locator(`img[src="${available}"]`)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Zoom image' })).toBeVisible();
+});
+
+test('Play groups saved quizzes by domain and type, and deletes only the confirmed quiz', async ({ page }) => {
+  const firstQuiz = { name: 'Flags & places', className: 'Country', mode: 'ABCD' };
+  const otherQuiz = { name: 'Languages', className: 'Country', mode: 'LIST' };
+  let catalogue = [
+    { domain: 'Other Countries', quizzes: [firstQuiz] },
+    { domain: 'Countries', quizzes: [otherQuiz, firstQuiz] }
+  ];
+  let deletes = 0;
+  await page.route('**/api/**', async (route) => {
+    const url = new URL(route.request().url());
+    switch (url.pathname) {
+      case '/api/quiz-setup': return route.fulfill({ json: { formats: [
+        { mode: 'ABCD', label: 'ABCD' }, { mode: 'LIST', label: 'List' }
+      ] } });
+      case '/api/saved-quizzes': return route.fulfill({ json: catalogue });
+      case '/api/saved-quizzes/delete': {
+        deletes++;
+        expect(route.request().method()).toBe('DELETE');
+        expect(url.searchParams.get('domain')).toBe('Countries');
+        expect(url.searchParams.get('name')).toBe(firstQuiz.name);
+        if (route.request().headers().authorization !== 'Basic ' + Buffer.from('builder:editor').toString('base64')) {
+          return route.fulfill({ status: 401, headers: { 'WWW-Authenticate': 'Basic realm="modelbuilder"' } });
+        }
+        catalogue = [catalogue[0], { domain: 'Countries', quizzes: [otherQuiz] }];
+        return route.fulfill({ json: { deleted: true } });
+      }
+      default: return route.fulfill({ status: 404 });
+    }
+  });
+
+  await page.goto('/play');
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Countries', 'Other Countries']);
+  const countries = page.getByRole('region', { name: 'Countries', exact: true });
+  const other = page.getByRole('region', { name: 'Other Countries', exact: true });
+  const abcd = countries.getByRole('region', { name: 'ABCD' });
+  const remove = abcd.getByRole('button', { name: 'Delete Flags & places' });
+  await expect(abcd.getByRole('button', { name: 'Flags & places Country' })).toBeVisible();
+  await expect(countries.getByRole('region', { name: 'List' }).getByRole('button', { name: 'Languages Country' })).toBeVisible();
+  await expect(other.getByRole('region', { name: 'ABCD' }).getByRole('button', { name: 'Flags & places Country' })).toBeVisible();
+
+  await remove.click();
+  const dialog = page.getByRole('dialog', { name: 'Delete “Flags & places”?' });
+  await expect(dialog).toContainText('remove the saved quiz from Countries');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toBeHidden();
+  expect(deletes).toBe(0);
+
+  await remove.click();
+  const password = dialog.getByLabel('Editor password');
+  const confirm = dialog.getByRole('button', { name: 'Delete quiz' });
+  await password.fill('wrong');
+  await confirm.click();
+  await expect(dialog.getByRole('alert')).toContainText('Check the editor username and password.');
+  await password.fill('editor');
+  await confirm.click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('status')).toHaveText('Deleted “Flags & places” from Countries.');
+  await expect(abcd).toHaveCount(0);
+  await expect(other.getByRole('button', { name: 'Flags & places Country' })).toBeVisible();
+  await page.reload();
+  await expect(countries.getByRole('button', { name: 'Languages Country' })).toBeVisible();
+  await expect(abcd).toHaveCount(0);
+});
+
+test('Configure checks and saves named quizzes and Play runs both formats by domain', async ({ page }) => {
+  const saved = [];
+  const formats = [
+    { mode: 'ABCD', label: 'ABCD', defaultSize: 10, min: 1, max: 50 },
+    { mode: 'PAIRS', label: 'Pairing', defaultSize: 12, min: 2, max: 40 }
+  ];
+  const fields = [
+    { name: 'symbol', label: 'Symbol', kind: 'text' },
+    { name: 'name', label: 'Name', kind: 'text' },
+    { name: 'empty', label: 'Empty', kind: 'text' },
+    { name: 'mass', label: 'Atomic mass', kind: 'text' }
+  ];
+  const prompts = [{ name: 'Symbol', kind: 'text', value: 'He' }];
+  const hint = { name: 'Atomic mass', kind: 'text', value: '4.0026' };
+  await page.addInitScript(() => {
+    const fetch = window.fetch;
+    window.fetch = (input, options) => {
+      if (String(input).endsWith('/api/quiz-setup/save')) {
+        window.quizSaveCredentialsMode = options?.credentials;
+      }
+      return fetch(input, options);
+    };
+  });
+  await page.route('**/api/**', async (route) => {
+    const url = new URL(route.request().url());
+    switch (url.pathname) {
+      case '/api/quiz-setup':
+        return route.fulfill({ json: { domains: [{ name: 'Periodic Table', types: ['Periodic Table:Element'] }], formats } });
+      case '/api/fields':
+        return route.fulfill({ json: fields });
+      case '/api/groups':
+        return route.fulfill({ json: null });
+      case '/api/dimensions':
+        return route.fulfill({ json: [] });
+      case '/api/quiz-setup/save': {
+        const credentials = route.request().headers().authorization;
+        if (credentials === 'Basic ' + Buffer.from('builder:wrong').toString('base64')) {
+          return route.fulfill({ status: 401, headers: { 'WWW-Authenticate': 'Basic realm="modelbuilder"' } });
+        }
+        expect(credentials).toBe('Basic ' + Buffer.from('builder:editor').toString('base64'));
+        const { domain, quiz } = route.request().postDataJSON();
+        expect(domain).toBe('Periodic Table');
+        expect(quiz.className).toBe('Element');
+        expect(quiz.queryFields).toEqual(['symbol']);
+        if (quiz.answerFields.includes('empty')) {
+          return route.fulfill({ status: 400, json: { error: 'These settings produce no playable items.' } });
+        }
+        expect(quiz.answerFields).toEqual(['name']);
+        expect(quiz.hintField).toBe('mass');
+        saved.push(quiz);
+        return route.fulfill({ status: 201, json: { quiz, count: 2 } });
+      }
+      case '/api/saved-quizzes':
+        return route.fulfill({ json: [{ domain: 'Periodic Table', quizzes: saved }] });
+      case '/api/saved-quizzes/play': {
+        expect(url.searchParams.get('domain')).toBe('Periodic Table');
+        const quiz = saved.find((entry) => entry.name === url.searchParams.get('name'));
+        if (quiz.mode === 'PAIRS') {
+          return route.fulfill({ json: { ask: 'Name', pairs: [{ prompts, answer: 'Helium', hint }] } });
+        }
+        return route.fulfill({ json: { ask: 'Name', questions: [
+          { prompts, options: ['Hydrogen', 'Helium'], answer: 'Helium', hint: { field: hint, example: true } }
+        ] } });
+      }
+      default:
+        return route.fulfill({ status: 404 });
+    }
+  });
+
+  await page.goto('/configure');
+  await page.getByRole('textbox', { name: 'Quiz name' }).fill('Element names');
+  const password = page.getByLabel('Editor password');
+  await password.fill('wrong');
+  const save = page.getByRole('button', { name: 'Check and save quiz' });
+  await save.click();
+  await expect(page.getByRole('alert')).toContainText('Check the editor username and password.');
+  expect(await page.evaluate(() => window.quizSaveCredentialsMode)).toBe('omit');
+  expect(saved).toHaveLength(0);
+  await password.fill('editor');
+  const answer = page.getByRole('checkbox', { name: 'Answer field Name' });
+  const empty = page.getByRole('checkbox', { name: 'Answer field Empty' });
+  await expect(answer).toBeChecked();
+  await answer.uncheck();
+  await empty.check();
+  await save.click();
+  await expect(page.getByRole('alert')).toHaveText('These settings produce no playable items.');
+  expect(saved).toHaveLength(0);
+
+  await empty.uncheck();
+  await answer.check();
+  await expect(page.getByRole('region', { name: 'Query fields' }).getByLabel('Query field Symbol')).toBeChecked();
+  const answerSetup = page.getByRole('region', { name: 'Answer setup' });
+  await expect(answerSetup.getByLabel('Answer field Name')).toBeChecked();
+  await answerSetup.getByRole('button', { name: 'Hint', exact: true }).click();
+  await expect(page.getByRole('checkbox', { name: 'Hint field Name' })).toHaveCount(0);
+  await page.getByRole('checkbox', { name: 'Hint field Atomic mass' }).check();
+  await save.click();
+  await expect(page.getByRole('status')).toContainText('Saved “Element names” with 2 playable items.');
+  await page.getByLabel('Quiz type').selectOption('PAIRS');
+  await page.getByRole('textbox', { name: 'Quiz name' }).fill('Pair elements');
+  await save.click();
+  await expect(page.getByRole('status')).toContainText('Saved “Pair elements”');
+
+  await page.getByRole('main').getByRole('link', { name: 'Play quizzes' }).click();
+  await expect(page.getByRole('heading', { name: 'Periodic Table' })).toBeVisible();
+  await expect(page.getByLabel('Quiz type')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Element names Element', exact: true }).click();
+  await expect(page.getByText('4.0026')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Hint', exact: true }).click();
+  await expect(page.getByText('4.0026')).toBeVisible();
+  await expect(page.getByText('Clue for one possible answer')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'See results' })).toHaveCount(0);
+  await expect(page.getByText('Question 1 of 1 · Score 0')).toBeVisible();
+  await page.getByRole('button', { name: 'Helium' }).click();
+  await expect(page.getByText('Question 1 of 1 · Score 1')).toBeVisible();
+  await page.getByRole('button', { name: 'See results' }).click();
+  await page.getByRole('button', { name: 'Play again' }).click();
+  await page.getByRole('button', { name: 'Show answer' }).click();
+  await expect(page.getByRole('button', { name: 'Helium' })).toHaveClass(/correct/);
+  await expect(page.getByText('Question 1 of 1 · Score 0')).toBeVisible();
+  await page.getByRole('button', { name: 'See results' }).click();
+  await page.getByRole('button', { name: 'Quit quiz' }).click();
+  await page.getByRole('button', { name: 'Pair elements Element', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Hint', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'He', exact: true }).click();
+  await page.getByRole('button', { name: 'Hint', exact: true }).click();
+  await expect(page.getByText('4.0026')).toBeVisible();
+  await page.getByRole('button', { name: 'Helium' }).click();
+  await expect(page.getByText('Round 1 of 1 · Matched 1')).toBeVisible();
+  await page.getByRole('button', { name: 'See results' }).click();
+  await page.getByRole('button', { name: 'Play again' }).click();
+  await page.getByRole('button', { name: 'Show answer' }).click();
+  await expect(page.getByText('Pair 1', { exact: true })).toHaveCount(2);
+  await expect(page.getByText('Round 1 of 1 · Matched 0')).toBeVisible();
+  await page.getByRole('button', { name: 'See results' }).click();
+});
+
+test('Configure follows the browsing selection and saves List and Categorize', async ({ page }) => {
+  const saved = [];
+  const domains = [
+    { name: 'Countries', types: ['Countries:Country'] },
+    { name: 'Mythology', types: ['Mythology:Work', 'Mythology:Character'] }
+  ];
+  const formats = [
+    ['ABCD', 'ABCD'], ['LIST', 'List'], ['PAIRS', 'Pairing'], ['CATEGORIZE', 'Categorize'],
+    ['SIX_DEGREES', 'Six Degrees'], ['CONNECTIVITY', 'Connected? (Yes/No)']
+  ].map(([mode, label]) => ({ mode, label, defaultSize: 10, min: 1, max: 50 }));
+  const group = 'All Character/Kind';
+  const fields = [
+    { name: 'story', label: 'Story', expandable: true, kind: 'ref' },
+    { name: 'name', label: 'Name', kind: 'text' },
+    { name: 'kind', label: 'Kind', kind: 'text' },
+    { name: 'clue', label: 'Clue', kind: 'text' }
+  ];
+  const prompts = [{ name: 'Story', kind: 'text', value: 'A traveler returns home' }];
+
+  await page.route('**/api/**', async (route) => {
+    const url = new URL(route.request().url());
+    switch (url.pathname) {
+      case '/api/domains': return route.fulfill({ json: domains });
+      case '/api/quiz-setup': return route.fulfill({ json: { domains, formats } });
+      case '/api/viewables': case '/api/dimensions': return route.fulfill({ json: [] });
+      case '/api/fields':
+        return route.fulfill({ json: url.searchParams.get('path') === 'story'
+          ? [{ name: 'opening', label: 'Opening', kind: 'text' }] : fields });
+      case '/api/groups':
+        return route.fulfill({ json: {
+          name: 'All Character', fullName: 'All Character', count: 4, children: [
+            { name: 'Kind', fullName: group, count: 4, role: 'FACET', canCategorize: true, categoryField: 'kind',
+              children: [{ name: 'Mortals', fullName: `${group}/Mortals` }, { name: 'Deities', fullName: `${group}/Deities` }] }
+          ]
+        } });
+      case '/api/quiz-setup/save': {
+        const { quiz, domain } = route.request().postDataJSON();
+        expect(domain).toBe('Mythology');
+        expect(quiz.className).toBe('Character');
+        expect(quiz.queryFields).toEqual(['story.opening']);
+        if (quiz.mode === 'CATEGORIZE') {
+          expect(quiz.group).toBe(group);
+          expect(quiz.answerFields).toBeUndefined();
+        } else {
+          expect(quiz.answerFields).toEqual(['name']);
+          expect(quiz.hideQueryLinks).toBe(true);
+          expect(quiz.hideAnswerLinks).toBe(true);
+        }
+        saved.push(quiz);
+        return route.fulfill({ status: 201, json: { quiz, count: 1 } });
+      }
+      case '/api/saved-quizzes': return route.fulfill({ json: [{ domain: 'Mythology', quizzes: saved }] });
+      case '/api/saved-quizzes/play': {
+        const list = url.searchParams.get('name') === 'Characters in a list';
+        const [correct, other] = list ? ['Odysseus', 'Athena'] : ['Mortals', 'Deities'];
+        return route.fulfill({ json: {
+          ask: list ? 'name' : 'category',
+          choices: [correct, other].map((value) => ({ value, label: value })),
+          questions: [{ prompts, answer: correct, correctAnswers: [correct] }]
+        } });
+      }
+      default: return route.fulfill({ status: 404 });
+    }
+  });
+
+  await page.goto('/');
+  await page.getByLabel('Domain').selectOption('Mythology');
+  await page.getByLabel('Class').selectOption('Mythology:Character');
+  await page.getByRole('link', { name: 'Configure quiz' }).click();
+  await expect(page.getByLabel('Domain')).toHaveValue('Mythology');
+  await expect(page.getByLabel('Class')).toHaveValue('Mythology:Character');
+  await expect(page.getByLabel('Quiz type').locator('option')).toHaveText(formats.map(({ label }) => label));
+  const query = page.getByRole('region', { name: 'Query fields' });
+  const answers = page.getByRole('region', { name: 'Answer setup' });
+  await page.getByLabel('Quiz type').selectOption('LIST');
+  await query.getByLabel('Query field Story', { exact: true }).uncheck();
+  await query.getByRole('button', { name: 'Expand Story' }).click();
+  await query.getByLabel('Query field Opening').check();
+  await expect(answers.getByLabel('Answer field Opening')).toHaveCount(0);
+  await query.getByLabel('Hide links to instances').check();
+  await answers.getByLabel('Hide links to instances').check();
+  await page.getByLabel('Editor password').fill('editor');
+  await page.getByLabel('Quiz name').fill('Characters in a list');
+  const save = page.getByRole('button', { name: 'Check and save quiz' });
+  await save.click();
+  await expect(page.getByRole('status')).toContainText('Saved “Characters in a list”');
+
+  await page.getByLabel('Quiz type').selectOption('CATEGORIZE');
+  await expect(save).toBeDisabled();
+  await page.getByRole('button', { name: 'Kind 4' }).click();
+  await expect(query.getByLabel('Query field Kind')).toHaveCount(0);
+  await expect(answers.getByText('The selected group’s immediate subgroups supply the answers.')).toBeVisible();
+  await page.getByLabel('Quiz name').fill('Categorize characters');
+  await save.click();
+  await expect(page.getByRole('status')).toContainText('Saved “Categorize characters”');
+
+  await page.getByRole('main').getByRole('link', { name: 'Play quizzes' }).click();
+  await page.getByRole('button', { name: 'Characters in a list Character', exact: true }).click();
+  const search = page.getByRole('searchbox', { name: 'Search answers' });
+  await search.fill('Athena');
+  await expect(page.getByRole('button', { name: 'Odysseus', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Athena', exact: true }).click();
+  await expect(page.getByRole('status')).toContainText('Try another answer.');
+  await page.getByRole('button', { name: 'Show answer' }).click();
+  await expect(page.getByRole('button', { name: /Odysseus.*Answer/ })).toHaveClass(/correct/);
+  await page.getByRole('button', { name: 'Quit quiz' }).click();
+  await page.getByRole('button', { name: 'Categorize characters Character', exact: true }).click();
+  await expect(page.getByText('Which category?')).toBeVisible();
+  await page.getByRole('button', { name: 'Mortals', exact: true }).click();
+  await expect(page.getByText('Question 1 of 1 · Score 1')).toBeVisible();
+});
+
+for (const [mode, label] of [['SIX_DEGREES', 'Six Degrees'], ['CONNECTIVITY', 'Connected? (Yes/No)']]) {
+  test(`${label} saves connection fields and reveals the path in Play`, async ({ page }) => {
+    let saved;
+    const title = 'Family connections';
+    const yesNo = mode === 'CONNECTIVITY';
+    const sharedField = yesNo ? 'languageUses.language' : 'language';
+    const sharedLabel = yesNo ? 'Language uses → Language' : 'language';
+    const display = (value) => ({ name: '@view:display', heading: 'Display label', kind: 'text', value });
+    const steps = [
+      { from: 'A', to: 'B', fromNode: 'a', toNode: 'b', relationship: 'father', forward: true,
+        additionalReasons: [{ relationship: 'Shared language (Greek)', undirected: true }] },
+      { from: 'B', to: 'C', fromNode: 'b', toNode: 'c', relationship: 'Shared language (Latin)', undirected: true }
+    ];
+    await page.route('**/api/**', async (route) => {
+      switch (new URL(route.request().url()).pathname) {
+        case '/api/quiz-setup':
+          return route.fulfill({ json: {
+            domains: [{ name: 'Mythology', types: ['Mythology:Character'] }],
+            formats: [{ mode: 'SIX_DEGREES', label: 'Six Degrees', defaultSize: 10, min: 1, max: 50 },
+              { mode: 'CONNECTIVITY', label: 'Connected? (Yes/No)', defaultSize: 10, min: 1, max: 50 }]
+          } });
+        case '/api/fields':
+          return route.fulfill({ json: [
+            { name: '@view:display', label: 'Display label', kind: 'text', connection: false },
+            { name: 'father', label: 'father', kind: 'refs', connection: true },
+            { name: 'mother', label: 'mother', kind: 'refs', connection: true },
+            { name: 'language', label: 'language', kind: 'list', sharedValueConnection: true },
+            { name: 'languageUses', label: 'Language uses', kind: 'refs', nestedConnections: [
+              { name: 'languageUses.language', label: 'Language uses → Language', sharedValueConnection: true }
+            ] },
+            { name: 'kind', label: 'Character type', kind: 'text' }
+          ] });
+        case '/api/groups':
+          return route.fulfill({ json: null });
+        case '/api/dimensions':
+          return route.fulfill({ json: [] });
+        case '/api/quiz-setup/save':
+          saved = route.request().postDataJSON().quiz;
+          expect(saved.mode).toBe(mode);
+          expect(saved.connectionFields).toEqual(['father', 'mother']);
+          expect(saved.sharedValueFields).toEqual([sharedField]);
+          expect(saved.queryFields).toEqual(['@view:display']);
+          expect(saved.hintField).toBe('kind');
+          return route.fulfill({ status: 201, json: { quiz: saved, count: yesNo ? 2 : 1 } });
+        case '/api/saved-quizzes':
+          return route.fulfill({ json: [{ domain: 'Mythology', quizzes: [saved] }] });
+        case '/api/saved-quizzes/play': {
+          const rounds = [{ start: [display('A')], end: [display('C')], startNode: 'a', endNode: 'c', steps,
+            startHint: { name: 'Character type', kind: 'text', value: 'Mortal' },
+            endHint: { name: 'Character type', kind: 'text', value: 'Deity' } }];
+          if (yesNo) rounds.push({ start: [display('A')], end: [display('D')], steps: [] });
+          return route.fulfill({ json: { rounds, nodeChoices: yesNo ? [] :
+            ['A', 'B', 'C', 'D'].map((label) => ({ label, key: label.toLowerCase() })) } });
+        }
+        case '/api/saved-quizzes/next-node': {
+          expect(yesNo).toBe(false);
+          const request = route.request().postDataJSON();
+          expect(request.name).toBe(title);
+          expect(request.endNode).toBe('c');
+          if (request.guess === 'd') {
+            expect(request.path).toEqual(['a']);
+            return route.fulfill({ json: { step: {
+              from: 'A', to: 'D', fromNode: 'a', toNode: 'd', relationship: 'mother', forward: true
+            } } });
+          }
+          if (request.path.at(-1) === 'd') {
+            expect(request.guess).toBeNull();
+            return route.fulfill({ json: { step: null } });
+          }
+          if (request.guess === null) {
+            expect(request.path).toEqual(['a']);
+            return route.fulfill({ json: { step: steps[0] } });
+          }
+          expect(request.path).toEqual(['a', 'b']);
+          expect(request.guess).toBe('c');
+          return route.fulfill({ json: { step: steps[1] } });
+        }
+        default:
+          return route.fulfill({ status: 404 });
+      }
+    });
+
+    await page.goto('/configure');
+    await page.getByRole('textbox', { name: 'Quiz name' }).fill(title);
+    await page.getByLabel('Editor password').fill('editor');
+    await page.getByLabel('Quiz type').selectOption(mode);
+    await expect(page.getByRole('checkbox', { name: 'Card field Display label' })).toBeChecked();
+    await expect(page.getByRole('combobox', { name: 'Connection rule for Display label' })).toHaveCount(0);
+    await page.getByRole('checkbox', { name: 'Card field father' }).check();
+    await page.getByRole('combobox', { name: 'Connection rule for father' }).selectOption({ label: 'Direct link' });
+    await expect(page.getByRole('checkbox', { name: 'Card field father' })).toHaveCount(0);
+    await page.getByRole('combobox', { name: 'Connection rule for mother' }).selectOption({ label: 'Direct link' });
+    await page.getByRole('combobox', { name: `Connection rule for ${sharedLabel}`, exact: true })
+      .selectOption({ label: 'Shared value' });
+    await page.getByRole('button', { name: 'Hint', exact: true }).click();
+    await expect(page.getByRole('checkbox', { name: 'Hint field father' })).toHaveCount(0);
+    await page.getByRole('checkbox', { name: 'Hint field Character type' }).check();
+    await page.getByRole('button', { name: 'Check and save quiz' }).click();
+    await page.getByRole('main').getByRole('link', { name: 'Play quizzes' }).click();
+    const savedQuiz = page.getByRole('button', { name: 'Family connections Character', exact: true });
+    await savedQuiz.click();
+    const rules = page.getByRole('region', { name: 'Connection fields' });
+    await expect(rules.locator('dt')).toHaveText(['father', 'mother', sharedLabel]);
+    await expect(rules.locator('dd')).toHaveText(['Direct link', 'Direct link', 'Shared value']);
+    await page.getByRole('button', { name: 'Quit quiz' }).click();
+    await expect(rules).toHaveCount(0);
+    await savedQuiz.click();
+    const path = page.getByRole('list', { name: yesNo ? 'Revealed path' : 'Your path' });
+    await expect(page.getByText('Display label', { exact: true })).toHaveCount(2);
+    await expect(page.getByText('@view:display', { exact: true })).toHaveCount(0);
+    await expect(path).toHaveCount(0);
+    await expect(page.getByText('Mortal')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Hint', exact: true }).click();
+    await expect(page.getByText('Mortal')).toBeVisible();
+    await expect(page.getByText('Deity')).toBeVisible();
+    await expect(path).toHaveCount(0);
+    if (yesNo) {
+      await expect(page.getByRole('heading', { name: 'Are these two connected?' })).toBeVisible();
+      await expect(page.getByLabel('Next node', { exact: true })).toHaveCount(0);
+      await page.getByRole('button', { name: 'Yes', exact: true }).click();
+      await expect(page.getByRole('status')).toContainText('Correct.');
+      await expect(path.getByRole('listitem')).toHaveCount(2);
+      await expect(path.getByRole('listitem').first()).toContainText('A — Shared language (Greek) — B');
+      await expect(path.getByRole('listitem').last()).toHaveText('B — Shared language (Latin) — C');
+      await page.getByRole('button', { name: 'Next round' }).click();
+      await expect(path).toHaveCount(0);
+      await page.getByRole('button', { name: 'Show answer' }).click();
+      await expect(page.getByRole('status')).toContainText('There is no path between them in the loaded data.');
+      await expect(page.getByRole('status')).not.toContainText('Correct.');
+      await expect(path).toHaveCount(0);
+    } else {
+      const next = page.getByLabel('Next node', { exact: true });
+      await next.fill('D');
+      await next.press('Enter');
+      await expect(path.getByRole('listitem')).toHaveText('A → mother → D');
+      await page.getByRole('button', { name: 'Reveal next node' }).click();
+      await expect(page.getByRole('status')).toContainText('Dead end');
+      await expect(path.getByRole('listitem')).toHaveCount(1);
+      await page.getByRole('button', { name: 'Undo last step' }).click();
+      await expect(path).toHaveCount(0);
+      await page.getByRole('button', { name: 'Reveal next node' }).click();
+      await expect(path.getByRole('listitem')).toHaveCount(1);
+      await expect(path.getByRole('listitem').first()).toContainText('A → father → B');
+      await expect(path.getByRole('listitem').first()).toContainText('A — Shared language (Greek) — B');
+      await next.fill('C');
+      await page.getByRole('button', { name: 'Add node' }).click();
+      await expect(page.getByRole('status')).toHaveText('Path complete.');
+      await expect(path.getByRole('listitem').last()).toHaveText('B — Shared language (Latin) — C');
+      await page.getByRole('button', { name: 'Undo last step' }).click();
+      await page.getByRole('button', { name: 'Show answer' }).click();
+      await expect(path.getByRole('listitem')).toHaveCount(2);
+      await expect(path.getByRole('listitem').last()).toHaveText('B — Shared language (Latin) — C');
+      await expect(page.getByRole('button', { name: 'Reveal next node' })).toBeDisabled();
+    }
+    await page.getByRole('button', { name: 'Finish' }).click();
+    await expect(page.getByText('All rounds complete.')).toBeVisible();
+  });
+}

@@ -1,0 +1,95 @@
+{
+  "version" : 1,
+  "constructs" : [ {
+    "declarationId" : "decl:6a3797f1-a16c-4937-8469-fdff203041ca",
+    "name" : "Language",
+    "kind" : "CLASS",
+    "artifact" : "languages.snapshot.json"
+  }, {
+    "declarationId" : "decl:98340940-2cb8-4605-b72d-939dbca2c636",
+    "name" : "LanguageFamily",
+    "kind" : "CLASS",
+    "artifact" : "languages.snapshot.json"
+  }, {
+    "declarationId" : "decl:1de9acfd-533f-4bac-8749-d47f6cba5c40",
+    "name" : "SpeakerCount",
+    "kind" : "CLASS",
+    "artifact" : "languages.snapshot.json"
+  }, {
+    "declarationId" : "decl:8fca00ca-f2b1-44ca-a15b-c705c28328d2",
+    "name" : "RegionalLanguageGroup",
+    "kind" : "CLASS",
+    "artifact" : "languages.snapshot.json"
+  }, {
+    "declarationId" : "decl:50683e57-5b26-3edc-b630-47a1f9de8072",
+    "name" : "Countries:LanguageDetails",
+    "kind" : "CLASS",
+    "artifact" : "languages.snapshot.json"
+  }, {
+    "declarationId" : "decl:0197ddb7-5739-30b0-a946-3ccd0da7e6f3",
+    "name" : "Countries:Country",
+    "kind" : "CLASS",
+    "artifact" : "languages.snapshot.json"
+  }, {
+    "declarationId" : "decl:50caec45-9ab9-3a7d-b434-8b332c40f0dc",
+    "name" : "Countries:CapitalDetails",
+    "kind" : "CLASS",
+    "artifact" : "languages.snapshot.json"
+  }, {
+    "declarationId" : "decl:53787a71-dba1-3388-ae4d-b2091b866649",
+    "name" : "Countries:Settlement",
+    "kind" : "CLASS",
+    "artifact" : "languages.snapshot.json"
+  }, {
+    "declarationId" : "decl:b653b07a-4c29-32fa-9b34-9a1f2bd846a5",
+    "name" : "Countries:CurrencyDetails",
+    "kind" : "CLASS",
+    "artifact" : "languages.snapshot.json"
+  }, {
+    "declarationId" : "decl:724ffb7d-d844-34e2-a90a-e79168f2de6d",
+    "name" : "Countries:Currency",
+    "kind" : "CLASS",
+    "artifact" : "languages.snapshot.json"
+  }, {
+    "declarationId" : "decl:e95b3e1f-b40d-3d73-8bf4-3f2d67c73bb8",
+    "name" : "Countries:Continent",
+    "kind" : "CLASS",
+    "artifact" : "languages.snapshot.json"
+  }, {
+    "declarationId" : "decl:84c3aa4b-f8ef-3bce-9b6d-b840650af1fd",
+    "name" : "Countries:Region",
+    "kind" : "CLASS",
+    "artifact" : "languages.snapshot.json"
+  }, {
+    "declarationId" : "decl:ddafc459-8ca6-3e00-983d-9a3a2431e18a",
+    "name" : "Countries:USState",
+    "kind" : "CLASS",
+    "artifact" : "languages.snapshot.json"
+  }, {
+    "declarationId" : "decl:754d4d4b-cc14-5b07-81fe-8971b68bcbbe",
+    "name" : "Existing Wikidata languages",
+    "kind" : "POPULATION",
+    "artifact" : "languages.model.json"
+  }, {
+    "declarationId" : "decl:59649ffb-c106-46d5-84fe-396e99379499",
+    "name" : "All languages",
+    "kind" : "POPULATION",
+    "artifact" : "decl59649ffbc10646d584fe396e99379499.publication.snapshot.json"
+  }, {
+    "declarationId" : "decl:061249fc-8b86-460f-8ff2-b18aa6b30664",
+    "name" : "Wikidata family branches of the legacy roster",
+    "kind" : "POPULATION",
+    "artifact" : "languages.model.json"
+  }, {
+    "declarationId" : "decl:22784cf5-9a21-5f6f-b068-0c61d6ed4714",
+    "name" : "LanguageFamily groups",
+    "kind" : "GROUP_TEMPLATE",
+    "artifact" : "languages.model.json"
+  }, {
+    "declarationId" : "decl:e726d5ae-581d-4dc4-b66c-ab7fcaa5e91b",
+    "name" : "Regional language groups",
+    "kind" : "GROUP_TEMPLATE",
+    "artifact" : "languages.model.json"
+  } ],
+  "snapshotSignature" : "model-v2:22cfd211d88219b83558800f913668df4782e13c9e3052073480c46f4bb918ec"
+}

@@ -1,0 +1,139 @@
+package domain.enrichment.ui;
+
+import domain.enrichment.ResolveIdentitiesDecision;
+import domain.enrichment.ResolveIdentitiesProcess;
+import domain.enrichment.ResolveIdentitiesReviewRequest.IdentityMatch;
+import domain.enrichment.ResolveIdentitiesReviewRequest.InstanceIdentity;
+import domain.transform.DynamicViewable;
+import objectview.field.RecordTypes;
+import process.swing.workflow.ProcessWorkflowResults;
+
+import javax.swing.DefaultListCellRenderer;
+import javax.swing.JComboBox;
+import javax.swing.JComponent;
+import javax.swing.JLabel;
+import javax.swing.JList;
+import javax.swing.JPanel;
+
+import java.awt.Component;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Turns an identity search into the shared workflow's Results stage: one card per instance,
+ * grouped by match confidence so attention goes where it is needed — CONFIDENT (a candidate's
+ * label matches the instance name), AMBIGUOUS (candidates found, none exact — pick one) and
+ * NO MATCH (the search returned nothing).
+ *
+ * <p>Only confident cards are bulk-safe. An ambiguous card stays visible and stageable one at
+ * a time, because choosing between homonyms is exactly the judgement a bulk Stage would skip.</p>
+ *
+ * <p>Each card's candidate chooser is a decoration built on demand, while the choice itself
+ * lives in a {@link Choice} outside Swing — so a selection survives the card being
+ * virtualized away and back.</p>
+ */
+public final class IdentityResultCards {
+
+    static {
+        var fields = List.of(RecordTypes.text("Outcome"), RecordTypes.number("Candidates"));
+        for (String type : List.of("Confident", "Ambiguous", "No match")) {
+            RecordTypes.declare(type, fields);
+        }
+    }
+
+    private IdentityResultCards() { }
+
+    public static ProcessWorkflowResults<ResolveIdentitiesDecision.Resolved> of(
+            ResolveIdentitiesProcess.Result result, String summary) {
+        List<ProcessWorkflowResults.Card<ResolveIdentitiesDecision.Resolved>> confident =
+                new ArrayList<>();
+        List<ProcessWorkflowResults.Card<ResolveIdentitiesDecision.Resolved>> ambiguous =
+                new ArrayList<>();
+        List<ProcessWorkflowResults.Card<ResolveIdentitiesDecision.Resolved>> noMatch =
+                new ArrayList<>();
+        for (InstanceIdentity instance : result.instances()) {
+            IdentityMatch exact = instance.exactMatch();
+            String outcome = instance.candidates().isEmpty() ? "No match"
+                    : exact != null ? "Confident" : "Ambiguous";
+            Choice choice = new Choice(instance);
+            DynamicViewable card = new DynamicViewable(
+                    key(instance), instance.name());
+            card.type(outcome);
+            card.put("Outcome", outcome);
+            card.put("Candidates", instance.candidates().size());
+            ProcessWorkflowResults.Card<ResolveIdentitiesDecision.Resolved> entry =
+                    new ProcessWorkflowResults.Card<>(
+                            card, choice::decision, exact != null, () -> control(choice));
+            (instance.candidates().isEmpty() ? noMatch
+                    : exact != null ? confident : ambiguous).add(entry);
+        }
+        return new ProcessWorkflowResults<>(
+                "Wikidata identities — results", summary,
+                // Staging, not saving: the workbench header's Save is the only control that
+                // writes the curation sidecar.
+                "Stage",
+                List.of(new ProcessWorkflowResults.Tab<>("Confident", confident),
+                        new ProcessWorkflowResults.Tab<>("Ambiguous", ambiguous),
+                        new ProcessWorkflowResults.Tab<>("No match", noMatch)));
+    }
+
+    private static JComponent control(Choice choice) {
+        JPanel line = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        if (choice.instance.candidates().isEmpty()) {
+            line.add(new JLabel("No candidate returned"));
+            return line;
+        }
+        JComboBox<IdentityMatch> choices = new JComboBox<>(
+                choice.instance.candidates().toArray(new IdentityMatch[0]));
+        choices.setRenderer(new MatchRenderer());
+        choices.setPreferredSize(new Dimension(360, choices.getPreferredSize().height));
+        if (choice.selected != null) choices.setSelectedItem(choice.selected);
+        choices.addActionListener(e ->
+                choice.selected = choices.getSelectedItem() instanceof IdentityMatch match
+                        ? match : null);
+        line.add(choices);
+        return line;
+    }
+
+    /** The live candidate selection for one instance, read at Apply time. */
+    private static final class Choice {
+        final InstanceIdentity instance;
+        IdentityMatch selected;
+
+        Choice(InstanceIdentity instance) {
+            this.instance = instance;
+            IdentityMatch exact = instance.exactMatch();
+            this.selected = exact != null ? exact
+                    : instance.candidates().isEmpty() ? null : instance.candidates().get(0);
+        }
+
+        ResolveIdentitiesDecision.Resolved decision() {
+            return selected == null ? null : new ResolveIdentitiesDecision.Resolved(
+                    instance.type(), instance.targetId(), selected.qid(), selected.label());
+        }
+    }
+
+    private static String key(InstanceIdentity instance) {
+        return String.valueOf(instance.type()) + '\0' + instance.targetId();
+    }
+
+    private static final class MatchRenderer extends DefaultListCellRenderer {
+        @Override public Component getListCellRendererComponent(
+                JList<?> list, Object value, int index, boolean selected, boolean focus) {
+            super.getListCellRendererComponent(list, value, index, selected, focus);
+            if (value instanceof IdentityMatch match) {
+                // Dropdown items (index >= 0) also carry the description, to tell same-labelled
+                // candidates apart; the collapsed selected value (index -1) stays compact.
+                String description = index >= 0 && match.description() != null
+                        && !match.description().isBlank()
+                        ? "  — " + match.description() : "";
+                setText(match.label() + "  (" + match.qid() + ")" + description);
+            } else {
+                setText("(no match)");
+            }
+            return this;
+        }
+    }
+}

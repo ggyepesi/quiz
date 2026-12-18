@@ -1,0 +1,52 @@
+[ {
+  "name" : "sdcountries",
+  "className" : "Country",
+  "mode" : "ABCD",
+  "group" : "",
+  "queryFields" : [ "currentFlag" ],
+  "answerFields" : [ "@view:display", "currencies.@view:map-key" ],
+  "size" : 10
+}, {
+  "name" : "sdcountries1",
+  "className" : "Country",
+  "mode" : "SIX_DEGREES",
+  "group" : "",
+  "queryFields" : [ "@view:display" ],
+  "answerFields" : [ ],
+  "size" : 10,
+  "sharedValueFields" : [ "currencies.@view:map-key" ]
+}, {
+  "name" : "sdcountries2",
+  "className" : "Country",
+  "mode" : "SIX_DEGREES",
+  "group" : "",
+  "queryFields" : [ "@view:display" ],
+  "answerFields" : [ ],
+  "size" : 10,
+  "sharedValueFields" : [ "currencies.@view:map-key" ]
+}, {
+  "name" : "nb",
+  "className" : "Country",
+  "mode" : "SIX_DEGREES",
+  "group" : "",
+  "queryFields" : [ "@view:display" ],
+  "answerFields" : [ ],
+  "size" : 10,
+  "connectionFields" : [ "landNeighbours" ]
+}, {
+  "name" : "Fl",
+  "className" : "Country",
+  "mode" : "ABCD",
+  "group" : "",
+  "queryFields" : [ "currentFlag" ],
+  "answerFields" : [ "@view:display" ],
+  "size" : 50
+}, {
+  "name" : "Us",
+  "className" : "USState",
+  "mode" : "ABCD",
+  "group" : "",
+  "queryFields" : [ "currentFlag" ],
+  "answerFields" : [ "@view:display" ],
+  "size" : 50
+} ]

@@ -1,0 +1,50 @@
+{
+  "version" : 1,
+  "constructs" : [ {
+    "declarationId" : "decl:147b94be-885e-455d-a798-4d15ce600b3a",
+    "name" : "EgyptianDeity",
+    "kind" : "CLASS",
+    "artifact" : "egyptiangods.snapshot.json"
+  }, {
+    "declarationId" : "decl:9c9d0e36-e22b-40fc-9cbe-c92aac509ea0",
+    "name" : "DeityGroupMember",
+    "kind" : "CLASS",
+    "artifact" : "egyptiangods.snapshot.json"
+  }, {
+    "declarationId" : "decl:67e3acb9-98d5-43b2-bbd2-748d22ffd758",
+    "name" : "MaatAssessorRecord",
+    "kind" : "CLASS",
+    "artifact" : "egyptiangods.snapshot.json"
+  }, {
+    "declarationId" : "decl:75ecb40e-dc63-4ab0-ae08-d684f22b62db",
+    "name" : "DeityGroupDiscovery",
+    "kind" : "GRAPH",
+    "artifact" : "deitygroupdiscovery.graph.snapshot.json"
+  }, {
+    "declarationId" : "decl:12473d35-6a42-4484-a897-7da464ee66f4",
+    "name" : "OgdoadMemberAdmission",
+    "kind" : "GRAPH",
+    "artifact" : "ogdoadmemberadmission.graph.snapshot.json"
+  }, {
+    "declarationId" : "decl:e19323a6-bdce-4f04-89da-4594918a0724",
+    "name" : "CavernDeityEntry",
+    "kind" : "CLASS",
+    "artifact" : "egyptiangods.snapshot.json"
+  }, {
+    "declarationId" : "decl:6184ac84-21fa-4382-86ee-220f84220e21",
+    "name" : "EgyptianDeityGroup",
+    "kind" : "CLASS",
+    "artifact" : "egyptiangods.snapshot.json"
+  }, {
+    "declarationId" : "decl:79754573-8193-4e1b-be22-a6c287b8d1eb",
+    "name" : "Ogdoad only",
+    "kind" : "POPULATION",
+    "artifact" : "egyptiangods.model.json"
+  }, {
+    "declarationId" : "decl:ab7f778d-9827-54c2-b910-4c97efb25375",
+    "name" : "Groups of Egyptian deities",
+    "kind" : "GROUP_TEMPLATE",
+    "artifact" : "egyptiangods.model.json"
+  } ],
+  "snapshotSignature" : "model-v2:cd0e849f24673df602777192132ca2748f79b82d17f44628bf825ffb7304c436"
+}

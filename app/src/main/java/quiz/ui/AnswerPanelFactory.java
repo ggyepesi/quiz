@@ -1,0 +1,192 @@
+package quiz.ui;
+
+import objectview.utils.swing.GridBagUtils;
+import objectview.render.Card;
+import objectview.viewconfig.ViewConfig;
+import objectview.Viewable;
+
+import javax.swing.*;
+import javax.swing.text.DefaultCaret;
+import java.awt.*;
+import java.awt.event.MouseWheelEvent;
+import java.awt.event.MouseWheelListener;
+import java.util.List;
+import java.util.function.Consumer;
+
+/**
+ * Builds consistent answer panels using the provided answerConfig from the quiz.
+ */
+public class AnswerPanelFactory {
+
+    private final ViewConfig answerConfig;
+    private final QuizCardFactory cardFactory;
+
+    public AnswerPanelFactory(ViewConfig answerConfig) {
+        this(answerConfig, new QuizCardFactory(List.of()));
+    }
+
+    public AnswerPanelFactory(
+            ViewConfig answerConfig,
+            QuizCardFactory cardFactory) {
+        this.answerConfig = answerConfig;
+        this.cardFactory = cardFactory;
+    }
+
+    /**
+     * Creates a grid of answer panels for the provided Viewable options.
+     *
+     * @param options list of Viewable answers to render
+     * @param onSelect callback triggered when a user clicks an answer
+     * @return JPanel with all answer options laid out
+     */
+    public JPanel createAnswerPanels(List<? extends Viewable> options,
+                                     Consumer<Viewable> onSelect) {
+        ChoiceBoard board = new ChoiceBoard(
+                options, answerConfig, cardFactory,
+                ChoiceBoardPolicy.answers(2), options);
+        board.onSelected(onSelect);
+        return board;
+    }
+
+    public JPanel createAnswerCardPanels(
+            List<ChoiceBoard.CardItem> options,
+            Consumer<Viewable> onSelect) {
+        ChoiceBoard board = ChoiceBoard.forCardItems(
+                options, cardFactory, ChoiceBoardPolicy.answers(2),
+                options == null ? List.of() : options.stream()
+                        .map(ChoiceBoard.CardItem::content).toList());
+        board.onSelected(onSelect);
+        return board;
+    }
+
+    public static final class ScrollUtils {
+        private ScrollUtils() {}
+
+        public static void enableScrollPropagation(Component root, JScrollPane ownerScrollPane) {
+            if (root == null || ownerScrollPane == null) {
+                return;
+            }
+
+            MouseWheelListener listener = e -> forwardToParentScrollPaneIfNeeded(e, ownerScrollPane);
+
+            addRecursively(root, listener);
+
+            JViewport viewport = ownerScrollPane.getViewport();
+            if (viewport != null) {
+                viewport.addMouseWheelListener(listener);
+            }
+
+            ownerScrollPane.addMouseWheelListener(listener);
+        }
+
+        private static void addRecursively(Component c, MouseWheelListener listener) {
+            c.addMouseWheelListener(listener);
+            if (c instanceof Container container) {
+                for (Component child : container.getComponents()) {
+                    addRecursively(child, listener);
+                }
+            }
+        }
+
+        private static void forwardToParentScrollPaneIfNeeded(MouseWheelEvent e, JScrollPane ownerScrollPane) {
+            if (e.isConsumed()) {
+                return;
+            }
+
+            if (canScroll(ownerScrollPane, e.getWheelRotation())) {
+                return;
+            }
+
+            JScrollPane parent = findParentScrollPane(ownerScrollPane);
+            if (parent == null) {
+                return;
+            }
+
+            e.consume();
+
+            MouseWheelEvent converted = (MouseWheelEvent)
+                    SwingUtilities.convertMouseEvent(e.getComponent(), e, parent);
+
+            parent.dispatchEvent(converted);
+        }
+
+        private static JScrollPane findParentScrollPane(Component c) {
+            Container p = c.getParent();
+            while (p != null) {
+                if (p instanceof JScrollPane sp) {
+                    return sp;
+                }
+                p = p.getParent();
+            }
+            return null;
+        }
+
+        private static boolean canScroll(JScrollPane scrollPane, int wheelRotation) {
+            JScrollBar bar = scrollPane.getVerticalScrollBar();
+            if (bar == null || !bar.isVisible()) {
+                return false;
+            }
+
+            int value = bar.getValue();
+            int min = bar.getMinimum();
+            int max = bar.getMaximum() - bar.getVisibleAmount();
+
+            if (wheelRotation < 0) {
+                return value > min;
+            } else if (wheelRotation > 0) {
+                return value < max;
+            }
+            return false;
+        }
+    }
+
+    public static final class TextUiUtils {
+        private TextUiUtils() {}
+
+        public static JComponent createWrappedText(String text) {
+            if (text == null) {
+                text = "";
+            }
+
+            String escaped = text
+                    .replace("&", "&amp;")
+                    .replace("<", "&lt;")
+                    .replace(">", "&gt;");
+
+            JLabel label = new JLabel(
+                    "<html><div style='width:320px;'>" + escaped + "</div></html>");
+
+            label.setVerticalAlignment(SwingConstants.TOP);
+
+            return label;
+        }
+
+        public static JComponent createWrappedText2(String text) {
+            return new JLabel(text);
+        }
+
+        // Caret causes uncontrollable scrolling when the toplevel frame is shown first.
+        public static JComponent createWrappedText1 (String text) {
+            JTextArea area = new JTextArea(text == null ? "" : text);
+            area.setLineWrap(true);
+            area.setWrapStyleWord(true);
+            area.setEditable(false);
+            area.setOpaque(false);
+            area.setBorder(null);
+            area.setFocusable(false);
+            area.setFont(UIManager.getFont("Label.font"));
+            area.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+            DefaultCaret caret = (DefaultCaret) area.getCaret();
+            caret.setUpdatePolicy(DefaultCaret.NEVER_UPDATE);
+            caret.setVisible(false);
+            area.setCaretPosition(0);
+            area.setColumns(28);
+            area.setSize(new Dimension(320, Short.MAX_VALUE));
+            Dimension wrapped = area.getPreferredSize();
+            area.setPreferredSize(new Dimension(320, wrapped.height));
+            area.setMaximumSize(new Dimension(420, wrapped.height));
+            return area;
+        }
+    }
+}

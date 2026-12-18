@@ -1,0 +1,128 @@
+<!doctype html>
+<!-- Generated from wikiproject-and-greek-myth-usage.md by DocsHtmlIsGeneratedTest. Edit the Markdown, then regenerate. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WikiProject panel usage &amp; getting Greek mythology data · quiz docs</title>
+  <style>
+    :root { color-scheme: light; --paper: #f6f7f3; --card: #fff; --ink: #182721;
+      --muted: #485c51; --green: #176043; --line: #d6e1d9; --night: #143629; --code: #eef2ee; }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) { --paper: #121716; --card: #1a2120; --ink: #e3e9e6;
+        --muted: #9aa8a3; --green: #6cc4b2; --line: #2e3836; --night: #0e2219; --code: #222b29;
+        color-scheme: dark; }
+    }
+    :root[data-theme="dark"] { --paper: #121716; --card: #1a2120; --ink: #e3e9e6;
+      --muted: #9aa8a3; --green: #6cc4b2; --line: #2e3836; --night: #0e2219; --code: #222b29;
+      color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.6 system-ui, sans-serif; }
+    header { background: var(--night); color: #dcefe3; padding: .9rem 0; font-size: .9rem; }
+    header a { color: #f4fff8; }
+    .wrap { max-width: 56rem; margin: auto; padding: 0 1rem; }
+    main { margin: 1.5rem auto 3rem; padding: clamp(1rem, 3vw, 2rem); background: var(--card);
+      border: 1px solid var(--line); border-radius: .8rem; }
+    h1, h2, h3 { font-family: Georgia, serif; line-height: 1.2; }
+    h1 { margin-top: 0; font-size: clamp(1.8rem, 1.3rem + 2.2vw, 2.6rem); overflow-wrap: anywhere; }
+    a { color: var(--green); text-underline-offset: .18em; overflow-wrap: anywhere; }
+    code { background: var(--code); padding: .05em .3em; border-radius: .25em; font-size: .9em; }
+    pre { background: var(--code); padding: .8rem 1rem; border-radius: .5rem; overflow-x: auto; }
+    pre code { background: none; padding: 0; }
+    .table-wrap { overflow-x: auto; margin: 1rem 0; }
+    table { border-collapse: collapse; min-width: 100%; font-size: .92rem; }
+    th, td { border: 1px solid var(--line); padding: .4rem .6rem; text-align: left; vertical-align: top; }
+    th { background: var(--code); }
+    blockquote { margin: 1rem 0; padding: .2rem 1rem; border-left: 3px solid var(--green); color: var(--muted); }
+    footer { color: var(--muted); font-size: .85rem; padding-bottom: 2rem; }
+  </style>
+</head>
+<body>
+  <header><div class="wrap"><a href="index.html">Documentation</a> · WikiProject panel usage &amp; getting Greek mythology data</div></header>
+  <div class="wrap">
+    <main>
+<h1 id="wikiproject-panel-usage--getting-greek-mythology-data">WikiProject panel usage &amp; getting Greek mythology data</h1>
+<p>Notes captured 2026-06-23.</p>
+<h2 id="1-is-filter-a-search">1. Is "Filter" a search?</h2>
+<p>No — it's a <strong>local, case-insensitive substring filter over the rows already
+loaded</strong>. It does <em>not</em> re-query Wikipedia/Wikidata; it just narrows what's
+already in the table (matches against all columns). Use it to trim a big result
+(e.g. after Loading "Mythology", type "Athena" to hide non-matching rows). To
+fetch, use <strong>Load WikiProject seeds</strong>.</p>
+<h2 id="2-getting-from-mythology-to-greek-characters--cleaner-than-wikiproject">2. Getting from "Mythology" to Greek characters — cleaner than WikiProject</h2>
+<p>WikiProject "Mythology" is broad and mixed (every mythology, sorted by article
+<em>quality</em>, not by being Greek), and there is <strong>no Greek-mythology-specific
+assessment category</strong>. Wikidata already has clean membership types — found by
+checking what Athena (Q37122) is <code>instance of</code> (P31):</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Type</th>
+<th>QID</th>
+<th>Instances</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Greek deity</strong></td>
+<td><strong>Q22989102</strong></td>
+<td><strong>327</strong></td>
+</tr>
+<tr>
+<td>Olympian god</td>
+<td>Q113103481</td>
+<td>12</td>
+</tr>
+<tr>
+<td>goddess (all)</td>
+<td>Q205985</td>
+<td>564</td>
+</tr>
+<tr>
+<td>war deity</td>
+<td>Q41863069</td>
+<td>87</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Recommended route for Greek characters — set the class's membership type, not
+WikiProject:</strong></p>
+<ol>
+<li>New domain → class e.g. <code>GreekDeity</code>.</li>
+<li>In the <strong>Class</strong> panel, search the Wikidata type → pick <strong>Greek deity
+(Q22989102)</strong> → clean 327-instance set. (For the famous core: <strong>Olympian god</strong>
+= 12, or tick <strong>Notable only</strong>.)</li>
+<li>Generate.</li>
+</ol>
+<p><strong>"Follow Athena's QID?"</strong> Good instinct, different purpose. Following an
+<em>individual</em> is how you discover <strong>what properties/types exist</strong> (click her QID →
+Wikidata; that's how "instance of Greek deity" was found). To get the <em>whole
+set</em>, anchor on a <strong>group</strong> (Explore "Twelve Olympians" → 12 members) or use the
+membership type above. The <strong>Explore-by-example battery is tuned for
+group→members</strong> (has-part / member-of), so running it on a single deity won't
+surface her scalar properties — use the <strong>Discover</strong> tab on the class for that,
+or open her QID.</p>
+<p><strong>Properties (fields) worth adding</strong> (from Athena): <code>father</code> (P22), <code>mother</code>
+(P25), <code>child</code> (P40), <code>part of</code> (P361), <code>worshipped by</code> (P1049), <code>residence</code>
+(P551), <code>image</code> (P18). The genealogy trio (P22/P25/P40) is the best quiz
+material. Add via the <strong>Discover</strong> tab or by hand.</p>
+<p><strong>So:</strong> WikiProject is a <em>fallback</em> (curated-by-quality articles when there's no
+clean type); for Greek deities the <strong>P31 type is primary</strong>, and <strong>Explore</strong> is
+for curated <em>sets</em> (Labours, Argonauts, Olympians) → Seed QIDs.</p>
+<h2 id="3-page-id--category--assessment-page">3. Page ID / Category / Assessment page</h2>
+<p>Provenance from the Wikipedia assessment read:</p>
+<ul>
+<li><strong>Assessment page</strong> — the Talk-page title (e.g. <code>Talk:Athena</code>); the <strong>Title</strong>
+column is that with <code>Talk:</code> stripped.</li>
+<li><strong>Category</strong> — which assessment category the row came from (e.g. <code>GA-Class Mythology articles</code>) → encodes the article's <strong>quality class</strong> (FA/GA/B/C…).</li>
+<li><strong>Page ID</strong> — the Wikipedia page's internal numeric id.</li>
+</ul>
+<p><strong>Actionable:</strong> only <strong>QID</strong> (→ becomes the seed instance) and <strong>Title</strong> (label).
+<strong>Category</strong> is a mild quality signal (prefer FA/GA). <strong>Page ID</strong> and
+<strong>Assessment page</strong> are noise for our purposes (candidates to hide).</p>
+
+    </main>
+    <footer>Generated from <code>docs/wikiproject-and-greek-myth-usage.md</code>; edit the Markdown, not this page.</footer>
+  </div>
+</body>
+</html>

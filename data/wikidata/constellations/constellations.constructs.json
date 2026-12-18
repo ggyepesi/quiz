@@ -1,0 +1,65 @@
+{
+  "version" : 1,
+  "constructs" : [ {
+    "declarationId" : "decl:df2ad74a-e69f-3e14-aa3e-955b7091de5e",
+    "name" : "Constellation",
+    "kind" : "CLASS",
+    "artifact" : "constellations.snapshot.json"
+  }, {
+    "declarationId" : "decl:4eab0fc8-9a56-4dd1-b173-d24d41e28767",
+    "name" : "CelestialBody",
+    "kind" : "CLASS",
+    "artifact" : "constellations.snapshot.json"
+  }, {
+    "declarationId" : "decl:960e0600-84cc-4d45-879b-9e4c3462385d",
+    "name" : "Discovery",
+    "kind" : "CLASS",
+    "artifact" : "constellations.snapshot.json"
+  }, {
+    "declarationId" : "decl:403f9ae2-4696-3cac-9507-9b962b5bc3cd",
+    "name" : "Owner",
+    "kind" : "CLASS",
+    "artifact" : "constellations.snapshot.json"
+  }, {
+    "declarationId" : "decl:77dc6386-8693-4268-864a-2b2eb4bcbb44",
+    "name" : "Discoverer",
+    "kind" : "CLASS",
+    "artifact" : "constellations.snapshot.json"
+  }, {
+    "declarationId" : "decl:8bc9f38d-d5bf-4c60-a752-7e70331b6613",
+    "name" : "Person",
+    "kind" : "CLASS",
+    "artifact" : "constellations.snapshot.json"
+  }, {
+    "declarationId" : "decl:9bd23022-231c-30ce-b125-183ee2d31295",
+    "name" : "Name",
+    "kind" : "CLASS",
+    "artifact" : "constellations.snapshot.json"
+  }, {
+    "declarationId" : "decl:7da4d7de-7261-3320-a064-c560ecaccd7f",
+    "name" : "Star",
+    "kind" : "CLASS",
+    "artifact" : "constellations.snapshot.json"
+  }, {
+    "declarationId" : "decl:2a90ba78-4c88-4ec1-90d7-2a0e7d07a740",
+    "name" : "BrightStar",
+    "kind" : "CLASS",
+    "artifact" : "constellations.snapshot.json"
+  }, {
+    "declarationId" : "decl:93631a37-6e08-457f-a706-b834a0521eac",
+    "name" : "NamedGalaxyStar",
+    "kind" : "CLASS",
+    "artifact" : "constellations.snapshot.json"
+  }, {
+    "declarationId" : "decl:4a242d0d-8e06-4a40-9b8a-8c09e6af5e79",
+    "name" : "Galaxy",
+    "kind" : "CLASS",
+    "artifact" : "constellations.snapshot.json"
+  }, {
+    "declarationId" : "decl:d2bd177a-5df3-4adb-9649-1ac9996c4d3d",
+    "name" : "CountryOfCitizenship",
+    "kind" : "SELECTION",
+    "artifact" : "constellations.model.json"
+  } ],
+  "snapshotSignature" : "model-v2:651d1bff44bb998b35f3f9f5b68d0e7b0024d9ec91a93a08201832a59fc3b703"
+}

@@ -1,0 +1,38 @@
+name: CI
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  java:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out Quiz and its submodules
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Set up Java 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install a virtual display for Swing
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth
+
+      - name: Run Quiz and ObjectView tests
+        run: xvfb-run --auto-servernum mvn --batch-mode --no-transfer-progress -pl app -am test
+
+      - name: Verify the three offline demos
+        # A separate network namespace leaves the demo with no route to external sources.
+        run: |
+          sudo unshare --net --setgid="$(id -g)" --setuid="$(id -u)" \
+            env "HOME=$HOME" "JAVA_HOME=$JAVA_HOME" "PATH=$PATH" \
+            xvfb-run --auto-servernum ./scripts/demo.sh verify --batch-mode --offline

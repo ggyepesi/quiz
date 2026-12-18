@@ -1,0 +1,4 @@
+# US Presidents — per-class counts, one row per save
+# counts every saved entity by class membership (ids include statement ids); classes overlap, so columns may exceed total
+2026-12-09T13:48:37	total=152	PresidentialTerm=47	Name=45	President=45	PoliticalParty=10	CountryOfCitizenship=4	PresidentialOffice=1
+2026-12-09T14:03:18	total=152	PresidentialTerm=47	Name=45	President=45	PoliticalParty=10	CountryOfCitizenship=4	PresidentialOffice=1

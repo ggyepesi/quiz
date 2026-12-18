@@ -1,0 +1,24 @@
+# Countries — per-class counts, one row per save
+# counts every saved entity by class membership (ids include statement ids); classes overlap, so columns may exceed total
+2026-12-07T09:58:49	total=979	Capital=295	Country=250	Language=215	Currency=169	USState=50
+2026-12-07T15:34:37	total=979	Capital=295	Country=250	Language=215	Currency=169	USState=50
+2026-12-08T23:36:26	total=996	Capital=300	Country=260	Language=215	Currency=171	USState=50
+2026-12-12T22:18:39	total=781	Capital=300	Country=260	Currency=171	USState=50
+2026-12-12T22:19:40	total=781	Capital=300	Country=260	Currency=171	USState=50
+2026-12-13T01:21:20	total=789	Capital=304	Country=260	Currency=171	USState=50	Continent=9
+2026-12-13T05:20:12	total=789	Capital=304	Country=260	Currency=171	USState=50	Continent=9
+2026-12-13T05:33:02	total=789	Capital=304	Country=260	Currency=171	USState=50	Continent=9
+2026-12-13T21:42:18	total=789	Capital=304	Country=260	Currency=171	USState=50	Continent=9
+2026-12-13T22:49:31	total=832	Capital=323	Country=265	Currency=175	USState=50	Region=16	Continent=9
+2026-12-13T23:11:56	total=880	Capital=342	Country=265	Currency=175	Region=50	USState=50	Continent=9
+2026-12-14T00:45:07	total=1068	Capital=441	Country=265	Currency=175	Region=140	USState=50	Continent=9
+2026-12-14T03:57:45	total=1106	City=460	Country=265	Currency=175	Region=161	USState=50	Continent=9
+2026-12-14T05:18:08	total=1786	City=1141	Country=265	Currency=175	Region=161	USState=50	Continent=9
+2026-12-14T12:52:46	total=10989	LanguageUse=8330	City=1179	CurrencyUse=409	CapitalDesignation=320	Currency=281	Country=265	Region=161	USState=50	Continent=9
+2026-12-14T23:45:10	total=3856	City=1185	LanguageUse=1179	CurrencyUse=417	CapitalDesignation=324	Currency=287	Country=265	Region=161	USState=50	Continent=9
+2026-12-15T10:34:04	total=10940	LanguageUse=8361	City=1143	CurrencyUse=417	Currency=287	Country=265	CapitalDesignation=262	Region=161	USState=50	Continent=9
+2026-12-15T19:45:14	total=10943	LanguageUse=8361	City=1144	CurrencyUse=417	Currency=287	Country=265	CapitalDesignation=264	Region=161	USState=50	Continent=9
+2026-12-16T09:56:15	total=10943	LanguageUse=8361	Settlement=1144	CurrencyUse=417	Currency=287	Country=265	CapitalDesignation=264	Region=161	USState=50	Continent=9
+2026-12-17T08:19:01	total=11135	LanguageUse=8361	Settlement=1337	CurrencyUse=417	Currency=287	Country=265	CapitalDetails=262	Region=161	USState=50	Continent=9
+2026-12-17T22:15:45	total=11135	LanguageDetails=8361	Settlement=1337	CurrencyDetails=417	Currency=287	Country=265	CapitalDetails=262	Region=161	USState=50	Continent=9
+2026-12-18T03:55:10	total=11169	LanguageDetails=8361	Settlement=1370	CurrencyDetails=417	Currency=287	Country=265	CapitalDetails=262	Region=161	USState=50	Continent=9	SettlementWaterway=1

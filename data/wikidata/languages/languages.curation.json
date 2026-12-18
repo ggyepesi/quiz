@@ -1,0 +1,81 @@
+{
+  "classDeclarations": {
+    "Language": "decl:6a3797f1-a16c-4937-8469-fdff203041ca",
+    "LanguageFamily": "decl:98340940-2cb8-4605-b72d-939dbca2c636",
+    "SpeakerCount": "decl:1de9acfd-533f-4bac-8749-d47f6cba5c40",
+    "RegionalLanguageGroup": "decl:8fca00ca-f2b1-44ca-a15b-c705c28328d2"
+  },
+  "corrections": [
+    {
+      "type": "decl:e726d5ae-581d-4dc4-b66c-ab7fcaa5e91b",
+      "qid": "decl:8fca00ca-f2b1-44ca-a15b-c705c28328d2/Q1772864",
+      "field": "members",
+      "value": [
+        {
+          "type": "Language",
+          "id": "Q34208"
+        },
+        {
+          "type": "Language",
+          "id": "Q34186"
+        },
+        {
+          "type": "Language",
+          "id": "Q3472220"
+        },
+        {
+          "type": "Language",
+          "id": "Q33639"
+        },
+        {
+          "type": "Language",
+          "id": "Q34179"
+        },
+        {
+          "type": "Language",
+          "id": "Q3398419"
+        },
+        {
+          "type": "Language",
+          "id": "glottolog:ishk1246"
+        }
+      ],
+      "origin": "manual",
+      "valueKind": "reference[]",
+      "policy": "ADD_TO_COLLECTION",
+      "source": {
+        "kind": "publication",
+        "entityId": "Joy I. Edelman and Leyli R. Dodykhudoeva, The Case of the Pamir People and Their Languages, p. 95",
+        "recordUrl": "https://archivio.uninsubria.it/sites/default/files/Siti_tematici/centri_ricerca/cr_CERM/CERM%204%20Minorities%20in%20the%20post-Soviet%20space.pdf#page=96"
+      }
+    },
+    {
+      "type": "decl:e726d5ae-581d-4dc4-b66c-ab7fcaa5e91b",
+      "qid": "decl:8fca00ca-f2b1-44ca-a15b-c705c28328d2/Q1772864",
+      "field": "members",
+      "value": [
+        {
+          "type": "Language",
+          "id": "Q34053"
+        },
+        {
+          "type": "Language",
+          "id": "Q33873"
+        }
+      ],
+      "origin": "manual",
+      "valueKind": "reference[]",
+      "policy": "ADD_TO_COLLECTION",
+      "source": {
+        "kind": "publication",
+        "entityId": "Antje Wendtland, The Position of the Pamir Languages within East Iranian, pp. 172–173",
+        "recordUrl": "https://www.diva-portal.org/smash/get/diva2%3A305485/FULLTEXT01.pdf#page=2"
+      }
+    }
+  ],
+  "fieldDefinitions": [],
+  "merges": [],
+  "identityLinks": [],
+  "sourceRecipes": [],
+  "instances": []
+}

@@ -1,0 +1,5 @@
+demo/TypePanelDemo.java::if (fname.equals("name")) continue;
+domain/config/GeneratedClassModel.java::return clean.equalsIgnoreCase("name") || clean.equalsIgnoreCase("qid");
+domain/config/GeneratedFieldModel.java::return "name".equalsIgnoreCase(name);
+domain/config/GeneratedProjectModelValidator.java::|| "source".equals(reference)
+domain/workbench/modelbuilder/ui/FieldSourcePanel.java::m.subjectField("source".equals(subj) ? "" : subj);

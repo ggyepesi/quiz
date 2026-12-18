@@ -1,0 +1,1916 @@
+package domain.transform.ui;
+
+import domain.transform.app.ConfiguredGroups;
+import domain.workbench.ui.InstanceMultiView;
+import domain.curation.FieldRulePromoter;
+import domain.datasource.api.SourceBinding;
+import domain.datasource.api.SourceBindingSlot;
+import domain.transform.DynamicViewable;
+
+import domain.datasource.schema.FieldType;
+import domain.datasource.discovery.ui.DiscoveryWorkbench;
+import domain.config.GeneratedClassModel;
+import domain.config.ConfigurationReferenceInventory;
+
+import objectview.demo.MultiView;
+import objectview.render.GroupTreeView;
+import objectview.render.GroupMembersView;
+import process.ProcessInputHandler;
+import process.swing.SwingProcessRunner;
+import objectview.Viewable;
+import domain.group.ViewableGroup;
+import domain.transform.pipeline.ui.ViewStepsPanel;
+import domain.curation.ScopeFilter;
+import domain.workbench.execution.ui.SwingQuerySession;
+import domain.workbench.ui.WikidataLabelLookup;
+
+import javax.swing.*;
+import java.awt.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+import domain.DomainField;
+import domain.DomainModel;
+
+/**
+ * Structural transform workbench over a {@link DomainModel} — a Wikidata snapshot or
+ * a hand-written Viewable domain
+ * ({@link ReflectionDomain}). Pick a member class, then build its group tree — facet
+ * and filter groups — whose members (the derived subdomain) render live on the right
+ * via the shared card content view.
+ *
+ * <p>This is a THIN Swing view: all logic — the {@link WorkingDomain}, the group tree,
+ * subclassing, saving — lives in {@link TransformController}. This class
+ * owns only the widgets, forwards user actions to the controller, and turns the
+ * controller's {@link ViewableGroup} result into cards.
+ */
+public final class TransformWorkbenchPanel extends JPanel implements AutoCloseable {
+
+    private static final int FIELDS_PANE_MINIMUM_WIDTH = 280;
+    private static final int INSTANCES_PANE_MINIMUM_WIDTH = 420;
+    private static final int INITIAL_FIELDS_PANE_WIDTH = 420;
+    private static final int DATASOURCE_FIELDS_PANE_WIDTH = 320;
+    private static final int DATASOURCE_INSTANCES_PANE_HEIGHT = 360;
+
+    private final TransformController controller;
+    private final WorkbenchPurpose purpose;
+    private final Consumer<ConfigurationContext> configurationAction;
+
+    /** Scope supplied to the configuration editor by the application's composition. */
+    public record ConfigurationContext(Component owner, ProjectBacking project,
+            TransformController controller, WorkbenchPurpose purpose,
+            List<Viewable> selectedInstances, Object selectedConstruct,
+            Runnable populationChanged) { }
+
+    // The domain this workbench was opened for (e.g. "countries"), offered as the
+    // default when re-saving, so an edit-and-save round-trips over the original.
+    private final String domainName;
+
+    private final JPanel renderHolder = new JPanel(new BorderLayout());
+    private final JLabel scopeStatus = new JLabel("No rendered scope");
+    private final JButton curateFieldButton = new JButton("Curate field…");
+    // One header button runs identity resolution on the shared Plan → Run → Results → Apply
+    // host; its Apply STAGES the accepted assignments. The two buttons beside it are the
+    // staging controls: Save writes them to the sidecar, Forget discards them. They appear
+    // only while something is staged, so "nothing pending" needs no reading.
+    private final JButton identitiesButton = new JButton("Identities…");
+    private final JButton saveIdentitiesButton = new JButton("Save staged identities");
+    private final JButton forgetIdentitiesButton = new JButton("Forget staged");
+    private final BoundedInstanceSelection datasourceSelection;
+    private final DiscoveryWorkbench datasourceWorkbench;
+    private final ConfiguredFieldEvidenceActions configuredFieldEvidence;
+    private final JButton analyzeRelationsButton =
+            new JButton("Analyze relations…");
+    private final RelationClosurePathAction closurePath;
+    private List<Viewable> selectedInstances = List.of();
+    private String datasourceScopeType = "";
+    private List<domain.runtime.WikidataDynamicObject> datasourceAvailable = List.of();
+    private List<domain.runtime.WikidataDynamicObject> datasourceTargets = List.of();
+    private boolean syncingDatasourceSelection;
+    private JPanel instanceScopeHeader;
+    private domain.transform.EditableGroup selectedGroup;
+    // The group changes the instance scope, not the user's field choices. Dynamic
+    // classes share a Java implementation, so the domain type name is the right key.
+    private final java.util.Map<String, objectview.search.SearchPanel.ConfigState>
+            instanceConfigsByType = new java.util.HashMap<>();
+    private java.util.Map<String, java.util.Set<String>> inverseProperties;
+    private domain.config.GeneratedProjectModel relationModel;
+    private boolean relationModelLoaded;
+    private final SwingQuerySession queries = SwingQuerySession.openWorkbench();
+    private final PartOfGroupPreviewAction partOfPreview;
+    private final JButton cancelQueryButton = new JButton("Cancel request");
+    private final JButton cancelIdentityButton = new JButton("Cancel identity process");
+    // Runs the identity-resolution process (off-EDT, with a review pause). Shares the
+    // session's query context + log window, so its searches show in "Query logs…".
+    private final SwingProcessRunner resolveRunner = new SwingProcessRunner(
+            queries.runner().context(), queries.runner().logListener(), process.ProcessInputHandler.unsupported());
+    private ViewStepsPanel viewStepsPanel;
+
+    // Bumped on every render() (EDT-only). A background render swaps its cards in
+    // only if it's still the latest — so a slow earlier render can't overwrite a
+    // newer one that finished first.
+    private int renderGeneration;
+    private RenderedScope renderedScope;
+    // The selected field is an action target even while the value scope is All. Keep it
+    // separate from the optional Missing/Present restriction applied to visible instances.
+    private DomainField selectedField;
+    private ScopeFilter fieldScope = ScopeFilter.ALL;
+    private enum RightMode { CARDS, CURATING_FIELD }
+    private RightMode rightMode = RightMode.CARDS;
+    private java.util.function.Consumer<objectview.group.ViewableGroup<?>> activeShow;
+    private objectview.group.ViewableGroup<?> activeGroup;
+    private boolean closed;
+
+    /** One authoritative selection state. {@code baseMembers} is the selected group's
+     *  explicit membership; {@code visibleMembers} is the exact list rendered after the
+     *  optional field-value scope. Instance actions always use the latter. */
+    private record RenderedScope(
+            int generation,
+            String selectedType,
+            List<Viewable> baseMembers,
+            List<Viewable> visibleMembers) {
+        private RenderedScope {
+            baseMembers = List.copyOf(baseMembers);
+            visibleMembers = List.copyOf(visibleMembers);
+        }
+    }
+
+    public TransformWorkbenchPanel(DomainModel domain) {
+        this(domain, null, null, WorkbenchPurpose.TRANSFORM);
+    }
+
+    public TransformWorkbenchPanel(DomainModel domain, DomainWriter writer) {
+        this(domain, writer, null, WorkbenchPurpose.TRANSFORM);
+    }
+
+    public TransformWorkbenchPanel(DomainModel domain, DomainWriter writer, String domainName) {
+        this(domain, writer, domainName, WorkbenchPurpose.TRANSFORM);
+    }
+
+    public TransformWorkbenchPanel(
+            DomainModel domain,
+            DomainWriter writer,
+            String domainName,
+            WorkbenchPurpose purpose) {
+        this(domain, writer, domainName, purpose, null);
+    }
+
+    private TransformWorkbenchPanel(DomainModel domain, DomainWriter writer, String domainName,
+            WorkbenchPurpose purpose, Consumer<ConfigurationContext> configurationAction) {
+        this.controller = new TransformController(domain, writer);
+        closurePath = new RelationClosurePathAction(this, controller);
+        this.domainName = domainName;
+        this.purpose = purpose == null ? WorkbenchPurpose.TRANSFORM : purpose;
+        partOfPreview = this.purpose.showsTransformActions()
+                ? new PartOfGroupPreviewAction(this, controller, queries.runner()) : null;
+        this.configurationAction = configurationAction;
+        if (this.purpose.showsDatasourceActions()) {
+            datasourceSelection = new BoundedInstanceSelection(controller,
+                    new BoundedInstanceSelection.Host() {
+                        @Override public void selectionChanged(String reason) { }
+                        @Override public void updateActions() {
+                            if (!syncingDatasourceSelection) {
+                                SwingUtilities.invokeLater(
+                                        TransformWorkbenchPanel.this::syncDatasourceSelection);
+                            }
+                        }
+                    }, 50, 12, "entities",
+                    value -> wikidata.WikidataIds.isQid(value.qid()),
+                    "have Wikidata QIDs");
+            datasourceWorkbench =
+                    new DiscoveryWorkbench(
+                            controller, datasourceSelection, queries);
+            var navigator = datasourceWorkbench.navigator();
+            var selectedFieldSource = navigator.addSource("selected-field", "Selected field", null);
+            configuredFieldEvidence = new ConfiguredFieldEvidenceActions(navigator,
+                    selectedFieldSource, "configured-field-evidence", this::configuredEvidencePanel);
+        } else {
+            datasourceSelection = null;
+            datasourceWorkbench = null;
+            configuredFieldEvidence = null;
+        }
+        scopeStatus.setName("instance.scope.status");
+        setLayout(new BorderLayout(8, 8));
+
+        // Build the action owner first. ViewStepsPanel seeds the initial class and may
+        // synchronously render it while its controls are being constructed; building the
+        // right side afterwards would reset those already-computed button states to their
+        // disabled defaults. A later class switch happened to recompute them, which made
+        // Analyze relations appear broken only for the initially selected class.
+        JComponent right = buildRight();
+        JComponent left = buildLeft();
+        JSplitPane workspace = workspaceSplit(left, right);
+        workspace.setName("workbench.fields-and-content");
+        if (this.purpose.showsDatasourceActions()) {
+            // DataSourceApp has a second navigation/detail split on the right. Give
+            // that actual action/result work area the width which the ordinary
+            // two-pane TransformApp layout does not need to reserve.
+            workspace.setDividerLocation(DATASOURCE_FIELDS_PANE_WIDTH);
+            workspace.setResizeWeight(0.0);
+        }
+        add(workspace, BorderLayout.CENTER);
+
+        // ViewStepsPanel seeds the controller (and mirrors it into its controls);
+        // render the seeded result once the panel is wired.
+        render();
+    }
+
+    private JComponent buildLeft() {
+        JPanel left = new JPanel(new BorderLayout(6, 6));
+
+        JPanel toolbar = new JPanel();
+        toolbar.setLayout(new BoxLayout(toolbar, BoxLayout.Y_AXIS));
+        JPanel top = new JPanel(new objectview.utils.swing.WrapLayout(
+                FlowLayout.LEFT, 4, 2));
+        top.setAlignmentX(Component.LEFT_ALIGNMENT);
+        if (controller.domain().capability(SchemaView.class) != null) {
+            top.add(button("Schema…", this::showSchema));
+        }
+        ProjectBacking project = controller.domain().capability(ProjectBacking.class);
+        if (project != null) {
+            JLabel kind = new JLabel(project.projectKind() + ": " + project.projectName());
+            kind.setName("project.kind");
+            top.add(kind);
+            if (configurationAction != null && project.projectModel() != null) {
+                top.add(button("Configuration…", () -> showConfiguration(project)));
+            }
+        }
+        // "New field…" now sits next to the Class selector (it acts on that class), and
+        // "Create subclass from group…" is a group-tree control (it acts on a group) — so the
+        // toolbar stays narrow enough that Query logs stays visible on a laptop screen.
+        if (controller.canSave()) {
+            String saveLabel = project == null ? "Save as domain…"
+                    : "Save " + project.projectKind().toString().toLowerCase() + "…";
+            top.add(button(saveLabel, this::saveAsDomain));
+        }
+        top.add(button("Query logs…", () -> queries.showLogs(this)));
+        queries.runner().registerCancelButton(cancelQueryButton);
+        top.add(cancelQueryButton);
+        resolveRunner.registerCancelButton(cancelIdentityButton);
+        // Identity resolution reads an external source, so only DataSourceApp runs it.
+        if (purpose.showsDatasourceActions()) top.add(cancelIdentityButton);
+        toolbar.add(top);
+
+        domain.curation.Curatable c =
+                controller.domain().capability(domain.curation.Curatable.class);
+        if (purpose.showsTransformActions() && c != null && c.curation() != null) {
+            JPanel curationActions = new JPanel(new objectview.utils.swing.WrapLayout(
+                    FlowLayout.LEFT, 4, 2));
+            curationActions.setAlignmentX(Component.LEFT_ALIGNMENT);
+            curationActions.add(new JLabel("Curation:"));
+            curationActions.add(button("Merge duplicates…",
+                    () -> openMerge(c.curation())));
+            curationActions.add(button("Overview…",
+                    () -> openCurationOverview(c.curation())));
+            toolbar.add(curationActions);
+        }
+        if (toolbar.getComponentCount() > 0) {
+            left.add(toolbar, BorderLayout.NORTH);
+        }
+
+        viewStepsPanel = new ViewStepsPanel(
+                controller, this::render, this::addFilterGroup,
+                () -> renderedScope == null
+                        ? java.util.List.of() : renderedScope.baseMembers(),
+                this::applyFieldScope, this::addNewField, purpose);
+        left.add(viewStepsPanel, BorderLayout.CENTER);
+
+        return left;
+    }
+
+    /**
+     * The two workbench concepts own their useful minimums. Swing's inherited minimum for
+     * the field editor includes every control on its longest row, which otherwise makes the
+     * visible divider effectively immovable. The initial location deliberately gives the
+     * instance/group workspace most of a normal 1400-pixel window.
+     */
+    static JSplitPane workspaceSplit(JComponent fields, JComponent instances) {
+        fields.setMinimumSize(new Dimension(FIELDS_PANE_MINIMUM_WIDTH, 0));
+        instances.setMinimumSize(new Dimension(INSTANCES_PANE_MINIMUM_WIDTH, 0));
+        JSplitPane split = new JSplitPane(
+                JSplitPane.HORIZONTAL_SPLIT, fields, instances);
+        split.setContinuousLayout(true);
+        split.setOneTouchExpandable(true);
+        split.setResizeWeight(0.30);
+        split.setDividerLocation(INITIAL_FIELDS_PANE_WIDTH);
+        return split;
+    }
+
+    /** The right header describes the visible instances and hosts the actions belonging to
+     * this application. Both purposes use the same selected class/group/field scope. */
+    private JComponent buildRight() {
+        JPanel right = new JPanel(new BorderLayout(4, 4));
+        JPanel scope = new JPanel(new BorderLayout(8, 2));
+        scope.setBorder(BorderFactory.createEmptyBorder(2, 6, 2, 6));
+        JPanel main = new JPanel(new BorderLayout(8, 2));
+        main.add(scopeStatus, BorderLayout.CENTER);
+        curateFieldButton.setName("field.action");
+        curateFieldButton.setText(purpose.showsDatasourceActions()
+                ? "Load field…" : "Edit field…");
+        curateFieldButton.setToolTipText(purpose.showsDatasourceActions()
+                ? "Load the field selected on the left from its configured data source"
+                : "Edit the field selected on the left for the visible instances");
+        curateFieldButton.setEnabled(false);
+        curateFieldButton.addActionListener(e -> openFieldCuration());
+        identitiesButton.setToolTipText(
+                "Resolve Wikidata identities for the visible instances");
+        identitiesButton.setName("domain.datasource.identities");
+        identitiesButton.setEnabled(false);
+        identitiesButton.addActionListener(e -> openIdentityActions());
+        saveIdentitiesButton.setToolTipText(
+                "Write the staged identities to the curation sidecar");
+        saveIdentitiesButton.addActionListener(e -> saveIdentities());
+        saveIdentitiesButton.setVisible(false);
+        forgetIdentitiesButton.setToolTipText(
+                "Discard the staged identities — nothing has been written yet");
+        forgetIdentitiesButton.addActionListener(e -> forgetStagedIdentities());
+        forgetIdentitiesButton.setVisible(false);
+        analyzeRelationsButton.setToolTipText(
+                "Measure self-referencing fields over the instances currently shown");
+        analyzeRelationsButton.setName("transform.analyzeRelations");
+        analyzeRelationsButton.setEnabled(false);
+        analyzeRelationsButton.addActionListener(e -> analyzeRelations());
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
+        actions.add(curateFieldButton);
+        if (purpose.showsDatasourceActions()) {
+            actions.add(identitiesButton);
+            actions.add(forgetIdentitiesButton);
+            actions.add(saveIdentitiesButton);
+        }
+        main.add(actions, BorderLayout.EAST);
+        scope.add(main, BorderLayout.NORTH);
+        // These labels are deliberately explicit and can exceed the initial right-pane
+        // width. Plain FlowLayout wraps but reports a one-row preferred height, clipping
+        // Analyze relations until the window is resized. WrapLayout reports the rows it
+        // actually needs, so every instance action is visible on the default layout.
+        JPanel instanceActions = new JPanel(
+                instanceActionsLayout());
+        if (!purpose.showsDatasourceActions()) {
+            instanceActions.add(analyzeRelationsButton);
+        }
+        if (partOfPreview != null) instanceActions.add(partOfPreview.button());
+        instanceActions.add(closurePath.button());
+        scope.add(instanceActions, BorderLayout.SOUTH);
+        instanceScopeHeader = scope;
+        right.add(renderHolder, BorderLayout.CENTER);
+        if (!purpose.showsDatasourceActions()) return right;
+        // Selection is the context for every datasource action, so show it once across
+        // the whole upper work area. Below it the reusable action tree and its detail
+        // retain their ordinary left/right tree-detail layout. This avoids four narrow
+        // columns (fields | instances | actions | detail) while keeping all three
+        // concepts visible together.
+        JSplitPane workbench = new JSplitPane(
+                JSplitPane.VERTICAL_SPLIT, right, datasourceWorkbench);
+        workbench.setName("datasource.scope-actions-results");
+        workbench.setContinuousLayout(true);
+        workbench.setOneTouchExpandable(true);
+        workbench.setResizeWeight(0.43);
+        workbench.setDividerLocation(DATASOURCE_INSTANCES_PANE_HEIGHT);
+        return workbench;
+    }
+
+
+    private JButton button(String text, Runnable action) {
+        JButton b = new JButton(text);
+        b.addActionListener(e -> action.run());
+        return b;
+    }
+
+    /** Declare a new empty field on the selected class (a schema act). It appears in the
+     *  field pool + at 0% coverage; open Validate to fill it (e.g. via Find Data). */
+    private void addNewField() {
+        String type = controller.selectedType();
+        if (type == null) {
+            JOptionPane.showMessageDialog(this, "Pick a member type first.");
+            return;
+        }
+        domain.workbench.ui.FieldDefinitionPanel editor =
+                new domain.workbench.ui.FieldDefinitionPanel();
+        editor.availableTargetTypes(controller.types());
+        editor.edit(new domain.config.FieldDefinition(
+                "", domain.datasource.schema.FieldType.STRING, "",
+                domain.config.FieldCardinality.SINGLE,
+                domain.config.FieldRenderMode.AUTO));
+        int ok = JOptionPane.showConfirmDialog(this, editor, "New field on " + type,
+                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+        if (ok != JOptionPane.OK_OPTION) {
+            return;
+        }
+        String invalid = editor.validationError();
+        if (invalid != null) {
+            JOptionPane.showMessageDialog(this, invalid);
+            return;
+        }
+        domain.config.FieldDefinition definition = editor.definition();
+        if (controller.fieldSchema(type) != null
+                && controller.fieldSchema(type).field(definition.name()) != null) {
+            JOptionPane.showMessageDialog(this,
+                    "Field already exists: " + type + "." + definition.name());
+            return;
+        }
+        objectview.field.FieldRef field = FieldDefinitions.toFieldRef(definition);
+        if (controller.addField(type, field)) {
+            viewStepsPanel.refreshFields();
+            viewStepsPanel.selectField(definition.name(), ScopeFilter.MISSING);
+            render();
+        } else {
+            JOptionPane.showMessageDialog(this,
+                    "New field is only supported for snapshot-backed domains.");
+        }
+    }
+
+
+    /** Open identity resolution for the visible scope on the shared Plan → Run → Results →
+     *  Apply host: the plan shows which instances are already identified and which will be
+     *  searched, the results stage the accepted assignments, and the header's Save is what
+     *  writes them. */
+    private void openIdentityActions() {   // header: the whole visible view
+        RenderedScope scope = renderedScope;
+        if (scope == null || scope.visibleMembers().isEmpty()) {
+            JOptionPane.showMessageDialog(this, "No visible instances.");
+            return;
+        }
+        openIdentityActions(scope.visibleMembers(),
+                scope.selectedType() == null ? "View" : scope.selectedType());
+    }
+
+    /** Identity resolution RESTRICTED to an explicit scope (e.g. a curation drill's
+     *  instances) — the same workflow as the header action, just a narrower member set.
+     *  This is the one identity UI; there is no separate per-member flow. */
+    private void openScopedIdentities(List<Viewable> instances, String scopeLabel) {
+        if (instances == null || instances.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "No instances in this scope.");
+            return;
+        }
+        String type = instances.get(0).typeName();
+        openIdentityActions(List.copyOf(instances), type == null ? "View" : type);
+    }
+
+    private void openIdentityActions(List<Viewable> members, String type) {
+        IdentityResolutionWorkflow.open(this, controller.domain(), members, type, resolveRunner,
+                () -> !closed, () -> {
+                    updateScopeStatus();
+                    render();
+                });
+    }
+
+    private static int stagedIdentityCount(domain.curation.ManualCuration curation) {
+        domain.curation.CurationStaging staging =
+                domain.curation.CurationStaging.forCuration(curation);
+        return staging == null ? 0 : staging.identityLinks().size();
+    }
+
+    /** Forget the staged identities. A staged assignment is by definition unsaved, so
+     *  discarding restores the state from before the resolve. */
+    private void forgetStagedIdentities() {
+        domain.curation.ManualCuration curation = curation();
+        if (stagedIdentityCount(curation) == 0) {
+            return;
+        }
+        domain.curation.CurationStaging.forCuration(curation).discardIdentityLinks();
+        updateScopeStatus();
+        render();
+    }
+
+    /** Write the staged identities to the curation sidecar — the only control on this
+     *  panel that persists anything. Returns false if the write failed, so the close flow
+     *  can keep the window open. */
+    private boolean saveIdentities() {
+        domain.curation.ManualCuration curation = curation();
+        int savedCount = stagedIdentityCount(curation);
+        if (savedCount == 0) {
+            return true;
+        }
+        try {
+            domain.curation.CurationStaging.forCuration(curation).applyIdentityLinks();
+            updateScopeStatus();
+            String where = curation.file() == null
+                    ? "the curation sidecar" : curation.file().getPath();
+            JOptionPane.showMessageDialog(this,
+                    savedCount + (savedCount == 1 ? " identity" : " identities")
+                            + " saved to\n" + where,
+                    "Identities saved", JOptionPane.INFORMATION_MESSAGE);
+            return true;
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, "Save failed: " + ex.getMessage());
+            return false;
+        }
+    }
+
+    private domain.curation.ManualCuration curation() {
+        domain.curation.Curatable c =
+                controller.domain().capability(domain.curation.Curatable.class);
+        return c != null
+                ? c.curation() : null;
+    }
+
+    /** Whether the embedded datasource workbench may close. Its running fetch is kept
+     * unless the user confirms stopping it. */
+    boolean confirmCloseDiscovery() {
+        return datasourceWorkbench == null
+                || datasourceWorkbench.requestStopRun(this);
+    }
+
+    /** Keeping the window open is the default. Discarding names the edits it loses. */
+    boolean confirmCloseWithUnsavedProjectChanges() {
+        ProjectBacking project = controller.domain().capability(ProjectBacking.class);
+        List<String> changes = project == null ? List.of() : project.unsavedModelChanges();
+        if (changes.isEmpty()) return true;
+        String kind = project.projectKind().toString().toLowerCase();
+        int choice = process.swing.Dialogs.choose(this, "Unsaved project changes",
+                "Unsaved changes\n  • " + String.join("\n  • ", changes)
+                        + "\n\nSave " + kind + " writes to\n" + project.modelFile().getPath()
+                        + "\n" + project.snapshotFile().getPath(),
+                new String[] {"Keep open", "Discard and close"}, 0);
+        return choice == 1;
+    }
+
+    /** True while identities are staged but not yet written. */
+    public boolean hasUnsavedIdentities() {
+        return stagedIdentityCount(curation()) > 0;
+    }
+
+
+
+    /** Act on the field selected on the left for the visible instances, in-pane: swap the
+     *  cards for the fixed-target {@link ValidationPanel} scoped to exactly the shown members.
+     *  No window — "Back to cards" re-renders. The left panel already established field +
+     *  scope, so this never re-asks class/field/scope. */
+    private void openFieldCuration() {
+        DomainField field = selectedField;
+        openFieldCuration(field);
+    }
+
+    /** Open the existing field-action workbench for a target established by another
+     *  view. A modeled group already declares which field contains its members, so its
+     *  selected-node action must not make the reader find and select that field again. */
+    private void openFieldCuration(DomainField field) {
+        RenderedScope scope = renderedScope;
+        if (field == null) {
+            JOptionPane.showMessageDialog(this, "Select a field on the left.");
+            return;
+        }
+        if (scope == null || scope.visibleMembers().isEmpty()) {
+            JOptionPane.showMessageDialog(this, "The selected scope contains no instances.");
+            return;
+        }
+        // Applying a value refreshes the left-panel coverage but keeps this pane open (fill
+        // several instances in a row); the cards rebuild with new values only on Back.
+        ValidationPanel panel = new ValidationPanel(controller.domain(), scope.visibleMembers(),
+                queries.runner(),
+                this::refreshAfterCuration,
+                // Identity from the curation drill opens the ONE identity panel, scoped to
+                // the drilled instances — not a direct batch run.
+                this::openScopedIdentities, purpose);
+        String scopeLabel = scope.visibleMembers().size() + " selected "
+                + (scope.visibleMembers().size() == 1 ? "instance" : "instances")
+                + " from the current scope";
+        panel.useFixedTarget(field.type(), field.field(), scopeLabel);
+
+        JButton back = new JButton("← Back to cards");
+        back.addActionListener(e -> render());
+        JPanel bar = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
+        bar.add(back);
+        bar.add(new JLabel((purpose.showsDatasourceActions() ? "Loading " : "Editing ")
+                + field.displayPath()));
+
+        renderHolder.removeAll();
+        renderHolder.add(bar, BorderLayout.NORTH);
+        renderHolder.add(panel, BorderLayout.CENTER);
+        rightMode = RightMode.CURATING_FIELD;
+        renderHolder.revalidate();
+        renderHolder.repaint();
+    }
+
+    /** Rebuilds the visible recipe children from the model's exact ordered list. The
+     * group is navigation only: revealing it starts no request. */
+    private void refreshConfiguredEvidenceActions() {
+        if (configuredFieldEvidence == null) return;
+        DomainField field = datasourceTargetField(renderedScope);
+        if (field == null) {
+            configuredFieldEvidence.show(null, "", List.of(),
+                    "Select a field or modeled group to see its configured evidence.");
+            return;
+        }
+        var rules = controller.domain().capability(FieldRulePromoter.class);
+        var recipes = rules == null ? List.<SourceBinding>of()
+                : rules.declaredBindings(field.type(), field.field(), SourceBindingSlot.CANDIDATE_EVIDENCE);
+        configuredFieldEvidence.show(renderedScope, field.displayPath(), recipes,
+                "No configured evidence recipes for " + field.displayPath() + ".",
+                rules == null ? List.of() : rules.textSources());
+    }
+
+    private ValidationPanel configuredEvidencePanel(SourceBinding recipe) {
+        RenderedScope scope = renderedScope;
+        DomainField field = datasourceTargetField(scope);
+        if (scope == null || field == null || scope.visibleMembers().isEmpty()) return null;
+        var panel = new ValidationPanel(controller.domain(), scope.visibleMembers(), queries.runner(),
+                this::refreshAfterCuration, this::openScopedIdentities, purpose);
+        panel.useConfiguredEvidenceTarget(field.type(), field.field(),
+                scope.visibleMembers().size() + " " + scope.selectedType() + " instances in scope",
+                recipe, () -> true, ignored -> { });
+        return panel;
+    }
+
+    private DomainField datasourceTargetField(RenderedScope scope) {
+        if (scope != null) {
+            ConfiguredGroups.Binding binding =
+                    ConfiguredGroups.bindingForGroupClass(
+                            controller.domain().groupRootBindings(), scope.selectedType());
+            if (binding != null && activeGroup != null && activeGroup.getKeyRef() != null) {
+                DomainField members = groupMembersField(binding);
+                if (members != null) return members;
+            }
+        }
+        return selectedField;
+    }
+
+    /** The accepted objects are already in the live pool and on the selected group's
+     * members field. Rebuild that existing member pane immediately; do not introduce a
+     * second Apply/Save/result action merely to make the accepted result visible. */
+    void refreshAfterCuration() {
+        if (viewStepsPanel != null) viewStepsPanel.refreshWorkingSet();
+        if (rightMode == RightMode.CURATING_FIELD) {
+            render();
+            return;
+        }
+        if (activeShow != null && activeGroup != null) {
+            activeShow.accept(activeGroup);
+            updateScopeStatus();
+        } else {
+            render();
+        }
+    }
+
+    /** Open the merge panel: fold a duplicate instance into a primary. Re-render after. */
+    private void openMerge(domain.curation.ManualCuration curation) {
+        domain.curation.ui.MergePanel.open(this, controller.domain(), curation, this::render);
+    }
+
+    /** Inspect every current overlay directive without changing the sidecar. */
+    private void openCurationOverview(domain.curation.ManualCuration curation) {
+        JDialog dialog = new JDialog(SwingUtilities.getWindowAncestor(this),
+                "Curation overview — current directives",
+                Dialog.ModalityType.MODELESS);
+        dialog.setLayout(new BorderLayout());
+        dialog.add(new domain.curation.ui.CurationOverviewPanel(
+                controller.domain(), curation), BorderLayout.CENTER);
+        dialog.setSize(1180, 760);
+        dialog.setLocationRelativeTo(this);
+        dialog.setVisible(true);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Class<? extends Viewable> sampleClass(Viewable q) {
+        return (Class<? extends Viewable>) q.getClass();
+    }
+
+    /** Compile + group OFF the EDT (a big domain can be slow), then swap in the
+     *  rendered cards on the EDT. */
+    private void render() {
+        // Capture the generation + inputs on the EDT so a slow render can be
+        // discarded if superseded, and the worker never reads the pipeline while
+        // it's being mutated.
+        final int generation = ++renderGeneration;
+        final String type = controller.selectedType();
+        rightMode = RightMode.CARDS;
+        renderedScope = null;
+        refreshConfiguredEvidenceActions();
+        if (datasourceSelection != null && !datasourceSelection.isRunning()) {
+            datasourceScopeType = "";
+            datasourceAvailable = List.of();
+            datasourceTargets = List.of();
+            syncingDatasourceSelection = true;
+            try {
+                datasourceSelection.clearScopedSelection(
+                        "Wait for the current DataSourceApp instance scope to render.");
+            } finally {
+                syncingDatasourceSelection = false;
+            }
+        }
+        // A running resolve reports itself in its own workflow window, so this line is free
+        // to describe the render.
+        scopeStatus.setText("Rendering " + (type == null ? "view" : type) + "…");
+        identitiesButton.setEnabled(false);
+        analyzeRelationsButton.setEnabled(false);
+
+        renderHolder.removeAll();
+        renderHolder.add(new JLabel("  Rendering…"), BorderLayout.NORTH);
+        renderHolder.revalidate();
+        renderHolder.repaint();
+
+        new SwingWorker<objectview.group.ViewableGroup<?>, Void>() {
+            @Override protected objectview.group.ViewableGroup<?> doInBackground() {
+                return controller.groupRoot(type);
+            }
+            @Override protected void done() {
+                if (generation != renderGeneration) {
+                    return;   // a newer render started — don't overwrite it
+                }
+                try {
+                    objectview.group.ViewableGroup<?> root = get();
+                    renderHolder.removeAll();
+                    ConfiguredGroups.Binding configuredGroupClass =
+                            ConfiguredGroups.bindingForGroupClass(
+                                    controller.domain().groupRootBindings(), type);
+                    renderHolder.add(configuredGroupClass == null
+                                    ? groupView(root, memberType(root, type), generation, type)
+                                    : configuredGroupClassView(
+                                            configuredGroupClass, generation, type),
+                            BorderLayout.CENTER);
+                    updateScopeStatus();
+                } catch (Exception ex) {
+                    renderedScope = null;
+                    scopeStatus.setText("Render failed");
+                    identitiesButton.setEnabled(false);
+                    renderHolder.removeAll();
+                    renderHolder.add(new JLabel("  Render failed: " + ex.getMessage()),
+                            BorderLayout.NORTH);
+                }
+                renderHolder.revalidate();
+                renderHolder.repaint();
+            }
+        }.execute();
+    }
+
+    /** Record both independent selections: the field targeted by actions and the optional
+     *  All/Missing/Present restriction. Changing either invalidates a fixed curation target,
+     *  so return to the card view before applying the new selection. */
+    private void applyFieldScope(DomainField field, ScopeFilter filter) {
+        selectedField = field;
+        fieldScope = field == null || filter == null ? ScopeFilter.ALL : filter;
+        if (rightMode == RightMode.CURATING_FIELD) {
+            render();
+            return;
+        }
+        if (activeShow != null && activeGroup != null) {
+            activeShow.accept(activeGroup);
+        }
+    }
+
+    /** Apply the explicit value mode and, for a subtype-owned field, restrict eligibility
+     *  to that subtype. A USState field must never classify every ordinary State as missing. */
+    private List<Viewable> applyFieldScope(List<Viewable> members) {
+        if (selectedField == null || fieldScope == ScopeFilter.ALL) {
+            return members;
+        }
+        return FieldCoverageColumns.select(controller.domain(), members,
+                selectedField.type(), selectedField.fieldPath(), fieldScope);
+    }
+
+    private String instanceTitle(objectview.group.ViewableGroup<?> group) {
+        String title = "Members of " + group.getDisplayName();
+        String selection = viewStepsPanel == null ? null : viewStepsPanel.selectedSelection();
+        if (selection != null) title += " ∩ "
+                + domain.transform.pipeline.ui.ViewStepsPanel.selectionDisplayName(selection);
+        String second = viewStepsPanel == null
+                ? null : viewStepsPanel.secondSelectedSelection();
+        if (second != null) title += " ∩ "
+                + domain.transform.pipeline.ui.ViewStepsPanel.selectionDisplayName(second);
+        if (selectedField == null || fieldScope == ScopeFilter.ALL) {
+            return title;
+        }
+        return title + " · " + selectedField.displayPath() + " "
+                + (fieldScope == ScopeFilter.MISSING ? "missing" : "present");
+    }
+
+    /** A group's scope is exactly its explicit membership. Children never contribute
+     *  members implicitly; hierarchy and membership are independent application choices. */
+    private static List<Viewable> explicitMembers(
+            objectview.group.ViewableGroup<?> group) {
+        if (group == null || group.getMembers() == null) {
+            return List.of();
+        }
+        return group.getMembers().stream()
+                .filter(java.util.Objects::nonNull)
+                .map(Viewable.class::cast)
+                .toList();
+    }
+
+    private List<Viewable> applySelectionScope(List<Viewable> members) {
+        String selection = viewStepsPanel == null ? null : viewStepsPanel.selectedSelection();
+        List<Viewable> result = members;
+        if (selection != null) {
+            java.util.Set<Viewable> selected = new java.util.LinkedHashSet<>(
+                    controller.domain().selectionMembers(selection));
+            result = result.stream().filter(selected::contains).toList();
+        }
+        String second = viewStepsPanel.secondSelectedSelection();
+        if (second == null) return result;
+        java.util.Set<Viewable> also = new java.util.LinkedHashSet<>(
+                controller.domain().selectionMembers(second));
+        return result.stream().filter(also::contains).toList();
+    }
+
+    private void updateScopeStatus() {
+        refreshConfiguredEvidenceActions();
+        domain.curation.ManualCuration curation = curation();
+        updateStagedIdentityButtons(curation);
+        RenderedScope scope = renderedScope;
+        if (partOfPreview != null) {
+            partOfPreview.update(scope == null ? null : relationModel(), scope == null ? null : scope.selectedType(),
+                    scope == null ? List.of() : scope.visibleMembers());
+        }
+        if (scope == null) {
+            curateFieldButton.setEnabled(false);
+            identitiesButton.setEnabled(false);
+            analyzeRelationsButton.setEnabled(false);
+            return;
+        }
+        domain.curation.IdentitySubjects identitySubjects = domain.curation.IdentitySubjects.of(
+                scope.visibleMembers(),
+                member -> controller.domain().entityIdentity(member.typeName()));
+        long statements = identitySubjects.statements().size();
+        long nonEntities = identitySubjects.nonEntities().size();
+        long identified = identitySubjects.resolvable().stream()
+                .filter(member -> IdentityResolutionWorkflow.currentQid(curation, member) != null)
+                .count();
+        long unresolved = identitySubjects.resolvable().size() - identified;
+        long withoutWikidataLabel = scope.visibleMembers().stream()
+                .filter(TransformWorkbenchPanel::withoutWikidataLabel).count();
+        java.util.Set<String> roleNames = new java.util.LinkedHashSet<>(
+                controller.domain().selectionNames());
+        long unknownKind = scope.visibleMembers().stream()
+                .filter(member -> !wikidata.WikidataIds.isStatementId(member.getIdentifier()))
+                .filter(member -> member.directClassNames().stream()
+                        .noneMatch(direct -> !roleNames.contains(direct)))
+                .count();
+        String count = scope.visibleMembers().size() == scope.baseMembers().size()
+                ? scope.visibleMembers().size() + " shown"
+                : scope.visibleMembers().size() + " shown of "
+                        + scope.baseMembers().size() + " group members";
+        scopeStatus.setText((scope.selectedType() == null ? "View" : scope.selectedType())
+                + " · " + count + " · "
+                + identified + " identified · " + unresolved + " unresolved"
+                + (withoutWikidataLabel == 0 ? ""
+                        : " · " + withoutWikidataLabel + " without Wikidata label")
+                + (statements == 0 ? "" : " · " + statements + " statements")
+                + (nonEntities == 0 ? "" : " · " + nonEntities + " derived/owned")
+                + (unknownKind == 0 ? "" : " · " + unknownKind + " unknown kind"));
+
+        String action = purpose.showsDatasourceActions() ? "Load" : "Edit";
+        curateFieldButton.setText(selectedField == null ? action + " field…"
+                : action + " " + selectedField.displayPath() + "…");
+        curateFieldButton.setEnabled(selectedField != null && !scope.visibleMembers().isEmpty());
+
+        // Resolution acts on the visible scope, so it needs one; the staging controls beside
+        // it stay available even when the scope is empty (they act on what is already staged).
+        boolean hasResolvable = !identitySubjects.resolvable().isEmpty();
+        identitiesButton.setEnabled(curation != null && hasResolvable);
+        syncDatasourceSelection();
+        analyzeRelationsButton.setEnabled(!relationsFor(scope.selectedType()).isEmpty());
+    }
+
+    /** The main cards/group tree are DataSourceApp's one selection surface. With no
+     * explicit card selection, the currently shown scope is the datasource input; an
+     * explicit selection narrows it. Source/action navigation remains available either
+     * way, and only the existing Run buttons enforce each operation's bound. */
+    private void syncDatasourceSelection() {
+        if (datasourceSelection == null || datasourceSelection.isRunning()) return;
+        RenderedScope scope = renderedScope;
+        if (scope == null || scope.selectedType() == null
+                || TransformController.ALL_ENTITIES.equals(scope.selectedType())) return;
+        List<domain.runtime.WikidataDynamicObject> available =
+                scope.visibleMembers().stream()
+                        .filter(domain.runtime.WikidataDynamicObject.class::isInstance)
+                        .map(domain.runtime.WikidataDynamicObject.class::cast)
+                        .filter(value -> wikidata.WikidataIds.isQid(value.qid()))
+                        .distinct().toList();
+        java.util.Set<domain.runtime.WikidataDynamicObject> availableSet =
+                new java.util.LinkedHashSet<>(available);
+        List<domain.runtime.WikidataDynamicObject> targets = selectedInstances.isEmpty()
+                ? available
+                : selectedInstances.stream()
+                        .filter(domain.runtime.WikidataDynamicObject.class::isInstance)
+                        .map(domain.runtime.WikidataDynamicObject.class::cast)
+                        .filter(availableSet::contains).distinct().toList();
+        if (scope.selectedType().equals(datasourceScopeType)
+                && available.equals(datasourceAvailable)
+                && targets.equals(datasourceTargets)) return;
+
+        datasourceScopeType = scope.selectedType();
+        datasourceAvailable = available;
+        datasourceTargets = targets;
+        syncingDatasourceSelection = true;
+        try {
+            if (datasourceSelection.populateScoped(scope.selectedType(), available)) {
+                datasourceSelection.seed(targets,
+                        selectedInstances.isEmpty()
+                                ? "DataSourceApp uses every currently shown instance."
+                                : "DataSourceApp uses the explicitly selected instances.");
+            }
+        } finally {
+            syncingDatasourceSelection = false;
+        }
+    }
+
+    static String discoveryUnavailable(String selectedType, List<Viewable> visible) {
+        if (selectedType == null || selectedType.isBlank()
+                || TransformController.ALL_ENTITIES.equals(selectedType)) {
+            return "Choose one logical class before opening Discovery";
+        }
+        boolean any = visible != null && visible.stream()
+                .filter(domain.runtime.WikidataDynamicObject.class::isInstance)
+                .map(domain.runtime.WikidataDynamicObject.class::cast)
+                .anyMatch(value -> !value.qid().isBlank());
+        return any ? null : "No currently shown instance has a Wikidata QID";
+    }
+
+    /**
+     * Measure one model-declared relation over exactly the instances the user sees.
+     * This is inspection only: it performs no request and changes or saves nothing.
+     */
+    private void analyzeRelations() {
+        RenderedScope scope = renderedScope;
+        if (scope == null || scope.visibleMembers().isEmpty()) {
+            JOptionPane.showMessageDialog(this, "No instances are currently shown.");
+            return;
+        }
+        List<domain.config.RelationFields.Relation> relations =
+                relationsFor(scope.selectedType());
+        if (relations.isEmpty()) {
+            JOptionPane.showMessageDialog(this,
+                    "The selected class has no entity field referring to itself or its "
+                            + "class hierarchy.");
+            return;
+        }
+        JComboBox<domain.config.RelationFields.Relation> choice =
+                new JComboBox<>();
+        choice.addItem(null);
+        relations.forEach(choice::addItem);
+        choice.setRenderer(new DefaultListCellRenderer() {
+            @Override public Component getListCellRendererComponent(JList<?> list, Object value,
+                    int index, boolean selected, boolean focus) {
+                super.getListCellRendererComponent(list, value, index, selected, focus);
+                setText(value instanceof domain.config.RelationFields.Relation relation
+                        ? relation.label() : "Choose a relation…");
+                return this;
+            }
+        });
+        JPanel plan = new JPanel(new BorderLayout(4, 8));
+        plan.add(new JLabel("Measure over " + scope.visibleMembers().size()
+                + " currently shown " + scope.selectedType() + " instances."),
+                BorderLayout.NORTH);
+        plan.add(choice, BorderLayout.CENTER);
+        plan.add(new JLabel("Uses loaded field values only; no requests, changes, or files."),
+                BorderLayout.SOUTH);
+        if (JOptionPane.showConfirmDialog(this, plan, "Analyze relation",
+                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE)
+                != JOptionPane.OK_OPTION) return;
+        var relation = (domain.config.RelationFields.Relation) choice.getSelectedItem();
+        if (relation == null) {
+            JOptionPane.showMessageDialog(this, "Choose a relation to analyze.");
+            return;
+        }
+
+        analyzeRelationsButton.setEnabled(false);
+        analyzeRelationsButton.setText("Analyzing " + relation.label() + "…");
+        List<Viewable> members = List.copyOf(scope.visibleMembers());
+        new SwingWorker<domain.transform.RelationProfile, Void>() {
+            @Override protected domain.transform.RelationProfile doInBackground() {
+                return domain.transform.RelationProfile.of(
+                        members, relation.forwardField(), relation.inverseField());
+            }
+            @Override protected void done() {
+                analyzeRelationsButton.setText("Analyze relations…");
+                updateScopeStatus();
+                try {
+                    showRelationProfile(relation, get());
+                } catch (Exception ex) {
+                    JOptionPane.showMessageDialog(TransformWorkbenchPanel.this,
+                            "Could not analyze relation: " + ex.getMessage());
+                }
+            }
+        }.execute();
+    }
+
+    private List<domain.config.RelationFields.Relation> relationsFor(String type) {
+        if (type == null || TransformController.ALL_ENTITIES.equals(type)) return List.of();
+        domain.config.GeneratedProjectModel model = relationModel();
+        domain.config.GeneratedClassModel clazz =
+                model == null ? null : model.findClass(type);
+        if (clazz == null) return List.of();
+        try {
+            return domain.config.RelationFields.of(clazz, model,
+                    inverseProperties());
+        } catch (java.io.IOException ignored) {
+            // An absent catalogue still offers each relation field alone. The report
+            // must not invent converse pairs from field names.
+            return domain.config.RelationFields.of(clazz, model, java.util.Map.of());
+        }
+    }
+
+    private domain.config.GeneratedProjectModel relationModel() {
+        if (!relationModelLoaded) {
+            ProjectBacking backing = controller.domain().capability(ProjectBacking.class);
+            relationModel = backing == null ? null : backing.projectModel();
+            relationModelLoaded = true;
+        }
+        return relationModel;
+    }
+
+    private java.util.Map<String, java.util.Set<String>> inverseProperties()
+            throws java.io.IOException {
+        if (inverseProperties == null) {
+            inverseProperties = new wikidata.explore.WikidataPropertyStore()
+                    .inverseProperties();
+        }
+        return inverseProperties;
+    }
+
+    private void showRelationProfile(
+            domain.config.RelationFields.Relation relation,
+            domain.transform.RelationProfile profile) {
+        domain.transform.RelationProfileRows.Report report =
+                domain.transform.RelationProfileRows.report(
+                relation.label(), profile, relation.statedSymmetric());
+        List<Viewable> rows = report.rows();
+        java.util.Map<String, List<Viewable>> byType = new java.util.LinkedHashMap<>();
+        rows.forEach(row -> byType.computeIfAbsent(row.typeName(), ignored -> new ArrayList<>())
+                .add(row));
+        List<Viewable> findings = byType.remove(domain.transform.RelationProfileRows.FINDING);
+
+        JDialog dialog = new JDialog(SwingUtilities.getWindowAncestor(this),
+                "Relation analysis — " + relation.label(), Dialog.ModalityType.MODELESS);
+        JTabbedPane tabs = new JTabbedPane();
+        objectview.render.RenderContext context = new objectview.render.RenderContext();
+        context.setInPlaceNavigation(true);
+        context.setValueLinker(wikidata.ui.WikidataLinks.valueLinker());
+        rows.forEach(context::addTopLevel);
+        byType.forEach((type, values) -> addRelationTab(
+                tabs, context, relationTabName(type), values,
+                relationSample(type, values)));
+        tabs.addTab("Candidate equivalence classes (" + profile.components().size() + ")",
+                relationEquivalenceClassesView(profile, relation.className()));
+        List<Viewable> shownFindings = findings == null ? List.of() : findings;
+        tabs.addTab(report.findingsTabTitle(), relationFindingsPanel(
+                shownFindings,
+                domain.transform.RelationProfileRows.witnesses(shownFindings),
+                report.findingCoverageText()));
+        dialog.add(tabs, BorderLayout.CENTER);
+        List<domain.transform.StructureDiscovery.Bridge> bridges =
+                domain.config.StructureDiscoveryBridges.of(
+                        relationModel(), relation.className());
+        if (!bridges.isEmpty()) {
+            JButton discover = new JButton("Discover shared-neighbour structure…");
+            discover.addActionListener(event -> discoverSharedStructure(
+                    relation, profile, bridges, discover));
+            JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+            actions.add(discover);
+            dialog.add(actions, BorderLayout.SOUTH);
+        }
+        dialog.setSize(1280, 780);
+        dialog.setLocationRelativeTo(this);
+        dialog.setVisible(true);
+    }
+
+    /**
+     * Choose the model-declared bridge explicitly, then run the local read-only
+     * component → representative → shared-neighbour pipeline.
+     */
+    private void discoverSharedStructure(
+            domain.config.RelationFields.Relation relation,
+            domain.transform.RelationProfile profile,
+            List<domain.transform.StructureDiscovery.Bridge> bridges,
+            JButton sourceButton) {
+        // How many rows each bridge would actually read. A bridge whose row class has
+        // no loaded instances runs to completion and finds nothing, which looks the same
+        // as a bridge that found nothing to say — History offers six of those, because
+        // Position declares the fields that PositionWithHolders instances carry.
+        java.util.Map<String, Integer> loadedRows = new java.util.LinkedHashMap<>();
+        bridges.forEach(bridge -> loadedRows.computeIfAbsent(bridge.rowType(),
+                type -> controller.domain().instancesOf(type).size()));
+        JComboBox<domain.transform.StructureDiscovery.Bridge> choice = new JComboBox<>();
+        choice.addItem(null);
+        bridges.forEach(choice::addItem);
+        choice.setRenderer(new DefaultListCellRenderer() {
+            @Override public Component getListCellRendererComponent(JList<?> list, Object value,
+                    int index, boolean selected, boolean focus) {
+                super.getListCellRendererComponent(list, value, index, selected, focus);
+                if (!(value instanceof domain.transform.StructureDiscovery.Bridge bridge)) {
+                    setText("Choose how members share entities…");
+                    return this;
+                }
+                int rows = loadedRows.getOrDefault(bridge.rowType(), 0);
+                setText(bridge + "  ·  " + (rows == 0
+                        ? "no " + bridge.rowType() + " instances loaded"
+                        : rows + " " + bridge.rowType() + " instance"
+                                + (rows == 1 ? "" : "s")));
+                return this;
+            }
+        });
+        JPanel plan = new JPanel(new BorderLayout(4, 8));
+        plan.add(new JLabel("Build families from " + relation.label()
+                + ", choose the family member with the most distinct shared entities, "
+                + "then connect families that share one."), BorderLayout.NORTH);
+        plan.add(choice, BorderLayout.CENTER);
+        plan.add(new JLabel("Uses loaded instances only; no requests, changes, or files."),
+                BorderLayout.SOUTH);
+        if (JOptionPane.showConfirmDialog(this, plan, "Discover shared-neighbour structure",
+                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE)
+                != JOptionPane.OK_OPTION) return;
+        domain.transform.StructureDiscovery.Bridge bridge =
+                (domain.transform.StructureDiscovery.Bridge) choice.getSelectedItem();
+        if (bridge == null) {
+            JOptionPane.showMessageDialog(this,
+                    "Choose the member field and shared-entity field to use.");
+            return;
+        }
+        List<Viewable> bridgeRows = controller.domain().instancesOf(bridge.rowType());
+        sourceButton.setEnabled(false);
+        sourceButton.setText("Discovering from " + bridgeRows.size() + " "
+                + bridge.rowType() + " instances…");
+        new SwingWorker<domain.transform.StructureDiscovery.Result, Void>() {
+            @Override protected domain.transform.StructureDiscovery.Result doInBackground() {
+                return domain.transform.StructureDiscovery.discover(profile, bridgeRows, bridge);
+            }
+            @Override protected void done() {
+                sourceButton.setEnabled(true);
+                sourceButton.setText("Discover shared-neighbour structure…");
+                try {
+                    showSharedStructure(relation, bridge, get());
+                } catch (Exception failure) {
+                    JOptionPane.showMessageDialog(TransformWorkbenchPanel.this,
+                            "Could not discover shared-neighbour structure: "
+                                    + failure.getMessage());
+                }
+            }
+        }.execute();
+    }
+
+    /**
+     * The graph with the one control that decides whether it can be read: the weakest
+     * link worth drawing. The rows keep every link; a picture of all 1,610 of History's,
+     * 755 of them resting on one shared person, hides the hundred that carry ten or more.
+     */
+    private JComponent sharedStructureGraph(domain.transform.StructureDiscovery.Result result,
+                                            graphview.InteractiveGraphView graph) {
+        int heaviest = result.links().stream()
+                .mapToInt(link -> link.sharedEntities().size()).max().orElse(1);
+        JSpinner minimum = new JSpinner(new SpinnerNumberModel(
+                Math.min(SharedNeighbourGraphProjection.DEFAULT_MINIMUM_SHARED,
+                        Math.max(1, heaviest)),
+                1, Math.max(1, heaviest), 1));
+        JLabel drawn = new JLabel();
+        Runnable project = () -> {
+            int floor = ((Number) minimum.getValue()).intValue();
+            graphview.GraphViewModel model =
+                    SharedNeighbourGraphProjection.of(result, floor);
+            graph.model(model);
+            drawn.setText("  " + model.edges().size() + " of " + result.links().size()
+                    + " links drawn · " + model.nodes().size() + " of "
+                    + result.families().size() + " families"
+                    + (result.links().isEmpty()
+                    ? " · no shared entity connects two families"
+                    : ""));
+        };
+        minimum.addChangeListener(event -> project.run());
+        project.run();
+        JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
+        controls.add(new JLabel("Draw links sharing at least"));
+        controls.add(minimum);
+        controls.add(drawn);
+        JPanel panel = new JPanel(new BorderLayout(4, 4));
+        panel.add(controls, BorderLayout.NORTH);
+        panel.add(graph, BorderLayout.CENTER);
+        return panel;
+    }
+
+    private void showSharedStructure(
+            domain.config.RelationFields.Relation relation,
+            domain.transform.StructureDiscovery.Bridge bridge,
+            domain.transform.StructureDiscovery.Result result) {
+        List<Viewable> families = domain.transform.StructureDiscoveryRows.families(result);
+        List<Viewable> links = domain.transform.StructureDiscoveryRows.links(result);
+        JDialog dialog = new JDialog(SwingUtilities.getWindowAncestor(this),
+                "Structure discovery — " + relation.label(), Dialog.ModalityType.MODELESS);
+        dialog.setLayout(new BorderLayout());
+        dialog.add(new JLabel("  " + result.families().size() + " families from "
+                + relation.label() + " · " + result.links().size()
+                + " shared-neighbour links · bridge " + bridge.rowType() + "."
+                + bridge.memberField() + " → " + bridge.rowType() + "."
+                + bridge.sharedField() + " · " + result.bridgeRows() + " "
+                + bridge.rowType() + " instances read"
+                + (result.unmatchedMemberReferences() == 0 ? ""
+                : " · " + result.unmatchedMemberReferences()
+                        + " member references outside the analyzed population")),
+                BorderLayout.NORTH);
+        JTabbedPane tabs = new JTabbedPane();
+        objectview.render.RenderContext context = new objectview.render.RenderContext();
+        context.setInPlaceNavigation(true);
+        context.setValueLinker(wikidata.ui.WikidataLinks.valueLinker());
+        families.forEach(context::addTopLevel);
+        links.forEach(context::addTopLevel);
+        addRelationTab(tabs, context, "Equivalence classes", families,
+                relationSample(domain.transform.StructureDiscoveryRows.FAMILY, families));
+        if (!links.isEmpty()) {
+            addRelationTab(tabs, context, "Shared neighbours", links,
+                    relationSample(domain.transform.StructureDiscoveryRows.SHARED_LINK, links));
+        }
+        graphview.InteractiveGraphView graph = new graphview.InteractiveGraphView();
+        tabs.addTab("Graph", sharedStructureGraph(result, graph));
+        dialog.add(tabs, BorderLayout.CENTER);
+        dialog.setSize(1320, 820);
+        dialog.setLocationRelativeTo(this);
+        dialog.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
+        dialog.addWindowListener(new java.awt.event.WindowAdapter() {
+            @Override public void windowClosed(java.awt.event.WindowEvent event) { graph.close(); }
+        });
+        dialog.setVisible(true);
+    }
+
+    /** Findings and only the original instances that prove them, sharing one ObjectView
+     * context so every from/through/to reference opens the full loaded instance card. */
+    private JComponent relationFindingsView(
+            List<Viewable> findings, List<Viewable> witnesses) {
+        MultiView multi = new InstanceMultiView();
+        multi.context().setCollapsibleCards(true);
+        multi.context().setValueLinker(wikidata.ui.WikidataLinks.valueLinker());
+        multi.context().setSchemas(controller::fieldSchema);
+        multi.addSection("Findings", sampleClass(findings.getFirst()), findings,
+                relationSample(domain.transform.RelationProfileRows.FINDING, findings),
+                java.util.Set.of(), null);
+
+        java.util.Map<String, List<Viewable>> byType = new java.util.LinkedHashMap<>();
+        for (Viewable witness : witnesses) {
+            byType.computeIfAbsent(witness.typeName(), ignored -> new ArrayList<>())
+                    .add(witness);
+        }
+        byType.forEach((type, values) -> multi.addSection(
+                type, sampleClass(values.getFirst()), values,
+                controller.configSample(type), controller.structuralFields(type),
+                controller.fieldTypes(type)));
+        multi.build(1);
+        return multi;
+    }
+
+    private JComponent relationFindingsPanel(
+            List<Viewable> findings, List<Viewable> witnesses, String coverage) {
+        JPanel panel = new JPanel(new BorderLayout(4, 4));
+        JLabel explanation = new JLabel("  " + coverage);
+        explanation.setToolTipText("States whether each finding type is complete or sampled");
+        panel.add(explanation, BorderLayout.NORTH);
+        if (findings.isEmpty()) {
+            panel.add(new JLabel("  No actionable findings for this relation."),
+                    BorderLayout.CENTER);
+        } else {
+            panel.add(relationFindingsView(findings, witnesses), BorderLayout.CENTER);
+        }
+        return panel;
+    }
+
+    /** The same group-tree + ObjectView-member panel used by the main TransformApp view. */
+    private JComponent relationEquivalenceClassesView(
+            domain.transform.RelationProfile profile, String memberType) {
+        domain.transform.EditableGroup root = relationEquivalenceClassGroups(profile);
+        GroupMembersView grouped = new GroupMembersView(root, group -> {
+            JPanel members = new JPanel(new BorderLayout(4, 4));
+            members.setBorder(BorderFactory.createTitledBorder(
+                    group.getDisplayName() + " — " + memberType + " · " + group.getMembers().size()));
+            members.add(flatView(new ArrayList<>(group.getMembers()), memberType),
+                    BorderLayout.CENTER);
+            return members;
+        }, JSplitPane.VERTICAL_SPLIT, true, 0.7, true);
+        grouped.groups().setStatusText(
+                "Select a candidate equivalence class to see its instances");
+        grouped.selectGroup(root, true);
+        return grouped;
+    }
+
+    static domain.transform.EditableGroup relationEquivalenceClassGroups(
+            domain.transform.RelationProfile profile) {
+        domain.transform.EditableGroup root = new domain.transform.EditableGroup(
+                "All " + profile.members() + " analyzed instances");
+        root.replaceMembers(profile.population());
+        int index = 1;
+        for (domain.transform.RelationProfile.Component component : profile.components()) {
+            String representative = component.members().isEmpty() ? "Empty"
+                    : component.members().getFirst().getDisplayName();
+            int count = component.size();
+            domain.transform.EditableGroup group = new domain.transform.EditableGroup(
+                    index++ + ". " + representative + " — " + count
+                            + (count == 1 ? " member" : " members"));
+            group.replaceMembers(component.members());
+            root.addGroup(group);
+        }
+        return root;
+    }
+
+    private static void addRelationTab(JTabbedPane tabs,
+            objectview.render.RenderContext context, String title,
+            List<Viewable> values, Viewable sample) {
+        int tab = tabs.getTabCount();
+        values.forEach(value -> context.registerTopLevelRevealer(
+                value, () -> tabs.setSelectedIndex(tab)));
+        JComponent view = objectview.view.SearchableView.builder(values)
+                .sample(sample)
+                .renderContext(context)
+                .coordinated(true)
+                .collapsible(true)
+                .build();
+        tabs.addTab(title + " (" + values.size() + ")", view);
+    }
+
+    /** One shape carrier per report kind, so Findings exposes both one-sided-edge
+     * fields and population-boundary fields instead of whichever row happened first. */
+    private static Viewable relationSample(String type, List<Viewable> values) {
+        return DynamicViewable.recordSample("__relation_shape__:" + type, type, values);
+    }
+
+    private static String relationTabName(String type) {
+        return switch (type) {
+            case domain.transform.RelationProfileRows.MEASURE -> "Measures";
+            case domain.transform.RelationProfileRows.FINDING -> "Findings";
+            default -> type == null || type.isBlank() ? "Results" : type;
+        };
+    }
+
+    static boolean withoutWikidataLabel(Viewable value) {
+        String qid = domain.provenance.SourceIdentities.wikidataQid(value);
+        if (qid == null) return false;
+        String name = value.getDisplayName();
+        return name == null || name.isBlank() || qid.equals(name.trim());
+    }
+
+    static java.awt.LayoutManager instanceActionsLayout() {
+        return new objectview.utils.swing.WrapLayout(FlowLayout.LEFT, 4, 0);
+    }
+
+    /** The staging controls read the staging session directly — it is the single record of
+     *  what is pending, shared with every other curation surface over the same sidecar. */
+    private void updateStagedIdentityButtons(domain.curation.ManualCuration curation) {
+        int staged = stagedIdentityCount(curation);
+        saveIdentitiesButton.setText("Save " + staged + " staged identity"
+                + (staged == 1 ? "" : "s"));
+        saveIdentitiesButton.setVisible(staged > 0);
+        forgetIdentitiesButton.setVisible(staged > 0);
+        if (instanceScopeHeader != null) {
+            instanceScopeHeader.revalidate();
+            instanceScopeHeader.repaint();
+        }
+    }
+
+    /** A flat result: members grouped by type — a single searchable instance view
+     *  for one type, or a per-class {@link MultiView} for several. */
+    private JComponent flatView(List<Viewable> members, String type) {
+        return flatView(members, type, null);
+    }
+
+    private JComponent flatView(
+            List<Viewable> members,
+            String type,
+            objectview.render.RenderContext renderContext) {
+        return flatView(members, type, renderContext, this::selectInstances);
+    }
+
+    /** One rendering path for ordinary and inspection-only instance cards. The caller
+     * owns what card selection means; a modeled group's member cards deliberately use a
+     * no-op because the selected group nodes—not their differently typed members—are the
+     * datasource input. */
+    private JComponent flatView(
+            List<Viewable> members,
+            String type,
+            objectview.render.RenderContext renderContext,
+            java.util.function.Consumer<List<Viewable>> selectionListener) {
+        java.util.function.Function<Viewable, JComponent> cardDecorator = ignored -> null;
+        boolean oneHierarchy = type != null && members.stream()
+                .allMatch(member -> controller.isInstanceOf(member, type));
+        if (oneHierarchy) {
+            Viewable sample = controller.configSample(type);
+            java.util.List<objectview.search.SearchPanel.SubtypeConfig> subtypes =
+                    controller.subtypeConfigs(type);
+            return objectview.view.SearchableView.builder(members)
+                    .sample(sample)
+                    .hiddenFields(controller.structuralFields(type))
+                    .fieldTypes(controller.fieldTypes(type))
+                    .fieldSchemas(q -> controller.renderedFieldSchema(q, type))
+                    .typeSchemas(controller::fieldSchema)
+                    .valueLinker(wikidata.ui.WikidataLinks.valueLinker())
+                    .renderContext(renderContext)
+                    .subtypeConfigs(subtypes)
+                    .configState(instanceConfigsByType.get(type))
+                    .configListener(config -> instanceConfigsByType.put(type, config))
+                    .selectionSetListener(values -> selectionListener.accept(values.stream()
+                            .filter(Viewable.class::isInstance).map(Viewable.class::cast).toList()))
+                    .cardDecorator(cardDecorator)
+                    .collapsible(true)
+                    .build();
+        }
+
+        java.util.Map<String, List<Viewable>> byType = new java.util.LinkedHashMap<>();
+        for (Viewable m : members) {
+            if (m != null) {
+                byType.computeIfAbsent(m.typeName(), k -> new ArrayList<>()).add(m);
+            }
+        }
+
+        if (byType.size() <= 1) {
+            String renderedType = byType.isEmpty()
+                    ? type : byType.keySet().iterator().next();
+            Viewable sample = controller.configSample(renderedType);
+            return objectview.view.SearchableView.builder(members)
+                    .sample(sample)
+                    .hiddenFields(controller.structuralFields(renderedType))
+                    .fieldTypes(controller.fieldTypes(renderedType))
+                    .fieldSchemas(q -> controller.renderedFieldSchema(q, renderedType))
+                    .typeSchemas(controller::fieldSchema)
+                    .valueLinker(wikidata.ui.WikidataLinks.valueLinker())
+                    .renderContext(renderContext)
+                    .configState(instanceConfigsByType.get(renderedType))
+                    .configListener(config ->
+                            instanceConfigsByType.put(renderedType, config))
+                    .selectionSetListener(values -> selectionListener.accept(values.stream()
+                            .filter(Viewable.class::isInstance).map(Viewable.class::cast).toList()))
+                    .cardDecorator(cardDecorator)
+                    .collapsible(true)
+                    .build();
+        }
+
+        MultiView mv = new InstanceMultiView();
+        mv.context().setCollapsibleCards(true);
+        mv.context().setValueLinker(wikidata.ui.WikidataLinks.valueLinker());
+        mv.context().setCardDecorator(cardDecorator);
+        mv.context().addSelectionSetListener(values -> selectionListener.accept(values.stream()
+                .filter(Viewable.class::isInstance).map(Viewable.class::cast).toList()));
+        mv.context().setSchemas(controller::fieldSchema);
+        for (java.util.Map.Entry<String, List<Viewable>> e : byType.entrySet()) {
+            String t = e.getKey();
+            List<Viewable> objs = e.getValue();
+            mv.addSection(t, sampleClass(objs.get(0)), objs,
+                    controller.configSample(t), controller.structuralFields(t), controller.fieldTypes(t),
+                    instanceConfigsByType.get(t),
+                    config -> instanceConfigsByType.put(t, config));
+        }
+        mv.build(1);
+        return mv;
+    }
+
+    /** A grouped (facet) result: a role-aware collapsible outline of the buckets —
+     *  category ▸ year ▸ members — with a search / sort / fields bar above it (the
+     *  data-centric counterpart to the flat view's SearchPanel). */
+    private static String memberType(
+            objectview.group.ViewableGroup<?> root, String fallback) {
+        for (Viewable member : root.getMembers()) {
+            if (!(member instanceof objectview.group.ViewableGroup<?>)) {
+                return member.typeName();
+            }
+        }
+        return fallback;
+    }
+
+    private JComponent groupView(
+            objectview.group.ViewableGroup<?> root,
+            String memberType,
+            int generation,
+            String selectedType) {
+        GroupMembersView grouped = new GroupMembersView(
+                root, group -> {
+            activeGroup = group;
+            selectInstances(List.of());
+            boolean schemaChanged = controller.selectGroup(group);
+            if (schemaChanged && viewStepsPanel != null) viewStepsPanel.refreshSchema();
+            List<Viewable> members = applySelectionScope(explicitMembers(group));
+            List<Viewable> shown = applyFieldScope(members);
+            renderedScope = new RenderedScope(generation, selectedType, members, shown);
+            if (viewStepsPanel != null) {
+                viewStepsPanel.refreshWorkingSet();
+            }
+            updateScopeStatus();
+            return titledInstancePanel(instanceTitle(group), shown, memberType);
+        }, JSplitPane.VERTICAL_SPLIT, true, 0.7, true);
+        GroupTreeView groups = grouped.groups();
+        activeShow = group -> {
+            grouped.showGroup(group);
+            groups.getTree().repaint();
+        };
+        JButton ruleDetails = groups.addControl(
+                "Show group rule", this::showSelectedGroupRule);
+        ruleDetails.setEnabled(false);
+        grouped.setSelectionHandler(group -> {
+            selectedGroup = group instanceof domain.transform.EditableGroup editable
+                    ? editable : null;
+            groups.setStatusText(selectedGroupStatus(group));
+            ruleDetails.setEnabled(group instanceof domain.transform.ProducedGroup);
+            updateClosurePathAction();
+        });
+        groups.addControl("Show type spec", this::showSelectedTypeSpec);
+        if (purpose.showsTransformActions()) {
+            var editGroups = new GroupEditingActions(this, controller, () -> activeGroup,
+                    viewStepsPanel::selectedDomainField, () -> true, group -> {
+                        if (group == null) return;
+                        activeGroup = group;
+                        selectedGroup = group instanceof domain.transform.EditableGroup editable
+                                ? editable : null;
+                        render();
+                    });
+            editGroups.addCreationControls(groups, selectedType, root);
+            groups.addControl(
+                    "Create subclass from group", this::createSubclassFromSelection);
+            editGroups.addRemoveControl(groups, selectedType, root);
+        }
+        selectedGroup = root instanceof domain.transform.EditableGroup editable
+                ? editable : null;
+        objectview.group.ViewableGroup<?> initial = activeGroup != null
+                && belongsTo(root, activeGroup) ? activeGroup : root;
+        if (!grouped.selectGroup(initial, true)) grouped.showGroup(root);
+        return grouped;
+    }
+
+    /**
+     * A modeled group class is selected as groups, not repeated as ordinary instance
+     * cards, in both workbench purposes. The tree selection is the scope of this
+     * workbench's actions; the parallel cards are the selected lead group's members and
+     * exist only for inspection/navigation.
+     */
+    private JComponent configuredGroupClassView(
+            ConfiguredGroups.Binding binding,
+            int generation,
+            String selectedType) {
+        objectview.render.RenderContext shared = new objectview.render.RenderContext();
+        shared.setValueLinker(wikidata.ui.WikidataLinks.valueLinker());
+        GroupMembersView grouped = new GroupMembersView(binding.root(), group ->
+                flatView(new ArrayList<>(group.getMembers()), binding.memberClass(), shared, ignored -> { }),
+                JSplitPane.HORIZONTAL_SPLIT, 0.31, shared, binding.memberClass());
+        GroupTreeView groups = grouped.groups();
+        groups.setMultipleSelectionEnabled(true);
+        var viewed = controller.domain();
+        var membership = curation() == null ? null : new GroupEditingActions.MembershipActions(this,
+                viewed, groups::addControl, () -> controller.domain() == viewed
+                        && (datasourceSelection == null || !datasourceSelection.isRunning()),
+                this::refreshAfterCuration);
+        activeShow = group -> {
+            grouped.showGroup(group);
+            groups.getTree().repaint();
+            if (membership != null) membership.selectionChanged(group);
+        };
+        grouped.setSelectionHandler(group -> {
+            activeGroup = group;
+            if (membership != null) membership.selectionChanged(group);
+            groups.setStatusText(group.getKeyRef() == null
+                    ? "Select one or more modeled groups to work with."
+                    : "Selected group: " + group.getDisplayName());
+        });
+        grouped.setSelectionSetHandler(selected -> {
+            List<Viewable> groupInstances = selected.stream()
+                    .flatMap(group -> ConfiguredGroups.sourceRecords(group).stream())
+                    .filter(value -> controller.isInstanceOf(value, selectedType))
+                    .distinct().toList();
+            // A modeled group node is itself the domain instance. Preserve that explicit
+            // tree selection as the ordinary instance selection handed to Discovery;
+            // asking for the same group a second time in Discovery is not another choice.
+            selectInstances(groupInstances);
+            List<Viewable> shown = applyFieldScope(groupInstances);
+            renderedScope = new RenderedScope(
+                    generation, selectedType, groupInstances, shown);
+            if (viewStepsPanel != null) viewStepsPanel.refreshWorkingSet();
+            updateScopeStatus();
+        });
+        groups.setStatusText("Select one or more modeled groups; the selected group "
+                + "instances are what this workbench's actions apply to");
+        objectview.group.ViewableGroup<?> initial = binding.root();
+        for (objectview.group.ViewableGroup<?> child : binding.root().getChildren()) {
+            if (child.getKeyRef() != null) {
+                initial = child;
+                break;
+            }
+        }
+        grouped.selectGroup(initial, true);
+        JPanel panel = new JPanel(new BorderLayout(4, 4));
+        // This header owns the actions for the selected modeled group instances. Keep it
+        // over the whole tree/member view: putting it in the member pane would make the
+        // datasource action look as though it targeted the inspected deity members.
+        if (instanceScopeHeader != null) {
+            panel.add(instanceScopeHeader, BorderLayout.NORTH);
+        }
+        panel.add(grouped, BorderLayout.CENTER);
+        return panel;
+    }
+
+    private DomainField groupMembersField(
+            ConfiguredGroups.Binding binding) {
+        return controller.domain().fields(binding.groupClass()).stream()
+                .filter(field -> binding.membersField().equals(field.field()))
+                .findFirst().orElse(null);
+    }
+
+    private static String selectedGroupStatus(
+            objectview.group.ViewableGroup<?> group) {
+        if (group == null) return " ";
+        String name = group instanceof domain.transform.EditableGroup editable
+                ? editable.name() : group.getDisplayName();
+        String status = "Selected group: " + name;
+        if (group instanceof domain.transform.ProducedGroup produced
+                && !produced.problem().isBlank()) {
+            status += " — " + produced.problem();
+        }
+        if (group instanceof domain.transform.ConfiguredGroup) {
+            status += " — configured by the model and read-only here; groups you add go"
+                    + " under the root";
+        }
+        return status;
+    }
+
+    private void showSelectedGroupRule() {
+        if (!(selectedGroup instanceof domain.transform.ProducedGroup produced)) return;
+        JTextArea details = new JTextArea(
+                "Group: " + selectedGroup.name() + "\nRule: "
+                        + produced.ruleDescription() + "\nInstances: "
+                        + selectedGroup.getMembers().size()
+                        + (produced.problem().isBlank() ? ""
+                                : "\nProblem: " + produced.problem()), 5, 48);
+        details.setEditable(false);
+        details.setLineWrap(true);
+        details.setWrapStyleWord(true);
+        JOptionPane.showMessageDialog(this, new JScrollPane(details),
+                "Group rule", JOptionPane.INFORMATION_MESSAGE);
+    }
+
+    private void updateClosurePathAction() {
+        closurePath.update(activeGroup, selectedInstances);
+        if (instanceScopeHeader != null) {
+            instanceScopeHeader.revalidate();
+            instanceScopeHeader.repaint();
+        }
+    }
+
+    private void selectInstances(List<Viewable> values) {
+        selectedInstances = values == null ? List.of() : List.copyOf(values);
+        updateClosurePathAction();
+        syncDatasourceSelection();
+    }
+
+    private static boolean belongsTo(objectview.group.ViewableGroup<?> root,
+                                     objectview.group.ViewableGroup<?> candidate) {
+        for (objectview.group.ViewableGroup<?> current = candidate; current != null;
+             current = current.getParent()) if (current == root) return true;
+        return false;
+    }
+
+    private void showSelectedTypeSpec() {
+        domain.transform.TypeSpec spec = controller.effectiveTypeSpec(selectedGroup);
+        if (spec == null) {
+            JOptionPane.showMessageDialog(this,
+                    "The selected group has no type specification.", "Type specification",
+                    JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        StringBuilder text = new StringBuilder("Instance class: ")
+                .append(spec.instanceClass());
+        spec.fieldClasses().forEach((path, types) -> text.append("\n")
+                .append(path).append(": ").append(String.join(" | ", types)));
+        JTextArea area = new JTextArea(text.toString(),
+                Math.max(4, spec.fieldClasses().size() + 2), 44);
+        area.setEditable(false);
+        area.setFont(new Font(Font.MONOSPACED, Font.PLAIN, area.getFont().getSize()));
+        JOptionPane.showMessageDialog(this, new JScrollPane(area),
+                "Effective type specification — " + selectedGroup.name(),
+                JOptionPane.INFORMATION_MESSAGE);
+    }
+
+    private JComponent titledInstancePanel(
+            String scope, List<Viewable> members, String type) {
+        JPanel panel = new JPanel(new BorderLayout(4, 4));
+        panel.setBorder(BorderFactory.createTitledBorder(
+                scope + " — " + type + " · " + members.size()));
+        if (instanceScopeHeader != null) {
+            panel.add(instanceScopeHeader, BorderLayout.NORTH);
+        }
+        panel.add(flatView(members, type), BorderLayout.CENTER);
+        return panel;
+    }
+
+    private domain.transform.EditableGroup selectedOrRoot(
+            objectview.group.ViewableGroup<?> root) {
+        return selectedGroup != null ? selectedGroup
+                : root instanceof domain.transform.EditableGroup editable ? editable : null;
+    }
+
+    private void createSubclassFromSelection() {
+        if (activeGroup == null) {
+            JOptionPane.showMessageDialog(this, "Select the source group first.");
+            return;
+        }
+        createSubclassFromGroup(controller.selectedType(), activeGroup);
+    }
+
+    private void createSubclassFromGroup(
+            String selectedType, objectview.group.ViewableGroup<?> root) {
+        // A configured group is not editable, but its members can still be frozen.
+        objectview.group.ViewableGroup<?> source =
+                root instanceof domain.transform.ConfiguredGroup ? root : selectedOrRoot(root);
+        if (source == null) return;
+        JTextField name = new JTextField(18);
+        JComboBox<String> base = new JComboBox<>(
+                controller.types().toArray(String[]::new));
+        base.setSelectedItem(selectedType);
+        JPanel form = new JPanel(new GridLayout(0, 2, 6, 6));
+        form.add(new JLabel("Subclass name:"));
+        form.add(name);
+        form.add(new JLabel("Base class:"));
+        form.add(base);
+        int result = JOptionPane.showConfirmDialog(this, form,
+                "Create subclass from “" + source.getDisplayName() + "”",
+                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+        if (result != JOptionPane.OK_OPTION || name.getText().isBlank()) return;
+        try {
+            String subtype = name.getText().trim();
+            int total = source.getMembers().size();
+            boolean filter = source instanceof domain.transform.OperationGroup;
+            boolean manual = !(source instanceof domain.transform.ProducedGroup);
+            int assigned = controller.createSubclassFromGroup(
+                    subtype, (String) base.getSelectedItem(), source);
+            selectedGroup = null;
+            // Creating a class must not navigate away from the group tree that supplied
+            // its members. Staying on the current/base view also presents the new class's
+            // fields as a nested subtype section instead of a standalone flat config.
+            viewStepsPanel.refreshTypes(selectedType != null
+                    ? selectedType : (String) base.getSelectedItem());
+            render();
+            ProjectBacking backing = controller.domain().capability(ProjectBacking.class);
+            String saveTarget = backing == null || backing.modelFile() == null ? ""
+                    : "\nSave " + backing.projectKind().toString().toLowerCase()
+                            + " will write this configuration to\n"
+                            + backing.modelFile().getPath() + ".";
+            String created = filter
+                    ? "Created materialized subclass " + subtype
+                            + " with its saved filter producer and publication "
+                            + subtype + "Population."
+                    : manual ? "Created subclass " + subtype + " and frozen population "
+                            + subtype + "Population containing " + assigned + " QIDs."
+                    : "Created subclass " + subtype + ".";
+            String skipped = assigned < total
+                    ? "\n" + assigned + " of " + total + " members are instances of "
+                            + base.getSelectedItem() + "; " + (total - assigned)
+                            + " were skipped." : "";
+            JOptionPane.showMessageDialog(this, created + skipped + saveTarget,
+                    "Subclass created", JOptionPane.INFORMATION_MESSAGE);
+        } catch (IllegalArgumentException error) {
+            JOptionPane.showMessageDialog(this, error.getMessage(),
+                    "Cannot create subclass", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    domain.transform.OperationGroup addFilterGroup(
+            String name, domain.transform.FilterCondition condition) {
+        String type = controller.selectedType();
+        domain.transform.EditableGroup root =
+                (domain.transform.EditableGroup) controller.groupRoot(type);
+        domain.transform.OperationGroup created = controller.addFilterGroup(
+                type, selectedOrRoot(root), name, condition);
+        if (created == null) return null;
+        // The action's visible result is the group it just created. Leaving the old
+        // root/group active made the re-render look like a no-op even though the child
+        // had been inserted into the tree.
+        selectedGroup = created;
+        activeGroup = created;
+        render();
+        return created;
+    }
+
+    objectview.group.ViewableGroup<?> activeGroupForTest() { return activeGroup; }
+
+    /** Persist the current view's members (the filtered / projected result) as a
+     *  first-class domain — a snapshot + registry entry the web serves and the
+     *  navigator lists. */
+    private void saveAsDomain() {
+        String type = controller.selectedType();
+        if (type == null) {
+            return;
+        }
+        if (!controller.canSave()) {
+            JOptionPane.showMessageDialog(this,
+                    "No domain writer configured for this session.");
+            return;
+        }
+        // Default to the original domain name so an edit-and-save round-trips over it
+        // (e.g. curate countries → Save → "countries"); fall back to the type otherwise.
+        String suggested = domainName != null && !domainName.isBlank()
+                ? domainName
+                : type;
+        ProjectBacking project = controller.domain().capability(ProjectBacking.class);
+        String kind = project == null ? "domain"
+                : project.projectKind().toString().toLowerCase();
+        String name = JOptionPane.showInputDialog(this,
+                "Save the current result as a " + kind + " named:", suggested);
+        if (name == null || name.isBlank()) {
+            return;
+        }
+        if (!process.swing.Dialogs.confirmPersistence(
+                this, "Save " + kind, controller.describeSaveAsDomain(name))) return;
+        try {
+            process.swing.Dialogs.showPersistenceSuccess(this,
+                    "Save " + kind, name, controller.saveAsDomain(name));
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this, "Save failed: " + ex.getMessage(),
+                    "Save failed", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    /** Show the compiled-schema inspector (ModelClass ↔ ProductClass) in a dialog. */
+    private void showSchema() {
+        SchemaView sv = controller.domain().capability(SchemaView.class);
+        JComponent view = sv == null ? null : sv.schemaView();
+        if (view == null) {
+            return;
+        }
+        JDialog dialog = new JDialog(SwingUtilities.getWindowAncestor(this),
+                "Schema — ModelClass ↔ ProductClass", Dialog.ModalityType.MODELESS);
+        dialog.setLayout(new BorderLayout());
+        dialog.add(view, BorderLayout.CENTER);
+        dialog.setSize(900, 560);
+        dialog.setLocationRelativeTo(this);
+        dialog.setVisible(true);
+    }
+
+    private void showConfiguration(ProjectBacking backing) {
+        var model = backing.projectModel();
+        GeneratedClassModel clazz = model.findClass(controller.selectedType());
+        Object initial = clazz;
+        if (selectedField != null) {
+            var owner = model.findClass(selectedField.type());
+            if (owner != null) {
+                Object field = ConfigurationReferenceInventory.resolve(model,
+                        ConfigurationReferenceInventory.fieldSite(owner, selectedField.field()));
+                if (field != null) initial = field;
+            }
+        }
+        configurationAction.accept(new ConfigurationContext(this, backing, controller, purpose,
+                selectedInstances, initial, this::render));
+    }
+
+    /** Open the workbench in a frame over any domain. */
+    public static void launch(DomainModel domain, String title) {
+        launch(domain, title, null);
+    }
+
+    public static void launch(DomainModel domain, String title, DomainWriter writer) {
+        SwingUtilities.invokeLater(() -> openFrame(domain, title, writer));
+    }
+
+    /** Build + show the workbench frame and RETURN it (EDT-only), so a caller can track
+     *  it (e.g. to focus an already-open domain instead of reloading). */
+    public static JFrame openFrame(DomainModel domain, String title, DomainWriter writer) {
+        return openFrame(domain, title, writer, WorkbenchPurpose.TRANSFORM, null);
+    }
+
+    /** Open the same scoped workbench with external acquisition/review actions. */
+    public static JFrame openDatasourceFrame(
+            DomainModel domain, String title, DomainWriter writer) {
+        return openFrame(domain, title, writer, WorkbenchPurpose.DATASOURCE, null);
+    }
+
+    public static JFrame openFrame(DomainModel domain, String title, DomainWriter writer,
+            WorkbenchPurpose purpose, Consumer<ConfigurationContext> configurationAction) {
+        JFrame f = new JFrame((purpose.showsDatasourceActions()
+                ? "DataSource Workbench — " : "Transform Workbench — ") + title);
+        f.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
+        TransformWorkbenchPanel panel = new TransformWorkbenchPanel(
+                domain, writer, title, purpose, configurationAction);
+        // Label lookup is process-wide (WikidataLabels is static): installed by the
+        // application window, never by a panel a test can construct on its own.
+        WikidataLabelLookup.install(panel.queries.runner());
+        f.add(panel);
+        f.addWindowListener(new java.awt.event.WindowAdapter() {
+            @Override public void windowClosing(java.awt.event.WindowEvent e) {
+                if (!panel.confirmCloseDiscovery()
+                        || !panel.confirmCloseWithUnsavedProjectChanges()) {
+                    return;   // keep the window open
+                }
+                if (panel.hasUnsavedIdentities()) {
+                    int choice = JOptionPane.showConfirmDialog(f,
+                            "Identities are staged but have not been saved.\n"
+                                    + "Save them before closing?",
+                            "Unsaved identities", JOptionPane.YES_NO_CANCEL_OPTION);
+                    if (choice == JOptionPane.CANCEL_OPTION
+                            || choice == JOptionPane.CLOSED_OPTION) {
+                        return;   // keep the window open
+                    }
+                    if (choice == JOptionPane.YES_OPTION && !panel.saveIdentities()) {
+                        return;   // save failed — don't lose the work
+                    }
+                }
+                f.dispose();
+            }
+            @Override public void windowClosed(java.awt.event.WindowEvent e) {
+                panel.close();
+            }
+        });
+        f.setSize(purpose.showsDatasourceActions() ? 1800 : 1400, 900);
+        f.setLocationRelativeTo(null);
+        f.setVisible(true);
+        return f;
+    }
+
+    @Override
+    public void close() {
+        if (closed) {
+            return;
+        }
+        closed = true;
+        queries.runner().cancel();
+        resolveRunner.cancel();
+        if (partOfPreview != null) partOfPreview.close();
+        if (datasourceWorkbench != null) datasourceWorkbench.close();
+        queries.close();
+    }
+}

@@ -1,0 +1,93 @@
+target/
+!.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
+.kotlin
+
+### IntelliJ IDEA ###
+.idea/modules.xml
+.idea/jarRepositories.xml
+.idea/compiler.xml
+.idea/libraries/
+*.iws
+*.iml
+*.ipr
+
+### Eclipse ###
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+
+### NetBeans ###
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+build/
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+### VS Code ###
+.vscode/
+
+### Mac OS ###
+.DS_Store
+### Downloaded media (regenerable) — keep out of git history
+data/wikidata/**/charts/
+
+### Generated snapshots (regenerable; tracked via the dataset registry, not git)
+*.snapshot.json
+!/demo/periodictable.snapshot.json
+!/demo/cats.snapshot.json
+!/demo/egyptiangods.snapshot.json
+
+### OCR-miss staging (regenerable by ChartBlurTool)
+data/masks/needs-mask/
+/data/masks/reviewed/
+
+### Local run state — follows whatever snapshots this machine happens to have
+/quiz-editor-password.txt
+
+# The registry the app rewrites on every save; its entries point at snapshots
+# that are themselves untracked, so in git it only ever conflicts.
+data/wikidata/datasets.json
+data/wikidata/.project-save.lock
+data/query-log*.txt
+data/query-log*.run.json
+# A build's step artifacts key the snapshot beside them, which is itself untracked, so
+# committed alone they describe a file a fresh checkout does not have; the build manifest
+# records the last build run on this machine.
+data/wikidata/**/*.generation.json
+data/wikidata/**/*.population.json
+data/wikidata/**/*.publication.json
+data/wikidata/**/*.build.json
+data/wikidata/**/*.build-lookups.json
+
+### Per-run query logs (regenerable; one pair of files per generation run)
+# A run writes a .txt transcript and a .run.json beside the domain it generated.
+# They are evidence about ONE run on ONE machine, they grow without bound — 132 MB
+# of them were pending here — and nothing reads them back. The 25 MB already in
+# history stays; this stops the pile growing.
+data/wikidata/**/query-log-*.txt
+data/wikidata/**/query-log-*.run.json
+
+### Reusable downloaded graph facts (machine-local, rebuilt or refreshed from sources)
+data/wikidata/.graph-cache/
+data/wikidata/.natural-earth-cache/
+
+### Generated correction overlays (rebuilt by the *FixMain tools from a snapshot)
+*.autofix.json
+
+### Claude Code
+.claude/settings.local.json
+
+# Local workspace created by the runnable demo.
+/.quiz-demo/
+
+# Written by PanelLayoutIsCheckedInTest when the layout differs from docs/panel-layout.txt.
+/docs/panel-layout.actual.txt

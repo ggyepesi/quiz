@@ -1,0 +1,125 @@
+<!doctype html>
+<!-- Generated from datasource-app.md by DocsHtmlIsGeneratedTest. Edit the Markdown, then regenerate. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DataSourceApp · quiz docs</title>
+  <style>
+    :root { color-scheme: light; --paper: #f6f7f3; --card: #fff; --ink: #182721;
+      --muted: #485c51; --green: #176043; --line: #d6e1d9; --night: #143629; --code: #eef2ee; }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) { --paper: #121716; --card: #1a2120; --ink: #e3e9e6;
+        --muted: #9aa8a3; --green: #6cc4b2; --line: #2e3836; --night: #0e2219; --code: #222b29;
+        color-scheme: dark; }
+    }
+    :root[data-theme="dark"] { --paper: #121716; --card: #1a2120; --ink: #e3e9e6;
+      --muted: #9aa8a3; --green: #6cc4b2; --line: #2e3836; --night: #0e2219; --code: #222b29;
+      color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.6 system-ui, sans-serif; }
+    header { background: var(--night); color: #dcefe3; padding: .9rem 0; font-size: .9rem; }
+    header a { color: #f4fff8; }
+    .wrap { max-width: 56rem; margin: auto; padding: 0 1rem; }
+    main { margin: 1.5rem auto 3rem; padding: clamp(1rem, 3vw, 2rem); background: var(--card);
+      border: 1px solid var(--line); border-radius: .8rem; }
+    h1, h2, h3 { font-family: Georgia, serif; line-height: 1.2; }
+    h1 { margin-top: 0; font-size: clamp(1.8rem, 1.3rem + 2.2vw, 2.6rem); overflow-wrap: anywhere; }
+    a { color: var(--green); text-underline-offset: .18em; overflow-wrap: anywhere; }
+    code { background: var(--code); padding: .05em .3em; border-radius: .25em; font-size: .9em; }
+    pre { background: var(--code); padding: .8rem 1rem; border-radius: .5rem; overflow-x: auto; }
+    pre code { background: none; padding: 0; }
+    .table-wrap { overflow-x: auto; margin: 1rem 0; }
+    table { border-collapse: collapse; min-width: 100%; font-size: .92rem; }
+    th, td { border: 1px solid var(--line); padding: .4rem .6rem; text-align: left; vertical-align: top; }
+    th { background: var(--code); }
+    blockquote { margin: 1rem 0; padding: .2rem 1rem; border-left: 3px solid var(--green); color: var(--muted); }
+    footer { color: var(--muted); font-size: .85rem; padding-bottom: 2rem; }
+  </style>
+</head>
+<body>
+  <header><div class="wrap"><a href="index.html">Documentation</a> · DataSourceApp</div></header>
+  <div class="wrap">
+    <main>
+<h1 id="datasourceapp">DataSourceApp</h1>
+<h2 id="purpose">Purpose</h2>
+<p><code>domain.datasource.app.DataSourceApp</code> is the interactive home for reading external sources into a
+loaded project. It resolves identities, loads configured field values, inspects source data and
+reviews proposals before applying them. It does not define a second acquisition pipeline.</p>
+<p>The application boundary is:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Application</th>
+<th>Owns</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ModelBuilder</td>
+<td>datasource and field configuration</td>
+</tr>
+<tr>
+<td>DiscoveryApp</td>
+<td>bounded source-structure inspection and explicit promotion into ModelBuilder configuration</td>
+</tr>
+<tr>
+<td>DataSourceApp</td>
+<td>external identity/field acquisition, review and application</td>
+</tr>
+<tr>
+<td>TransformApp</td>
+<td>local grouping, transformations and manual field edits</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="shared-scope-and-processing">Shared scope and processing</h2>
+<p>DataSourceApp and TransformApp currently obtain the same class, named-selection, group, field and
+Present/Missing/All scope by opening the same purpose-parameterized workbench panel. This is one
+reused implementation, not yet the separate shared scope component tracked by #536. They also
+render the same instances through ObjectView. Only their action sets differ.</p>
+<p>DataSourceApp invokes the existing identity resolution, Find Data, Wikipedia evidence and
+discovery processes. TransformApp invokes the existing local group, relation-analysis and
+manual-edit operations. The applications do not launch or automate one another, and no source
+reader, review model or apply path is duplicated.</p>
+<h2 id="first-workflow">First workflow</h2>
+<ol>
+<li>Run <code>domain.datasource.app.DataSourceApp</code> from the <code>app</code> module.</li>
+<li>Load a saved model or domain through the shared project chooser.</li>
+<li>Select a class, optional named selection or group, and a field.</li>
+<li>Choose All, Present or Missing to state the exact instance scope.</li>
+<li>In the always-visible datasource/action/result tree, choose the source and action. For a
+modeled group the configured-field action uses its declared members field automatically.
+Choosing the node only shows the action; press its explicit Run button to start work.</li>
+<li>Review and apply proposals through the existing process result UI.</li>
+<li>Use <strong>Save model/domain</strong> to persist the applied values and project state.</li>
+</ol>
+<p><strong>Configuration…</strong> opens the same project configuration tree as ModelBuilder, with read-only
+class, field, graph and population details. Use the datasource action tree to run acquisitions
+and review values. See <a href="configuration-plan-tree.html#unified-workbench-ownership">configuration ownership</a>.</p>
+<p>Identity resolution and discovery actions are scoped to the currently shown instances. The
+Discovery workbench's reusable source/action/result navigator is embedded below DataSourceApp's
+existing instance view, so there is no second datasource launcher or instance chooser. The
+instance scope spans the upper work area. Beneath it, the action/result tree stays on the left and
+the selected action or result occupies the wide right-hand detail area. With no explicit card
+selection it uses all currently shown eligible instances; selecting cards or modeled-group nodes
+narrows the input. Merely selecting a field, group, instance, source or action never starts a
+request or changes the project.</p>
+<h2 id="concurrent-saves">Concurrent saves</h2>
+<p>ModelBuilder, TransformApp and DataSourceApp remember the saved files they opened. Save refuses if
+the model, main snapshot, graph snapshots, population artifacts or construct manifest changed
+in the meantime. The message lists the affected files. Open edits remain in memory. Reopening the project
+loads the current version. In TransformApp and DataSourceApp the same check covers the curation
+sidecar read with the project.</p>
+<p>The write lock covers the version check and the writes, including the shared dataset registry.
+If another save is writing, a save waits up to five seconds and then refuses; try again when it
+finishes. A refused save keeps the open edits; reopening loads the current files and discards them.
+A generation recovery graph is kept until a save of the model that produced it succeeds. A completed save advances the open
+session's version. Builds use the same guard when they write project results. Detached exports
+share the registry write lock and use their explicit destination as before.</p>
+
+    </main>
+    <footer>Generated from <code>docs/datasource-app.md</code>; edit the Markdown, not this page.</footer>
+  </div>
+</body>
+</html>

@@ -1,0 +1,10 @@
+{
+  "version" : 1,
+  "constructs" : [ {
+    "declarationId" : "decl:ab89baeb-be42-42e7-8696-4b9933ca4b87",
+    "name" : "Element",
+    "kind" : "CLASS",
+    "artifact" : "firsteightelements.snapshot.json"
+  } ],
+  "snapshotSignature" : "model-v2:dd2b023dbf2e31592fe99fcbb2b94ac1c3ae28b032d821970dfcf5d8dc6c0ee9"
+}
