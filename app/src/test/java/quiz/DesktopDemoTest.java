@@ -28,6 +28,10 @@ import objectview.render.TextRow;
 import objectview.virtual.VirtualizedCardList;
 import objectview.viewconfig.ViewConfigEditor;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.extension.ExtensionContext;
+import org.junit.jupiter.api.extension.TestExecutionExceptionHandler;
 import org.junit.jupiter.api.condition.EnabledIf;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -58,6 +62,8 @@ import java.awt.Component;
 import java.awt.Container;
 import java.awt.Window;
 import java.awt.event.MouseEvent;
+import java.lang.management.ManagementFactory;
+import java.lang.management.ThreadInfo;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -72,6 +78,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
@@ -85,7 +92,40 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The demo data goes through the workbench and the desktop quiz controls. */
+// A blocked event thread fails the test and names the blocked thread, instead of hanging the run (#150).
+@Timeout(value = 2, unit = TimeUnit.MINUTES, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+@ExtendWith(DesktopDemoTest.ThreadDumpOnTimeout.class)
 class DesktopDemoTest {
+    static final class ThreadDumpOnTimeout implements TestExecutionExceptionHandler {
+        @Override
+        public void handleTestExecutionException(ExtensionContext context, Throwable failure)
+                throws Throwable {
+            for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+                if (cause instanceof TimeoutException) {
+                    System.err.println("Thread dump after " + context.getDisplayName() + " timed out:");
+                    System.err.println(threadDump());
+                    break;
+                }
+            }
+            throw failure;
+        }
+
+        private static String threadDump() {
+            var dump = new StringBuilder();
+            for (ThreadInfo thread : ManagementFactory.getThreadMXBean().dumpAllThreads(true, true)) {
+                dump.append('"').append(thread.getThreadName()).append("\" ").append(thread.getThreadState());
+                if (thread.getLockName() != null) dump.append(" on ").append(thread.getLockName());
+                if (thread.getLockOwnerName() != null) dump.append(" owned by \"")
+                        .append(thread.getLockOwnerName()).append('"');
+                dump.append('\n');
+                for (StackTraceElement frame : thread.getStackTrace()) {
+                    dump.append("    at ").append(frame).append('\n');
+                }
+            }
+            return dump.toString();
+        }
+    }
+
     private static final String DEMO = "First Eight Elements";
     private static final FieldPath SYMBOL = FieldPath.of("symbol");
     private static final String EGYPTIAN_GODS = "Egyptian Gods";
