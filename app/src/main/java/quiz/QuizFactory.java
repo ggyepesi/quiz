@@ -1,5 +1,6 @@
 package quiz;
 
+import aux.SplitPaneUtils;
 import objectview.Viewable;
 import quiz.QuizInputs.QuizClass;
 import quiz.graph.ConnectionRule;
@@ -14,8 +15,10 @@ import objectview.plan.LiteralPaths;
 import objectview.plan.TypeShape;
 import objectview.plan.ViewConfigDesugar;
 import objectview.render.GroupView;
+import objectview.search.MultiSearchBar;
 import objectview.viewconfig.ViewConfigEditor;
 import domain.DomainModel;
+import domain.DomainSchemas;
 import domain.persistence.DatasetRegistry;
 import domain.transform.app.ConfiguredGroups;
 import domain.transform.app.DomainCatalog;
@@ -26,6 +29,7 @@ import domain.transform.ui.DomainEntry;
 import process.swing.Dialogs;
 
 import java.awt.*;
+import java.awt.event.ActionEvent;
 import java.awt.event.ItemEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
@@ -70,6 +74,7 @@ public class QuizFactory {
     private final Map<String, ? extends Viewable> viewables;
     private final List<Viewable> instances;
     private final GroupView rootView;
+    private final RenderContext instanceContext = new RenderContext();
 
     record QuizSource(
             String type,
@@ -223,9 +228,10 @@ public class QuizFactory {
         this.viewables = source.viewables();
         this.instances = source.instances();
         this.configuredGrouping = source.configuredGrouping();
-        this.rootView = new GroupView(
-                source.root(), domain.configSample(type), domain.fieldTypes(type),
-                this::fieldSchemaFor, domain::fieldSchema);
+        instanceContext.setFieldSchemaResolver(this::fieldSchemaFor);
+        instanceContext.setTypeSchemaResolver(domain::fieldSchema);
+        this.rootView = new GroupView(source.root(), instanceContext, type,
+                domain.configSample(type), domain.fieldTypes(type), DomainSchemas.subtypeConfigs(domain, type));
     }
 
     private objectview.field.FieldSchema fieldSchemaFor(Viewable value) {
@@ -435,17 +441,12 @@ public class QuizFactory {
         configSplit.setResizeWeight(0.5);
         configSplit.setOneTouchExpandable(true);
 
-        JPanel groupPanel = rootView;
-        groupPanel.setPreferredSize(new Dimension(300, 800));
-
-        JSplitPane mainSplit = new JSplitPane(
-                JSplitPane.HORIZONTAL_SPLIT,
-                configSplit,
-                groupPanel
-        );
-        mainSplit.setResizeWeight(0.7);
-        mainSplit.setDividerLocation(0.7);
-        mainSplit.setOneTouchExpandable(true);
+        JPanel groupPanel = instanceBrowser();
+        configSplit.setPreferredSize(new Dimension(540, 800));
+        groupPanel.setPreferredSize(new Dimension(820, 800));
+        configSplit.setMinimumSize(new Dimension());
+        groupPanel.setMinimumSize(new Dimension());
+        JSplitPane mainSplit = SplitPaneUtils.horizontal(configSplit, groupPanel, 0.4);
         mainSplit.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
 
         ButtonGroup group = new ButtonGroup();
@@ -499,6 +500,27 @@ public class QuizFactory {
 
         panel.add(createQuizButton);
         return panel;
+    }
+
+    private JPanel instanceBrowser() {
+        Action sourceFields = new AbstractAction("Show source fields") {
+            @Override public void actionPerformed(ActionEvent event) {
+                instanceContext.showSourceFields(Boolean.TRUE.equals(getValue(SELECTED_KEY)));
+            }
+        };
+        sourceFields.putValue(Action.SELECTED_KEY, true);
+        var search = new MultiSearchBar(List.of(), instanceContext, sourceFields);
+        rootView.coordinateSearch(type, engine -> search.showEngines(engine == null ? List.of() : List.of(engine)));
+
+        var controls = new JPanel(new BorderLayout());
+        var navigation = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 2));
+        navigation.add(new JButton(instanceContext.backAction()));
+        controls.add(navigation, BorderLayout.NORTH);
+        controls.add(search, BorderLayout.CENTER);
+        var browser = new JPanel(new BorderLayout());
+        browser.add(controls, BorderLayout.NORTH);
+        browser.add(rootView, BorderLayout.CENTER);
+        return browser;
     }
 
     private static JCheckBox hideInstanceLinksChoice() {

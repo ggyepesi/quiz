@@ -19,7 +19,9 @@ import objectview.field.FieldRole;
 import objectview.field.FieldSet;
 import objectview.field.ViewableContractFieldSet;
 import objectview.group.ViewableGroup;
+import objectview.render.GroupView;
 import objectview.render.TextRow;
+import objectview.search.MultiSearchBar;
 import objectview.viewconfig.DomainGroupRoot;
 import objectview.viewconfig.ViewConfig;
 import objectview.viewconfig.ViewConfigEditor;
@@ -34,6 +36,7 @@ import quiz.web.ViewableStore;
 import quiz.web.sources.DomainModelSource;
 
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
 import javax.swing.JLabel;
 import javax.swing.JRadioButton;
 import javax.swing.SwingUtilities;
@@ -526,6 +529,35 @@ class QuizFactoryConfiguredDomainTest {
             clickFieldButton(query, "Deselect all shown");
             assertTrue(query.selectedFieldPaths().isEmpty());
         });
+    }
+
+    @Test void instanceBrowserShowsSharedDisplayChoicesAndGivesTheGroupTreeRoom() throws Exception {
+        var domain = new ReflectionDomain(List.of(new Person("Charles", "king")));
+        SwingUtilities.invokeAndWait(() -> {
+            var panel = QuizFactory.domainSetupPanel(domain);
+            panel.setSize(1400, 900);
+            layout(panel);
+
+            var browser = descendants(panel, GroupView.class).findFirst().orElseThrow();
+            int outlineWidth = browser.getTreeScrollPane().getWidth();
+            assertTrue(outlineWidth >= 200, "Group tree width: " + outlineWidth);
+            var search = descendants(panel, MultiSearchBar.class).findFirst().orElseThrow();
+            var choices = descendants(search, JCheckBox.class).toList();
+            assertTrue(choices.stream().map(JCheckBox::getText).toList().containsAll(List.of(
+                    "Show empty fields", "Show image thumbnails", "Top-level captions only", "Show source fields")));
+            var empty = choices.stream().filter(choice -> "Show empty fields".equals(choice.getText()))
+                    .findFirst().orElseThrow();
+            assertFalse(empty.isSelected());
+            empty.doClick(0);
+            assertEquals(Boolean.TRUE, search.selectedNavigator().viewEditor().emptyFieldsVisibleChoice());
+        });
+    }
+
+    private static void layout(Container panel) {
+        panel.doLayout();
+        for (Component component : panel.getComponents()) {
+            if (component instanceof Container child) layout(child);
+        }
     }
 
     private static void clickFieldButton(ViewConfigEditor editor, String label) {
