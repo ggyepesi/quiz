@@ -3,10 +3,12 @@ package domain.workbench.execution.ui;
 import com.fasterxml.jackson.databind.JsonNode;
 import dataset.DomainStorage;
 import domain.DomainModel;
+import domain.build.DomainSave;
 import domain.build.ProjectBuild;
 import domain.build.ProjectLoad;
 import domain.config.BuildOperation;
 import domain.config.ClassSourceBindings;
+import domain.config.ConfigurationReferenceInventory;
 import domain.config.DomainReference;
 import domain.config.FieldCardinality;
 import domain.config.FieldProductionKind;
@@ -24,6 +26,7 @@ import objectview.field.FieldProperties;
 import objectview.field.FieldSet;
 import objectview.render.Card;
 import objectview.render.ReferenceRow;
+import objectview.render.RenderContext;
 import objectview.render.TextRow;
 import objectview.viewconfig.ViewConfig;
 import objectview.virtual.VirtualizedCardList;
@@ -112,6 +115,19 @@ class CrossDomainReferenceContractTest {
         assertEquals(FieldCardinality.MAP, country.cardinality());
         assertEquals(FieldProductionKind.STATEMENT_OBJECT_MAP, country.mapping().productionKind());
         assertTrue(languages.findClass(country.entityClassName()).isReferenced());
+
+        for (var model : List.of(countries, languages)) {
+            var use = model.groupedMapUses().getFirst();
+            assertNotNull(use.input(model));
+            assertTrue(ConfigurationReferenceInventory.of(model).referencesToField(use.input(model)).stream()
+                    .anyMatch(reference -> reference.relation() == ConfigurationReferenceInventory.Relation.GROUPED_MAP_INPUT));
+            var before = model.copy();
+            before.groupedMapUses().forEach(before::removeGroupedMapUse);
+            before.groupedMapTemplates().forEach(before::removeGroupedMapTemplate);
+            String signature = DomainSave.signature(before);
+            assertFalse(signature.isBlank());
+            assertEquals(signature, DomainSave.signature(model), "Derived maps use the same saved Build data");
+        }
     }
 
     @Test
@@ -131,6 +147,106 @@ class CrossDomainReferenceContractTest {
         assertAddress(relationship(japanese, "languageOfCountries", "Q17").getKey(), "Countries:Country", "Q17");
         assertWorkbenchClick(countries, japan, "languages." + TypedMapEntries.KEY, "Languages", "Japanese", "iso6391", List.of("ja"));
         assertWorkbenchClick(languages, japanese, "languageOfCountries." + TypedMapEntries.KEY, "Countries", "Japan", "isoCode", "JP");
+    }
+
+    @Test
+    @EnabledIfSystemProperty(named = "cross.domain.saved", matches = "true")
+    void savedUsDollarAndEnglishOpenWithThreeTypedCountryMaps() throws Exception {
+        var storage = savedProjectStorage();
+        var countries = DomainCatalog.open(storage.snapshotFile("Countries"), storage.modelFile("Countries"), storage);
+        var languages = DomainCatalog.open(storage.snapshotFile("Languages"), storage.modelFile("Languages"), storage);
+        var dollar = countries.instancesOf("Currency").stream().filter(card -> card.getIdentifier().equals("Q4917"))
+                .findFirst().orElseThrow();
+        var english = languages.instancesOf("Language").stream().filter(card -> card.getIdentifier().equals("Q1860"))
+                .findFirst().orElseThrow();
+        var dollarMaps = assertGroupedMap(countries, dollar, "currencyOfCountries", "CurrencyDetails");
+        var englishMaps = assertGroupedMap(languages, english, "languageOfCountries", "Countries:LanguageDetails");
+
+        var zimbabwe = relationship(dollarMaps, "countries", "Q954").getValue();
+        assertTrue(((List<?>) zimbabwe.get("status")).stream().map(Viewable.class::cast)
+                .anyMatch(value -> "de facto".equals(value.getDisplayName())));
+        assertTrue(!zimbabwe.populationSources().isEmpty() || !zimbabwe.wikidataStatementSources().isEmpty());
+        var niue = relationship(englishMaps, "ambiguousStates", "Q34020").getValue();
+        assertTrue(((List<?>) niue.get("roles")).containsAll(List.of("Official", "Spoken")));
+        assertFalse(niue.wikidataStatementSources().isEmpty());
+
+        var store = new ViewableStore();
+        var domains = new LinkedHashMap<String, List<String>>();
+        domains.put("Countries", DomainModelSource.register(store, "Countries", countries));
+        domains.put("Languages", DomainModelSource.register(store, "Languages", languages));
+        var server = new ViewableHttpServer(store).domains(domains);
+        server.start(0);
+        try (var http = HttpClient.newHttpClient()) {
+            var usd = groupedMapCard(response(http, server, "/api/viewable/Countries:Currency/Q4917"));
+            var eng = groupedMapCard(response(http, server, "/api/viewable/Languages:Language/Q1860"));
+            assertGroupedCount(usd, dollarMaps, "countries");
+            assertGroupedCount(usd, dollarMaps, "territories");
+            assertGroupedCount(eng, englishMaps, "countries");
+            assertGroupedCount(eng, englishMaps, "territories");
+            assertGroupedCount(eng, englishMaps, "ambiguousStates");
+            var usdDetails = mapEntry(usd, "countries", "Q954").path("details");
+            assertTrue(usdDetails.toString().contains("de facto"), usdDetails::toPrettyString);
+            assertTrue(usdDetails.toString().contains("wikipedia.org"), usdDetails::toPrettyString);
+            var niueEntry = mapEntry(eng, "ambiguousStates", "Q34020");
+            assertTrue(niueEntry.path("details").toString().contains("Official"), niueEntry::toPrettyString);
+            assertTrue(niueEntry.path("details").toString().contains("Spoken"), niueEntry::toPrettyString);
+            assertEquals("Q34020", follow(http, server, niueEntry.path("key")).path("id").asText());
+            for (var map : List.of(usd, eng)) {
+                var puertoRico = mapEntry(map, "territories", "Q1183");
+                assertEquals("Q1183", follow(http, server, puertoRico.path("key")).path("id").asText());
+            }
+        } finally {
+            server.stop();
+        }
+    }
+
+    private static Viewable assertGroupedMap(DomainModel domain, Viewable card, String input, String detailsType)
+            throws Exception {
+        String grouping = "countriesByPoliticalStatus";
+        var maps = assertInstanceOf(Viewable.class, card.fields().read(grouping));
+        for (String section : List.of("countries", "territories", "ambiguousStates")) {
+            var field = domain.fieldSchema(maps.typeName()).field(section);
+            assertEquals(detailsType, field.targetType());
+            assertEquals(detailsType.startsWith("Countries:") ? "Countries:Country" : "Country", field.mapKeyType());
+            var values = assertInstanceOf(Map.class, maps.fields().read(section));
+            values.forEach((key, details) -> {
+                var original = relationship(card, input, ((Viewable) key).getIdentifier());
+                assertSame(original.getKey(), key);
+                assertSame(original.getValue(), details);
+            });
+        }
+        assertNotNull(relationship(maps, "countries", "Q30"));
+        assertNotNull(relationship(maps, "territories", "Q1183"));
+        SwingUtilities.invokeAndWait(() -> {
+            var context = new RenderContext(List.of(card));
+            context.setSchemas(domain::fieldSchema);
+            var rendered = new Card(card, null, context, false);
+            for (String section : List.of("countries", "territories")) {
+                var path = grouping + "." + section;
+                if (rendered.expandCollectionsOnPath(FieldPath.parse(path))) rendered.refresh();
+                String link = section.equals("countries") ? "United States" : "Puerto Rico";
+                assertNotNull(find(rendered, ReferenceRow.class, path + "." + TypedMapEntries.KEY,
+                        row -> row.matchesRenderedText(List.of(link), true)), link + " should remain clickable");
+            }
+        });
+        return maps;
+    }
+
+    private static JsonNode groupedMapCard(JsonNode card) {
+        for (var field : card.path("fields")) {
+            if ("countriesByPoliticalStatus".equals(field.path("name").asText())) return field.path("nodes").path(0);
+        }
+        throw new AssertionError(card.toPrettyString());
+    }
+
+    private static void assertGroupedCount(JsonNode card, Viewable grouped, String fieldName) {
+        for (var field : card.path("fields")) {
+            if (fieldName.equals(field.path("name").asText())) {
+                assertEquals(((Map<?, ?>) grouped.fields().read(fieldName)).size(), field.path("size").asInt());
+                return;
+            }
+        }
+        throw new AssertionError(card.toPrettyString());
     }
 
     @Test

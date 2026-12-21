@@ -115,6 +115,7 @@ final class SavedRelationshipInverses {
         projection.dynamicFieldSchema(schemas.apply(type));
         projection.wikidataStatementSources(original.wikidataStatementSources());
         projection.addPopulationSources(original.populationSources());
+        projection.addQualifierSources(original.qualifierSources());
         for (var field : declaration.effectiveFields(project)) {
             Object raw = original.get(field.name());
             if (raw == null) continue;
@@ -152,9 +153,7 @@ final class SavedRelationshipInverses {
 
     private static List<WikidataDynamicObject> load(DomainStorage storage, String name) {
         var model = storage.modelFileOf(name);
-        var entry = storage.find(name);
-        var snapshot = entry == null || entry.snapshotPath().isBlank()
-                ? storage.snapshotFile(name) : storage.registeredFile(entry.snapshotPath());
+        var snapshot = storage.snapshotFileOf(name);
         if (!model.isFile() || !snapshot.isFile()) return List.of();
         try {
             var configuration = new GeneratedProjectModelStore().load(model);

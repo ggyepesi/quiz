@@ -829,6 +829,30 @@ subjects from Person
   button: Re-fetch on next enrich
   button: Apply field source
 
+== Map template - Countries by political status ==
+  label: Template name
+  text: [Countries by political status]
+  label: Groups from
+  combo: 1 item(s)
+  label: Output type
+  label: Map · T comes from the input map
+  label: Field name
+  text: [countries]
+  label: Keep keys in
+  list
+  button: Remove map field
+  label: Field name
+  text: [territories]
+  label: Keep keys in
+  list
+  button: Remove map field
+  label: Field name
+  text: [ambiguousStates]
+  label: Keep keys in
+  list
+  button: Remove map field
+  button: Add map field
+
 == Statement qualifier list - CurrencyDetails.status ==
   box: Field settings
   box: Field definition

@@ -20,6 +20,7 @@ import domain.config.GeneratedProjectModelStore;
 import domain.config.GraphClassSource;
 import domain.config.StatementClassSource;
 import domain.config.RuleDirection;
+import domain.runtime.TemplateGroupSnapshot;
 import domain.datasource.EntityRef;
 import domain.datasource.graph.GraphDiscoveryConfiguration;
 import domain.datasource.graph.GraphDiscoveryConfiguration.MatchExpansion;
@@ -150,6 +151,17 @@ class PanelLayoutIsCheckedInTest {
 
         var countries = new domain.config.GeneratedProjectModelStore().load(
                 new java.io.File("../data/wikidata/countries/countries.model.json"));
+        var mapTemplate = countries.groupedMapTemplates().getFirst();
+        var politicalGroups = countries.findGroupTemplate(mapTemplate.groupTemplateId());
+        var nodes = mapTemplate.outputs().stream().flatMap(output -> output.groups().stream())
+                .map(id -> new TemplateGroupSnapshot.Node(id, null, null, id.substring(id.lastIndexOf(':') + 1),
+                        List.of(), List.of(), List.of(), List.of())).toList();
+        var mapGroupFixture = new TemplateGroupSnapshot(politicalGroups.id(), politicalGroups.name(),
+                politicalGroups.sourceClassId(), politicalGroups.memberClass(countries).declarationId(), "", "members",
+                "", "", false, nodes);
+        var groupedMaps = GroupedMapEditor.templateForm(countries, List.of(mapGroupFixture), mapTemplate);
+        assertEquals(mapTemplate, groupedMaps.value());
+        describe(actual, "Map template - Countries by political status", groupedMaps);
         var status = countries.findClass("CurrencyDetails").fields().getFirst();
         var qualifier = new FieldSourcePanel();
         qualifier.setProjectModel(countries);

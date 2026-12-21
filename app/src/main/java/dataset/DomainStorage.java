@@ -74,6 +74,12 @@ public final class DomainStorage {
         return file(name, ".snapshot.json");
     }
 
+    public File snapshotFileOf(String name) {
+        var entry = find(name);
+        return entry == null || entry.snapshotPath().isBlank()
+                ? snapshotFile(name) : registeredFile(entry.snapshotPath());
+    }
+
     /** One row of per-class member counts per save: the artifact that says whether the
      *  numbers moved. */
     public File countsFile(String name) {

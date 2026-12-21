@@ -12,6 +12,7 @@ import domain.config.GeneratedClassModel;
 import domain.config.GeneratedFieldModel;
 import domain.config.GeneratedProjectModel;
 import domain.config.GroupTemplate;
+import domain.config.GroupedMapTemplate;
 import domain.datasource.wikipedia.WikipediaGroupSource;
 import domain.workbench.execution.ui.BuildProjectWorkflow;
 import domain.transform.DynamicViewable;
@@ -946,6 +947,14 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
                     + text.importedFrom() + " — owned and edited there.");
             textSourceEditor.edit(projectModel, text);
             layout.show(cardPanel, "text-source");
+        } else if (selected instanceof GroupedMapTemplate || selected instanceof GroupedMapTemplate.Use
+                || selected == SingleRootClassModelPanel.ConfigurationSection.MAP_TEMPLATES) {
+            effectiveClassPanel.clear();
+            kindHeader.setVisible(false);
+            showImportedNotice(null);
+            previewGroups.setVisible(false);
+            groupTemplateSummary.setText(GroupedMapEditor.describe(projectModel, dataset.DomainStorage.inDefaultLocation(), selected));
+            layout.show(cardPanel, "group-template");
         } else if (selected instanceof GroupTemplate
                 || selected == SingleRootClassModelPanel.ConfigurationSection.GROUP_TEMPLATES) {
             effectiveClassPanel.clear();
@@ -1102,6 +1111,8 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
         if (value instanceof GroupTemplate template) {
             return projectModel.groupTemplates().contains(template);
         }
+        if (value instanceof GroupedMapTemplate template) return projectModel.groupedMapTemplates().contains(template);
+        if (value instanceof GroupedMapTemplate.Use use) return projectModel.groupedMapUses().contains(use);
         return value == projectModel
                 || value instanceof SingleRootClassModelPanel.ConfigurationSection;
     }

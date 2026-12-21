@@ -328,8 +328,9 @@ public final class DomainCatalog {
                     GeneratedClassModel declared = effectiveProject.findClass(type);
                     return declared == null ? null : declared.baseClassName();
                 };
+        var groupedMaps = new GroupedMaps(effectiveProject, storage, templateGroups);
         ProductSchema compiled = effectiveProject == null
-                ? null : ProductCompiler.classSchemas(effectiveProject);
+                ? null : groupedMaps.schema(ProductCompiler.classSchemas(effectiveProject));
         Function<String, FieldSchema> schemas = compiled == null
                 ? type -> fieldGraph.fieldSchema(type, Set.of()) : compiled::fieldSchema;
         List<WikidataDynamicObject> curatedInstances = applyCuration(snap, pool, curation, baseType, schemas);
@@ -342,6 +343,7 @@ public final class DomainCatalog {
             base = ProductCompiler.compileSaved(effectiveProject, pool, roleSelections, compiled,
                     project != null, reviewedGroups(effectiveProject, templateGroups, reviewMembers, curation));
             SavedRelationshipInverses.apply(effectiveProject, storage, pool, schemas);
+            groupedMaps.apply(pool, compiled);
             ConfiguredGroups.replayMembershipCuration(base, curation.corrections());
         }
         // Carry the curation store so the workbench can offer a "Curate…" action.

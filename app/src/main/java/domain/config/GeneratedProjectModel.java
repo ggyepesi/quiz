@@ -43,6 +43,12 @@ public class GeneratedProjectModel {
     @com.fasterxml.jackson.annotation.JsonInclude(
             com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
     private final List<GroupTemplate> groupTemplates = new ArrayList<>();
+    @com.fasterxml.jackson.annotation.JsonInclude(
+            com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+    private final List<GroupedMapTemplate> groupedMapTemplates = new ArrayList<>();
+    @com.fasterxml.jackson.annotation.JsonInclude(
+            com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+    private final List<GroupedMapTemplate.Use> groupedMapUses = new ArrayList<>();
     // Template-derived records are part of the class inventory, but the templates own their settings.
     @JsonIgnore
     private final Map<String, GeneratedClassModel> groupRecords = new LinkedHashMap<>();
@@ -281,6 +287,28 @@ public class GeneratedProjectModel {
 
     public List<GroupTemplate> groupTemplates() { return List.copyOf(groupTemplates); }
 
+    public List<GroupedMapTemplate> groupedMapTemplates() { return List.copyOf(groupedMapTemplates); }
+    public List<GroupedMapTemplate.Use> groupedMapUses() { return List.copyOf(groupedMapUses); }
+
+    public GroupedMapTemplate groupedMapTemplate(String id) {
+        return groupedMapTemplates.stream().filter(template -> template.id().equals(id)).findFirst().orElse(null);
+    }
+
+    public void putGroupedMapTemplate(GroupedMapTemplate template) {
+        var existing = groupedMapTemplate(template.id());
+        if (existing == null) groupedMapTemplates.add(template);
+        else groupedMapTemplates.set(groupedMapTemplates.indexOf(existing), template);
+    }
+
+    public void putGroupedMapUse(GroupedMapTemplate.Use previous, GroupedMapTemplate.Use use) {
+        int index = groupedMapUses.indexOf(previous);
+        if (index < 0) groupedMapUses.add(use);
+        else groupedMapUses.set(index, use);
+    }
+
+    public void removeGroupedMapUse(GroupedMapTemplate.Use use) { groupedMapUses.remove(use); }
+    public void removeGroupedMapTemplate(GroupedMapTemplate template) { groupedMapTemplates.remove(template); }
+
     /** Template-owned source records participate in acquisition, without a class declaration in the editor. */
     public boolean groupAcquisitionRecord(String type) {
         return recordTemplate(type) != null;
@@ -322,6 +350,7 @@ public class GeneratedProjectModel {
     }
 
     public boolean removeGroupTemplate(String id) {
+        if (groupedMapTemplates.stream().anyMatch(template -> template.groupTemplateId().equals(id))) return false;
         if (classes.stream().flatMap(clazz -> clazz.fields().stream())
                 .anyMatch(field -> id.equals(field.membershipTemplateId()))) return false;
         groupRecords.remove(id);
@@ -639,6 +668,10 @@ public class GeneratedProjectModel {
         this.textSources.addAll(other.textSources);
         this.groupTemplates.clear();
         this.groupTemplates.addAll(other.groupTemplates);
+        this.groupedMapTemplates.clear();
+        this.groupedMapTemplates.addAll(other.groupedMapTemplates);
+        this.groupedMapUses.clear();
+        this.groupedMapUses.addAll(other.groupedMapUses);
         this.groupRecords.clear();
         this.groupRecords.putAll(other.groupRecords);
         this.entityKindRules.clear();
@@ -1228,6 +1261,8 @@ public class GeneratedProjectModel {
             if (source != null) c.textSources.add(source.copy());
         }
         c.groupTemplates.addAll(groupTemplates);
+        c.groupedMapTemplates.addAll(groupedMapTemplates);
+        c.groupedMapUses.addAll(groupedMapUses);
         for (EntityKindRule rule : entityKindRules) {
             if (rule != null) c.entityKindRules.add(rule.copy());
         }

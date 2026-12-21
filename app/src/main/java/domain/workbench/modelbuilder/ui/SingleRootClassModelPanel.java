@@ -24,6 +24,7 @@ public class SingleRootClassModelPanel extends JPanel {
         VOCABULARIES("Vocabularies / populations"),
         TEXT_SOURCES("Text sources"),
         GROUP_TEMPLATES("Group templates"),
+        MAP_TEMPLATES("Map templates"),
         USES("Uses");
         private final String label;
         ConfigurationSection(String label) { this.label = label; }
@@ -185,6 +186,9 @@ public class SingleRootClassModelPanel extends JPanel {
                 || value == ConfigurationSection.TEXT_SOURCES
                 || value instanceof GroupTemplate
                 || value == ConfigurationSection.GROUP_TEMPLATES
+                || value == ConfigurationSection.MAP_TEMPLATES
+                || value instanceof GroupedMapTemplate
+                || value instanceof GroupedMapTemplate.Use
                 || value instanceof GeneratedProjectModel;
     }
 
@@ -217,6 +221,7 @@ public class SingleRootClassModelPanel extends JPanel {
         String selTextSourceId = selected instanceof domain.config.TextSource text
                 ? text.declarationId() : null;
         String selGroupTemplateId = selected instanceof GroupTemplate template ? template.id() : null;
+        String selMapTemplateId = selected instanceof GroupedMapTemplate template ? template.id() : null;
         ConfigurationSection selSection = selected instanceof ConfigurationSection section
                 ? section : null;
         boolean selDomain = selected instanceof GeneratedProjectModel;
@@ -245,6 +250,10 @@ public class SingleRootClassModelPanel extends JPanel {
                 var template = projectModel.findGroupTemplate(selGroupTemplateId);
                 if (template != null) selectGroupTemplate(template);
                 else selectSection(ConfigurationSection.GROUP_TEMPLATES);
+            } else if (selMapTemplateId != null) {
+                selectMapNode(projectModel.groupedMapTemplate(selMapTemplateId));
+            } else if (selected instanceof GroupedMapTemplate.Use use) {
+                selectMapNode(projectModel.groupedMapUses().stream().filter(use::equals).findFirst().orElse(null));
             } else if (selFieldName != null) {
                 selectFieldByName(selClassName, selFieldName);
             } else if (selClassName != null) {
@@ -354,6 +363,12 @@ public class SingleRootClassModelPanel extends JPanel {
         if (node != null) selectNode(node);
     }
 
+    private void selectMapNode(Object value) {
+        var node = value == null ? null : findNodeForUserObject(rootTreeNode, value);
+        if (node == null) selectSection(ConfigurationSection.MAP_TEMPLATES);
+        else selectNode(node);
+    }
+
     public void selectConstruct(Object target) {
         switch (target) {
             case GeneratedProjectModel project when project == projectModel -> selectNode(rootTreeNode);
@@ -362,6 +377,8 @@ public class SingleRootClassModelPanel extends JPanel {
             case Selection selection -> selectSelection(selection);
             case domain.config.TextSource text -> selectTextSource(text);
             case GroupTemplate template -> selectGroupTemplate(template);
+            case GroupedMapTemplate template -> selectMapNode(template);
+            case GroupedMapTemplate.Use use -> selectMapNode(use);
             case ConfigurationSection section -> selectSection(section);
             default -> { }
         }
@@ -388,16 +405,22 @@ public class SingleRootClassModelPanel extends JPanel {
                 || selected == ConfigurationSection.TEXT_SOURCES;
         boolean template = selected instanceof GroupTemplate;
         boolean templatesContext = template || selected == ConfigurationSection.GROUP_TEMPLATES;
+        boolean mapTemplate = selected instanceof GroupedMapTemplate;
+        boolean mapUse = selected instanceof GroupedMapTemplate.Use;
+        boolean mapsContext = mapTemplate || mapUse || selected == ConfigurationSection.MAP_TEMPLATES;
         boolean membershipField = selected instanceof GeneratedFieldModel field && !field.membershipTemplateId().isBlank();
 
         renameClassButton.setText(vocabulary ? "Rename vocabulary"
                 : population ? "Rename population"
                 : textSource ? "Rename text source"
                 : template ? "Edit group template…"
+                : mapTemplate ? "Edit map template…"
+                : mapUse ? "Edit map template use…"
                 : membershipField ? "Edit field from groups…"
                 : selected instanceof GeneratedFieldModel ? "Rename field" : "Rename class");
         addClassButton.setText(vocabularyContext ? "Add vocabulary"
-                : textSourceContext ? "Add text source" : templatesContext ? "Add group template…" : "Add class");
+                : textSourceContext ? "Add text source" : templatesContext ? "Add group template…"
+                : mapsContext ? "Add map template…" : "Add class");
         removeButton.setText(population ? "Remove population"
                 : textSource ? "Remove text source" : template ? "Remove group template" : "Remove");
 
@@ -419,7 +442,7 @@ public class SingleRootClassModelPanel extends JPanel {
         }
 
         renameClassButton.setEnabled(
-                editingEnabled && (classContext || selectionContext || textSource || template)
+                editingEnabled && (classContext || selectionContext || textSource || template || mapTemplate || mapUse)
                         && !imported && !derivedOwner);
         addClassButton.setEnabled(editingEnabled);
         addPopulationButton.setVisible(vocabularyContext || population);
@@ -429,7 +452,8 @@ public class SingleRootClassModelPanel extends JPanel {
         copyClassButton.setEnabled(editingEnabled && classContext);
         pasteClassButton.setEnabled(editingEnabled && pasteAvailable.getAsBoolean());
         importClassButton.setEnabled(editingEnabled);
-        addFieldButton.setEnabled(editingEnabled && classContext && !imported);
+        addFieldButton.setText(mapsContext ? "Use map template…" : "Add field");
+        addFieldButton.setEnabled(editingEnabled && (mapsContext || classContext && !imported));
         addMembershipFieldButton.setVisible(owningClass != null && !imported
                 && !membershipTemplates(owningClass).isEmpty());
         addMembershipFieldButton.setEnabled(editingEnabled);
@@ -437,7 +461,7 @@ public class SingleRootClassModelPanel extends JPanel {
                 && owningClass.classKind() == ClassKind.STATEMENT);
         addRelationshipFieldsButton.setEnabled(editingEnabled);
         removeButton.setEnabled(editingEnabled
-                && (classContext || selectionContext || textSource || template)
+                && (classContext || selectionContext || textSource || template || mapTemplate || mapUse)
                 && !derivedOwner
                 && !(imported && (selected instanceof GeneratedFieldModel
                         || selected instanceof domain.config.Selection || textSource)));
@@ -476,7 +500,12 @@ public class SingleRootClassModelPanel extends JPanel {
         renameClassButton.addActionListener(e -> runCommand(renameClassButton, this::renameSelected));
         addClassButton.addActionListener(e -> runCommand(addClassButton, this::addSelectedKind));
         addPopulationButton.addActionListener(e -> runCommand(addPopulationButton, this::addPopulation));
-        addFieldButton.addActionListener(e -> runCommand(addFieldButton, this::addField));
+        addFieldButton.addActionListener(e -> runCommand(addFieldButton, () -> {
+            var selected = selectedUserObject();
+            if (selected == ConfigurationSection.MAP_TEMPLATES || selected instanceof GroupedMapTemplate
+                    || selected instanceof GroupedMapTemplate.Use) editMapUse(null);
+            else addField();
+        }));
         addMembershipFieldButton.addActionListener(e -> runCommand(addMembershipFieldButton,
                 () -> editMembershipField(selectedClassOrRoot(), null)));
         addRelationshipFieldsButton.addActionListener(e -> runCommand(addRelationshipFieldsButton,
@@ -534,6 +563,10 @@ public class SingleRootClassModelPanel extends JPanel {
             renameTextSource(text);
         } else if (selectedUserObject() instanceof GroupTemplate template) {
             editGroupTemplate(template);
+        } else if (selectedUserObject() instanceof GroupedMapTemplate template) {
+            editMapTemplate(template);
+        } else if (selectedUserObject() instanceof GroupedMapTemplate.Use use) {
+            editMapUse(use);
         } else {
             renameClass();
         }
@@ -549,6 +582,9 @@ public class SingleRootClassModelPanel extends JPanel {
             addTextSource();
         } else if (selected instanceof GroupTemplate || selected == ConfigurationSection.GROUP_TEMPLATES) {
             editGroupTemplate(null);
+        } else if (selected instanceof GroupedMapTemplate || selected instanceof GroupedMapTemplate.Use
+                || selected == ConfigurationSection.MAP_TEMPLATES) {
+            editMapTemplate(null);
         } else {
             addClass();
         }
@@ -720,6 +756,11 @@ public class SingleRootClassModelPanel extends JPanel {
         var templates = new DefaultMutableTreeNode(ConfigurationSection.GROUP_TEMPLATES);
         projectModel.groupTemplates().forEach(template -> templates.add(new DefaultMutableTreeNode(template)));
         projectNode.add(templates);
+
+        var mapTemplates = new DefaultMutableTreeNode(ConfigurationSection.MAP_TEMPLATES);
+        projectModel.groupedMapTemplates().forEach(template -> mapTemplates.add(new DefaultMutableTreeNode(template)));
+        projectModel.groupedMapUses().forEach(use -> mapTemplates.add(new DefaultMutableTreeNode(use)));
+        projectNode.add(mapTemplates);
 
         if (usesNode.getChildCount() != 0) projectNode.add(usesNode);
 
@@ -923,6 +964,34 @@ public class SingleRootClassModelPanel extends JPanel {
         modelChanged.run();
     }
 
+    private void editMapTemplate(GroupedMapTemplate original) {
+        var template = GroupedMapEditor.editTemplate(this, projectModel, dataset.DomainStorage.inDefaultLocation(), original);
+        if (template == null) return;
+        var candidate = projectModel.copy();
+        candidate.putGroupedMapTemplate(template);
+        applyMapChange(candidate, template, () -> projectModel.putGroupedMapTemplate(template));
+    }
+
+    private void editMapUse(GroupedMapTemplate.Use original) {
+        var use = GroupedMapEditor.editUse(this, projectModel, dataset.DomainStorage.inDefaultLocation(), original);
+        if (use == null) return;
+        var candidate = projectModel.copy();
+        candidate.putGroupedMapUse(original, use);
+        applyMapChange(candidate, use, () -> projectModel.putGroupedMapUse(original, use));
+    }
+
+    private void applyMapChange(GeneratedProjectModel candidate, Object selected, Runnable change) {
+        var errors = GeneratedProjectModelValidator.introducedErrors(projectModel, candidate);
+        if (!errors.isEmpty()) {
+            Dialogs.showMessage(this, errors.getFirst().toString(), "Cannot apply map template", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        change.run();
+        refresh();
+        selectMapNode(selected);
+        modelChanged.run();
+    }
+
     private List<GroupTemplate> membershipTemplates(GeneratedClassModel clazz) {
         return projectModel.groupTemplates().stream()
                 .filter(template -> template.acceptsMemberClass(projectModel, clazz.className())).toList();
@@ -990,6 +1059,28 @@ public class SingleRootClassModelPanel extends JPanel {
 
     private void removeSelected() {
         Object selected = selectedUserObject();
+
+        if (selected instanceof GroupedMapTemplate template) {
+            if (projectModel.groupedMapUses().stream().anyMatch(use -> use.templateProject().equals(projectModel.name())
+                    && use.templateId().equals(template.id()))) {
+                Dialogs.showMessage(this, "Remove the fields using this template first.", "Cannot remove map template",
+                        JOptionPane.WARNING_MESSAGE);
+            } else if (Dialogs.confirmPersistence(this, "Remove map template", template.name())) {
+                projectModel.removeGroupedMapTemplate(template);
+                refresh();
+                modelChanged.run();
+            }
+            return;
+        }
+
+        if (selected instanceof GroupedMapTemplate.Use use) {
+            if (Dialogs.confirmPersistence(this, "Remove field from map template", use.field())) {
+                projectModel.removeGroupedMapUse(use);
+                refresh();
+                modelChanged.run();
+            }
+            return;
+        }
 
         if (selected instanceof GroupTemplate template) {
             if (Dialogs.confirmPersistence(this, "Remove group template", template.name())) {
@@ -1270,6 +1361,9 @@ public class SingleRootClassModelPanel extends JPanel {
                         ? use.modelName() + "   [" + String.join(", ", use.classNames()) + "]" : use.modelName());
                 setForeground(sel ? getTextSelectionColor()
                         : new Color(110, 110, 110));
+            } else if (uo instanceof GroupedMapTemplate.Use use) {
+                var owner = use.owner(project);
+                setText((owner == null ? "" : owner.className() + ".") + use.field());
             } else if (uo instanceof Selection seln) {
                 String detail;
                 if (seln instanceof VocabularySelection v) {

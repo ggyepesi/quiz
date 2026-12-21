@@ -8916,6 +8916,28 @@
   } ] ],
   "entityKindRules" : [ "java.util.ArrayList", [ ] ],
   "entityRepresentationRules" : [ "java.util.ArrayList", [ ] ],
+  "groupedMapTemplates" : [ "java.util.ArrayList", [ {
+    "id" : "decl:41955f59-ff51-480d-89ec-cb7753539a22",
+    "name" : "Countries by political status",
+    "groupTemplateId" : "decl:27e77698-7a43-5c8c-88b2-839ee3eb6a15",
+    "outputs" : [ "java.util.ArrayList", [ {
+      "field" : "countries",
+      "groups" : [ "java.util.ArrayList", [ "decl:142c05ab-f814-429e-809d-7f4be2fa3476/countries:un-members" ] ]
+    }, {
+      "field" : "territories",
+      "groups" : [ "java.util.ArrayList", [ "decl:142c05ab-f814-429e-809d-7f4be2fa3476/countries:territories" ] ]
+    }, {
+      "field" : "ambiguousStates",
+      "groups" : [ "java.util.ArrayList", [ "decl:142c05ab-f814-429e-809d-7f4be2fa3476/countries:other-countries", "decl:142c05ab-f814-429e-809d-7f4be2fa3476/countries:limited-recognition" ] ]
+    } ] ]
+  } ] ],
+  "groupedMapUses" : [ "java.util.ArrayList", [ {
+    "ownerClassId" : "decl:0040d69a-6f64-45b6-9bd1-8783e5fec953",
+    "field" : "countriesByPoliticalStatus",
+    "inputMap" : "currencyOfCountries",
+    "templateProject" : "Countries",
+    "templateId" : "decl:41955f59-ff51-480d-89ec-cb7753539a22"
+  } ] ],
   "imports" : [ "java.util.ArrayList", [ ] ],
   "buildOperations" : [ "java.util.ArrayList", [ {
     "declarationId" : "decl:ce1ac2c5-67b9-41b8-aca9-e6e858a44992",

@@ -2427,6 +2427,13 @@
   } ] ],
   "entityKindRules" : [ "java.util.ArrayList", [ ] ],
   "entityRepresentationRules" : [ "java.util.ArrayList", [ ] ],
+  "groupedMapUses" : [ "java.util.ArrayList", [ {
+    "ownerClassId" : "decl:6a3797f1-a16c-4937-8469-fdff203041ca",
+    "field" : "countriesByPoliticalStatus",
+    "inputMap" : "languageOfCountries",
+    "templateProject" : "Countries",
+    "templateId" : "decl:41955f59-ff51-480d-89ec-cb7753539a22"
+  } ] ],
   "imports" : [ "java.util.ArrayList", [ ] ],
   "buildOperations" : [ "java.util.ArrayList", [ {
     "declarationId" : "decl:7f5d23fb-e221-4c96-96bd-d3109f578481",

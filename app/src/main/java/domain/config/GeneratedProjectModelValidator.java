@@ -64,6 +64,7 @@ public final class GeneratedProjectModelValidator {
         }
         validateTextSources(project, problems);
         validateGroupTemplates(project, problems);
+        validateGroupedMaps(project, problems);
         validateTransformations(project, problems);
         validateTransformationBuildSteps(project, problems);
         validateImportedGraphInputs(project, problems);
@@ -360,6 +361,37 @@ public final class GeneratedProjectModelValidator {
         for (var template : project.groupTemplates()) {
             if (!template.id().isBlank() && !ids.add(template.id())) {
                 problems.add(Problem.error(template.name(), "This identity is shared by another declaration."));
+            }
+        }
+    }
+
+    private static void validateGroupedMaps(GeneratedProjectModel project, List<Problem> problems) {
+        var names = new HashSet<String>();
+        for (var template : project.groupedMapTemplates()) {
+            if (!names.add(template.name()) || template.keyClass(project, project).isEmpty()) {
+                problems.add(Problem.error(template.name(), "Use a unique map template name and a group with a member class."));
+            }
+        }
+        for (var use : project.groupedMapUses()) {
+            var owner = use.owner(project);
+            var input = use.input(project);
+            if (owner == null || owner.isImported() || input == null) {
+                problems.add(Problem.error(use.field(), "Choose a map on a class owned by this project."));
+                continue;
+            }
+            boolean collision = project.classes().stream().filter(c -> project.isSameOrSubclass(c.className(), owner.className()))
+                    .flatMap(c -> c.effectiveFields(project).stream()).anyMatch(field -> use.field().equals(field.name()));
+            boolean duplicate = project.groupedMapUses().stream().filter(other -> use.field().equals(other.field()))
+                    .map(other -> other.owner(project)).filter(java.util.Objects::nonNull)
+                    .filter(other -> project.isSameOrSubclass(owner.className(), other.className())).count() > 1;
+            if (collision || duplicate) {
+                problems.add(Problem.error(owner.className() + "." + use.field(), "A field already uses this name."));
+            }
+            if (project.name().equals(use.templateProject())) {
+                var template = project.groupedMapTemplate(use.templateId());
+                if (template == null || !project.isSameOrSubclass(input.mapKeyClassName(), template.keyClass(project, project))) {
+                    problems.add(Problem.error(use.field(), "Choose a template whose group members match the map keys."));
+                }
             }
         }
     }

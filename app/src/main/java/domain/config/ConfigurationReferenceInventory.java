@@ -99,6 +99,7 @@ public final class ConfigurationReferenceInventory {
         GROUP_CHILDREN_FIELD,
         GROUP_PARENT_FIELD,
         GROUP_MEMBERSHIP_INHERITANCE_FIELD,
+        GROUPED_MAP_INPUT,
         GROUP_POPULATION,
         GENERATED_GROUP_MEMBER_CLASS,
         CANONICAL_KEY_FIELD,
@@ -178,6 +179,14 @@ public final class ConfigurationReferenceInventory {
             }
             var binding = template.groupSourceBinding();
             bindings.add(new BindingSite(owner, owner, binding, "group population", 0));
+        }
+        for (var use : project.groupedMapUses()) {
+            var owner = use.owner(project);
+            if (owner == null) continue;
+            var site = new Site(SiteKind.CONFIGURATION, owner.declarationId(), owner.className(), use.field(),
+                    owner.className() + "." + use.field() + " (Map templates)");
+            addField(found, site, fieldTarget(project, owner.className(), use.inputMap()),
+                    Relation.GROUPED_MAP_INPUT, "input map", true, null);
         }
         collectRules(project, found);
         collectSelections(project, found);

@@ -728,6 +728,29 @@ public class WikidataDynamicObjectJsonStore {
         return loadAllWithFieldGraph(file).objects();
     }
 
+    /** Read the saved group graph for a consumer that needs membership, without loading the instance pool. */
+    public List<TemplateGroupSnapshot> loadTemplateGroups(File file) throws IOException {
+        try (var parser = mapper.getFactory().createParser(file)) {
+            if (parser.nextToken() != com.fasterxml.jackson.core.JsonToken.START_OBJECT) {
+                throw unsupportedSnapshot(file);
+            }
+            int version = -1;
+            List<TemplateGroupSnapshot> groups = null;
+            while (parser.nextToken() != com.fasterxml.jackson.core.JsonToken.END_OBJECT) {
+                String name = parser.currentName();
+                if (name == null || parser.nextToken() == null) throw unsupportedSnapshot(file);
+                switch (name) {
+                    case "version" -> version = parser.getIntValue();
+                    case "templateGroups" -> groups = readList(parser, TemplateGroupSnapshot.class);
+                    default -> parser.skipChildren();
+                }
+                if (version == FORMAT_VERSION && groups != null) return List.copyOf(groups);
+            }
+            if (version != FORMAT_VERSION) throw unsupportedSnapshot(file);
+            return List.of();
+        }
+    }
+
     /**
      * Reads only the durable graph-expansion ledger from a snapshot.
      *

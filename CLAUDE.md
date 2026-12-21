@@ -741,6 +741,7 @@ construct per thing produced:
   field name and count first, including with a single entry. Opening it shows
   the keys. Each key's link still navigates to its card, and its own disclosure opens the
   selected details. **Inline details** on a map selects those fields without opening the map.
+  An **Inline details** map inside an object that opens with its owner keeps those entry defaults.
   Renderers use the executor's disclosure decision. A view may name config paths that open with their owner (`RenderContext.setOpensWithOwner`; the
   query log opens a run's `steps`) — an input to the rule, never an exception inside it.
   A card is the root occurrence of the same rule and the same choice store. In a view with

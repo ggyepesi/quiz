@@ -103,7 +103,7 @@ public final class DomainSave {
     private static final java.util.Set<String> OUTSIDE_GENERATION =
             java.util.Set.of("graphSource", "importedGraphInputs", "transformationSource", "buildOperations",
                     "excludeFromQuiz", "groupMembersOnly", "publishInstances", "populationInputIds",
-                    "collectionChart");
+                    "collectionChart", "groupedMapTemplates", "groupedMapUses");
 
     /**
      * Values used while mapping raw snapshot data, but not while acquiring or storing it.
