@@ -344,9 +344,14 @@ public final class SwingProcessWorkflow {
             presentResults(outcome);
             if (outcome != null && outcome.result() != null && !GraphicsEnvironment.isHeadless()) {
                 var error = action.completionError(outcome);
-                if (error != null) {
+                if (error == null) return;
+                var followUp = error.action();
+                if (followUp == null) {
                     Dialogs.showMessage(dialogParent(), error.message(), error.title(),
                             JOptionPane.ERROR_MESSAGE);
+                } else if (Dialogs.offerErrorAction(dialogParent(), error.message(), error.title(), followUp.label())) {
+                    // Finish the runner's completion callback before the next plan checks whether it is busy.
+                    SwingUtilities.invokeLater(followUp.open());
                 }
             }
         }

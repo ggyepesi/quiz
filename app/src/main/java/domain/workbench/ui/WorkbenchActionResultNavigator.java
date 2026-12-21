@@ -273,8 +273,15 @@ public final class WorkbenchActionResultNavigator extends JPanel {
 
     /** A background result may be published without taking the user's current selection. */
     public void publishResults(Action action, JTabbedPane tabs, int primaryIndex, boolean reveal) {
+        publishResults(action, tabs, action.detail, primaryIndex, reveal);
+    }
+
+    /** Publish results whose detail is separate from the producing action's controls. */
+    public void publishResults(Action action, JTabbedPane tabs, JComponent resultDetail,
+            int primaryIndex, boolean reveal) {
         Objects.requireNonNull(action, "action");
         Objects.requireNonNull(tabs, "tabs");
+        Objects.requireNonNull(resultDetail, "resultDetail");
         removeResults(action);
         Action previous = tabOwners.get(tabs);
         if (previous != null && previous != action) removeResults(previous);
@@ -288,7 +295,7 @@ public final class WorkbenchActionResultNavigator extends JPanel {
             NodeId key = NodeId.result(action.id().source(), action.id().action(), resultId);
             Entry entry = new Entry(key, Role.RESULT, title);
             results.put(key, new ResultTarget(action, tabs, index));
-            addNode(action.id(), entry, action.detail, members);
+            addNode(action.id(), entry, resultDetail, members);
         }
         refreshOutline();
         outline.setGroupExpanded(nodes.get(action.id()), true);

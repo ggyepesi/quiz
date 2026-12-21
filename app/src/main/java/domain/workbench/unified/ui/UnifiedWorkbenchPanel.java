@@ -74,6 +74,7 @@ import process.swing.workflow.SwingProcessWorkflow;
 import work.QueryContext;
 import work.Query;
 
+import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComponent;
@@ -90,6 +91,7 @@ import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Dimension;
+import java.awt.event.ActionEvent;
 import javax.swing.JRootPane;
 import java.awt.FlowLayout;
 import java.util.Locale;
@@ -107,6 +109,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
     private ProjectConfigurationPanel configuration;
     private TransformController transform;
     private final WorkbenchActionResultNavigator buildActions = new WorkbenchActionResultNavigator();
+    private final JTabbedPane actionTabs = new JTabbedPane();
     private final WorkbenchActionResultNavigator transformActions =
             WorkbenchActionResultNavigator.withDockedDetail();
     private final DiscoveryWorkbench discovery;
@@ -168,7 +171,9 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
     private final JScrollPane buildEditorScroll = new JScrollPane();
     private final JLabel buildStatus = new JLabel();
     private final JButton planBuild = new JButton("Plan build");
-    private final JButton retryBuildLookups = new JButton("Retry failed lookups");
+    private final AbstractAction retryBuildLookups = new AbstractAction(BuildProjectWorkflow.RETRY_FAILED_LOOKUPS) {
+        @Override public void actionPerformed(ActionEvent event) { planBuild(true); }
+    };
     private final JButton editBuild = new JButton("Edit build steps");
     private javax.swing.JDialog membershipReviewWindow;
     private final JButton inspectMembership = new JButton("Review saved membership…");
@@ -392,11 +397,10 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
             updateSave();
         });
         planBuild.addActionListener(event -> planBuild(false));
-        retryBuildLookups.addActionListener(event -> planBuild(true));
         editBuild.addActionListener(event -> toggleBuildEditor());
         var buildControls = new JPanel(new WrapLayout(FlowLayout.LEFT, 5, 5));
         buildControls.add(planBuild);
-        buildControls.add(retryBuildLookups);
+        buildControls.add(new JButton(retryBuildLookups));
         buildControls.add(editBuild);
         buildControls.add(buildStatus);
         buildStart.add(buildControls, BorderLayout.NORTH);
@@ -451,7 +455,6 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
             @Override public void selectionChanged(String reason) { }
             @Override public void updateActions() { updateSave(); }
         });
-        var actionTabs = new JTabbedPane();
         actionTabs.setName("unified.action-tabs");
         actionTabs.addTab("Discovery", discoveryActions);
         actionTabs.addTab("Build", buildActions);
@@ -748,8 +751,12 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         buildActions.clearResults(buildAction);
         buildStatus.setText(message.isBlank() ? buildPlanPrompt() : message);
         refreshBuildRetry();
+        showBuildDetail(buildStart);
+    }
+
+    private void showBuildDetail(JPanel detail) {
         buildDetail.removeAll();
-        buildDetail.add(buildStart, BorderLayout.CENTER);
+        buildDetail.add(detail, BorderLayout.CENTER);
         buildDetail.revalidate();
         buildDetail.repaint();
     }
@@ -856,16 +863,22 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
                                 .map(step -> step.target(project.projectModel()))
                                 .filter(Objects::nonNull).findFirst().orElse(null);
                     }, () -> sessionGuard.acceptWritesFrom(guard), configuration::openSavedFieldConfiguration,
-                    false, retryLookups);
+                    false, retryLookups, () -> planBuild(true));
+            actionTabs.setSelectedComponent(buildActions);
+            buildActions.selectAction(buildAction);
+            resetBuild("");
+            var workflow = new JPanel(new BorderLayout());
+            showBuildDetail(workflow);
             buildPlanOpen = true;
             SwingProcessWorkflow.embed(buildRunner, action, new SwingProcessWorkflow.Embedded(
-                    buildDetail, () -> {
+                    workflow, () -> {
                         if (!buildPlanOpen || !buildReady("running the build")) return false;
                         buildPlanOpen = false;
                         queries.logs().registerPipeline(retryLookups ? action.plan().title() : "Build project — " + saved.name(), action.pipeline(),
                                 saved.name(), snapshot.getAbsoluteFile().getParentFile().toPath());
                         return true;
-                    }, () -> resetBuild(""), WorkbenchResultViews::new, this::publishBuildResults));
+                    }, () -> resetBuild(""), WorkbenchResultViews::new,
+                    tabs -> publishBuildResults(workflow, tabs)));
         } catch (Exception failure) {
             resetBuild("Could not plan build: " + failure.getMessage());
         }
@@ -1139,8 +1152,14 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         workspace.setDividerLocation(divider);
     }
 
-    private void publishBuildResults(JTabbedPane results) {
+    private void publishBuildResults(JPanel workflow, JTabbedPane results) {
         var tabs = (WorkbenchResultViews) results;
+        refreshBuildRetry();
+        if (retryBuildAvailable) {
+            var actions = new JPanel(new FlowLayout(FlowLayout.LEFT));
+            actions.add(new JButton(retryBuildLookups));
+            workflow.add(actions, BorderLayout.SOUTH);
+        }
         if (graphAwaitingReview != null) {
             var graph = graphAwaitingReview;
             String graphId = graph.declarationId();
@@ -1185,7 +1204,8 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
                         cards.acceptGrouped(null, Map.of(graph.type(), GraphResultPresentation.buildResult(graph))));
             }
         }
-        buildActions.publishResults(buildAction, tabs, 0, buildActionSelected);
+        showBuildDetail(buildStart);
+        buildActions.publishResults(buildAction, tabs, workflow, 0, buildActionSelected);
     }
 
     private boolean busy() {

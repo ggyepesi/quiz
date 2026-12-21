@@ -333,7 +333,8 @@ public class WikidataSparqlClient implements AutoCloseable {
         return false;
     }
 
-    private static boolean isTimeout(Throwable t) {
+    /** Recognizes a timeout even when the HTTP client wraps it in a completion failure. */
+    public static boolean isTimeout(Throwable t) {
         while (t != null) {
             if (t instanceof java.net.http.HttpTimeoutException
                     || t instanceof java.util.concurrent.TimeoutException) {

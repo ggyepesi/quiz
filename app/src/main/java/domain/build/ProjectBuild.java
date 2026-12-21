@@ -74,6 +74,8 @@ public final class ProjectBuild {
 
     private ProjectBuild() { }
 
+    static final String RANK_LINKED_CANDIDATES = "Rank linked candidates";
+
     /** One output's state, as the design names them. RUNNING is never stored. */
     public enum State { READY, CURRENT, AWAITING_DECISION, FAILED, INCOMPLETE }
 
@@ -142,6 +144,8 @@ public final class ProjectBuild {
         default void planned(String projectName, List<Step> steps) { }
         default void started(String projectName, Step step, String progress) { }
         default void finished(String projectName, Done step, State projectState) { }
+        default void rankingStarted(String projectName, BuildOperation next) { }
+        default void rankingFinished(String projectName, BuildOperation next, String incompleteReason) { }
     }
 
     /**
@@ -307,20 +311,28 @@ public final class ProjectBuild {
     /** Place link work before the first Save or Publish of each working run. */
     static List<Step> wikipediaLinkSteps(GeneratedProjectModel model, List<Step> plan) {
         if (!orderProblems(model).isEmpty()) return List.of();
-        var placements = new ArrayList<Step>();
+        var ready = plan.stream().takeWhile(Step::runs).toList();
+        var placements = linkPreparationOperations(ready.stream().map(Step::operation).toList());
+        return ready.stream().filter(step -> placements.contains(step.operation())).toList();
+    }
+
+    static List<BuildOperation> linkPreparationOperations(List<BuildOperation> operations) {
+        var placements = new ArrayList<BuildOperation>();
         boolean pending = true;
-        for (Step step : plan) {
-            if (!step.runs()) break;
-            BuildOperation operation = step.operation();
+        for (BuildOperation operation : operations) {
             if (operation.kind() == BuildOperation.Kind.GENERATE_PROJECT || mutatesRun(operation)) {
                 pending = true;
             } else if (pending && (operation.kind() == BuildOperation.Kind.SAVE_PROJECT_RESULT
                     || operation.kind() == BuildOperation.Kind.PUBLISH_POPULATION)) {
-                placements.add(step);
+                placements.add(operation);
                 pending = false;
             }
         }
         return List.copyOf(placements);
+    }
+
+    static String rankingPhaseId(BuildOperation operation) {
+        return operation.declarationId() + ":rank-linked";
     }
 
     /**
@@ -629,9 +641,15 @@ public final class ProjectBuild {
             }
             BuildOperation operation = step.operation();
             String progress = "Step " + (index + 1) + " of " + plan.size() + " — " + step.description();
-            say.accept(progress);
-            observer.started(model.name(), step, progress);
-            if (linkSteps.contains(step)) {
+            boolean prepareLinks = linkSteps.contains(step);
+            boolean rankBeforeStep = prepareLinks && rankedLinks;
+            if (rankBeforeStep) {
+                say.accept("Prepare links before " + step.description());
+            } else {
+                say.accept(progress);
+                observer.started(model.name(), step, progress);
+            }
+            if (prepareLinks) {
                 run = run != null ? run : loaded(model, storage, snapshot, say);
                 var curation = domain.curation.ManualCuration.forSnapshot(snapshot, guard);
                 curation.projectClasses(domain.config.ConstructInventory.of(model),
@@ -662,9 +680,10 @@ public final class ProjectBuild {
                 }
                 if (rankedLinks) {
                     var records = run.dynamicObjects();
+                    observer.rankingStarted(model.name(), operation);
                     try {
-                        var lookupContext = lookupStep(context, recovery, operation.declarationId() + ":rank-linked");
-                        lookupContext.step("Rank linked candidates", "Wikidata SPARQL", "", Map.of(), logStep -> {
+                        var lookupContext = lookupStep(context, recovery, rankingPhaseId(operation));
+                        lookupContext.step(RANK_LINKED_CANDIDATES, "Wikidata SPARQL", "", Map.of(), logStep -> {
                             RankedRelatedFields.apply(model, records, lookupContext, StepGenerationLog.of(lookupContext, logStep));
                             return null;
                         });
@@ -673,9 +692,11 @@ public final class ProjectBuild {
                         outcome = State.INCOMPLETE;
                         String detail = "Could not finish ranking linked candidates. " + failure.getMessage();
                         say.accept(detail);
+                        observer.rankingFinished(model.name(), operation, detail);
                         record(done, new Done(step, Action.STOPPED, detail), outcome, observer, model.name());
                         continue;
                     }
+                    observer.rankingFinished(model.name(), operation, "");
                 }
                 if (membership) {
                     var decided = MembershipBuild.apply(model, run.dynamicObjects(), saved.objects(), curation, context, say,
@@ -687,6 +708,10 @@ public final class ProjectBuild {
                         continue;
                     }
                 }
+            }
+            if (rankBeforeStep) {
+                say.accept(progress);
+                observer.started(model.name(), step, progress);
             }
             switch (operation.kind()) {
                 case BUILD_DEPENDENCY -> {

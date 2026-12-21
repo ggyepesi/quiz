@@ -89,6 +89,14 @@ public final class Dialogs {
         showRaisedMessage(parent, body, title, messageType);
     }
 
+    public static boolean offerErrorAction(Component parent, String message, String title, String action) {
+        Object[] options = { "Close", action };
+        var pane = new JOptionPane(scrollableMessage(message), JOptionPane.ERROR_MESSAGE,
+                JOptionPane.DEFAULT_OPTION, null, options, options[0]);
+        showRaisedPane(parent, title, pane);
+        return action.equals(pane.getValue());
+    }
+
     public static JScrollPane scrollableMessage(String message) {
         JScrollPane body = new JScrollPane(wrapped(message));
         body.setBorder(null);

@@ -1,6 +1,7 @@
 package domain.build;
 
 import dataset.DomainStorage;
+import domain.config.BuildOperation;
 import process.Process;
 import process.ProcessContext;
 import process.ProcessOutcome;
@@ -157,8 +158,19 @@ public final class BuildProcess implements Process<ProjectBuild.Report> {
     private static ProcessWorkflowPipeline configuredPipeline(
             GeneratedProjectModel model, Completion completion) {
         java.util.List<ProcessWorkflowPipeline.Phase> phases = new java.util.ArrayList<>();
-        for (var operation : ProjectBuild.plannedOperations(model)) {
+        var operations = ProjectBuild.plannedOperations(model);
+        var rankingBefore = RankedRelatedFields.configured(model)
+                ? ProjectBuild.linkPreparationOperations(operations) : java.util.List.of();
+        var rankingIds = new java.util.HashSet<String>();
+        for (var operation : operations) {
             String description = ProjectBuild.describeOperation(model, operation);
+            if (rankingBefore.contains(operation)) {
+                String id = ProjectBuild.rankingPhaseId(operation);
+                rankingIds.add(id);
+                phases.add(new ProcessWorkflowPipeline.Phase(id, ProjectBuild.RANK_LINKED_CANDIDATES,
+                        "Rank the additional candidates linked to the related objects before " + description + ".",
+                        java.util.List.of("Project: " + model.name())));
+            }
             phases.add(new ProcessWorkflowPipeline.Phase(
                     operation.declarationId(), description,
                     "Build step for " + model.name() + ".",
@@ -172,7 +184,8 @@ public final class BuildProcess implements Process<ProjectBuild.Report> {
                             + ", before its result is shown.",
                     java.util.List.of("Project: " + model.name())));
         }
-        return new ProcessWorkflowPipeline(phases, phase -> !COMPLETION_PHASE.equals(phase.id()));
+        return new ProcessWorkflowPipeline(phases,
+                phase -> !COMPLETION_PHASE.equals(phase.id()) && !rankingIds.contains(phase.id()));
     }
 
     /** Projects the coordinator's structured events onto the root build's phases. A
@@ -207,12 +220,28 @@ public final class BuildProcess implements Process<ProjectBuild.Report> {
                 context.progress(progress);
                 String id = step.operation().declarationId();
                 pipeline.start(id, "RUNNING — " + step.explain());
-                activeDependency = step.operation().kind()
-                        == domain.config.BuildOperation.Kind.BUILD_DEPENDENCY
+                activeDependency = step.operation().kind() == BuildOperation.Kind.BUILD_DEPENDENCY
                         ? id : "";
             } else {
                 dependencyProgress(projectName + " — " + progress);
             }
+        }
+
+        @Override public void rankingStarted(String projectName, BuildOperation next) {
+            if (!rootProject.equals(projectName)) {
+                dependencyProgress(projectName + " — " + ProjectBuild.RANK_LINKED_CANDIDATES);
+                return;
+            }
+            context.progress(ProjectBuild.RANK_LINKED_CANDIDATES);
+            pipeline.start(ProjectBuild.rankingPhaseId(next), "Ranking additional linked candidates");
+        }
+
+        @Override public void rankingFinished(String projectName, BuildOperation next,
+                                              String incompleteReason) {
+            if (!rootProject.equals(projectName)) return;
+            String id = ProjectBuild.rankingPhaseId(next);
+            if (incompleteReason.isBlank()) pipeline.complete(id, "Finished ranking linked candidates");
+            else pipeline.partial(id, incompleteReason);
         }
 
         @Override public void finished(String projectName, ProjectBuild.Done step,
@@ -224,6 +253,17 @@ public final class BuildProcess implements Process<ProjectBuild.Report> {
                 return;
             }
             String id = step.planned().operation().declarationId();
+            if (step.action() != ProjectBuild.Action.RAN) {
+                String rankingId = ProjectBuild.rankingPhaseId(step.planned().operation());
+                var ranking = pipeline.snapshot().stream().filter(phase -> phase.phase().id().equals(rankingId))
+                        .findFirst().orElse(null);
+                if (ranking != null && ranking.status() == ProcessWorkflowPipeline.Status.PENDING) {
+                    pipeline.cancel(rankingId, "NOT_REACHED — the build stopped before ranking");
+                } else if (ranking != null && ranking.status() == ProcessWorkflowPipeline.Status.PARTIAL) {
+                    pipeline.cancel(id, "NOT_REACHED — ranking linked candidates was incomplete");
+                    return;
+                }
+            }
             String summary = step.action() + detail(step.detail());
             switch (step.action()) {
                 case RAN -> pipeline.complete(id, summary);

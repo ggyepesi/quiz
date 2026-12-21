@@ -32,6 +32,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -1621,18 +1622,12 @@ public class RuleTreeExtractor {
             List<String> membershipTypes, Collection<String> roots, List<String> candidates,
             boolean retry, GenerationLog progress) throws Exception {
         if (!rule.ranksTypeFirst() || roots.isEmpty()) {
-            var types = new LinkedHashMap<String, Integer>();
-            int position = 0;
-            boolean subclassPaths = retry && rule.includeRelatedSubclasses() && !roots.isEmpty();
-            for (String root : roots) {
-                var members = rule.includeRelatedSubclasses() && !subclassPaths
-                        ? descendantsOf(root, progress) : List.of(root);
-                for (String member : members) types.putIfAbsent(member, position);
-                position++;
-            }
-            String query = RuleNodeQueryBuilder.orderedChildQuery(rule, parentQid, rule.limit(),
-                    membershipTypes, types, candidates, subclassPaths);
-            return readRelatedRows(query, progress, "Rank related objects", candidates.isEmpty() && !retry);
+            String alternate = retry && rule.includeRelatedSubclasses() && !roots.isEmpty()
+                    ? orderedRelatedQuery(rule, parentQid, membershipTypes, roots, candidates, true, progress)
+                    : null;
+            return readRankedQuery(alternate,
+                    () -> orderedRelatedQuery(rule, parentQid, membershipTypes, roots, candidates, false, progress),
+                    progress, "Rank related objects", candidates.isEmpty() && !retry);
         }
         var selected = new LinkedHashMap<String, WikidataBinding>();
         var reads = tierReads(rule);
@@ -1645,22 +1640,20 @@ public class RuleTreeExtractor {
                 }
                 cancellation.throwIfCancelled();
                 int remaining = rule.limit() - selected.size();
-                String query;
-                if (retry) {
-                    query = RuleNodeQueryBuilder.retryRankedChildQuery(rule, parentQid, remaining,
-                            membershipTypes, root, read, candidates, selected.keySet());
-                } else {
-                    query = RuleNodeQueryBuilder.childQueryForParent(rule, parentQid, remaining,
-                            membershipTypes, rule.includeRelatedSubclasses() ? descendantsOf(root, progress) : List.of(root),
-                            read, candidates, selected.keySet(),
-                            tier > 1 || read == RankedRead.WITHOUT_MEASURE);
-                }
+                String alternate = retry ? RuleNodeQueryBuilder.retryRankedChildQuery(rule, parentQid, remaining,
+                        membershipTypes, root, read, candidates, selected.keySet()) : null;
+                boolean bindParentFirst = tier > 1 || read == RankedRead.WITHOUT_MEASURE;
                 String title = "Type " + tier + switch (read) {
                     case WITH_MEASURE -> " · with a value";
                     case WITHOUT_MEASURE -> " · without a value";
                     default -> "";
                 };
-                for (var row : readRelatedRows(query, progress, title, candidates.isEmpty() && !retry)) {
+                var rows = readRankedQuery(alternate, () -> RuleNodeQueryBuilder.childQueryForParent(rule,
+                        parentQid, remaining, membershipTypes,
+                        rule.includeRelatedSubclasses() ? descendantsOf(root, progress) : List.of(root),
+                        read, candidates, selected.keySet(), bindParentFirst),
+                        progress, title, candidates.isEmpty() && !retry);
+                for (var row : rows) {
                     String qid = row.qid("value");
                     if (WikidataIds.isQid(qid) && (candidates.isEmpty() || candidates.contains(qid))) {
                         selected.putIfAbsent(qid, row);
@@ -1670,6 +1663,21 @@ public class RuleTreeExtractor {
             }
         }
         return List.copyOf(selected.values());
+    }
+
+    private String orderedRelatedQuery(RuleNode rule, String parentQid, List<String> membershipTypes,
+            Collection<String> roots, List<String> candidates, boolean subclassPaths, GenerationLog progress)
+            throws Exception {
+        var types = new LinkedHashMap<String, Integer>();
+        int position = 0;
+        for (String root : roots) {
+            var members = rule.includeRelatedSubclasses() && !subclassPaths
+                    ? descendantsOf(root, progress) : List.of(root);
+            for (String member : members) types.putIfAbsent(member, position);
+            position++;
+        }
+        return RuleNodeQueryBuilder.orderedChildQuery(rule, parentQid, rule.limit(),
+                membershipTypes, types, candidates, subclassPaths);
     }
 
     private static List<RankedRead> tierReads(RuleNode rule) {
@@ -1688,6 +1696,17 @@ public class RuleTreeExtractor {
 
     private List<WikidataBinding> readRelatedRows(String query, GenerationLog progress,
             String title, boolean retry) throws Exception {
+        return readRelatedRows(query, progress, title, retry, null);
+    }
+
+    private List<WikidataBinding> readRankedQuery(String alternate, Callable<String> original,
+            GenerationLog progress, String title, boolean retryOriginal) throws Exception {
+        return alternate == null ? readRelatedRows(original.call(), progress, title, retryOriginal)
+                : readRelatedRows(alternate, progress, title, false, original);
+    }
+
+    private List<WikidataBinding> readRelatedRows(String query, GenerationLog progress,
+            String title, boolean retry, Callable<String> originalOnTimeout) throws Exception {
         long start = System.currentTimeMillis();
         GenerationLog.Running entry;
         synchronized (progress) { entry = progress.subqueryStarted(title, query); }
@@ -1711,6 +1730,11 @@ public class RuleTreeExtractor {
             synchronized (progress) { entry.cancelled("Stopped"); }
             throw stopped;
         } catch (Exception failed) {
+            if (originalOnTimeout != null && WikidataSparqlClient.isTimeout(failed)) {
+                synchronized (progress) { entry.adapted("Alternate query timed out. Use the original query."); }
+                cancellation.throwIfCancelled();
+                return readRelatedRows(originalOnTimeout.call(), progress, title + " · original query", false);
+            }
             synchronized (progress) { entry.failed(failed.getMessage()); }
             throw failed;
         }

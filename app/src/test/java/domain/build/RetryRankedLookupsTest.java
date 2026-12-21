@@ -7,26 +7,34 @@ import domain.config.FieldProductionKind;
 import domain.config.FieldSourceMapping;
 import domain.config.GeneratedProjectModel;
 import domain.config.GeneratedProjectModelStore;
+import domain.config.PopulationSelection;
 import domain.config.RelatedRankCriterion;
 import domain.config.RuleDirection;
 import domain.datasource.schema.FieldType;
 import domain.runtime.GenerationLog;
 import domain.runtime.WikidataDynamicObject;
 import domain.transform.app.DomainCatalog;
+import domain.workbench.execution.ui.BuildProjectWorkflow;
+import domain.workbench.execution.ui.SwingQuerySession;
 import domain.workbench.unified.ui.UnifiedWorkbenchPanel;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import wikidata.WikidataBinding;
 import wikidata.WikidataSparqlClient;
 import wikidata.api.FakeWikidataApiClient;
 import wikidata.query.core.Datasource;
 import wikidata.query.core.WikidataAccess;
+import process.ProcessOutcome;
 import process.ProcessRunner;
 import process.ProcessStatus;
+import process.ProcessWorkflowPipeline;
 import work.CancellationToken;
 import work.LogText;
 
 import javax.swing.JButton;
+import javax.swing.JTabbedPane;
 import javax.swing.JTree;
 import javax.swing.SwingUtilities;
 import javax.swing.tree.DefaultMutableTreeNode;
@@ -39,18 +47,85 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Reopening an incomplete Build must not repeat ranked lookups that already answered. */
 class RetryRankedLookupsTest {
     @TempDir Path root;
 
-    @Test void retryRestoresSuccessfulAndEmptyLookupsAndKeepsTheRankOrder() throws Exception {
+    @Test void incompleteBuildOffersRetryInTheSameWorkbench() throws Exception {
+        var storage = DomainStorage.in(root.toFile());
+        var model = project();
+        var previous = new WikidataDynamicObject("Q1", "Previous area");
+        previous.type("Area");
+        ProjectSave.plan(new ProjectSave.Input(model,
+                new ProjectSave.Run(List.of(previous), List.of(), null, model.copy()), null, List.of()), storage).write();
+        var snapshot = storage.snapshotFile(model.name());
+        String oldSnapshot = Files.readString(snapshot.toPath());
+        var domain = DomainCatalog.open(snapshot, storage.modelFile(model.name()), storage);
+        var api = new FakeWikidataApiClient();
+        for (String id : List.of("Q1", "Q2", "Q3", "Q11", "Q12", "Q13", "Q14", "Q15")) {
+            api.entity(id, "Label " + id);
+        }
+
+        try (var source = new RankedSource();
+                var session = new SwingQuerySession(WikidataAccess.of(source, api)
+                        .with(Datasource.DBPEDIA, source).bind())) {
+            var openedPanel = new AtomicReference<UnifiedWorkbenchPanel>();
+            try {
+                SwingUtilities.invokeAndWait(() -> {
+                    var panel = new UnifiedWorkbenchPanel(domain, session);
+                    openedPanel.set(panel);
+                    selectBuild(panel);
+                    assertFalse(button(panel, "Retry failed lookups").orElseThrow().isEnabled());
+                    button(panel, "Plan build").orElseThrow().doClick();
+                    button(panel, "Execute").orElseThrow().doClick();
+                });
+                var panel = openedPanel.get();
+                var resultsReady = new AtomicBoolean();
+                long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
+                while (!resultsReady.get() && System.nanoTime() < deadline) {
+                    SwingUtilities.invokeAndWait(() -> resultsReady.set(button(panel, "Close").isPresent()));
+                    if (!resultsReady.get()) Thread.sleep(25);
+                }
+                assertTrue(resultsReady.get(), "The incomplete Build result did not appear");
+                assertEquals(oldSnapshot, Files.readString(snapshot.toPath()));
+                int requests = source.queries.size();
+                SwingUtilities.invokeAndWait(() -> {
+                    var tree = buildTree(panel);
+                    var result = tree.getSelectionPath();
+                    assertTrue(button(panel, "Retry failed lookups").orElseThrow().isEnabled());
+                    selectBuild(panel);
+                    assertTrue(button(panel, "Plan build").orElseThrow().isEnabled());
+                    assertTrue(button(panel, "Edit build steps").orElseThrow().isEnabled());
+                    assertTrue(button(panel, "Retry failed lookups").orElseThrow().isEnabled());
+                    assertTrue(button(panel, "Close").isEmpty());
+                    tree.setSelectionPath(result);
+                    assertTrue(button(panel, "Close").isPresent());
+                    openAndCancelRetryPlan(panel);
+                    assertTrue(button(panel, "Retry failed lookups").orElseThrow().isEnabled());
+                    openAndCancelRetryPlan(panel);
+                });
+                assertEquals(requests, source.queries.size(), "Opening a retry plan must not execute it");
+            } finally {
+                if (openedPanel.get() != null) SwingUtilities.invokeAndWait(openedPanel.get()::close);
+            }
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void retryRestoresSuccessfulAndEmptyLookupsAndKeepsTheRankOrder(boolean alternateTimesOut) throws Exception {
         var storage = DomainStorage.in(root.toFile());
         var model = project();
         var previous = new WikidataDynamicObject("Q1", "Previous area");
@@ -76,6 +151,18 @@ class RetryRankedLookupsTest {
             var reopened = new GeneratedProjectModelStore().load(storage.modelFile(model.name()));
             assertTrue(ProjectBuild.canRetryLookups(reopened, storage));
             verifyRetryPlanAfterOpening(storage, reopened);
+            var retryPlanOpened = new AtomicBoolean();
+            var workflow = BuildProjectWorkflow.action(null, reopened, storage.modelFile(reopened.name()),
+                    storage, null, "Reload", ignored -> new BuildProjectWorkflow.Loaded<>(null, ""),
+                    ignored -> {}, "", "", ignored -> {}, () -> {}, null,
+                    false, false, () -> retryPlanOpened.set(true));
+            var notice = workflow.completionError(ProcessOutcome.partial(incomplete, null, ""));
+            assertEquals("Retry failed lookups", notice.action().label());
+            assertTrue(notice.message().contains("reuses completed lookups"));
+            assertTrue(notice.message().contains("when you choose Execute"));
+            assertFalse(retryPlanOpened.get());
+            notice.action().open().run();
+            assertTrue(retryPlanOpened.get());
             var changed = reopened.copy();
             changed.rootClass().fields().getFirst().mapping().limit(3);
             assertFalse(ProjectBuild.canRetryLookups(changed, storage));
@@ -93,8 +180,11 @@ class RetryRankedLookupsTest {
             assertEquals(ProjectBuild.State.INCOMPLETE, stillIncomplete.outcome(), stillIncomplete.toString());
             assertTrue(ProjectBuild.canRetryLookups(reopened, storage));
             assertEquals(oldSnapshot, Files.readString(snapshot.toPath()));
+            assertEquals(List.of(true, false), source.queries.stream()
+                    .filter(query -> query.contains("?value wdt:P17"))
+                    .map(query -> query.contains("ps:P31/wdt:P279*")).toList());
 
-            source.phase = Phase.RETRY;
+            source.phase = alternateTimesOut ? Phase.RETRY_WITH_TIMEOUT : Phase.RETRY;
             source.queries.clear();
             var process = new BuildProcess(reopened, storage, null, null, null, null, null, true);
             var savedLog = new AtomicReference<String>();
@@ -109,8 +199,14 @@ class RetryRankedLookupsTest {
             assertTrue(savedLog.get().contains(
                     "3 of 3 lookups finished · 10 links found · Build lookups: 2 reused · 1 retried"),
                     savedLog.get());
+            var rankedQueries = source.queries.stream().filter(query -> query.contains("?value wdt:P17")).toList();
+            assertTrue(rankedQueries.stream().allMatch(query -> query.contains("?value wdt:P17 wd:Q2")));
+            assertEquals(alternateTimesOut ? List.of(true, true, true, false, true) : List.of(true, true, true, true),
+                    rankedQueries.stream().map(query -> query.contains("ps:P31/wdt:P279*")).toList());
+            assertEquals(alternateTimesOut, savedLog.get().contains("Type 2 · with a value · original query"));
             assertFalse(ProjectBuild.canRetryLookups(reopened, storage));
             assertFalse(storage.buildLookupRecoveryFile(reopened.name()).exists());
+            assertNull(workflow.completionError(ProcessOutcome.partial(incomplete, null, "")).action());
             var saved = ProjectLoad.read(snapshot).memberRoots();
             assertEquals(List.of("Q11", "Q12", "Q13", "Q14", "Q15"), places(saved, "Q1"));
             assertEquals(List.of("Q21", "Q22", "Q24", "Q23", "Q25"), places(saved, "Q2"));
@@ -125,6 +221,77 @@ class RetryRankedLookupsTest {
             }
             assertTrue(source.queries.stream().filter(q -> q.contains("?value wdt:P17"))
                     .allMatch(q -> q.contains("VALUES ?allowedType")));
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void rankingHasItsOwnTimedPhaseBeforePublication(boolean timesOut) throws Exception {
+        var storage = DomainStorage.in(root.toFile());
+        var model = project();
+        model.rootClass().addField("capital", FieldType.ENTITY, FieldCardinality.SINGLE).entityClassName("Place");
+        model.rootClass().fields().getFirst().mapping().additionalRankedCandidates("capital");
+        var all = new PopulationSelection("All areas");
+        all.className("Area");
+        all.publishInstances(true);
+        model.addSelection(all);
+        model.buildOperations(List.of(new BuildOperation(BuildOperation.Kind.PUBLISH_POPULATION, all.declarationId()),
+                new BuildOperation(BuildOperation.Kind.SAVE_PROJECT_RESULT, "")));
+
+        var area = new WikidataDynamicObject("Q1", "Area");
+        area.type("Area");
+        var place = new WikidataDynamicObject("Q11", "Place");
+        place.type("Place");
+        var capital = new WikidataDynamicObject("Q12", "Capital");
+        capital.type("Place");
+        area.put("largestPlaces", List.of(place));
+        area.put("capital", capital);
+        ProjectSave.plan(new ProjectSave.Input(model,
+                new ProjectSave.Run(List.of(area, place, capital), List.of(), null, model.copy()), null, List.of()),
+                storage).write();
+
+        var process = new BuildProcess(model, storage);
+        var pipeline = process.pipeline();
+        assertEquals(List.of("Rank linked candidates", "Publish population All areas", "Save project"),
+                pipeline.snapshot().stream().map(phase -> phase.phase().title()).toList());
+        var rankingAtPublication = new AtomicReference<ProcessWorkflowPipeline.PhaseState>();
+        pipeline.addListener(() -> {
+            var phases = pipeline.snapshot();
+            if (phases.get(1).status() == ProcessWorkflowPipeline.Status.RUNNING) {
+                rankingAtPublication.set(phases.getFirst());
+            }
+        });
+        try (var source = new WikidataSparqlClient("rank-timing-test", 1) {
+            @Override public List<WikidataBinding> query(String query) throws Exception {
+                var phases = pipeline.snapshot();
+                assertEquals(ProcessWorkflowPipeline.Status.RUNNING, phases.getFirst().status());
+                assertEquals(ProcessWorkflowPipeline.Status.PENDING, phases.get(1).status());
+                if (query.startsWith("SELECT DISTINCT ?t")) return List.of();
+                assertTrue(query.contains("VALUES ?value { wd:Q11 wd:Q12 }"), query);
+                if (timesOut) throw new HttpTimeoutException("Ranking timed out");
+                return RankedSource.rows(true, "Q12", "Q11");
+            }
+        }) {
+            var context = WikidataAccess.of(source, null).bind();
+            var result = new ProcessRunner(context, null, null).run(process, new CancellationToken());
+            var phases = pipeline.snapshot();
+            var ranking = phases.getFirst();
+            var publication = phases.get(1);
+            if (timesOut) {
+                assertEquals(ProcessStatus.PARTIAL, result.status());
+                assertEquals(ProcessWorkflowPipeline.Status.PARTIAL, ranking.status());
+                assertEquals(ProcessWorkflowPipeline.Status.CANCELLED, publication.status());
+                assertEquals(0, publication.startedAtNanos());
+                assertNull(rankingAtPublication.get());
+            } else {
+                assertEquals(ProcessStatus.SUCCEEDED, result.status());
+                assertEquals(ProcessWorkflowPipeline.Status.COMPLETED, ranking.status());
+                assertEquals(ProcessWorkflowPipeline.Status.COMPLETED, publication.status());
+                assertEquals(ranking, rankingAtPublication.get(), "publication must not change the ranking timer");
+                assertTrue(ranking.startedAtNanos() < publication.startedAtNanos());
+                var saved = ProjectLoad.read(storage.publishedPopulationFile(model.name(), all.declarationId()));
+                assertEquals(List.of("Q12", "Q11"), places(saved.memberRoots(), "Q1"));
+            }
         }
     }
 
@@ -192,17 +359,45 @@ class RetryRankedLookupsTest {
         var domain = DomainCatalog.open(storage.snapshotFile(model.name()), storage.modelFile(model.name()), storage);
         SwingUtilities.invokeAndWait(() -> {
             try (var panel = new UnifiedWorkbenchPanel(domain)) {
-                var tree = components(panel).filter(JTree.class::isInstance).map(JTree.class::cast)
-                        .filter(candidate -> buildNode(candidate) != null).findFirst().orElseThrow();
-                tree.setSelectionPath(new TreePath(buildNode(tree).getPath()));
-                var retry = components(panel).filter(JButton.class::isInstance).map(JButton.class::cast)
-                        .filter(button -> button.getText().equals("Retry failed lookups")).findFirst().orElseThrow();
+                selectBuild(panel);
+                var retry = button(panel, "Retry failed lookups").orElseThrow();
                 assertTrue(retry.isEnabled());
                 retry.doClick();
-                assertTrue(components(panel).filter(JButton.class::isInstance).map(JButton.class::cast)
-                        .anyMatch(button -> button.getText().equals("Execute")));
+                assertTrue(button(panel, "Execute").isPresent());
             }
         });
+    }
+
+    private static void selectBuild(UnifiedWorkbenchPanel panel) {
+        var tabs = components(panel).filter(JTabbedPane.class::isInstance).map(JTabbedPane.class::cast)
+                .filter(candidate -> "unified.action-tabs".equals(candidate.getName())).findFirst().orElseThrow();
+        tabs.setSelectedIndex(tabs.indexOfTab("Build"));
+        var tree = buildTree(panel);
+        tree.setSelectionPath(new TreePath(buildNode(tree).getPath()));
+    }
+
+    private static JTree buildTree(UnifiedWorkbenchPanel panel) {
+        return components(panel).filter(JTree.class::isInstance).map(JTree.class::cast)
+                .filter(candidate -> buildNode(candidate) != null).findFirst().orElseThrow();
+    }
+
+    private static void openAndCancelRetryPlan(UnifiedWorkbenchPanel panel) {
+        button(panel, "Retry failed lookups").orElseThrow().doClick();
+        var execute = button(panel, "Execute").orElseThrow();
+        assertTrue(execute.isEnabled());
+        assertTrue(button(panel, "Close").isEmpty());
+        button(execute.getParent(), "Cancel").orElseThrow().doClick();
+    }
+
+    private static Optional<JButton> button(Component parent, String caption) {
+        return components(parent).filter(JButton.class::isInstance).map(JButton.class::cast)
+                .filter(button -> button.getText().equals(caption))
+                .filter(button -> {
+                    for (Component component = button; component != parent; component = component.getParent()) {
+                        if (!component.isVisible()) return false;
+                    }
+                    return true;
+                }).findFirst();
     }
 
     private static DefaultMutableTreeNode buildNode(JTree tree) {
@@ -249,7 +444,7 @@ class RetryRankedLookupsTest {
         return values.stream().map(WikidataDynamicObject.class::cast).map(WikidataDynamicObject::qid).toList();
     }
 
-    private enum Phase { INITIAL, RETRY_UNAVAILABLE, RETRY, FRESH }
+    private enum Phase { INITIAL, RETRY_UNAVAILABLE, RETRY, RETRY_WITH_TIMEOUT, FRESH }
 
     private static final class RankedSource extends WikidataSparqlClient {
         private final List<String> queries = new ArrayList<>();
@@ -263,10 +458,18 @@ class RetryRankedLookupsTest {
             if (query.startsWith("SELECT DISTINCT ?t")) return List.of();
             if (!query.contains("?value wdt:P17")) return rows(true, "Q1", "Q2", "Q3");
             if (phase == Phase.RETRY) return retryRows(query);
+            if (phase == Phase.RETRY_WITH_TIMEOUT) {
+                if (!query.contains("VALUES ?allowedType")) return retryRows(query);
+                assertTrue(query.contains("?value wdt:P17 wd:Q2"), query);
+                assertTrue(query.contains("VALUES ?allowedType { wd:Q3957 }"), query);
+                assertTrue(query.contains("MAX(?population_0_s)"), query);
+                assertTrue(query.contains("ORDER BY DESC(?population_0) ASC(STR(?value))"), query);
+                assertTrue(query.contains("LIMIT 2"), query);
+                return rows(true, "Q23");
+            }
             if (phase == Phase.RETRY_UNAVAILABLE) {
                 assertTrue(query.contains("?value wdt:P17 wd:Q2"), query);
-                assertTrue(query.contains("ps:P31/wdt:P279*"), query);
-                throw new HttpTimeoutException("The alternate query also timed out");
+                throw new HttpTimeoutException("The query timed out");
             }
             if (query.contains("?value wdt:P17 wd:Q1")) return rows(true, "Q11", "Q12", "Q13", "Q14", "Q15");
             if (query.contains("?value wdt:P17 wd:Q3")) return List.of();
@@ -289,6 +492,9 @@ class RetryRankedLookupsTest {
             if (known) {
                 assertTrue(query.indexOf("?value wdt:P1082") < query.indexOf("ps:P31/wdt:P279*"), query);
                 assertTrue(query.contains("ORDER BY DESC(?population_0) ASC(STR(?value))"), query);
+            }
+            if (phase == Phase.RETRY_WITH_TIMEOUT && retryStages.getLast().equals("town known")) {
+                throw new CompletionException(new HttpTimeoutException("The alternate town query timed out"));
             }
             return switch (retryStages.getLast()) {
                 case "city known" -> rows(true, "Q21", "Q22");

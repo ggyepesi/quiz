@@ -64,6 +64,7 @@ import java.util.stream.Stream;
 
 /** The saved build's shared plan, process and inspection-only report. */
 public final class BuildProjectWorkflow {
+    public static final String RETRY_FAILED_LOOKUPS = "Retry failed lookups";
     private BuildProjectWorkflow() { }
 
     private static final String MODEL_BUILDER_REVIEW =
@@ -141,7 +142,7 @@ public final class BuildProjectWorkflow {
             String reviewInstructions, Consumer<ProjectBuild.Report> completed,
             Runnable curationWritten, SavedFieldView savedFieldView, boolean membershipReviewInPlan) {
         return action(owner, saved, modelFile, storage, guard, reloadTitle, reload, install, inspection,
-                reviewInstructions, completed, curationWritten, savedFieldView, membershipReviewInPlan, false);
+                reviewInstructions, completed, curationWritten, savedFieldView, membershipReviewInPlan, false, null);
     }
 
     public static <T> ProcessWorkflowAction<ProjectBuild.Report, ProjectBuild.Report> action(
@@ -150,7 +151,7 @@ public final class BuildProjectWorkflow {
             String reloadTitle, Reload<T> reload, Consumer<T> install, String inspection,
             String reviewInstructions, Consumer<ProjectBuild.Report> completed,
             Runnable curationWritten, SavedFieldView savedFieldView, boolean membershipReviewInPlan,
-            boolean retryLookups) {
+            boolean retryLookups, Runnable openRetryPlan) {
         var operations = saved.buildOperations();
         var groups = hierarchyGroups(saved, operations);
         var steps = stepCards(saved, operations, groups, Map.of());
@@ -205,7 +206,8 @@ public final class BuildProjectWorkflow {
             @Override public ProcessWorkflowPlan plan() {
                 return new ProcessWorkflowPlan(build.plan().title(), retryLookups
                         ? "Continue the saved build of " + modelFile.getPath() + ". Completed ranked lookups "
-                                + "are reused. Failed ranked lookups are tried with the alternate query."
+                                + "are reused. Failed ranked lookups try the alternate query first "
+                                + "and use the original query if it times out."
                         : "Run the saved build of " + modelFile.getPath() + ".", tabs);
             }
             @Override public void afterCompletion(ProcessOutcome<ProjectBuild.Report> outcome) {
@@ -224,10 +226,18 @@ public final class BuildProjectWorkflow {
                     // A save review already explained its warning before the user chose to keep the snapshot.
                     if (stopped.filter(step -> !step.saveWarnings().isEmpty()).isPresent()) return null;
                     var message = incompleteSummary(report, groups);
+                    String title = "Build " + saved.name() + " incomplete";
                     if (ProjectBuild.canRetryLookups(saved, storage)) {
-                        message += "\n\nIn Unified Workbench, open Build and choose Retry failed lookups.";
+                        if (openRetryPlan != null) {
+                            message += "\n\n" + RETRY_FAILED_LOOKUPS + " opens a plan that reuses completed lookups "
+                                    + "and retries the remaining failures when you choose Execute.";
+                            return new CompletionError(title, message,
+                                    new CompletionAction(RETRY_FAILED_LOOKUPS, openRetryPlan));
+                        }
+                        message += "\n\nIn Unified Workbench, choose " + RETRY_FAILED_LOOKUPS
+                                + " under Build project.";
                     }
-                    return new CompletionError("Build " + saved.name() + " incomplete", message);
+                    return new CompletionError(title, message);
                 }
                 if (report.outcome() != ProjectBuild.State.FAILED) return null;
                 String title = stopped.filter(step -> step.planned().operation().kind() == Kind.SAVE_PROJECT_RESULT)

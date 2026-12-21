@@ -58,7 +58,10 @@ public interface ProcessWorkflowAction<R, D> {
     default void afterCompletion(ProcessOutcome<R> outcome) throws Exception { }
     /** An error to show once, above the results of a completed run. */
     default CompletionError completionError(ProcessOutcome<R> outcome) { return null; }
-    record CompletionError(String title, String message) { }
+    record CompletionError(String title, String message, CompletionAction action) {
+        public CompletionError(String title, String message) { this(title, message, null); }
+    }
+    record CompletionAction(String label, Runnable open) { }
 
     void apply(List<D> decisions) throws Exception;
     /** Continuation invoked only after successful apply, confirmation, and dialog close. */
