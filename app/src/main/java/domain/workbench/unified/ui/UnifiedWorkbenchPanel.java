@@ -371,7 +371,8 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
                 () -> startGeneration("remapping instances", () -> generationWorkflows.remap(
                         project.projectModel(), runState.current(), runState.graphLedger())),
                 () -> startGeneration("enriching instances", () -> generationWorkflows.enrich(
-                        project.projectModel(), runState.current(), runState.graphLedger())),
+                        project.projectModel(), runState.current(), runState.graphLedger(),
+                        project.saveGuard() == null ? null : project.saveGuard().storage())),
                 null,
                 () -> GenerationWorkflows.showReport(this, generationRunner, project.projectName(),
                         runState.workflowSubject(), runState.current()),

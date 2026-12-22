@@ -209,11 +209,12 @@ final class GroupTemplates {
             var nodes = new LinkedHashMap<String, TemplateGroupSnapshot.Node>();
             while (!pending.isEmpty()) {
                 var group = (Group) pending.removeFirst();
-                if (group.unmatchedMembers != null || nodes.containsKey(group.id)) continue;
+                if (group.unmatchedMembers != null || group.referenceSubgroup || nodes.containsKey(group.id)) continue;
                 nodes.put(group.id, new TemplateGroupSnapshot.Node(group.id,
                         InstanceRef.of(project, group.record), InstanceRef.of(project, group.description), group.label,
                         group.builtMembers.stream().map(member -> InstanceRef.of(project, member)).toList(),
-                        group.children.stream().map(Group::getIdentifier).toList(),
+                        group.children.stream().filter(child -> !child.referenceSubgroup)
+                                .map(Group::getIdentifier).toList(),
                         group.otherSources.stream().map(record -> InstanceRef.of(project, record)).toList(),
                         List.copyOf(group.decisions.values()), group.groupSource, group.textFields));
                 pending.addAll(group.children);
@@ -368,9 +369,16 @@ final class GroupTemplates {
         return changed;
     }
 
+    static List<Viewable> referenceSubgroupOwners(List<ConfiguredGroups.Binding> bindings, String templateId) {
+        return bindings.stream().flatMap(binding -> binding.independentTargets().stream())
+                .filter(Group.class::isInstance).map(Group.class::cast)
+                .filter(group -> group.referenceSubgroup && group.template.id().equals(templateId))
+                .map(group -> group.record).distinct().toList();
+    }
+
     private static List<Group> nodes(ConfiguredGroups.Binding binding) {
         return binding.independentTargets().stream().filter(Group.class::isInstance)
-                .map(Group.class::cast).toList();
+                .map(Group.class::cast).filter(group -> !group.referenceSubgroup).toList();
     }
 
     private static void refreshMembership(Collection<? extends Viewable> instances, List<Group> groups) {
@@ -388,6 +396,7 @@ final class GroupTemplates {
 
     private static void indexMembership(Collection<Group> groups, Collection<? extends Viewable> instances,
                                         Map<Key, List<Group>> members) {
+        for (var group : groups) group.children.removeIf(child -> child.referenceSubgroup);
         for (var group : groups) {
             group.effectiveMembers = null;
             if (group.includeChildMembers) group.includeDescendantMembers();
@@ -396,6 +405,12 @@ final class GroupTemplates {
         }
         if (groups.isEmpty()) return;
         var first = groups.iterator().next();
+        inheritMembership(first, instances, members);
+        addReferenceSubgroups(groups, instances, members, first.template.referenceSubgroups());
+    }
+
+    private static void inheritMembership(Group first, Collection<? extends Viewable> instances,
+                                          Map<Key, List<Group>> members) {
         String field = first.template.inheritMembershipFrom();
         if (field.isBlank()) return;
         Map<Key, List<Group>> inherited = new LinkedHashMap<>();
@@ -416,6 +431,40 @@ final class GroupTemplates {
             group.effectiveMembers = List.copyOf(effective);
         });
         members.putAll(inherited);
+    }
+
+    /** Subdivide a group from the loaded reference collections. The parent's effective
+     * membership stays available to grouped maps and other consumers. Its backlinks prefer
+     * the derived children for members that have a matching reference. */
+    private static void addReferenceSubgroups(Collection<Group> groups,
+            Collection<? extends Viewable> instances, Map<Key, List<Group>> membership,
+            GroupTemplate.ReferenceSubgroups rule) {
+        if (rule == null) return;
+        var parent = groups.stream().filter(group -> group.id.equals(rule.parentGroupId()))
+                .findFirst().orElse(null);
+        if (parent == null) return;
+        var eligible = new LinkedHashMap<Key, Viewable>();
+        parent.getMembers().forEach(member -> eligible.put(Key.of(member), member));
+        for (var owner : parent.template.loadedMembers(parent.project, instances)) {
+            var members = references(owner, rule.membersField()).stream()
+                    .map(value -> eligible.get(Key.of(value))).filter(Objects::nonNull).distinct().toList();
+            if (members.isEmpty()) continue;
+            var identity = InstanceRef.of(parent.project, owner);
+            String name = rule.subgroupName(identity.classId(), identity.id(), owner.getDisplayName());
+            var subgroup = new Group(parent.project, parent.template,
+                    parent.id + "/references/" + nodeId(identity), owner, null, name, null, null, false);
+            subgroup.referenceSubgroup = true;
+            subgroup.builtMembers.addAll(members);
+            subgroup.parents.add(parent);
+            parent.children.add(subgroup);
+            for (var member : members) {
+                var key = Key.of(member);
+                var links = new ArrayList<>(membership.getOrDefault(key, List.of()));
+                links.remove(parent);
+                links.add(subgroup);
+                membership.put(key, links);
+            }
+        }
     }
 
     private static void installMembership(GeneratedProjectModel project, Collection<? extends Viewable> instances,
@@ -498,6 +547,7 @@ final class GroupTemplates {
         private SourceRef groupSource;
         private Map<String, List<String>> textFields = Map.of();
         private List<Viewable> effectiveMembers;
+        private boolean referenceSubgroup;
         private final Set<Group> children = new LinkedHashSet<>();
         private final Set<Group> parents = new LinkedHashSet<>();
 

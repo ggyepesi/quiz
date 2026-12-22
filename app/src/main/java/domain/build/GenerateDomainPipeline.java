@@ -160,8 +160,7 @@ public final class GenerateDomainPipeline {
                         "Load declared properties, settle kinds and compose owned parts.",
                         List.of()),
                 external,
-                phase(CONSTRUCT, "Construct",
-                        "Replay the transforms safe for an already-reified pool.", List.of()),
+                enrichConstructPhase(List.of()),
                 phase(LABELS, "Labels",
                         "Resolve names still displayed as bare QIDs.", List.of()),
                 phase(FINALIZE, "Finalize",
@@ -186,6 +185,24 @@ public final class GenerateDomainPipeline {
         return phase(EXTERNAL_EVIDENCE, "External evidence",
                 "Acquire the field sources scheduled for Enrich.",
                 externalDetails(sources), externalExplanation(sources));
+    }
+
+    public static ProcessWorkflowPipeline.Phase enrichConstructPhase(
+            List<PhaseExplanation.PhaseExample> relationships) {
+        if (relationships.isEmpty()) {
+            return phase(CONSTRUCT, "Construct", "Replay the transforms safe for an already-reified pool.", List.of());
+        }
+        String purpose = "Replace the selected relationship maps and rebuild their backlinks.";
+        var details = relationships.stream()
+                .map(example -> example.title() + " — " + String.join(", ", example.evidence())
+                        + " → " + String.join(", ", example.output())).toList();
+        return phase(CONSTRUCT, "Refresh relationships", purpose, details, new PhaseExplanation(
+                purpose, List.of("All loaded instances of each selected map's subject class"),
+                List.of("Remove the old forward and local reverse values in the staged copy",
+                        "Acquire the configured relationship statements and apply the configured source rules"),
+                List.of("Apply the result and save the domain to make the new relationships available on reopen"),
+                relationships.stream().flatMap(example -> example.references().stream()).distinct().toList(),
+                relationships));
     }
 
     private static void requirePlanned(CompiledPipelineRun run, PipelinePhase phase) {

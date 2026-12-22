@@ -1,5 +1,15 @@
 package domain.workbench.modelbuilder.ui;
 
+import dataset.DomainStorage;
+import domain.build.GenerationRun;
+import domain.build.ProjectLoad;
+import domain.config.GroupTemplate.SubgroupName;
+import domain.runtime.TemplateGroupSnapshot;
+import domain.runtime.TemplateGroupSnapshot.InstanceRef;
+import domain.transform.app.ConfiguredGroups;
+import domain.transform.app.DomainCatalog;
+import objectview.Viewable;
+
 import domain.config.DeclarationIds;
 import domain.config.ClassKind;
 import domain.config.GeneratedClassModel;
@@ -25,6 +35,11 @@ import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTable;
+import javax.swing.JLabel;
+import javax.swing.SwingWorker;
+import javax.swing.table.DefaultTableModel;
 import javax.swing.JTextField;
 import javax.swing.JTabbedPane;
 import java.awt.Component;
@@ -32,7 +47,13 @@ import java.awt.Dimension;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.concurrent.ExecutionException;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.Objects;
 import java.util.List;
 import java.util.function.Predicate;
@@ -72,6 +93,23 @@ final class GroupTemplateEditor {
         var generatedForm = generatedGroups.form();
         var generatedRules = generatedGroups.panel();
         var form = form();
+        var referenceSubgroups = new AtomicReference<>(original == null ? null : original.referenceSubgroups());
+        var editSubgroups = new JButton("Subgroups from field…");
+        editSubgroups.setEnabled(original != null);
+        editSubgroups.addActionListener(event -> {
+            try {
+                var store = DomainStorage.inDefaultLocation();
+                var saved = GroupedMapEditor.readGroups(store, project.name()).stream()
+                        .filter(group -> original.id().equals(group.templateId()))
+                        .map(TemplateGroupSnapshot::nodes).findFirst().orElse(List.of());
+                var subgroupForm = new ReferenceSubgroupForm(project, original, saved, referenceSubgroups.get(), store);
+                if (confirm(form, subgroupForm.panel, "Subgroups from field")) {
+                    referenceSubgroups.set(subgroupForm.value());
+                }
+            } catch (IOException error) {
+                Dialogs.showMessage(form, error.getMessage(), "Cannot read saved groups", JOptionPane.WARNING_MESSAGE);
+            }
+        });
         var editRules = new JButton("Generated groups…");
         editRules.addActionListener(event -> {
             var before = generated.values();
@@ -92,6 +130,7 @@ final class GroupTemplateEditor {
         GridBagUtils.labeledRow(form, c, 7, "Relation field", children);
         GridBagUtils.wideRow(form, 8, includeDescendants);
         GridBagUtils.wideRow(form, 9, editRules);
+        GridBagUtils.wideRow(form, 10, editSubgroups);
         Runnable memberClasses = () -> {
             var clazz = project.findClass(selected(source));
             var field = memberField(project, clazz, selected(members));
@@ -147,7 +186,7 @@ final class GroupTemplateEditor {
         }
         String id = original == null ? DeclarationIds.create() : original.id();
         while (Dialogs.confirmResizable(parent, form, original == null ? "Add group template" : "Edit group template",
-                new Dimension(570, 405), new Dimension(475, 350)) == JOptionPane.OK_OPTION) {
+                new Dimension(570, 445), new Dimension(475, 375)) == JOptionPane.OK_OPTION) {
             var clazz = project.findClass(selected(source));
             try {
                 generatedForm.validateDrafts(generated.values());
@@ -166,7 +205,8 @@ final class GroupTemplateEditor {
                     includeDescendants.isSelected(), generated.values(),
                     type == null ? "" : type.declarationId(), type == null ? "" : type.className(),
                     parents ? relation : "", selectedPopulation == null ? "" : selectedPopulation.declarationId(),
-                    selectedPopulation == null ? "" : selectedPopulation.name());
+                    selectedPopulation == null ? "" : selectedPopulation.name())
+                    .withReferenceSubgroups(referenceSubgroups.get());
             var problems = template.problems(project);
             if (problems.isEmpty() && project.groupTemplates().stream()
                     .noneMatch(other -> !other.id().equals(id) && other.name().equals(template.name()))) {
@@ -176,6 +216,150 @@ final class GroupTemplateEditor {
             Dialogs.showMessage(parent, message, "Check group template", JOptionPane.WARNING_MESSAGE);
         }
         return null;
+    }
+
+    static final class ReferenceSubgroupForm {
+        private record Parent(String id, String label) {
+            @Override public String toString() { return label; }
+        }
+
+        final JPanel panel = form();
+        private final JComboBox<Parent> parent;
+        private final JComboBox<String> field;
+        private final JTextField prefix;
+        private List<SubgroupName> customNames;
+        private boolean loadingNames;
+
+        ReferenceSubgroupForm(GeneratedProjectModel project, GroupTemplate template,
+                List<TemplateGroupSnapshot.Node> saved, GroupTemplate.ReferenceSubgroups original) {
+            this(project, template, saved, original, DomainStorage.inDefaultLocation());
+        }
+
+        ReferenceSubgroupForm(GeneratedProjectModel project, GroupTemplate template,
+                List<TemplateGroupSnapshot.Node> saved, GroupTemplate.ReferenceSubgroups original, DomainStorage storage) {
+            var choices = new ArrayList<Parent>();
+            choices.add(new Parent("", "No subgroups"));
+            saved.stream().map(node -> new Parent(node.id(), node.label())).forEach(choices::add);
+            if (original != null && choices.stream().noneMatch(value -> value.id().equals(original.parentGroupId()))) {
+                choices.add(new Parent(original.parentGroupId(), "Unavailable parent group (" + original.parentGroupId() + ")"));
+            }
+            parent = new JComboBox<>(choices.toArray(Parent[]::new));
+            field = new JComboBox<>(template.referenceSubgroupFields(project).stream()
+                    .map(GeneratedFieldModel::name).toArray(String[]::new));
+            prefix = new JTextField(original == null ? "" : original.namePrefix(), 24);
+            customNames = original == null ? List.of() : original.customNames();
+            if (original != null) {
+                choices.stream().filter(value -> value.id().equals(original.parentGroupId()))
+                        .findFirst().ifPresent(parent::setSelectedItem);
+                field.setSelectedItem(original.membersField());
+            }
+            var editNames = new JButton("Edit subgroup names…");
+            Runnable update = () -> {
+                boolean enabled = parent.getSelectedIndex() > 0;
+                field.setEnabled(enabled);
+                prefix.setEnabled(enabled);
+                editNames.setEnabled(enabled && field.getSelectedItem() != null && !loadingNames);
+            };
+            editNames.addActionListener(event -> editNames(project, template, storage, editNames, update));
+            parent.addActionListener(event -> update.run());
+            field.addActionListener(event -> update.run());
+            update.run();
+            var c = constraints();
+            GridBagUtils.labeledRow(panel, c, 0, "Parent group", parent);
+            GridBagUtils.labeledRow(panel, c, 1, "Members from", field);
+            GridBagUtils.labeledRow(panel, c, 2, "Suggested name prefix", prefix);
+            GridBagUtils.wideRow(panel, 3, editNames);
+        }
+
+        GroupTemplate.ReferenceSubgroups value() {
+            if (parent.getSelectedIndex() <= 0) return null;
+            return new GroupTemplate.ReferenceSubgroups(((Parent) parent.getSelectedItem()).id(),
+                    selected(field), prefix.getText(), customNames);
+        }
+
+        private void editNames(GeneratedProjectModel project, GroupTemplate template, DomainStorage storage,
+                JButton action, Runnable refresh) {
+            var rule = value();
+            if (rule == null || rule.membersField().isBlank()) return;
+            var draft = project.copy();
+            draft.putGroupTemplate(template.withReferenceSubgroups(rule));
+            var snapshot = storage.snapshotFileOf(project.name());
+            loadingNames = true;
+            refresh.run();
+            action.setText("Reading saved subgroups…");
+            new SwingWorker<List<Viewable>, Void>() {
+                @Override protected List<Viewable> doInBackground() throws Exception {
+                    if (!snapshot.isFile()) return List.of();
+                    var projection = ProjectLoad.project(draft, storage, snapshot);
+                    var run = new GenerationRun(draft, 0, null, projection.objects(), null, List.of())
+                            .withTemplateGroups(projection.templateGroups());
+                    var domain = DomainCatalog.inspectRun(snapshot, draft, run, storage);
+                    return ConfiguredGroups.referenceSubgroupOwners(domain, template.id());
+                }
+
+                @Override protected void done() {
+                    loadingNames = false;
+                    action.setText("Edit subgroup names…");
+                    refresh.run();
+                    if (!panel.isShowing() || !rule.equals(value())) return;
+                    try {
+                        var names = new SubgroupNamesForm(project, rule, get());
+                        if (confirm(panel, names, "Edit subgroup names")) customNames = names.value();
+                    } catch (InterruptedException stopped) {
+                        Thread.currentThread().interrupt();
+                    } catch (ExecutionException unavailable) {
+                        Dialogs.showMessage(panel, unavailable.getCause().getMessage(), "Cannot read saved subgroups",
+                                JOptionPane.WARNING_MESSAGE);
+                    }
+                }
+            }.execute();
+        }
+    }
+
+    static final class SubgroupNamesForm extends JPanel {
+        private record Row(InstanceRef owner, String suggestedName, String customName) { }
+
+        private final List<Row> rows;
+        private final JTable table;
+
+        SubgroupNamesForm(GeneratedProjectModel project, GroupTemplate.ReferenceSubgroups rule, List<Viewable> owners) {
+            super(new java.awt.BorderLayout(6, 6));
+            var byOwner = new LinkedHashMap<InstanceRef, Row>();
+            for (var owner : owners) {
+                var identity = InstanceRef.of(project, owner);
+                String custom = rule.customNames().stream()
+                        .filter(name -> name.isFor(identity.classId(), identity.id()))
+                        .map(SubgroupName::name).findFirst().orElse("");
+                byOwner.put(identity, new Row(identity, rule.suggestedName(owner.getDisplayName()), custom));
+            }
+            for (var name : rule.customNames()) {
+                var identity = new InstanceRef(name.ownerClassId(), name.ownerId());
+                byOwner.putIfAbsent(identity, new Row(identity, "Unavailable subgroup (" + identity.id() + ")", name.name()));
+            }
+            rows = byOwner.values().stream().sorted(Comparator.comparing(Row::suggestedName, String.CASE_INSENSITIVE_ORDER))
+                    .toList();
+            var data = rows.stream().map(row -> new Object[] {row.suggestedName(), row.customName()}).toArray(Object[][]::new);
+            table = new JTable(new DefaultTableModel(data, new String[] {"Suggested name", "Custom name"}) {
+                @Override public boolean isCellEditable(int row, int column) { return column == 1; }
+            });
+            table.putClientProperty("terminateEditOnFocusLost", Boolean.TRUE);
+            var scroll = new JScrollPane(table);
+            scroll.setPreferredSize(new Dimension(560, 225));
+            add(new JLabel(rows.isEmpty() ? "There are no saved subgroups for this rule."
+                    : "Leave a custom name blank to use the suggested name."), java.awt.BorderLayout.NORTH);
+            add(scroll, java.awt.BorderLayout.CENTER);
+        }
+
+        List<SubgroupName> value() {
+            if (table.isEditing()) table.getCellEditor().stopCellEditing();
+            var names = new ArrayList<SubgroupName>();
+            for (int i = 0; i < rows.size(); i++) {
+                String name = Objects.toString(table.getValueAt(i, 1), "").strip();
+                var owner = rows.get(i).owner();
+                if (!name.isEmpty()) names.add(new SubgroupName(owner.classId(), owner.id(), name));
+            }
+            return List.copyOf(names);
+        }
     }
 
     private static GroupTemplate editList(Component parent, GeneratedProjectModel project, GroupTemplate original) {

@@ -48,7 +48,14 @@ public final class ReferencedClassMembers {
 
     public static List<WikidataDynamicObject> retainReachable(
             GeneratedProjectModel model, List<WikidataDynamicObject> pool, Map<String, Set<String>> admitted) {
+        return retainReachable(model, pool, admitted, referencedClasses(model));
+    }
+
+    /** Limit removal to the classes whose inputs an operation has just replaced. */
+    public static List<WikidataDynamicObject> retainReachable(GeneratedProjectModel model,
+            List<WikidataDynamicObject> pool, Map<String, Set<String>> admitted, Set<String> targets) {
         var classes = referencedClasses(model);
+        classes.retainAll(targets);
         if (classes.isEmpty()) return List.of();
 
         var roots = ConstructInventory.of(model).memberRoots(pool).stream()

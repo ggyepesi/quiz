@@ -589,6 +589,48 @@
       "fields" : [ "java.util.ArrayList", [ ] ]
     }, {
       "@class" : "domain.config.GeneratedFieldModel",
+      "name" : "countryType",
+      "type" : "ENTITY",
+      "entityClassName" : "",
+      "unclassedEntity" : true,
+      "cardinality" : "COLLECTION",
+      "renderMode" : "REFERENCE",
+      "membershipTemplateId" : "decl:27e77698-7a43-5c8c-88b2-839ee3eb6a15",
+      "required" : false,
+      "filterOperator" : null,
+      "filterValue" : null,
+      "edgeMembership" : "INHERIT",
+      "unit" : "",
+      "mapping" : {
+        "@class" : "domain.config.FieldSourceMapping",
+        "sourceQid" : "",
+        "sourceLabel" : "",
+        "propertyPid" : "",
+        "propertyLabel" : "",
+        "qualifierPid" : "",
+        "qualifierLabel" : "",
+        "subjectField" : "",
+        "matchValueField" : "",
+        "matchRoleField" : "",
+        "inverseField" : "",
+        "direction" : "ROOT_TO_ITEM",
+        "requireLabel" : true,
+        "labelLanguage" : "en",
+        "valueLanguage" : "",
+        "requireSitelink" : false,
+        "limit" : 200,
+        "rankBy" : "",
+        "rankDescending" : true,
+        "productionKind" : "AUTO",
+        "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "sourceType" : "SPARQL"
+      },
+      "fields" : [ "java.util.ArrayList", [ ] ]
+    }, {
+      "@class" : "domain.config.GeneratedFieldModel",
       "name" : "flagColors",
       "type" : "STRING",
       "entityClassName" : "",
@@ -2441,6 +2483,48 @@
         "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
         "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
         "sourceType" : "MANUAL"
+      },
+      "fields" : [ "java.util.ArrayList", [ ] ]
+    }, {
+      "@class" : "domain.config.GeneratedFieldModel",
+      "name" : "countryType",
+      "type" : "ENTITY",
+      "entityClassName" : "",
+      "unclassedEntity" : true,
+      "cardinality" : "COLLECTION",
+      "renderMode" : "REFERENCE",
+      "membershipTemplateId" : "decl:27e77698-7a43-5c8c-88b2-839ee3eb6a15",
+      "required" : false,
+      "filterOperator" : null,
+      "filterValue" : null,
+      "edgeMembership" : "INHERIT",
+      "unit" : "",
+      "mapping" : {
+        "@class" : "domain.config.FieldSourceMapping",
+        "sourceQid" : "",
+        "sourceLabel" : "",
+        "propertyPid" : "",
+        "propertyLabel" : "",
+        "qualifierPid" : "",
+        "qualifierLabel" : "",
+        "subjectField" : "",
+        "matchValueField" : "",
+        "matchRoleField" : "",
+        "inverseField" : "",
+        "direction" : "ROOT_TO_ITEM",
+        "requireLabel" : true,
+        "labelLanguage" : "en",
+        "valueLanguage" : "",
+        "requireSitelink" : false,
+        "limit" : 200,
+        "rankBy" : "",
+        "rankDescending" : true,
+        "productionKind" : "AUTO",
+        "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "sourceType" : "SPARQL"
       },
       "fields" : [ "java.util.ArrayList", [ ] ]
     }, {
@@ -8886,7 +8970,17 @@
     "id" : "decl:27e77698-7a43-5c8c-88b2-839ee3eb6a15",
     "name" : "By political status",
     "sourceClassId" : "decl:142c05ab-f814-429e-809d-7f4be2fa3476",
-    "membersField" : "members"
+    "membersField" : "members",
+    "referenceSubgroups" : {
+      "parentGroupId" : "decl:142c05ab-f814-429e-809d-7f4be2fa3476/countries:territories",
+      "membersField" : "territories",
+      "namePrefix" : "Territories of",
+      "customNames" : [ "java.util.ImmutableCollections$List12", [ {
+        "ownerClassId" : "decl:a9ea3d19-f6cd-40ec-8dc5-5aaefb2bfff6",
+        "ownerId" : "Q30",
+        "name" : "Territories of the United States"
+      } ] ]
+    }
   }, {
     "id" : "decl:b5b58511-8c05-4def-94e6-a0c0b216cd14",
     "name" : "Countries by continent",

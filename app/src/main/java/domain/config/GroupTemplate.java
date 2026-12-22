@@ -31,7 +31,61 @@ public record GroupTemplate(String id, String name, String sourceClassId,
                             @JsonInclude(JsonInclude.Include.NON_NULL) Acquisition acquisition,
                             @JsonInclude(JsonInclude.Include.NON_NULL) SourceRecipe groupSource,
                             @JsonInclude(JsonInclude.Include.NON_EMPTY) String unmatchedGroupName,
-                            @JsonInclude(JsonInclude.Include.NON_EMPTY) String inheritMembershipFrom) {
+                            @JsonInclude(JsonInclude.Include.NON_EMPTY) String inheritMembershipFrom,
+                            @JsonInclude(JsonInclude.Include.NON_NULL) ReferenceSubgroups referenceSubgroups) {
+    /** Derive child groups from one reference collection on instances of the member class. */
+    public record ReferenceSubgroups(String parentGroupId, String membersField, String namePrefix,
+            @JsonInclude(JsonInclude.Include.NON_EMPTY) List<SubgroupName> customNames) {
+        public ReferenceSubgroups(String parentGroupId, String membersField, String namePrefix) {
+            this(parentGroupId, membersField, namePrefix, List.of());
+        }
+
+        public ReferenceSubgroups {
+            parentGroupId = DeclarationIds.clean(parentGroupId);
+            membersField = DeclarationIds.clean(membersField);
+            namePrefix = DeclarationIds.clean(namePrefix);
+            customNames = customNames == null ? List.of() : List.copyOf(customNames);
+        }
+
+        public ReferenceSubgroups withMembersField(String field) {
+            return new ReferenceSubgroups(parentGroupId, field, namePrefix, customNames);
+        }
+
+        public String suggestedName(String displayName) {
+            return namePrefix.isBlank() ? displayName : namePrefix + " " + displayName;
+        }
+
+        public String subgroupName(String ownerClassId, String ownerId, String displayName) {
+            return customNames.stream().filter(name -> name.isFor(ownerClassId, ownerId))
+                    .map(SubgroupName::name).filter(name -> !name.isBlank()).findFirst()
+                    .orElseGet(() -> suggestedName(displayName));
+        }
+    }
+
+    /** Explicit caption for a subgroup, keyed by its source instance's stable typed identity. */
+    public record SubgroupName(String ownerClassId, String ownerId, String name) {
+        public SubgroupName {
+            ownerClassId = DeclarationIds.clean(ownerClassId);
+            ownerId = DeclarationIds.clean(ownerId);
+            name = DeclarationIds.clean(name);
+        }
+
+        public boolean isFor(String classId, String id) {
+            return ownerClassId.equals(classId) && ownerId.equals(id);
+        }
+    }
+
+    public GroupTemplate(String id, String name, String sourceClassId, String descriptionField,
+                         String membersField, String childrenField, boolean includeChildGroupMembers,
+                         List<GeneratedGroupRule> generatedGroups, String memberClassId, String memberClassName,
+                         String parentField, String populationSelectionId, String populationSelectionName,
+                         Acquisition acquisition, SourceRecipe groupSource, String unmatchedGroupName,
+                         String inheritMembershipFrom) {
+        this(id, name, sourceClassId, descriptionField, membersField, childrenField, includeChildGroupMembers,
+                generatedGroups, memberClassId, memberClassName, parentField, populationSelectionId,
+                populationSelectionName, acquisition, groupSource, unmatchedGroupName, inheritMembershipFrom, null);
+    }
+
     public static GroupTemplate fromDatasource(String id, String name, GeneratedClassModel member, SourceRecipe source) {
         return fromDatasource(id, name, member, source, "");
     }
@@ -240,27 +294,42 @@ public record GroupTemplate(String id, String name, String sourceClassId,
                     return from.equals(population.className()) ? rule.withPopulation(
                             new GeneratedGroupRule.MemberPopulation(to, population.matching())) : rule;
                 }).toList(), memberClassId, memberClassName, parentField, populationSelectionId, populationSelectionName, acquisition, groupSource,
-                unmatchedGroupName, inheritMembershipFrom);
+                unmatchedGroupName, inheritMembershipFrom, referenceSubgroups);
     }
 
     public GroupTemplate withGeneratedGroups(List<GeneratedGroupRule> rules) {
         return new GroupTemplate(id, name, sourceClassId, descriptionField, membersField, childrenField,
                 includeChildGroupMembers, rules, memberClassId, memberClassName,
                 parentField, populationSelectionId, populationSelectionName, acquisition, groupSource,
-                unmatchedGroupName, inheritMembershipFrom);
+                unmatchedGroupName, inheritMembershipFrom, referenceSubgroups);
     }
 
     GroupTemplate withMemberClass(String declarationId, String className) {
         return new GroupTemplate(id, name, sourceClassId, descriptionField, membersField, childrenField,
                 includeChildGroupMembers, generatedGroups, declarationId, className,
                 parentField, populationSelectionId, populationSelectionName, acquisition, groupSource,
-                unmatchedGroupName, inheritMembershipFrom);
+                unmatchedGroupName, inheritMembershipFrom, referenceSubgroups);
     }
 
     GroupTemplate withPopulation(String declarationId, String selectionName) {
         return new GroupTemplate(id, name, sourceClassId, descriptionField, membersField, childrenField,
                 includeChildGroupMembers, generatedGroups, memberClassId, memberClassName,
-                parentField, declarationId, selectionName, acquisition, groupSource, unmatchedGroupName, inheritMembershipFrom);
+                parentField, declarationId, selectionName, acquisition, groupSource, unmatchedGroupName,
+                inheritMembershipFrom, referenceSubgroups);
+    }
+
+    public GroupTemplate withReferenceSubgroups(ReferenceSubgroups value) {
+        return new GroupTemplate(id, name, sourceClassId, descriptionField, membersField, childrenField,
+                includeChildGroupMembers, generatedGroups, memberClassId, memberClassName,
+                parentField, populationSelectionId, populationSelectionName, acquisition, groupSource,
+                unmatchedGroupName, inheritMembershipFrom, value);
+    }
+
+    public List<GeneratedFieldModel> referenceSubgroupFields(GeneratedProjectModel project) {
+        var member = memberClass(project);
+        return member == null ? List.of() : member.effectiveFields(project).stream()
+                .filter(GroupClassSpec::acceptsMembersField)
+                .filter(field -> project.isSameOrSubclass(field.entityClassName(), member.className())).toList();
     }
 
     public static boolean suppliesMembers(GeneratedProjectModel project, GeneratedClassModel owner, String field) {
@@ -299,6 +368,12 @@ public record GroupTemplate(String id, String name, String sourceClassId,
 
     public List<String> problems(GeneratedProjectModel project) {
         List<String> problems = new ArrayList<>();
+        if (referenceSubgroups != null && (groupSource != null || acquisition != null
+                || referenceSubgroups.parentGroupId().isBlank()
+                || referenceSubgroupFields(project).stream().noneMatch(
+                        field -> field.name().equals(referenceSubgroups.membersField())))) {
+            problems.add("Choose a parent group and a collection of member references to supply its subgroups.");
+        }
         if (id.isBlank() || name.isBlank()) problems.add("Name the group template.");
         if (groupSource != null) {
             String media = "";

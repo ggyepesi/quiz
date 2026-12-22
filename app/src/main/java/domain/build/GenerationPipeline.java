@@ -1,6 +1,11 @@
 package domain.build;
 
+import dataset.DomainStorage;
+import domain.datasource.api.SourceExecutionPlan.Field;
+import work.QueryContext;
 import wikidata.WikidataIds;
+import wikidata.query.core.Datasource;
+import wikidata.query.core.WikidataAccess;
 
 import domain.compile.codegen.GeneratedViewableRuntimeBuilder;
 import domain.compile.codegen.GeneratedViewableRuntime;
@@ -825,6 +830,16 @@ public class GenerationPipeline {
             GenerationLog log, work.CancellationToken cancellation, RunSteps steps,
             domain.datasource.api.SourceExecutionPlan announcedPlan, WikidataSparqlClient dbpediaClient,
             WikidataSparqlClient wikidataSparql, boolean scopedFields) throws Exception {
+        return enrich(previous, run, entityApi, log, cancellation, steps, announcedPlan, dbpediaClient,
+                wikidataSparql, scopedFields, List.of(), null, null);
+    }
+
+    public GenerationRun enrich(
+            GenerationRun previous, CompiledPipelineRun run, wikidata.api.WikidataApiClient entityApi,
+            GenerationLog log, work.CancellationToken cancellation, RunSteps steps,
+            domain.datasource.api.SourceExecutionPlan announcedPlan, WikidataSparqlClient dbpediaClient,
+            WikidataSparqlClient wikidataSparql, boolean scopedFields,
+            List<Field> relationships, DomainStorage storage, QueryContext context) throws Exception {
         steps = steps == null ? RunSteps.SILENT : steps;
         if (run == null) throw new IllegalArgumentException("No compiled pipeline run");
         if (run.blocked()) throw new IllegalStateException(run.explain());
@@ -864,9 +879,10 @@ public class GenerationPipeline {
         steps.completed(GenerateDomainPipeline.PLAN,
                 pool.size() + " object(s) staged");
         if (scopedFields) {
-            String fields = sourcePlan.steps().stream()
-                    .map(step -> step.target().className() + "." + step.target().fieldPath())
-                    .distinct().collect(java.util.stream.Collectors.joining(", "));
+            String fields = java.util.stream.Stream.concat(
+                    sourcePlan.steps().stream().map(step -> new Field(step.target().className(), step.target().fieldPath())),
+                    relationships.stream()).distinct().map(field -> field.className() + "." + field.path())
+                    .collect(java.util.stream.Collectors.joining(", "));
             sink.message("Enrich: fetching values for " + fields + "...\n");
         } else {
             sink.message("Enrich: fetching declared properties"
@@ -928,13 +944,24 @@ public class GenerationPipeline {
             steps.partial(GenerateDomainPipeline.EXTERNAL_EVIDENCE,
                     String.join("; ", external.failures()));
         }
-        steps.started(GenerateDomainPipeline.CONSTRUCT,
-                "Replay the transforms that an already-reified pool can re-run");
+        steps.started(GenerateDomainPipeline.CONSTRUCT, relationships.isEmpty()
+                ? "Replay the transforms that an already-reified pool can re-run"
+                : "Refresh the selected relationship maps and their backlinks");
+        var refreshed = StatementMapRefresh.Result.EMPTY;
+        if (!relationships.isEmpty()) {
+            if (storage == null) throw new IllegalStateException("Open a saved project before refreshing relationships.");
+            var access = WikidataAccess.of(wikidataSparql, entityApi).with(Datasource.DBPEDIA, dbpediaClient);
+            var relationshipContext = access.bindTo(context).with(DomainStorage.class, storage);
+            if (cancellation != null) relationshipContext = relationshipContext.withCancellation(cancellation);
+            refreshed = StatementMapRefresh.apply(snapshot, compiled, pool, relationships, storage,
+                    relationshipContext, sink);
+        }
         List<WikidataDynamicObject> projectedRecords = new ArrayList<>();
         domain.compile.transform.StatementTransforms.applyIdempotent(
                 compiled, pool, log, projectedRecords);
         steps.completed(GenerateDomainPipeline.CONSTRUCT,
-                projectedRecords.size() + " projected field value(s) changed");
+                (refreshed.fields() == 0 ? "" : refreshed.fields() + " relationship map(s) refreshed, ")
+                        + projectedRecords.size() + " projected field value(s) changed");
         steps.started(GenerateDomainPipeline.LABELS,
                 scopedFields ? "Resolve labels for newly reached entities" : "Resolve the names of anything still showing as a bare QID");
         var labels = FinalLabelHydration.apply(pool, entityApi, log, quality, snapshot,
@@ -954,6 +981,7 @@ public class GenerationPipeline {
         PopulationHierarchyAcquisition.preserveMembership(snapshot, pool, previous.dynamicObjects());
         new PipelineExecutor().with(new FinalizeStep(previouslyVettedQids)).run(tailContext, tailState);
         DomainFinalization.Result finalization = tailState.finalization();
+        refreshed.pruneUnreferenced(snapshot, pool, sink);
 
         steps.completed(GenerateDomainPipeline.FINALIZE,
                 finalization.requiredDropped() + " dropped (required-field)"

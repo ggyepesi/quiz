@@ -290,7 +290,7 @@ final class GroupedMapEditor {
         return text.toString();
     }
 
-    private static List<TemplateGroupSnapshot> readGroups(DomainStorage storage, String project) throws IOException {
+    static List<TemplateGroupSnapshot> readGroups(DomainStorage storage, String project) throws IOException {
         var file = storage.snapshotFileOf(project);
         return file.isFile() ? new WikidataDynamicObjectJsonStore().loadTemplateGroups(file) : List.of();
     }

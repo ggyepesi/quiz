@@ -357,6 +357,10 @@ public final class ConfiguredGroups {
         GroupTemplates.applyMembershipCorrections(domain, domainBindings(domain), corrections, true);
     }
 
+    public static List<Viewable> referenceSubgroupOwners(DomainModel domain, String templateId) {
+        return GroupTemplates.referenceSubgroupOwners(domainBindings(domain), templateId);
+    }
+
     private static List<Binding> domainBindings(DomainModel domain) {
         return templateBindings(domain.groupRootBindings());
     }

@@ -1,6 +1,10 @@
 package domain.workbench.execution.ui;
 
+import dataset.DomainStorage;
+import domain.build.StatementMapRefresh;
 import domain.build.StandardExternalSourceFamilies;
+import domain.compile.CompiledProjectModel;
+import process.PhaseExplanation;
 import domain.compile.transform.ReferentFieldLoad;
 import domain.config.GeneratedProjectModel;
 import domain.datasource.api.BindingScope;
@@ -26,17 +30,27 @@ final class EnrichScopePanel extends JPanel {
     private final SourceExecutionPlan sources;
     /** Each field Enrich can fill, with how it reads, in the order the chooser offers them. */
     private final Map<SourceExecutionPlan.Field, String> descriptions;
+    private final Map<SourceExecutionPlan.Field, PhaseExplanation.PhaseExample> relationships;
     private final JRadioButton whole = new JRadioButton("Whole domain", true);
     private final JRadioButton fields = new JRadioButton("Selected fields");
     private final OrderedChoiceList<SourceExecutionPlan.Field> chosen =
             new OrderedChoiceList<>("Available fields", "Fields to enrich");
     private final List<Runnable> changeListeners = new ArrayList<>();
     private volatile SourceExecutionPlan selection;
+    private volatile List<SourceExecutionPlan.Field> relationshipFields = List.of();
 
-    EnrichScopePanel(GeneratedProjectModel model, SourceExecutionPlan sources) {
+    EnrichScopePanel(GeneratedProjectModel model, CompiledProjectModel compiled,
+            SourceExecutionPlan sources, DomainStorage storage) {
         super(new BorderLayout(8, 8));
         this.sources = sources;
+        relationships = StatementMapRefresh.available(model, compiled).stream().collect(Collectors.toMap(
+                StatementMapRefresh.Selection::field,
+                entry -> StatementMapRefresh.describe(model, compiled, entry, storage),
+                (first, second) -> first, LinkedHashMap::new));
         descriptions = descriptions(model, sources);
+        relationships.forEach((field, example) -> descriptions.put(field,
+                model.findClass(field.className()).displayClassName() + " · "
+                        + FieldLabels.humanize(field.path()) + " — replace values and rebuild backlinks"));
         var choices = new JPanel(new FlowLayout(FlowLayout.LEADING));
         var group = new ButtonGroup();
         group.add(whole);
@@ -88,11 +102,20 @@ final class EnrichScopePanel extends JPanel {
     void onChange(Runnable listener) { changeListeners.add(listener); }
     SourceExecutionPlan selection() { return selection; }
     SourceExecutionPlan effectiveSources() { return selection == null ? sources : selection; }
-    boolean executable() { return selection == null || !selection.steps().isEmpty(); }
+    List<SourceExecutionPlan.Field> relationshipFields() { return relationshipFields; }
+    List<PhaseExplanation.PhaseExample> relationshipPlan() {
+        return relationshipFields.stream().map(relationships::get).toList();
+    }
+    boolean executable() {
+        return selection == null || !selection.steps().isEmpty() || !relationshipFields.isEmpty();
+    }
 
     private void updateSelection() {
         chosen.setVisible(fields.isSelected());
-        selection = whole.isSelected() ? null : sources.fieldValues(chosen.chosen());
+        selection = whole.isSelected() ? null : sources.fieldValues(chosen.chosen().stream()
+                .filter(field -> !relationships.containsKey(field)).toList());
+        relationshipFields = whole.isSelected() ? List.of()
+                : chosen.chosen().stream().filter(relationships::containsKey).toList();
         changeListeners.forEach(Runnable::run);
     }
 }

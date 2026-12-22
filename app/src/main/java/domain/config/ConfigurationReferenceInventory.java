@@ -98,6 +98,7 @@ public final class ConfigurationReferenceInventory {
         GROUP_MEMBER_CLASS,
         GROUP_CHILDREN_FIELD,
         GROUP_PARENT_FIELD,
+        GROUP_REFERENCE_SUBGROUP_FIELD,
         GROUP_MEMBERSHIP_INHERITANCE_FIELD,
         GROUPED_MAP_INPUT,
         GROUP_POPULATION,
@@ -164,6 +165,14 @@ public final class ConfigurationReferenceInventory {
         List<BindingSite> bindings = new ArrayList<>();
         collectClasses(project, registry, found, bindings);
         for (var template : project.groupTemplates()) {
+            var subgroups = template.referenceSubgroups();
+            if (subgroups != null && template.memberClass(project) != null) {
+                var site = new Site(SiteKind.CONFIGURATION, template.id(), "", "", template.name());
+                addField(found, site, fieldTarget(project, template.memberClass(project).className(), subgroups.membersField()),
+                        Relation.GROUP_REFERENCE_SUBGROUP_FIELD, "subgroup members", true,
+                        (id, name) -> project.putGroupTemplate(project.findGroupTemplate(template.id())
+                                .withReferenceSubgroups(subgroups.withMembersField(name))));
+            }
             if (template.groupSource() == null) continue;
             var owner = new Site(SiteKind.CONFIGURATION, template.id(), "", "", template.name());
             add(found, owner, classTarget(project, template.memberClassId(), template.memberClassName()),

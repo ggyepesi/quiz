@@ -298,6 +298,11 @@ public final class GenerationWorkflows {
     /** Additive: a field declared since the download needs its property fetched for the
      * entities already here, not a new extraction. */
     public Action enrich(GeneratedProjectModel model, GenerationRun previous, GraphDiscoveryState ledger) {
+        return enrich(model, previous, ledger, null);
+    }
+
+    public Action enrich(GeneratedProjectModel model, GenerationRun previous, GraphDiscoveryState ledger,
+                         DomainStorage storage) {
         GeneratedProjectModel snapshot = model.copy();
         var settings = new GenerationExecutionSettings();
         var compiled = CompiledPipelineRun.compile(
@@ -305,12 +310,15 @@ public final class GenerationWorkflows {
         if (compiled.blocked()) throw new IllegalArgumentException(compiled.explain());
         var pipeline = GenerateDomainPipeline.configuredEnrich(compiled,
                 List.of(previous.size() + " existing instances"));
-        var scope = new EnrichScopePanel(snapshot, compiled.domainSources());
-        scope.onChange(() -> pipeline.describePendingPhase(
-                GenerateDomainPipeline.enrichExternalPhase(scope.effectiveSources())));
+        var scope = new EnrichScopePanel(snapshot, compiled.model(), compiled.domainSources(), storage);
+        scope.onChange(() -> {
+            pipeline.describePendingPhase(GenerateDomainPipeline.enrichExternalPhase(scope.effectiveSources()));
+            pipeline.describePendingPhase(GenerateDomainPipeline.enrichConstructPhase(scope.relationshipPlan()));
+        });
         String title = "Enrich domain";
-        String description = "Fill configured fields on the loaded instances.";
-        var query = new EnrichInstancesQuery(previous, compiled, settings, RunSteps.of(pipeline), scope::selection);
+        String description = "Fill configured fields or refresh selected relationships on the loaded instances.";
+        var query = new EnrichInstancesQuery(previous, compiled, settings, RunSteps.of(pipeline),
+                scope::selection, scope::relationshipFields, storage);
         var process = new GenerationOperationProcess(title, description, "enrich", query, pipeline, settings);
         return new Action("enrich", title, "enrich", snapshot.name(), pipeline, settings, true,
                 WikidataLinks.valueLinker(), process, () -> new ProcessWorkflowPlan(title, description,

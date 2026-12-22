@@ -651,11 +651,19 @@ public final class ModelStatementReifications {
             Set<WikidataDynamicObject> demotedOut,
             List<TransformEngine.SelfRefFinding> findingsOut) {
 
+        return reify(project, derive(project), pool, log, demotedOut, findingsOut);
+    }
+
+    /** Reify the recipes whose statements this operation acquired. */
+    public static List<WikidataDynamicObject> reify(
+            CompiledProjectModel project, List<Reification> recipes, List<WikidataDynamicObject> pool,
+            GenerationLog log, Set<WikidataDynamicObject> demotedOut,
+            List<TransformEngine.SelfRefFinding> findingsOut) {
         List<WikidataDynamicObject> created = new ArrayList<>();
         TransformEngine engine = new TransformEngine();
         List<TransformEngine.SelfRefFinding> findings = new ArrayList<>();
 
-        for (Reification reification : derive(project)) {
+        for (Reification reification : recipes) {
             List<WikidataDynamicObject> records =
                     engine.applyReify(pool, reification.reify(),
                             reification.load().valueField());

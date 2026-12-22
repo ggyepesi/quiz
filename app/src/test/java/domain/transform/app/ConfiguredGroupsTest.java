@@ -23,7 +23,9 @@ import domain.config.GeneratedClassModel;
 import domain.config.GeneratedFieldModel;
 import domain.config.GeneratedProjectModel;
 import domain.config.GeneratedProjectModelStore;
+import domain.config.GroupTemplate;
 import objectview.Viewable;
+import objectview.group.ViewableGroup;
 
 import javax.swing.SwingUtilities;
 import java.awt.Component;
@@ -40,6 +42,47 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** A configured group keeps ordinary entity rendering; it is not a second card type. */
 class ConfiguredGroupsTest {
+
+    @Test void aCustomSubgroupNameKeepsTheSameMembershipAndLinkIdentity() {
+        var model = new GeneratedProjectModel();
+        var place = model.rootClass();
+        place.className("Place");
+        place.addField("dependencies", FieldType.ENTITY, FieldCardinality.COLLECTION).entityClassName("Place");
+        var roster = new GeneratedClassModel("PlaceGroup");
+        roster.addField("members", FieldType.ENTITY, FieldCardinality.COLLECTION).entityClassName("Place");
+        model.addClass(roster);
+        model.ensureDeclarationIdentities();
+
+        var owner = new WikidataDynamicObject("Q1", "Example Country");
+        owner.type("Place");
+        var member = new WikidataDynamicObject("Q2", "Example Territory");
+        member.type("Place");
+        owner.put("dependencies", List.of(member));
+        var parent = new WikidataDynamicObject("Q3", "All territories");
+        parent.type("PlaceGroup");
+        parent.put("members", List.of(member));
+        var rule = new GroupTemplate.ReferenceSubgroups(
+                roster.declarationId() + "/" + parent.qid(), "dependencies", "Regions of");
+        var template = new GroupTemplate("Political status", roster, "", "members", "")
+                .withReferenceSubgroups(rule);
+        model.putGroupTemplate(template);
+        place.fields().add(GeneratedFieldModel.groupMembership("status", template));
+        var instances = List.of(owner, member, parent);
+
+        ConfiguredGroups.materialize(model, instances);
+        var original = (Viewable) ((List<?>) FieldSet.of(member).read("status")).getFirst();
+        assertEquals("Regions of Example Country", original.getDisplayName());
+
+        var custom = new GroupTemplate.SubgroupName(place.declarationId(), owner.qid(), "Outer Islands");
+        model.putGroupTemplate(template.withReferenceSubgroups(new GroupTemplate.ReferenceSubgroups(
+                rule.parentGroupId(), rule.membersField(), rule.namePrefix(), List.of(custom))));
+        ConfiguredGroups.materialize(model, instances);
+        var renamed = (ViewableGroup<?>) ((List<?>) FieldSet.of(member).read("status")).getFirst();
+        assertEquals("Outer Islands", renamed.getDisplayName());
+        assertEquals(original.getIdentifier(), renamed.getIdentifier());
+        assertEquals(original.identityTypeName(), renamed.identityTypeName());
+        assertEquals(List.of(member), renamed.getMembers());
+    }
 
     @Test void treesAreMembersOfTheirParentTaxonGroups() throws Exception {
         var model = new GeneratedProjectModelStore().load(

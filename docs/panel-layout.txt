@@ -829,6 +829,18 @@ subjects from Person
   button: Re-fetch on next enrich
   button: Apply field source
 
+== Group template - Subgroups from field ==
+  label: Parent group
+  combo: 5 item(s)
+  label: Members from
+  combo: 3 item(s)
+  label: Suggested name prefix
+  text: [Territories of]
+  button: Edit subgroup names…
+
+== Group template - Edit subgroup names ==
+  label: Leave a custom name blank to use the suggested name.
+
 == Map template - Countries by political status ==
   label: Template name
   text: [Countries by political status]

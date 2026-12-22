@@ -18,9 +18,11 @@ import domain.config.GeneratedFieldModel;
 import domain.config.GeneratedProjectModel;
 import domain.config.GeneratedProjectModelStore;
 import domain.config.GraphClassSource;
+import domain.config.GroupTemplate.SubgroupName;
 import domain.config.StatementClassSource;
 import domain.config.RuleDirection;
 import domain.runtime.TemplateGroupSnapshot;
+import domain.runtime.WikidataDynamicObject;
 import domain.datasource.EntityRef;
 import domain.datasource.graph.GraphDiscoveryConfiguration;
 import domain.datasource.graph.GraphDiscoveryConfiguration.MatchExpansion;
@@ -39,6 +41,7 @@ import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JTabbedPane;
+import javax.swing.JTable;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
@@ -156,6 +159,24 @@ class PanelLayoutIsCheckedInTest {
         var nodes = mapTemplate.outputs().stream().flatMap(output -> output.groups().stream())
                 .map(id -> new TemplateGroupSnapshot.Node(id, null, null, id.substring(id.lastIndexOf(':') + 1),
                         List.of(), List.of(), List.of(), List.of())).toList();
+        var subgroups = new GroupTemplateEditor.ReferenceSubgroupForm(
+                countries, politicalGroups, nodes, politicalGroups.referenceSubgroups());
+        assertEquals(politicalGroups.referenceSubgroups(), subgroups.value());
+        describe(actual, "Group template - Subgroups from field", subgroups.panel);
+        var us = new WikidataDynamicObject("Q30", "United States");
+        us.type("Country");
+        var rule = politicalGroups.referenceSubgroups();
+        var subgroupNames = new GroupTemplateEditor.SubgroupNamesForm(countries, rule, List.of(us));
+        assertEquals(rule.customNames(), subgroupNames.value());
+        describe(actual, "Group template - Edit subgroup names", subgroupNames);
+        var namesTable = find(subgroupNames, JTable.class);
+        assertEquals("Territories of United States", namesTable.getValueAt(0, 0));
+        namesTable.setValueAt("U.S. jurisdictions overseas", 0, 1);
+        assertEquals(List.of(new SubgroupName(
+                countries.findClass("Country").declarationId(), "Q30", "U.S. jurisdictions overseas")),
+                subgroupNames.value());
+        namesTable.setValueAt("", 0, 1);
+        assertEquals(List.of(), subgroupNames.value());
         var mapGroupFixture = new TemplateGroupSnapshot(politicalGroups.id(), politicalGroups.name(),
                 politicalGroups.sourceClassId(), politicalGroups.memberClass(countries).declarationId(), "", "members",
                 "", "", false, nodes);

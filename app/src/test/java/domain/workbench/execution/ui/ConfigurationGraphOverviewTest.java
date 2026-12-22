@@ -143,6 +143,19 @@ class ConfigurationGraphOverviewTest {
         assertEquals("links members from", edge(view, "group-template:Mythological pairs", "Character").label());
     }
 
+    @Test void theGraphConnectsTerritoryReferencesToTheirPoliticalStatusGroup() throws Exception {
+        var countries = new GeneratedProjectModelStore().load(
+                Path.of("../data/wikidata/countries/countries.model.json").toFile());
+        var sources = BuildSources.saved(countries, DomainStorage.in(data.toFile()));
+        var paths = ConfigurationPaths.of(countries, sources);
+        var template = countries.groupTemplates().stream()
+                .filter(group -> group.name().equals("By political status")).findFirst().orElseThrow();
+        var view = new ConfigurationGraphOverview(countries, paths, Function.identity(), Function.identity())
+                .focus("Country");
+        var subgroups = edge(view, "Country.territories", template.source(countries).className());
+        assertEquals("supplies subgroup members", subgroups.label());
+    }
+
     private static GraphViewModel.Edge edge(ConfigurationGraphOverview.View view, String from, String to) {
         return view.model().edges().stream().filter(edge -> edge.sourceId().equals(from) && edge.targetId().equals(to))
                 .findFirst().orElseThrow();

@@ -87,6 +87,15 @@ final class ConfigurationGraphOverview {
                         EdgeKind.FIELD, "inherits membership through",
                         "A member without a group joins the groups of the member linked by this field.",
                         fieldPath(to.className(), to.fieldPath()));
+                case GROUP_REFERENCE_SUBGROUP_FIELD -> {
+                    var template = project.findGroupTemplate(from.declarationId());
+                    var source = template == null ? null : template.source(project);
+                    if (source != null) {
+                        connect(to.displayName(), source.className(), EdgeKind.FIELD, "supplies subgroup members",
+                                "Each non-empty collection supplies a subgroup within the configured parent group.",
+                                fieldPath(to.className(), to.fieldPath()));
+                    }
+                }
                 case GROUP_CHILDREN_FIELD -> {
                     groupFields.add(new Endpoints(from.className(), to.displayName()));
                     connect(from.className(), to.displayName(), EdgeKind.FIELD, "uses as child groups",

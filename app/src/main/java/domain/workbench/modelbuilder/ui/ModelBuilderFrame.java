@@ -767,7 +767,7 @@ public class ModelBuilderFrame extends JFrame {
             warnNothingToGenerate("Nothing to enrich yet — run Generate domain (or instances) first.");
             return null;
         }
-        return generationWorkflows.enrich(projectModel, runState.current(), runState.graphLedger());
+        return generationWorkflows.enrich(projectModel, runState.current(), runState.graphLedger(), storage);
     }
 
     private GenerationWorkflows.Action prepareDomainGeneration() {

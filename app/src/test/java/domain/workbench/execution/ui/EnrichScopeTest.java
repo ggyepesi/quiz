@@ -211,6 +211,45 @@ class EnrichScopeTest {
         }
     }
 
+    @Test void selectingStatementMapsListsTheirSourcesAndBacklinksBeforeExecution() throws Exception {
+        var storage = DomainStorage.in(new File("../data/wikidata"));
+        var model = new GeneratedProjectModelStore().load(storage.modelFile("Countries"));
+        var country = new WikidataDynamicObject("Q28", "Hungary");
+        country.type("Country");
+        var previous = new GenerationRun(model, 1, null, List.of(country), null, List.of());
+        SwingUtilities.invokeAndWait(() -> {
+            var action = new GenerationWorkflows(run -> { }, () -> { })
+                    .enrich(model, previous, GraphDiscoveryState.EMPTY, storage);
+            var picker = (EnrichScopePanel) action.plan().tabs().getFirst().content().get();
+            assertTrue(picker.relationshipPlan().isEmpty(), "Whole domain retains ordinary Enrich behavior");
+            Arrays.stream(allComponents(picker)).filter(JRadioButton.class::isInstance)
+                    .map(JRadioButton.class::cast).filter(button -> "Selected fields".equals(button.getText()))
+                    .findFirst().orElseThrow().doClick();
+            var available = availableFields(picker);
+            var wanted = new ArrayList<Integer>();
+            for (int i = 0; i < available.getModel().getSize(); i++) {
+                if (available.getModel().getElementAt(i) instanceof SourceExecutionPlan.Field field
+                        && "Country".equals(field.className())
+                        && Set.of("currencies", "languages").contains(field.path())) wanted.add(i);
+            }
+            assertEquals(2, wanted.size());
+            available.setSelectedIndices(wanted.stream().mapToInt(Integer::intValue).toArray());
+            button(picker, "Add").doClick();
+            assertTrue(action.plan().executable());
+            var construct = action.pipeline().snapshot().stream().map(ProcessWorkflowPipeline.PhaseState::phase)
+                    .filter(phase -> GenerateDomainPipeline.CONSTRUCT.equals(phase.id())).findFirst().orElseThrow();
+            var plan = construct.explanation();
+            assertEquals(2, plan.examples().size());
+            var descriptions = plan.examples().toString();
+            assertTrue(descriptions.contains("All loaded Country instances"), descriptions);
+            assertTrue(descriptions.contains("Wikidata statements P38"), descriptions);
+            assertTrue(descriptions.contains("Rendered.Currency"), descriptions);
+            assertTrue(descriptions.contains("Wikidata statements P37, P2936"), descriptions);
+            assertTrue(descriptions.contains("Currency.currencyOfCountries"), descriptions);
+            assertTrue(descriptions.contains("Languages.Language.languageOfCountries"), descriptions);
+        });
+    }
+
     private static ProcessWorkflowPipeline.Phase externalPhase(GenerationWorkflows.Action action) {
         return action.pipeline().snapshot().stream().map(ProcessWorkflowPipeline.PhaseState::phase)
                 .filter(phase -> GenerateDomainPipeline.EXTERNAL_EVIDENCE.equals(phase.id()))

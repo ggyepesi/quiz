@@ -720,6 +720,59 @@ class GroupInstancesPresentationTest {
         });
     }
 
+    @Test void countryTypeLinksToTheMostSpecificSavedPoliticalGroupWithoutBuild() throws Exception {
+        var storage = DomainStorage.in(new File("../data/wikidata"));
+        var snapshot = storage.snapshotFile("Countries");
+        assumeTrue(snapshot.isFile(), "The local Countries snapshot is not checked in");
+        var domain = DomainCatalog.open(snapshot, storage.modelFile("Countries"), storage);
+        var countries = domain.instancesOf("Country").stream()
+                .collect(Collectors.toMap(Viewable::getIdentifier, country -> country));
+        var puertoRico = countries.get("Q1183");
+        var usa = countries.get("Q30");
+        var hungary = countries.get("Q28");
+        var westernSahara = countries.get("Q6250");
+        var subgroup = countryType(puertoRico);
+        assertEquals("Territories of the United States", subgroup.getDisplayName());
+        assertSame(usa, ConfiguredGroups.sourceRecord(subgroup));
+        assertTrue(ConfiguredGroups.referenceSubgroupOwners(domain, subgroup.identityTypeName()).contains(usa));
+        assertEquals("Territories of United Kingdom", countryType(countries.get("Q25305")).getDisplayName());
+        assertEquals("Territories and special areas", subgroup.getParent().getDisplayName());
+        assertTrue(subgroup.getParent().getChildren().stream().anyMatch(group -> group == subgroup));
+        assertEquals(61, subgroup.getParent().getMembers().size());
+        var usTerritories = assertInstanceOf(List.class, usa.fields().read("territories"));
+        assertTrue(usTerritories.contains(puertoRico));
+        assertTrue(usTerritories.containsAll(subgroup.getMembers()));
+        assertEquals("UN members", countryType(hungary).getDisplayName());
+        assertEquals("Territories and special areas", countryType(westernSahara).getDisplayName());
+        var model = new GeneratedProjectModelStore().load(storage.modelFile("Countries"));
+        SwingUtilities.invokeAndWait(() -> {
+            var panel = new QueryObjectResultPanel();
+            ProjectInstancesPresentation.showSaved(panel, model, domain, List.of());
+            find(panel, MultiView.class, value -> true).visibleSections(Set.of("Country"));
+            panel.setSize(1200, 800);
+            layout(panel);
+            var cards = find(panel, VirtualizedCardList.class, list -> list.items().contains(puertoRico));
+            assertNotNull(cards);
+            var card = (Container) cards.ensureVisible(puertoRico);
+            assertNotNull(card);
+            var link = find(card, ReferenceRow.class, row -> row.represents(FieldPath.of("countryType")));
+            assertNotNull(link);
+            link.setSize(320, 30);
+            var point = new java.awt.Point(200, 12);
+            link.beginSelection(point);
+            link.endSelection(point);
+            var outline = find(panel, GroupView.class, view -> true);
+            assertNotNull(outline);
+            assertEquals(subgroup.getIdentifier(), outline.selectedGroup().getIdentifier());
+        });
+    }
+
+    private static objectview.group.ViewableGroup<?> countryType(Viewable country) {
+        var groups = assertInstanceOf(List.class, country.fields().read("countryType"));
+        assertEquals(1, groups.size());
+        return assertInstanceOf(objectview.group.ViewableGroup.class, groups.getFirst());
+    }
+
     @Test void savedLanguagesKeepLanguageAndFamilyCardsBesideTheFamilyOutline() throws Exception {
         var storage = DomainStorage.in(new File("../data/wikidata"));
         var snapshot = storage.snapshotFile("Languages");
