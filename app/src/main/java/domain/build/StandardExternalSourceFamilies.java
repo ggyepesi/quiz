@@ -55,7 +55,8 @@ public final class StandardExternalSourceFamilies {
                 new WikidataRelationRoutes(), new WikidataComputed(), new Dbpedia(), new Categories(),
                 new ArticleIntroductions(), new WikipediaArticleSectionAcquisition(),
                 new WikipediaTableReferenceFieldAcquisition(),
-                new Infobox(), new Pageviews(), new NaturalEarthOutlines(), new ImageStatementAcquisition()));
+                new Infobox(), new Pageviews(), new NaturalEarthOutlines(), new RegionMapAcquisition(),
+                new ImageStatementAcquisition()));
     }
 
     /** One instance lives for one orchestration call, so replay rounds share its graph

@@ -1,0 +1,30 @@
+IAU whole-sky geometry
+
+Delporte's IAU constellation boundaries, as tabulated by A. C. Davenhall and
+S. K. Leggett (CDS catalogue VI/49).
+https://cdsarc.cds.unistra.fr/viz-bin/cat/VI/49
+
+Geometry converted to J2000 polygons by Olaf Frohn in d3-celestial.
+https://github.com/ofrohn/d3-celestial/blob/d2e20e104b86429d90ac8227a5b021262b45d75a/data/constellations.bounds.json
+
+This copy projects those polygons to Mollweide, with 12h at the centre, right
+ascension increasing to the left, and the 0h seam split at the map edges.
+It uses d3 7.9.0 and d3-geo-projection 4.0.0, rotates by 180 degrees in right
+ascension, reverses x, and fits the sphere to (2, 2)–(398, 200) within a
+400 × 220 view box. Polygon winding is checked against spherical area.
+The background follows the same projection as the region paths.
+
+Upstream d3-celestial license
+
+Copyright (c) 2015, Olaf Frohn
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.

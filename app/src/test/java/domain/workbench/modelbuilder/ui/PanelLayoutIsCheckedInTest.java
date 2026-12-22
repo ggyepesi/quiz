@@ -188,6 +188,15 @@ class PanelLayoutIsCheckedInTest {
         qualifier.setProjectModel(countries);
         qualifier.edit(status);
         describe(actual, "Statement qualifier list - CurrencyDetails.status", qualifier);
+        var constellations = new GeneratedProjectModelStore().load(
+                new java.io.File("../data/wikidata/constellations/constellations.model.json"));
+        var skyLocation = constellations.findClass("Constellation").fields().stream()
+                .filter(value -> value.name().equals("skyLocation")).findFirst().orElseThrow();
+        var mapField = new FieldSourcePanel();
+        mapField.setProjectModel(constellations);
+        mapField.edit(skyLocation);
+        assertEquals(true, mapField.selectConfigurationDetail(FieldConfigurationProjection.PRIMARY));
+        describe(actual, "Region map - Constellation.skyLocation", mapField);
         var settlements = countries.findClass("Country").fields().stream()
                 .filter(value -> value.name().equals("largestSettlements")).findFirst().orElseThrow();
         var rankedField = new FieldSourcePanel();

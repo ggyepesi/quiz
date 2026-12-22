@@ -899,6 +899,57 @@ subjects from Person
   button: Re-fetch on next enrich
   button: Apply field source
 
+== Region map - Constellation.skyLocation ==
+  box: Field settings
+  box: Field definition
+    label: Field name:
+    text: [skyLocation]
+    label: Holds:
+    combo: 8 item(s)
+    label: Of class:
+    combo: 15 item(s)
+      text: [(none)]
+    check: no class (keep label)  (disabled)
+    label: Count:
+    combo: 2 item(s)
+    label: Display:
+    combo: 4 item(s)
+    check: Hide by default
+  label: Load as:
+  combo: 11 item(s)
+  label: Reads
+  label: From:
+  button: Region maps — Highlight a region ▾
+  label: Settings:
+  label: Map catalogue *:
+  combo: 1 item(s)
+  label: Region code field *:
+  combo: 10 item(s)
+  label: Map catalogue: The shared background and region boundaries. Region code field: The field holding the region identifier used by this catalogue.
+  label: Statement qualifier:
+  ids: []
+    text: []
+    button: Set  (disabled)
+    button: Cancel  (disabled)
+  label: Value language:
+  text: []
+  label: Only statements where:
+  label: qualifier
+  ids: []
+    text: []
+    button: Set  (disabled)
+    button: Cancel  (disabled)
+  combo: 2 item(s)
+  ids: []
+    text: []
+    button: Add  (disabled)
+    list
+    button: Remove  (disabled)
+    button: Open  (disabled)
+  button: Examples…
+  button: Re-fetch on next enrich
+  button: Apply field source
+
 == Ranked related objects - Country.largestSettlements ==
   box: Field settings
   box: Field definition
