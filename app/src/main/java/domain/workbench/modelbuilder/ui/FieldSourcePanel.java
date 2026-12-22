@@ -3721,9 +3721,7 @@ public class FieldSourcePanel extends JPanel {
     }
 
     private static String rankedCandidateCaption(String path) {
-        return java.util.Arrays.stream(path.split("\\."))
-                .map(objectview.render.FieldLabels::humanize)
-                .collect(java.util.stream.Collectors.joining(" → "));
+        return String.join(" → ", path.split("\\."));
     }
 
     record RankedTypeDraft(String fieldName, java.util.function.Predicate<List<String>> addTypes) { }
@@ -3732,7 +3730,7 @@ public class FieldSourcePanel extends JPanel {
         if (!canAddRankedTypes()) return null;
         var openedField = field;
         var openedModel = projectModel;
-        return new RankedTypeDraft(ownerName(field) + " → " + objectview.render.FieldLabels.humanize(field.name()), types -> {
+        return new RankedTypeDraft(ownerName(field) + " → " + field.name(), types -> {
             if (field != openedField || projectModel != openedModel || !canAddRankedTypes()) return false;
             startingInstances.addCommonTypes(types);
             return true;
@@ -4121,7 +4119,7 @@ public class FieldSourcePanel extends JPanel {
     }
 
     private static String rankCriterionLabel(RelatedRankCriterion key) {
-        String label = objectview.render.FieldLabels.humanize(key.field());
+        String label = key.field();
         return switch (key.kind()) {
             case TYPE -> "Use the configured type order";
             case PRESENT -> label + " known first";

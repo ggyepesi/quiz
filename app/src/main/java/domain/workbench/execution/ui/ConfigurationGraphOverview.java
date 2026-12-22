@@ -11,7 +11,6 @@ import domain.datasource.api.BindingScope;
 import domain.datasource.api.SourceEffect;
 import graphview.GraphViewModel;
 import graphview.GraphViewModel.EdgeKind;
-import objectview.render.FieldLabels;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -163,7 +162,7 @@ final class ConfigurationGraphOverview {
         String explanation = clazz.classKind().label() + (clazz.isImported() ? " · Imported from " + clazz.importedFrom() : "")
                 + "\n" + pattern.label();
         var group = GroupTemplate.effectiveMemberSource(project, clazz);
-        if (group != null) explanation += "\nMembers field: " + FieldLabels.humanize(group.membersField());
+        if (group != null) explanation += "\nMembers field: " + group.membersField();
         if (!classPaths.isEmpty()) {
             var classSettings = classPaths.stream().filter(path -> path.destination().scope() != BindingScope.FIELD_VALUE)
                     .map(path -> path.destination().section() + "\n" + path.overview(names)).toList();

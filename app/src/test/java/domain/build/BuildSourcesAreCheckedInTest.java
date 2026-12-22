@@ -35,7 +35,7 @@ class BuildSourcesAreCheckedInTest {
         var sources = BuildSources.saved(model, storage);
         var wikipedia = sources.stream().filter(source -> source.name().equals("Wikipedia")).findFirst().orElseThrow();
         assertTrue(wikipedia.contributions().stream().anyMatch(contribution ->
-                contribution.provides().contains("Theban Triad (group-side list) → evidence for Members")));
+                contribution.provides().contains("Theban Triad (group-side list) → evidence for members")));
         var savedCuration = sources.stream().filter(source -> source.name().equals(BuildSources.SAVED_CURATION))
                 .findFirst().orElseThrow();
         assertTrue(savedCuration.contributions().stream().allMatch(c -> c.role() == BuildSources.Role.ADMISSION),

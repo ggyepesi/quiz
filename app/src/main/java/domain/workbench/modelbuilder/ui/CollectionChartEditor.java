@@ -2,7 +2,6 @@ package domain.workbench.modelbuilder.ui;
 
 import domain.config.CollectionChart;
 import domain.config.GeneratedFieldModel;
-import objectview.render.FieldLabels;
 import objectview.utils.swing.GridBagUtils;
 
 import javax.swing.BorderFactory;
@@ -86,7 +85,7 @@ final class CollectionChartEditor extends JPanel {
         var renderer = new DefaultListCellRenderer();
         combo.setRenderer((list, value, index, selected, focused) ->
                 renderer.getListCellRendererComponent(list,
-                        value == null ? "" : FieldLabels.humanize(value), index, selected, focused));
+                        value == null ? "" : value, index, selected, focused));
         return combo;
     }
 }

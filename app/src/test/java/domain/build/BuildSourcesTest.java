@@ -61,9 +61,9 @@ class BuildSourcesTest {
         assertTrue(population.how().contains("requires a Wikipedia article"));
         var statements = find(wikidata, "EgyptianDeity", BuildSources.Role.VALUES, "Statements");
         assertTrue(statements.how().contains("by QID"), statements.how());
-        assertTrue(statements.provides().contains("Image"));
+        assertTrue(statements.provides().contains("image"));
         assertTrue(statements.mappings().stream().map(BuildSources.Mapping::summary).toList()
-                .containsAll(List.of("P18 → Image", "P22 → Father", "P25 → Mother")));
+                .containsAll(List.of("P18 → image", "P22 → father", "P25 → mother")));
         assertEquals(1, statements.mappings().stream().filter(m -> m.target().equals("EgyptianDeity.image")).count());
         var image = statements.mappings().stream().filter(m -> m.target().equals("EgyptianDeity.image"))
                 .findFirst().orElseThrow();
@@ -73,9 +73,9 @@ class BuildSourcesTest {
 
         var article = find(wikipedia, "EgyptianDeity", BuildSources.Role.VALUES, "Article content");
         assertTrue(article.how().contains("Wikipedia article link supplied by Wikidata"));
-        assertEquals("lead sentence → Summary; Infobox: Symbol → Symbol", article.provides());
+        assertEquals("lead sentence → summary; Infobox: Symbol → symbol", article.provides());
         var animal = find(wikipedia, "EgyptianDeity", BuildSources.Role.EVIDENCE, "Wikipedia categories");
-        assertTrue(animal.provides().contains("evidence for Associated Animal"));
+        assertTrue(animal.provides().contains("evidence for associatedAnimal"));
         assertTrue(find(wikipedia, "EgyptianDeityGroup", BuildSources.Role.DISCOVERY, "Wikipedia category")
                 .how().contains("direct articles"));
         var membership = find(wikipedia, "EgyptianDeityGroup", BuildSources.Role.EVIDENCE, "Infobox row links");
@@ -117,7 +117,7 @@ class BuildSourcesTest {
         var item = row.items().getFirst();
         assertEquals("EgyptianDeity.associatedAnimal", item.mapping().target());
         // The destination is named once, by the row, rather than repeated on each item.
-        assertEquals("Evidence for Associated Animal", row.label());
+        assertEquals("Evidence for associatedAnimal", row.label());
         assertFalse(item.caption(java.util.function.Function.identity()).contains("evidence for"));
         assertTrue(row.how().contains("Wikipedia article link supplied by Wikidata"));
         assertEquals(row.how(), item.how());

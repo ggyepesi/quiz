@@ -24,10 +24,10 @@ Settings
   Wikipedia category: Category:Groups of Egyptian deities
   Maximum articles: 100
 
-EgyptianDeity → Symbol
-Wikipedia — Symbol ← Infobox: Symbol
+EgyptianDeity → symbol
+Wikipedia — symbol ← Infobox: Symbol
 
-Symbol ← Infobox: Symbol
+symbol ← Infobox: Symbol
 Datasource: Wikipedia
 Follows the Wikipedia article link supplied by Wikidata. Reads configured parts of the article.
 Reads: English Wikipedia infobox value Rendered.Symbol
@@ -52,15 +52,15 @@ Build: 1 · Generate project; 6 · Generate project
 Settings
   Wiki: enwiki
 
-EgyptianDeityGroup → Members
-Wikidata — Members ← Listed members (group-side list); Members with part of group (member-side claims); Members of group (member-side claims)
+EgyptianDeityGroup → members
+Wikidata — members ← Listed members (group-side list); Members with part of group (member-side claims); Members of group (member-side claims)
 Wikipedia — table “List of names, provenances and tasks (Wilkinson et al)”
 Wikipedia — table “Deities of the first eleven caves (Hart)” for Q48803719
 Wikipedia — table “Deities in the 10th cavern (Wilkinson)” for Q48803719
 Wikipedia — Infobox row: Members (group-side list)
 Membership policy
 
-Members ← Listed members (group-side list); Members with part of group (member-side claims); Members of group (member-side claims)
+members ← Listed members (group-side list); Members with part of group (member-side claims); Members of group (member-side claims)
 Datasource: Wikidata
 Starts at the item matched by QID and follows the configured statement paths.
 Reads: 3 bounded relation routes

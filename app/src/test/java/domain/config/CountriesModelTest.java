@@ -211,7 +211,7 @@ class CountriesModelTest {
 
     }
 
-    @Test void capitalDetailsKeepSourceLabelsAndOnlyShowTheOppositeLinkOnEachCard(@TempDir File directory)
+    @Test void capitalDetailsKeepDeclaredFieldNamesAndShowTheOppositeLinkOnEachCard(@TempDir File directory)
             throws Exception {
         var model = new GeneratedProjectModelStore().load(MODEL);
         var compiled = ProjectModelCompiler.compile(model);
@@ -300,7 +300,7 @@ class CountriesModelTest {
             var countryDetails = servedMapDetails(http, server.port(), "Country/Q183", "capitals", "Settlement", "Q64");
             assertFalse(countryDetails.containsKey("country"));
             assertFalse(countryDetails.containsKey("settlement"));
-            assertEquals("Applies to part", countryDetails.get("appliesToPart").path("heading").asText());
+            assertEquals("appliesToPart", countryDetails.get("appliesToPart").path("heading").asText("appliesToPart"));
 
             var settlementDetails = servedMapDetails(http, server.port(), "Settlement/Q64", "capitalOfCountries",
                     "Country", "Q183");
@@ -308,7 +308,7 @@ class CountriesModelTest {
             assertFalse(settlementDetails.containsKey("country"));
             var beninDetails = servedMapDetails(http, server.port(), "Country/Q962", "capitals", "Settlement", "Q43595");
             var role = beninDetails.get("objectOfStatementHasRole");
-            assertEquals("Object of statement has role", role.path("heading").asText());
+            assertEquals("objectOfStatementHasRole", role.path("heading").asText("objectOfStatementHasRole"));
             assertEquals(List.of("seat of government"), qualifierNames(
                     capitalDetails(countryCards.get("Q962"), reopened.fieldSchema("Country")).get("Q43595"),
                     "objectOfStatementHasRole"));
@@ -501,6 +501,7 @@ class CountriesModelTest {
     @Test void currencyMapsShareAllStatusesAndEvidenceAfterReopen(@TempDir File directory)
             throws Exception {
         var model = new GeneratedProjectModelStore().load(MODEL);
+        model.groupedMapUses().forEach(model::removeGroupedMapUse);
         var france = entity("Q142", "France", "Country");
         var germany = entity("Q183", "Germany", "Country");
         var euro = entity("Q4916", "Euro", "Currency");
@@ -857,7 +858,7 @@ class CountriesModelTest {
         assertSame(registry.get("Q90"), assertInstanceOf(List.class, registry.get("Q142").get("largestSettlements")).getFirst());
         assertEquals(2, assertInstanceOf(List.class, registry.get("Q90").get("type")).size());
         var group = recorder.root().steps().iterator().next().steps().stream()
-                .filter(step -> step.title().startsWith("Largest Settlements for")).findFirst().orElseThrow();
+                .filter(step -> step.title().startsWith("largestSettlements for")).findFirst().orElseThrow();
         assertTrue(group.summary().contains(includeHungary ? "2 of 2 lookups finished · 8 links found"
                 : "1 of 1 lookups finished · 5 links found"), group.summary());
     }

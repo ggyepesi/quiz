@@ -9028,8 +9028,7 @@
   } ] ],
   "groupedMapUses" : [ "java.util.ArrayList", [ {
     "ownerClassId" : "decl:0040d69a-6f64-45b6-9bd1-8783e5fec953",
-    "field" : "countriesByPoliticalStatus",
-    "inputMap" : "currencyOfCountries",
+    "field" : "currencyOfCountries",
     "templateProject" : "Countries",
     "templateId" : "decl:41955f59-ff51-480d-89ec-cb7753539a22"
   } ] ],

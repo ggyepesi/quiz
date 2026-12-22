@@ -10,7 +10,6 @@ import domain.datasource.api.SourceBinding;
 import domain.datasource.api.SourceReferenceSchema;
 import domain.datasource.api.SourceValueKind;
 import domain.datasource.api.SourceValueSchema;
-import objectview.render.FieldLabels;
 import wikidata.WikidataIds;
 
 import java.util.List;
@@ -83,7 +82,7 @@ public final class ImageStatementSources implements DatasourceProvider {
         @Override public String summary(SourceBinding binding) {
             String field = binding.recipe().parameter(IMAGE_FIELD);
             String read = binding.recipe().parameter(VALUE);
-            return read.isBlank() || field.isBlank() ? LABEL : read + " from " + FieldLabels.humanize(field);
+            return read.isBlank() || field.isBlank() ? LABEL : read + " from " + field;
         }
 
         @Override public PreparedSourceOperation prepare(SourceBinding binding) {

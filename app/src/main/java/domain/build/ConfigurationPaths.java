@@ -8,7 +8,6 @@ import domain.datasource.api.BindingScope;
 import domain.datasource.api.ConfigurationElement;
 import domain.datasource.graph.GraphDiscoveryConfiguration;
 import domain.datasource.graph.GraphTraversalDirection;
-import objectview.render.FieldLabels;
 
 import java.io.File;
 import java.io.IOException;
@@ -29,7 +28,7 @@ public final class ConfigurationPaths {
                 case CLASS_IDENTITY -> "Identity";
                 case CLASS_NAMES -> "Display name";
                 case SOURCE_CORRESPONDENCE -> "Article correspondence";
-                case FIELD_VALUE -> FieldLabels.humanize(field);
+                case FIELD_VALUE -> field;
                 case DOCUMENT_EVIDENCE -> scope.label();
             };
         }

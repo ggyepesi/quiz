@@ -6,17 +6,19 @@ import domain.DomainModel;
 import domain.build.DomainSave;
 import domain.build.ProjectBuild;
 import domain.build.ProjectLoad;
+import domain.build.ProjectSave;
 import domain.config.BuildOperation;
 import domain.config.ClassSourceBindings;
 import domain.config.ConfigurationReferenceInventory;
 import domain.config.DomainReference;
 import domain.config.FieldCardinality;
-import domain.datasource.schema.FieldType;
 import domain.config.FieldProductionKind;
 import domain.config.GeneratedProjectModel;
 import domain.config.GeneratedProjectModelStore;
 import domain.datasource.schema.FieldType;
 import domain.provenance.CitedText;
+import domain.runtime.TemplateGroupSnapshot;
+import domain.runtime.TemplateGroupSnapshot.InstanceRef;
 import domain.runtime.WikidataDynamicObject;
 import domain.transform.app.DomainCatalog;
 import domain.workbench.unified.ui.UnifiedWorkbenchPanel;
@@ -79,6 +81,7 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -160,9 +163,52 @@ class CrossDomainReferenceContractTest {
                 .filter(value -> value.getIdentifier().equals("Q5287")).findFirst().orElseThrow();
 
         assertAddress(relationship(japan, "languages", "Q5287").getKey(), "Languages:Language", "Q5287");
-        assertAddress(relationship(japanese, "languageOfCountries", "Q17").getKey(), "Countries:Country", "Q17");
+        var japaneseBacklinks = assertInstanceOf(Viewable.class, japanese.fields().read("languageOfCountries"));
+        assertAddress(relationship(japaneseBacklinks, "countries", "Q17").getKey(), "Countries:Country", "Q17");
         assertWorkbenchClick(countries, japan, "languages." + TypedMapEntries.KEY, "Languages", "Japanese", "iso6391", List.of("ja"));
-        assertWorkbenchClick(languages, japanese, "languageOfCountries." + TypedMapEntries.KEY, "Countries", "Japan", "isoCode", "JP");
+        assertWorkbenchClick(languages, japanese, "languageOfCountries.countries." + TypedMapEntries.KEY,
+                "Countries", "Japan", "isoCode", "JP");
+    }
+
+    @Test void groupedCurrencyBacklinksUseTheSavedForwardMapInsteadOfAStaleReverse() throws Exception {
+        var storage = DomainStorage.in(root.toFile());
+        var model = new GeneratedProjectModelStore().load(savedProjectStorage().modelFile("Countries"));
+        var france = new WikidataDynamicObject("Q142", "France");
+        france.type("Country");
+        var germany = new WikidataDynamicObject("Q183", "Germany");
+        germany.type("Country");
+        var euro = new WikidataDynamicObject("Q4916", "Euro");
+        euro.type("Currency");
+        var details = new WikidataDynamicObject("france-euro", "France uses the euro");
+        details.type("CurrencyDetails");
+        details.put("status", List.of("de jure"));
+        france.put("currencies", Map.of(euro, details));
+        euro.put("currencyOfCountries", Map.of(germany, details));
+        var template = model.groupedMapTemplates().getFirst();
+        var group = model.findGroupTemplate(template.groupTemplateId());
+        var countryClass = model.findClass("Country").declarationId();
+        var nodes = template.outputs().stream().flatMap(output -> output.groups().stream().map(id ->
+                new TemplateGroupSnapshot.Node(id, null, null, output.field(),
+                        output.field().equals("countries") ? List.of(
+                                new InstanceRef(countryClass, "Q142"), new InstanceRef(countryClass, "Q183")) : List.of(),
+                        List.of(), List.of(), List.of()))).toList();
+        var groups = new TemplateGroupSnapshot(group.id(), group.name(), group.sourceClassId(), countryClass,
+                "", group.membersField(), "", "", false, nodes);
+        var save = new ProjectSave.Run(List.of(france, germany, euro, details), List.of(), null, model,
+                DomainSave.signature(model), List.of(groups));
+        ProjectSave.plan(new ProjectSave.Input(model, save, null, List.of()), storage).write();
+        var file = storage.snapshotFile(model.name());
+        byte[] before = Files.readAllBytes(file.toPath());
+        var reopened = DomainCatalog.open(file, storage.modelFile(model.name()), storage);
+        var currency = reopened.instancesOf("Currency").getFirst();
+        var maps = assertInstanceOf(Viewable.class, currency.fields().read("currencyOfCountries"));
+        var countries = assertInstanceOf(Map.class, maps.fields().read("countries"));
+        assertEquals(1, countries.size());
+        var entry = relationship(maps, "countries", "Q142");
+        assertSame(relationship((Viewable) entry.getKey(), "currencies", "Q4916").getValue(), entry.getValue());
+        assertEquals(List.of("de jure"), entry.getValue().get("status"));
+        assertNull(currency.fields().read("countriesByPoliticalStatus"));
+        assertArrayEquals(before, Files.readAllBytes(file.toPath()));
     }
 
     @Test
@@ -175,8 +221,10 @@ class CrossDomainReferenceContractTest {
                 .findFirst().orElseThrow();
         var english = languages.instancesOf("Language").stream().filter(card -> card.getIdentifier().equals("Q1860"))
                 .findFirst().orElseThrow();
-        var dollarMaps = assertGroupedMap(countries, dollar, "currencyOfCountries", "CurrencyDetails");
-        var englishMaps = assertGroupedMap(languages, english, "languageOfCountries", "Countries:LanguageDetails");
+        var dollarMaps = assertGroupedMap(countries, dollar, "currencyOfCountries", "CurrencyDetails",
+                countries.instancesOf("Country"), "currencies");
+        var englishMaps = assertGroupedMap(languages, english, "languageOfCountries", "Countries:LanguageDetails",
+                countries.instancesOf("Country"), "languages");
 
         var zimbabwe = relationship(dollarMaps, "countries", "Q954").getValue();
         assertEquals(List.of("de facto"), zimbabwe.get("status"));
@@ -213,8 +261,8 @@ class CrossDomainReferenceContractTest {
         var server = new ViewableHttpServer(store).domains(domains);
         server.start(0);
         try (var http = HttpClient.newHttpClient()) {
-            var usd = groupedMapCard(response(http, server, "/api/viewable/Countries:Currency/Q4917"));
-            var eng = groupedMapCard(response(http, server, "/api/viewable/Languages:Language/Q1860"));
+            var usd = groupedMapCard(response(http, server, "/api/viewable/Countries:Currency/Q4917"), "currencyOfCountries");
+            var eng = groupedMapCard(response(http, server, "/api/viewable/Languages:Language/Q1860"), "languageOfCountries");
             assertGroupedCount(usd, dollarMaps, "countries");
             assertGroupedCount(usd, dollarMaps, "territories");
             assertGroupedCount(eng, englishMaps, "countries");
@@ -236,21 +284,40 @@ class CrossDomainReferenceContractTest {
         }
     }
 
-    private static Viewable assertGroupedMap(DomainModel domain, Viewable card, String input, String detailsType)
-            throws Exception {
-        String grouping = "countriesByPoliticalStatus";
+    private static Viewable assertGroupedMap(DomainModel domain, Viewable card, String grouping, String detailsType,
+            List<? extends Viewable> countries, String forwardField) throws Exception {
+        assertNull(card.fields().read("countriesByPoliticalStatus"));
+        assertEquals(1, card.fields().fields().stream().filter(field -> grouping.equals(field.name())).count());
+        assertEquals(grouping, domain.fieldSchema(card.typeName()).field(grouping).label());
         var maps = assertInstanceOf(Viewable.class, card.fields().read(grouping));
+        var sources = countries.stream().collect(Collectors.toMap(Viewable::getIdentifier, country -> country));
+        var linked = new java.util.HashSet<String>();
         for (String section : List.of("countries", "territories", "ambiguousStates")) {
             var field = domain.fieldSchema(maps.typeName()).field(section);
+            assertEquals(section, field.label());
             assertEquals(detailsType, field.targetType());
             assertEquals(detailsType.startsWith("Countries:") ? "Countries:Country" : "Country", field.mapKeyType());
             var values = assertInstanceOf(Map.class, maps.fields().read(section));
             values.forEach((key, details) -> {
-                var original = relationship(card, input, ((Viewable) key).getIdentifier());
-                assertSame(original.getKey(), key);
-                assertSame(original.getValue(), details);
+                String id = ((Viewable) key).getIdentifier();
+                assertTrue(linked.add(id), "Each backlink belongs to one map");
+                var country = sources.get(id);
+                var original = relationship(country, forwardField, card.getIdentifier());
+                var record = assertInstanceOf(WikidataDynamicObject.class, details);
+                if (forwardField.equals("currencies")) {
+                    assertSame(country, key);
+                    assertSame(original.getValue(), record);
+                } else {
+                    assertAddress(assertInstanceOf(Viewable.class, key), "Countries:Country", id);
+                    assertEquals(original.getValue().get("roles"), record.get("roles"));
+                    assertEquals(original.getValue().wikidataStatementSources(), record.wikidataStatementSources());
+                }
             });
         }
+        var expected = countries.stream().filter(country -> containsLanguage(
+                        assertMapOrEmpty(country.fields().read(forwardField)), card.getIdentifier()))
+                .map(Viewable::getIdentifier).collect(Collectors.toSet());
+        assertEquals(expected, linked, "The three maps cover every saved country relationship");
         assertNotNull(relationship(maps, "countries", "Q30"));
         assertNotNull(relationship(maps, "territories", "Q1183"));
         SwingUtilities.invokeAndWait(() -> {
@@ -268,9 +335,19 @@ class CrossDomainReferenceContractTest {
         return maps;
     }
 
-    private static JsonNode groupedMapCard(JsonNode card) {
+    private static Map<?, ?> assertMapOrEmpty(Object value) {
+        return value == null ? Map.of() : assertInstanceOf(Map.class, value);
+    }
+
+    private static JsonNode groupedMapCard(JsonNode card, String backlink) {
         for (var field : card.path("fields")) {
-            if ("countriesByPoliticalStatus".equals(field.path("name").asText())) return field.path("nodes").path(0);
+            assertNotEquals("countriesByPoliticalStatus", field.path("name").asText());
+        }
+        for (var field : card.path("fields")) {
+            if (backlink.equals(field.path("name").asText())) {
+                assertEquals(backlink, field.path("heading").asText(backlink));
+                return field.path("nodes").path(0);
+            }
         }
         throw new AssertionError(card.toPrettyString());
     }
@@ -278,6 +355,7 @@ class CrossDomainReferenceContractTest {
     private static void assertGroupedCount(JsonNode card, Viewable grouped, String fieldName) {
         for (var field : card.path("fields")) {
             if (fieldName.equals(field.path("name").asText())) {
+                assertEquals(fieldName, field.path("heading").asText(fieldName));
                 assertEquals(((Map<?, ?>) grouped.fields().read(fieldName)).size(), field.path("size").asInt());
                 return;
             }

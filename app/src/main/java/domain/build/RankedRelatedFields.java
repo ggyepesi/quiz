@@ -14,7 +14,6 @@ import domain.runtime.RuleTreeExtractor;
 import domain.runtime.WikidataDynamicObject;
 import objectview.field.FieldAccess;
 import objectview.field.FieldPath;
-import objectview.render.FieldLabels;
 import wikidata.WikidataBatchFailureClassifier;
 import wikidata.WikidataIds;
 import wikidata.query.core.Datasource;
@@ -89,7 +88,7 @@ final class RankedRelatedFields {
                            RuleTreeExtractor extractor, GenerationLog log) implements WorkUnit<RankedUpdate> {
         @Override public WorkDescriptor descriptor() {
             return new WorkDescriptor("rank-linked-candidates", ownerClass + "." + edge.fieldName() + ":" + item.getIdentifier(),
-                    item.getDisplayName() + " (" + item.qid() + ") → " + FieldLabels.humanize(edge.fieldName()));
+                    item.getDisplayName() + " (" + item.qid() + ") → " + edge.fieldName());
         }
 
         @Override public RankedUpdate execute() throws Exception {

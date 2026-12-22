@@ -4,7 +4,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 
-/** Ordinary typed map fields derived from group membership. The input map supplies both types. */
+/** Partitions a configured statement backlink into typed maps by group membership. */
 public record GroupedMapTemplate(String id, String name, String groupTemplateId, List<Output> outputs) {
     public GroupedMapTemplate {
         id = required(id, "Template ID");
@@ -26,11 +26,10 @@ public record GroupedMapTemplate(String id, String name, String groupTemplateId,
         }
     }
 
-    public record Use(String ownerClassId, String field, String inputMap, String templateProject, String templateId) {
+    public record Use(String ownerClassId, String field, String templateProject, String templateId) {
         public Use {
             ownerClassId = required(ownerClassId, "Owner class");
             field = fieldName(field);
-            inputMap = fieldName(inputMap);
             templateProject = required(templateProject, "Template project");
             templateId = required(templateId, "Map template");
         }
@@ -42,9 +41,14 @@ public record GroupedMapTemplate(String id, String name, String groupTemplateId,
         public GeneratedFieldModel input(GeneratedProjectModel project) {
             var owner = owner(project);
             return owner == null ? null : owner.effectiveFields(project).stream()
-                    .filter(field -> inputMap.equals(field.name()) && field.cardinality() == FieldCardinality.MAP)
+                    .filter(candidate -> field.equals(candidate.name()) && isBacklink(candidate))
                     .findFirst().orElse(null);
         }
+    }
+
+    public static boolean isBacklink(GeneratedFieldModel field) {
+        return field.cardinality() == FieldCardinality.MAP
+                && field.mapping().productionKind() == FieldProductionKind.STATEMENT_OBJECT_MAP;
     }
 
     @Override public String toString() { return name; }

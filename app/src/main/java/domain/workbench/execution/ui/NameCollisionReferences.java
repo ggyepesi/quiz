@@ -6,7 +6,6 @@ import domain.workbench.execution.NameCollision;
 import objectview.Viewable;
 import objectview.field.FieldRole;
 import objectview.field.FieldSet;
-import objectview.render.FieldLabels;
 
 import java.lang.reflect.Array;
 import java.util.ArrayList;
@@ -51,8 +50,7 @@ final class NameCollisionReferences {
                     if (!key.equals(origin) && participants.contains(key)) targets.add(key);
                 });
                 for (InstanceIdentity target : targets) {
-                    String label = field.label().equals(field.name()) ? FieldLabels.humanize(field.name()) : field.label();
-                    matches.computeIfAbsent(target, ignored -> new ArrayList<>()).add(new Use(owner, label));
+                    matches.computeIfAbsent(target, ignored -> new ArrayList<>()).add(new Use(owner, field.name()));
                 }
             }
         }

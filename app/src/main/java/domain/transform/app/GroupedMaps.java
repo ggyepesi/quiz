@@ -12,7 +12,6 @@ import objectview.Viewable;
 import objectview.field.FieldKind;
 import objectview.field.FieldRef;
 import objectview.field.FieldRole;
-import objectview.render.FieldLabels;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
@@ -104,10 +103,14 @@ final class GroupedMaps {
         var classes = new ArrayList<ProductClass>();
         for (String name : base.allClassNames()) {
             var type = base.get(name);
-            var fields = new ArrayList<>(type.fields());
-            for (var binding : bindings) {
-                if (project.isSameOrSubclass(name, binding.owner())) fields.add(groupedField(binding));
-            }
+            var fields = type.fields().stream().map(field -> {
+                for (var binding : bindings) {
+                    if (field.name().equals(binding.use().field()) && project.isSameOrSubclass(name, binding.owner())) {
+                        return groupedField(binding, field.asFieldRef().label());
+                    }
+                }
+                return field;
+            }).toList();
             classes.add(new ProductClass(name, type.displayName(), type.baseClassName(), type.entityIdentity(),
                     type.quizInput(), type.standaloneInstances(), fields));
         }
@@ -118,16 +121,16 @@ final class GroupedMaps {
         return new ProductSchema(classes, base.memberClasses());
     }
 
-    private static ProductField groupedField(Binding binding) {
+    private static ProductField groupedField(Binding binding, String label) {
         String field = binding.use().field();
-        return ProductField.declared(FieldRef.described(field, FieldLabels.humanize(field), FieldRole.NONE,
+        return ProductField.declared(FieldRef.described(field, label, FieldRole.NONE,
                 FieldKind.REFERENCE, FieldKind.REFERENCE, binding.template().name(), true, false,
                 binding.type(), false, false, false, true, false, "", false, true));
     }
 
     private static ProductField mapField(Binding binding, String field) {
         var input = binding.input();
-        var description = FieldRef.described(field, FieldLabels.humanize(field), FieldRole.NONE,
+        var description = FieldRef.described(field, field, FieldRole.NONE,
                 FieldKind.COLLECTION, FieldKind.REFERENCE, input.displayType(), true, true,
                 input.entityClassName(), false, false, false, false, false, "", false,
                 input.renderMode().opensWithOwner());
@@ -138,7 +141,7 @@ final class GroupedMaps {
         for (var binding : bindings) {
             for (var owner : pool) {
                 if (owner.directClassNames().stream().noneMatch(type -> project.isSameOrSubclass(type, binding.owner()))
-                        || !(owner.viewFieldValues().get(binding.use().inputMap()) instanceof Map<?, ?> entries)) continue;
+                        || !(owner.viewFieldValues().get(binding.use().field()) instanceof Map<?, ?> entries)) continue;
                 var grouped = new WikidataDynamicObject(owner.getIdentifier() + "@" + binding.use().field(),
                         binding.template().name());
                 grouped.type(binding.type());
@@ -152,7 +155,7 @@ final class GroupedMaps {
                     });
                     grouped.put(output.field(), java.util.Collections.unmodifiableMap(values));
                 }
-                if (!grouped.dynamicFieldValues().isEmpty()) owner.runtimeFieldValue(binding.use().field(), grouped);
+                owner.runtimeFieldValue(binding.use().field(), grouped.dynamicFieldValues().isEmpty() ? null : grouped);
             }
         }
     }

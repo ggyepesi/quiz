@@ -64,7 +64,7 @@ class ConfigurationGraphOverviewTest {
             assertTrue(shown.model().edges().stream().allMatch(edge ->
                     edge.directed() && shown.details().containsKey(edge.id())));
         }
-        assertEquals("Field · Symbol", deity.model().nodes().stream().filter(node -> node.id().equals("EgyptianDeity.symbol"))
+        assertEquals("Field · symbol", deity.model().nodes().stream().filter(node -> node.id().equals("EgyptianDeity.symbol"))
                 .findFirst().orElseThrow().label());
         var memberType = edge(group, "EgyptianDeityGroup.members", "DeityGroupMember");
         assertEquals("accepts", memberType.label());

@@ -76,7 +76,7 @@ class FieldSourcePanelRowsTest {
             panel.edit(field);
             var target = panel.rankedTypeDraft();
             assertNotNull(target);
-            assertEquals("Country → Largest Settlements", target.fieldName());
+            assertEquals("Country → largestSettlements", target.fieldName());
             assertTrue(target.addTypes().test(List.of("Q532", "Q515", "Q5084")));
             assertEquals(original, List.copyOf(field.mapping().allowedTypeQids()));
             assertTrue(panel.hasUnappliedEdits());

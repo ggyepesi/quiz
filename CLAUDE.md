@@ -264,6 +264,8 @@ construct per thing produced:
 11. **The UI is the authority for user-authored configuration.** If a change can be made through
    the UI, an agent or background process must not make it on the user's behalf without explicit
    approval of that exact change. Inspection, validation and preview may not mutate.
+   Use the declared field name in cards, pickers, charts, explanations and logs. A source
+   qualifier's label belongs in the source configuration.
    *(Trigger: "the user could configure this, but I can save them the step.")*
 12. **Follow the design; a shortcut is a discussion, not a decision.** If a doc, a rule
    file or an explaining comment states how something works, read it before changing what

@@ -37,25 +37,25 @@ box DeityGroupMember
 box MaatAssessorRecord [fields folded]
 box CavernDeityEntry [fields folded]
 box Group template · Groups of Egyptian deities (EgyptianDeityGroup) [fields shown]
-box Field · Members (EgyptianDeityGroup.members)
+box Field · members (EgyptianDeityGroup.members)
 box Wikidata (datasource:Wikidata)
 box Wikipedia (datasource:Wikipedia)
-Group template · Groups of Egyptian deities (EgyptianDeityGroup) → Field · Members (EgyptianDeityGroup.members): uses as members (field)
-Field · Members (EgyptianDeityGroup.members) → DeityGroupMember: accepts (field)
-Wikidata (datasource:Wikidata) → Field · Members (EgyptianDeityGroup.members): supplies links or evidence (contribution)
-Wikipedia (datasource:Wikipedia) → Field · Members (EgyptianDeityGroup.members): 4 contributions (contribution)
-MaatAssessorRecord → Field · Members (EgyptianDeityGroup.members): review can link (default)
-CavernDeityEntry → Field · Members (EgyptianDeityGroup.members): review can link (default)
+Group template · Groups of Egyptian deities (EgyptianDeityGroup) → Field · members (EgyptianDeityGroup.members): uses as members (field)
+Field · members (EgyptianDeityGroup.members) → DeityGroupMember: accepts (field)
+Wikidata (datasource:Wikidata) → Field · members (EgyptianDeityGroup.members): supplies links or evidence (contribution)
+Wikipedia (datasource:Wikipedia) → Field · members (EgyptianDeityGroup.members): 4 contributions (contribution)
+MaatAssessorRecord → Field · members (EgyptianDeityGroup.members): review can link (default)
+CavernDeityEntry → Field · members (EgyptianDeityGroup.members): review can link (default)
 
 ## MaatAssessorRecord fields in focus
 box EgyptianDeity [fields folded]
 box MaatAssessorRecord [fields shown]
-box Field · Row Details (MaatAssessorRecord.rowDetails)
-box Field · Groups (MaatAssessorRecord.groups)
-box Field · Deities (MaatAssessorRecord.deities)
+box Field · rowDetails (MaatAssessorRecord.rowDetails)
+box Field · groups (MaatAssessorRecord.groups)
+box Field · deities (MaatAssessorRecord.deities)
 box Group template · Groups of Egyptian deities (EgyptianDeityGroup) [fields folded]
-Field · Deities (MaatAssessorRecord.deities) → EgyptianDeity: accepts (field)
-Field · Groups (MaatAssessorRecord.groups) → Group template · Groups of Egyptian deities (EgyptianDeityGroup): member of (field)
-MaatAssessorRecord → Field · Row Details (MaatAssessorRecord.rowDetails): has field (field)
-MaatAssessorRecord → Field · Groups (MaatAssessorRecord.groups): has field (field)
-MaatAssessorRecord → Field · Deities (MaatAssessorRecord.deities): has field (field)
+Field · deities (MaatAssessorRecord.deities) → EgyptianDeity: accepts (field)
+Field · groups (MaatAssessorRecord.groups) → Group template · Groups of Egyptian deities (EgyptianDeityGroup): member of (field)
+MaatAssessorRecord → Field · rowDetails (MaatAssessorRecord.rowDetails): has field (field)
+MaatAssessorRecord → Field · groups (MaatAssessorRecord.groups): has field (field)
+MaatAssessorRecord → Field · deities (MaatAssessorRecord.deities): has field (field)

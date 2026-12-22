@@ -18,21 +18,21 @@ EgyptianDeity
       When: Generate, Enrich: sets identity and names
     - Wikipedia article — configured at EgyptianDeity → Source links — Build: 1 · Generate project; 6 · Generate project
       When: Generate, Enrich: retains source evidence
-  Fills fields: Image ← P18 · Domain ← P2925 · Iconographic Symbol ← P4185 · Father ← P22 · Mother ← P25 · Spouse ← P26 · Child ← P40 · Sibling ← P3373 · Part Of ← P361 · Equivalent ← P460 · Worshipped By ← P1049 · Symbolized By ← P4878
+  Fills fields: image ← P18 · domain ← P2925 · iconographicSymbol ← P4185 · father ← P22 · mother ← P25 · spouse ← P26 · child ← P40 · sibling ← P3373 · partOf ← P361 · equivalent ← P460 · worshippedBy ← P1049 · symbolizedBy ← P4878
     How: Matches the Wikidata item by QID and reads its configured properties.
     When: Generate, Enrich: fills the field
-    - Image ← P18 — configured at EgyptianDeity → Fields → image → Statement property — Build: 1 · Generate project; 6 · Generate project
-    - Domain ← P2925 — configured at EgyptianDeity → Fields → domain → Statement property — Build: 1 · Generate project; 6 · Generate project
-    - Iconographic Symbol ← P4185 — configured at EgyptianDeity → Fields → iconographicSymbol → Statement property — Build: 1 · Generate project; 6 · Generate project
-    - Father ← P22 — configured at EgyptianDeity → Fields → father → Statement property — Build: 1 · Generate project; 6 · Generate project
-    - Mother ← P25 — configured at EgyptianDeity → Fields → mother → Statement property — Build: 1 · Generate project; 6 · Generate project
-    - Spouse ← P26 — configured at EgyptianDeity → Fields → spouse → Statement property — Build: 1 · Generate project; 6 · Generate project
-    - Child ← P40 — configured at EgyptianDeity → Fields → child → Statement property — Build: 1 · Generate project; 6 · Generate project
-    - Sibling ← P3373 — configured at EgyptianDeity → Fields → sibling → Statement property — Build: 1 · Generate project; 6 · Generate project
-    - Part Of ← P361 — configured at EgyptianDeity → Fields → partOf → Statement property — Build: 1 · Generate project; 6 · Generate project
-    - Equivalent ← P460 — configured at EgyptianDeity → Fields → equivalent → Statement property — Build: 1 · Generate project; 6 · Generate project
-    - Worshipped By ← P1049 — configured at EgyptianDeity → Fields → worshippedBy → Statement property — Build: 1 · Generate project; 6 · Generate project
-    - Symbolized By ← P4878 — configured at EgyptianDeity → Fields → symbolizedBy → Statement property — Build: 1 · Generate project; 6 · Generate project
+    - image ← P18 — configured at EgyptianDeity → Fields → image → Statement property — Build: 1 · Generate project; 6 · Generate project
+    - domain ← P2925 — configured at EgyptianDeity → Fields → domain → Statement property — Build: 1 · Generate project; 6 · Generate project
+    - iconographicSymbol ← P4185 — configured at EgyptianDeity → Fields → iconographicSymbol → Statement property — Build: 1 · Generate project; 6 · Generate project
+    - father ← P22 — configured at EgyptianDeity → Fields → father → Statement property — Build: 1 · Generate project; 6 · Generate project
+    - mother ← P25 — configured at EgyptianDeity → Fields → mother → Statement property — Build: 1 · Generate project; 6 · Generate project
+    - spouse ← P26 — configured at EgyptianDeity → Fields → spouse → Statement property — Build: 1 · Generate project; 6 · Generate project
+    - child ← P40 — configured at EgyptianDeity → Fields → child → Statement property — Build: 1 · Generate project; 6 · Generate project
+    - sibling ← P3373 — configured at EgyptianDeity → Fields → sibling → Statement property — Build: 1 · Generate project; 6 · Generate project
+    - partOf ← P361 — configured at EgyptianDeity → Fields → partOf → Statement property — Build: 1 · Generate project; 6 · Generate project
+    - equivalent ← P460 — configured at EgyptianDeity → Fields → equivalent → Statement property — Build: 1 · Generate project; 6 · Generate project
+    - worshippedBy ← P1049 — configured at EgyptianDeity → Fields → worshippedBy → Statement property — Build: 1 · Generate project; 6 · Generate project
+    - symbolizedBy ← P4878 — configured at EgyptianDeity → Fields → symbolizedBy → Statement property — Build: 1 · Generate project; 6 · Generate project
 MaatAssessorRecord
   Identity and names: Wikidata id (QID) · Label · Also known as
     How: Uses the Wikidata item’s QID as its identity.
@@ -57,18 +57,18 @@ EgyptianDeityGroup
     - Wikidata id (QID) — configured at EgyptianDeityGroup → Identity — Build: 1 · Generate project; 6 · Generate project
     - Label — configured at EgyptianDeityGroup → Display name — Build: 1 · Generate project; 6 · Generate project
     - Also known as — configured at EgyptianDeityGroup → Display name — Build: 1 · Generate project; 6 · Generate project
-  Links existing instances: Members ← Listed members (group-side list); Members with part of group (member-side claims); Members of group (member-side claims)
+  Links existing instances: members ← Listed members (group-side list); Members with part of group (member-side claims); Members of group (member-side claims)
     How: Starts at the item matched by QID and follows the configured statement paths.
     When: Generate, Enrich: links already-loaded instances
-    - Members ← Listed members (group-side list); Members with part of group (member-side claims); Members of group (member-side claims) — configured at EgyptianDeityGroup → Fields → members → 3 bounded relation routes — Build: 1 · Generate project; 6 · Generate project
+    - members ← Listed members (group-side list); Members with part of group (member-side claims); Members of group (member-side claims) — configured at EgyptianDeityGroup → Fields → members → 3 bounded relation routes — Build: 1 · Generate project; 6 · Generate project
 == Wikipedia ==
 EgyptianDeity
-  Fills fields: Summary ← lead sentence · Symbol ← Infobox: Symbol
+  Fills fields: summary ← lead sentence · symbol ← Infobox: Symbol
     How: Follows the Wikipedia article link supplied by Wikidata. Reads configured parts of the article.
     When: Generate, Enrich: fills the field
-    - Summary ← lead sentence — configured at EgyptianDeity → Fields → summary → Article introduction — Build: 1 · Generate project; 6 · Generate project
-    - Symbol ← Infobox: Symbol — configured at EgyptianDeity → Fields → symbol → Infobox value — Build: 1 · Generate project; 6 · Generate project
-  Evidence for Associated Animal: English Wikipedia categories 23 exact mapping(s)
+    - summary ← lead sentence — configured at EgyptianDeity → Fields → summary → Article introduction — Build: 1 · Generate project; 6 · Generate project
+    - symbol ← Infobox: Symbol — configured at EgyptianDeity → Fields → symbol → Infobox value — Build: 1 · Generate project; 6 · Generate project
+  Evidence for associatedAnimal: English Wikipedia categories 23 exact mapping(s)
     How: Follows the Wikipedia article link supplied by Wikidata. Wikipedia categories
     When: Generate: retains source evidence; Enrich: retains source evidence; Find data review: proposes changes for review
     - English Wikipedia categories 23 exact mapping(s) — configured at EgyptianDeity → Fields → associatedAnimal → Wikipedia categories — Build: 1 · Generate project; 6 · Generate project
@@ -77,7 +77,7 @@ EgyptianDeityGroup
     How: Reads direct articles in the configured category and resolves their Wikidata QIDs.
     When: Generate: decides which instances exist
     - Groups of Egyptian deities — configured at EgyptianDeityGroup → Population — Build: 1 · Generate project; 6 · Generate project
-  Evidence for Members: table “List of names, provenances and tasks (Wilkinson et al)” · table “Deities of the first eleven caves (Hart)” for Q48803719 · table “Deities in the 10th cavern (Wilkinson)” for Q48803719 · Infobox row: Members (group-side list) · Wikipedia (English): Theban Triad (group-side list)
+  Evidence for members: table “List of names, provenances and tasks (Wilkinson et al)” · table “Deities of the first eleven caves (Hart)” for Q48803719 · table “Deities in the 10th cavern (Wilkinson)” for Q48803719 · Infobox row: Members (group-side list) · Wikipedia (English): Theban Triad (group-side list)
     How: Follows the Wikipedia article link supplied by Wikidata. Article table-row instances
          Follows the Wikipedia article link supplied by Wikidata. Reads links from the configured infobox row.
          Uses the exact sentence selected in curation. Build reads its Wikipedia article only if no copy is retained.

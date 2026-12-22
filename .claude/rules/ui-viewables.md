@@ -153,7 +153,7 @@ top-level rows are the actual root groups. For example,
 league and stadium groups share **Sport Team groups**, and **SportTeam** shows all team cards.
 Links from **Members** go to the corresponding class panel. The **Children** tab navigates
 between group nodes in the outline. When a membership policy decides the group list,
-the source record labels its acquired values **Membership candidates**. The group's
+the source record shows its acquired values under the declared field name. The group's
 **Members** tab shows the saved list with any curation applied.
 A **Group template** chooses a class or named population for its group records. It
 configures the member class and Members source independently of the outline. The outline can

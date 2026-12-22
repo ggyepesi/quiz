@@ -22,7 +22,6 @@ import wikidata.WikidataBatchFailureClassifier;
 import wikidata.WikidataSparqlClient;
 import wikidata.explore.CommonsMedia;
 import domain.compile.filter.WikidataValueFilter;
-import objectview.render.FieldLabels;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -1469,11 +1468,11 @@ public class RuleTreeExtractor {
             }
         }
         if (parents.isEmpty()) return new EdgeResult(edge, Map.of());
-        String field = FieldLabels.humanize(edge.fieldName());
+        String field = edge.fieldName();
         int limit = edge.childNode().limit();
         List<RuleIncludedField> outgoing = edgeOutgoingFields(edge);
         try (GenerationLog.Group group = progress.group(field + " for " + parents.size()
-                + " " + FieldLabels.humanize(parentClass) + " instances"
+                + " " + parentClass + " instances"
                 + (limit > 0 ? " · up to " + limit + " each" : ""))) {
             reportEdgeProgress(group, 0, parents.size(), 0, 0);
             EdgeResult result = loadEdgeQueries(parentClass, edge, parents, outgoing, group);
@@ -1511,7 +1510,7 @@ public class RuleTreeExtractor {
             throw interrupted;
         } catch (Exception failed) {
             childQueryFailures.incrementAndGet();
-            progress.message("WARNING: Could not start " + FieldLabels.humanize(edge.fieldName())
+            progress.message("WARNING: Could not start " + edge.fieldName()
                     + ": " + failed.getMessage() + "\n");
             return new EdgeResult(edge, Map.of());
         }
@@ -1568,7 +1567,7 @@ public class RuleTreeExtractor {
 
         int failed = edgeFailures.get();
         if (failed > 0) {
-            progress.message("Could not check " + FieldLabels.humanize(edge.fieldName())
+            progress.message("Could not check " + edge.fieldName()
                     + " for " + failed + " of " + parents.size() + " instances.\n");
         }
         return new EdgeResult(edge, childrenByParent);

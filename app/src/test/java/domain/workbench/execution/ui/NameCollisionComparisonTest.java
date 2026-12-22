@@ -58,8 +58,8 @@ class NameCollisionComparisonTest {
             var comparison = namedPanel(panel, "nameCollisions.cards");
             assertEquals(comparison.getComponent(0).getY(), comparison.getComponent(1).getY());
             assertTrue(comparison.getComponent(0).getX() < comparison.getComponent(1).getX());
-            assertEquals(Set.of("Capitals", "Settlements"), Set.copyOf(linkFields(comparison.getComponent(0))));
-            assertEquals(List.of("Settlements"), linkFields(comparison.getComponent(1)),
+            assertEquals(Set.of("capitals", "settlements"), Set.copyOf(linkFields(comparison.getComponent(0))));
+            assertEquals(List.of("settlements"), linkFields(comparison.getComponent(1)),
                     "A repeated link counts once and a different class with the same ID does not match.");
             var link = links(comparison.getComponent(0)).getFirst();
             Point click = new Point(link.getWidth() - 10, 8);
@@ -100,7 +100,7 @@ class NameCollisionComparisonTest {
             var cali = columnsById(panel);
             assertEquals(Set.of("Q51103", "Q23696223"), cali.keySet());
             for (var column : cali.values()) {
-                assertEquals(List.of("Largest Settlements"), linkFields(column));
+                assertEquals(List.of("largestSettlements"), linkFields(column));
                 assertEquals(List.of("Colombia"), linkNames(column));
             }
 
@@ -112,7 +112,7 @@ class NameCollisionComparisonTest {
             assertEquals(Set.of("Q30963", "Q34692"), columns.keySet());
             assertNotSame(columns.get("Q30963"), columns.get("Q34692"));
             for (var column : columns.values()) {
-                assertEquals(List.of("Capitals", "Largest Settlements"), linkFields(column));
+                assertEquals(List.of("capitals", "largestSettlements"), linkFields(column));
             }
             assertEquals(List.of("Norfolk Island", "Norfolk Island"), linkNames(columns.get("Q30963")));
             assertEquals(List.of("Jamaica", "Jamaica"), linkNames(columns.get("Q34692")));

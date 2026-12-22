@@ -12,7 +12,6 @@ import domain.transform.app.LinkedDomains.CardIndex;
 import wikidata.ui.WikidataLinks;
 
 import objectview.demo.MultiView;
-import objectview.render.FieldLabels;
 import objectview.render.GroupView;
 import objectview.render.RenderContext;
 import objectview.Viewable;
@@ -485,7 +484,7 @@ public class QueryObjectResultPanel
             }
         }
         configuredGroups.forEach((key, group) -> multi.addWideSection(key,
-                group.groupClass().isBlank() ? FieldLabels.humanize(group.memberClass()) + " groups"
+                group.groupClass().isBlank() ? group.memberClass() + " groups"
                         : group.root().getDisplayName(),
                 () -> groupView(group, multi.context()), group.independentTargets()));
         multi.build(1);
@@ -503,8 +502,8 @@ public class QueryObjectResultPanel
                     .distinct().limit(2).toList();
             boolean singleType = memberTypes.size() == 1;
             if (singleType) memberClass = memberTypes.getFirst();
-            tabs = new GroupView.GroupTabs(FieldLabels.humanize(group.outlineField()),
-                    singleType ? FieldLabels.humanize(memberClass) + " members" : "Members",
+            tabs = new GroupView.GroupTabs(group.outlineField(),
+                    singleType ? memberClass + " members" : "Members",
                     schemaDomain == null ? null : schemaDomain.configSample(group.groupClass()),
                     schemaDomain == null ? null : schemaDomain.fieldTypes(group.groupClass()));
         }

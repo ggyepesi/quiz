@@ -2429,8 +2429,7 @@
   "entityRepresentationRules" : [ "java.util.ArrayList", [ ] ],
   "groupedMapUses" : [ "java.util.ArrayList", [ {
     "ownerClassId" : "decl:6a3797f1-a16c-4937-8469-fdff203041ca",
-    "field" : "countriesByPoliticalStatus",
-    "inputMap" : "languageOfCountries",
+    "field" : "languageOfCountries",
     "templateProject" : "Countries",
     "templateId" : "decl:41955f59-ff51-480d-89ec-cb7753539a22"
   } ] ],

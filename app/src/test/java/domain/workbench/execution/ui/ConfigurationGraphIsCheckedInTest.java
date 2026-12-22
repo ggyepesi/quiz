@@ -42,7 +42,7 @@ class ConfigurationGraphIsCheckedInTest {
         var ogdoad = foldedView.model().edges().stream().filter(edge -> edge.sourceId().equals("selection:Ogdoad only")
                 && edge.targetId().equals("OgdoadMemberAdmission")).findFirst().orElseThrow();
         assertTrue(foldedView.details().get(ogdoad.id()).path() instanceof ConfigurationPaths.GraphProducer);
-        assertTrue(group.contains("Group template · Groups of Egyptian deities (EgyptianDeityGroup) → Field · Members (EgyptianDeityGroup.members): uses as members (field)"), group);
+        assertTrue(group.contains("Group template · Groups of Egyptian deities (EgyptianDeityGroup) → Field · members (EgyptianDeityGroup.members): uses as members (field)"), group);
         assertTrue(assessor.contains("MaatAssessorRecord.groups) → Group template · Groups of Egyptian deities"), assessor);
         assertTrue(cavern.contains("CavernDeityEntry.groups) → Group template · Groups of Egyptian deities"), cavern);
 

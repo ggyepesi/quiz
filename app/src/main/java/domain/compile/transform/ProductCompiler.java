@@ -3,7 +3,6 @@ package domain.compile.transform;
 import objectview.Viewable;
 import objectview.field.FieldKind;
 import objectview.field.FieldRef;
-import objectview.render.FieldLabels;
 import domain.transform.app.ProductClass;
 import domain.transform.app.ProductDomain;
 import domain.transform.app.ProductField;
@@ -366,15 +365,7 @@ public final class ProductCompiler {
         String nested = reference ? target : null;
         ProductField field = new ProductField(f.name(), label, reference, collection, nested, structural,
                 type == FieldType.ENTITY);
-        String heading = f.corroboratedMembership() ? "Membership candidates" : f.name();
-        if (owner.reifiesStatements() && f.unclassedEntity() && f.mapping().isQualifier()) {
-            String qualifierLabel = f.mapping().qualifierLabel();
-            // The authored field name can retain the source label or give the value a domain name.
-            if (FieldLabels.humanize(f.name()).equalsIgnoreCase(qualifierLabel)) {
-                heading = FieldLabels.humanize(qualifierLabel);
-            }
-        }
-        var declaration = f.renderMode().describe(field.describe(heading), ownerReference
+        var declaration = f.renderMode().describe(field.asFieldRef(), ownerReference
                 ? objectview.field.FieldRole.OWNER : objectview.field.FieldRole.NONE);
         if (reference && declaration.opensWithOwner()
                 && f.mapping().productionKind() == FieldProductionKind.INVERT) {

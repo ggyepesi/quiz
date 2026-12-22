@@ -34,7 +34,6 @@ import domain.provenance.WikipediaSource;
 import domain.runtime.WikidataDynamicObject;
 import domain.transform.GroupSource;
 import objectview.field.LinkedTextSequence;
-import objectview.render.FieldLabels;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -290,7 +289,7 @@ public final class ConfiguredGroups {
 
             var template = outlines.get(scope.memberType());
             var root = MultiRootGroup.container(outlineRoots(children),
-                    FieldLabels.humanize(scope.memberType()) + " groups",
+                    scope.memberType() + " groups",
                     template == null ? List.of() : template.root().getMembers());
             outlines.put(scope.memberType(), template == null
                     ? new Binding("", scope.memberType(), "", "", root)

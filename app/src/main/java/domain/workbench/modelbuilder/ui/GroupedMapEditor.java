@@ -3,7 +3,6 @@ package domain.workbench.modelbuilder.ui;
 import dataset.DomainStorage;
 import domain.config.DeclarationIds;
 import domain.config.DomainReference;
-import domain.config.FieldCardinality;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedFieldModel;
 import domain.config.GeneratedProjectModel;
@@ -120,7 +119,7 @@ final class GroupedMapEditor {
         private void showType(GeneratedProjectModel project) {
             var group = project.findGroupTemplate(currentGroups().templateId());
             var member = group == null ? null : group.memberClass(project);
-            keyType.setText("Map<" + (member == null ? "group member" : member.className()) + ", T> · T comes from the input map");
+            keyType.setText("Map<" + (member == null ? "group member" : member.className()) + ", T> · T comes from the statement backlink");
         }
 
         private TemplateGroupSnapshot currentGroups() { return ((Groups) groupTemplate.getSelectedItem()).snapshot(); }
@@ -185,16 +184,15 @@ final class GroupedMapEditor {
                                          GroupedMapTemplate.Use original) {
         var choices = project.declaredClasses().stream().filter(owner -> !owner.isImported())
                 .flatMap(owner -> owner.effectiveFields(project).stream()
-                        .filter(field -> field.cardinality() == FieldCardinality.MAP).map(field -> new Input(owner, field)))
+                        .filter(GroupedMapTemplate::isBacklink).map(field -> new Input(owner, field)))
                 .toArray(Input[]::new);
         if (choices.length == 0) {
-            warning(parent, USE_TITLE, "This project has no typed map fields.");
+            warning(parent, USE_TITLE, "This project has no typed statement backlinks.");
             return null;
         }
         var form = new JPanel(new GridBagLayout());
         var c = constraints();
         var input = new JComboBox<>(choices);
-        var name = new JTextField(original == null ? "" : original.field(), 24);
         var templates = new JComboBox<GroupedMapTemplate>();
         var templateProject = new JLabel();
         var output = new JLabel();
@@ -224,7 +222,7 @@ final class GroupedMapEditor {
         if (original != null) {
             for (var choice : choices) {
                 if (choice.owner().declarationId().equals(original.ownerClassId())
-                        && choice.field().name().equals(original.inputMap())) input.setSelectedItem(choice);
+                        && choice.field().name().equals(original.field())) input.setSelectedItem(choice);
             }
         }
         refresh.run();
@@ -234,17 +232,16 @@ final class GroupedMapEditor {
             }
         }
         input.addActionListener(event -> refresh.run());
-        GridBagUtils.labeledRow(form, c, 0, "Input map", input);
-        GridBagUtils.labeledRow(form, c, 1, "Field name", name);
-        GridBagUtils.labeledRow(form, c, 2, "Template project", templateProject);
-        GridBagUtils.labeledRow(form, c, 3, "Map template", templates);
-        GridBagUtils.labeledRow(form, c, 4, "Output field type", output);
+        GridBagUtils.labeledRow(form, c, 0, "Statement backlink", input);
+        GridBagUtils.labeledRow(form, c, 1, "Template project", templateProject);
+        GridBagUtils.labeledRow(form, c, 2, "Map template", templates);
+        GridBagUtils.labeledRow(form, c, 3, "Type of each map", output);
         while (Dialogs.confirmResizable(parent, form, USE_TITLE, null, null) == JOptionPane.OK_OPTION) {
             try {
                 var chosen = (Input) input.getSelectedItem();
                 var template = (GroupedMapTemplate) templates.getSelectedItem();
                 if (template == null) throw new IllegalArgumentException("Choose a compatible map template.");
-                return new GroupedMapTemplate.Use(chosen.owner().declarationId(), name.getText(), chosen.field().name(),
+                return new GroupedMapTemplate.Use(chosen.owner().declarationId(), chosen.field().name(),
                         groupProject(project, chosen.field()), template.id());
             } catch (IllegalArgumentException problem) {
                 warning(parent, USE_TITLE, problem.getMessage());
@@ -265,12 +262,11 @@ final class GroupedMapEditor {
                         : new GeneratedProjectModelStore().load(storage.modelFileOf(use.templateProject()));
                 var template = from.groupedMapTemplate(use.templateId());
                 return (owner == null ? "" : owner.className() + ".") + use.field()
-                        + "\nInput map · " + use.inputMap()
-                        + "\nOutput field type · " + (input == null ? "Input map unavailable" : input.displayType())
+                        + "\nType of each map · " + (input == null ? "Backlink unavailable" : input.displayType())
                         + "\nTemplate project · " + use.templateProject() + "\n\n"
                         + (template == null ? "Map template unavailable" : describeTemplate(template, readGroups(storage, from.name())));
             }
-            return "A map template creates fields from the membership of saved groups. Use it with an existing typed map.";
+            return "A map template splits an existing statement backlink into fields by saved group membership.";
         } catch (IOException unavailable) {
             return "Could not read the template or its saved groups.\n" + unavailable.getMessage();
         }

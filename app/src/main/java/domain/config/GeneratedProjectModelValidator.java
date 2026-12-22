@@ -379,16 +379,14 @@ public final class GeneratedProjectModelValidator {
             var owner = use.owner(project);
             var input = use.input(project);
             if (owner == null || owner.isImported() || input == null) {
-                problems.add(Problem.error(use.field(), "Choose a map on a class owned by this project."));
+                problems.add(Problem.error(use.field(), "Choose a typed statement backlink on a class owned by this project."));
                 continue;
             }
-            boolean collision = project.classes().stream().filter(c -> project.isSameOrSubclass(c.className(), owner.className()))
-                    .flatMap(c -> c.effectiveFields(project).stream()).anyMatch(field -> use.field().equals(field.name()));
             boolean duplicate = project.groupedMapUses().stream().filter(other -> use.field().equals(other.field()))
                     .map(other -> other.owner(project)).filter(java.util.Objects::nonNull)
                     .filter(other -> project.isSameOrSubclass(owner.className(), other.className())).count() > 1;
-            if (collision || duplicate) {
-                problems.add(Problem.error(owner.className() + "." + use.field(), "A field already uses this name."));
+            if (duplicate) {
+                problems.add(Problem.error(owner.className() + "." + use.field(), "A map template already groups this backlink."));
             }
             if (project.name().equals(use.templateProject())) {
                 var template = project.groupedMapTemplate(use.templateId());

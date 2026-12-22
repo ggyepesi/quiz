@@ -46,6 +46,8 @@ class StatementMapRefreshTest {
         var store = new GeneratedProjectModelStore();
         var model = store.load(source.modelFile("Countries"));
         var languageModel = store.load(source.modelFile("Languages"));
+        // This fixture checks the ungrouped inverse independently of political group membership.
+        languageModel.groupedMapUses().forEach(languageModel::removeGroupedMapUse);
         var zimbabwe = entity("Q954", "Zimbabwe", "Country");
         var hungary = entity("Q28", "Hungary", "Country");
         var old = entity("Q182803", "Zimbabwean dollar", "Currency");

@@ -194,8 +194,10 @@ public final class ConfigurationReferenceInventory {
             if (owner == null) continue;
             var site = new Site(SiteKind.CONFIGURATION, owner.declarationId(), owner.className(), use.field(),
                     owner.className() + "." + use.field() + " (Map templates)");
-            addField(found, site, fieldTarget(project, owner.className(), use.inputMap()),
-                    Relation.GROUPED_MAP_INPUT, "input map", true, null);
+            addField(found, site, fieldTarget(project, owner.className(), use.field()),
+                    Relation.GROUPED_MAP_INPUT, "statement backlink", true,
+                    (id, name) -> project.putGroupedMapUse(use, new GroupedMapTemplate.Use(
+                            use.ownerClassId(), name, use.templateProject(), use.templateId())));
         }
         collectRules(project, found);
         collectSelections(project, found);

@@ -28,16 +28,26 @@ final class SavedRelationshipInverses {
 
     static void apply(GeneratedProjectModel project, DomainStorage storage, List<WikidataDynamicObject> pool,
             Function<String, FieldSchema> schemas) {
-        if (storage == null) return;
         var inverts = ModelInverts.derive(project).stream()
-                .filter(invert -> project.findClass(invert.sourceType()).isReferenced()).toList();
+                .filter(invert -> storage != null && project.findClass(invert.sourceType()).isReferenced()).toList();
         var maps = new ArrayList<SavedMap>();
         for (var owner : project.classes()) {
             if (owner.isReferenced()) continue;
             for (var field : owner.fields()) {
                 var source = StatementMapFields.savedSubject(project, owner, field);
-                if (source != null) maps.add(new SavedMap(owner, field, source));
+                if (source != null && storage != null) maps.add(new SavedMap(owner, field, source));
             }
+        }
+        for (var use : project.groupedMapUses()) {
+            var field = use.input(project);
+            if (field == null) continue;
+            var details = project.resolveClass(field.entityDeclarationId(), field.entityClassName());
+            if (details == null || details.isReferenced()) continue;
+            var endpoint = StatementMapFields.resolve(project, details).subject();
+            var subject = project.findClass(endpoint.className());
+            var forward = subject.effectiveFields(project).stream()
+                    .filter(candidate -> candidate.name().equals(endpoint.fieldName())).findFirst().orElseThrow();
+            maps.add(new SavedMap(use.owner(project), field, new StatementMapFields.SavedSubject(subject, forward)));
         }
         if (inverts.isEmpty() && maps.isEmpty()) return;
         Map<String, List<WikidataDynamicObject>> localById = new HashMap<>();
@@ -67,9 +77,11 @@ final class SavedRelationshipInverses {
             }
         }
         for (var map : maps) {
-            var source = DomainReference.ofReferencedClass(map.source().owner());
-            applyMap(project, map, source, foreign.computeIfAbsent(source.domainName(), name -> load(storage, name)),
-                    pool, localById, schemas);
+            var source = map.source().owner().isReferenced()
+                    ? DomainReference.ofReferencedClass(map.source().owner()) : null;
+            var subjects = source == null ? pool
+                    : foreign.computeIfAbsent(source.domainName(), name -> load(storage, name));
+            applyMap(project, map, source, subjects, pool, localById, schemas);
         }
     }
 
@@ -81,17 +93,21 @@ final class SavedRelationshipInverses {
         var detailsType = project.resolveClass(map.field().entityDeclarationId(), map.field().entityClassName());
         Map<WikidataDynamicObject, Map<WikidataDynamicObject, WikidataDynamicObject>> reverse = new IdentityHashMap<>();
         for (var original : originals) {
-            if (!original.directClassNames().contains(address.className())
-                    || !(original.get(map.source().field().name()) instanceof Map<?, ?> entries)) continue;
-            var key = WikidataDynamicObject.domainReference(original.getIdentifier(), original.getDisplayName(), address);
+            boolean subject = address == null ? isInstanceOf(original, map.source().owner().className(), project)
+                    : original.directClassNames().contains(address.className());
+            if (!subject || !(original.get(map.source().field().name()) instanceof Map<?, ?> entries)) continue;
+            var key = address == null ? original
+                    : WikidataDynamicObject.domainReference(original.getIdentifier(), original.getDisplayName(), address);
             for (var entry : entries.entrySet()) {
                 if (!(entry.getKey() instanceof WikidataDynamicObject foreignKey)
-                        || !(entry.getValue() instanceof WikidataDynamicObject details)
-                        || !isLinkTo(foreignKey, project.name(), map.owner().className())) continue;
+                        || !(entry.getValue() instanceof WikidataDynamicObject details)) continue;
+                boolean matches = address == null ? isInstanceOf(foreignKey, map.owner().className(), project)
+                        : isLinkTo(foreignKey, project.name(), map.owner().className());
+                if (!matches) continue;
                 var local = localTarget(foreignKey.getIdentifier(), map.owner().className(), project, localById);
                 if (local == null) continue;
                 reverse.computeIfAbsent(local, ignored -> new LinkedHashMap<>()).put(key,
-                        projectRecord(details, detailsType, project, localById, schemas));
+                        address == null ? details : projectRecord(details, detailsType, project, localById, schemas));
             }
         }
         for (var instance : pool) {

@@ -847,7 +847,7 @@ subjects from Person
   label: Groups from
   combo: 1 item(s)
   label: Output type
-  label: Map · T comes from the input map
+  label: Map · T comes from the statement backlink
   label: Field name
   text: [countries]
   label: Keep keys in
@@ -973,13 +973,13 @@ subjects from Person
   text: [5]
   label: Rank by:
   piece: OrderedChoiceList
-    list: [Use the configured type order, Population · descending · missing last]
+    list: [Use the configured type order, population · descending · missing last]
     button: Add criterion…
     button: Remove  (disabled)
     button: Up  (disabled)
     button: Down  (disabled)
   label: Also rank values from:
-  button: Capitals
+  button: capitals
   label: Found on:
   combo: 2 item(s)
   button: Examples…
@@ -988,7 +988,7 @@ subjects from Person
 
 == Discovery - add types to the ranked field draft ==
   label: Classification of human settlements (Q98966309): 2 member(s) by direct P31; showing all 2.
-  button: Add selected to Country → Largest Settlements  (disabled)
+  button: Add selected to Country → largestSettlements  (disabled)
   label: ▼ Search / sort / view
   button: ← Back  (disabled)
   button: Search Config...

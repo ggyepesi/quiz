@@ -11,7 +11,6 @@ import domain.datasource.api.BindingScope;
 import domain.datasource.api.SourceEffect;
 import domain.datasource.api.SourceExecutionPlan;
 import domain.workbench.ui.OrderedChoiceList;
-import objectview.render.FieldLabels;
 
 import javax.swing.ButtonGroup;
 import javax.swing.JPanel;
@@ -50,7 +49,7 @@ final class EnrichScopePanel extends JPanel {
         descriptions = descriptions(model, sources);
         relationships.forEach((field, example) -> descriptions.put(field,
                 model.findClass(field.className()).displayClassName() + " · "
-                        + FieldLabels.humanize(field.path()) + " — replace values and rebuild backlinks"));
+                        + field.path() + " — replace values and rebuild backlinks"));
         var choices = new JPanel(new FlowLayout(FlowLayout.LEADING));
         var group = new ButtonGroup();
         group.add(whole);
@@ -85,7 +84,7 @@ final class EnrichScopePanel extends JPanel {
                             && families.stream().noneMatch(family -> family.configured(plan))) return null;
                     String reads = plan.steps().stream().map(step -> step.effect().reads())
                             .filter(text -> !text.isBlank()).distinct().collect(Collectors.joining(", "));
-                    String text = clazz.displayClassName() + " · " + FieldLabels.humanize(field.path())
+                    String text = clazz.displayClassName() + " · " + field.path()
                             + (reads.isEmpty() ? "" : " — reads " + reads);
                     return new Described(field, clazz.displayClassName(), text);
                 })

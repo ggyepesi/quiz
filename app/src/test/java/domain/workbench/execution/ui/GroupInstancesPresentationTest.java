@@ -599,7 +599,7 @@ class GroupInstancesPresentationTest {
             var group = find(panel, GroupView.class, value -> true);
             var host = find(group, GroupMembersView.class, value -> true);
             var tabs = find(group, JTabbedPane.class, value -> "objectview.group.tabs".equals(value.getName()));
-            assertEquals("Child Taxa", tabs.getTitleAt(0));
+            assertEquals("childTaxa", tabs.getTitleAt(0));
             assertEquals("Tree members", tabs.getTitleAt(1));
             assertEquals(2, tabs.getTabCount());
             assertNull(find(group.getMainPanel(), javax.swing.JToggleButton.class,
@@ -629,7 +629,7 @@ class GroupInstancesPresentationTest {
             assertEquals("Q25350", sourceIdentifier(group.selectedGroup()));
             assertNotNull(descriptionLink(group, "Abies"));
             assertNull(find(group.getMainPanel(), Card.class, value -> true));
-            assertEquals(group.selectedGroup().getChildren().isEmpty() ? -1 : 0, tabs.indexOfTab("Child Taxa"));
+            assertEquals(group.selectedGroup().getChildren().isEmpty() ? -1 : 0, tabs.indexOfTab("childTaxa"));
 
             family.setText("Abietoideae");
             assertNotNull(descriptionLink(group, "Abietoideae"));

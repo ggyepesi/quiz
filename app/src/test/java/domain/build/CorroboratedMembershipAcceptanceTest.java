@@ -296,11 +296,11 @@ class CorroboratedMembershipAcceptanceTest {
             var owner = Fixture.get(server, "/api/viewable/DeityGroup/" + example.qid());
             for (var field : owner.path("fields")) {
                 if (!"members".equals(field.path("name").asText())) continue;
-                assertEquals("Membership candidates", field.path("heading").asText());
+                assertEquals("members", field.path("heading").asText("members"));
                 assertEquals(2, field.path("refs").size());
                 return null;
             }
-            return fail("The Ennead card should show the acquired candidates with their own heading.");
+            return fail("The Ennead card should show the acquired candidates under the declared field name.");
         });
 
         var changed = nine.subList(0, nine.size() - 1);

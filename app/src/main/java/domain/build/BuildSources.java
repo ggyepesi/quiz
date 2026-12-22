@@ -22,7 +22,6 @@ import domain.datasource.api.acquisition.PopulationRequest;
 import domain.datasource.wikipedia.WikipediaDatasourceProvider;
 import domain.membership.CorroboratedMembership.Kind;
 import domain.membership.CorroboratedMembership.WikipediaSentenceList;
-import objectview.render.FieldLabels;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -351,7 +350,7 @@ public final class BuildSources {
             if (input.isBlank()) input = step.effect().reads();
             if (scope == BindingScope.CLASS_POPULATION) input = populationDescription(model, step, input);
             String output = scope == BindingScope.FIELD_VALUE
-                    ? FieldLabels.humanize(field) : "";
+                    ? field : "";
             if (role == Role.EVIDENCE && !output.isBlank()) output = "evidence for " + output;
             add(sources, new SourceKey(provider, provider.displayName()), group,
                     new Mapping(step, site, input, output, target.description(), field, location, step.effect(),
@@ -373,7 +372,7 @@ public final class BuildSources {
                             new ContributionMethod("Selected membership sentence",
                                     CorroboratedMembershipInputs.SELECTED_SENTENCE_RULE), List.of()),
                     new Mapping(null, null, document + " (" + Kind.GROUP_LIST.label() + ")",
-                            "evidence for " + FieldLabels.humanize(field), target, field,
+                            "evidence for " + field, target, field,
                             "Saved curation → " + document + " → selected membership sentence",
                             effect, List.of(), List.of(),
                             placements.stream().filter(p -> p.stage() == SourceEffect.Stage.BUILD).toList(), null));

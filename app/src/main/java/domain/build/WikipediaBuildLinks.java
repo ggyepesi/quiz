@@ -402,7 +402,7 @@ public final class WikipediaBuildLinks {
                     + " in " + replacement.article() + ".");
             if (!replacement.setAside().isEmpty()) {
                 log.accept(replacement.owner().getDisplayName() + " — "
-                        + objectview.render.FieldLabels.humanize(replacement.field())
+                        + replacement.field()
                         + ": set aside " + String.join(", ", replacement.setAside())
                         + " because the cited Wikipedia row does not name them."
                         + (replacement.previousSource().isEmpty() ? ""

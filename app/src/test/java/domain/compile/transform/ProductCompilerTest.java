@@ -7,6 +7,7 @@ import domain.DomainField;
 import domain.curation.Correction;
 import domain.curation.Corrections;
 import objectview.field.FieldPath;
+import quiz.web.ViewableJson;
 import objectview.field.FieldSet;
 import objectview.media.MediaValueData;
 import objectview.viewconfig.FieldTypeSource;
@@ -239,6 +240,26 @@ class ProductCompilerTest {
                 domain.fieldTypes("EgyptianDeity").field("associatedAnimal").typeLabel());
         assertSame(cat, ((List<?>) bastet.get("associatedAnimal")).getFirst(),
                 "the entity must not collapse to its display-name text");
+    }
+
+    @Test void statementQualifiersKeepTheDeclaredFieldNameOnDesktopAndWeb() {
+        var project = model();
+        var qualifier = project.findClass("Nomination")
+                .addField("subjectHasRole", FieldType.ENTITY, FieldCardinality.SINGLE);
+        qualifier.unclassedEntity(true);
+        qualifier.mapping().qualifierPid("P2868");
+        qualifier.mapping().qualifierLabel("subject has role");
+        var instances = pool();
+        var nomination = instances.stream().filter(value -> value.typeName().equals("Nomination"))
+                .findFirst().orElseThrow();
+        nomination.put(qualifier.name(), new WikidataDynamicObject("Q1", "Example role"));
+
+        var domain = ProductCompiler.compile(project, instances);
+        assertEquals(qualifier.name(), domain.fieldSchema("Nomination").field(qualifier.name()).label());
+        var web = ViewableJson.fieldOf(nomination, qualifier.name());
+        assertNotNull(web);
+        assertEquals(qualifier.name(), web.name());
+        assertNull(web.heading(), "The web uses the declared name when it has no separate heading");
     }
 
     @Test void ownedClassOwnerRemainsAPolymorphicReference() {

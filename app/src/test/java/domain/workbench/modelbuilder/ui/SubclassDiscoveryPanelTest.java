@@ -361,7 +361,7 @@ class SubclassDiscoveryPanelTest {
                         new MembershipTypeCandidate.Member("Q3957", "Town")));
         onEdt(() -> {
             List<String> transferred = new ArrayList<>();
-            var draft = new FieldSourcePanel.RankedTypeDraft("Country → Largest Settlements", transferred::addAll);
+            var draft = new FieldSourcePanel.RankedTypeDraft("Country → largestSettlements", transferred::addAll);
             var view = (javax.swing.JPanel) SubclassDiscoveryPanel.previewView(result, draft);
             var layout = (BorderLayout) view.getLayout();
             var preview = (SearchableView) layout.getLayoutComponent(BorderLayout.CENTER);

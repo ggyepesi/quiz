@@ -8,7 +8,6 @@ import objectview.field.FieldSet;
 import objectview.field.NumericValues;
 import objectview.field.ValueText;
 import objectview.plan.ObjectPlan;
-import objectview.render.FieldLabels;
 import objectview.render.RenderContext;
 
 import javax.swing.JPanel;
@@ -100,7 +99,7 @@ final class PairedCollectionChart extends JPanel {
         int height = (metrics.getHeight() + 4) * (rows.size() + 4);
         setPreferredSize(new Dimension(420, height));
         setMinimumSize(new Dimension(216, height));
-        getAccessibleContext().setAccessibleName(FieldLabels.humanize(title));
+        getAccessibleContext().setAccessibleName(title);
         getAccessibleContext().setAccessibleDescription(
                 "Both axes run from " + minimumLabel + " to " + maximumLabel + ". "
                         + rows.stream().map(row -> row.label() + ", left " + accessibleValue(row.left())
@@ -122,9 +121,9 @@ final class PairedCollectionChart extends JPanel {
         int plotWidth = Math.max(0, leftOrigin - valueWidth - 4);
         int y = metrics.getAscent() + 2;
         graphics.setColor(getForeground());
-        center(graphics, metrics, fit(metrics, FieldLabels.humanize(chart.leftField()), leftOrigin),
+        center(graphics, metrics, fit(metrics, chart.leftField(), leftOrigin),
                 leftOrigin / 2, y);
-        center(graphics, metrics, fit(metrics, FieldLabels.humanize(chart.rightField()), getWidth() - rightOrigin),
+        center(graphics, metrics, fit(metrics, chart.rightField(), getWidth() - rightOrigin),
                 (rightOrigin + getWidth()) / 2, y);
         for (Row row : rows) {
             y += rowHeight;

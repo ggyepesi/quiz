@@ -229,15 +229,11 @@ public final class OwnedComponents {
 
     /** The owner's display name is the neutral default. The component's class and its
      *  production site are structural facts carried by {@code type} and {@code typeKey};
-     *  repeating the humanized field name here leaks them into domain data. */
+     *  repeating the field name here leaks them into domain data. */
     private static String partName(
             WikidataDynamicObject owner, GeneratedFieldModel field) {
         String ownerName = owner.getDisplayName();
-        String site = objectview.render.FieldLabels.humanize(field.name());
-        if (ownerName == null || ownerName.isBlank()) {
-            return site;
-        }
-        return ownerName;
+        return ownerName == null || ownerName.isBlank() ? field.name() : ownerName;
     }
 
     /**
