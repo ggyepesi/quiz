@@ -164,6 +164,7 @@ public class FieldSourcePanel extends JPanel {
     // cannot apply, deliberately, so the class/field relationship is explicit — but
     // where there is no qualifier there is nothing about one to configure.
     private FormRow qualifierTimeRow;
+    private FormRow qualifierItemLabelRow;
     private FormRow missingQualifierRow;
     private FormRow reifyRoleRow;
     private final JComponent evidenceReadsHeading = sectionLabel("Reads");
@@ -318,6 +319,7 @@ public class FieldSourcePanel extends JPanel {
             new JComboBox<>(new String[]{CONDITION_ONE_OF, CONDITION_ABSENT});
     private final JComboBox<QualifierDateMode> qualifierDateModeBox =
             new JComboBox<>(QualifierDateMode.values());
+    private final JCheckBox qualifierItemLabel = new JCheckBox("Use the item’s label as text");
     private final JLabel propertyLabel = new JLabel("(not selected)");
 
     // COMPANION_MATCH: which of THIS record's fields form the match key — the
@@ -1471,6 +1473,7 @@ public class FieldSourcePanel extends JPanel {
                 ? CONDITION_ABSENT : CONDITION_ONE_OF);
         conditionValuesField.setEnabled(condition == null || !condition.absent());
         qualifierDateModeBox.setSelectedItem(mapping.qualifierDateMode());
+        qualifierItemLabel.setSelected(mapping.qualifierItemLabel());
         propertyLabel.setText(mapping.propertyLabel());
         refreshFallbackLabel();
         refreshCategoryLabel();
@@ -2135,6 +2138,7 @@ public class FieldSourcePanel extends JPanel {
                 || !java.util.Objects.equals(mapping.qualifierCondition(),
                         editedQualifierCondition())
                 || mapping.qualifierDateMode() != qualifierDateModeBox.getSelectedItem()
+                || mapping.qualifierItemLabel() != configuredQualifierItemLabel()
                 || mapping.direction() != directionBox.getSelectedItem();
     }
 
@@ -2534,6 +2538,8 @@ public class FieldSourcePanel extends JPanel {
                 + "projection; DATE retains Wikidata's stated precision and calendar.");
         qualifierTimeRow = FormRow.add(
                 form, c, y++, "Qualifier time:", qualifierDateModeBox);
+        qualifierItemLabel.setToolTipText("Keep the Wikidata item and statement sources in the evidence for each label.");
+        qualifierItemLabelRow = FormRow.add(form, c, y++, "Qualifier value:", qualifierItemLabel);
 
         missingQualifierBox.setToolTipText("<html>Reify (#92): what this ENTITY "
                                                    + "qualifier gets when it is <b>absent</b> on a statement.<br>"
@@ -3155,6 +3161,7 @@ public class FieldSourcePanel extends JPanel {
             source.qualifierCondition(editedQualifierCondition());
             source.qualifierDateMode(
                     (QualifierDateMode) qualifierDateModeBox.getSelectedItem());
+            source.qualifierItemLabel(configuredQualifierItemLabel());
             source.direction((RuleDirection) directionBox.getSelectedItem());
             if (datasourceBinding != null) {
                 OwnedFieldSource override = activeOverride(false);
@@ -3856,6 +3863,7 @@ public class FieldSourcePanel extends JPanel {
                 && typeBox.getSelectedItem() == FieldType.DATE
                 && runtimeField;
         applicable(qualifierTimeRow, dateQualifier);
+        applicable(qualifierItemLabelRow, acceptsQualifierItemLabel());
 
         boolean policyEnabled =
                 statementClass
@@ -3881,6 +3889,17 @@ public class FieldSourcePanel extends JPanel {
                         : "<html>Available only for scalar ENTITY qualifier "
                           + "fields of a StatementClass loaded with "
                           + "Auto production.</html>");
+    }
+
+    private boolean acceptsQualifierItemLabel() {
+        return typeBox.getSelectedItem() == FieldType.STRING
+                && shapeBox.getSelectedItem() == FieldCardinality.COLLECTION
+                && StatementFieldSemantics.isQualifierField(ownerClass(), (FieldProductionKind) productionBox.getSelectedItem(),
+                        RuleNode.cleanPid(qualifierPidField.getText()));
+    }
+
+    private boolean configuredQualifierItemLabel() {
+        return acceptsQualifierItemLabel() && qualifierItemLabel.isSelected();
     }
 
     private boolean contextReadsOwnerClaim() {
@@ -4212,6 +4231,7 @@ public class FieldSourcePanel extends JPanel {
         // A blank form is a field about to be created, and a new field keeps what
         // the source states; an existing field's own value replaces this on load.
         qualifierDateModeBox.setSelectedItem(QualifierDateMode.DATE);
+        qualifierItemLabel.setSelected(false);
         missingQualifierBox.setSelectedItem(POL_AUTO);
         roleKindBox.setSelectedItem(domain.config.RoleKind.REFERENCE);
         propertyLabel.setText("(not selected)");

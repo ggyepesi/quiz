@@ -41,6 +41,7 @@ import domain.config.PopulationSelection;
 import domain.config.LinkPopulationBound;
 import domain.compile.transform.EntityFieldTypeConstraints;
 import domain.compile.transform.MaterializedPopulationStore;
+import domain.compile.transform.ReferencedClassMembers;
 import domain.compile.transform.TransformationExecution;
 import wikidata.explore.query.logical.ConfiguredGraphDiscoveryQuery;
 import work.CancellationToken;
@@ -54,9 +55,11 @@ import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -707,6 +710,21 @@ public final class ProjectBuild {
                         record(done, new Done(step, Action.STOPPED, decided.message()), outcome, observer, model.name());
                         continue;
                     }
+                }
+                // The link steps above can remove the only link that made an instance a
+                // member of a referenced-only class; it then leaves with that link.
+                var records = new ArrayList<>(run.dynamicObjects());
+                Map<String, Set<String>> admitted = new LinkedHashMap<>();
+                results.pendingPopulationAdditions(List.of()).forEach(
+                        (type, qids) -> admitted.put(type, new LinkedHashSet<>(qids)));
+                acquisitionIdentities(saved.admissions()).forEach(
+                        (type, qids) -> admitted.computeIfAbsent(type, ignored -> new LinkedHashSet<>()).addAll(qids));
+                var unreached = ReferencedClassMembers.retainReachable(model, records, admitted);
+                if (!unreached.isEmpty()) {
+                    say.accept("Removed " + unreached.size() + " referenced-only instance(s) that no link reaches any more: "
+                            + unreached.stream().map(value -> value.getDisplayName() + " (" + value.qid() + ")")
+                                    .collect(Collectors.joining(", ")) + ".");
+                    run = run.withDynamicObjects(records);
                 }
             }
             if (rankBeforeStep) {

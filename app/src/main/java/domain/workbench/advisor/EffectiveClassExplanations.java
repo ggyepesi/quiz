@@ -111,7 +111,9 @@ public final class EffectiveClassExplanations {
             return "Union of " + String.join(", ", source.unionSourcePaths());
         }
         if (!source.qualifierPid().isBlank()) {
-            return source.sourceType() + " qualifier " + source.displayQualifier();
+            return source.sourceType() + " qualifier " + source.displayQualifier()
+                    + (source.qualifierItemLabel()
+                    ? " · item label as text, with the Wikidata item and source kept as evidence" : "");
         }
         if (!source.propertyPid().isBlank()) {
             String direction = source.direction() == domain.config.RuleDirection.ITEM_TO_ROOT

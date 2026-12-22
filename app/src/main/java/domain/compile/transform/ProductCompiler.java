@@ -119,6 +119,7 @@ public final class ProductCompiler {
             Map<String, ? extends List<? extends Viewable>> persistedRoleSelections,
             ProductSchema classSchemas, Predicate<PopulationSelection> includePopulation,
             List<TemplateGroupSnapshot> templateGroups, BuiltGroupMembership membership) {
+        QualifierSources.projectItemLabels(model, pool);
         // A modeled entity field is a typed boundary. Enforce it again at the serving
         // boundary as well as at generation finalization: an older or externally supplied
         // snapshot must not turn an unstamped or incompatible QID into a dead reference.

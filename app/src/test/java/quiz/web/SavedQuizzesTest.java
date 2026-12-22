@@ -47,7 +47,7 @@ class SavedQuizzesTest {
 
     @TempDir Path directory;
 
-    @Test void theThreeSavedCountriesQuizzesUseCurrencyMapKeys() throws Exception {
+    @Test void savedCountriesQuizzesUseCurrencyMapKeys() throws Exception {
         var storage = DomainStorage.in(directory.toFile());
         var countriesFiles = Path.of("../data/wikidata/countries");
         var model = new GeneratedProjectModelStore().load(countriesFiles.resolve("countries.model.json").toFile());
@@ -93,23 +93,34 @@ class SavedQuizzesTest {
         var map = new ViewableJson(domain::fieldSchema).servedMember(country, country, detailOnly, "").fields().stream()
                 .filter(field -> "currencies".equals(field.name())).findFirst().orElseThrow();
         org.junit.jupiter.api.Assertions.assertNull(map.entries().getFirst().key());
-        assertEquals("de jure", map.entries().getFirst().details().fields().getFirst().value());
+        assertEquals(List.of("de jure"), first.get("status"));
+        var shownStatus = map.entries().getFirst().details().fields().getFirst();
+        assertEquals("de jure", shownStatus.links().getFirst().text());
+        assertTrue(shownStatus.links().stream()
+                .anyMatch(link -> "https://www.wikidata.org/wiki/Q132555".equals(link.url())));
         var folder = Files.createDirectories(storage.directory("Countries").toPath());
-        Files.copy(countriesFiles.resolve("quizzes.json"), folder.resolve("quizzes.json"));
+        Files.writeString(folder.resolve("quizzes.json"), """
+                [
+                  {"name":"Currency choices","className":"Country","mode":"ABCD","group":"",
+                   "queryFields":["currentFlag"],"answerFields":["@view:display","currencies.@view:map-key"],"size":10},
+                  {"name":"Shared currency","className":"Country","mode":"SIX_DEGREES","group":"",
+                   "queryFields":["@view:display"],"answerFields":[],"size":10,
+                   "sharedValueFields":["currencies.@view:map-key"]}
+                ]
+                """);
         var saved = new SavedQuizzes(storage, store, Map.of("Countries", List.of("Country")));
-        var abcd = assertInstanceOf(Quiz.class, saved.generate("Countries", saved.find("Countries", "sdcountries")));
+        var abcd = assertInstanceOf(Quiz.class, saved.generate("Countries", saved.find("Countries", "Currency choices")));
         assertTrue(abcd.itemCount() > 0);
         assertTrue(abcd.ask().contains("Currency"));
         assertFalse(abcd.ask().contains("currencies." + TypedMapEntries.KEY));
         assertTrue(abcd.questions().stream().allMatch(q -> q.answer().contains("Euro") || q.answer().contains("Rand")));
         assertTrue(abcd.questions().stream().noneMatch(q -> q.answer().contains("de jure") || q.answer().contains("de facto")));
-        for (String quiz : List.of("sdcountries1", "sdcountries2")) {
-            var game = assertInstanceOf(ConnectionGame.class, saved.generate("Countries", saved.find("Countries", quiz)));
-            assertTrue(game.itemCount() > 0);
-            assertTrue(game.rounds().stream().flatMap(round -> round.steps().stream())
-                    .allMatch(step -> List.of("Shared Currency (Euro)", "Shared Currency (Rand)")
-                            .contains(step.relationship())));
-        }
+        var game = assertInstanceOf(ConnectionGame.class,
+                saved.generate("Countries", saved.find("Countries", "Shared currency")));
+        assertTrue(game.itemCount() > 0);
+        assertTrue(game.rounds().stream().flatMap(round -> round.steps().stream())
+                .allMatch(step -> List.of("Shared Currency (Euro)", "Shared Currency (Rand)")
+                        .contains(step.relationship())));
 
         var server = new ViewableHttpServer(store).domains(domains);
         server.start(0);

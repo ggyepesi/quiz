@@ -95,6 +95,9 @@ class FieldUnappliedEditsTest {
         var project = new GeneratedProjectModelStore().load(
                 Path.of("../data/wikidata/countries/countries.model.json").toFile());
         var status = project.findClass("CurrencyDetails").fields().getFirst();
+        status.type(FieldType.ENTITY);
+        status.unclassedEntity(true);
+        status.mapping().qualifierItemLabel(false);
         var currencies = project.findClass("Country").fields().stream()
                 .filter(field -> "currencies".equals(field.name())).findFirst().orElseThrow();
         SwingUtilities.invokeAndWait(() -> {
@@ -122,6 +125,33 @@ class FieldUnappliedEditsTest {
             assertTrue(offersWithSources(display));
             assertEquals(FieldRenderMode.WITH_SOURCES, display.getSelectedItem());
             assertFalse(panel.hasUnappliedEdits());
+        });
+    }
+
+    @Test void theQualifierItemLabelOptionIsAnEditablePartOfAListOfText() throws Exception {
+        var project = new GeneratedProjectModelStore().load(
+                Path.of("../data/wikidata/countries/countries.model.json").toFile());
+        var status = project.findClass("CurrencyDetails").fields().getFirst();
+        status.mapping().qualifierItemLabel(false);
+        SwingUtilities.invokeAndWait(() -> {
+            var panel = new FieldSourcePanel();
+            panel.setProjectModel(project);
+            panel.showLocalFieldEditor();
+            panel.edit(status);
+            var useLabel = (JCheckBox) field(panel, "qualifierItemLabel");
+            assertTrue(useLabel.isVisible());
+            assertFalse(useLabel.isSelected());
+            assertFalse(panel.hasUnappliedEdits());
+
+            useLabel.doClick(0);
+            assertTrue(panel.hasUnappliedEdits());
+            assertTrue(panel.applyUnappliedEdits());
+            assertTrue(status.mapping().qualifierItemLabel());
+            assertFalse(panel.hasUnappliedEdits());
+
+            var qualifier = (JTextField) field(panel, "qualifierPidField");
+            qualifier.setText("");
+            assertFalse(useLabel.isVisible());
         });
     }
 

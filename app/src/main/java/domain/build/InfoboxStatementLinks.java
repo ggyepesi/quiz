@@ -9,6 +9,7 @@ import domain.config.FieldProductionKind;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedFieldModel;
 import domain.config.GeneratedProjectModel;
+import domain.config.StatementFieldSemantics;
 import domain.config.StatementMapFields;
 import domain.config.StatementRelationships;
 import domain.datasource.api.SourceBinding;
@@ -35,7 +36,7 @@ import java.util.stream.Collectors;
 /** Projects the infobox's existing link resolution onto a configured statement and its two inverses. */
 record InfoboxStatementLinks(GeneratedClassModel statement, StatementRelationships.Ends ends,
                              String qualifier, String qualifierProperty, String defaultValue,
-                             Map<String, String> headings, StatementMapFields maps) {
+                             Map<String, String> headings, StatementMapFields maps, boolean itemLabels) {
     record Qualified(Viewable target, String qualifierId) { }
 
     static InfoboxStatementLinks of(GeneratedProjectModel model, GeneratedFieldModel field, SourceBinding binding) {
@@ -63,15 +64,16 @@ record InfoboxStatementLinks(GeneratedClassModel statement, StatementRelationshi
                 throw new IllegalArgumentException("A missing relationship can be filled from a row that "
                         + "links to a local source class, without an owner replacement or a qualifier assignment.");
             }
-            return new InfoboxStatementLinks(target, ends, "", "", "", Map.of(), maps);
+            return new InfoboxStatementLinks(target, ends, "", "", "", Map.of(), maps, false);
         }
         var qualifierCardinality = maps == null ? FieldCardinality.SINGLE : FieldCardinality.COLLECTION;
         var qualifierField = target.fields().stream().filter(value -> value.name().equals(qualifier)
-                && value.type() == FieldType.ENTITY && value.cardinality() == qualifierCardinality
-                && value.unclassedEntity()).findFirst().orElse(null);
+                && value.cardinality() == qualifierCardinality
+                && (value.type() == FieldType.ENTITY && value.unclassedEntity()
+                    || StatementFieldSemantics.readsQualifierItemLabels(target, value))).findFirst().orElse(null);
         if (!WikidataIds.isQid(id) || WikipediaDatasourceProvider.infoboxOwnerScope(binding).isBlank()
                 || qualifierField == null) {
-            throw new IllegalArgumentException("An infobox qualifier needs an entity qualifier (a collection for a statement map), "
+            throw new IllegalArgumentException("An infobox qualifier needs an item-valued qualifier or its label as text, "
                     + "a value item, and one owner whose links the row replaces.");
         }
         var headings = new LinkedHashMap<String, String>();
@@ -85,7 +87,7 @@ record InfoboxStatementLinks(GeneratedClassModel statement, StatementRelationshi
             }
         }
         return new InfoboxStatementLinks(target, ends, qualifier, qualifierField.mapping().qualifierPid(),
-                id, Map.copyOf(headings), maps);
+                id, Map.copyOf(headings), maps, qualifierField.mapping().qualifierItemLabel());
     }
 
     GeneratedClassModel objectClass(GeneratedProjectModel model) {
@@ -189,6 +191,7 @@ record InfoboxStatementLinks(GeneratedClassModel statement, StatementRelationshi
                 details.put(qualifier, new ArrayList<>(qualifiers));
             }
             attachEvidence(details, link, evidence);
+            if (itemLabels) QualifierSources.projectItemLabels(details, qualifier, qualifierProperty);
         }
     }
 

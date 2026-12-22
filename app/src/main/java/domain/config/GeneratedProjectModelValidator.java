@@ -112,6 +112,9 @@ public final class GeneratedProjectModelValidator {
             validateOwnedComponentFields(project, clazz, problems);
             for (var field : clazz.fields()) {
                 if (field == null) continue;
+                if (field.mapping().qualifierItemLabel() && !StatementFieldSemantics.readsQualifierItemLabels(clazz, field)) {
+                    problems.add(Problem.error(path(clazz, field), "Reading item labels requires a list of text from a statement qualifier."));
+                }
                 if (TypedMapEntries.KEY.equals(field.name())) {
                     problems.add(Problem.error(path(clazz, field), "This field name is reserved for map keys."));
                 }

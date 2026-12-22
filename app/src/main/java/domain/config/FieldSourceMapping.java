@@ -39,6 +39,8 @@ public class FieldSourceMapping {
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     private QualifierDateMode qualifierDateMode;
+    @JsonInclude(JsonInclude.Include.NON_DEFAULT)
+    private boolean qualifierItemLabel;
 
     // Which of the property's statements this field reads: only those whose qualifier
     // has one of the allowed values (e.g. P1215 apparent magnitude in the V band,
@@ -203,6 +205,9 @@ public class FieldSourceMapping {
         qualifierDateMode = value == null || value == QualifierDateMode.YEAR
                 ? null : value;
     }
+
+    public boolean qualifierItemLabel() { return qualifierItemLabel; }
+    public void qualifierItemLabel(boolean value) { qualifierItemLabel = value; }
 
     /** Null when the field reads every statement of its property. */
     public wikidata.QualifierCondition qualifierCondition() {
@@ -421,6 +426,7 @@ public class FieldSourceMapping {
         qualifierPid = other.qualifierPid;
         qualifierLabel = other.qualifierLabel;
         qualifierDateMode = other.qualifierDateMode;
+        qualifierItemLabel = other.qualifierItemLabel;
         qualifierCondition = other.qualifierCondition;
 
         subjectField = other.subjectField;
@@ -480,6 +486,7 @@ public class FieldSourceMapping {
         qualifierPid = other.qualifierPid;
         qualifierLabel = other.qualifierLabel;
         qualifierDateMode = other.qualifierDateMode;
+        qualifierItemLabel = other.qualifierItemLabel;
         qualifierCondition = other.qualifierCondition;
         direction = other.direction;
         requireLabel = other.requireLabel;

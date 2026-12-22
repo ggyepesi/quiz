@@ -116,6 +116,7 @@ final class SavedRelationshipInverses {
         projection.wikidataStatementSources(original.wikidataStatementSources());
         projection.addPopulationSources(original.populationSources());
         projection.addQualifierSources(original.qualifierSources());
+        projection.mergeCitedText(original.citedText());
         for (var field : declaration.effectiveFields(project)) {
             Object raw = original.get(field.name());
             if (raw == null) continue;

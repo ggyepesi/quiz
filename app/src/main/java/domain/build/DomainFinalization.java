@@ -13,6 +13,7 @@ import domain.config.StatementMapFields;
 import domain.runtime.GenerationLog;
 import domain.runtime.WikidataDynamicObject;
 import domain.config.GeneratedProjectModel;
+import domain.provenance.QualifierSources;
 
 import java.util.Collection;
 import java.util.List;
@@ -107,9 +108,10 @@ public final class DomainFinalization {
                             ModelInverts.includeOwnedTargets(model, compiled, pool);
                             ReferencedClassMembers.include(model, pool);
                         }),
-                stage("canonicalize", "Canonicalize final names",
-                        () -> domain.compile.transform.Canonicalization.apply(
-                                compiled, pool, log)),
+                stage("canonicalize", "Canonicalize final names", () -> {
+                    domain.compile.transform.Canonicalization.apply(compiled, pool, log);
+                    QualifierSources.projectItemLabels(model, pool);
+                }),
                 // After canonicalize, because that stage can move an owner's own name,
                 // and a part is named for its owner. Before the prunes, so anything
                 // dropped below is dropped under the name it will be reported by.

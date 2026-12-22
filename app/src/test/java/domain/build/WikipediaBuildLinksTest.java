@@ -19,6 +19,8 @@ import domain.curation.Correction;
 import domain.curation.CorrectionPolicy;
 import domain.curation.ManualCuration;
 import domain.curation.InfoboxLinkDecision;
+import domain.curation.ReviewedAdmission;
+import domain.curation.ValueSource;
 import domain.datasource.api.SourceBinding;
 import domain.datasource.api.SourceBindingSlot;
 import domain.datasource.api.SourceBindingTarget;
@@ -29,6 +31,7 @@ import domain.datasource.evidence.WikipediaFragment;
 import domain.datasource.schema.FieldType;
 import domain.datasource.wikipedia.WikipediaDatasourceProvider;
 import domain.enrichment.WikimediaEntityLookup;
+import domain.membership.CorroboratedMembership;
 import domain.runtime.WikidataDynamicObject;
 import objectview.Viewable;
 import objectview.field.FieldPath;
@@ -58,6 +61,7 @@ import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import wikidata.WikidataBinding;
 import wikidata.FakeWikidataSparqlClient;
 import wikidata.api.FactDemand.EntityMetadata;
 import wikidata.api.FakeWikidataApiClient;
@@ -272,6 +276,12 @@ class WikipediaBuildLinksTest {
                 new BuildOperation(BuildOperation.Kind.SAVE_PROJECT_RESULT, "")));
         var storage = DomainStorage.in(root.toFile());
         assertFalse(storage.snapshotFile(model.name()).exists(), "Build starts without preloaded Currency cards");
+        var curation = ManualCuration.forSnapshot(storage.snapshotFile(model.name()));
+        curation.saveReviewedAdmission(new ReviewedAdmission(
+                new CorroboratedMembership.Site(
+                        new CorroboratedMembership.Identity(country.declarationId(), "Q954"), "currencies"),
+                new CorroboratedMembership.Identity(model.findClass("Currency").declarationId(), "Q182803"),
+                new ValueSource("Wikidata", "Q954", "P38", "https://www.wikidata.org/wiki/Q954")));
         var reads = new AtomicInteger();
         var log = new ArrayList<String>();
         String html = """
@@ -297,6 +307,7 @@ class WikipediaBuildLinksTest {
                 return entities;
             }
         };
+        api.entity("Q182803", "Zimbabwean dollar");
         api.entity("Q954", "Zimbabwe").entity("Q28", "Hungary")
                 .entity("Q132555", "de jure").entity("Q712144", "de facto")
                 .entity("Q125352135", "Zimbabwe Gold").entity("Q4917", "United States dollar")
@@ -307,8 +318,15 @@ class WikipediaBuildLinksTest {
                 .statement("Q954", "P38", "Q954$rand", "Q181907", Map.of())
                 .statement("Q954", "P38", "Q954$renminbi", "Q39099", Map.of())
                 .statement("Q28", "P38", "Q28$forint", "Q47190", Map.of());
-        try (var sparql = new FakeWikidataSparqlClient()
-                .row(Map.of("value", "http://www.wikidata.org/entity/Q954", "valueLabel", "Zimbabwe"))
+        try (var sparql = new FakeWikidataSparqlClient() {
+            @Override public List<WikidataBinding> query(String query) {
+                if (query.contains("wd:Q182803")) {
+                    return List.of(new WikidataBinding(Map.of("value", "http://www.wikidata.org/entity/Q182803",
+                            "valueLabel", "Zimbabwean dollar")));
+                }
+                return super.query(query);
+            }
+        }.row(Map.of("value", "http://www.wikidata.org/entity/Q954", "valueLabel", "Zimbabwe"))
                 .row(Map.of("value", "http://www.wikidata.org/entity/Q28", "valueLabel", "Hungary"))) {
             var context = WikidataAccess.of(sparql, api).with(Datasource.DBPEDIA, sparql).bind()
                     .with(WikipediaInfoboxAcquisition.Fetcher.class, uri -> {
@@ -357,12 +375,14 @@ class WikipediaBuildLinksTest {
                 "Wikipedia".equals(evidence.provenance()) && evidence.url().contains("1391128959")));
         String wikipedia = "https://en.wikipedia.org/wiki/Special:PermanentLink/1391128959";
         String wikidata = "https://www.wikidata.org/w/rest.php/wikibase/v1/statements/Q954%24";
-        var goldSources = Map.of("de jure", Set.of(wikipedia), "de facto", Set.of(wikidata + "zig"));
+        String deJureItem = "https://www.wikidata.org/wiki/Q132555";
+        String deFactoItem = "https://www.wikidata.org/wiki/Q712144";
+        var goldSources = Map.of("de jure", Set.of(wikipedia, deJureItem),
+                "de facto", Set.of(wikidata + "zig", deFactoItem));
         var rawStatuses = assertInstanceOf(List.class, goldDetails.get("status"));
         assertSame(rawStatuses, FieldSet.of(goldDetails).read("status"),
                 "With sources must expose exactly the stored qualifier values");
-        assertEquals(Set.of("Q132555", "Q712144"), Set.of(
-                ((Viewable) rawStatuses.get(0)).getIdentifier(), ((Viewable) rawStatuses.get(1)).getIdentifier()));
+        assertEquals(Set.of("de jure", "de facto"), Set.copyOf(rawStatuses));
         var editorRows = ConfigFieldRowSource.INSTANCE.rows(new FieldRowContext(
                 ViewConfig.leaf(), goldDetails, false, false, Set.of(), reopened.fieldTypes("CurrencyDetails")));
         var statusRow = editorRows.stream().filter(row -> row.path().equals(FieldPath.of("status")))
@@ -411,9 +431,9 @@ class WikipediaBuildLinksTest {
                     client, server.port(), "Country/Q954", "currencies", "Q125352135"));
             assertEquals(goldSources, webStatusSources(
                     client, server.port(), "Currency/Q125352135", "currencyOfCountries", "Q954"));
-            assertEquals(Map.of("de facto", Set.of(wikipedia, wikidata + "usd")), webStatusSources(
+            assertEquals(Map.of("de facto", Set.of(wikipedia, wikidata + "usd", deFactoItem)), webStatusSources(
                     client, server.port(), "Country/Q954", "currencies", "Q4917"));
-            assertEquals(Map.of("de facto", Set.of(wikipedia)), webStatusSources(
+            assertEquals(Map.of("de facto", Set.of(wikipedia, deFactoItem)), webStatusSources(
                     client, server.port(), "Country/Q954", "currencies", "Q181907"));
         } finally {
             server.stop();
@@ -433,8 +453,9 @@ class WikipediaBuildLinksTest {
                 columns.dispose();
             }
         });
-        var savedRenminbi = savedOwner(fixture, "Q39099");
-        assertNull(savedRenminbi.get("currencyOfCountries"));
+        var currencyIds = reopened.instancesOf("Currency").stream().map(Viewable::getIdentifier).toList();
+        assertFalse(currencyIds.contains("Q39099"), "The replaced, unreferenced renminbi is omitted");
+        assertTrue(currencyIds.contains("Q182803"), "The independently reviewed admission survives save and reopen");
         var savedHungary = savedOwner(fixture, "Q28");
         var forint = assertInstanceOf(Viewable.class,
                 assertInstanceOf(Map.class, savedHungary.get("currencies")).keySet().iterator().next());
@@ -446,7 +467,7 @@ class WikipediaBuildLinksTest {
     private static Set<String> currencyStatuses(Viewable details) {
         var statuses = assertInstanceOf(List.class, FieldSet.of(details).read("status"));
         var names = new LinkedHashSet<String>();
-        statuses.forEach(value -> names.add(assertInstanceOf(Viewable.class, value).getDisplayName()));
+        statuses.forEach(value -> names.add(assertInstanceOf(String.class, value)));
         return names;
     }
 

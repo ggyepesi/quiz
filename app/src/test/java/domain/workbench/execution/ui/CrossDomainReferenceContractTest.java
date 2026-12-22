@@ -11,10 +11,12 @@ import domain.config.ClassSourceBindings;
 import domain.config.ConfigurationReferenceInventory;
 import domain.config.DomainReference;
 import domain.config.FieldCardinality;
+import domain.datasource.schema.FieldType;
 import domain.config.FieldProductionKind;
 import domain.config.GeneratedProjectModel;
 import domain.config.GeneratedProjectModelStore;
 import domain.datasource.schema.FieldType;
+import domain.provenance.CitedText;
 import domain.runtime.WikidataDynamicObject;
 import domain.transform.app.DomainCatalog;
 import domain.workbench.unified.ui.UnifiedWorkbenchPanel;
@@ -65,6 +67,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.atomic.AtomicReference;
@@ -116,6 +119,19 @@ class CrossDomainReferenceContractTest {
         assertEquals(FieldProductionKind.STATEMENT_OBJECT_MAP, country.mapping().productionKind());
         assertTrue(languages.findClass(country.entityClassName()).isReferenced());
 
+        var status = countries.findClass("CurrencyDetails").fields().getFirst();
+        assertEquals(FieldCardinality.COLLECTION, status.cardinality());
+        assertEquals(FieldType.STRING, status.type());
+        assertEquals("P5102", status.mapping().qualifierPid());
+        assertTrue(status.mapping().qualifierItemLabel());
+        var previousStatusModel = countries.copy();
+        var previousStatus = previousStatusModel.findClass("CurrencyDetails").fields().getFirst();
+        previousStatus.mapping().qualifierItemLabel(false);
+        previousStatus.type(FieldType.ENTITY);
+        previousStatus.unclassedEntity(true);
+        assertEquals(DomainSave.signature(previousStatusModel), DomainSave.signature(countries),
+                "The saved qualifier items can supply text without a new Build");
+
         for (var model : List.of(countries, languages)) {
             var use = model.groupedMapUses().getFirst();
             assertNotNull(use.input(model));
@@ -163,8 +179,28 @@ class CrossDomainReferenceContractTest {
         var englishMaps = assertGroupedMap(languages, english, "languageOfCountries", "Countries:LanguageDetails");
 
         var zimbabwe = relationship(dollarMaps, "countries", "Q954").getValue();
-        assertTrue(((List<?>) zimbabwe.get("status")).stream().map(Viewable.class::cast)
-                .anyMatch(value -> "de facto".equals(value.getDisplayName())));
+        assertEquals(List.of("de facto"), zimbabwe.get("status"));
+        var zimbabweCard = countries.instancesOf("Country").stream().filter(card -> card.getIdentifier().equals("Q954"))
+                .findFirst().orElseThrow();
+        Map<?, ?> forward = assertInstanceOf(Map.class, zimbabweCard.fields().read("currencies"));
+        assertEquals(Set.of("Q4917", "Q125352135", "Q181907"), forward.keySet().stream()
+                .map(key -> assertInstanceOf(Viewable.class, key).getIdentifier()).collect(Collectors.toSet()));
+        for (var entry : forward.entrySet()) {
+            String key = assertInstanceOf(Viewable.class, entry.getKey()).getIdentifier();
+            boolean gold = "Q125352135".equals(key);
+            var details = assertInstanceOf(WikidataDynamicObject.class, entry.getValue());
+            String label = gold ? "de jure" : "de facto";
+            String item = gold ? "Q132555" : "Q712144";
+            assertEquals(List.of(label), details.get("status"));
+            var evidence = details.citedText("status").stream().filter(source -> label.equals(source.value()))
+                    .map(CitedText::url).collect(Collectors.toSet());
+            assertTrue(evidence.contains("https://www.wikidata.org/wiki/" + item), evidence::toString);
+            assertTrue(evidence.contains("https://en.wikipedia.org/wiki/Special:PermanentLink/1391440342"),
+                    evidence::toString);
+            if ("Q4917".equals(key)) {
+                assertSame(details, zimbabwe);
+            }
+        }
         assertTrue(!zimbabwe.populationSources().isEmpty() || !zimbabwe.wikidataStatementSources().isEmpty());
         var niue = relationship(englishMaps, "ambiguousStates", "Q34020").getValue();
         assertTrue(((List<?>) niue.get("roles")).containsAll(List.of("Official", "Spoken")));

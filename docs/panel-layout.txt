@@ -863,7 +863,7 @@ subjects from Person
     label: Of class:
     combo: 18 item(s)
       text: [(none)]
-    check: no class (keep label)
+    check: no class (keep label)  (disabled)
     label: Count:
     combo: 2 item(s)
     label: Display:
@@ -881,6 +881,8 @@ subjects from Person
     button: Remove
   label: Value language:
   text: []
+  label: Qualifier value:
+  check: Use the item’s label as text
   button: Examples…
   button: Re-fetch on next enrich
   button: Apply field source

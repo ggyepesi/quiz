@@ -19,6 +19,7 @@ import domain.compile.transform.DescriptiveVocabularyBuild;
 import domain.compile.transform.EntityFieldTypeConstraints;
 import domain.compile.transform.PoolCopy;
 import domain.compile.transform.SelfReferenceLedger;
+import domain.provenance.QualifierSources;
 import domain.transform.SavedGroupRoots;
 
 import java.io.File;
@@ -91,6 +92,7 @@ public final class ProjectLoad {
         GenerationRuns.renameClasses(objects, renames);
         objects = inventory.retractRemovedClaims(objects);
         EntityFieldTypeConstraints.resolveReferences(model, objects);
+        QualifierSources.projectItemLabels(model, objects);
         return new Projection(snapshot, objects,
                 GenerationRuns.renamedDeclarations(saved.loadedDeclarations(), renames),
                 saved.graphDiscovery(), saved.selfReferences(), savedInventory,

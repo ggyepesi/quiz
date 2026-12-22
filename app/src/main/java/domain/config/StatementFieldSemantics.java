@@ -101,6 +101,11 @@ public final class StatementFieldSemantics {
         return isQualifierField(owner, field) && field.definition().isUnclassedEntityList();
     }
 
+    public static boolean readsQualifierItemLabels(GeneratedClassModel owner, GeneratedFieldModel field) {
+        return isQualifierField(owner, field) && field.mapping().qualifierItemLabel()
+                && FieldRenderMode.supportsTextSources(field.definition());
+    }
+
     /** True when the field explicitly denotes the entity carrying the statement. */
     public static boolean isStatementSubjectField(
             GeneratedClassModel owner, GeneratedFieldModel field) {

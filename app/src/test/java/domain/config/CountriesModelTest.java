@@ -34,6 +34,7 @@ import domain.datasource.wikidata.WikidataDatasourceProvider;
 import domain.runtime.RuleTreeExtractor;
 import domain.runtime.TemplateGroupSnapshot;
 import domain.runtime.TemplateGroupSnapshot.InstanceRef;
+import domain.provenance.CitedText;
 import domain.runtime.WikidataDynamicObject;
 import domain.runtime.WikidataDynamicObjectJsonStore;
 import domain.runtime.WikidataObjectRegistry;
@@ -531,7 +532,11 @@ class CountriesModelTest {
         assertEquals(Set.of(franceCard, germanyCard), reverse.keySet());
         var details = assertInstanceOf(WikidataDynamicObject.class, forward.get(euroCard));
         assertSame(details, reverse.get(franceCard));
-        assertEquals(Set.of("de jure", "de facto"), Set.copyOf(qualifierNames(details, "status")));
+        assertEquals(Set.of("de jure", "de facto"),
+                Set.copyOf(assertInstanceOf(List.class, FieldSet.of(details).read("status"))));
+        assertEquals(Set.of("https://www.wikidata.org/wiki/Q132555", "https://www.wikidata.org/wiki/Q712144"),
+                details.citedText("status").stream().map(CitedText::url)
+                        .filter(url -> url.startsWith("https://www.wikidata.org/wiki/")).collect(Collectors.toSet()));
         assertEquals(Set.of("Q142$euro-jure", "Q142$euro-facto"), details.wikidataStatementSources().stream()
                 .map(source -> source.statement()).collect(Collectors.toSet()));
         assertNull(FieldSet.of(details).read("country"));

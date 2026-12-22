@@ -189,8 +189,8 @@ public final class ModelStatementReifications {
                 continue;
             }
 
-            QualifierLoadConfig.Kind kind = kindFor(
-                    field.type(), field.source().qualifierDateMode());
+            QualifierLoadConfig.Kind kind = field.source().qualifierItemLabel()
+                    ? QualifierLoadConfig.Kind.ENTITY : kindFor(field.type(), field.source().qualifierDateMode());
             boolean multi = field.collection();
 
             qualifiers.add(new QualifierLoadConfig.Qualifier(

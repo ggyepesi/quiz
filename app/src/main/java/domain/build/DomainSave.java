@@ -166,6 +166,13 @@ public final class DomainSave {
     private static void strip(com.fasterxml.jackson.databind.JsonNode node,
                               java.util.Set<String> materializedClasses) {
         if (node instanceof com.fasterxml.jackson.databind.node.ObjectNode object) {
+            if (object.get("mapping") instanceof com.fasterxml.jackson.databind.node.ObjectNode source
+                    && source.path("qualifierItemLabel").asBoolean()) {
+                // The same qualifier item is acquired. Saved items can supply text and evidence offline.
+                object.put("type", "ENTITY");
+                object.put("unclassedEntity", true);
+                source.remove("qualifierItemLabel");
+            }
             // A generated population is an OUTPUT of this project's build. Its rule and
             // producer affect generation; the QIDs it publishes do not feed the owner
             // back into its own upstream generation and must not make it stale forever.
