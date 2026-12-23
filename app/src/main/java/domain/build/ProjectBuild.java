@@ -719,6 +719,22 @@ public final class ProjectBuild {
                         (type, qids) -> admitted.put(type, new LinkedHashSet<>(qids)));
                 acquisitionIdentities(saved.admissions()).forEach(
                         (type, qids) -> admitted.computeIfAbsent(type, ignored -> new LinkedHashSet<>()).addAll(qids));
+                // A template group's members are linked from the group, not from a field.
+                var groupMembers = groupMembership.members();
+                for (var record : records) {
+                    if (record == null || !groupMembers.contains(TemplateGroupSnapshot.InstanceRef.of(model, record))) continue;
+                    record.directClassNames().forEach(type ->
+                            admitted.computeIfAbsent(type, ignored -> new LinkedHashSet<>()).add(record.qid()));
+                }
+                // A curated reference is a link the next load replays onto these instances.
+                for (var correction : curation.corrections()) {
+                    if (correction.referenceType() == null || correction.referenceType().isBlank()
+                            || correction.effectivePolicy() == domain.curation.CorrectionPolicy.REMOVE_FROM_COLLECTION) continue;
+                    var ids = correction.value() instanceof java.util.Collection<?> values ? values
+                            : correction.value() == null ? List.of() : List.of(correction.value());
+                    var curated = admitted.computeIfAbsent(correction.referenceType(), ignored -> new LinkedHashSet<>());
+                    ids.forEach(id -> { if (id instanceof String qid) curated.add(qid); });
+                }
                 var unreached = ReferencedClassMembers.retainReachable(model, records, admitted);
                 if (!unreached.isEmpty()) {
                     say.accept("Removed " + unreached.size() + " referenced-only instance(s) that no link reaches any more: "

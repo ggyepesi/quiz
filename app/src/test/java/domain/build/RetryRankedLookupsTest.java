@@ -99,6 +99,7 @@ class RetryRankedLookupsTest {
                     if (!resultsReady.get()) Thread.sleep(25);
                 }
                 assertTrue(resultsReady.get(), "The incomplete Build result did not appear");
+                closeIncompleteBuildDialog();
                 assertEquals(oldSnapshot, Files.readString(snapshot.toPath()));
                 int requests = source.queries.size();
                 SwingUtilities.invokeAndWait(() -> {
@@ -387,6 +388,27 @@ class RetryRankedLookupsTest {
         assertTrue(execute.isEnabled());
         assertTrue(button(panel, "Close").isEmpty());
         button(execute.getParent(), "Cancel").orElseThrow().doClick();
+    }
+
+    /** An incomplete Build first offers the retry in a modal dialog, which keeps the workbench
+     *  busy until it closes; choose Close to return to the workbench's own Retry action. */
+    private static void closeIncompleteBuildDialog() throws Exception {
+        if (java.awt.GraphicsEnvironment.isHeadless()) return;
+        var closed = new AtomicBoolean();
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
+        while (!closed.get() && System.nanoTime() < deadline) {
+            SwingUtilities.invokeAndWait(() -> {
+                for (var window : java.awt.Window.getWindows()) {
+                    if (!(window instanceof javax.swing.JDialog dialog) || !dialog.isShowing()) continue;
+                    if (button(dialog, BuildProjectWorkflow.RETRY_FAILED_LOOKUPS).isEmpty()) continue;
+                    button(dialog, "Close").orElseThrow().doClick();
+                    closed.set(true);
+                }
+            });
+            if (!closed.get()) Thread.sleep(25);
+        }
+        assertTrue(closed.get(), "The incomplete Build did not offer Retry failed lookups");
+        SwingUtilities.invokeAndWait(() -> { });
     }
 
     private static Optional<JButton> button(Component parent, String caption) {

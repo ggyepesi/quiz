@@ -9,8 +9,10 @@ import objectview.Viewable;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Consumer;
 
 /** Contributions to template groups prepared during one Build. Each replaces the
@@ -62,6 +64,16 @@ public final class BuiltGroupMembership {
         var template = template(sourceClass, field);
         var current = template == null ? null : contribution(template, record);
         return current == null ? sourceMembers : new ArrayList<>(current.members());
+    }
+
+    /** Every instance this Build links into a template group, from its own contributions and
+     *  from the saved groups it read; a group's member link is as real as a field's. */
+    public Set<InstanceRef> members() {
+        var members = new LinkedHashSet<InstanceRef>();
+        contributions.values().forEach(contribution ->
+                contribution.members().forEach(member -> members.add(InstanceRef.of(model, member))));
+        readGroups.values().forEach(groups -> groups.nodes().forEach(node -> members.addAll(node.members())));
+        return members;
     }
 
     public void clear() {

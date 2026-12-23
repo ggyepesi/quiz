@@ -142,8 +142,8 @@ class EnrichScopeTest {
             for (int i = 0; i < available.getModel().getSize(); i++) {
                 var item = available.getModel().getElementAt(i);
                 if (item instanceof SourceExecutionPlan.Field field
-                        && (picker.describe(field).startsWith("Scientific synonym · English Name")
-                        || picker.describe(field).startsWith("Scientific synonym · Hungarian Name"))) {
+                        && (picker.describe(field).startsWith("Scientific synonym · englishName")
+                        || picker.describe(field).startsWith("Scientific synonym · hungarianName"))) {
                     wanted.add(i);
                 }
             }

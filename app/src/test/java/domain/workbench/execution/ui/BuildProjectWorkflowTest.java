@@ -304,7 +304,7 @@ class BuildProjectWorkflowTest {
             tree.setSelectionPath(new TreePath(groups.getPath()));
             assertFalse(open.isEnabled(), "the class branch only organizes links");
             var caption = infobox.caption(java.util.function.Function.identity());
-            var membersLinks = child(groups, "Members");
+            var membersLinks = child(groups, "members");
             tree.setSelectionPath(new TreePath(membersLinks.getPath()));
             assertFalse(open.isEnabled(), "the destination branch only organizes links");
             tree.setSelectionPath(new TreePath(child(membersLinks, caption).getPath()));
@@ -315,7 +315,7 @@ class BuildProjectWorkflowTest {
 
             open.doClick();
             assertTrue(panel.getComponent(2).isVisible(), "the exact rule replaces the link index");
-            assertTrue(graph.getSelectionPath().toString().contains("DeityGroup, Fields, Members, Wikipedia — " + caption),
+            assertTrue(graph.getSelectionPath().toString().contains("DeityGroup, Fields, members, Wikipedia — " + caption),
                     graph.getSelectionPath().toString());
             back.doClick();
             assertTrue(panel.getComponent(1).isVisible());

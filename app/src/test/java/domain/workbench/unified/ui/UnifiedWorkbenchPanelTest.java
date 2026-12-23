@@ -573,8 +573,10 @@ class UnifiedWorkbenchPanelTest {
             SwingUtilities.invokeAndWait(() -> {
                 assertEquals("Build project", actionNode(workbench, graph.className()).getParent().toString());
                 selectAction(workbench, graph.className());
+                // The review opened before Save stays in the workbench's hidden result deck; the
+                // Build's own result is the one on display.
                 var view = find(workbench, QueryObjectResultPanel.class,
-                        cards -> cards.displayedObjectsByType().containsKey(graph.className()));
+                        cards -> displayed(cards, workbench) && cards.displayedObjectsByType().containsKey(graph.className()));
                 var tabs = find(view, JTabbedPane.class, t -> t.getTabCount() == 4);
                 assertEquals(List.of("All (2)", "Accepted (1)", "Review (0)", "Rejected (1)"),
                         java.util.stream.IntStream.range(0, 4).mapToObj(tabs::getTitleAt).toList());
@@ -2648,6 +2650,14 @@ class UnifiedWorkbenchPanelTest {
     private static <T extends Component> T find(Component root, Class<T> type, Predicate<T> match) {
         return descendants(root).filter(type::isInstance).map(type::cast).filter(match)
                 .findFirst().orElseThrow(() -> new AssertionError("Missing " + type.getSimpleName()));
+    }
+
+    /** Whether {@code component} and every container up to {@code root} is visible. */
+    private static boolean displayed(Component component, Component root) {
+        for (Component current = component; current != null && current != root; current = current.getParent()) {
+            if (!current.isVisible()) return false;
+        }
+        return true;
     }
 
     private static Stream<Component> descendants(Component component) {
