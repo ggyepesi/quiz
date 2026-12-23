@@ -28,7 +28,20 @@ jobs:
           sudo apt-get install -y xvfb xauth
 
       - name: Run Quiz and ObjectView tests
-        run: xvfb-run --auto-servernum mvn --batch-mode --no-transfer-progress -pl app -am test
+        # If the tests are still running after 12 minutes, print every test JVM's threads
+        # before the job limit stops them, so a hang shows where it is waiting.
+        run: |
+          (sleep 720
+           for pid in $(pgrep -f surefirebooter); do
+             echo "::group::Thread dump of test JVM $pid"
+             "$JAVA_HOME/bin/jstack" -l "$pid" || true
+             echo "::endgroup::"
+           done) &
+          watchdog=$!
+          status=0
+          xvfb-run --auto-servernum mvn --batch-mode --no-transfer-progress -pl app -am test || status=$?
+          kill "$watchdog" 2>/dev/null || true
+          exit "$status"
 
       - name: Verify the three offline demos
         # A separate network namespace leaves the demo with no route to external sources.
