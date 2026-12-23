@@ -61,9 +61,7 @@ public final class CurationStaging implements CorrectionSource {
     private static CorrectionKey key(Correction correction) {
         return new CorrectionKey(
                 correction.type(), correction.qid(), correction.field(),
-                correction.changesCollectionMembers() ? new AdditiveContribution(
-                        correction.value(), correction.valueKind(),
-                        correction.referenceType()) : null);
+                correction.contribution());
     }
 
     private static IdentityKey key(IdentityLink link) {
@@ -297,9 +295,7 @@ public final class CurationStaging implements CorrectionSource {
     }
 
     private record CorrectionKey(
-            String type, String id, String field, AdditiveContribution contribution) { }
-    private record AdditiveContribution(Object value, String valueKind,
-                                        String referenceType) { }
+            String type, String id, String field, Correction.Contribution contribution) { }
     private record IdentityKey(String type, String id, String sourceKind) { }
     private record InstanceKey(String type, String id) { }
 }

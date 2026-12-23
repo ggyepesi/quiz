@@ -2,6 +2,7 @@ package domain.build;
 
 import dataset.DomainStorage;
 import domain.config.DomainReference;
+import domain.config.DatasourceModelFixture;
 import domain.config.GeneratedProjectModel;
 import domain.config.GeneratedProjectModelStore;
 import domain.curation.ManualCuration;
@@ -68,6 +69,7 @@ class StatementMapRefreshTest {
         retainCurrencyRow(zimbabwe);
         var pool = List.of(zimbabwe, hungary, old, gold, dollar, rand, approved, record, oldUse);
 
+        DatasourceModelFixture.copyTo(storage);
         store.save(model, storage.modelFile("Countries"));
         save(languageModel, List.of(english, french), storage);
         byte[] languagesBefore = Files.readAllBytes(storage.snapshotFile("Languages").toPath());
@@ -115,14 +117,8 @@ class StatementMapRefreshTest {
                 throw new AssertionError("This refresh does no population discovery: " + query);
             }
         }) {
-            var context = WikidataAccess.of(sparql, api).bind().with(WikimediaEntityLookup.class,
-                    new WikimediaEntityLookup(uri -> """
-                            {"query":{"pages":[
-                              {"title":"Zimbabwe Gold","pageprops":{"wikibase_item":"Q125352135"}},
-                              {"title":"United States dollar","pageprops":{"wikibase_item":"Q4917"}},
-                              {"title":"South African rand","pageprops":{"wikibase_item":"Q181907"}}
-                            ]}}
-                            """));
+            var context = WikidataAccess.of(sparql, api).bind()
+                    .with(WikimediaEntityLookup.class, currencyTitles());
             var pipeline = new GenerationPipeline();
             fail.set(true);
             assertThrows(IllegalStateException.class, () -> pipeline.enrich(previous, compiled, api,
@@ -174,6 +170,130 @@ class StatementMapRefreshTest {
         assertEquals(Set.of("Official", "Spoken"), Set.copyOf((List<?>) assertInstanceOf(
                 Viewable.class, entry.getValue()).fields().read("roles")));
         assertNull(frenchCard.fields().read("languageOfCountries"));
+    }
+
+    @Test void refreshDropsTheThreeSavedObsoleteCurrencyPairsAndTheirBacklinks() throws Exception {
+        var storage = DomainStorage.in(directory);
+        var source = DomainStorage.in(new File("../data/wikidata"));
+        var store = new GeneratedProjectModelStore();
+        var model = store.load(source.modelFile("Countries"));
+        assertEquals(List.of("Q28783456"), model.findClass("CurrencyDetails")
+                .statementSource().excludedTypeQids());
+        store.save(store.load(source.modelFile("Languages")), storage.modelFile("Languages"));
+        DatasourceModelFixture.copyTo(storage);
+        store.save(model, storage.modelFile("Countries"));
+        model = store.load(storage.modelFile("Countries"));
+
+        var newZealandDollar = entity("Q1472704", "New Zealand dollar", "Currency");
+        var cookIslandsDollar = entity("Q507737", "Cook Islands dollar", "Currency");
+        var euro = entity("Q4916", "Euro", "Currency");
+        record CurrencyPairs(WikidataDynamicObject owner, WikidataDynamicObject obsolete,
+                List<WikidataDynamicObject> current) { }
+        var countries = List.of(
+                new CurrencyPairs(entity("Q26988", "Cook Islands", "Country"),
+                        entity("Q1887019", "New Zealand pound", "Currency"),
+                        List.of(newZealandDollar, cookIslandsDollar)),
+                new CurrencyPairs(entity("Q37", "Lithuania", "Country"),
+                        entity("Q1130620", "Lithuanian talonas", "Currency"), List.of(euro)),
+                new CurrencyPairs(entity("Q17070", "Réunion", "Country"),
+                        entity("Q184172", "French franc", "Currency"), List.of(euro)));
+        var zimbabwe = entity("Q954", "Zimbabwe", "Country");
+        retainCurrencyRow(zimbabwe);
+        var pool = new ArrayList<>(List.of(newZealandDollar, cookIslandsDollar, euro, zimbabwe,
+                entity("Q125352135", "Zimbabwe Gold", "Currency"),
+                entity("Q4917", "United States dollar", "Currency"),
+                entity("Q181907", "South African rand", "Currency")));
+        var failTypes = new AtomicBoolean(true);
+        var api = new FakeWikidataApiClient() {
+            @Override public Map<String, List<ApiStatement>> getStatements(List<String> owners, String property,
+                    List<String> qualifiers, BatchLog log) {
+                assertTrue(Set.of("P38", "P31").contains(property), "Unexpected property " + property);
+                assertFalse(qualifiers.contains("P17"));
+                if ("P31".equals(property) && failTypes.get()) {
+                    throw new IllegalStateException("Value types unavailable");
+                }
+                return super.getStatements(owners, property, qualifiers, log);
+            }
+        };
+        for (var pair : countries) {
+            var country = pair.owner();
+            var old = pair.obsolete();
+            pool.add(country);
+            pool.add(old);
+            var details = entity(country.qid() + "$old", old.getDisplayName(), "CurrencyDetails");
+            country.put("currencies", Map.of(old, details));
+            old.put("currencyOfCountries", Map.of(country, details));
+            api.statement(country.qid(), "P38", details.qid(), old.qid(), Map.of())
+                    .statement(old.qid(), "P31", old.qid() + "$type", "Q28783456", Map.of());
+            for (var current : pair.current()) {
+                api.statement(country.qid(), "P38", country.qid() + "$" + current.qid(), current.qid(), Map.of());
+            }
+        }
+        api.statement(euro.qid(), "P31", new wikidata.api.WikidataApiClient.ApiStatement(
+                        euro.qid() + "$deprecated", "Q28783456", Map.of(), "deprecated", List.of()))
+                .statement(euro.qid(), "P17", euro.qid() + "$ended", "Q37", Map.of("P582", List.of("2015")));
+
+        save(model, pool, storage);
+        var before = Files.readAllBytes(storage.snapshotFile("Countries").toPath());
+        var previous = ProjectLoad.load(model, storage, storage.snapshotFile("Countries"), null).run();
+        try (var sparql = new FakeWikidataSparqlClient() {
+            @Override public List<wikidata.WikidataBinding> query(String query) {
+                throw new AssertionError("This refresh does no population discovery: " + query);
+            }
+        }) {
+            var compiled = CompiledPipelineRun.compile(PipelineRequest.enrich(model,
+                    previous.checkpoint(GraphDiscoveryState.EMPTY)));
+            assertFalse(compiled.blocked(), compiled.explain());
+            var fields = List.of(new Field("Country", "currencies"));
+            var selectedSources = compiled.domainSources().fieldValues(fields);
+            var context = WikidataAccess.of(sparql, api).bind()
+                    .with(WikimediaEntityLookup.class, currencyTitles());
+            var pipeline = new GenerationPipeline();
+            assertThrows(IllegalStateException.class, () -> pipeline.enrich(previous, compiled, api,
+                    GenerationLog.NOOP, context.cancellation(), RunSteps.SILENT, selectedSources, null,
+                    sparql, true, fields, storage, context));
+            assertArrayEquals(before, Files.readAllBytes(storage.snapshotFile("Countries").toPath()));
+            for (var pair : countries) {
+                assertEquals(Set.of(pair.obsolete().qid()), map(previous.dynamicObjects(),
+                        pair.owner().qid(), "currencies").keySet());
+            }
+            failTypes.set(false);
+            var refreshed = pipeline.enrich(previous, compiled, api, GenerationLog.NOOP, context.cancellation(),
+                    RunSteps.SILENT, selectedSources, null, sparql, true, fields, storage, context);
+            try {
+                save(model, refreshed.dynamicObjects(), storage);
+            } finally {
+                refreshed.runtime().close();
+            }
+        } finally {
+            previous.runtime().close();
+        }
+        var reopened = ProjectLoad.load(model, storage, storage.snapshotFile("Countries"), null).run();
+        try {
+            var items = reopened.dynamicObjects();
+            for (var pair : countries) {
+                var forward = map(items, pair.owner().qid(), "currencies");
+                assertEquals(pair.current().stream().map(WikidataDynamicObject::qid).collect(Collectors.toSet()),
+                        forward.keySet());
+                assertTrue(items.stream().noneMatch(value -> pair.obsolete().qid().equals(value.qid())));
+                for (var current : pair.current()) {
+                    assertSame(forward.get(current.qid()),
+                            map(items, current.qid(), "currencyOfCountries").get(pair.owner().qid()));
+                }
+            }
+        } finally {
+            reopened.runtime().close();
+        }
+    }
+
+    private static WikimediaEntityLookup currencyTitles() {
+        return new WikimediaEntityLookup(uri -> """
+                {"query":{"pages":[
+                  {"title":"Zimbabwe Gold","pageprops":{"wikibase_item":"Q125352135"}},
+                  {"title":"United States dollar","pageprops":{"wikibase_item":"Q4917"}},
+                  {"title":"South African rand","pageprops":{"wikibase_item":"Q181907"}}
+                ]}}
+                """);
     }
 
     private static void retainCurrencyRow(WikidataDynamicObject owner) {

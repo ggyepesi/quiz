@@ -1,9 +1,11 @@
 package domain.curation;
 
+import domain.config.DomainReference;
 import domain.runtime.WikidataDynamicObject;
 
 import objectview.Viewable;
 import objectview.field.FieldAccess;
+import objectview.field.FieldSchema;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -12,6 +14,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 
 /**
  * Applies the correction overlay to a loaded pool, matching instances by identifier.
@@ -66,6 +69,12 @@ public final class Corrections {
 
     /** Overlay {@code sources} onto {@code pool}; returns how many values actually changed. */
     public static int apply(Collection<? extends Viewable> pool, List<CorrectionSource> sources) {
+        return apply(pool, sources, ignored -> null);
+    }
+
+    /** The owning schema identifies external links that address cards outside this pool. */
+    public static int apply(Collection<? extends Viewable> pool, List<CorrectionSource> sources,
+                            Function<String, FieldSchema> schemas) {
         if (pool == null || sources == null) {
             return 0;
         }
@@ -89,7 +98,7 @@ public final class Corrections {
         // A reference correction stores ⟨class, identifier⟩ and resolves against THIS
         // pool, so a curated reference lands on the same instance every other field
         // pointing at that entity already uses.
-        REFERENCE_POOL.set(new ReferencePool(index));
+        REFERENCE_POOL.set(new ReferencePool(index, schemas));
         try {
 
         // Pass 1 — authoritative reviewed values override or extend the base.
@@ -171,7 +180,7 @@ public final class Corrections {
             if (before == null || !Correction.REFERENCE_COLLECTION.equals(edit.valueKind())) continue;
             if (edit.authoritative()) authoritative.add(target);
             else if (!before.isEmpty() || authoritative.contains(target)) continue;
-            var reviewed = resolveReferenceCollection(edit, index);
+            var reviewed = resolveReferenceCollection(edit, index, null);
             var after = edit.changesCollectionMembers()
                     ? updateCollection(before, reviewed, edit.effectivePolicy()) : reviewed;
             if (!after.equals(before)) {
@@ -285,7 +294,11 @@ public final class Corrections {
 
     private static Object coerceCorrection(Correction correction, Viewable target, Object sample) {
         if (Correction.REFERENCE_COLLECTION.equals(correction.valueKind())) {
-            return resolveReferenceCollection(correction, REFERENCE_POOL.get().index());
+            var pool = REFERENCE_POOL.get();
+            var schema = pool.schemas().apply(target.typeName());
+            var field = schema == null ? null : schema.field(correction.field());
+            var foreign = field == null ? null : DomainReference.of(field.targetType()).orElse(null);
+            return resolveReferenceCollection(correction, pool.index(), foreign);
         }
         if (Correction.DATE.equals(correction.valueKind()) && correction.value() instanceof String date) {
             return aux.FlexibleDate.parse(date);
@@ -320,9 +333,10 @@ public final class Corrections {
         return coerce(correction.value(), sample);
     }
 
-    private static List<Viewable> resolveReferenceCollection(Correction correction, TypedInstanceIndex<Viewable> index) {
+    private static List<Viewable> resolveReferenceCollection(Correction correction, TypedInstanceIndex<Viewable> index,
+                                                              DomainReference foreign) {
         if (correction.value() instanceof String id) {
-            var value = index.get(correction.referenceType(), id);
+            var value = collectionReferent(index, foreign, correction.referenceType(), id, "");
             return value == null ? List.of() : List.of(value);
         }
         List<Viewable> values = new ArrayList<>();
@@ -331,12 +345,23 @@ public final class Corrections {
                 if (ref instanceof Map<?, ?> identity
                         && identity.get("type") instanceof String type
                         && identity.get("id") instanceof String id) {
-                    var value = index.get(type, id);
+                    String label = identity.get("label") instanceof String text ? text : "";
+                    var value = collectionReferent(index, foreign, type, id, label);
                     if (value != null) values.add(value);
                 }
             }
         }
         return values;
+    }
+
+    private static Viewable collectionReferent(TypedInstanceIndex<Viewable> index,
+            DomainReference foreign, String type, String id, String label) {
+        var existing = index.get(type, id);
+        // An external correction adds an address of the declared type, never a member to this pool.
+        if (existing != null || foreign == null || !foreign.qualifiedName().equals(type)) return existing;
+        var link = WikidataDynamicObject.domainReference(id, label, foreign);
+        index.add(link);
+        return link;
     }
 
     /**
@@ -349,7 +374,7 @@ public final class Corrections {
         return pool == null ? null : pool.index().get(type, qid);
     }
 
-    private record ReferencePool(TypedInstanceIndex<Viewable> index) { }
+    private record ReferencePool(TypedInstanceIndex<Viewable> index, Function<String, FieldSchema> schemas) { }
 
     /** A URL → a MediaValue matching {@code sample}'s shape: a single value when the
      *  field holds one, or a one-element collection when it holds a list of them; null

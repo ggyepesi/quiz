@@ -60,6 +60,7 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
             "inherited-incoming-relation-count";
     public static final String FAMILY_COMPUTED_FIELD = "wikidata-computed-field";
     public static final String RELATION_ROUTES = "relation-routes";
+    public static final String RELATION_ROUTE_LABELS = "relation-route-labels";
     public static final String FAMILY_RELATION_ROUTE_FIELD =
             "wikidata-relation-route-field";
     public static final String ROUTES_PARAMETER = "routes";
@@ -245,7 +246,7 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
                             "Read a numeric value from this Wikidata property.",
                             new SourceReferenceSchema(ID, SourceReferenceSchema.Kind.PROPERTY, false)),
                     QUANTITY_DATE)),
-            new RelationRoutesOffering(),
+            new RelationRoutesOffering(false), new RelationRoutesOffering(true),
             new ComputedFieldOffering(SITELINK_COUNT, "Sitelink count", List.of()),
             new ComputedFieldOffering(INCOMING_RELATION_COUNT,
                     "Incoming relation count", List.of(
@@ -448,9 +449,11 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
         public enum Kind { SITELINKS, INCOMING_RELATION, INHERITED_INCOMING_RELATION, ENTITY_LABEL, LATEST_QUANTITY }
     }
 
-    private record RelationRoutesOffering() implements DatasourceOperation {
-        @Override public String id() { return RELATION_ROUTES; }
-        @Override public String displayName() { return "Bounded relation routes"; }
+    private record RelationRoutesOffering(boolean labels) implements DatasourceOperation {
+        @Override public String id() { return labels ? RELATION_ROUTE_LABELS : RELATION_ROUTES; }
+        @Override public String displayName() {
+            return labels ? "Labels from related Wikidata items" : "Bounded relation routes";
+        }
         @Override public ContributionMethod contributionMethod() {
             return new ContributionMethod("Relation routes",
                     "Starts at the item matched by QID and follows the configured statement paths.");
@@ -479,13 +482,17 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
         }
         @Override public BindingScope scope() { return BindingScope.FIELD_VALUE; }
         @Override public SourceValueSchema outputSchema() {
-            return SourceValueSchema.collection(SourceValueKind.ENTITY_REFERENCE, ID);
+            return labels ? SourceValueSchema.collection(SourceValueKind.TEXT)
+                    : SourceValueSchema.collection(SourceValueKind.ENTITY_REFERENCE, ID);
         }
         @Override public List<ParameterDescriptor> parameters() {
-            return List.of(new ParameterDescriptor(ROUTES_PARAMETER, "Wikidata relationships",
+            var routes = new ParameterDescriptor(ROUTES_PARAMETER, "Wikidata relationships",
                     ParameterDescriptor.Kind.RELATION_ROUTES, true, "", List.of(),
                     "Read each arrow in the direction of the Wikidata claim. For a path with "
-                            + "several steps, each step starts where the previous one ended."));
+                            + "several steps, each step starts where the previous one ended.");
+            return labels ? List.of(routes, new ParameterDescriptor("language", "Label language",
+                    ParameterDescriptor.Kind.TEXT, true, "en", List.of(),
+                    "Read the related items’ labels in this language.")) : List.of(routes);
         }
         @Override public List<domain.datasource.api.ConfigurationElement>
                 configurationElements(domain.datasource.api.SourceBinding binding) {
@@ -512,6 +519,10 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
         @Override public PreparedSourceOperation prepare(
                 domain.datasource.api.SourceBinding binding) {
             WikidataRelationRouteSpec spec = routes(binding);
+            if (labels) {
+                String language = binding.recipe().parameter("language").strip();
+                spec = new WikidataRelationRouteSpec(spec.routes(), language.isEmpty() ? "en" : language);
+            }
             String summary = spec.routes().stream()
                     .map(route -> route.label() + " (" + route.steps().size() + " step(s))")
                     .collect(java.util.stream.Collectors.joining(", "));

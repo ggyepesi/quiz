@@ -69,7 +69,8 @@ final class TripleEditor extends JPanel {
     private final JTextField property = new JTextField(6);
     private final JLabel propertyLabel = new JLabel(" ");
     private final JTextField absentQualifier = new JTextField(6);
-    private final JPanel statementFilter = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
+    private final JTextField excludedTypeIds = new JTextField(14);
+    private final JPanel statementFilter = new JPanel(new GridBagLayout());
     private final JTextField membershipQualifierProperty = new JTextField(6);
     private final JCheckBox followFromSubjects =
             new JCheckBox("Follow property from selected subjects");
@@ -155,8 +156,12 @@ final class TripleEditor extends JPanel {
         qualifierCell.fill = GridBagConstraints.HORIZONTAL;
         qualifierCell.weightx = 1;
         propertyColumn.add(membershipQualifierSection, qualifierCell);
-        statementFilter.add(new JLabel("Only statements without qualifier"));
-        statementFilter.add(WikidataIdLines.pid(absentQualifier));
+        GridBagUtils.labeledRow(statementFilter, c, 0, "Only statements without qualifier",
+                WikidataIdLines.pid(absentQualifier));
+        excludedTypeIds.setName("statement.excludedTypes");
+        excludedTypeIds.setToolTipText("Exclude values with one of these direct instance-of (P31) claims.");
+        GridBagUtils.labeledRow(statementFilter, c, 1, "Exclude values with Wikidata type",
+                WikidataIdLines.qidList(excludedTypeIds));
         GridBagUtils.wideRow(propertyColumn, 2, statementFilter);
 
         JPanel objectRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
@@ -277,6 +282,8 @@ final class TripleEditor extends JPanel {
         statementFilter.setVisible(true);
         absentQualifier.setEnabled(!clazz.isImported());
         absentQualifier.setText(source == null ? "" : source.absentQualifierPid());
+        excludedTypeIds.setEnabled(!clazz.isImported());
+        excludedTypeIds.setText(source == null ? "" : String.join(" ", source.excludedTypeQids()));
         sourceSubject.setVisible(false);
         subject.setVisible(true);
         subject.editable(true);
@@ -325,6 +332,7 @@ final class TripleEditor extends JPanel {
         next.sourceClassName(sourceClass);
         next.propertyPid(pid);
         next.absentQualifierPid(RuleNode.cleanPid(absentQualifier.getText()));
+        next.excludedTypeQids(parseQids(excludedTypeIds.getText()));
         next.subjectBound(draft ? subject.draftBound() : subject.bound());
         next.objectBound(draft ? object.draftBound() : object.bound());
         next.discoveryObjectBound(draft ? discoveryObject.draftBound() : discoveryObject.bound());

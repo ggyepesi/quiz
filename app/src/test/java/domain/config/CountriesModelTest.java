@@ -8,6 +8,7 @@ import domain.build.DomainSave;
 import domain.build.PipelineRequest;
 import domain.build.PopulationSourceExecution;
 import domain.build.ProjectBuild;
+import domain.build.ProjectLoad;
 import domain.build.ProjectSave;
 import domain.compile.transform.Canonicalization;
 import domain.compile.transform.ModelInverts;
@@ -27,6 +28,7 @@ import domain.curation.ManualCuration;
 import domain.datasource.api.SourceBindingSlot;
 import domain.datasource.api.SourceBindingTarget;
 import domain.datasource.Datasources;
+import domain.datasource.SourceRef;
 import domain.datasource.naturalearth.NaturalEarthDatasourceProvider;
 import domain.datasource.wikipedia.WikipediaTablePopulationOperation;
 import domain.datasource.schema.FieldType;
@@ -40,12 +42,14 @@ import domain.runtime.WikidataDynamicObjectJsonStore;
 import domain.runtime.WikidataObjectRegistry;
 import domain.transform.app.DomainCatalog;
 import domain.transform.app.ConfiguredGroups;
+import domain.transform.GroupSource;
 import objectview.field.TypedMapEntries;
 import objectview.Viewable;
 import objectview.field.FieldAccess;
 import objectview.field.FieldPath;
 import objectview.field.FieldSchema;
 import objectview.field.FieldSet;
+import objectview.field.LinkedTextSequence;
 import objectview.group.ViewableGroup;
 import objectview.media.MediaValue;
 import objectview.media.MediaValueData;
@@ -114,10 +118,10 @@ class CountriesModelTest {
         assertFalse(CompiledPipelineRun.compile(PipelineRequest.generateDomain(model)).blocked());
         assertEquals(List.of("Generate project", "Publish population All countries",
                         "Publish population All settlements",
-                        "Fill generated groups — Flag color combinations from Wikipedia", "Save project"),
+                        "Fill generated groups — Wikipedia flag color evidence from Wikipedia", "Save project"),
                 ProjectBuild.plan(model, DomainStorage.in(directory))
                 .stream().map(ProjectBuild.Step::description).toList());
-        var flags = model.groupTemplates().stream().filter(template -> template.name().equals("Flag color combinations"))
+        var flags = model.groupTemplates().stream().filter(template -> template.name().equals("Wikipedia flag color evidence"))
                 .findFirst().orElseThrow();
         assertEquals(domain.datasource.wikipedia.WikipediaSectionImageGroupOperation.ID, flags.groupSource().operationId());
         assertTrue(flags.problems(model).isEmpty(), flags.problems(model).toString());
@@ -434,6 +438,7 @@ class CountriesModelTest {
     private static DomainModel saveAndReopenCountries(
             File directory, GeneratedProjectModel model, List<WikidataDynamicObject> pool) throws Exception {
         var storage = DomainStorage.in(directory);
+        DatasourceModelFixture.copyTo(storage);
         var languagesModel = storage.modelFile("Languages").toPath();
         Files.createDirectories(languagesModel.getParent());
         Files.copy(MODEL.toPath().getParent().resolveSibling("languages").resolve("languages.model.json"), languagesModel);
@@ -496,6 +501,51 @@ class CountriesModelTest {
         assertEquals(Map.of("Europe", Set.of("Q142", "Q183", "Q43"), "Asia", Set.of("Q43")),
                 groups.nodes().stream().collect(Collectors.toMap(TemplateGroupSnapshot.Node::label,
                         node -> node.members().stream().map(InstanceRef::id).collect(Collectors.toSet()))));
+    }
+
+    @Test void austriaKeepsOnlyTheEuroInBothCurrencyMapsAfterReopen(@TempDir File directory)
+            throws Exception {
+        var model = new GeneratedProjectModelStore().load(MODEL);
+        model.groupedMapUses().forEach(model::removeGroupedMapUse);
+        var compiled = ProjectModelCompiler.compile(model);
+        var austria = entity("Q40", "Austria", "Country");
+        var euro = entity("Q4916", "euro", "Currency");
+        var schilling = entity("Q208730", "Austrian schilling", "Currency");
+        var reichsmark = entity("Q155009", "Reichsmark", "Currency");
+        var pool = new ArrayList<>(List.of(austria, euro, schilling, reichsmark));
+        var api = new FakeWikidataApiClient()
+                .statement("Q40", "P38", "Q40$euro", "Q4916",
+                        Map.of("P580", List.of("+1999-01-01T00:00:00Z")))
+                .statement("Q40", "P38", "Q40$schilling-first", "Q208730",
+                        Map.of("P582", List.of("+1938-03-17T00:00:00Z")))
+                .statement("Q40", "P38", "Q40$reichsmark", "Q155009",
+                        Map.of("P582", List.of("+1945-11-30T00:00:00Z")))
+                .statement("Q40", "P38", "Q40$schilling-second", "Q208730",
+                        Map.of("P582", List.of("+2002-01-01T00:00:00Z")));
+        try (var sparql = new FakeWikidataSparqlClient()) {
+            assertEquals(1, ModelStatementReifications.enrichWithReport(compiled, pool, sparql, null, api, false)
+                    .statements());
+        }
+        StatementTransforms.apply(model, compiled, pool, null, null);
+        ReferencedClassMembers.include(model, pool);
+        Canonicalization.apply(compiled, pool, null);
+
+        var reopened = saveAndReopenCountries(directory, model, pool);
+        var austriaCard = reopened.instancesOf("Country").getFirst();
+        var currencies = reopened.instancesOf("Currency").stream()
+                .collect(Collectors.toMap(Viewable::getIdentifier, v -> v));
+        var euroCard = currencies.get("Q4916");
+        var forward = assertInstanceOf(Map.class, FieldSet.of(austriaCard).read("currencies"));
+        var reverse = assertInstanceOf(Map.class, FieldSet.of(euroCard).read("currencyOfCountries"));
+        assertEquals(Set.of(euroCard), forward.keySet());
+        assertEquals(Set.of(austriaCard), reverse.keySet());
+        var details = assertInstanceOf(WikidataDynamicObject.class, forward.get(euroCard));
+        assertSame(details, reverse.get(austriaCard));
+        assertEquals(List.of("Q40$euro"), details.wikidataStatementSources().stream()
+                .map(source -> source.statement()).toList());
+        for (String id : List.of("Q208730", "Q155009")) {
+            assertNull(FieldSet.of(currencies.get(id)).read("currencyOfCountries"));
+        }
     }
 
     @Test void currencyMapsShareAllStatusesAndEvidenceAfterReopen(@TempDir File directory)
@@ -704,6 +754,7 @@ class CountriesModelTest {
         EntityFieldTypeConstraints.apply(model, pool, null);
 
         var storage = DomainStorage.in(directory);
+        DatasourceModelFixture.copyTo(storage);
         var languagesModel = storage.modelFile("Languages").toPath();
         Files.createDirectories(languagesModel.getParent());
         Files.copy(MODEL.toPath().getParent().resolveSibling("languages").resolve("languages.model.json"), languagesModel);
@@ -887,7 +938,7 @@ class CountriesModelTest {
             throws Exception {
         var model = new GeneratedProjectModelStore().load(MODEL);
         var template = model.groupTemplates().stream()
-                .filter(group -> group.name().equals("Flag color combinations")).findFirst().orElseThrow();
+                .filter(group -> group.name().equals("Wikipedia flag color evidence")).findFirst().orElseThrow();
         assertEquals("usesTheFlagOf", template.inheritMembershipFrom());
         var field = model.rootClass().fields().stream().filter(value -> value.name().equals("usesTheFlagOf"))
                 .findFirst().orElseThrow();
@@ -918,6 +969,7 @@ class CountriesModelTest {
                                 List.of(new InstanceRef(type, "Q3769"), new InstanceRef(type, "Q17012")),
                                 List.of(), List.of(), List.of(), null, Map.of("colors", List.of("gold", "green")))));
         var storage = DomainStorage.in(directory);
+        DatasourceModelFixture.copyTo(storage);
         var snapshot = storage.snapshotFile(model.name());
         ProjectSave.plan(new ProjectSave.Input(model,
                 new ProjectSave.Run(cards, List.of(), null, model, DomainSave.signature(model), List.of(groups)),
@@ -942,9 +994,52 @@ class CountriesModelTest {
         assertEquals(local.mediaUrl(), ((MediaValue) ((List<?>) guadeloupeFields.read("currentFlag")).getFirst()).mediaUrl());
         var outline = ConfiguredGroups.bindingForGroupClass(reopened.groupRootBindings(), template.name());
         assertEquals(Map.of("White, red, blue", Set.of("Q142", "Q126125", "Q408", "Q133888"),
-                        "Gold, green", Set.of("Q3769", "Q17012"), "Missing colours", Set.of("Q51")),
+                        "Gold, green", Set.of("Q3769", "Q17012")),
                 outline.root().getChildren().stream().collect(Collectors.toMap(Viewable::getDisplayName, group ->
                         group.getMembers().stream().map(Viewable::getIdentifier).collect(Collectors.toSet()))));
+    }
+
+    @Test void exactFlagColorSetsReopenAsGroupsWithWikipediaEvidence(@TempDir File directory) throws Exception {
+        var model = new GeneratedProjectModelStore().load(MODEL);
+        var evidence = model.groupTemplates().stream().filter(template -> template.name().equals("Wikipedia flag color evidence"))
+                .findFirst().orElseThrow();
+        var ireland = entity("Q27", "Ireland", "Country");
+        ireland.put("flagColors", List.of("green", "white", "orange"));
+        var niger = entity("Q1032", "Niger", "Country");
+        niger.put("flagColors", List.of("orange", "white", "Green", "white"));
+        var other = entity("Q30", "Other flag", "Country");
+        other.put("flagColors", List.of("orange", "white"));
+        var unknown = entity("Q17012", "Unverified flag", "Country");
+        String type = model.rootClass().declarationId();
+        var source = new SourceRef("Wikipedia", "Flag colour list",
+                "https://example.test/flag-colours#group", "");
+        var savedEvidence = new TemplateGroupSnapshot(evidence.id(), evidence.name(), "", type, "", "members", "", "",
+                false, List.of(new TemplateGroupSnapshot.Node("source-colors", null, null, "White, gold, green",
+                        List.of(new InstanceRef(type, "Q27"), new InstanceRef(type, "Q1032"), new InstanceRef(type, "Q17012")),
+                        List.of(), List.of(), List.of(), source, Map.of("colors", List.of("white", "gold", "green")))));
+        var storage = DomainStorage.in(directory);
+        DatasourceModelFixture.copyTo(storage);
+        var snapshot = storage.snapshotFile(model.name());
+        ProjectSave.plan(new ProjectSave.Input(model,
+                new ProjectSave.Run(List.of(ireland, niger, other, unknown), List.of(), null, model,
+                        DomainSave.signature(model), List.of(savedEvidence)), null, List.of()), storage).write();
+        var loaded = DomainCatalog.open(snapshot, storage.modelFile(model.name()), storage);
+        var outline = ConfiguredGroups.bindingForGroupClass(loaded.groupRootBindings(), "Flag color combinations");
+        assertEquals(Map.of("Green, orange, white", Set.of("Q27", "Q1032"),
+                        "Orange, white", Set.of("Q30"), "Colours to verify", Set.of("Q17012")),
+                outline.root().getChildren().stream().collect(Collectors.toMap(Viewable::getDisplayName,
+                        group -> group.getMembers().stream().map(Viewable::getIdentifier).collect(Collectors.toSet()))));
+        var country = loaded.instancesOf("Country").stream().filter(value -> value.getIdentifier().equals("Q27"))
+                .findFirst().orElseThrow();
+        var countryFields = FieldSet.of(country);
+        var exactLink = (Viewable) ((List<?>) countryFields.read("flagColorCombination")).getFirst();
+        var evidenceLink = (Viewable) ((List<?>) countryFields.read("wikipediaFlagColorCombination")).getFirst();
+        assertEquals("Green, orange, white", exactLink.getDisplayName());
+        assertEquals("White, gold, green", evidenceLink.getDisplayName());
+        assertEquals(List.of(source.recordUrl()), ((LinkedTextSequence) FieldSet.of(evidenceLink)
+                .read(GroupSource.FIELD.name())).urls());
+        assertEquals(List.of(evidence.id()), ProjectLoad.read(snapshot).templateGroups().stream()
+                .map(TemplateGroupSnapshot::templateId).toList());
     }
 
     @Test void thePopulationPlanCompilesAllFourTableSources() throws Exception {
@@ -1008,6 +1103,7 @@ class CountriesModelTest {
         assertEquals(FieldRenderMode.REFERENCE, field.renderMode());
 
         var storage = DomainStorage.in(directory);
+        DatasourceModelFixture.copyTo(storage);
         var snapshot = storage.snapshotFile(model.name());
         var modelFile = storage.modelFile(model.name());
         store.save(model, modelFile);
@@ -1138,8 +1234,11 @@ class CountriesModelTest {
         assertTrue(((PopulationSelection) model.findSelection(crescents)).instanceQids().contains("Q43"));
         assertTrue(((PopulationSelection) model.findSelection(stateDesign)).instanceQids().contains("Q173"));
 
-        var snapshot = new File(directory, "countries.snapshot.json");
-        var modelFile = new File(directory, MODEL.getName());
+        var storage = DomainStorage.in(directory);
+        DatasourceModelFixture.copyTo(storage);
+        var snapshot = storage.snapshotFile(model.name());
+        var modelFile = storage.modelFile(model.name());
+        Files.createDirectories(modelFile.toPath().getParent());
         Files.copy(ManualCuration.fileForSnapshot(new File(MODEL.getParentFile(), snapshot.getName())).toPath(),
                 ManualCuration.fileForSnapshot(snapshot).toPath());
         var afghanistan = new WikidataDynamicObject("Q889", "Afghanistan");
@@ -1152,7 +1251,7 @@ class CountriesModelTest {
         store.save(model, modelFile);
         new WikidataDynamicObjectJsonStore().saveWithFieldGraph(List.of(afghanistan, egypt, alabama), snapshot, model);
 
-        var reopened = DomainCatalog.openProject(snapshot, modelFile, DomainStorage.in(directory));
+        var reopened = DomainCatalog.openProject(snapshot, modelFile, storage);
         var country = reopened.instances().stream().filter(view -> "Q889".equals(view.getIdentifier()))
                 .findFirst().orElseThrow();
         var state = reopened.instances().stream().filter(view -> "Q173".equals(view.getIdentifier()))

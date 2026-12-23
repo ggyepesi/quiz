@@ -8,6 +8,8 @@ import domain.datasource.graph.execution.RelationRouteExecutor;
 import domain.datasource.graph.store.InMemoryGraphStore;
 import domain.datasource.wikidata.WikidataDatasourceProvider;
 import domain.datasource.wikidata.WikidataRelationRouteSpec;
+import domain.datasource.schema.FieldType;
+import domain.provenance.WikidataStatementSource;
 import wikidata.WikidataIds;
 import wikidata.WikidataSparqlClient;
 import wikidata.api.WikidataApiClient;
@@ -45,7 +47,7 @@ public final class WikidataRelationRouteFieldAcquisition {
         WikidataGraphAdjacencyAcquisition acquirer =
                 new WikidataGraphAdjacencyAcquisition(api, sparql, sink, cancellation);
         InMemoryGraphStore store = new InMemoryGraphStore();
-        return apply(model, pool, plan, sink, acquirer, store, pool);
+        return apply(model, pool, plan, sink, acquirer, store, pool, api);
     }
 
     /** Run-scoped entry used by the source family so fixed-point passes share acquired
@@ -57,7 +59,8 @@ public final class WikidataRelationRouteFieldAcquisition {
             GenerationLog log,
             WikidataGraphAdjacencyAcquisition acquirer,
             InMemoryGraphStore store,
-            List<WikidataDynamicObject> dependencies) throws Exception {
+            List<WikidataDynamicObject> dependencies,
+            WikidataApiClient api) throws Exception {
         if (model == null || pool == null || pool.isEmpty() || plan == null) {
             return new Result(0, 0, List.of(), List.of());
         }
@@ -78,10 +81,6 @@ public final class WikidataRelationRouteFieldAcquisition {
             owners.values().stream().flatMap(List::stream).forEach(owner ->
                     owner.clearWikidataRelationRouteMatches(
                             declaration.owner().className(), declaration.field().name()));
-            Map<EntityRef, WikidataDynamicObject> references = references(
-                    model, dependencies == pool ? reachable
-                            : domain.runtime.WikidataObjectGraph.reachable(dependencies),
-                    declaration);
             sink.message("Follow " + declaration.spec().routes().size()
                     + " bounded route(s) for " + declaration.owner().className() + "."
                     + declaration.field().name() + " from " + owners.size()
@@ -91,6 +90,16 @@ public final class WikidataRelationRouteFieldAcquisition {
             fields++;
             incomplete.addAll(result.incomplete());
             unavailable.addAll(result.unavailable());
+            if (declaration.spec().readsLabels()) {
+                if (result.incomplete().isEmpty() && result.unavailable().isEmpty()) {
+                    values += storeLabels(declaration, owners, result, api, sink, unavailable);
+                }
+                continue;
+            }
+            Map<EntityRef, WikidataDynamicObject> references = references(
+                    model, dependencies == pool ? reachable
+                            : domain.runtime.WikidataObjectGraph.reachable(dependencies),
+                    declaration);
             for (Map.Entry<EntityRef, List<WikidataDynamicObject>> owner : owners.entrySet()) {
                 for (RelationRouteExecutor.Match match : result.matches(owner.getKey())) {
                     EntityRef terminal = match.terminal();
@@ -131,6 +140,59 @@ public final class WikidataRelationRouteFieldAcquisition {
                 + unavailable.size() + " unavailable adjacency node(s).\n");
         return new Result(fields, values, List.copyOf(incomplete),
                 List.copyOf(unavailable));
+    }
+
+    private static int storeLabels(Declaration declaration, Map<EntityRef, List<WikidataDynamicObject>> owners,
+            RelationRouteExecutor.Result matches, WikidataApiClient api, GenerationLog log,
+            LinkedHashSet<EntityRef> unavailable) throws Exception {
+        String language = declaration.spec().labelLanguage();
+        List<String> qids = owners.keySet().stream().flatMap(owner -> matches.matches(owner).stream())
+                .map(match -> match.terminal().id()).distinct().toList();
+        Map<String, WikidataApiClient.ApiEntity> labels = Map.of();
+        if (!qids.isEmpty()) {
+            if (api == null) throw new IllegalStateException("Related Wikidata labels need the entity API.");
+            try (GenerationLog.Group group = log.group("Read " + language + " labels of " + qids.size()
+                    + " related Wikidata items")) {
+                var response = api.getEntityLabelsPartial(qids, java.util.Set.of(language), group.batchSink());
+                labels = response.entities();
+                if (!response.unavailableQids().isEmpty()) {
+                    response.unavailableQids().stream().map(EntityRef::wikidata).forEach(unavailable::add);
+                    return 0;
+                }
+            }
+        }
+
+        int count = 0;
+        String field = declaration.field().name();
+        for (var entry : owners.entrySet()) {
+            var texts = new LinkedHashSet<String>();
+            var evidence = new LinkedHashSet<WikidataStatementSource>();
+            for (var match : matches.matches(entry.getKey())) {
+                var answer = labels.get(match.terminal().id());
+                var label = answer == null || answer.exactLabels() == null
+                        ? null : answer.exactLabels().get(language);
+                if (label == null || label.isBlank()) {
+                    texts.clear();
+                    evidence.clear();
+                    break;
+                }
+                texts.add(label);
+                evidence.addAll(statementSources(match.path()));
+            }
+            var values = List.copyOf(texts);
+            for (var owner : entry.getValue()) {
+                if (texts.isEmpty()) owner.remove(field);
+                else {
+                    if (!values.equals(owner.get(field))) {
+                        owner.put(field, values);
+                        count += values.size();
+                    }
+                    evidence.forEach(owner::addWikidataStatementSource);
+                }
+                owner.recordFieldAnswer(field, true);
+            }
+        }
+        return count;
     }
 
     private static Map<EntityRef, WikidataDynamicObject> references(
@@ -201,12 +263,13 @@ public final class WikidataRelationRouteFieldAcquisition {
                                 + step.target().className() + "."
                                 + step.target().fieldPath());
             }
-            if (field.type() != domain.datasource.schema.FieldType.ENTITY
-                    || field.cardinality() != FieldCardinality.COLLECTION
-                    || field.entityClassName().isBlank()) {
+            boolean matchingType = spec.readsLabels() ? field.type() == FieldType.STRING
+                    : field.type() == FieldType.ENTITY && !field.entityClassName().isBlank();
+            if (!matchingType || field.cardinality() != FieldCardinality.COLLECTION) {
                 throw new IllegalArgumentException("Relation-route target "
                         + owner.className() + "." + field.name()
-                        + " must be a collection of a configured entity class");
+                        + (spec.readsLabels() ? " must be a collection of text values"
+                                : " must be a collection of a configured entity class"));
             }
             result.add(new Declaration(owner, field, step.target(), spec));
         }

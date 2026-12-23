@@ -16,6 +16,7 @@ public record CompiledStatementSource(
         String propertyPid,
         String propertyLabel,
         QualifierCondition qualifierCondition,
+        List<String> excludedTypeQids,
         String subjectField,
         domain.config.EntityBound subjectBound,
         domain.config.EntityBound objectBound,
@@ -34,6 +35,7 @@ public record CompiledStatementSource(
         sourceClassName = clean(sourceClassName);
         propertyPid = clean(propertyPid);
         propertyLabel = clean(propertyLabel);
+        excludedTypeQids = List.copyOf(excludedTypeQids);
         subjectField = clean(subjectField);
         subjectBound = subjectBound == null
                 ? domain.config.EntityBound.unbounded() : subjectBound;
@@ -92,6 +94,7 @@ public record CompiledStatementSource(
                 source.propertyPid(),
                 source.propertyLabel(),
                 source.qualifierCondition(),
+                source.excludedTypeQids(),
                 subjectField,
                 source.subjectBound(),
                 source.objectBound(),

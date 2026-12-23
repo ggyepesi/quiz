@@ -243,6 +243,8 @@ class EnrichScopeTest {
             var descriptions = plan.examples().toString();
             assertTrue(descriptions.contains("All loaded Country instances"), descriptions);
             assertTrue(descriptions.contains("Wikidata statements P38"), descriptions);
+            assertTrue(descriptions.contains("Wikidata instance of (P31)"), descriptions);
+            assertTrue(descriptions.contains("Exclude values with Wikidata type Q28783456"), descriptions);
             assertTrue(descriptions.contains("Rendered.Currency"), descriptions);
             assertTrue(descriptions.contains("Wikidata statements P37, P2936"), descriptions);
             assertTrue(descriptions.contains("Currency.currencyOfCountries"), descriptions);

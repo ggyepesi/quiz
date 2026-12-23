@@ -327,6 +327,11 @@ public final class ConfiguredGroups {
         return GroupTemplates.membershipTarget(domainBindings(domain), group);
     }
 
+    public static List<MembershipTarget> membershipTargets(DomainModel domain, String candidateClass) {
+        return GroupTemplates.membershipTargets(domainBindings(domain)).stream()
+                .filter(target -> domain.isSubclassOf(candidateClass, target.memberClass())).toList();
+    }
+
     /** Save explicit member changes independently of the source field and the other members. */
     public static void editMembership(DomainModel domain, ViewableGroup<?> group, Viewable member,
                                       boolean add) throws IOException {
@@ -472,11 +477,11 @@ public final class ConfiguredGroups {
         private final String groupClass;
         private final GeneratedFieldModel memberField;
         private final String category;
-        private LinkedTextSequence groupSource;
-        private List<Viewable> evidenceMembers;
-        private List<Correction> reviewed = List.of();
-        private List<MembershipEvidence> membershipEvidence;
-        private String memberSources;
+        private volatile EvidenceSnapshot cached;
+
+        private record EvidenceSnapshot(List<Viewable> members, List<Correction> reviewed,
+                                        LinkedTextSequence source, List<MembershipEvidence> evidence,
+                                        String summary) { }
 
         EvidenceFields(Viewable entity, String groupClass, GeneratedFieldModel memberField, String category) {
             this.entity = entity;
@@ -489,9 +494,8 @@ public final class ConfiguredGroups {
                          Collection<Viewable> otherSources, List<Correction> accepted,
                          java.util.function.Function<Viewable, Decision> decisions) {
             List<Viewable> members = List.copyOf(groupMembers);
-            if (!members.equals(evidenceMembers) || !reviewed.equals(accepted)) {
-                evidenceMembers = members;
-                reviewed = accepted;
+            var snapshot = cached;
+            if (snapshot == null || !members.equals(snapshot.members()) || !accepted.equals(snapshot.reviewed())) {
                 var records = new ArrayList<Viewable>();
                 records.add(entity);
                 records.addAll(otherSources);
@@ -505,13 +509,15 @@ public final class ConfiguredGroups {
                     if (!summary.isBlank()) summaries.add(summary);
                 }
                 all.addAll(MembershipEvidence.reviewed(accepted, members));
-                membershipEvidence = List.copyOf(all);
-                memberSources = String.join(" ", summaries);
-                groupSource = records.stream().map(record -> groupSource(record, category))
+                var sourceLink = records.stream().map(record -> groupSource(record, category))
                         .filter(java.util.Objects::nonNull).findFirst().orElse(null);
+                snapshot = new EvidenceSnapshot(members, List.copyOf(accepted), sourceLink,
+                        List.copyOf(all), String.join(" ", summaries));
+                cached = snapshot;
             }
-            var evidence = membershipEvidence;
-            var summary = memberSources;
+            var evidence = snapshot.evidence();
+            var summary = snapshot.summary();
+            var groupSource = snapshot.source();
             return new FieldSet() {
                 @Override public List<FieldRef> fields() {
                     var fields = new ArrayList<>(source.fields());

@@ -2,18 +2,26 @@ package domain.datasource.wikidata;
 
 import domain.datasource.graph.RelationRoute;
 import domain.datasource.persistence.RelationRouteJsonCodec;
+import wikidata.query.LabelService;
 
 import java.util.List;
+import java.util.Locale;
 
 /** Typed Wikidata interpretation of a persisted relation-route recipe. */
-public record WikidataRelationRouteSpec(List<RelationRoute> routes) {
+public record WikidataRelationRouteSpec(List<RelationRoute> routes, String labelLanguage) {
+    public WikidataRelationRouteSpec(List<RelationRoute> routes) { this(routes, ""); }
+
     public WikidataRelationRouteSpec {
         routes = routes == null ? List.of() : List.copyOf(routes);
+        labelLanguage = labelLanguage == null ? "" : labelLanguage.strip().toLowerCase(Locale.ROOT);
+        if (!labelLanguage.isEmpty()) LabelService.requireLanguageCode(labelLanguage);
         if (routes.isEmpty()) {
             throw new IllegalArgumentException("At least one relation route is required");
         }
         routes.forEach(WikidataRelationRouteSpec::validate);
     }
+
+    public boolean readsLabels() { return !labelLanguage.isEmpty(); }
 
     public static WikidataRelationRouteSpec parse(String json) {
         if (json == null || json.isBlank()) {

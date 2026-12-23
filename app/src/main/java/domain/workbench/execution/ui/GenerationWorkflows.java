@@ -443,7 +443,14 @@ public final class GenerationWorkflows {
             return status != ProcessStatus.PARTIAL || !settings.requireComplete();
         }
         @Override public ProcessWorkflowResults<GenerationRun> results(ProcessOutcome<GenerationRun> outcome) {
-            return runResults(title, resultPhase, projectName, outcome.result(), outcome, pipeline, true,
+            var run = outcome.result();
+            String summary = outcome.summary();
+            if (enrichScope != null && applyAllowed(outcome.status())) {
+                String save = run.modelSnapshot().isModel() ? "Save model" : "Save domain";
+                summary = (summary.isBlank() ? "" : summary + "\n")
+                        + "Accept updates the loaded instances. Choose " + save + " to write the snapshot.";
+            }
+            return runResults(title, resultPhase, projectName, run, summary, pipeline, true,
                     wholeResultVerb);
         }
         @Override public void apply(List<GenerationRun> decisions) {
@@ -467,12 +474,12 @@ public final class GenerationWorkflows {
     public static ProcessWorkflowResults<GenerationRun> runResults(
             String title, String phase, String projectName, GenerationRun run,
             ProcessOutcome<GenerationRun> outcome, ProcessWorkflowPipeline pipeline, boolean acceptRun) {
-        return runResults(title, phase, projectName, run, outcome, pipeline, acceptRun, null);
+        return runResults(title, phase, projectName, run, outcome.summary(), pipeline, acceptRun, null);
     }
 
     private static ProcessWorkflowResults<GenerationRun> runResults(
             String title, String phase, String projectName, GenerationRun run,
-            ProcessOutcome<GenerationRun> outcome, ProcessWorkflowPipeline pipeline, boolean acceptRun,
+            String outcomeSummary, ProcessWorkflowPipeline pipeline, boolean acceptRun,
             String wholeResultVerb) {
         var effects = RuleEffects.inPipelineOrder(RuleEffects.fromRun(
                 run.fieldCoverage(), run.selfReferenceAudit(), run.ownedCompositionAudit(),
@@ -498,8 +505,8 @@ public final class GenerationWorkflows {
         }
         tabs.add(new ProcessWorkflowResults.Tab<>("All objects (" + run.size() + ")", instanceCards(run.instances())));
         return wholeResultVerb == null
-                ? new ProcessWorkflowResults<>(title + " — results", outcome.summary(), "Accept", tabs)
-                : new ProcessWorkflowResults<>(title + " — results", outcome.summary(), wholeResultVerb,
+                ? new ProcessWorkflowResults<>(title + " — results", outcomeSummary, "Accept", tabs)
+                : new ProcessWorkflowResults<>(title + " — results", outcomeSummary, wholeResultVerb,
                         tabs, () -> run, "Close without adding");
     }
 

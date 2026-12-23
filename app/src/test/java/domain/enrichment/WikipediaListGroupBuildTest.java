@@ -5,9 +5,13 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import dataset.DomainStorage;
 import domain.build.BuildProcess;
 import domain.build.BuildSources;
+import domain.build.CompiledPipelineRun;
+import domain.build.GenerationPipeline;
+import domain.build.PipelineRequest;
 import domain.build.ProjectBuild;
 import domain.build.ProjectLoad;
 import domain.build.ProjectSave;
+import domain.build.RunSteps;
 import domain.config.BuildOperation;
 import domain.config.FieldCardinality;
 import domain.config.GeneratedProjectModel;
@@ -26,6 +30,7 @@ import domain.curation.ManualCuration;
 import domain.membership.CorroboratedMembership.Identity;
 import domain.provenance.SourceIdentities;
 import domain.runtime.WikidataDynamicObject;
+import domain.runtime.GenerationLog;
 import domain.transform.GroupSource;
 import domain.transform.app.ConfiguredGroups;
 import domain.transform.app.DomainCatalog;
@@ -35,6 +40,7 @@ import objectview.field.FieldPath;
 import objectview.field.FieldSet;
 import objectview.field.LinkedTextSequence;
 import objectview.field.ViewableContractFieldSet;
+import objectview.group.ViewableGroup;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import process.ProcessRunner;
@@ -43,6 +49,8 @@ import process.ProcessWorkflowPipeline;
 import quiz.graph.ConnectionRule;
 import quiz.graph.SixDegreesPaths;
 import wikipedia.WikipediaArticleClient;
+import wikidata.api.FakeWikidataApiClient;
+import wikidata.api.WikidataApiClient.BatchLog;
 import wikidata.explore.CommonsMedia;
 import work.CancellationToken;
 import work.QueryContext;
@@ -311,14 +319,13 @@ class WikipediaListGroupBuildTest {
                 .map(SourceIdentities::wikidataQid).collect(Collectors.toSet()));
     }
 
-    @Test void savedGroupColorsConnectCountriesEvenWhenTheGroupCaptionChanges() throws Exception {
+    @Test void exactColorsCanBeEnrichedWithoutReplacingTheSavedWikipediaGroups() throws Exception {
         var shipped = new GeneratedProjectModelStore().load(Path.of("../data/wikidata/countries/countries.model.json").toFile());
         var field = shipped.rootClass().fields().stream().filter(value -> value.name().equals("flagColors"))
                 .findFirst().orElseThrow();
         var shippedTemplate = shipped.findGroupTemplate(field.membershipTemplateId());
-        assertEquals("Flag color combinations", shippedTemplate.name());
+        assertEquals("Wikipedia flag color evidence", shippedTemplate.name());
         assertEquals("colors", field.membershipValueField());
-        assertEquals("Missing colours", shippedTemplate.unmatchedGroupName());
 
         // Use a small subset of the configured palettes against a retained article fixture.
         var model = new GeneratedProjectModel();
@@ -328,6 +335,9 @@ class WikipediaListGroupBuildTest {
         model.rootClass(member);
         member.addField("currentFlag", FieldType.IMAGE, FieldCardinality.COLLECTION);
         member.fields().add(field.copy());
+        member.fields().add(shipped.rootClass().fields().stream()
+                .filter(value -> value.name().equals("wikipediaFlagColorCombination"))
+                .findFirst().orElseThrow().copy());
         var parameters = new LinkedHashMap<>(shippedTemplate.groupSource().parameters());
         parameters.put("sectionValues", """
                 White / White, red = white, red
@@ -337,7 +347,7 @@ class WikipediaListGroupBuildTest {
                 """);
         var template = GroupTemplate.fromDatasource(shippedTemplate.id(), shippedTemplate.name(), member,
                 new SourceRecipe(shippedTemplate.groupSource().providerId(),
-                        shippedTemplate.groupSource().operationId(), parameters), shippedTemplate.unmatchedGroupName());
+                        shippedTemplate.groupSource().operationId(), parameters), "Missing colours");
         model.putGroupTemplate(template);
         model.buildOperations(List.of(new BuildOperation(BuildOperation.Kind.SAVE_PROJECT_RESULT, "")));
         var pool = List.of(flagCountry("Q1", "White and blue", "Blue.svg"),
@@ -426,6 +436,54 @@ class WikipediaListGroupBuildTest {
                         List.of(Map.of("type", "Country", "id", "Q2"), Map.of("type", "Country", "id", "Q4")),
                         Correction.MANUAL, Correction.REFERENCE_COLLECTION))));
         assertTrue(missing.getMembers().isEmpty());
+
+        var api = new FakeWikidataApiClient() {
+            @Override public PartialEntities getEntityLabelsPartial(List<String> qids, Set<String> languages,
+                    BatchLog log) {
+                var labels = new LinkedHashMap<String, ApiEntity>();
+                assertEquals(Set.of("en"), languages);
+                assertEquals(List.of("Q39338"), qids);
+                for (String id : qids) {
+                    labels.put(id, new ApiEntity(id, "orange", Map.of(), false, Map.of(), List.of(),
+                            false, Map.of(), "", Map.of(), Map.of("en", "orange")));
+                }
+                return new PartialEntities(labels, 0);
+            }
+        };
+        api.statement("Q3", "P163", "Q3$flag", "Q30", Map.of())
+                .statement("Q4", "P163", "Q4$flag", "Q40", Map.of())
+                .statement("Q30", "P462", "Q30$color", "Q39338", Map.of())
+                .statement("Q40", "P462", "Q40$color", "Q39338", Map.of());
+        var modelFile = storage.modelFile(model.name());
+        var loaded = DomainCatalog.openRun(snapshot, modelFile, storage, ignored -> { }).loaded();
+        var compiled = CompiledPipelineRun.compile(
+                PipelineRequest.enrich(model, loaded.run().checkpoint(loaded.projection().graphDiscovery())));
+        var scoped = compiled.domainSources().fieldValues("Country", "flagColors");
+        assertEquals(1, scoped.steps().size());
+        var enriched = new GenerationPipeline().enrich(loaded.run(), compiled, api, GenerationLog.NOOP,
+                new CancellationToken(), RunSteps.SILENT, scoped, null, null, true);
+        assertTrue(enriched.quality().complete(), enriched.quality().toString());
+        ProjectSave.plan(new ProjectSave.Input(model,
+                new ProjectSave.Run(enriched.dynamicObjects(), enriched.loadedDeclarations(),
+                        enriched.selfReferenceAudit().ledger(), enriched.modelSnapshot(),
+                        enriched.generatedFromSignature(), enriched.templateGroups()),
+                loaded.projection().graphDiscovery(), List.of()), storage).write();
+
+        var enrichedDomain = DomainCatalog.open(snapshot, modelFile, storage);
+        var enrichedCards = enrichedDomain.instancesOf("Country").stream()
+                .collect(Collectors.toMap(Viewable::getIdentifier, value -> value));
+        var enrichedSchema = enrichedDomain.fieldSchema("Country");
+        var exact = FieldSet.of(enrichedCards.get("Q3"), enrichedSchema);
+        assertEquals(List.of("orange"), exact.read("flagColors"));
+        assertEquals(List.of("Gold, red, green"), ((List<?>) exact.read("wikipediaFlagColorCombination")).stream()
+                .map(ViewableGroup.class::cast).map(ViewableGroup::getDisplayName).toList());
+        assertEquals(List.of("white", "blue"),
+                FieldSet.of(enrichedCards.get("Q1"), enrichedSchema).read("flagColors"));
+        var graph = SixDegreesPaths.playGraph(enrichedCards.values(), List.of(rule), ignored -> enrichedSchema);
+        var start = SixDegreesPaths.nodeKey(enrichedCards.get("Q3"));
+        var destination = SixDegreesPaths.nodeKey(enrichedCards.get("Q4"));
+        var step = graph.next(List.of(start), destination, destination);
+        assertEquals("Shared flagColors (orange)", step.reasons().getFirst().relationship());
     }
 
     @Test void namedFlagRowsResolveTheCurrentFlagAndReviewOnlyCompetingMatches() throws Exception {

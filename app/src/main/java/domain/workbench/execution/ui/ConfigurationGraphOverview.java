@@ -52,7 +52,7 @@ final class ConfigurationGraphOverview {
             }
         }
         for (var template : project.groupTemplates()) {
-            if (template.groupSource() == null) continue;
+            if (template.groupSource() == null && template.storedTextSetField().isEmpty()) continue;
             addNode(groupTemplateId(template.name()), "Group template · " + template.name(), 1,
                     GraphViewModel.State.DEFAULT, template.name() + " groups use loaded "
                             + template.memberClassName() + " members.", null);
@@ -86,6 +86,10 @@ final class ConfigurationGraphOverview {
                         EdgeKind.FIELD, "inherits membership through",
                         "A member without a group joins the groups of the member linked by this field.",
                         fieldPath(to.className(), to.fieldPath()));
+                case GROUP_STORED_TEXT_SET_FIELD -> connect(to.displayName(), groupTemplateId(from.name()),
+                        EdgeKind.FIELD, "groups by saved values",
+                        "Instances with the same set of saved values share a group.",
+                        fieldPath(to.className(), to.fieldPath()));
                 case GROUP_REFERENCE_SUBGROUP_FIELD -> {
                     var template = project.findGroupTemplate(from.declarationId());
                     var source = template == null ? null : template.source(project);
@@ -117,7 +121,8 @@ final class ConfigurationGraphOverview {
             for (var field : clazz.fields()) {
                 var template = project.findGroupTemplate(field.membershipTemplateId());
                 if (template == null) continue;
-                String groupNode = template.groupSource() != null ? groupTemplateId(template.name())
+                String groupNode = template.groupSource() != null || !template.storedTextSetField().isEmpty()
+                        ? groupTemplateId(template.name())
                         : template.source(project) == null ? "" : template.source(project).className();
                 if (groupNode.isEmpty()) continue;
                 connect(clazz.className() + "." + field.name(), groupNode, EdgeKind.FIELD,
@@ -235,6 +240,7 @@ final class ConfigurationGraphOverview {
             case GROUP_POPULATION -> "finds groups";
             case CLASS_IDENTITY, CLASS_NAMES -> "supplies names or identity";
             case SOURCE_CORRESPONDENCE -> "supplies article link";
+            case CLASS_ACTION -> "opens a map";
             case DOCUMENT_EVIDENCE -> "supplies evidence";
             case FIELD_VALUE -> changes(rule, SourceEffect.Kind.CREATE_ON_ACCEPT) ? "proposes records"
                     : changes(rule, SourceEffect.Kind.FILL) ? "fills field" : "supplies links or evidence";

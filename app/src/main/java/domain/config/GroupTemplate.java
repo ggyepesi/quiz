@@ -32,6 +32,7 @@ public record GroupTemplate(String id, String name, String sourceClassId,
                             @JsonInclude(JsonInclude.Include.NON_NULL) SourceRecipe groupSource,
                             @JsonInclude(JsonInclude.Include.NON_EMPTY) String unmatchedGroupName,
                             @JsonInclude(JsonInclude.Include.NON_EMPTY) String inheritMembershipFrom,
+                            @JsonInclude(JsonInclude.Include.NON_EMPTY) String storedTextSetField,
                             @JsonInclude(JsonInclude.Include.NON_NULL) ReferenceSubgroups referenceSubgroups) {
     /** Derive child groups from one reference collection on instances of the member class. */
     public record ReferenceSubgroups(String parentGroupId, String membersField, String namePrefix,
@@ -80,10 +81,11 @@ public record GroupTemplate(String id, String name, String sourceClassId,
                          List<GeneratedGroupRule> generatedGroups, String memberClassId, String memberClassName,
                          String parentField, String populationSelectionId, String populationSelectionName,
                          Acquisition acquisition, SourceRecipe groupSource, String unmatchedGroupName,
-                         String inheritMembershipFrom) {
+                         String inheritMembershipFrom, String storedTextSetField) {
         this(id, name, sourceClassId, descriptionField, membersField, childrenField, includeChildGroupMembers,
                 generatedGroups, memberClassId, memberClassName, parentField, populationSelectionId,
-                populationSelectionName, acquisition, groupSource, unmatchedGroupName, inheritMembershipFrom, null);
+                populationSelectionName, acquisition, groupSource, unmatchedGroupName, inheritMembershipFrom,
+                storedTextSetField, null);
     }
 
     public static GroupTemplate fromDatasource(String id, String name, GeneratedClassModel member, SourceRecipe source) {
@@ -94,6 +96,24 @@ public record GroupTemplate(String id, String name, String sourceClassId,
     public static GroupTemplate fromDatasource(String id, String name, GeneratedClassModel member, SourceRecipe source,
                                                String unmatchedGroupName) {
         return fromDatasource(id, name, member, source, unmatchedGroupName, "");
+    }
+
+    public static GroupTemplate fromStoredTextSets(String id, String name, GeneratedClassModel member,
+                                                    String field, String unmatchedGroupName) {
+        return new GroupTemplate(id, name, "", "", "", "", false, List.of(),
+                member == null ? "" : member.declarationId(), member == null ? "" : member.className(),
+                "", "", "", null, null, unmatchedGroupName, "", field);
+    }
+
+    public GroupTemplate(String id, String name, String sourceClassId, String descriptionField,
+                         String membersField, String childrenField, boolean includeChildGroupMembers,
+                         List<GeneratedGroupRule> generatedGroups, String memberClassId, String memberClassName,
+                         String parentField, String populationSelectionId, String populationSelectionName,
+                         Acquisition acquisition, SourceRecipe groupSource, String unmatchedGroupName,
+                         String inheritMembershipFrom) {
+        this(id, name, sourceClassId, descriptionField, membersField, childrenField, includeChildGroupMembers,
+                generatedGroups, memberClassId, memberClassName, parentField, populationSelectionId,
+                populationSelectionName, acquisition, groupSource, unmatchedGroupName, inheritMembershipFrom, "");
     }
 
     public static GroupTemplate fromDatasource(String id, String name, GeneratedClassModel member, SourceRecipe source,
@@ -180,6 +200,7 @@ public record GroupTemplate(String id, String name, String sourceClassId,
         populationSelectionName = DeclarationIds.clean(populationSelectionName);
         unmatchedGroupName = unmatchedGroupName == null ? "" : unmatchedGroupName.strip();
         inheritMembershipFrom = DeclarationIds.clean(inheritMembershipFrom);
+        storedTextSetField = DeclarationIds.clean(storedTextSetField);
     }
 
     public GroupTemplate(String id, String name, String sourceClassId, String descriptionField,
@@ -201,7 +222,8 @@ public record GroupTemplate(String id, String name, String sourceClassId,
     }
 
     public String membersField() {
-        return acquisition == null && groupSource == null ? membersField : ViewableGroupFields.MEMBERS;
+        return acquisition == null && groupSource == null && storedTextSetField.isBlank()
+                ? membersField : ViewableGroupFields.MEMBERS;
     }
 
     public GeneratedClassModel source(GeneratedProjectModel project) {
@@ -258,6 +280,10 @@ public record GroupTemplate(String id, String name, String sourceClassId,
         return type == FieldType.STRING || type == FieldType.TEXT;
     }
 
+    public static boolean acceptsStoredTextSetField(GeneratedFieldModel field) {
+        return field != null && isText(field.type()) && field.cardinality() == FieldCardinality.COLLECTION;
+    }
+
     public GeneratedClassModel memberClass(GeneratedProjectModel project) {
         if (hasMemberClass()) return project.resolveClass(memberClassId, memberClassName);
         var field = field(project, membersField());
@@ -294,35 +320,35 @@ public record GroupTemplate(String id, String name, String sourceClassId,
                     return from.equals(population.className()) ? rule.withPopulation(
                             new GeneratedGroupRule.MemberPopulation(to, population.matching())) : rule;
                 }).toList(), memberClassId, memberClassName, parentField, populationSelectionId, populationSelectionName, acquisition, groupSource,
-                unmatchedGroupName, inheritMembershipFrom, referenceSubgroups);
+                unmatchedGroupName, inheritMembershipFrom, storedTextSetField, referenceSubgroups);
     }
 
     public GroupTemplate withGeneratedGroups(List<GeneratedGroupRule> rules) {
         return new GroupTemplate(id, name, sourceClassId, descriptionField, membersField, childrenField,
                 includeChildGroupMembers, rules, memberClassId, memberClassName,
                 parentField, populationSelectionId, populationSelectionName, acquisition, groupSource,
-                unmatchedGroupName, inheritMembershipFrom, referenceSubgroups);
+                unmatchedGroupName, inheritMembershipFrom, storedTextSetField, referenceSubgroups);
     }
 
     GroupTemplate withMemberClass(String declarationId, String className) {
         return new GroupTemplate(id, name, sourceClassId, descriptionField, membersField, childrenField,
                 includeChildGroupMembers, generatedGroups, declarationId, className,
                 parentField, populationSelectionId, populationSelectionName, acquisition, groupSource,
-                unmatchedGroupName, inheritMembershipFrom, referenceSubgroups);
+                unmatchedGroupName, inheritMembershipFrom, storedTextSetField, referenceSubgroups);
     }
 
     GroupTemplate withPopulation(String declarationId, String selectionName) {
         return new GroupTemplate(id, name, sourceClassId, descriptionField, membersField, childrenField,
                 includeChildGroupMembers, generatedGroups, memberClassId, memberClassName,
                 parentField, declarationId, selectionName, acquisition, groupSource, unmatchedGroupName,
-                inheritMembershipFrom, referenceSubgroups);
+                inheritMembershipFrom, storedTextSetField, referenceSubgroups);
     }
 
     public GroupTemplate withReferenceSubgroups(ReferenceSubgroups value) {
         return new GroupTemplate(id, name, sourceClassId, descriptionField, membersField, childrenField,
                 includeChildGroupMembers, generatedGroups, memberClassId, memberClassName,
                 parentField, populationSelectionId, populationSelectionName, acquisition, groupSource,
-                unmatchedGroupName, inheritMembershipFrom, value);
+                unmatchedGroupName, inheritMembershipFrom, storedTextSetField, value);
     }
 
     public List<GeneratedFieldModel> referenceSubgroupFields(GeneratedProjectModel project) {
@@ -369,12 +395,24 @@ public record GroupTemplate(String id, String name, String sourceClassId,
     public List<String> problems(GeneratedProjectModel project) {
         List<String> problems = new ArrayList<>();
         if (referenceSubgroups != null && (groupSource != null || acquisition != null
-                || referenceSubgroups.parentGroupId().isBlank()
+                || !storedTextSetField.isEmpty() || referenceSubgroups.parentGroupId().isBlank()
                 || referenceSubgroupFields(project).stream().noneMatch(
                         field -> field.name().equals(referenceSubgroups.membersField())))) {
             problems.add("Choose a parent group and a collection of member references to supply its subgroups.");
         }
         if (id.isBlank() || name.isBlank()) problems.add("Name the group template.");
+        if (!storedTextSetField.isBlank()) {
+            var member = memberClass(project);
+            if (member == null) problems.add("Choose a member class.");
+            else if (member.effectiveFields(project).stream().noneMatch(field ->
+                    field.name().equals(storedTextSetField) && acceptsStoredTextSetField(field))) {
+                problems.add("Choose a text collection on " + member.className() + ".");
+            }
+            if (groupSource != null || acquisition != null || !sourceClassId.isBlank()) {
+                problems.add("Groups from saved text sets have one member field as their source.");
+            }
+            return List.copyOf(problems);
+        }
         if (groupSource != null) {
             String media = "";
             try {

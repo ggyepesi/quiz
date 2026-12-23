@@ -24,6 +24,7 @@ import process.ProcessStatus;
 
 import javax.swing.JCheckBox;
 import javax.swing.SwingUtilities;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -115,6 +116,31 @@ class GenerationWorkflowsTest {
         }
         assertEquals(List.of(run, run, run, run), accepted);
         assertEquals(List.of("accept", "show", "accept", "show", "accept", "show", "accept", "show"), events);
+    }
+
+    @Test void enrichResultsExplainTheSeparateSaveBeforeAcceptance() throws Exception {
+        var storage = DomainStorage.in(directory.toFile());
+        var model = model();
+        var run = previous(model);
+        var accepted = new ArrayList<GenerationRun>();
+        var workflows = new GenerationWorkflows(accepted::add, () -> { });
+        var action = workflows.enrich(model, run, GraphDiscoveryState.EMPTY, storage);
+        var snapshot = storage.snapshotFile(model.name()).toPath();
+        var outcome = ProcessOutcome.succeeded(run, "Enrich complete");
+
+        var results = action.results(outcome);
+
+        assertEquals("Enrich complete\nAccept updates the loaded instances. Choose Save domain to write the snapshot.",
+                results.summary());
+        assertTrue(accepted.isEmpty());
+        assertFalse(Files.exists(snapshot));
+        assertEquals("Accept", results.applyVerb());
+        action.apply(List.of(results.tabs().getFirst().cards().getFirst().decision().get()));
+        assertEquals(List.of(run), accepted);
+        assertFalse(Files.exists(snapshot), "Accept leaves saving to Save domain");
+
+        var remap = workflows.remap(model, run, GraphDiscoveryState.EMPTY);
+        assertEquals(outcome.summary(), remap.results(outcome).summary());
     }
 
     @Test void generateClassRootsADetachedCopyAtTheSelectedClassByDeclaration() {

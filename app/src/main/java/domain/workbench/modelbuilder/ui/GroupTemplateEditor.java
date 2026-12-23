@@ -69,11 +69,14 @@ final class GroupTemplateEditor {
     static GroupTemplate edit(Component parent, GeneratedProjectModel project, GroupTemplate original) {
         if (original == null) {
             int kind = Dialogs.choose(parent, "Add group template", "Where should the groups come from?",
-                    new String[] {"Loaded class", "Wikipedia list", "Cancel"}, 0);
+                    new String[] {"Loaded class", "Wikipedia list", "Saved text sets", "Cancel"}, 0);
             if (kind == 1) return editList(parent, project, null);
+            if (kind == 2) return editStoredTextSets(parent, project, null);
             if (kind != 0) return null;
         } else if (original.groupSource() != null) {
             return editList(parent, project, original);
+        } else if (!original.storedTextSetField().isEmpty()) {
+            return editStoredTextSets(parent, project, original);
         }
         if (original != null && original.acquisition() != null) {
             return editAcquired(parent, project, original);
@@ -359,6 +362,68 @@ final class GroupTemplateEditor {
                 if (!name.isEmpty()) names.add(new SubgroupName(owner.classId(), owner.id(), name));
             }
             return List.copyOf(names);
+        }
+    }
+
+    private static GroupTemplate editStoredTextSets(Component parent, GeneratedProjectModel project,
+                                                     GroupTemplate original) {
+        var editor = new StoredTextSetForm(project, original);
+        String id = original == null ? DeclarationIds.create() : original.id();
+        while (confirm(parent, editor.panel(), original == null ? "Add group template" : "Edit group template")) {
+            var template = editor.template(project, id);
+            var problems = template.problems(project);
+            if (problems.isEmpty() && project.groupTemplates().stream()
+                    .noneMatch(other -> !other.id().equals(id) && other.name().equals(template.name()))) {
+                return template;
+            }
+            String message = problems.isEmpty() ? "A group template already has this name." : String.join("\n", problems);
+            Dialogs.showMessage(parent, message, "Check group template", JOptionPane.WARNING_MESSAGE);
+        }
+        return null;
+    }
+
+    static final class StoredTextSetForm {
+        private final JPanel panel = form();
+        private final JTextField name;
+        private final JTextField unmatched;
+        private final JComboBox<String> classes;
+        private final JComboBox<String> fields = new JComboBox<>();
+
+        StoredTextSetForm(GeneratedProjectModel project, GroupTemplate original) {
+            name = new JTextField(original == null ? "" : original.name(), 28);
+            unmatched = new JTextField(original == null ? "" : original.unmatchedGroupName(), 28);
+            classes = new JComboBox<>(project.declaredClasses().stream()
+                    .filter(clazz -> clazz.standaloneInstances() && clazz.effectiveFields(project).stream()
+                            .anyMatch(GroupTemplate::acceptsStoredTextSetField))
+                    .map(GeneratedClassModel::className).toArray(String[]::new));
+            if (original != null && original.memberClass(project) != null) {
+                classes.setSelectedItem(original.memberClass(project).className());
+            }
+            classes.addActionListener(event -> showFields(project));
+            showFields(project);
+            if (original != null) fields.setSelectedItem(original.storedTextSetField());
+            var c = constraints();
+            GridBagUtils.labeledRow(panel, c, 0, "Name", name);
+            GridBagUtils.labeledRow(panel, c, 1, "Member class", classes);
+            GridBagUtils.labeledRow(panel, c, 2, "Group by saved values of", fields);
+            GridBagUtils.labeledRow(panel, c, 3, "Group for empty values", unmatched);
+        }
+
+        JPanel panel() {
+            return panel;
+        }
+
+        private void showFields(GeneratedProjectModel project) {
+            fields.removeAllItems();
+            var member = project.findClass(selected(classes));
+            if (member != null) member.effectiveFields(project).stream()
+                    .filter(GroupTemplate::acceptsStoredTextSetField)
+                    .map(GeneratedFieldModel::name).forEach(fields::addItem);
+        }
+
+        private GroupTemplate template(GeneratedProjectModel project, String id) {
+            return GroupTemplate.fromStoredTextSets(id, name.getText(), project.findClass(selected(classes)),
+                    selected(fields), unmatched.getText());
         }
     }
 

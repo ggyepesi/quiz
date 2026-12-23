@@ -5,6 +5,7 @@ import wikidata.WikidataIds;
 import wikidata.WikidataBinding;
 import wikidata.WikidataSparqlClient;
 import wikidata.api.WikidataApiClient;
+import wikidata.api.WikidataApiClient.ApiStatement;
 import domain.compile.CompiledStatementSource;
 import domain.config.StatementClassSource.PropertyRole;
 import domain.runtime.GenerationLog;
@@ -88,27 +89,30 @@ public class QualifierLoader {
             QualifierLoadConfig cfg,
             WikidataSparqlClient client,
             GenerationLog log) {
-        return enrichProperty(pool, cfg, client, log, "", List.of());
+        return enrichProperty(pool, cfg, client, log, "", List.of(), List.of());
     }
 
     /** Acquires each configured property once and stores the roles matched by each statement. */
     public List<WikidataDynamicObject> enrich(Collection<WikidataDynamicObject> pool,
             QualifierLoadConfig cfg, WikidataSparqlClient client, GenerationLog log,
             CompiledStatementSource source) {
-        if (source.propertyRoles().isEmpty()) return enrich(pool, cfg, client, log);
+        if (source.propertyRoles().isEmpty()) {
+            return enrichProperty(pool, cfg, client, log, "", List.of(), source.excludedTypeQids());
+        }
         Map<String, List<PropertyRole>> rolesByProperty = new LinkedHashMap<>();
         for (var role : source.propertyRoles()) {
             rolesByProperty.computeIfAbsent(role.propertyPid(), ignored -> new ArrayList<>()).add(role);
         }
         List<WikidataDynamicObject> created = new ArrayList<>();
         rolesByProperty.forEach((property, roles) -> created.addAll(enrichProperty(
-                pool, cfg.withProperty(property), client, log, source.propertyRoleField(), roles)));
+                pool, cfg.withProperty(property), client, log, source.propertyRoleField(), roles,
+                source.excludedTypeQids())));
         return created;
     }
 
     private List<WikidataDynamicObject> enrichProperty(Collection<WikidataDynamicObject> pool,
             QualifierLoadConfig cfg, WikidataSparqlClient client, GenerationLog log,
-            String roleField, List<PropertyRole> propertyRoles) {
+            String roleField, List<PropertyRole> propertyRoles, List<String> excludedTypes) {
         List<WikidataDynamicObject> created = new ArrayList<>();
         // Calendar models this build cannot translate, per qualifier field, for
         // this load only — never process-wide state that outlives the run.
@@ -281,13 +285,21 @@ public class QualifierLoader {
         try (GenerationLog.Group g = sink.group("Qualifier load " + cfg.entityType()
                 + " " + cfg.propertyPid() + " (" + byQid.size() + " entities)")) {
 
-            Map<String, List<WikidataApiClient.ApiStatement>> statements;
+            Map<String, List<ApiStatement>> statements = new LinkedHashMap<>();
+            Map<String, ApiStatement> excludedValues;
             try {
                 api().facts().recordDemand(
                         "statement acquisition " + cfg.statementType(),
                         byQid.keySet(), List.of(cfg.propertyPid()));
-                statements = api().getStatements(new ArrayList<>(byQid.keySet()),
+                var acquired = api().getStatements(new ArrayList<>(byQid.keySet()),
                         cfg.propertyPid(), List.copyOf(qualifierPids), g.batchSink());
+                Set<String> allowed = allowedValues;
+                for (String id : byQid.keySet()) {
+                    statements.put(id, acquired.getOrDefault(id, List.of()).stream()
+                            .filter(s -> condition == null || condition.matches(s.qualifiers()))
+                            .filter(s -> allowed == null || allowed.contains(s.value())).toList());
+                }
+                excludedValues = excludedValues(excludedTypes, statements.values(), g);
             } catch (Exception e) {
                 if (Thread.currentThread().isInterrupted()) {
                     Thread.currentThread().interrupt();
@@ -304,16 +316,14 @@ public class QualifierLoader {
             // One statement object per claim: its value + qualifiers.
             for (Map.Entry<String, WikidataDynamicObject> en : byQid.entrySet()) {
                 WikidataDynamicObject entity = en.getValue();
-                List<WikidataApiClient.ApiStatement> stmts = statements.get(en.getKey());
-                if (stmts == null) {
-                    continue;
-                }
-                for (WikidataApiClient.ApiStatement s : stmts) {
-                    if (condition != null && !condition.matches(s.qualifiers())) {
+                for (ApiStatement s : statements.get(en.getKey())) {
+                    ApiStatement excludedType = excludedValues.get(s.value());
+                    if (excludedType != null) {
+                        g.message("Exclude " + entity.getDisplayName() + " (" + en.getKey() + ") → "
+                                + s.value() + " because its Wikidata type is " + excludedType.value()
+                                + " · " + WikidataStatementSource.statementUrl(s.id())
+                                + " · " + WikidataStatementSource.statementUrl(excludedType.id()) + "\n");
                         continue;
-                    }
-                    if (allowedValues != null && !allowedValues.contains(s.value())) {
-                        continue;   // e.g. a non-Oscar award the winner also has
                     }
                     Object value = "quantity".equals(s.valueType())
                             ? s.value() : ref(s.value(), poolByQid, refCache);
@@ -373,6 +383,25 @@ public class QualifierLoader {
                     + " -> " + created.size() + " " + stmtType + " statements\n");
         }
         return created;
+    }
+
+    private Map<String, ApiStatement> excludedValues(List<String> excludedTypes,
+            Collection<List<ApiStatement>> statements, GenerationLog log) throws Exception {
+        if (excludedTypes.isEmpty()) return Map.of();
+        List<String> targets = statements.stream().flatMap(List::stream).map(ApiStatement::value)
+                .filter(WikidataIds::isQid).distinct().toList();
+        if (targets.isEmpty()) return Map.of();
+
+        try (GenerationLog.Group lookup = log.group("Read Wikidata value types for " + targets.size() + " items")) {
+            api().facts().recordDemand("statement value type filter", targets, List.of("P31"));
+            var types = api().getStatements(targets, "P31", List.of(), lookup.batchSink(),
+                    WikidataApiClient.StatementDetail.RANKED);
+            Map<String, ApiStatement> excluded = new LinkedHashMap<>();
+            types.forEach((qid, claims) -> claims.stream()
+                    .filter(claim -> !"deprecated".equals(claim.rank()) && excludedTypes.contains(claim.value()))
+                    .findFirst().ifPresent(claim -> excluded.put(qid, claim)));
+            return excluded;
+        }
     }
 
     private Map<String, String> citationLabels(

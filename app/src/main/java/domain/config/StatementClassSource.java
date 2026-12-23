@@ -56,9 +56,19 @@ public final class StatementClassSource {
 
     private GraphExpansionPolicy graphExpansionPolicy = GraphExpansionPolicy.NONE;
     private String absentQualifierPid = "";
+    private List<String> excludedTypeQids = new ArrayList<>();
 
     public String absentQualifierPid() { return absentQualifierPid; }
     public void absentQualifierPid(String value) { absentQualifierPid = clean(value); }
+
+    /** Direct Wikidata instance-of types that disqualify a statement's value. */
+    public List<String> excludedTypeQids() { return List.copyOf(excludedTypeQids); }
+
+    public void excludedTypeQids(List<String> value) {
+        excludedTypeQids = value == null ? new ArrayList<>()
+                : value.stream().map(StatementClassSource::clean).filter(id -> !id.isBlank()).distinct()
+                        .collect(Collectors.toCollection(ArrayList::new));
+    }
 
     public QualifierCondition qualifierCondition() {
         return absentQualifierPid.isBlank() ? null : QualifierCondition.absent(absentQualifierPid);
@@ -163,6 +173,8 @@ public final class StatementClassSource {
                 + (hasSourceClass() ? " · subjects from " + sourceClassName
                         : " · subjects discovered directly")
                 + (qualifierCondition() == null ? "" : " · only statements without " + absentQualifierPid)
+                + (excludedTypeQids.isEmpty() ? ""
+                        : " · exclude values with Wikidata type " + String.join(", ", excludedTypeQids))
                 + (subjectBound().bounded() ? " · subject filter: " + subjectBound().describe() : "")
                 + (discoveryObjectBound().bounded()
                         ? " · additional objects for finding subjects: " + discoveryObjectBound().describe() : "");
@@ -296,6 +308,7 @@ public final class StatementClassSource {
         c.sourceClassId = sourceClassId;
         c.propertyLabel = propertyLabel;
         c.absentQualifierPid = absentQualifierPid;
+        c.excludedTypeQids = new ArrayList<>(excludedTypeQids);
         c.graphExpansionPolicy = graphExpansionPolicy();
         c.subjectBound = subjectBound();
         c.objectBound = objectBound();

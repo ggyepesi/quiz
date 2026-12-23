@@ -27,6 +27,8 @@ import java.util.Map;
 import java.util.Set;
 import domain.DomainSchemas;
 import objectview.Viewable;
+import objectview.field.FieldKind;
+import objectview.field.FieldRef;
 import objectview.group.ViewableGroupFields;
 
 /**
@@ -139,8 +141,12 @@ public final class EnrichmentDecisionApplier {
             if (!candidate.compatible()) throw new IllegalArgumentException("Cannot apply "
                     + candidate.field() + ": " + candidate.compatibilityError());
             var site = OwnedComponentSite.parse(type);
-            objectview.field.FieldRef schema = DomainSchemas.resolve(
-                    domain, site == null ? type : site.targetClass(), candidate.field());
+            var membership = ConfiguredGroups.membershipTarget(domain, type, targetId, candidate.field());
+            FieldRef schema = membership == null ? DomainSchemas.resolve(
+                    domain, site == null ? type : site.targetClass(), candidate.field())
+                    : FieldRef.described(candidate.field(), FieldKind.COLLECTION, FieldKind.REFERENCE,
+                            membership.memberClass(), true, true, membership.memberClass(),
+                            false, false, false, false, "", true);
             if (fieldDecision.action() == EnrichmentProposal.ReviewAction.ADD_TO_COLLECTION
                     && (schema == null || !schema.collection())) {
                 throw new IllegalArgumentException("Cannot add to " + candidate.field()
@@ -151,7 +157,6 @@ public final class EnrichmentDecisionApplier {
             if (problem != null) throw new IllegalArgumentException("Cannot apply "
                     + candidate.field() + ": " + problem);
             Object value = approvedValue(candidate, fieldDecision.action());
-            var membership = ConfiguredGroups.membershipTarget(domain, type, targetId, candidate.field());
             if (membership != null) {
                 var values = value instanceof Collection<?> collection ? collection
                         : value == null ? List.of() : List.of(value);

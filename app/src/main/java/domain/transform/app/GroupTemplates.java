@@ -62,7 +62,8 @@ final class GroupTemplates {
         List<ConfiguredGroups.Binding> bindings = new ArrayList<>();
 
         for (var template : project.groupTemplates()) {
-            if (template.groupSource() != null || !template.problems(project).isEmpty()) continue;
+            if (template.groupSource() != null || !template.storedTextSetField().isEmpty()
+                    || !template.problems(project).isEmpty()) continue;
             var sourceModel = template.source(project);
             var sourceClass = sourceModel.className();
             var membersField = sourceModel.effectiveFields(project).stream()
@@ -151,8 +152,57 @@ final class GroupTemplates {
             }
         }
 
+        addStoredTextSetGroups(project, loaded.values(), membership, bindings);
         installMembership(project, loaded.values(), membership);
         return List.copyOf(bindings);
+    }
+
+    private static void addStoredTextSetGroups(GeneratedProjectModel project,
+            Collection<? extends Viewable> instances, Map<String, Map<Key, List<Group>>> membership,
+            List<ConfiguredGroups.Binding> bindings) {
+        for (var template : project.groupTemplates()) {
+            String field = template.storedTextSetField();
+            if (field.isEmpty() || !template.problems(project).isEmpty()) continue;
+            var groups = new LinkedHashMap<List<String>, Group>();
+            for (var member : template.loadedMembers(project, instances)) {
+                var values = storedTextSet(member, field);
+                if (values.isEmpty() && template.unmatchedGroupName().isEmpty()) continue;
+                groups.computeIfAbsent(values, key -> storedTextSetGroup(project, template, key))
+                        .builtMembers.add(member);
+            }
+            if (groups.isEmpty()) continue;
+            indexMembership(groups.values(), instances, membership.computeIfAbsent(template.id(),
+                    ignored -> new LinkedHashMap<>()));
+            var ordered = groups.entrySet().stream()
+                    .sorted(java.util.Comparator.comparing((Map.Entry<List<String>, Group> entry) -> entry.getKey().isEmpty())
+                            .thenComparing(entry -> entry.getValue().getDisplayName()))
+                    .map(Map.Entry::getValue).toList();
+            String memberClass = template.memberClass(project).className();
+            var root = ConfiguredGroups.templateRoot(template.id(), template.name(), template.name(),
+                    memberClass, template.membersField(), "", field, ordered);
+            bindings.add(new ConfiguredGroups.Binding(template.name(), memberClass, template.membersField(), "", root));
+        }
+    }
+
+    private static List<String> storedTextSet(Viewable member, String field) {
+        // A displayed fallback can explain a missing source value, but it does not supply a saved value.
+        Object value = FieldSet.of(member).readStored(field);
+        if (!(value instanceof Collection<?> values)) return List.of();
+        return values.stream().filter(CharSequence.class::isInstance)
+                .map(item -> item.toString().strip().toLowerCase(java.util.Locale.ROOT))
+                .filter(item -> !item.isEmpty()).distinct().sorted().toList();
+    }
+
+    private static Group storedTextSetGroup(GeneratedProjectModel project, GroupTemplate template, List<String> values) {
+        if (values.isEmpty()) {
+            return new Group(project, template, "@unmatched", null, null, template.unmatchedGroupName(),
+                    null, null, false);
+        }
+        String identity = values.stream().map(value -> value.length() + ":" + value).collect(Collectors.joining());
+        String id = "set:" + UUID.nameUUIDFromBytes(identity.getBytes(StandardCharsets.UTF_8));
+        String caption = String.join(", ", values);
+        caption = Character.toUpperCase(caption.charAt(0)) + caption.substring(1);
+        return new Group(project, template, id, null, null, caption, null, null, false);
     }
 
     private record SourceRow(Viewable record, Viewable description, String label) { }
@@ -203,6 +253,7 @@ final class GroupTemplates {
             var pending = new ArrayDeque<ViewableGroup<?>>(binding.root().getChildren());
             if (!(pending.peekFirst() instanceof Group first)) continue;
             var template = first.template;
+            if (!template.storedTextSetField().isEmpty()) continue;
             var memberClass = project.findClass(binding.memberClass());
             var description = first.template.description(project);
             if (memberClass == null) continue;
@@ -238,7 +289,7 @@ final class GroupTemplates {
         List<ConfiguredGroups.Binding> bindings = new ArrayList<>();
         for (var snapshot : saved) {
             var template = project.findGroupTemplate(snapshot.templateId());
-            if (template == null) continue;
+            if (template == null || !template.storedTextSetField().isEmpty()) continue;
             boolean fromList = template.groupSource() != null;
             var source = project.resolveClass(snapshot.sourceClassId(), "");
             var member = project.resolveClass(snapshot.memberClassId(), "");
@@ -301,6 +352,7 @@ final class GroupTemplates {
             bindings.add(new ConfiguredGroups.Binding(sourceClass, member.className(),
                     snapshot.membersField(), snapshot.childrenField(), root));
         }
+        addStoredTextSetGroups(project, instances, membership, bindings);
         installMembership(project, instances, membership);
         return List.copyOf(bindings);
     }
@@ -308,9 +360,13 @@ final class GroupTemplates {
     static ConfiguredGroups.MembershipTarget membershipTarget(List<ConfiguredGroups.Binding> bindings,
             String ownerClass, String ownerId, String field) {
         for (var binding : bindings) {
-            if (!binding.membersField().equals(field)) continue;
             for (var group : nodes(binding)) {
-                if (group.matchesSource(ownerClass, ownerId, binding.groupClass())) {
+                if (!group.template.storedTextSetField().isEmpty()) continue;
+                boolean groupAddress = MEMBERS.equals(field) && group.identityTypeName().equals(ownerClass)
+                        && group.getIdentifier().equals(ownerId);
+                boolean sourceAddress = binding.membersField().equals(field)
+                        && group.matchesSource(ownerClass, ownerId, binding.groupClass());
+                if (groupAddress || sourceAddress) {
                     return new ConfiguredGroups.MembershipTarget(group, binding.memberClass(),
                             group.directMembers());
                 }
@@ -319,10 +375,18 @@ final class GroupTemplates {
         return null;
     }
 
+    static List<ConfiguredGroups.MembershipTarget> membershipTargets(List<ConfiguredGroups.Binding> bindings) {
+        return bindings.stream().flatMap(binding -> nodes(binding).stream()
+                .filter(group -> group.template.storedTextSetField().isEmpty())
+                .map(group -> new ConfiguredGroups.MembershipTarget(group, binding.memberClass(),
+                        group.directMembers()))).toList();
+    }
+
     static ConfiguredGroups.MembershipTarget membershipTarget(List<ConfiguredGroups.Binding> bindings,
             ViewableGroup<?> node) {
         for (var binding : bindings) {
             for (var group : nodes(binding)) {
+                if (!group.template.storedTextSetField().isEmpty()) continue;
                 if (group == node) return new ConfiguredGroups.MembershipTarget(group, binding.memberClass(),
                         group.directMembers());
             }
@@ -354,6 +418,7 @@ final class GroupTemplates {
         Map<Corrections.Target, List<Viewable>> members = new LinkedHashMap<>();
         var allNodes = bindings.stream().flatMap(binding -> nodes(binding).stream()).toList();
         for (var group : allNodes) {
+            if (!group.template.storedTextSetField().isEmpty()) continue;
             var target = new Corrections.Target(group, MEMBERS);
             if (byTarget.containsKey(target)) members.put(target, group.directMembers());
         }
@@ -482,7 +547,11 @@ final class GroupTemplates {
                         .flatMap(group -> group.textFields.getOrDefault(valueField, List.of()).stream())
                         .distinct().toList();
                 if (instance instanceof WikidataDynamicObject dynamic) {
-                    dynamic.runtimeFieldValue(field.name(), values);
+                    if (!valueField.isEmpty() && !field.sourceBindings().isEmpty()) {
+                        dynamic.runtimeCollectionFallback(field.name(), values);
+                    } else {
+                        dynamic.runtimeFieldValue(field.name(), values);
+                    }
                 } else {
                     FieldSet.of(instance).write(field.name(), values);
                 }

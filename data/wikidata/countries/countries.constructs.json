@@ -1617,9 +1617,14 @@
     "artifact" : "countries.model.json"
   }, {
     "declarationId" : "decl:10bc8072-cd36-4af4-8eac-76973dd8a94b",
+    "name" : "Wikipedia flag color evidence",
+    "kind" : "GROUP_TEMPLATE",
+    "artifact" : "countries.model.json"
+  }, {
+    "declarationId" : "decl:776bd6b7-e077-39bd-98b4-6ef4e5bd4f83",
     "name" : "Flag color combinations",
     "kind" : "GROUP_TEMPLATE",
     "artifact" : "countries.model.json"
   } ],
-  "snapshotSignature" : "model-v2:c582c1fb00d244bda375fa5fe8a464fa3a7aedbc65617795e407326062add602"
+  "snapshotSignature" : "model-v2:fced51bab8503c3c2940eedb7653e5965895caa6c4b95a96734bdd3b5bcacf4f"
 }

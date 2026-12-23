@@ -1,52 +1,104 @@
 [ {
-  "name" : "sdcountries",
+  "name" : "Name the country from its flag",
+  "className" : "Country",
+  "mode" : "ABCD",
+  "group" : "UN members",
+  "queryFields" : [ "currentFlag" ],
+  "answerFields" : [ "@view:display" ],
+  "size" : 10,
+  "hintField" : "continents",
+  "hideQueryLinks" : true,
+  "hideAnswerLinks" : true
+}, {
+  "name" : "Name the country from its outline",
+  "className" : "Country",
+  "mode" : "ABCD",
+  "group" : "UN members",
+  "queryFields" : [ "outline" ],
+  "answerFields" : [ "@view:display" ],
+  "size" : 10,
+  "hintField" : "continents",
+  "hideQueryLinks" : true,
+  "hideAnswerLinks" : true
+}, {
+  "name" : "Match countries to their capitals",
+  "className" : "Country",
+  "mode" : "PAIRS",
+  "group" : "UN members",
+  "queryFields" : [ "@view:display" ],
+  "answerFields" : [ "capitals.@view:map-key" ],
+  "size" : 8,
+  "hideQueryLinks" : true,
+  "hideAnswerLinks" : true
+}, {
+  "name" : "Which country has these settlements?",
+  "className" : "Country",
+  "mode" : "ABCD",
+  "group" : "UN members",
+  "queryFields" : [ "largestSettlements" ],
+  "answerFields" : [ "@view:display" ],
+  "size" : 10,
+  "hintField" : "continents",
+  "hideQueryLinks" : true,
+  "hideAnswerLinks" : true
+}, {
+  "name" : "Countries and territories by status",
+  "className" : "Country",
+  "mode" : "CATEGORIZE",
+  "group" : "By political status",
+  "queryFields" : [ "@view:display" ],
+  "answerFields" : [ ],
+  "size" : 10,
+  "hideQueryLinks" : true,
+  "hideAnswerLinks" : true
+}, {
+  "name" : "Land-border chains",
+  "className" : "Country",
+  "mode" : "SIX_DEGREES",
+  "group" : "",
+  "queryFields" : [ "@view:display" ],
+  "answerFields" : [ ],
+  "size" : 10,
+  "connectionFields" : [ "landNeighbours" ],
+  "hideQueryLinks" : true,
+  "hideAnswerLinks" : true
+}, {
+  "name" : "Connect countries by shared flag colours",
+  "className" : "Country",
+  "mode" : "SIX_DEGREES",
+  "group" : "",
+  "queryFields" : [ "@view:display" ],
+  "answerFields" : [ ],
+  "size" : 10,
+  "sharedValueFields" : [ "flagColors" ],
+  "hideQueryLinks" : true,
+  "hideAnswerLinks" : true
+}, {
+  "name" : "Are these places linked by land borders?",
+  "className" : "Country",
+  "mode" : "CONNECTIVITY",
+  "group" : "",
+  "queryFields" : [ "@view:display" ],
+  "answerFields" : [ ],
+  "size" : 10,
+  "connectionFields" : [ "landNeighbours" ],
+  "hideQueryLinks" : true
+}, {
+  "name" : "Land and maritime border chains",
+  "className" : "Country",
+  "mode" : "SIX_DEGREES",
+  "group" : "",
+  "queryFields" : [ "@view:display" ],
+  "answerFields" : [ ],
+  "size" : 10,
+  "connectionFields" : [ "landNeighbours", "waterNeighbours" ],
+  "hideQueryLinks" : true
+}, {
+  "name" : "location",
   "className" : "Country",
   "mode" : "ABCD",
   "group" : "",
-  "queryFields" : [ "currentFlag" ],
-  "answerFields" : [ "@view:display", "currencies.@view:map-key" ],
+  "queryFields" : [ "currentFlag", "locatorMap" ],
+  "answerFields" : [ "@view:display" ],
   "size" : 10
-}, {
-  "name" : "sdcountries1",
-  "className" : "Country",
-  "mode" : "SIX_DEGREES",
-  "group" : "",
-  "queryFields" : [ "@view:display" ],
-  "answerFields" : [ ],
-  "size" : 10,
-  "sharedValueFields" : [ "currencies.@view:map-key" ]
-}, {
-  "name" : "sdcountries2",
-  "className" : "Country",
-  "mode" : "SIX_DEGREES",
-  "group" : "",
-  "queryFields" : [ "@view:display" ],
-  "answerFields" : [ ],
-  "size" : 10,
-  "sharedValueFields" : [ "currencies.@view:map-key" ]
-}, {
-  "name" : "nb",
-  "className" : "Country",
-  "mode" : "SIX_DEGREES",
-  "group" : "",
-  "queryFields" : [ "@view:display" ],
-  "answerFields" : [ ],
-  "size" : 10,
-  "connectionFields" : [ "landNeighbours" ]
-}, {
-  "name" : "Fl",
-  "className" : "Country",
-  "mode" : "ABCD",
-  "group" : "",
-  "queryFields" : [ "currentFlag" ],
-  "answerFields" : [ "@view:display" ],
-  "size" : 50
-}, {
-  "name" : "Us",
-  "className" : "USState",
-  "mode" : "ABCD",
-  "group" : "",
-  "queryFields" : [ "currentFlag" ],
-  "answerFields" : [ "@view:display" ],
-  "size" : 50
 } ]

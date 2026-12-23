@@ -130,9 +130,9 @@ class OneTriplePerClassTest {
                 .filter(field -> field.getType() == JTextField.class)
                 .map(java.lang.reflect.Field::getName)
                 .toList();
-        assertEquals(List.of("property", "absentQualifier", "membershipQualifierProperty",
+        assertEquals(List.of("property", "absentQualifier", "excludedTypeIds", "membershipQualifierProperty",
                         "membershipQualifierValues"), relationFields,
-                "one main property, its optional absent-qualifier filter, "
+                "one main property, its optional absent-qualifier and excluded-type filters, "
                         + "plus the two authored parts of its optional qualifier");
 
         assertFalse(new TripleEditor().getLayout() instanceof java.awt.CardLayout,

@@ -92,7 +92,7 @@ public final class StandardExternalSourceFamilies {
             WikidataRelationRouteFieldAcquisition.Result result =
                     WikidataRelationRouteFieldAcquisition.apply(
                             context.model(), context.pool(), context.plan(), context.log(),
-                            acquirer, store, context.dependencies());
+                            acquirer, store, context.dependencies(), api);
             String coverage = result.incomplete().isEmpty()
                     && result.unavailable().isEmpty() ? ""
                     : ", " + result.incomplete().size() + " incomplete and "

@@ -54,17 +54,23 @@ public final class FindDataBatchReviewPanel {
             Component owner, String title, String prompt,
             List<EnrichmentProposal> proposals, List<Viewable> sourceReport,
             Predicate<BatchReviewDecision> onDone) {
-        return show(owner, title, prompt, proposals, sourceReport, onDone);
+        return show(owner, title, prompt, proposals, sourceReport, onDone, false);
+    }
+
+    /** A name in a passage needs an explicit selection to become a domain claim. */
+    public static void showExplicitReview(Component owner, String title, String prompt,
+            List<EnrichmentProposal> proposals, Predicate<BatchReviewDecision> onDone) {
+        show(owner, title, prompt, proposals, List.of(), onDone, true);
     }
 
     private static JDialog show(
             Component owner, String title, String prompt,
             List<EnrichmentProposal> proposals, List<Viewable> sourceReport,
-            Predicate<BatchReviewDecision> onDone) {
+            Predicate<BatchReviewDecision> onDone, boolean explicit) {
         JDialog dialog = Dialogs.reviewDialog(owner, title);
         dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
         dialog.setContentPane(reviewPanel(prompt, proposals, sourceReport, onDone,
-                dialog::dispose));
+                dialog::dispose, explicit));
         dialog.setSize(reviewSize(owner));
         dialog.setLocationRelativeTo(owner);
         dialog.setVisible(true);
@@ -103,6 +109,12 @@ public final class FindDataBatchReviewPanel {
     static JPanel reviewPanel(
             String prompt, List<EnrichmentProposal> proposals, List<Viewable> sourceReport,
             Predicate<BatchReviewDecision> onDone, Runnable close) {
+        return reviewPanel(prompt, proposals, sourceReport, onDone, close, false);
+    }
+
+    private static JPanel reviewPanel(
+            String prompt, List<EnrichmentProposal> proposals, List<Viewable> sourceReport,
+            Predicate<BatchReviewDecision> onDone, Runnable close, boolean explicit) {
         Map<String, EnrichmentDecision> applicable = new LinkedHashMap<>();
         List<EnrichmentDecision> safeDefaults = new ArrayList<>();
         List<Viewable> cards = new ArrayList<>();
@@ -114,8 +126,13 @@ public final class FindDataBatchReviewPanel {
             String id = cardId(proposal, ordinal++);
             EnrichmentDecision decision = EnrichmentDecision.acceptDefault(proposal);
             boolean overwrite = overwrites(proposal);
-            DynamicViewable card = new DynamicViewable(id, proposal.instances().size() == 1
-                    ? proposal.instances().getFirst().displayName() : proposal.subject().displayName());
+            String caption = proposal.instances().size() == 1
+                    ? proposal.instances().getFirst().displayName() : proposal.subject().displayName();
+            if (explicit && proposal.fields().size() == 1
+                    && proposal.fields().getFirst().proposedValue() instanceof Viewable member) {
+                caption = member.getDisplayName();
+            }
+            DynamicViewable card = new DynamicViewable(id, caption);
             card.type(EnrichmentDecision.requiresIdentityChoice(proposal)
                     ? "Needs identity choice"
                     : corroborationOnly(decision) ? "Corroborated"
@@ -133,7 +150,7 @@ public final class FindDataBatchReviewPanel {
                 // A new instance is never accepted by DEFAULT unless its provider marks the
                 // candidate bulk-safe (a configured structural table row). The reader may
                 // still stage any explicit selection of cards, including all of them.
-                if (bulkSafeDefault(decision, overwrite)) {
+                if (!explicit && bulkSafeDefault(decision, overwrite)) {
                     safeDefaults.add(decision);
                 }
             }
@@ -151,10 +168,10 @@ public final class FindDataBatchReviewPanel {
                 "<html>" + CategorizedReviewPanel.html(prompt)
                 + "<br><br>Select cards (Cmd/Ctrl-click, Shift-click or Select all) and "
                 + "Stage selected applies and saves them, then refreshes the existing "
-                + "instances/group view. Stage all safe results includes fills, collection "
+                + "instances/group view." + (explicit ? "" : " Stage all safe results includes fills, collection "
                 + "additions, and instances produced by an exact configured structure, such as table "
                 + "rows; overwrites and other new instances are staged only when you "
-                + "select them.</html>");
+                + "select them.") + "</html>");
         explanation.setEditable(false);
         explanation.setOpaque(false);
         explanation.putClientProperty(javax.swing.JEditorPane.HONOR_DISPLAY_PROPERTIES, true);
@@ -200,12 +217,13 @@ public final class FindDataBatchReviewPanel {
             // A one-result review should be actionable immediately. More generally,
             // the first proposal is what the reader is initially looking at; source
             // report cards follow it and are never staged.
-            cards.stream()
+            if (!explicit) cards.stream()
                     .filter(card -> applicable.containsKey(card.getIdentifier()))
                     .findFirst().ifPresent(review.renderContext()::select);
         }
         footer.add(outcome);
-        footer.add(closeButton); footer.add(selected); footer.add(all);
+        footer.add(closeButton); footer.add(selected);
+        if (!explicit) footer.add(all);
         panel.add(footer, BorderLayout.SOUTH);
         closeButton.addActionListener(e -> close.run());
         selected.addActionListener(e -> {

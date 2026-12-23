@@ -19,6 +19,7 @@ import objectview.field.LinkedTextSequence;
 import objectview.field.ReflectionFieldSet;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -646,11 +647,22 @@ public class WikidataDynamicObject extends objectview.ViewableAdapter
     public void runtimeFieldProjection(String field,
             java.util.function.Function<Map<String, Object>, Object> projection) {
         if (runtimeFields == null) runtimeFields = new LinkedHashMap<>();
-        runtimeFields.put(field, new RuntimeProjection(projection));
+        runtimeFields.put(field, new RuntimeProjection(projection, true));
         viewFields = null;
     }
 
-    private record RuntimeProjection(java.util.function.Function<Map<String, Object>, Object> read) { }
+    /** A derived collection used only while its configured source has supplied no values. */
+    public void runtimeCollectionFallback(String field, List<?> fallback) {
+        if (runtimeFields == null) runtimeFields = new LinkedHashMap<>();
+        runtimeFields.put(field, new RuntimeProjection(stored -> {
+            Object value = stored.get(field);
+            return value instanceof Collection<?> values && !values.isEmpty() ? value : fallback;
+        }, false));
+        viewFields = null;
+    }
+
+    private record RuntimeProjection(java.util.function.Function<Map<String, Object>, Object> read,
+                                     boolean requiresStoredValue) { }
 
     @Override public FieldSchema dynamicFieldSchema() { return dynamicFieldSchema; }
 
@@ -678,15 +690,16 @@ public class WikidataDynamicObject extends objectview.ViewableAdapter
 
         @Override public boolean containsKey(Object key) {
             Object view = runtime.get(key);
-            return view instanceof RuntimeProjection ? stored.containsKey(key)
+            return view instanceof RuntimeProjection projection
+                    ? !projection.requiresStoredValue() || stored.containsKey(key)
                     : runtime.containsKey(key) || stored.containsKey(key);
         }
 
         @Override public java.util.Set<Entry<String, Object>> entrySet() {
             Map<String, Object> merged = new LinkedHashMap<>(stored);
             runtime.forEach((key, value) -> {
-                if (value instanceof RuntimeProjection) {
-                    if (stored.containsKey(key)) merged.put(key, get(key));
+                if (value instanceof RuntimeProjection projection) {
+                    if (!projection.requiresStoredValue() || stored.containsKey(key)) merged.put(key, get(key));
                 } else {
                     merged.put(key, value);
                 }

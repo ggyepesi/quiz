@@ -131,19 +131,24 @@ public record Correction(String type, String qid, String field, Object value,
     /** Whether writing this correction replaces an existing durable entry. */
     boolean replacesExisting(Correction existing) {
         if (!sameTargetField(existing)) return false;
-        if (!changesCollectionMembers()) return true;
-        return existing.changesCollectionMembers() && sameContribution(existing);
+        Contribution key = contribution();
+        return key == null || key.equals(existing.contribution());
     }
 
     /** Exact persisted entry identity, used when restoring a failed transaction. */
     boolean sameStoredEntry(Correction other) {
-        if (!sameTargetField(other) || changesCollectionMembers() != other.changesCollectionMembers()) return false;
-        return !changesCollectionMembers() || sameContribution(other);
+        return sameTargetField(other) && Objects.equals(contribution(), other.contribution());
     }
 
-    private boolean sameContribution(Correction other) {
-        return java.util.Objects.deepEquals(value, other.value)
-                && java.util.Objects.equals(valueKind, other.valueKind)
-                && java.util.Objects.equals(referenceType, other.referenceType);
+    /** A citation corroborating a collection member owns its evidence, not the collection slot. */
+    Contribution contribution() {
+        if (changesCollectionMembers()) return new Contribution(value, valueKind, referenceType, null);
+        if (effectivePolicy() != CorrectionPolicy.EVIDENCE_ONLY || !REFERENCE_COLLECTION.equals(valueKind())
+                || source == null || source.evidence().isEmpty()) return null;
+        return new Contribution(value, valueKind, referenceType,
+                source.evidence().stream().map(domain.datasource.evidence.ExtractedClaim::assessmentId)
+                        .collect(java.util.stream.Collectors.toUnmodifiableSet()));
     }
+
+    record Contribution(Object value, String valueKind, String referenceType, java.util.Set<String> citations) { }
 }

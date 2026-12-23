@@ -65,6 +65,9 @@ public final class StatementMapRefresh {
                 : source.propertyRoles().stream().map(role -> role.propertyPid()).distinct().toList();
         var reads = new ArrayList<String>();
         reads.add("Wikidata statements " + String.join(", ", properties));
+        if (!source.excludedTypeQids().isEmpty()) {
+            reads.add("Wikidata instance of (P31) on the referenced values");
+        }
         selection.wikipediaLinks().forEach(binding -> reads.add(
                 "Configured Wikipedia row " + WikipediaDatasourceProvider.infoboxRowLinks(binding)));
         var maps = selection.recipe().maps();
@@ -73,6 +76,9 @@ public final class StatementMapRefresh {
         refs.add(PhaseExplanation.ModelReference.field(subject.className(), subject.fieldName()));
         var consequences = new ArrayList<String>();
         consequences.add("Replace " + subject.className() + "." + subject.fieldName());
+        if (!source.excludedTypeQids().isEmpty()) {
+            consequences.add("Exclude values with Wikidata type " + String.join(", ", source.excludedTypeQids()));
+        }
         if (maps.localObjectMap().isPresent()) {
             var reverse = maps.localObjectMap().orElseThrow();
             consequences.add("Rebuild " + reverse.className() + "." + reverse.fieldName() + " backlinks");

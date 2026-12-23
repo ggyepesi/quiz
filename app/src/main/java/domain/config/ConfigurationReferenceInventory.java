@@ -100,6 +100,7 @@ public final class ConfigurationReferenceInventory {
         GROUP_PARENT_FIELD,
         GROUP_REFERENCE_SUBGROUP_FIELD,
         GROUP_MEMBERSHIP_INHERITANCE_FIELD,
+        GROUP_STORED_TEXT_SET_FIELD,
         GROUPED_MAP_INPUT,
         GROUP_POPULATION,
         GENERATED_GROUP_MEMBER_CLASS,
@@ -173,7 +174,8 @@ public final class ConfigurationReferenceInventory {
                         (id, name) -> project.putGroupTemplate(project.findGroupTemplate(template.id())
                                 .withReferenceSubgroups(subgroups.withMembersField(name))));
             }
-            if (template.groupSource() == null) continue;
+            boolean sets = !template.storedTextSetField().isEmpty();
+            if (template.groupSource() == null && !sets) continue;
             var owner = new Site(SiteKind.CONFIGURATION, template.id(), "", "", template.name());
             add(found, owner, classTarget(project, template.memberClassId(), template.memberClassName()),
                     Relation.GROUP_MEMBER_CLASS, "member class", true,
@@ -186,8 +188,18 @@ public final class ConfigurationReferenceInventory {
                             Relation.GROUP_MEMBERSHIP_INHERITANCE_FIELD, "inherit membership from", true, null);
                 }
             }
-            var binding = template.groupSourceBinding();
-            bindings.add(new BindingSite(owner, owner, binding, "group population", 0));
+            if (sets) {
+                var member = template.memberClass(project);
+                if (member != null) {
+                    addField(found, owner, fieldTarget(project, member.className(), template.storedTextSetField()),
+                            Relation.GROUP_STORED_TEXT_SET_FIELD, "group by saved values", true,
+                            (id, name) -> project.putGroupTemplate(GroupTemplate.fromStoredTextSets(
+                                    template.id(), template.name(), member, name, template.unmatchedGroupName())));
+                }
+            } else {
+                var binding = template.groupSourceBinding();
+                bindings.add(new BindingSite(owner, owner, binding, "group population", 0));
+            }
         }
         for (var use : project.groupedMapUses()) {
             var owner = use.owner(project);
@@ -391,7 +403,6 @@ public final class ConfigurationReferenceInventory {
         for (GeneratedClassModel clazz : project.classes()) {
             if (clazz == null) continue;
             Site owner = classSite(clazz);
-
             if (clazz.populationHierarchy() != null) {
                 collectHierarchy(project, owner, clazz, clazz.populationHierarchy(), entries);
             }
