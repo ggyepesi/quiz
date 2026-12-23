@@ -229,6 +229,8 @@ public class StatementSourcePanel extends JPanel {
         identityEditor.deferEdits();
     }
 
+    ClassHeaderEditor classHeader() { return header; }
+
     java.util.List<Consumer<GeneratedClassModel>> draftSections() {
         return java.util.List.of(header::writeEdits, identityEditor::writeEdits,
                 this::writeCanonical, target -> writeProduction(target, true));

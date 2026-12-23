@@ -9,7 +9,7 @@
   import { showSourceFields } from './sourceFieldVisibility.js';
 
   let { view, heading = false, depth = 0, ancestors = [], onNavigate = null,
-    onWindowChange = null, dockVisible = true } = $props();
+    onWindowChange = null, onShowMap = null, mapOpening = false, dockVisible = true } = $props();
   const anchor = $props.id();
   const repeated = $derived(view.type && view.id
     ? ancestors.findLastIndex(item => item.type === view.type && item.id === view.id)
@@ -85,6 +85,11 @@
     <div class="title">
       <span class="name">{view.name}</span>
       <span class="badge">{typeLabel(view.type)}</span>
+      {#if onShowMap && !detached}
+        <button class="show-map" onclick={onShowMap} disabled={mapOpening}>
+          {mapOpening ? 'Opening map…' : 'Open map'}
+        </button>
+      {/if}
       {#if onWindowChange && !detached}
         <button class="to-window" bind:this={toWindow} onclick={openWindow}>To window</button>
       {/if}
@@ -187,6 +192,7 @@
   }
 
   .to-window { margin-inline-start: auto; }
+  .show-map { color: var(--accent); }
   .card-dock, .window-bar {
     display: flex;
     align-items: center;

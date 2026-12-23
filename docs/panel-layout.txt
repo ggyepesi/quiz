@@ -3,7 +3,7 @@
   label: Name:
   label: Generated Wikidata Project
   label: Kind:
-  combo: 2 item(s)
+  combo: 3 item(s)
   label: Standalone build:
   label: not configured
   label: Root class:
@@ -43,6 +43,8 @@
     check: Hide as quiz input
     label: Instances:
     check: Show only in groups
+    label: Open map method
+    combo: 1 item(s)  (disabled)
   label: How do we find instances of this class?
   label: Population source:
   combo: 4 item(s)
@@ -110,6 +112,8 @@
     check: Hide as quiz input
     label: Instances:
     check: Show only in groups
+    label: Open map method
+    combo: 1 item(s)  (disabled)
   label: Keep instances of:
   ids: []
     text: []
@@ -147,6 +151,8 @@
     check: Hide as quiz input
     label: Instances:
     check: Show only in groups
+    label: Open map method
+    combo: 1 item(s)  (disabled)
   piece: ClassIdentityEditor  [Identity]
     label: What tells two instances apart. The order is part of the identity, because an identifier joins these values in it.
     piece: OrderedChoiceList
@@ -184,6 +190,8 @@
     check: Hide as quiz input
     label: Instances:
     check: Show only in groups
+    label: Open map method
+    combo: 1 item(s)  (disabled)
   piece: DisplayNameEditor  [Display name]
     piece: OrderedChoiceList  [Named by, in order — empty means the name it already has]
       list
@@ -207,6 +215,8 @@
     check: Hide as quiz input
     label: Instances:
     check: Show only in groups
+    label: Open map method
+    combo: 1 item(s)  (disabled)
   label: Represent matching entities as:
   piece: OrderedChoiceList
     list
@@ -230,6 +240,8 @@
     check: Hide as quiz input
     label: Instances:
     check: Show only in groups
+    label: Open map method
+    combo: 1 item(s)  (disabled)
   label: Source links:
   check: Add English Wikipedia source link
 
@@ -246,6 +258,8 @@
     check: Hide as quiz input
     label: Instances:
     check: Show only in groups
+    label: Open map method
+    combo: 1 item(s)  (disabled)
   label: Select a reference to open it.
   button: Open  (disabled)
 
@@ -262,6 +276,8 @@
     check: Hide as quiz input
     label: Instances:
     check: Show only in groups
+    label: Open map method
+    combo: 1 item(s)  (disabled)
   piece: TripleEditor  [Triple — subject · property · object]
     label: ✓ Ready — statement property P166
 objects: Q35637
@@ -280,6 +296,13 @@ subjects from Person
         text: []
         button: Set  (disabled)
         button: Cancel  (disabled)
+      label: Exclude values with Wikidata type
+      ids: []
+        text: []
+        button: Add  (disabled)
+        list
+        button: Remove  (disabled)
+        button: Open  (disabled)
     piece: EntityEndEditor  [Object]
       label: Entities allowed:
       combo: 4 item(s)
@@ -309,6 +332,8 @@ subjects from Person
     check: Hide as quiz input
     label: Instances:
     check: Show only in groups
+    label: Open map method
+    combo: 1 item(s)  (disabled)
   piece: ClassIdentityEditor  [Identity]
     label: What tells two instances apart. The order is part of the identity, because an identifier joins these values in it.
     check: Keep each Wikidata statement separate
@@ -345,6 +370,8 @@ subjects from Person
     check: Hide as quiz input
     label: Instances:
     check: Show only in groups
+    label: Open map method
+    combo: 1 item(s)  (disabled)
   piece: DisplayNameEditor  [Display name]
     piece: OrderedChoiceList  [Named by, in order — empty means the name it already has]
       list
@@ -369,6 +396,8 @@ subjects from Person
     check: Hide as quiz input
     label: Instances:
     check: Show only in groups
+    label: Open map method
+    combo: 1 item(s)  (disabled)
   box: Graph discovery
     label: Expansion policy:
     combo: 2 item(s)
@@ -388,6 +417,8 @@ subjects from Person
     check: Hide as quiz input
     label: Instances:
     check: Show only in groups
+    label: Open map method
+    combo: 1 item(s)  (disabled)
   box: Derived runtime recipe
     label: Identity:
     label: derived natural key
@@ -412,6 +443,8 @@ subjects from Person
     check: Hide as quiz input
     label: Instances:
     check: Show only in groups
+    label: Open map method
+    combo: 1 item(s)  (disabled)
   label: Select a reference to open it.
   button: Open  (disabled)
 
@@ -428,6 +461,8 @@ subjects from Person
     check: Hide as quiz input
     label: Instances:
     check: Show only in groups
+    label: Open map method
+    combo: 1 item(s)  (disabled)
   label: Select a reference to open it.
   button: Open  (disabled)
 
@@ -484,6 +519,8 @@ subjects from Person
     check: Hide as quiz input
     label: Instances:
     check: Show only in groups
+    label: Open map method
+    combo: 1 item(s)  (disabled)
   piece: TripleEditor  [Triple — subject · property · object]
     label: ✓ Ready — produced by Person.structuredName
     box: Property
@@ -504,6 +541,8 @@ subjects from Person
     check: Hide as quiz input
     label: Instances:
     check: Show only in groups
+    label: Open map method
+    combo: 1 item(s)  (disabled)
   piece: ClassIdentityEditor  [Identity]
     label: What tells two instances apart. The order is part of the identity, because an identifier joins these values in it.
     piece: OrderedChoiceList
@@ -533,6 +572,8 @@ subjects from Person
     check: Hide as quiz input
     label: Instances:
     check: Show only in groups
+    label: Open map method
+    combo: 1 item(s)  (disabled)
   piece: DisplayNameEditor  [Display name]
     piece: OrderedChoiceList  [Named by, in order — empty means the name it already has]
       list
@@ -556,6 +597,8 @@ subjects from Person
     check: Hide as quiz input
     label: Instances:
     check: Show only in groups
+    label: Open map method
+    combo: 1 item(s)  (disabled)
   label: Select a reference to open it.
   button: Open  (disabled)
 
@@ -572,6 +615,8 @@ subjects from Person
     check: Hide as quiz input
     label: Instances:
     check: Show only in groups
+    label: Open map method
+    combo: 1 item(s)  (disabled)
   label: From class:
   combo: 4 item(s)
   piece: OrderedChoiceList  [Aggregated fields]
@@ -603,6 +648,8 @@ subjects from Person
     check: Hide as quiz input
     label: Instances:
     check: Show only in groups
+    label: Open map method
+    combo: 1 item(s)  (disabled)
   piece: ClassIdentityEditor  [Identity]
     label: What tells two instances apart. The order is part of the identity, because an identifier joins these values in it.
     piece: OrderedChoiceList
@@ -632,6 +679,8 @@ subjects from Person
     check: Hide as quiz input
     label: Instances:
     check: Show only in groups
+    label: Open map method
+    combo: 1 item(s)  (disabled)
   piece: DisplayNameEditor  [Display name]
     piece: OrderedChoiceList  [Named by, in order — empty means the name it already has]
       list
@@ -656,6 +705,8 @@ subjects from Person
     check: Hide as quiz input
     label: Instances:
     check: Show only in groups
+    label: Open map method
+    combo: 1 item(s)  (disabled)
   label: Select a reference to open it.
   button: Open  (disabled)
 
@@ -672,6 +723,8 @@ subjects from Person
     check: Hide as quiz input
     label: Instances:
     check: Show only in groups
+    label: Open map method
+    combo: 1 item(s)  (disabled)
   label: Select a reference to open it.
   button: Open  (disabled)
 
@@ -829,6 +882,16 @@ subjects from Person
   button: Re-fetch on next enrich
   button: Apply field source
 
+== Group template - Saved text sets ==
+  label: Name
+  text: [Flag color combinations]
+  label: Member class
+  combo: 4 item(s)
+  label: Group by saved values of
+  combo: 1 item(s)
+  label: Group for empty values
+  text: [Colours to verify]
+
 == Group template - Subgroups from field ==
   label: Parent group
   combo: 5 item(s)
@@ -899,6 +962,33 @@ subjects from Person
   button: Re-fetch on next enrich
   button: Apply field source
 
+== Constellation - Class settings with Open map ==
+  label: Class name:
+  text: [Constellation]
+  label: Alias:
+  text: []
+  label: Superclass:
+  combo: 11 item(s)
+  label: QuizApp:
+  check: Hide as quiz input
+  label: Instances:
+  check: Show only in groups
+  label: Open map method
+  combo: 5 item(s)
+  label: IAU abbreviation
+  combo: 2 item(s)
+  label: Result type
+  label: Map view
+  label: Runs when
+  label: When you choose Open map on a card
+  label: Declaration
+  button: Open method declaration
+
+== Datasources - OpenMap.constellation declaration ==
+  button: ⇱ To window
+  button: Reusable selections
+  label: OpenMap.constellation Declared in Datasources Argument: IAU abbreviation (text from a saved field) Result type: Map view Runs when: When you choose Open map on a card
+
 == Region map - Constellation.skyLocation ==
   box: Field settings
   box: Field definition
@@ -924,7 +1014,7 @@ subjects from Person
   label: Map catalogue *:
   combo: 1 item(s)
   label: Region code field *:
-  combo: 10 item(s)
+  combo: 11 item(s)
   label: Map catalogue: The shared background and region boundaries. Region code field: The field holding the region identifier used by this catalogue.
   label: Statement qualifier:
   ids: []
@@ -949,6 +1039,135 @@ subjects from Person
   button: Examples…
   button: Re-fetch on next enrich
   button: Apply field source
+
+== Wikipedia method - River.headwaterLocation ==
+  box: Field settings
+  box: Field definition
+    label: Field name:
+    text: [headwaterLocation]
+    label: Holds:
+    combo: 8 item(s)
+    label: Of class:
+    combo: 19 item(s)
+      text: [(none)]
+    check: no class (keep label)  (disabled)
+    label: Count:
+    combo: 2 item(s)
+    label: Display:
+    combo: 4 item(s)
+    check: Hide by default
+  label: Load as:
+  combo: 11 item(s)
+  label: Reads
+  label: From:
+  button: Wikipedia — Infobox value ▾
+  label: Method
+  label: Wikipedia.infoboxValue
+  label: Article
+  label: Linked English Wikipedia article
+  label: Infobox parameter
+  piece: OrderedChoiceList
+    list
+    button: Choose…
+  label: Result type
+  label: Text · Single value
+  label: Writes to
+  label: River.headwaterLocation
+  label: Runs when
+  label: Generate project in Build, Enrich
+  label: Statement qualifier:
+  ids: []
+    text: []
+    button: Set  (disabled)
+    button: Cancel  (disabled)
+  label: Value language:
+  text: []
+  label: Only statements where:
+  label: qualifier
+  ids: []
+    text: []
+    button: Set  (disabled)
+    button: Cancel  (disabled)
+  combo: 2 item(s)
+  ids: []
+    text: []
+    button: Add  (disabled)
+    list
+    button: Remove  (disabled)
+    button: Open  (disabled)
+  button: Examples…
+  button: Re-fetch on next enrich
+  button: Apply field source
+
+== Country - Class settings with Open map ==
+  label: Class name:
+  text: [Country]
+  label: Alias:
+  text: []
+  label: Superclass:
+  combo: 15 item(s)
+  label: QuizApp:
+  check: Hide as quiz input
+  label: Instances:
+  check: Show only in groups
+  label: Open map method
+  combo: 5 item(s)
+  label: ISO country code
+  combo: 2 item(s)
+  label: Result type
+  label: Map view
+  label: Runs when
+  label: When you choose Open map on a card
+  label: Declaration
+  button: Open method declaration
+
+== Settlement - Class settings with Open map ==
+  label: Class name:
+  text: [Settlement]
+  label: Alias:
+  text: []
+  label: Superclass:
+  combo: 15 item(s)
+  label: QuizApp:
+  check: Hide as quiz input
+  label: Instances:
+  check: Show only in groups
+  label: Open map method
+  combo: 5 item(s)
+  label: Argument
+  label: Saved Wikidata ID
+  label: Result type
+  label: Map view
+  label: Runs when
+  label: When you choose Open map on a card
+  label: Declaration
+  button: Open method declaration
+
+== River - Class settings with Open map ==
+  label: Class name:
+  text: [River]
+  label: Alias:
+  text: []
+  label: Superclass:
+  combo: 16 item(s)
+  label: QuizApp:
+  check: Hide as quiz input
+  label: Instances:
+  check: Show only in groups
+  label: Open map method
+  combo: 5 item(s)
+  label: Argument
+  label: Saved Wikidata ID
+  label: Result type
+  label: Map view
+  label: Runs when
+  label: When you choose Open map on a card
+  label: Declaration
+  button: Open method declaration
+  label: Country links
+  combo: 9 item(s)
+  label: Settlement links
+  combo: 9 item(s)
 
 == Ranked related objects - Country.largestSettlements ==
   box: Field settings
@@ -1216,6 +1435,8 @@ Members of group (Member-side claim): Related record → P463 → this record
     check: Hide as quiz input  (disabled)
     label: Instances:
     check: Show only in groups  (disabled)
+    label: Open map method
+    combo: 1 item(s)  (disabled)
   box: Start node
     label: Start with:
     combo: 1 item(s)
@@ -1242,6 +1463,8 @@ Members of group (Member-side claim): Related record → P463 → this record
     check: Hide as quiz input  (disabled)
     label: Instances:
     check: Show only in groups  (disabled)
+    label: Open map method
+    combo: 1 item(s)  (disabled)
   box: Path after the start node
     list
     button: Add node to path
@@ -1265,6 +1488,8 @@ Members of group (Member-side claim): Related record → P463 → this record
     check: Hide as quiz input  (disabled)
     label: Instances:
     check: Show only in groups  (disabled)
+    label: Open map method
+    combo: 1 item(s)  (disabled)
   box: Incoming edge of next node
     label: ── property out ──▶
     label: Property:
@@ -1302,6 +1527,8 @@ Members of group (Member-side claim): Related record → P463 → this record
     check: Hide as quiz input  (disabled)
     label: Instances:
     check: Show only in groups  (disabled)
+    label: Open map method
+    combo: 1 item(s)  (disabled)
   box: Selected path node
     label: Use reached entities as:
     combo: 2 item(s)
@@ -1330,6 +1557,8 @@ Members of group (Member-side claim): Related record → P463 → this record
     check: Hide as quiz input  (disabled)
     label: Instances:
     check: Show only in groups  (disabled)
+    label: Open map method
+    combo: 1 item(s)  (disabled)
   box: Evidence for selected node
     label: Evidence relations from this node (one or more may reach evidence)
     label: Property:
@@ -1380,6 +1609,8 @@ Members of group (Member-side claim): Related record → P463 → this record
     check: Hide as quiz input  (disabled)
     label: Instances:
     check: Show only in groups  (disabled)
+    label: Open map method
+    combo: 1 item(s)  (disabled)
   piece: ClassIdentityEditor  [Identity]
     label: What tells two instances apart. The order is part of the identity, because an identifier joins these values in it.
     piece: OrderedChoiceList
@@ -1412,6 +1643,8 @@ Members of group (Member-side claim): Related record → P463 → this record
     check: Hide as quiz input  (disabled)
     label: Instances:
     check: Show only in groups  (disabled)
+    label: Open map method
+    combo: 1 item(s)  (disabled)
   piece: DisplayNameEditor  [Display name]
     piece: OrderedChoiceList  [Named by, in order — empty means the name it already has]
       list
@@ -1439,6 +1672,8 @@ Members of group (Member-side claim): Related record → P463 → this record
     check: Hide as quiz input  (disabled)
     label: Instances:
     check: Show only in groups  (disabled)
+    label: Open map method
+    combo: 1 item(s)  (disabled)
   box: Selected path node
     label: Use reached entities as:
     combo: 2 item(s)
@@ -1483,6 +1718,8 @@ Members of group (Member-side claim): Related record → P463 → this record
     check: Hide as quiz input
     label: Instances:
     check: Show only in groups
+    label: Open map method
+    combo: 5 item(s)
   label: How do we find instances of this class?
   label: Population source:
   combo: 4 item(s)
@@ -1611,6 +1848,8 @@ Members of group (Member-side claim): Related record → P463 → this record
     check: Hide as quiz input  (disabled)
     label: Instances:
     check: Show only in groups  (disabled)
+    label: Open map method
+    combo: 1 item(s)  (disabled)
   label: Input class: Position
   label: 2 filter step(s)
   button: Add filter…
@@ -1695,6 +1934,8 @@ Members of group (Member-side claim): Related record → P463 → this record
     check: Hide as quiz input  (disabled)
     label: Instances:
     check: Show only in groups  (disabled)
+    label: Open map method
+    combo: 1 item(s)  (disabled)
   label: Input class: Position
   label: 2 filter step(s)
   label: Edit the population transformation in TransformApp.
@@ -1752,65 +1993,71 @@ Members of group (Member-side claim): Related record → P463 → this record
   button: Re-fetch on next enrich  (disabled)
   button: Apply field source  (disabled)
 
-== Unified Workbench / Field source and acquisition plan ==
-  box: Project
-  button: Rename field
-  button: Add class
-  button: Copy class
-  button: Paste class…  (disabled)
-  button: Import class…
-  button: Add field
-  button: Remove
-  button: ⇱ To window
-  label: Use Actions and results to check the applied configuration.
-  box: Field settings
-  box: Field definition
-    label: Field name:
-    text: [holderCount]
-    label: Holds:
-    combo: 8 item(s)
-    label: Of class:
-    combo: 4 item(s)
-      text: [(none)]
-    check: no class (keep label)
-    label: Count:
+== Unified Workbench / Configuration / Field source ==
+  tabs: [Configuration, Discovery, Build, Datasource, Transform] (selected: Configuration)
+    box: Project
+    button: Rename field
+    button: Add class
+    button: Copy class
+    button: Paste class…  (disabled)
+    button: Import class…
+    button: Add field
+    button: Remove
+    button: ⇱ To window
+    label: Use Actions and results to check the applied configuration.
+    box: Field settings
+    box: Field definition
+      label: Field name:
+      text: [holderCount]
+      label: Holds:
+      combo: 8 item(s)
+      label: Of class:
+      combo: 4 item(s)
+        text: [(none)]
+      check: no class (keep label)
+      label: Count:
+      combo: 2 item(s)
+      label: Display:
+      combo: 4 item(s)
+      check: Hide by default
+    label: Load as:
+    combo: 11 item(s)
+    label: Reads
+    label: From:
+    button: Wikidata — Statement property ▾
+    label: Statement qualifier:
+    ids: []
+      text: []
+      button: Set  (disabled)
+      button: Cancel  (disabled)
+    label: Property:
+    text: [P1082]
+    button: Choose…
+    label: Value language:
+    text: []
+    label: Only statements where:
+    label: qualifier
+    ids: []
+      text: []
+      button: Set  (disabled)
+      button: Cancel  (disabled)
     combo: 2 item(s)
-    label: Display:
-    combo: 4 item(s)
-    check: Hide by default
-  label: Load as:
-  combo: 11 item(s)
-  label: Reads
-  label: From:
-  button: Wikidata — Statement property ▾
-  label: Statement qualifier:
-  ids: []
-    text: []
-    button: Set  (disabled)
-    button: Cancel  (disabled)
-  label: Property:
-  text: [P1082]
-  button: Choose…
-  label: Value language:
-  text: []
-  label: Only statements where:
-  label: qualifier
-  ids: []
-    text: []
-    button: Set  (disabled)
-    button: Cancel  (disabled)
-  combo: 2 item(s)
-  ids: []
-    text: []
-    button: Add  (disabled)
-    list
-    button: Remove  (disabled)
-    button: Open  (disabled)
-  label: Found on:
-  combo: 2 item(s)
-  button: Examples…
-  button: Apply field source
-  tabs: [Discovery, Build, Datasource, Transform] (selected: Datasource)
+    ids: []
+      text: []
+      button: Add  (disabled)
+      list
+      button: Remove  (disabled)
+      button: Open  (disabled)
+    label: Found on:
+    combo: 2 item(s)
+    button: Examples…
+    button: Apply field source
+  button: Query logs…
+  button: Open saved query log…
+  button: Save domain…
+
+== Unified Workbench / Datasource / Field acquisition plan ==
+  tabs: [Configuration, Discovery, Build, Datasource, Transform] (selected: Datasource)
     box: Actions and results
     button: ⇱ To window
     plan: Position.holderCount — Statement property Reads: Statement property — Property: P1082 Runs during: Generate, Enrich May change: fills the field Settings Property: P1082
@@ -1818,49 +2065,46 @@ Members of group (Member-side claim): Related record → P463 → this record
   button: Open saved query log…
   button: Save domain…
 
-== Unified Workbench / Edit transformation ==
-  box: Project
-  button: Rename class
-  button: Add class
-  button: Copy class
-  button: Paste class…  (disabled)
-  button: Import class…
-  button: Add field
-  button: Remove
-  button: ⇱ To window
-  label: Class kind:
-  combo: 5 item(s)  (disabled)
-  label: Instances from:
-  textarea
-  label: Use Actions and results to check the applied configuration.
-  box: Class settings
-  piece: ClassHeaderEditor
-    label: Class name:
-    text: [SelectedPosition]
-    label: Alias:
-    text: []
-    label: Superclass:
-    combo: 3 item(s)  (disabled)
-    label: QuizApp:
-    check: Hide as quiz input  (disabled)
-    label: Instances:
-    check: Show only in groups  (disabled)
-  label: Input class: Position
-  label: 2 filter step(s)
-  button: Add filter…
-  button: Edit filter…  (disabled)
-  button: Remove filter  (disabled)
-  button: Move up  (disabled)
-  button: Move down  (disabled)
-  button: Apply transformation  (disabled)
-  button: Discard changes  (disabled)
-  label: Select a filter to edit it, or add a filter to the transformation.
-  tabs: [Discovery, Build, Datasource, Transform] (selected: Transform)
+== Unified Workbench / Configuration / Edit transformation ==
+  tabs: [Configuration, Discovery, Build, Datasource, Transform] (selected: Configuration)
+    box: Project
+    button: Rename class
+    button: Add class
+    button: Copy class
+    button: Paste class…  (disabled)
+    button: Import class…
+    button: Add field
+    button: Remove
     button: ⇱ To window
-    box: Actions and results
-    button: Preview population
-    button: Cancel preview  (disabled)
-    label: Check loaded Position instances for SelectedPosition.
+    label: Class kind:
+    combo: 5 item(s)  (disabled)
+    label: Instances from:
+    textarea
+    label: Use Actions and results to check the applied configuration.
+    box: Class settings
+    piece: ClassHeaderEditor
+      label: Class name:
+      text: [SelectedPosition]
+      label: Alias:
+      text: []
+      label: Superclass:
+      combo: 3 item(s)  (disabled)
+      label: QuizApp:
+      check: Hide as quiz input  (disabled)
+      label: Instances:
+      check: Show only in groups  (disabled)
+      label: Open map method
+      combo: 1 item(s)  (disabled)
+    label: Input class: Position
+    label: 2 filter step(s)
+    button: Add filter…
+    button: Edit filter…  (disabled)
+    button: Remove filter  (disabled)
+    button: Move up  (disabled)
+    button: Move down  (disabled)
+    button: Apply transformation  (disabled)
+    button: Discard changes  (disabled)
+    label: Select a filter to edit it, or add a filter to the transformation.
   button: Query logs…
   button: Open saved query log…
   button: Save domain…
@@ -1873,43 +2117,7 @@ Members of group (Member-side claim): Related record → P463 → this record
   label: Check loaded Position instances for SelectedPosition.
 
 == Unified Workbench / Build project ==
-  box: Project
-  button: Rename class
-  button: Add class
-  button: Copy class
-  button: Paste class…  (disabled)
-  button: Import class…
-  button: Add field
-  button: Remove
-  button: ⇱ To window
-  label: Class kind:
-  combo: 5 item(s)  (disabled)
-  label: Instances from:
-  textarea
-  label: Use Actions and results to check the applied configuration.
-  box: Class settings
-  piece: ClassHeaderEditor
-    label: Class name:
-    text: [SelectedPosition]
-    label: Alias:
-    text: []
-    label: Superclass:
-    combo: 3 item(s)  (disabled)
-    label: QuizApp:
-    check: Hide as quiz input  (disabled)
-    label: Instances:
-    check: Show only in groups  (disabled)
-  label: Input class: Position
-  label: 2 filter step(s)
-  button: Add filter…
-  button: Edit filter…  (disabled)
-  button: Remove filter  (disabled)
-  button: Move up  (disabled)
-  button: Move down  (disabled)
-  button: Apply transformation  (disabled)
-  button: Discard changes  (disabled)
-  label: Select a filter to edit it, or add a filter to the transformation.
-  tabs: [Discovery, Build, Datasource, Transform] (selected: Build)
+  tabs: [Configuration, Discovery, Build, Datasource, Transform] (selected: Build)
     box: Actions and results
     button: ⇱ To window
     button: Plan build
@@ -1921,39 +2129,7 @@ Members of group (Member-side claim): Related record → P463 → this record
   button: Save domain…
 
 == Unified Workbench / Edit build steps ==
-  box: Project
-  button: Rename class  (disabled)
-  button: Add class
-  button: Copy class  (disabled)
-  button: Paste class…  (disabled)
-  button: Import class…
-  button: Add field  (disabled)
-  button: Remove  (disabled)
-  button: ⇱ To window
-  label: Use Actions and results to check the applied configuration.
-  label: Project overview
-  label: Name:
-  label: Positions
-  label: Kind:
-  combo: 2 item(s)  (disabled)
-  label: Standalone build:
-  label: not configured
-  label: Root class:
-  label: Position
-  label: Classes:
-  label: 3
-  label: Vocabularies / populations:
-  label: 1
-  label: Entity-kind rules:
-  label: 0 configured / 0
-  label: Model:
-  label: not saved yet
-  label: Snapshot:
-  label: not saved yet
-  label: Current generated objects:
-  label: 0
-  label: Select a class, field, or vocabulary below the domain to configure it.
-  tabs: [Discovery, Build, Datasource, Transform] (selected: Build)
+  tabs: [Configuration, Discovery, Build, Datasource, Transform] (selected: Build)
     box: Actions and results
     button: ⇱ To window
     button: Plan build
@@ -1973,39 +2149,7 @@ Members of group (Member-side claim): Related record → P463 → this record
   button: Save domain…
 
 == Unified Workbench / Run a single step ==
-  box: Project
-  button: Rename class  (disabled)
-  button: Add class
-  button: Copy class  (disabled)
-  button: Paste class…  (disabled)
-  button: Import class…
-  button: Add field  (disabled)
-  button: Remove  (disabled)
-  button: ⇱ To window
-  label: Use Actions and results to check the applied configuration.
-  label: Project overview
-  label: Name:
-  label: Positions
-  label: Kind:
-  combo: 2 item(s)  (disabled)
-  label: Standalone build:
-  label: not configured
-  label: Root class:
-  label: Position
-  label: Classes:
-  label: 3
-  label: Vocabularies / populations:
-  label: 1
-  label: Entity-kind rules:
-  label: 0 configured / 0
-  label: Model:
-  label: not saved yet
-  label: Snapshot:
-  label: not saved yet
-  label: Current generated objects:
-  label: 0
-  label: Select a class, field, or vocabulary below the domain to configure it.
-  tabs: [Discovery, Build, Datasource, Transform] (selected: Build)
+  tabs: [Configuration, Discovery, Build, Datasource, Transform] (selected: Build)
     box: Actions and results
     button: ⇱ To window
     textarea
@@ -2022,39 +2166,7 @@ Members of group (Member-side claim): Related record → P463 → this record
   button: Save domain…
 
 == Unified Workbench / Review graph decisions ==
-  box: Project
-  button: Rename class  (disabled)
-  button: Add class
-  button: Copy class  (disabled)
-  button: Paste class…  (disabled)
-  button: Import class…
-  button: Add field  (disabled)
-  button: Remove  (disabled)
-  button: ⇱ To window
-  label: Use Actions and results to check the applied configuration.
-  label: Project overview
-  label: Name:
-  label: Positions
-  label: Kind:
-  combo: 2 item(s)  (disabled)
-  label: Standalone build:
-  label: not configured
-  label: Root class:
-  label: Position
-  label: Classes:
-  label: 3
-  label: Vocabularies / populations:
-  label: 1
-  label: Entity-kind rules:
-  label: 0 configured / 0
-  label: Model:
-  label: not saved yet
-  label: Snapshot:
-  label: not saved yet
-  label: Current generated objects:
-  label: 0
-  label: Select a class, field, or vocabulary below the domain to configure it.
-  tabs: [Discovery, Build, Datasource, Transform] (selected: Build)
+  tabs: [Configuration, Discovery, Build, Datasource, Transform] (selected: Build)
     box: Actions and results
     button: ⇱ To window
     label: Graph
@@ -2065,39 +2177,7 @@ Members of group (Member-side claim): Related record → P463 → this record
   button: Save domain…
 
 == Unified Workbench / Run graph ==
-  box: Project
-  button: Rename class  (disabled)
-  button: Add class
-  button: Copy class  (disabled)
-  button: Paste class…  (disabled)
-  button: Import class…
-  button: Add field  (disabled)
-  button: Remove  (disabled)
-  button: ⇱ To window
-  label: Use Actions and results to check the applied configuration.
-  label: Project overview
-  label: Name:
-  label: Positions
-  label: Kind:
-  combo: 2 item(s)  (disabled)
-  label: Standalone build:
-  label: not configured
-  label: Root class:
-  label: Position
-  label: Classes:
-  label: 3
-  label: Vocabularies / populations:
-  label: 1
-  label: Entity-kind rules:
-  label: 0 configured / 0
-  label: Model:
-  label: not saved yet
-  label: Snapshot:
-  label: not saved yet
-  label: Current generated objects:
-  label: 0
-  label: Select a class, field, or vocabulary below the domain to configure it.
-  tabs: [Discovery, Build, Datasource, Transform] (selected: Build)
+  tabs: [Configuration, Discovery, Build, Datasource, Transform] (selected: Build)
     box: Actions and results
     button: ⇱ To window
     button: Plan graph run  (disabled)
@@ -2107,39 +2187,7 @@ Members of group (Member-side claim): Related record → P463 → this record
   button: Save domain…
 
 == Unified Workbench / Saved instances ==
-  box: Project
-  button: Rename class  (disabled)
-  button: Add class
-  button: Copy class  (disabled)
-  button: Paste class…  (disabled)
-  button: Import class…
-  button: Add field  (disabled)
-  button: Remove  (disabled)
-  button: ⇱ To window
-  label: Use Actions and results to check the applied configuration.
-  label: Project overview
-  label: Name:
-  label: Positions
-  label: Kind:
-  combo: 2 item(s)  (disabled)
-  label: Standalone build:
-  label: not configured
-  label: Root class:
-  label: Position
-  label: Classes:
-  label: 3
-  label: Vocabularies / populations:
-  label: 1
-  label: Entity-kind rules:
-  label: 0 configured / 0
-  label: Model:
-  label: not saved yet
-  label: Snapshot:
-  label: not saved yet
-  label: Current generated objects:
-  label: 0
-  label: Select a class, field, or vocabulary below the domain to configure it.
-  tabs: [Discovery, Build, Datasource, Transform] (selected: Build)
+  tabs: [Configuration, Discovery, Build, Datasource, Transform] (selected: Build)
     box: Actions and results
     button: ⇱ To window
     button: Load instances

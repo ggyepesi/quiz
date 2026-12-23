@@ -46,6 +46,27 @@
       "recordUrl" : "https://www.danubecommission.org/uploads/doc/2025/Stat_2022/en_stat_2022.pdf#page=7",
       "evidence" : [ ]
     }
+  }, {
+    "type" : "River",
+    "qid" : "Q1653",
+    "field" : "settlementsAlongTheRiver",
+    "value" : [ {
+      "type" : "Countries:Settlement",
+      "id" : "Q1781",
+      "label" : "Budapest"
+    } ],
+    "origin" : "manual",
+    "valueKind" : "reference[]",
+    "policy" : "ADD_TO_COLLECTION",
+    "source" : {
+      "kind" : "Wikipedia (English)",
+      "entityId" : "Danube",
+      "propertyId" : "Rendered.Cities",
+      "propertyLabel" : "Cities",
+      "direction" : null,
+      "recordUrl" : "https://en.wikipedia.org/w/index.php?title=Danube&oldid=1390460206",
+      "evidence" : [ ]
+    }
   } ],
   "fieldDefinitions" : [ ],
   "merges" : [ ],

@@ -144,8 +144,21 @@ public final class GeneratedProjectModelStore {
         refuseChangedGroupRecords(model);
         OwnedClassSemantics.synchronizeOwnerReferences(model);
         model.ensureDeclarationIdentities();
+        // Validate the project as loading will resolve it: with the system datasource classes,
+        // which are never written into its file.
+        GeneratedProjectModel resolved = model;
+        File storageRoot = file.getParentFile() == null ? null : file.getParentFile().getParentFile();
+        var system = systemDatasources(storageRoot);
+        if (system != null) {
+            resolved = model.copy();
+            try {
+                ModelImportResolver.addSystemDatasourceClasses(resolved, system);
+            } catch (IllegalStateException conflict) {
+                throw new IOException(conflict.getMessage(), conflict);
+            }
+        }
         GeneratedProjectModelValidator.ValidationResult validation =
-                GeneratedProjectModelValidator.validate(model);
+                GeneratedProjectModelValidator.validate(resolved);
 
         if (!validation.valid()) {
             throw new IOException(
@@ -230,7 +243,7 @@ public final class GeneratedProjectModelStore {
         };
         GeneratedProjectModel effective;
         try {
-            effective = ModelImportResolver.resolve(authored, models);
+            effective = ModelImportResolver.resolve(authored, models, systemDatasources(root));
         } catch (IllegalStateException failure) {
             throw new IOException(failure.getMessage(), failure);
         }
@@ -243,6 +256,25 @@ public final class GeneratedProjectModelStore {
             return ModelImportResolver.resolve(loadRaw(source), models);
         });
         return effective;
+    }
+
+    /** Adds the system datasource classes to a project created in memory, as loading it would. */
+    public void addSystemDatasourceClasses(GeneratedProjectModel model, dataset.DomainStorage storage)
+            throws IOException {
+        File source = storage.modelFileOf(DatasourceClass.SYSTEM_MODEL);
+        if (source == null || !source.isFile()) return;
+        try {
+            ModelImportResolver.addSystemDatasourceClasses(model, loadRaw(source));
+        } catch (IllegalStateException conflict) {
+            throw new IOException(conflict.getMessage(), conflict);
+        }
+    }
+
+    /** The model declaring the system datasource classes, or null when this store has none. */
+    private GeneratedProjectModel systemDatasources(File root) throws IOException {
+        if (root == null) return null;
+        File source = dataset.DomainStorage.in(root).modelFileOf(DatasourceClass.SYSTEM_MODEL);
+        return source == null || !source.isFile() ? null : loadRaw(source);
     }
 
     GeneratedProjectModel loadRaw(File file) throws IOException {

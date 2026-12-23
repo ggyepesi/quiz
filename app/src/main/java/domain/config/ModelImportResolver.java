@@ -17,6 +17,45 @@ public final class ModelImportResolver {
         return resolve(authored, repository, new ArrayDeque<>());
     }
 
+    /**
+     * Resolves imports and adds the system datasource classes declared by {@code system},
+     * which every project has without an import. A project's own or imported declaration of
+     * the same class or provider takes precedence.
+     */
+    public static GeneratedProjectModel resolve(
+            GeneratedProjectModel authored, Repository repository, GeneratedProjectModel system) {
+        GeneratedProjectModel effective = resolve(authored, repository);
+        addSystemDatasourceClasses(effective, system);
+        return effective;
+    }
+
+    static void addSystemDatasourceClasses(GeneratedProjectModel target, GeneratedProjectModel system) {
+        if (system == null || target.name().equalsIgnoreCase(system.name())) return;
+        for (DatasourceClass declaration : system.datasourceClasses()) {
+            if (declaration.isImported() || target.findClass(declaration.name()) != null) continue;
+            boolean declared = target.datasourceClasses().stream().anyMatch(existing ->
+                    existing.name().equals(declaration.name()) || existing.providerId().equals(declaration.providerId()));
+            if (declared) continue;
+            try {
+                target.replaceDatasourceClass(null, new DatasourceClass(declaration.name(),
+                        declaration.providerId(), declaration.methodIds(), system.name()));
+            } catch (IllegalArgumentException conflict) {
+                throw new IllegalStateException("Cannot add the system datasource class "
+                        + declaration.name() + ": " + conflict.getMessage(), conflict);
+            }
+        }
+    }
+
+    private static void importDatasourceClass(GeneratedProjectModel target,
+            DatasourceClass declaration, String modelName) {
+        var imported = new DatasourceClass(declaration.name(), declaration.providerId(),
+                declaration.methodIds(), modelName);
+        if (!imported.equals(target.findDatasourceClass(declaration.name()))) {
+            target.replaceDatasourceClass(null, imported);
+        }
+        target.addImport(new ModelImport(modelName, java.util.List.of(declaration.name())));
+    }
+
     private static GeneratedProjectModel resolve(GeneratedProjectModel authored,
             Repository repository, ArrayDeque<String> stack) {
         if (authored == null) throw new IllegalArgumentException("Project model is required");
@@ -55,6 +94,11 @@ public final class ModelImportResolver {
             }
             for (String className : reference.classNames()) {
                 try {
+                    DatasourceClass declaration = source.findDatasourceClass(className);
+                    if (declaration != null) {
+                        importDatasourceClass(effective, declaration, reference.modelName());
+                        continue;
+                    }
                     ClassImportPlan plan = ClassImportPlan.of(source, effective, className);
                     LinkedHashSet<String> closure = new LinkedHashSet<>();
                     closure.add(className);

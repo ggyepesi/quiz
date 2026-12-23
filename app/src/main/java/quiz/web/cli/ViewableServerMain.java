@@ -51,6 +51,6 @@ public class ViewableServerMain {
                 System.err.println("Could not load domain '" + entry.name() + "': " + failure.getMessage());
             }
         }
-        return new ViewableHttpServer(store).domains(domains).savedQuizzes(storage, quizClasses);
+        return new ViewableHttpServer(store, storage).domains(domains).savedQuizzes(storage, quizClasses);
     }
 }

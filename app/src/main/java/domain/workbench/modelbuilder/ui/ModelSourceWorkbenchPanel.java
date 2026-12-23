@@ -13,6 +13,7 @@ import domain.config.GeneratedFieldModel;
 import domain.config.GeneratedProjectModel;
 import domain.config.GroupTemplate;
 import domain.config.GroupedMapTemplate;
+import domain.config.DatasourceClass;
 import domain.datasource.wikipedia.WikipediaGroupSource;
 import domain.workbench.execution.ui.BuildProjectWorkflow;
 import domain.transform.DynamicViewable;
@@ -591,6 +592,10 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
 
     public void onConfigurationNavigation(Consumer<Object> consumer) {
         Consumer<Object> destination = consumer == null ? ignored -> { } : consumer;
+        for (var header : List.of(classSourcePanel.classHeader(), statementSourcePanel.classHeader(),
+                ownedClassPanel.classHeader(), aggregateClassPanel.classHeader(), graphConstraintsPanel.classHeader())) {
+            header.onMapDeclaration(destination::accept);
+        }
         Consumer<ConfigurationReferenceInventory.Site> navigate = site -> {
             Object resolved = ConfigurationReferenceInventory.resolve(projectModel, site);
             if (resolved instanceof ConfigurationReferenceInventory.BindingSite binding) {
@@ -902,7 +907,7 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
             kindBox.setEnabled(editingEnabled);
             kindHeader.setVisible(false);
             showImportedNotice(null);
-            if (field.membershipTemplateId().isBlank()) {
+            if (field.membershipTemplateId().isBlank() || !field.membershipValueField().isEmpty()) {
                 fieldSourcePanel.edit(field);
                 showImportedNotice(owningClassOf(field));
                 layout.show(cardPanel, "field");
@@ -947,6 +952,13 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
                     + text.importedFrom() + " — owned and edited there.");
             textSourceEditor.edit(projectModel, text);
             layout.show(cardPanel, "text-source");
+        } else if (selected instanceof DatasourceClass || selected instanceof DatasourceClass.Method
+                || selected == SingleRootClassModelPanel.ConfigurationSection.DATASOURCE_CLASSES) {
+            effectiveClassPanel.clear();
+            kindHeader.setVisible(false);
+            showImportedNotice(null);
+            datasourceDeclaration.setText(DatasourceClassEditor.describe(projectModel, selected));
+            layout.show(cardPanel, "datasource-class");
         } else if (selected instanceof GroupedMapTemplate || selected instanceof GroupedMapTemplate.Use
                 || selected == SingleRootClassModelPanel.ConfigurationSection.MAP_TEMPLATES) {
             effectiveClassPanel.clear();
@@ -971,6 +983,13 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
                         + String.join("\n", operation.configurationElements(binding).stream()
                                 .map(ConfigurationElement::caption).toList())
                         + "\n\nUnclear entries wait in Build → Membership review.");
+            } else if (selected instanceof GroupTemplate template && !template.storedTextSetField().isEmpty()) {
+                var member = template.memberClass(projectModel);
+                groupTemplateSummary.setText(template.name() + "\n\nMember class: "
+                        + (member == null ? template.memberClassName() : member.className())
+                        + "\nOne group per set of saved values in " + template.storedTextSetField()
+                        + (template.unmatchedGroupName().isEmpty() ? ""
+                            : "\nGroup for empty values: " + template.unmatchedGroupName()));
             } else if (selected instanceof GroupTemplate template && template.acquisition() != null) {
                 var acquisition = template.acquisition();
                 var registry = domain.datasource.Datasources.standard();
@@ -1111,6 +1130,8 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
         if (value instanceof GroupTemplate template) {
             return projectModel.groupTemplates().contains(template);
         }
+        if (value instanceof DatasourceClass declaration) return projectModel.datasourceClasses().contains(declaration);
+        if (value instanceof DatasourceClass.Method method) return projectModel.datasourceClasses().contains(method.owner());
         if (value instanceof GroupedMapTemplate template) return projectModel.groupedMapTemplates().contains(template);
         if (value instanceof GroupedMapTemplate.Use use) return projectModel.groupedMapUses().contains(use);
         return value == projectModel
@@ -1614,6 +1635,8 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
         classPublicationLabel.setVisible(!publications.isEmpty());
     }
 
+    private final JTextArea datasourceDeclaration = classSummary("datasource.declaration");
+
     private void buildUi() {
         cardPanel.add(domainOverview, "domain");
         cardPanel.add(
@@ -1631,6 +1654,7 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
                 "field");
         cardPanel.add(graphConstraintsPanel, "graph-constraints");
         cardPanel.add(textSourceEditor, "text-source");
+        cardPanel.add(datasourceDeclaration, "datasource-class");
         var groupTemplate = new JPanel(new BorderLayout(5, 5));
         groupTemplate.add(groupTemplateSummary, BorderLayout.CENTER);
         var templateActions = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.TRAILING));

@@ -1,5 +1,6 @@
 package domain.transform.app;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import domain.DomainCapability;
 import domain.DelegatingDomainModel;
 import domain.build.GenerationRun;
@@ -39,6 +40,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 import objectview.field.FieldSchema;
 import domain.DomainModel;
 
@@ -49,6 +51,8 @@ import domain.DomainModel;
  */
 public final class DomainCatalog {
 
+    private static final ObjectMapper JSON = new ObjectMapper();
+
     private DomainCatalog() {}
 
     /** Saved product domains available to QuizFactory and the web-facing tools. */
@@ -57,8 +61,30 @@ public final class DomainCatalog {
     }
 
     public static List<DomainEntry> configured(DomainStorage storage) {
-        return registered(DatasetRegistry.load(storage.registryFile()), true, false,
-                storage, DomainCatalog::open);
+        var registry = DatasetRegistry.load(storage.registryFile());
+        var entries = new ArrayList<>(registered(registry, true, false, storage, DomainCatalog::open));
+        var known = registry.datasets().stream().map(DatasetRegistry.Dataset::name)
+                .collect(Collectors.toSet());
+        for (String name : storage.modelBackedNames()) {
+            if (known.contains(name)) continue;
+            var model = storage.modelFile(name);
+            var snapshot = storage.snapshotFile(name);
+            if (snapshot.isFile() && isStaticDatasource(model)) {
+                entries.add(new DomainEntry(name, "static datasource", savedProjectDescription(name, snapshot, model),
+                        () -> open(snapshot, model, storage)));
+            }
+        }
+        return List.copyOf(entries);
+    }
+
+    private static boolean isStaticDatasource(File model) {
+        if (model == null || !model.isFile()) return false;
+        try {
+            return GeneratedProjectModel.ProjectKind.STATIC_DATASOURCE.name().equals(
+                    JSON.readTree(model).path("projectKind").asText());
+        } catch (IOException unreadableModel) {
+            return false;
+        }
     }
 
     public static List<DomainEntry> all() {
@@ -178,7 +204,7 @@ public final class DomainCatalog {
                 if (modelBackedOnly && (model == null || !model.isFile())) continue;
                 File selectedSnapshot = snap;
                 File selectedModel = model;
-                out.add(new DomainEntry(d.name(), "generated",
+                out.add(new DomainEntry(d.name(), isStaticDatasource(model) ? "static datasource" : "generated",
                         savedProjectDescription(d.name(), snap, model),
                         () -> opener.open(selectedSnapshot, selectedModel, storage)));
             }
@@ -224,6 +250,11 @@ public final class DomainCatalog {
 
     /** Opens the initial configuration in memory. The first Save creates its project files. */
     public static DomainModel newWorkingProject(GeneratedProjectModel model, DomainStorage storage) {
+        try {
+            new GeneratedProjectModelStore().addSystemDatasourceClasses(model, storage);
+        } catch (IOException failure) {
+            throw new IllegalStateException("Could not read the shared Datasources model. " + failure.getMessage(), failure);
+        }
         var guard = ProjectSaveGuard.newProject(storage, model.name());
         var modelFile = storage.modelFile(model.name());
         var curation = ManualCuration.forSnapshot(storage.snapshotFile(model.name()), guard);
@@ -436,7 +467,7 @@ public final class DomainCatalog {
         var instances = CuratedInstances.apply(pool, curation.instances(), baseType,
                 type -> CuratableDomain.fieldSchemaWithCuration(type, schemas.apply(type), curation)).instances();
         var autofix = CorrectionsSidecar.source(CorrectionsSidecar.beside(snapshot, ".autofix.json"));
-        Corrections.apply(pool, List.of(curation, autofix));
+        Corrections.apply(pool, List.of(curation, autofix), schemas);
         Merges.apply(pool, curation.merges(), baseType);
         return instances;
     }
@@ -483,7 +514,7 @@ public final class DomainCatalog {
                 }
                 continue;
             }
-            out.add(new DomainEntry(name, "generated",
+            out.add(new DomainEntry(name, isStaticDatasource(model) ? "static datasource" : "generated",
                     savedProjectDescription(name, snapshot, model),
                     () -> opener.open(snapshot, model, storage)));
         }

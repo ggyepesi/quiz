@@ -2,9 +2,20 @@ package domain.config;
 
 import org.junit.jupiter.api.Test;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import domain.build.DomainSave;
+import domain.datasource.schema.FieldType;
+import domain.datasource.Datasources;
+import domain.datasource.api.SourceEffect;
+import domain.datasource.api.SourceExecutionPlan;
+import domain.datasource.api.SourceRecipe;
+import domain.datasource.api.SourceValueKind;
+import domain.datasource.regionmap.OpenMap;
+import domain.datasource.regionmap.RegionMapDatasourceProvider;
 import wikidata.query.template.rule.RuleNodeQueryBuilder;
 
 import java.io.File;
+import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -13,6 +24,51 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ConstellationsSavedModelTest {
     private static final File MODEL =
             new File("../data/wikidata/constellations/constellations.model.json");
+
+    @Test void theClassMapUsesTheSavedCodeAlongsideTheIndependentImageRecipe() throws Exception {
+        var model = new GeneratedProjectModelStore().load(MODEL);
+        var constellation = model.findClass("Constellation");
+        var binding = OpenMapBinding.of(constellation);
+        var expected = new SourceRecipe(OpenMap.ID, OpenMap.CONSTELLATION, Map.of(OpenMap.IAU_ABBREVIATION, "abbreviation"));
+        assertEquals(expected, binding.recipe());
+        assertEquals(binding, OpenMapBinding.of(model.copy().findClass("Constellation")));
+        var method = OpenMapBinding.resolve(model, binding, Datasources.standard());
+        assertEquals("OpenMap.constellation", method.displayName());
+        assertEquals(SourceValueKind.MAP_VIEW, method.outputSchema().kind());
+        assertEquals(List.of(SourceEffect.Stage.OPEN_MAP), method.effect(binding).runsDuring());
+        assertEquals(0, SourceExecutionPlan.compile(List.of(binding), Datasources.standard()).selfAcquiring());
+        var withoutMap = model.copy();
+        OpenMapBinding.replace(withoutMap.findClass("Constellation"), null);
+        String generationSignature = DomainSave.signature(model);
+        assertTrue(!generationSignature.isBlank());
+        assertEquals(generationSignature, DomainSave.signature(withoutMap));
+        assertTrue(ConfigurationReferenceInventory.of(model).referencesToField(constellation.fields().stream()
+                .filter(field -> field.name().equals("abbreviation")).findFirst().orElseThrow()).stream()
+                .anyMatch(reference -> reference.relation() == ConfigurationReferenceInventory.Relation.DATASOURCE_RECIPE_FIELD));
+        var image = constellation.fields().stream().filter(field -> field.name().equals("skyLocation"))
+                .findFirst().orElseThrow();
+        assertEquals(FieldType.IMAGE, image.type());
+        assertTrue(image.sourceBindings().stream().anyMatch(imageBinding ->
+                RegionMapDatasourceProvider.HIGHLIGHT_REGION.equals(imageBinding.recipe().operationId())));
+    }
+
+    @Test void theDeclarationIsRequiredAndItsImportDoesNotChangeTheSnapshotSignature() throws Exception {
+        var store = new GeneratedProjectModelStore();
+        var model = store.load(MODEL);
+        var binding = OpenMapBinding.of(model.findClass("Constellation"));
+        var declaration = OpenMapBinding.declaration(model, binding);
+        assertEquals("Datasources", declaration.owner().importedFrom());
+
+        var withoutImport = model.withoutResolvedImports();
+        withoutImport.imports(withoutImport.imports().stream()
+                .filter(reference -> !reference.modelName().equals("Datasources")).toList());
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                () -> OpenMapBinding.resolve(withoutImport, binding, Datasources.standard()));
+        var baseline = ModelImportResolver.resolve(withoutImport, name -> store.loadRaw(
+                dataset.DomainStorage.in(new File("../data/wikidata")).modelFile(name)));
+        OpenMapBinding.replace(baseline.findClass("Constellation"), null);
+        assertEquals(DomainSave.signature(baseline), DomainSave.signature(model));
+    }
 
     @Test void constellationUsesReusableDiscoveryAndArticleCorrespondence()
             throws Exception {
@@ -66,6 +122,14 @@ class ConstellationsSavedModelTest {
                 .valuesQuery(rule);
         assertTrue(rule.excludedQids().contains("Q4158896"));
         assertTrue(rootQuery.contains("FILTER(?value NOT IN (wd:Q4158896))"), rootQuery);
+        GeneratedFieldModel locatorMap = constellation.fields().stream()
+                .filter(field -> field.name().equals("locatorMap")).findFirst().orElseThrow();
+        assertEquals(FieldType.IMAGE, locatorMap.type());
+        assertEquals(FieldCardinality.SINGLE, locatorMap.cardinality());
+        assertTrue(rule.includedFields().stream().anyMatch(field ->
+                field.fieldName().equals("locatorMap") && field.propertyPid().equals("P242")));
+        assertTrue(rule.includedFields().stream().anyMatch(field ->
+                field.fieldName().equals("chart") && field.propertyPid().equals("P18")));
 
         domain.compile.rule.RuleNode stars = rule.edges().stream()
                 .filter(edge -> edge.fieldName().equals("stars"))
@@ -104,6 +168,7 @@ class ConstellationsSavedModelTest {
                 galaxyStars.relatedRanking());
 
         var savedRule = new ObjectMapper().readTree(new File(MODEL.getParentFile(), "constellations.ruletree.json"));
+        assertTrue(savedRule.findValuesAsText("propertyPid").contains("P242"));
         assertEquals(3, savedRule.findValues("relatedRanking").size());
         for (var ranking : savedRule.findValues("relatedRanking")) {
             assertEquals("FIELD", ranking.at("/1/0/kind").asText());

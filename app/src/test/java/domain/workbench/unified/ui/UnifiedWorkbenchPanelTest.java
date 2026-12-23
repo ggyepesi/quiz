@@ -24,6 +24,7 @@ import domain.config.FieldSourceBindings;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedFieldModel;
 import domain.config.GeneratedProjectModel;
+import domain.config.DatasourceModelFixture;
 import domain.config.GeneratedProjectModelStore;
 import domain.config.ImportedGraphInputs;
 import domain.config.ModelImport;
@@ -88,6 +89,7 @@ import javax.swing.JTabbedPane;
 import javax.swing.JSplitPane;
 import javax.swing.JPanel;
 import javax.swing.JTextArea;
+import javax.swing.JTree;
 import javax.swing.JTextField;
 import javax.swing.JToggleButton;
 import javax.swing.SwingUtilities;
@@ -111,6 +113,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -280,6 +283,59 @@ class UnifiedWorkbenchPanelTest {
     private static boolean hasButton(Component panel, String caption) {
         return descendants(panel).filter(JButton.class::isInstance).map(JButton.class::cast)
                 .anyMatch(button -> caption.equals(button.getText()));
+    }
+
+    @Test void aNewProjectCanChooseASharedDatasourceMethodBeforeItsFirstSave() throws Exception {
+        var storage = DomainStorage.in(root.toFile());
+        DatasourceModelFixture.copyTo(storage);
+        var draft = new GeneratedProjectModel();
+        draft.name("New river project");
+        draft.rootClass().className("River");
+
+        var domain = DomainCatalog.newWorkingProject(draft, storage);
+        var model = domain.capability(ProjectBacking.class).projectModel();
+        assertTrue(model.imports().isEmpty());
+        assertEquals("Datasources", model.datasourceMethod("natural-earth", "river").owner().importedFrom());
+        assertFalse(storage.modelFile(draft.name()).exists());
+        assertFalse(storage.snapshotFile(draft.name()).exists());
+        SwingUtilities.invokeAndWait(() -> {
+            try (var workbench = new UnifiedWorkbenchPanel(domain)) {
+                var methods = find(workbench, JComboBox.class, combo -> "class.openMap.method".equals(combo.getName()));
+                assertTrue(methods.isEnabled());
+                assertTrue(IntStream.range(0, methods.getItemCount()).mapToObj(methods::getItemAt)
+                        .anyMatch("natural-earth.river"::equals));
+                assertTrue(IntStream.range(0, methods.getItemCount()).mapToObj(methods::getItemAt)
+                        .anyMatch("OpenMap.constellation"::equals));
+            }
+        });
+    }
+
+    @Test void datasourceModelOpensItsDeclarationsWithoutAnInstanceSnapshot() throws Exception {
+        var storage = DomainStorage.in(root.toFile());
+        DatasourceModelFixture.copyTo(storage);
+
+        var entry = DomainCatalog.runBacked(storage).stream()
+                .filter(item -> item.name().equals("Datasources")).findFirst().orElseThrow();
+        var domain = entry.opener().open();
+        var model = domain.capability(ProjectBacking.class).projectModel();
+        assertTrue(model.isModel());
+        assertTrue(model.classes().isEmpty());
+        assertTrue(domain.instances().isEmpty());
+        assertFalse(storage.snapshotFile("Datasources").exists());
+        SwingUtilities.invokeAndWait(() -> {
+            try (var workbench = new UnifiedWorkbenchPanel(domain)) {
+                var tree = find(workbench, JTree.class,
+                        candidate -> candidate.getModel().getRoot().toString().equals("Datasources"));
+                assertTrue(tree.getSelectionPath().toString().contains("Datasource classes"));
+                var configuration = find(workbench, domain.workbench.configuration.ui.ProjectConfigurationPanel.class,
+                        ignored -> true);
+                configuration.selectConstruct(model.datasourceMethod("natural-earth", "country"));
+                var declaration = find(workbench, JTextArea.class,
+                        area -> "datasource.declaration".equals(area.getName()));
+                assertTrue(declaration.getText().startsWith("NaturalEarth.country"));
+                assertTrue(declaration.getText().contains("ISO country code"));
+            }
+        });
     }
 
     @Test void openingAnExecutionProjectMakesItsInstancesAvailableWithoutAnotherLoad() throws Exception {
@@ -1209,6 +1265,10 @@ class UnifiedWorkbenchPanelTest {
                 assertEquals(List.of("Q1", "Q2"), cards.displayedObjectsByType().get("Position").stream()
                         .map(objectview.Viewable::getIdentifier).sorted().toList());
                 assertTrue(hasField(workbench, "rank"), "the loaded project is read through the saved model");
+                var tabs = actionTabs(workbench);
+                assertEquals("Build", tabs.getTitleAt(tabs.getSelectedIndex()),
+                        "replacing the Configuration editor keeps the action tab open");
+                assertEquals(5, tabs.getTabCount());
                 var runControls = find(workbench, RunSection.class, unused -> true);
                 assertTrue(find(runControls, JButton.class, b -> "Remap (no download)".equals(b.getText())).isEnabled());
                 assertTrue(find(runControls, JButton.class, b -> "Enrich (declared fields)".equals(b.getText())).isEnabled());
@@ -1410,11 +1470,10 @@ class UnifiedWorkbenchPanelTest {
         SwingUtilities.invokeAndWait(() -> {
             try (var workbench = new UnifiedWorkbenchPanel(opened.domain())) {
                 var tabs = actionTabs(workbench);
-                assertEquals(List.of("Discovery", "Build", "Datasource", "Transform"),
+                assertEquals(List.of("Configuration", "Discovery", "Build", "Datasource", "Transform"),
                         java.util.stream.IntStream.range(0, tabs.getTabCount())
                                 .mapToObj(tabs::getTitleAt).toList());
-                assertEquals("Datasource", tabs.getTitleAt(tabs.getSelectedIndex()),
-                        "the applied field acquisition plan is still visible by default");
+                assertEquals("Configuration", tabs.getTitleAt(tabs.getSelectedIndex()));
                 var discovery = navigatorIn(tabs, "Discovery");
                 Map.of(
                         "Analyze retained articles", "Wikipedia",
@@ -1539,25 +1598,37 @@ class UnifiedWorkbenchPanelTest {
         });
     }
 
-    @Test void datasourceHasRoomInitiallyAndKeepsTheReadersDivider() throws Exception {
+    @Test void eachTabGetsTheWorkAreaAndSwitchingPreservesUnappliedConfiguration() throws Exception {
         var opened = open();
         SwingUtilities.invokeAndWait(() -> {
             try (var workbench = new UnifiedWorkbenchPanel(opened.domain())) {
                 workbench.setSize(900, 600);
                 layoutTree(workbench);
-                var actions = actionTabs(workbench);
-                var workspace = (JSplitPane) actions.getParent();
-                int expectedHeight = (workspace.getHeight() - workspace.getDividerSize()) / 2;
-                assertTrue(actions.getHeight() >= expectedHeight - 5,
-                        "Datasource initially gets about half the work area: " + actions.getHeight());
-                assertTrue(workspace.isOneTouchExpandable());
-                assertTrue(actions.getHeight() >= UnifiedWorkbenchPanel.ACTIONS_MINIMUM_HEIGHT);
-                workspace.setDividerLocation(175);
-                actions.setSelectedIndex(actions.indexOfTab("Build"));
+                var tabs = actionTabs(workbench);
+                var configuration = tabs.getSelectedComponent();
+                assertSame(workbench, tabs.getParent());
+                assertTrue(configuration.getHeight() >= workbench.getHeight() - 100);
+
+                var field = named(opened.working(), "symbol");
+                String applied = field.mapping().propertyPid();
+                edit(workbench, field, "Rendered.Parents");
+                assertTrue(workbench.hasUnappliedEdits());
+                workbench.unappliedDecision((construct, action) -> {
+                    throw new AssertionError("Switching tabs must leave the draft alone.");
+                });
+
+                for (String section : List.of("Discovery", "Build", "Datasource", "Transform")) {
+                    tabs.setSelectedIndex(tabs.indexOfTab(section));
+                    layoutTree(workbench);
+                    assertFalse(configuration.isVisible());
+                    assertEquals(configuration.getHeight(), tabs.getSelectedComponent().getHeight());
+                }
+                tabs.setSelectedComponent(configuration);
                 layoutTree(workbench);
-                actions.setSelectedIndex(actions.indexOfTab("Datasource"));
-                layoutTree(workbench);
-                assertEquals(175, workspace.getDividerLocation(), "switching tabs keeps the reader's split");
+                assertTrue(configuration.isVisible());
+                assertEquals("Rendered.Parents", property(workbench));
+                assertEquals(applied, field.mapping().propertyPid());
+                assertTrue(workbench.hasUnappliedEdits());
             }
         });
     }

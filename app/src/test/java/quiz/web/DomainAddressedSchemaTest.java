@@ -6,9 +6,14 @@ import domain.build.DomainFinalization;
 import domain.compile.ProjectModelCompiler;
 import domain.compile.transform.OwnedComponents;
 import domain.config.FieldCardinality;
+import domain.config.OpenMapBinding;
+import domain.config.DatasourceClass;
 import domain.config.GeneratedProjectModel;
 import domain.config.GeneratedProjectModelStore;
 import domain.datasource.schema.FieldType;
+import domain.datasource.api.SourceRecipe;
+import domain.datasource.naturalearth.NaturalEarthData;
+import domain.datasource.naturalearth.NaturalEarthDatasourceProvider;
 import domain.runtime.WikidataDynamicObject;
 import domain.runtime.WikidataDynamicObjectJsonStore;
 import domain.transform.app.DomainCatalog;
@@ -60,6 +65,55 @@ class DomainAddressedSchemaTest {
         }
     }
 
+    @Test void aSavedInstanceWithTwoClassesOpensWithTheAddressedClassSchema() throws Exception {
+        var model = new GeneratedProjectModel();
+        model.name("Places");
+        var place = model.getOrCreateClass("Place");
+        model.rootClass(place);
+        place.addField("settlementNote", FieldType.TEXT, FieldCardinality.SINGLE);
+        var division = model.getOrCreateClass("Division");
+        division.addField("divisionNote", FieldType.TEXT, FieldCardinality.SINGLE);
+        var town = model.getOrCreateClass("Town");
+        town.baseClassName("Place");
+        town.addField("townNote", FieldType.TEXT, FieldCardinality.SINGLE);
+
+        var shared = instance("Q1", "Shared place", "Division");
+        shared.assignClass("Place");
+        shared.put("settlementNote", "Settlement facts");
+        shared.put("divisionNote", "Division facts");
+        var townInstance = instance("Q2", "Town", "Town");
+        townInstance.put("townNote", "Subclass facts");
+        var snapshot = dir.resolve("places.json").toFile();
+        var declarations = dir.resolve("places.model.json").toFile();
+        new GeneratedProjectModelStore().save(model, declarations);
+        new WikidataDynamicObjectJsonStore().saveWithFieldGraph(
+                List.of(shared, townInstance), snapshot, model, List.of());
+        var domain = DomainCatalog.open(snapshot, declarations, DomainStorage.in(dir.toFile()));
+        var store = new ViewableStore();
+        DomainModelSource.register(store, "Places", domain);
+        var server = new ViewableHttpServer(store);
+        server.start(0);
+        try (var http = HttpClient.newHttpClient()) {
+            var before = get(http, server, "/api/viewable/Places:Division/Q1");
+            assertEquals("Places:Division", before.path("type").asText());
+            assertField(before.path("fields"), "divisionNote", "settlementNote");
+
+            var list = get(http, server, "/api/viewables?type=Places:Place");
+            assertEquals("Places:Place", list.get(0).path("type").asText());
+            assertEquals("Places:Town", list.get(1).path("type").asText());
+            var requested = get(http, server, "/api/viewable/Places:Place/Q1");
+            assertEquals("Places:Place", requested.path("type").asText());
+            assertField(requested.path("fields"), "settlementNote", "divisionNote");
+            assertEquals(before, get(http, server, "/api/viewable/Places:Division/Q1"));
+
+            var subclass = get(http, server, "/api/viewable/Places:Place/Q2");
+            assertEquals("Places:Town", subclass.path("type").asText());
+            assertField(subclass.path("fields"), "townNote", "divisionNote");
+        } finally {
+            server.stop();
+        }
+    }
+
     @Test void theBrowserAndSavedQuizLoadTheOutlineFromTheRequestedDomain() throws Exception {
         var storage = DomainStorage.in(dir.toFile());
         var store = new ViewableStore();
@@ -87,6 +141,67 @@ class DomainAddressedSchemaTest {
             assertEquals(countryOutline, cards.get(0).path("thumb").asText());
             var quiz = get(http, server, "/api/saved-quizzes/play?domain=Countries&name=Outlines");
             assertEquals(countryOutline, quiz.path("questions").get(0).path("prompts").get(0).path("url").asText());
+        } finally {
+            server.stop();
+        }
+    }
+
+    @Test void countryMapIsAvailableOnlyWhenItsConfiguredCodeHasACachedBoundary() throws Exception {
+        var model = new GeneratedProjectModel();
+        model.name("Places");
+        var country = model.getOrCreateClass("Place");
+        model.rootClass(country);
+        country.addField("code", FieldType.STRING, FieldCardinality.SINGLE);
+        model.replaceDatasourceClass(null, new DatasourceClass("NaturalEarth",
+                NaturalEarthDatasourceProvider.ID, List.of(NaturalEarthDatasourceProvider.COUNTRY)));
+        OpenMapBinding.replace(country, OpenMapBinding.bind(country, new SourceRecipe(
+                NaturalEarthDatasourceProvider.ID, NaturalEarthDatasourceProvider.COUNTRY,
+                Map.of(NaturalEarthDatasourceProvider.CODE_FIELD, "code"))));
+        var first = instance("Q1", "First", "Place");
+        first.put("code", "AB");
+        var second = instance("Q2", "Second", "Place");
+        second.put("code", "ZZ");
+        var declarations = dir.resolve("places.model.json").toFile();
+        var snapshot = dir.resolve("places.json").toFile();
+        new GeneratedProjectModelStore().save(model, declarations);
+        new WikidataDynamicObjectJsonStore().saveWithFieldGraph(
+                List.of(first, second), snapshot, model, List.of());
+        var store = new ViewableStore();
+        DomainModelSource.register(store, "Places",
+                DomainCatalog.open(snapshot, declarations, DomainStorage.in(dir.toFile())));
+        var cache = new NaturalEarthData(dir.resolve("maps")) {
+            @Override protected java.io.InputStream open() {
+                throw new AssertionError("Opening a card or a map must never download a catalogue");
+            }
+        };
+        var server = new ViewableHttpServer(store, cache);
+        server.start(0);
+        try (var http = HttpClient.newHttpClient()) {
+            assertFalse(get(http, server, "/api/viewable/Places:Place/Q1").has("mapAvailable"));
+            var withoutCache = http.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + server.port()
+                    + "/api/map/Q1?type=Places%3APlace")).build(), HttpResponse.BodyHandlers.ofString());
+            assertEquals(404, withoutCache.statusCode());
+            Files.createDirectories(cache.cacheFile().getParent());
+            String geoJson = """
+                    {"type":"FeatureCollection","features":[
+                     {"type":"Feature","properties":{"SUBUNIT":"First","ISO_A2":"AB"},
+                      "geometry":{"type":"Polygon","coordinates":[[[16,46],[22,46],[22,48.5],[16,48.5],[16,46]]]}},
+                     {"type":"Feature","properties":{"SUBUNIT":"Neighbor","ISO_A2":"CD"},
+                      "geometry":{"type":"Polygon","coordinates":[[[15,46],[16,46],[16,48.5],[15,48.5],[15,46]]]}}]}
+                    """;
+            Files.writeString(cache.cacheFile(), geoJson);
+            assertTrue(get(http, server, "/api/viewable/Places:Place/Q1").path("mapAvailable").asBoolean());
+            assertFalse(get(http, server, "/api/viewable/Places:Place/Q2").has("mapAvailable"));
+            var missing = http.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + server.port()
+                    + "/api/map/Q2?type=Places%3APlace")).build(), HttpResponse.BodyHandlers.ofString());
+            assertEquals(404, missing.statusCode());
+            var map = get(http, server, "/api/map/Q1?type=Places%3APlace");
+            assertTrue(map.path("viewBox").asText().startsWith("0 0 1024 "));
+            assertFalse(map.at("/area/fillPath").asText().isBlank());
+            assertEquals(1, map.path("land").size());
+            assertEquals(NaturalEarthData.URL, map.at("/source/url").asText());
+            assertFalse(map.has("sourceCard"));
+            assertEquals(geoJson, Files.readString(cache.cacheFile()));
         } finally {
             server.stop();
         }

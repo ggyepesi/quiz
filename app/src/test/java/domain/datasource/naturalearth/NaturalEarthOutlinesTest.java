@@ -62,12 +62,16 @@ class NaturalEarthOutlinesTest {
                 feature("Tokelau", "TK", tiny(-171.2, -8.5))));
         String archipelago = NaturalEarthOutlines.svg(atolls.byCode().get("tk"));
         assertEquals(2, archipelago.split("a12\\.0 12\\.0", -1).length / 2, archipelago);
+        assertEquals(2, NaturalEarthOutlines.countryMap(atolls, "tk").outline().chars()
+                .filter(character -> character == 'M').count());
+        assertTrue(NaturalEarthOutlines.countryMap(atolls, "tk").outline().contains("a12.0 12.0"));
 
         var island = NaturalEarthOutlines.shapes(collection(
                 feature("Mauritius", "MU", square(57, -20)),
                 feature("Mauritius", "MU", tiny(57.5, -19.6))));
         String body = NaturalEarthOutlines.svg(island.byCode().get("mu"));
         assertFalse(body.contains("a12.0 12.0"), body);
+        assertFalse(NaturalEarthOutlines.countryMap(island, "mu").outline().contains("a12.0 12.0"));
     }
 
     /** A distant island used to shrink the main body to a speck (France with Clipperton). */

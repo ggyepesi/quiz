@@ -151,10 +151,10 @@ class NaturalEarthOutlineAcquisitionTest {
     }
 
     @Test void onlyATwoLetterCodeChoosesAnOutline() {
-        assertEquals("hu", NaturalEarthOutlineAcquisition.code("HU"));
-        assertEquals("hu", NaturalEarthOutlineAcquisition.code(List.of(" hu ")));
-        assertNull(NaturalEarthOutlineAcquisition.code("HUN"));
-        assertNull(NaturalEarthOutlineAcquisition.code(null));
+        assertEquals("hu", NaturalEarthDatasourceProvider.countryCode("HU"));
+        assertEquals("hu", NaturalEarthDatasourceProvider.countryCode(List.of(" hu ")));
+        assertNull(NaturalEarthDatasourceProvider.countryCode("HUN"));
+        assertNull(NaturalEarthDatasourceProvider.countryCode(null));
     }
 
     private static GeneratedProjectModel model() {

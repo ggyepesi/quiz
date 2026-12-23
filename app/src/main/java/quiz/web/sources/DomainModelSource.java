@@ -5,6 +5,7 @@ import domain.config.ClassKind;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedFieldModel;
 import domain.config.GeneratedProjectModel;
+import domain.config.OpenMapBinding;
 import domain.config.VocabularySelection;
 import domain.datasource.schema.FieldType;
 import domain.group.ViewableGroup;
@@ -15,6 +16,7 @@ import objectview.facet.Facet;
 import objectview.facet.FacetGrouper;
 import objectview.field.FieldRef;
 import objectview.field.FieldSchema;
+import objectview.field.FieldSet;
 import quiz.web.ViewableSource;
 import quiz.web.ViewableStore;
 
@@ -90,6 +92,20 @@ public final class DomainModelSource implements ViewableSource {
         } catch (Exception failure) {
             throw new IllegalStateException("Could not load the schema for " + logicalType, failure);
         }
+    }
+
+    @Override public String cardType(Viewable instance) throws Exception {
+        String primary = instance.typeName();
+        DomainModel model = domain();
+        if (model.isSubclassOf(primary, type)) return primary;
+        String compatible = model.mostSpecificClass(instance, type);
+        return compatible == null ? primary : compatible;
+    }
+
+    @Override public OpenMapInput openMapInput(Viewable instance, String logicalType) throws Exception {
+        var model = savedModel(domain());
+        var binding = OpenMapBinding.of(model == null ? null : model.findClass(logicalType));
+        return binding == null ? null : new OpenMapInput(model, binding, FieldSet.of(instance, fieldSchema(logicalType)));
     }
 
     @Override public objectview.group.ViewableGroup<?> rootGroup() throws Exception {

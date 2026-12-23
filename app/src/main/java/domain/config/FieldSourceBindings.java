@@ -342,7 +342,8 @@ public final class FieldSourceBindings {
                 owner, path, SourceBindingSlot.PRIMARY_FIELD_VALUE), mapping);
     }
 
-    private static SourceBinding primary(
+    /** The primary recipe the editor would apply for this source mapping. */
+    public static SourceBinding primary(
             SourceBindingTarget target, FieldSourceMapping mapping) {
         if (mapping == null) return null;
         // The stored binding IS the configuration; there is nothing to derive from.

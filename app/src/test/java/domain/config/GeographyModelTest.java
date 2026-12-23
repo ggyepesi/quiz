@@ -85,6 +85,7 @@ class GeographyModelTest {
         var storage = DomainStorage.in(directory);
         var store = new GeneratedProjectModelStore();
         var countries = store.load(STORAGE.modelFile("Countries"));
+        DatasourceModelFixture.copyTo(storage);
         ((PopulationSelection) countries.findSelection("All countries")).instanceQids(List.of(qids));
         var settlements = (PopulationSelection) countries.findSelection("All settlements");
         var budapest = item("Q178", "Budapest", "Settlement");
@@ -225,6 +226,7 @@ class GeographyModelTest {
         Files.createDirectories(countriesModel.toPath().getParent());
         Files.copy(STORAGE.modelFile("Geography").toPath(), model.toPath());
         Files.copy(STORAGE.modelFile("Countries").toPath(), countriesModel.toPath());
+        DatasourceModelFixture.copyTo(storage);
         var sidecar = ManualCuration.fileForSnapshot(snapshot);
         Files.copy(ManualCuration.fileForSnapshot(STORAGE.snapshotFile("Geography")).toPath(),
                 sidecar.toPath());

@@ -23,6 +23,7 @@ public class SingleRootClassModelPanel extends JPanel {
     public enum ConfigurationSection {
         VOCABULARIES("Vocabularies / populations"),
         TEXT_SOURCES("Text sources"),
+        DATASOURCE_CLASSES("Datasource classes"),
         GROUP_TEMPLATES("Group templates"),
         MAP_TEMPLATES("Map templates"),
         USES("Uses");
@@ -161,9 +162,9 @@ public class SingleRootClassModelPanel extends JPanel {
         if (action != null) importClassButton.addActionListener(e -> runCommand(importClassButton, action));
     }
 
-    void configurationTransferred(GeneratedClassModel selected) {
+    void configurationTransferred(Object selected) {
         refresh();
-        selectClass(selected);
+        selectConstruct(selected);
         modelChanged.run();
     }
 
@@ -184,6 +185,9 @@ public class SingleRootClassModelPanel extends JPanel {
                 || value == ConfigurationSection.VOCABULARIES
                 || value instanceof domain.config.TextSource
                 || value == ConfigurationSection.TEXT_SOURCES
+                || value == ConfigurationSection.DATASOURCE_CLASSES
+                || value instanceof DatasourceClass
+                || value instanceof DatasourceClass.Method
                 || value instanceof GroupTemplate
                 || value == ConfigurationSection.GROUP_TEMPLATES
                 || value == ConfigurationSection.MAP_TEMPLATES
@@ -250,6 +254,8 @@ public class SingleRootClassModelPanel extends JPanel {
                 var template = projectModel.findGroupTemplate(selGroupTemplateId);
                 if (template != null) selectGroupTemplate(template);
                 else selectSection(ConfigurationSection.GROUP_TEMPLATES);
+            } else if (selected instanceof DatasourceClass || selected instanceof DatasourceClass.Method) {
+                selectDatasourceNode(selected);
             } else if (selMapTemplateId != null) {
                 selectMapNode(projectModel.groupedMapTemplate(selMapTemplateId));
             } else if (selected instanceof GroupedMapTemplate.Use use) {
@@ -259,7 +265,9 @@ public class SingleRootClassModelPanel extends JPanel {
             } else if (selClassName != null) {
                 selectClassByName(selClassName);
             } else {
-                selectClass(projectModel.rootClass());
+                if (projectModel.rootClass() != null) selectClass(projectModel.rootClass());
+                else if (!projectModel.datasourceClasses().isEmpty()) selectSection(ConfigurationSection.DATASOURCE_CLASSES);
+                else selectNode(rootTreeNode);
             }
         } finally {
             refreshing = false;
@@ -369,14 +377,23 @@ public class SingleRootClassModelPanel extends JPanel {
         else selectNode(node);
     }
 
+    private void selectDatasourceNode(Object declaration) {
+        var node = findNodeForUserObject(rootTreeNode, declaration);
+        if (node == null) selectSection(ConfigurationSection.DATASOURCE_CLASSES);
+        else selectNode(node);
+    }
+
     public void selectConstruct(Object target) {
         switch (target) {
+            case null -> { }
             case GeneratedProjectModel project when project == projectModel -> selectNode(rootTreeNode);
             case GeneratedClassModel clazz -> selectClass(clazz);
             case GeneratedFieldModel field -> selectField(field);
             case Selection selection -> selectSelection(selection);
             case domain.config.TextSource text -> selectTextSource(text);
             case GroupTemplate template -> selectGroupTemplate(template);
+            case DatasourceClass declaration -> selectDatasourceNode(declaration);
+            case DatasourceClass.Method method -> selectDatasourceNode(method);
             case GroupedMapTemplate template -> selectMapNode(template);
             case GroupedMapTemplate.Use use -> selectMapNode(use);
             case ConfigurationSection section -> selectSection(section);
@@ -408,6 +425,8 @@ public class SingleRootClassModelPanel extends JPanel {
         boolean mapTemplate = selected instanceof GroupedMapTemplate;
         boolean mapUse = selected instanceof GroupedMapTemplate.Use;
         boolean mapsContext = mapTemplate || mapUse || selected == ConfigurationSection.MAP_TEMPLATES;
+        boolean datasource = selected instanceof DatasourceClass declaration && !declaration.isImported();
+        boolean datasourceContext = datasource || selected == ConfigurationSection.DATASOURCE_CLASSES;
         boolean membershipField = selected instanceof GeneratedFieldModel field && !field.membershipTemplateId().isBlank();
 
         renameClassButton.setText(vocabulary ? "Rename vocabulary"
@@ -416,11 +435,13 @@ public class SingleRootClassModelPanel extends JPanel {
                 : template ? "Edit group template…"
                 : mapTemplate ? "Edit map template…"
                 : mapUse ? "Edit map template use…"
+                : datasource ? "Edit datasource class…"
                 : membershipField ? "Edit field from groups…"
                 : selected instanceof GeneratedFieldModel ? "Rename field" : "Rename class");
         addClassButton.setText(vocabularyContext ? "Add vocabulary"
                 : textSourceContext ? "Add text source" : templatesContext ? "Add group template…"
-                : mapsContext ? "Add map template…" : "Add class");
+                : mapsContext ? "Add map template…"
+                : datasourceContext ? "Add datasource class…" : "Add class");
         removeButton.setText(population ? "Remove population"
                 : textSource ? "Remove text source" : template ? "Remove group template" : "Remove");
 
@@ -442,7 +463,7 @@ public class SingleRootClassModelPanel extends JPanel {
         }
 
         renameClassButton.setEnabled(
-                editingEnabled && (classContext || selectionContext || textSource || template || mapTemplate || mapUse)
+                editingEnabled && (classContext || selectionContext || textSource || template || mapTemplate || mapUse || datasource)
                         && !imported && !derivedOwner);
         addClassButton.setEnabled(editingEnabled);
         addPopulationButton.setVisible(vocabularyContext || population);
@@ -563,6 +584,8 @@ public class SingleRootClassModelPanel extends JPanel {
             renameTextSource(text);
         } else if (selectedUserObject() instanceof GroupTemplate template) {
             editGroupTemplate(template);
+        } else if (selectedUserObject() instanceof DatasourceClass declaration) {
+            editDatasourceClass(declaration);
         } else if (selectedUserObject() instanceof GroupedMapTemplate template) {
             editMapTemplate(template);
         } else if (selectedUserObject() instanceof GroupedMapTemplate.Use use) {
@@ -582,6 +605,9 @@ public class SingleRootClassModelPanel extends JPanel {
             addTextSource();
         } else if (selected instanceof GroupTemplate || selected == ConfigurationSection.GROUP_TEMPLATES) {
             editGroupTemplate(null);
+        } else if (selected == ConfigurationSection.DATASOURCE_CLASSES
+                || selected instanceof DatasourceClass declaration && !declaration.isImported()) {
+            editDatasourceClass(null);
         } else if (selected instanceof GroupedMapTemplate || selected instanceof GroupedMapTemplate.Use
                 || selected == ConfigurationSection.MAP_TEMPLATES) {
             editMapTemplate(null);
@@ -682,7 +708,8 @@ public class SingleRootClassModelPanel extends JPanel {
         String requested = JOptionPane.showInputDialog(this, "Population name:", chosen + "Population");
         if (requested == null || requested.isBlank()) return;
         String name = requested.trim();
-        if (projectModel.findClass(name) != null || projectModel.findSelection(name) != null) {
+        if (projectModel.findClass(name) != null || projectModel.findSelection(name) != null
+                || projectModel.findDatasourceClass(name) != null) {
             JOptionPane.showMessageDialog(this, "A declaration already uses " + name + ".",
                     "Cannot add population", JOptionPane.WARNING_MESSAGE);
             return;
@@ -735,6 +762,22 @@ public class SingleRootClassModelPanel extends JPanel {
                 projectNode.add(classNode);
             }
         }
+
+        var datasourceClasses = new DefaultMutableTreeNode(ConfigurationSection.DATASOURCE_CLASSES);
+        for (var declaration : projectModel.datasourceClasses()) {
+            var node = new DefaultMutableTreeNode(declaration);
+            declaration.methods().forEach(method -> node.add(new DefaultMutableTreeNode(method)));
+            if (declaration.isImported() && !declaration.isSystem()) {
+                imports.computeIfAbsent(declaration.importedFrom(), name -> {
+                    var model = new DefaultMutableTreeNode(new ModelUse(name, List.of()));
+                    usesNode.add(model);
+                    return model;
+                }).add(node);
+            } else {
+                datasourceClasses.add(node);
+            }
+        }
+        if (projectModel.isModel() || datasourceClasses.getChildCount() != 0) projectNode.add(datasourceClasses);
 
         // Always present: this is also how an empty domain creates its FIRST
         // vocabulary now that configuration lives in the tree rather than a header button.
@@ -970,6 +1013,21 @@ public class SingleRootClassModelPanel extends JPanel {
         var candidate = projectModel.copy();
         candidate.putGroupedMapTemplate(template);
         applyMapChange(candidate, template, () -> projectModel.putGroupedMapTemplate(template));
+    }
+
+    private void editDatasourceClass(DatasourceClass original) {
+        var declaration = DatasourceClassEditor.edit(this, original);
+        if (declaration == null) return;
+        try {
+            var candidate = projectModel.copy();
+            candidate.replaceDatasourceClass(original, declaration);
+            var errors = GeneratedProjectModelValidator.introducedErrors(projectModel, candidate);
+            if (!errors.isEmpty()) throw new IllegalArgumentException(errors.getFirst().toString());
+            projectModel.replaceDatasourceClass(original, declaration);
+            configurationTransferred(declaration);
+        } catch (IllegalArgumentException invalid) {
+            Dialogs.showMessage(this, invalid.getMessage(), "Cannot apply datasource class", JOptionPane.WARNING_MESSAGE);
+        }
     }
 
     private void editMapUse(GroupedMapTemplate.Use original) {
@@ -1240,7 +1298,9 @@ public class SingleRootClassModelPanel extends JPanel {
             return null;
         }
 
-        if (node.getUserObject() == target) {
+        if (node.getUserObject() == target
+                || (target instanceof DatasourceClass || target instanceof DatasourceClass.Method)
+                        && target.equals(node.getUserObject())) {
             return node;
         }
 
@@ -1377,6 +1437,10 @@ public class SingleRootClassModelPanel extends JPanel {
                 setText("◇ " + seln.name() + "   [" + detail + "]");
                 setForeground(sel ? getTextSelectionColor()
                         : new Color(90, 110, 60));
+            } else if (uo instanceof DatasourceClass declaration && declaration.isSystem()) {
+                setText(declaration.name() + "   system class (read-only)");
+                setForeground(sel ? getTextSelectionColor()
+                        : new Color(60, 90, 120));
             } else if (uo instanceof domain.config.TextSource text) {
                 setText("¶ " + text.name() + "   [" + text.description() + "]"
                         + (text.isImported() ? "   imported from " + text.importedFrom() : ""));

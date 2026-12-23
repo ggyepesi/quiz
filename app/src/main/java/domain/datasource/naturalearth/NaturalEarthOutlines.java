@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.function.UnaryOperator;
 
 /**
  * Country outlines drawn from Natural Earth's 1:10m admin-0 map subunits (public domain).
@@ -62,7 +63,9 @@ public final class NaturalEarthOutlines {
     public record Ring(List<double[]> points, boolean hole, String part) { }
 
     /** The rings of each code, and the subunits that carry no ISO code. */
-    public record Shapes(Map<String, List<Ring>> byCode, List<String> uncoded) { }
+    public record Shapes(Map<String, List<Ring>> byCode, List<String> uncoded) {
+        List<Ring> countryRings(String code) { return byCode.getOrDefault(code, List.of()); }
+    }
 
     /** Every subunit's rings, grouped by the ISO code it belongs to. */
     public static Shapes shapes(JsonNode collection) {
@@ -144,11 +147,7 @@ public final class NaturalEarthOutlines {
             if (size < DOT_AREA) continue;
             var simple = simplify(points);
             if (simple.size() < 3) continue;
-            for (int i = 0; i < simple.size(); i++) {
-                path.append(i == 0 ? 'M' : 'L').append(number(simple.get(i)[0])).append(' ')
-                        .append(number(simple.get(i)[1]));
-            }
-            path.append('Z');
+            appendRing(path, simple);
         }
         return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
                 + "<!-- Made with Natural Earth (public domain), 1:10m admin-0 map subunits. "
@@ -170,41 +169,197 @@ public final class NaturalEarthOutlines {
      * the antimeridian is moved onto one continuous longitude range first.
      */
     public static List<Ring> project(List<Ring> rings) {
+        return project(rings, projection(ringPoints(rings)));
+    }
+
+    private static List<double[]> ringPoints(List<Ring> rings) {
+        return rings.stream().flatMap(ring -> ring.points().stream()).toList();
+    }
+
+    private static UnaryOperator<double[]> projection(List<double[]> points) {
         double minLon = 180, maxLon = -180, minLat = 90, maxLat = -90;
-        for (var ring : rings) {
-            for (double[] p : ring.points()) {
-                minLon = Math.min(minLon, p[0]); maxLon = Math.max(maxLon, p[0]);
-                minLat = Math.min(minLat, p[1]); maxLat = Math.max(maxLat, p[1]);
-            }
+        for (double[] p : points) {
+            minLon = Math.min(minLon, p[0]); maxLon = Math.max(maxLon, p[0]);
+            minLat = Math.min(minLat, p[1]); maxLat = Math.max(maxLat, p[1]);
         }
         boolean wraps = maxLon - minLon > 180;
         boolean south = minLat < -85, north = maxLat > 85;
         double midLat = 0;
         if (!south && !north) {
             double sumLat = 0;
-            int count = 0;
-            for (var ring : rings) {
-                for (double[] p : ring.points()) { sumLat += p[1]; count++; }
-            }
-            midLat = count == 0 ? 0 : sumLat / count;
+            for (double[] p : points) sumLat += p[1];
+            midLat = points.isEmpty() ? 0 : sumLat / points.size();
         }
         double cos = Math.cos(Math.toRadians(midLat));
-        var projected = new ArrayList<Ring>();
-        for (var ring : rings) {
-            var points = new ArrayList<double[]>();
-            for (double[] p : ring.points()) {
-                double lon = wraps && p[0] < 0 ? p[0] + 360 : p[0];
-                if (south || north) {
-                    double r = 90 - Math.abs(p[1]);
-                    double theta = Math.toRadians(lon);
-                    points.add(new double[]{r * Math.sin(theta), south ? -r * Math.cos(theta) : r * Math.cos(theta)});
-                } else {
-                    points.add(new double[]{lon * cos, -p[1]});
+        return p -> {
+            double lon = wraps && p[0] < 0 ? p[0] + 360 : p[0];
+            if (south || north) {
+                double r = south ? 90 + p[1] : 90 - p[1];
+                double theta = Math.toRadians(lon);
+                return new double[]{r * Math.sin(theta), south ? -r * Math.cos(theta) : r * Math.cos(theta)};
+            }
+            return new double[]{lon * cos, -p[1]};
+        };
+    }
+
+    private static List<Ring> project(List<Ring> rings, UnaryOperator<double[]> projection) {
+        return rings.stream().map(ring -> new Ring(
+                ring.points().stream().map(projection).toList(), ring.hole(), ring.part())).toList();
+    }
+
+    /** A country outline and its surrounding boundaries in the same viewport. */
+    public record MapFrame(String viewBox, String outline, List<String> land, List<String> outsideFrame) { }
+
+    /** A local view in which the source point is centered. */
+    public record PointFrame(String viewBox, List<Double> point, List<String> land) { }
+
+    /** River lines and surrounding boundaries in the same viewport. */
+    record CourseFrame(String viewBox, String course, List<String> land,
+                       UnaryOperator<double[]> toCanvas, double height) {
+        CourseArea area(List<Ring> rings) {
+            var visible = project(rings, toCanvas).stream().filter(ring -> {
+                var box = bounds(ring.points());
+                return box[2] >= 0 && box[0] <= SIZE && box[3] >= 0 && box[1] <= height;
+            }).toList();
+            var outline = mapPath(visible, UnaryOperator.identity(), height, false);
+            if (outline.isEmpty()) return null;
+            var box = bounds(ringPoints(visible));
+            box[0] = Math.max(0, box[0]);
+            box[1] = Math.max(0, box[1]);
+            box[2] = Math.min(SIZE, box[2]);
+            box[3] = Math.min(height, box[3]);
+            return new CourseArea(outline, focusViewBox(box));
+        }
+
+        CoursePoint point(double longitude, double latitude) {
+            var point = toCanvas.apply(new double[]{longitude, latitude});
+            double x = point[0], y = point[1];
+            if (x < 0 || x > SIZE || y < 0 || y > height) return null;
+            return new CoursePoint(List.of(x, y), focusViewBox(new double[]{x, y, x, y}));
+        }
+
+        private String focusViewBox(double[] bounds) {
+            double ratio = SIZE / height;
+            double width = Math.max(128, Math.max(bounds[2] - bounds[0], (bounds[3] - bounds[1]) * ratio) * 1.15);
+            double frameWidth = Math.min(width, SIZE);
+            double frameHeight = frameWidth / ratio;
+            double left = Math.clamp((bounds[0] + bounds[2] - frameWidth) / 2, 0, SIZE - frameWidth);
+            double top = Math.clamp((bounds[1] + bounds[3] - frameHeight) / 2, 0, height - frameHeight);
+            return number(left) + " " + number(top) + " " + number(frameWidth) + " " + number(frameHeight);
+        }
+    }
+
+    record CourseArea(String outline, String viewBox) { }
+
+    record CoursePoint(List<Double> point, String viewBox) { }
+
+    static CourseFrame courseMap(Shapes shapes, NaturalEarthRiverCourses.Course course) {
+        var projection = projection(course.lines().stream().flatMap(List::stream).toList());
+        var lines = course.lines().stream().map(line -> line.stream().map(projection).toList()).toList();
+        double[] focus = bounds(lines.stream().flatMap(List::stream).toList());
+        double width = focus[2] - focus[0], height = focus[3] - focus[1];
+        double canvasHeight = 640;
+        double padding = 48;
+        double scale = 1 / Math.max(width / (SIZE - 2 * padding), height / (canvasHeight - 2 * padding));
+        double centerX = (focus[0] + focus[2]) / 2, centerY = (focus[1] + focus[3]) / 2;
+        UnaryOperator<double[]> canvas = p -> new double[]{
+                SIZE / 2.0 + (p[0] - centerX) * scale,
+                canvasHeight / 2 + (p[1] - centerY) * scale};
+        var path = new StringBuilder();
+        for (var line : lines) appendPoints(path, line.stream().map(canvas).toList());
+        var land = new ArrayList<String>();
+        for (var rings : shapes.byCode().values()) {
+            String boundary = mapPath(project(rings, projection), canvas, canvasHeight, false);
+            if (!boundary.isEmpty()) land.add(boundary);
+        }
+        return new CourseFrame("0 0 " + SIZE + " " + number(canvasHeight), path.toString(),
+                List.copyOf(land), point -> canvas.apply(projection.apply(point)), canvasHeight);
+    }
+
+    public static PointFrame pointMap(Shapes shapes, double longitude, double latitude) {
+        double height = 640;
+        double scale = SIZE / 3.0;
+        double longitudeScale = scale * Math.max(0.25, Math.cos(Math.toRadians(latitude)));
+        double halfLongitude = SIZE / 2.0 / longitudeScale;
+        double halfLatitude = height / 2 / scale;
+        var land = new ArrayList<String>();
+        for (var rings : shapes.byCode().values()) {
+            var nearby = new ArrayList<Ring>();
+            for (var ring : rings) {
+                double[] box = bounds(ring.points());
+                if (box[3] < latitude - halfLatitude || box[1] > latitude + halfLatitude) continue;
+                for (int shift = -360; shift <= 360; shift += 360) {
+                    if (box[2] + shift < longitude - halfLongitude
+                            || box[0] + shift > longitude + halfLongitude) continue;
+                    double origin = longitude - shift;
+                    var points = ring.points().stream().map(p -> new double[]{
+                            SIZE / 2.0 + (p[0] - origin) * longitudeScale,
+                            height / 2 + (latitude - p[1]) * scale
+                    }).toList();
+                    nearby.add(new Ring(points, ring.hole(), ring.part()));
                 }
             }
-            projected.add(new Ring(points, ring.hole(), ring.part()));
+            String boundary = mapPath(nearby, UnaryOperator.identity(), height, false);
+            if (!boundary.isEmpty()) land.add(boundary);
         }
-        return projected;
+        return new PointFrame("0 0 " + SIZE + " " + number(height),
+                List.of(SIZE / 2.0, height / 2), List.copyOf(land));
+    }
+
+    public static MapFrame countryMap(Shapes shapes, String code) {
+        List<Ring> country = shapes.countryRings(code);
+        if (country.isEmpty()) return null;
+        var projection = projection(ringPoints(country));
+        var framed = frame(project(country, projection));
+        double[] focus = bounds(framed.drawn().stream().flatMap(ring -> ring.points().stream()).toList());
+        double width = focus[2] - focus[0], height = focus[3] - focus[1];
+        double frameWidth = 1.36 * Math.max(width, height * 1.15);
+        double frameHeight = 1.36 * Math.max(height, width * 0.55);
+        double left = (focus[0] + focus[2] - frameWidth) / 2;
+        double top = (focus[1] + focus[3] - frameHeight) / 2;
+        double scale = SIZE / frameWidth;
+        UnaryOperator<double[]> canvas = p -> new double[]{(p[0] - left) * scale, (p[1] - top) * scale};
+        double canvasHeight = frameHeight * scale;
+        boolean sparse = framed.drawn().stream().filter(ring -> !ring.hole())
+                .mapToDouble(ring -> Math.abs(area(ring.points())) * scale * scale)
+                .max().orElse(0) < SPARSE_AREA;
+        var land = new ArrayList<String>();
+        shapes.byCode().forEach((other, rings) -> {
+            if (code.equals(other)) return;
+            String boundary = mapPath(project(rings, projection), canvas, canvasHeight, false);
+            if (!boundary.isEmpty()) land.add(boundary);
+        });
+        return new MapFrame("0 0 " + SIZE + " " + number(canvasHeight),
+                mapPath(framed.drawn(), canvas, canvasHeight, sparse), List.copyOf(land), framed.omitted());
+    }
+
+    private static String mapPath(List<Ring> rings, UnaryOperator<double[]> canvas, double height, boolean sparse) {
+        var path = new StringBuilder();
+        for (var ring : rings) {
+            var points = ring.points().stream().map(canvas).toList();
+            double[] box = bounds(points);
+            if (box[2] < 0 || box[0] > SIZE || box[3] < 0 || box[1] > height) continue;
+            if (sparse && Math.abs(area(points)) < Math.PI * DOT_RADIUS * DOT_RADIUS) {
+                if (!ring.hole() && !points.isEmpty()) dot(path, points);
+                continue;
+            }
+            var simple = simplify(points);
+            if (simple.size() < 3) continue;
+            appendRing(path, simple);
+        }
+        return path.toString();
+    }
+
+    private static void appendRing(StringBuilder path, List<double[]> points) {
+        appendPoints(path, points);
+        path.append('Z');
+    }
+
+    private static void appendPoints(StringBuilder path, List<double[]> points) {
+        for (int i = 0; i < points.size(); i++) {
+            double[] point = points.get(i);
+            path.append(i == 0 ? 'M' : 'L').append(number(point[0])).append(' ').append(number(point[1]));
+        }
     }
 
     /** The projected rings that are drawn, and the parts left outside the frame. */

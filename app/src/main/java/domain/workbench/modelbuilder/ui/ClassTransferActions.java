@@ -105,8 +105,12 @@ public final class ClassTransferActions {
 
             File sourceFile = storage.modelFileOf(domain);
             GeneratedProjectModel source = new GeneratedProjectModelStore().load(sourceFile);
-            java.util.List<String> classNames = source.declaredClasses().stream()
-                    .map(GeneratedClassModel::className).toList();
+            // Datasource classes are not offered: every project has them as system classes.
+            var classNames = source.declaredClasses().stream().map(GeneratedClassModel::className).toList();
+            if (classNames.isEmpty()) {
+                JOptionPane.showMessageDialog(classModelPanel, domain + " has no classes to import.");
+                return;
+            }
             String className = (String) JOptionPane.showInputDialog(
                     classModelPanel, "Class:", "Import from " + domain,
                     JOptionPane.PLAIN_MESSAGE, null, classNames.toArray(),

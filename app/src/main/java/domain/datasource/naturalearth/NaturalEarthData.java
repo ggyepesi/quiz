@@ -8,6 +8,7 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.Optional;
 
 /**
  * The Natural Earth map subunits one run reads: downloaded once per release into a cache
@@ -36,22 +37,25 @@ public class NaturalEarthData {
 
     public Path cacheFile() { return cache; }
 
+    /** Opens the existing cache for a read-only map, without downloading or repairing it. */
+    public synchronized Optional<NaturalEarthOutlines.Shapes> cachedShapes() throws IOException {
+        if (shapes == null && Files.isRegularFile(cache)) shapes = read(cache);
+        return Optional.ofNullable(shapes);
+    }
+
     /** Every outline, by lower-case ISO code, downloading the release first if it is not cached. */
     public synchronized NaturalEarthOutlines.Shapes shapes() throws IOException {
-        if (shapes != null) return shapes;
-        if (Files.isRegularFile(cache)) {
+        try {
+            var cached = cachedShapes();
+            if (cached.isPresent()) return cached.get();
+        } catch (IOException invalidCache) {
+            // Older runs could publish an incomplete file. Replace it with a validated copy.
             try {
-                shapes = read(cache);
+                shapes = download();
                 return shapes;
-            } catch (IOException invalidCache) {
-                // Older runs could publish an incomplete file. Replace it with a validated copy.
-                try {
-                    shapes = download();
-                    return shapes;
-                } catch (IOException failure) {
-                    failure.addSuppressed(invalidCache);
-                    throw failure;
-                }
+            } catch (IOException failure) {
+                failure.addSuppressed(invalidCache);
+                throw failure;
             }
         }
         shapes = download();

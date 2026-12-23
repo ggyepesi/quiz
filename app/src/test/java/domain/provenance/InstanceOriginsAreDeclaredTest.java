@@ -24,6 +24,8 @@ class InstanceOriginsAreDeclaredTest {
                         WikipediaTablePopulationOperation.SOURCE_FIELD,
                         // The Glottolog catalogue record that supplied a language or family.
                         "glottologCatalogueSources",
+                        // The saved datasource record a static-record population (a map catalogue) came from.
+                        InstanceSources.STATIC_RECORD_ORIGINS.name(),
                         InstanceSources.ACCEPTED_FIELD),
                 InstanceSources.originFields());
     }

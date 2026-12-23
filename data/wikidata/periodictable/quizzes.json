@@ -1,0 +1,9 @@
+[ {
+  "name" : "Name origin",
+  "className" : "Element",
+  "mode" : "ABCD",
+  "group" : "",
+  "queryFields" : [ "namedAfter", "image", "nameOrigin" ],
+  "answerFields" : [ "@view:display", "symbol", "atomicNumber" ],
+  "size" : 30
+} ]

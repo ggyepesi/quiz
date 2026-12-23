@@ -1,6 +1,9 @@
 package quiz.web;
 
+import domain.config.GeneratedProjectModel;
+import domain.datasource.api.SourceBinding;
 import objectview.Viewable;
+import objectview.field.FieldSet;
 import objectview.group.ViewableGroup;
 
 import java.util.Collection;
@@ -17,6 +20,18 @@ public interface ViewableSource {
 
     /** Loads (or fetches) the instances. May be slow; the store caches it. */
     Collection<? extends Viewable> load() throws Exception;
+
+    /** The instance's class as browsed through this source. */
+    default String cardType(Viewable instance) throws Exception {
+        return instance.typeName();
+    }
+
+    record OpenMapInput(GeneratedProjectModel model, SourceBinding binding, FieldSet fields) { }
+
+    /** A card's configured call and the saved values available to its argument binding. */
+    default OpenMapInput openMapInput(Viewable instance, String logicalType) throws Exception {
+        return null;
+    }
 
     /** A loaded dataset's declared schema, including nested types not served on their own. */
     default objectview.field.FieldSchema fieldSchema(String logicalType) {

@@ -1395,7 +1395,7 @@ public class ModelBuilderFrame extends JFrame {
         // on every edit through sourceWorkbench.afterChange.
         boolean runnable = projectModel.supportsExecution();
         runSection.showProject(model, runnable);
-        loadSavedButton.setVisible(runnable);
+        loadSavedButton.setVisible(runnable || projectModel.isStaticDatasource());
         boolean editable = !configurationLocked;
         renameDomainButton.setEnabled(editable);
         classModelPanel.setEditingEnabled(editable);
@@ -1687,6 +1687,11 @@ public class ModelBuilderFrame extends JFrame {
             return;
         }
 
+        try {
+            new GeneratedProjectModelStore().addSystemDatasourceClasses(fresh, storage);
+        } catch (java.io.IOException failure) {
+            logWindow.info("The system datasource classes could not be read: " + failure.getMessage());
+        }
         replaceOpenProject(fresh, domain.datasource.graph.GraphDiscoveryState.EMPTY);
         modelChanged();
         classModelPanel.selectClass(projectModel.rootClass());

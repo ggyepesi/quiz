@@ -6,6 +6,7 @@ import domain.datasource.api.DatasourceRegistry;
 import domain.datasource.api.SourceBinding;
 import domain.datasource.api.SourceBindingSlot;
 import domain.datasource.wikidata.WikidataDatasourceProvider;
+import domain.provenance.InstanceSources;
 
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -58,6 +59,7 @@ public final class ConfiguredInstanceFields {
             case QUANTITY, DATE_TIME -> objectview.field.FieldKind.ORDERED;
             case MEDIA -> objectview.field.FieldKind.MEDIA;
             case GROUP -> throw new IllegalArgumentException("Groups are produced by group templates.");
+            case MAP_VIEW -> throw new IllegalArgumentException("A map view is opened by a card action.");
             case TEXT, LONG_TEXT, LANGUAGE_TEXT, URL, MODEL_VALUE, DOCUMENT, UNKNOWN
                     -> objectview.field.FieldKind.TEXT;
         };
@@ -102,6 +104,9 @@ public final class ConfiguredInstanceFields {
                                     + previous.origin() + " and " + providerId);
                 }
             }
+        }
+        if (project != null && project.isStaticDatasource()) {
+            put(fields, datasourceField("static-datasource", InstanceSources.STATIC_RECORD_ORIGINS));
         }
         if (registry != null) {
             if (model.reifiesStatements() && model.canonical().keepIndividualStatements()) {

@@ -93,6 +93,10 @@ export function getViewable(type, id, via = null, onMissing) {
   return json(`${base}?${p}`, onMissing);
 }
 
+export function getMap({ type, id }) {
+  return json(`${apiBase()}/api/map/${encodeURIComponent(id)}?${new URLSearchParams({ type })}`);
+}
+
 /** Fields of a type, or — with a dotted `path` — the fields available under a
  *  reference (e.g. path="namedAfter" → the target's fields), for deep config.
  *  @returns {Promise<Array<{name:string,label:string,kind:string,expandable:boolean}>>} */

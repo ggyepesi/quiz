@@ -3,8 +3,10 @@ package domain.build;
 import domain.runtime
         .WikidataDynamicObject;
 import domain.config.GeneratedProjectModel;
+import domain.config.ModelImport;
 import domain.config.EntityBound;
 import domain.config.GeneratedProjectModelStore;
+import domain.datasource.api.BindingScope;
 import domain.config.PopulationSelection;
 import domain.config.VocabularySelection;
 import domain.compile.transform.DescriptiveVocabularyBuild;
@@ -103,7 +105,7 @@ public final class DomainSave {
     private static final java.util.Set<String> OUTSIDE_GENERATION =
             java.util.Set.of("graphSource", "importedGraphInputs", "transformationSource", "buildOperations",
                     "excludeFromQuiz", "groupMembersOnly", "publishInstances", "populationInputIds",
-                    "collectionChart", "groupedMapTemplates", "groupedMapUses");
+                    "collectionChart", "groupedMapTemplates", "groupedMapUses", "datasourceClasses");
 
     /**
      * Values used while mapping raw snapshot data, but not while acquiring or storing it.
@@ -120,8 +122,20 @@ public final class DomainSave {
 
     public static String signature(GeneratedProjectModel model) {
         try {
+            var generationModel = persistedModel(model);
+            for (var clazz : generationModel.classes()) {
+                clazz.sourceBindings().removeIf(binding -> binding.target().scope() == BindingScope.CLASS_ACTION);
+            }
+            // Imports that only supply class-action methods do not affect saved instances.
+            generationModel.imports(generationModel.imports().stream().map(reference ->
+                    new ModelImport(reference.modelName(), reference.classNames().stream()
+                            .filter(name -> {
+                                var declaration = generationModel.findDatasourceClass(name);
+                                return declaration == null
+                                        || !declaration.importedFrom().equalsIgnoreCase(reference.modelName());
+                            }).toList())).filter(ModelImport::complete).toList());
             String json = withoutDeclarationIdentities(
-                    new GeneratedProjectModelStore().toJson(persistedModel(model)));
+                    new GeneratedProjectModelStore().toJson(generationModel));
             if (!model.populationInputIds().isEmpty()) {
                 // A selection's declaration ID is bookkeeping. Its resolved name
                 // identifies the publication the project chose to acquire.

@@ -29,6 +29,7 @@ public final class ConfigurationPaths {
                 case CLASS_NAMES -> "Display name";
                 case SOURCE_CORRESPONDENCE -> "Article correspondence";
                 case FIELD_VALUE -> field;
+                case CLASS_ACTION -> "Open map";
                 case DOCUMENT_EVIDENCE -> scope.label();
             };
         }

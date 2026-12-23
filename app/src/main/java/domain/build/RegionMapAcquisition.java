@@ -1,6 +1,7 @@
 package domain.build;
 
 import domain.datasource.SourceRef;
+import dataset.DomainStorage;
 import domain.datasource.api.BindingScope;
 import domain.datasource.api.SourceBindingSlot;
 import domain.datasource.api.SourceExecutionPlan;
@@ -8,7 +9,6 @@ import domain.datasource.regionmap.RegionMapCatalogue;
 import domain.datasource.regionmap.RegionMapDatasourceProvider;
 import wikidata.MonolingualTextCodec;
 
-import java.util.LinkedHashMap;
 import java.util.TreeSet;
 
 /** Fills selected image fields from a configured region catalogue. */
@@ -20,18 +20,15 @@ final class RegionMapAcquisition implements ExternalSourceFamily {
     @Override public Outcome empty() { return new Outcome(id(), 0, "", summaryOrder()); }
 
     @Override public Outcome acquire(Context context) throws Exception {
-        var catalogues = new LinkedHashMap<String, RegionMapCatalogue>();
+        var loader = context.services().find(id(), RegionMapCatalogue.Loader.class)
+                .orElseGet(() -> new RegionMapCatalogue.Loader(DomainStorage.inDefaultLocation()));
         int count = 0;
         for (var step : context.plan().steps(BindingScope.FIELD_VALUE)) {
             var spec = step.prepared().configuration(RegionMapDatasourceProvider.Spec.class);
             if (spec == null) continue;
             var target = step.target();
             var owner = context.model().findClass(target.className());
-            var catalogue = catalogues.get(spec.catalogue());
-            if (catalogue == null) {
-                catalogue = RegionMapCatalogue.load(spec.catalogue());
-                catalogues.put(spec.catalogue(), catalogue);
-            }
+            var catalogue = loader.load(spec.catalogue());
             var unmatched = new TreeSet<String>();
             int drawn = 0;
             for (var object : context.pool()) {
@@ -49,8 +46,9 @@ final class RegionMapAcquisition implements ExternalSourceFamily {
                     unmatched.add(code.isEmpty() ? object.getDisplayName() + " (no region code)" : code);
                 } else {
                     object.put(field, image);
-                    object.recordFieldSource(field, new SourceRef(spec.catalogue(), code,
-                            catalogue.sourceUrl(), catalogue.revision()));
+                    var boundary = catalogue.region(code);
+                    object.recordFieldSource(field, new SourceRef(spec.catalogue(), boundary.id(),
+                            boundary.sourceUrl(), catalogue.revision()));
                     drawn++;
                 }
             }

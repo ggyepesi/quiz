@@ -18,10 +18,8 @@ import objectview.media.MediaValueData;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Base64;
-import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
-import java.util.Objects;
 import java.util.TreeSet;
 
 /**
@@ -55,7 +53,7 @@ public final class NaturalEarthOutlineAcquisition {
                 String name = declaration.field().name();
                 boolean fallback = declaration.target().slot() == SourceBindingSlot.FALLBACK_FIELD_VALUE;
                 if (fallback && object.get(name) != null) continue;
-                String code = code(object.get(declaration.codeField()));
+                String code = NaturalEarthDatasourceProvider.countryCode(object.get(declaration.codeField()));
                 var rings = code == null ? null : shapes.byCode().get(code);
                 object.recordFieldAnswer(name, true);
                 if (rings == null) {
@@ -78,16 +76,6 @@ public final class NaturalEarthOutlineAcquisition {
                 + (unknown.isEmpty() ? "" : "; no outline for code(s) " + String.join(", ", unknown))
                 + ".\n");
         return new Result(values);
-    }
-
-    /** The two-letter code a field holds, in lower case, or null when it holds none. */
-    static String code(Object value) {
-        Object first = value instanceof Collection<?> values
-                ? values.stream().filter(Objects::nonNull).findFirst().orElse(null) : value;
-        if (first == null) return null;
-        String text = first.toString().strip();
-        return text.length() == 2 && text.chars().allMatch(Character::isLetter)
-                ? text.toLowerCase(Locale.ROOT) : null;
     }
 
     private static List<Declaration> declarations(GeneratedProjectModel model, SourceExecutionPlan plan) {

@@ -686,6 +686,26 @@
           "@class" : "java.util.ImmutableCollections$MapN"
         }
       }
+    }, {
+      "target" : {
+        "scope" : "CLASS_ACTION",
+        "className" : "River",
+        "fieldPath" : "",
+        "slot" : "OPEN_MAP",
+        "classDeclarationId" : "decl:486d3184-e6af-49a5-8059-f2a541056f76",
+        "contextClassName" : "",
+        "contextFieldPath" : "",
+        "contextClassDeclarationId" : ""
+      },
+      "recipe" : {
+        "providerId" : "natural-earth",
+        "operationId" : "river",
+        "parameters" : {
+          "@class" : "java.util.ImmutableCollections$MapN",
+          "countryLinksField" : "countries",
+          "settlementLinksField" : "settlementsAlongTheRiver"
+        }
+      }
     } ] ],
     "canonical" : {
       "@class" : "domain.config.CanonicalSpec",
@@ -1385,6 +1405,26 @@
         "operationId" : "label",
         "parameters" : {
           "@class" : "java.util.ImmutableCollections$MapN"
+        }
+      }
+    }, {
+      "target" : {
+        "scope" : "CLASS_ACTION",
+        "className" : "River",
+        "fieldPath" : "",
+        "slot" : "OPEN_MAP",
+        "classDeclarationId" : "decl:486d3184-e6af-49a5-8059-f2a541056f76",
+        "contextClassName" : "",
+        "contextFieldPath" : "",
+        "contextClassDeclarationId" : ""
+      },
+      "recipe" : {
+        "providerId" : "natural-earth",
+        "operationId" : "river",
+        "parameters" : {
+          "@class" : "java.util.ImmutableCollections$MapN",
+          "countryLinksField" : "countries",
+          "settlementLinksField" : "settlementsAlongTheRiver"
         }
       }
     } ] ],

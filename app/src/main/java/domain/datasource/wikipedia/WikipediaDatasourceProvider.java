@@ -145,6 +145,7 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
         }
         @Override public String id() { return INFOBOX_PARAMETER; }
         @Override public String displayName() { return "Infobox value"; }
+        @Override public String methodName() { return "Wikipedia.infoboxValue"; }
         @Override public BindingScope scope() { return BindingScope.FIELD_VALUE; }
         @Override public List<ParameterDescriptor> parameters() {
             return List.of(new ParameterDescriptor("property",
@@ -173,7 +174,7 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
                     binding.target().className() + "." + binding.target().fieldPath()
                             + " — native Infobox " + parameter,
                     java.util.Map.of(
-                            "input", "Wikipedia pages linked from reachable entity IDs",
+                            "input", "Linked English Wikipedia article",
                             "operation", "Parse " + parameter + " from versioned infoboxes",
                             "output", "Fill values according to the configured source slot"),
                     new InfoboxValueSpec(parameter, true), articleCorrespondence());

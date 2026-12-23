@@ -22,6 +22,8 @@ import domain.config.ModelSourceExecutionPlan;
 import domain.datasource.EvidenceRecipes;
 import domain.datasource.text.TextDatasourceProvider;
 import domain.datasource.api.ConfigurationElement;
+import domain.datasource.api.DatasourceOperation;
+import domain.datasource.api.SourceEffect;
 import domain.datasource.api.SourceBinding;
 import domain.datasource.schema.FieldType;
 import domain.config.InverseFieldResolution;
@@ -368,6 +370,16 @@ public class FieldSourcePanel extends JPanel {
     private final JButton chooseSourceProperty = new JButton(SourceChoicePicker.CHOOSE);
     private FormRow introductionProjectionRow;
     private FormRow infoboxKeyRow;
+    private FormRow infoboxMethodRow;
+    private FormRow infoboxArticleRow;
+    private FormRow infoboxResultRow;
+    private FormRow infoboxTargetRow;
+    private FormRow infoboxTimingRow;
+    private final JLabel infoboxMethod = new JLabel();
+    private final JLabel infoboxArticle = new JLabel();
+    private final JLabel infoboxResult = new JLabel();
+    private final JLabel infoboxTarget = new JLabel();
+    private final JLabel infoboxTiming = new JLabel();
     private FormRow manualSourceRow;
     private final JComboBox<SourceContext> sourceContextBox = new JComboBox<>();
     private final JLabel sourceContextLabel = new JLabel();
@@ -1435,9 +1447,40 @@ public class FieldSourcePanel extends JPanel {
         ReadingChoice choice = readsFrom.getSelectedItem();
         applicable(introductionProjectionRow, choice != null
                 && choice.type() == FieldSourceType.WIKIPEDIA_ARTICLE_INTRODUCTION);
-        applicable(infoboxKeyRow, selectedSourceType() == FieldSourceType.WIKIPEDIA_INFOBOX);
+        refreshInfoboxMethod(choice);
         applicable(manualSourceRow, selectedSourceType() == FieldSourceType.MANUAL);
         applicable(datasourceOperationRow, selectedSourceType() == FieldSourceType.DATASOURCE);
+    }
+
+    private void refreshInfoboxMethod(ReadingChoice choice) {
+        boolean chosen = choice != null && choice.type() == FieldSourceType.WIKIPEDIA_INFOBOX;
+        applicable(infoboxKeyRow, chosen);
+        applicable(infoboxMethodRow, chosen);
+        GeneratedClassModel owner = field == null || !chosen ? null : ownerClass();
+        var operation = !chosen ? null : datasources.require(choice.provider(), choice.operation(), DatasourceOperation.class);
+        if (operation != null) infoboxMethod.setText(operation.methodName());
+
+        var mapping = owner == null ? null : activeSourceMapping(false).copy();
+        if (mapping != null) {
+            mapping.sourceType(FieldSourceType.WIKIPEDIA_INFOBOX);
+            mapping.propertyPid(selectedProperty());
+        }
+        var binding = mapping == null ? null : FieldSourceBindings.primary(primaryFieldTarget(owner), mapping);
+        boolean configured = binding != null;
+        applicable(infoboxArticleRow, configured);
+        applicable(infoboxResultRow, configured);
+        applicable(infoboxTargetRow, configured);
+        applicable(infoboxTimingRow, configured);
+        if (!configured) return;
+
+        var step = ModelSourceExecutionPlan.prepareStep(binding, binding.resolve(datasources), ignored -> null);
+        infoboxArticle.setText(step.prepared().details().get("input"));
+        var type = (FieldType) typeBox.getSelectedItem();
+        infoboxResult.setText((type == FieldType.STRING ? "Text" : type) + " · " + shapeBox.getSelectedItem());
+        infoboxTarget.setText(binding.target().description());
+        infoboxTiming.setText(String.join(", ", step.effect().runsDuring().stream()
+                .map(stage -> stage == SourceEffect.Stage.GENERATE ? "Generate project in Build" : stage.label())
+                .toList()));
     }
 
     private void refreshReadingControls() {
@@ -1659,6 +1702,7 @@ public class FieldSourcePanel extends JPanel {
                     selected) {
         java.util.List<String> available = projectModel == null ? java.util.List.of()
                 : projectModel.textSources().stream().filter(java.util.Objects::nonNull)
+                        .filter(source -> source.retainedPassage() == null || !source.workQid().isBlank())
                         .map(domain.config.TextSource::declarationId).toList();
         textPassageSources.show(selected == null ? java.util.List.of() : selected.textSources(),
                 available);
@@ -2323,7 +2367,12 @@ public class FieldSourcePanel extends JPanel {
         configureReadingChoices();
         GridBagUtils.labeledRow(form, c, y++, "From:", readsFrom);
         introductionProjectionRow = FormRow.add(form, c, y++, "Part of the introduction:", introductionProjection);
-        infoboxKeyRow = FormRow.add(form, c, y++, "Infobox key:", infoboxKey);
+        infoboxMethodRow = FormRow.add(form, c, y++, "Method", infoboxMethod);
+        infoboxArticleRow = FormRow.add(form, c, y++, "Article", infoboxArticle);
+        infoboxKeyRow = FormRow.add(form, c, y++, "Infobox parameter", infoboxKey);
+        infoboxResultRow = FormRow.add(form, c, y++, "Result type", infoboxResult);
+        infoboxTargetRow = FormRow.add(form, c, y++, "Writes to", infoboxTarget);
+        infoboxTimingRow = FormRow.add(form, c, y++, "Runs when", infoboxTiming);
         manualSourceRow = FormRow.add(form, c, y++, "", new JLabel("Enter values on individual instances through curation."));
         datasourceOperationRow = FormRow.add(
                 form, c, y++, "Settings:", datasourceOperationForm);
@@ -2731,6 +2780,7 @@ public class FieldSourcePanel extends JPanel {
         }
 
         typeBox.addActionListener(e -> {
+            refreshInfoboxMethod(readsFrom.getSelectedItem());
             updateRecommendation();
             refreshStatementFieldControls();
             refreshCompanionApplicability();
@@ -2746,6 +2796,7 @@ public class FieldSourcePanel extends JPanel {
             refreshTextPassageDestinations();
         });
         shapeBox.addActionListener(e -> {
+            refreshInfoboxMethod(readsFrom.getSelectedItem());
             updateRecommendation();
             refreshStatementFieldControls();
             refreshCandidateEvidenceApplicability();
@@ -2907,6 +2958,13 @@ public class FieldSourcePanel extends JPanel {
                 details = "Could not describe this source: " + invalid.getMessage();
             }
             sections.add(title + "\n" + details);
+        }
+        if (field != null && !field.membershipValueField().isEmpty()) {
+            var template = projectModel.findGroupTemplate(field.membershipTemplateId());
+            if (template != null) {
+                sections.add((sources.isEmpty() ? "" : "When the source supplies no values\n")
+                        + field.groupMembershipDescription(template));
+            }
         }
         explanation.showField(projectModel, owner, field, sections);
     }

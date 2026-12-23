@@ -186,6 +186,7 @@ public class GeneratedViewableSourceGenerator {
             case QUANTITY -> "domain.runtime.Quantity";
             case MEDIA -> "objectview.media.MediaValue";
             case GROUP -> throw new IllegalArgumentException("Groups are produced by group templates.");
+            case MAP_VIEW -> throw new IllegalArgumentException("A map view is opened by a card action.");
             case TEXT -> "CharSequence";
             case LONG_TEXT, LANGUAGE_TEXT, DATE_TIME, URL, MODEL_VALUE, DOCUMENT, UNKNOWN
                     -> "String";

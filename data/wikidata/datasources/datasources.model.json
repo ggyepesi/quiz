@@ -1,0 +1,22 @@
+{
+  "@class" : "domain.config.GeneratedProjectModel",
+  "name" : "Datasources",
+  "projectKind" : "MODEL",
+  "rootClass" : null,
+  "generationDepth" : 1,
+  "classes" : [ "java.util.ArrayList", [ ] ],
+  "selections" : [ "java.util.ArrayList", [ ] ],
+  "datasourceClasses" : [ "java.util.ArrayList", [ {
+    "name" : "NaturalEarth",
+    "providerId" : "natural-earth",
+    "methodIds" : [ "java.util.ImmutableCollections$ListN", [ "country", "settlement", "river" ] ]
+  }, {
+    "name" : "OpenMap",
+    "providerId" : "OpenMap",
+    "methodIds" : [ "java.util.ImmutableCollections$List12", [ "constellation" ] ]
+  } ] ],
+  "entityKindRules" : [ "java.util.ArrayList", [ ] ],
+  "entityRepresentationRules" : [ "java.util.ArrayList", [ ] ],
+  "imports" : [ "java.util.ArrayList", [ ] ],
+  "buildOperations" : [ "java.util.ArrayList", [ ] ]
+}

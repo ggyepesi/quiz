@@ -68,8 +68,24 @@ public final class ViewableJson {
         return render(q, null, Disclosure.INITIAL);
     }
 
+    ViewableView servedCard(Viewable q, String logicalType) {
+        return render(q, null, Disclosure.INITIAL, logicalType);
+    }
+
+    ViewableView.Ref servedCardRef(Viewable q, String logicalType) {
+        String thumb = logicalType.equals(q.typeName()) ? thumbUrl(q)
+                : thumbUrl(q, FieldSet.of(q, schema(q, logicalType)), logicalType);
+        return new ViewableView.Ref(q.getIdentifier(), q.getDisplayName(), logicalType, thumb, null);
+    }
+
     private ViewableView render(Viewable q, ViewConfig config, Disclosure disclosure) {
-        return card(q, viewConfig(q, config), q, FieldPath.ROOT, renderExecutor(disclosure));
+        return render(q, config, disclosure, q.typeName());
+    }
+
+    private ViewableView render(Viewable q, ViewConfig config, Disclosure disclosure, String logicalType) {
+        var executor = renderExecutor(disclosure);
+        var level = executor.level(q, viewConfig(q, config, logicalType), logicalType, schema(q, logicalType));
+        return card(level, q, FieldPath.ROOT, executor);
     }
 
     /** The card of {@code q} under its type's saved config, else the default. */
@@ -102,14 +118,22 @@ public final class ViewableJson {
     }
 
     ViewableView servedMember(Viewable q, Viewable root, ViewConfig rootConfig, String path) {
+        return servedMember(q, root, rootConfig, path, q.typeName(), root.typeName());
+    }
+
+    ViewableView servedMember(Viewable q, Viewable root, ViewConfig rootConfig, String path,
+                              String logicalType, String rootType) {
         FieldPath at = path == null || path.isBlank() ? FieldPath.ROOT : FieldPath.parse(path);
-        ViewConfig config = viewConfig(root, rootConfig);
+        ViewConfig config = viewConfig(root, rootConfig, rootType);
         for (String segment : at.segments()) {
             config = config == null ? null : config.getFieldConfig(segment);
             // An inherited field reads its ancestor's config (#368).
             if (config != null) config = config.effective();
         }
-        return card(q, config == null ? ViewConfig.leaf() : config, root, at, renderExecutor(Disclosure.INITIAL));
+        var executor = renderExecutor(Disclosure.INITIAL);
+        var level = executor.level(q, config == null ? ViewConfig.leaf() : config,
+                logicalType, schema(q, logicalType));
+        return card(level, root, at, executor);
     }
 
     public static String json(Viewable q) {
@@ -463,8 +487,15 @@ public final class ViewableJson {
     }
 
     private ViewConfig viewConfig(Viewable q, ViewConfig given) {
-        TypeShape shape = TypeShape.of(q, schema(q), typeSchemas);
-        ViewConfig config = given != null ? given : savedConfig(q.typeName());
+        return viewConfig(q, given, q.typeName());
+    }
+
+    private ViewConfig viewConfig(Viewable q, ViewConfig given, String logicalType) {
+        TypeShape shape = logicalType.equals(q.typeName())
+                ? TypeShape.of(q, schema(q), typeSchemas)
+                : TypeShape.ofType(logicalType, type -> type.equals(logicalType)
+                        ? schema(q, logicalType) : typeSchemas.apply(type));
+        ViewConfig config = given != null ? given : savedConfig(logicalType);
         return config == null ? ViewDefaults.newView(shape)
                 : ViewConfigDesugar.preparedView(config, shape);
     }
@@ -474,7 +505,11 @@ public final class ViewableJson {
      * plumbing marked structural. Null for a declared class, whose reflected fields are
      * its schema. Never the keys an object happens to hold. */
     FieldSchema schema(Viewable q) {
-        FieldSchema base = typeSchemas.apply(q.typeName());
+        return schema(q, q.typeName());
+    }
+
+    private FieldSchema schema(Viewable q, String logicalType) {
+        FieldSchema base = typeSchemas.apply(logicalType);
         if (base == null) base = FieldSet.carriedSchema(q);
         if (base == null) return null;
         List<FieldRef> fields = new ArrayList<>();
@@ -575,7 +610,12 @@ public final class ViewableJson {
      * {@code base}, and {@code root} is the card whose config that is. */
     private static ViewableView card(Viewable q, ViewConfig literal, Viewable root,
                                      FieldPath base, RenderExecutor executor) {
-        RenderExecutor.Level level = executor.level(q, literal);
+        return card(executor.level(q, literal), root, base, executor);
+    }
+
+    private static ViewableView card(RenderExecutor.Level level, Viewable root,
+                                     FieldPath base, RenderExecutor executor) {
+        Viewable q = level.target();
         Set<Viewable> ancestors = Collections.newSetFromMap(new IdentityHashMap<>());
         ancestors.add(q);
         return new Sink(executor, root, new ArrayList<>(List.of(q))).card(level,
@@ -599,7 +639,7 @@ public final class ViewableJson {
                         ? field.asSourceField() : field);
             }
             return new ViewableView(q.getIdentifier(),
-                    level.caption() == null ? "" : level.caption(), q.typeName(), fields);
+                    level.caption() == null ? "" : level.caption(), level.plan().logicalType(), fields);
         }
 
         private ViewableView.Field field(Viewable owner, RenderExecutor.Decision decision,
@@ -960,17 +1000,20 @@ public final class ViewableJson {
      *  so a chip / list item can show an avatar — null if it has none. Http media goes
      *  direct; local (file:/bundled) media routes through the server render endpoint. */
     public static String thumbUrl(Viewable q) {
-        objectview.field.FieldSet fs = objectview.field.FieldSet.of(q);
+        return thumbUrl(q, FieldSet.of(q), q.typeName());
+    }
+
+    private static String thumbUrl(Viewable q, FieldSet fs, String logicalType) {
         for (objectview.field.FieldRef fr : fs.fields()) {
             Object v = fs.read(fr.name());
             if (v instanceof objectview.media.MediaValue m
                     && m.mediaUrl() != null && !m.mediaUrl().isBlank()) {
                 return isHttp(m.mediaUrl())
                         ? httpsUrl(m.mediaUrl())
-                        : imageApi(q.typeName(), q.getIdentifier(), fr.name());
+                        : imageApi(logicalType, q.getIdentifier(), fr.name());
             }
             if (v instanceof objectview.media.ImageRef) {
-                return imageApi(q.typeName(), q.getIdentifier(), fr.name());
+                return imageApi(logicalType, q.getIdentifier(), fr.name());
             }
         }
         return null;

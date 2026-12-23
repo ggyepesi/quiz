@@ -4,6 +4,7 @@ import dataset.DomainStorage;
 import domain.DomainModel;
 import domain.build.GraphDiscoveryResultStore;
 import domain.config.ClassSourceBindings;
+import domain.config.DatasourceModelFixture;
 import domain.config.FieldCardinality;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedProjectModel;
@@ -42,6 +43,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -49,6 +51,27 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class DomainCatalogConfiguredTest {
 
     @TempDir Path temporary;
+
+    @Test void aPreviouslySavedClassNamedNaturalEarthStillOpensWithTheSharedDatasourceModel() throws Exception {
+        var storage = DomainStorage.in(temporary.toFile());
+        var project = new GeneratedProjectModel();
+        project.name("Existing project");
+        project.rootClass().className("NaturalEarth");
+        var file = storage.modelFile(project.name());
+        new GeneratedProjectModelStore().save(project, file);
+        var original = Files.readString(file.toPath());
+        DatasourceModelFixture.copyTo(storage);
+
+        var opened = DomainCatalog.runBacked(storage).stream()
+                .filter(entry -> entry.name().equals(project.name()))
+                .findFirst().orElseThrow().opener().open();
+        var model = opened.capability(ProjectBacking.class).projectModel();
+        assertSame(model.rootClass(), model.findClass("NaturalEarth"));
+        assertEquals(project.rootClass().declarationId(), model.rootClass().declarationId());
+        assertNull(model.findDatasourceClass("NaturalEarth"));
+        assertTrue(model.datasourceMethod("OpenMap", "constellation").owner().isSystem());
+        assertEquals(original, Files.readString(file.toPath()));
+    }
 
     @Test void nobelUsesTheShippedConfiguredProject() throws Exception {
         var storage = DomainStorage.in(Path.of("../data/wikidata").toFile());

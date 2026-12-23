@@ -11,6 +11,7 @@ import domain.config.GeneratedFieldModel;
 import domain.config.GeneratedProjectModel;
 import domain.config.GeneratedProjectModelStore;
 import domain.config.GraphClassSource;
+import domain.config.OpenMapBinding;
 import domain.config.ClassPopulationMode;
 import domain.config.FieldCardinality;
 import domain.config.PopulationSelection;
@@ -20,6 +21,7 @@ import domain.config.StatementClassSource;
 import domain.config.TransformationClassSource;
 import domain.config.TransformationStep;
 import domain.datasource.schema.FieldType;
+import domain.datasource.regionmap.OpenMap;
 import domain.persistence.ProjectSaveGuard;
 import domain.runtime.SnapshotDomain;
 import domain.runtime.WikidataDynamicObject;
@@ -59,6 +61,72 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ClassConfigurationTreeTest {
+    @Test void openMapIsAnExplicitClassDraftWithAStoredTextArgument() throws Exception {
+        var store = new GeneratedProjectModelStore();
+        var model = store.load(new File("../data/wikidata/constellations/constellations.model.json"));
+        var constellation = model.findClass("Constellation").copy();
+        OpenMapBinding.replace(constellation, null);
+        SwingUtilities.invokeAndWait(() -> {
+            var header = new ClassHeaderEditor(() -> model);
+            header.show(constellation);
+            var draft = new ClassConfigurationDraft(constellation, List.of(header::writeEdits), store);
+            var method = all(header, JComboBox.class).stream()
+                    .filter(combo -> "class.openMap.method".equals(combo.getName())).findFirst().orElseThrow();
+            var code = all(header, JComboBox.class).stream()
+                    .filter(combo -> "class.openMap.argumentField".equals(combo.getName())).findFirst().orElseThrow();
+            assertFalse(code.isEnabled());
+            method.setSelectedItem("OpenMap.constellation");
+            assertTrue(code.isEnabled());
+            assertEquals("Choose a single text field for IAU abbreviation.", draft.changes().refusal());
+            var labels = all(header, JLabel.class).stream().map(JLabel::getText).toList();
+            assertTrue(labels.containsAll(List.of("IAU abbreviation", "Map view", "When you choose Open map on a card")));
+            assertTrue(java.util.stream.IntStream.range(0, code.getItemCount())
+                    .mapToObj(code::getItemAt).anyMatch("abbreviation"::equals));
+            code.setSelectedItem("abbreviation");
+            org.junit.jupiter.api.Assertions.assertNull(OpenMapBinding.of(constellation));
+            draft.changes().writeTo(constellation);
+            var binding = OpenMapBinding.of(constellation);
+            assertEquals(OpenMap.ID, binding.recipe().providerId());
+            assertEquals(OpenMap.CONSTELLATION, binding.recipe().operationId());
+            assertEquals("abbreviation", binding.recipe().parameter(OpenMap.IAU_ABBREVIATION));
+        });
+    }
+
+    @Test void mapSettingsNavigateToTheImportedMethodDeclarations() throws Exception {
+        var store = new GeneratedProjectModelStore();
+        for (String domain : List.of("countries", "constellations", "geography")) {
+            var model = store.load(new File("../data/wikidata/" + domain + "/" + domain + ".model.json"));
+            var types = switch (domain) {
+                case "countries" -> List.of("Country", "Settlement");
+                case "constellations" -> List.of("Constellation");
+                default -> List.of("River");
+            };
+            SwingUtilities.invokeAndWait(() -> {
+                var tree = new SingleRootClassModelPanel(model);
+                try (var editor = new ModelSourceWorkbenchPanel(model)) {
+                    editor.onConfigurationNavigation(tree::selectConstruct);
+                    tree.addTreeSelectionListener(event -> editor.edit(tree.selectedUserObject()));
+                    editor.edit(tree.selectedUserObject());
+                    for (String type : types) {
+                        var clazz = model.findClass(type);
+                        tree.selectConstruct(clazz);
+                        var expected = OpenMapBinding.declaration(model, OpenMapBinding.of(clazz));
+                        assertEquals("Datasources", expected.owner().importedFrom());
+                        var link = all(editor, JButton.class).stream()
+                                .filter(button -> "class.openMap.declaration".equals(button.getName())
+                                        && button.isEnabled() && button.isVisible()).findFirst().orElseThrow();
+                        link.doClick(0);
+                        assertEquals(expected, tree.selectedUserObject());
+                        var details = all(editor, javax.swing.JTextArea.class).stream()
+                                .filter(area -> "datasource.declaration".equals(area.getName())).findFirst().orElseThrow();
+                        assertTrue(details.getText().contains("Declared in Datasources"));
+                        assertTrue(details.getText().contains("Result type: Map view"));
+                    }
+                }
+            });
+        }
+    }
+
     @Test void savedNobelStatementAndAllItsFieldsShowTheirConfiguration() throws Exception {
         var store = new GeneratedProjectModelStore();
         var model = store.load(new File("../data/wikidata/nobelprizes/nobelprizes.model.json"));

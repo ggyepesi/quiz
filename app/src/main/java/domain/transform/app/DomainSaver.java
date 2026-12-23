@@ -144,7 +144,8 @@ public final class DomainSaver implements DomainWriter {
 
     static boolean serves(
             domain.config.GeneratedProjectModel.ProjectKind kind) {
-        return kind == domain.config.GeneratedProjectModel.ProjectKind.DOMAIN;
+        return kind == domain.config.GeneratedProjectModel.ProjectKind.DOMAIN
+                || kind == domain.config.GeneratedProjectModel.ProjectKind.STATIC_DATASOURCE;
     }
 
     private static String pendingCurationMessage(DomainModel schema) {

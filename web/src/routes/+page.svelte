@@ -1,10 +1,12 @@
 <script>
   import { onMount, tick } from 'svelte';
   import { page } from '$app/state';
-  import { getDomains, getList, getViewable, getGroups } from '$lib/api.js';
+  import { getDomains, getList, getViewable, getGroups,
+    getMap, viewableHref } from '$lib/api.js';
   import DomainClassPicker from '$lib/DomainClassPicker.svelte';
   import { preferredClass, rememberClass } from '$lib/domainClassSelection.js';
   import ViewableCard from '$lib/ViewableCard.svelte';
+  import CardMap from '$lib/maps/CardMap.svelte';
 
   let domains = $state([]);
   let type = $state(null);
@@ -12,8 +14,12 @@
   let selected = $state(null);
   let selectedId = $state(null);
   let content = $state(null);
-  let returnCards = $state.raw([]);
+  let returnViews = $state.raw([]);
   let windowCards = $state.raw([]);
+  let mapView = $state.raw(null);
+  let mapOpening = $state(false);
+  let mapLoading = $state(false);
+  let mapError = $state('');
   let loadingList = $state(false);
   let loadingCard = $state(false);
   let error = $state(null);
@@ -53,7 +59,7 @@
   }
 
   function selectGroup(group) {
-    returnCards = [];
+    clearNavigation();
     return loadScope(group);
   }
 
@@ -91,21 +97,101 @@
   }
 
   function selectClass(t) {
-    returnCards = [];
+    clearNavigation();
     return selectType(t);
   }
 
   function selectCard(item) {
-    returnCards = [];
+    clearNavigation();
     return open(item);
   }
 
-  async function navigate(target, card, from) {
-    const fromCurrentScope = from === selected || from.type === type;
-    const origin = { card: from, type: fromCurrentScope ? type : from.type,
-      group: fromCurrentScope ? activeGroup : '', scrollTop: content.scrollTop };
+  function clearNavigation() {
+    returnViews = [];
+    mapView = null;
+    mapError = '';
+  }
+
+  function navigationOrigin(card, mapFocus = null) {
+    const fromCurrentScope = card === selected || card.type === type;
+    return { card, type: fromCurrentScope ? type : card.type,
+      group: fromCurrentScope ? activeGroup : '', scrollTop: content.scrollTop,
+      map: mapView, mapFocus };
+  }
+
+  async function showMap(card) {
+    if (mapOpening) return;
+    mapOpening = true;
+    try {
+      const view = await mapViewForCard(card);
+      if (selected !== card) return;
+      returnViews = [...returnViews, { ...navigationOrigin(card), fromMapButton: true }];
+      mapError = '';
+      mapView = view;
+      await tick();
+      content.scrollTop = 0;
+      content.querySelector('#browse-map-title')?.focus({ preventScroll: true });
+    } catch {
+      if (selected === card) mapError = 'Could not open the map.';
+    } finally {
+      mapOpening = false;
+    }
+  }
+
+  async function mapViewForCard(card) {
+    const result = await getMap(card);
+    if (!result) throw new Error('Map geometry unavailable.');
+    const { viewBox, background, land, area, point, course, outsideFrame, source, contextSource, sourceCard } = result;
+    const context = (result.context ?? []).map(feature => {
+      const { domain, type, id } = feature.card;
+      const address = domain ? `${domain}:${type}` : type;
+      return {
+        ...feature,
+        kind: feature.point ? 'point' : 'boundary',
+        card: { type: address, id, name: feature.name },
+        path: feature.outline,
+        label: feature.point
+      };
+    });
+    const feature = course ? { kind: 'course', card, path: course }
+      : point ? { kind: 'point', card, point, label: point }
+        : area.boundaryPath ? { kind: 'region', card, fillPath: area.fillPath, boundaryPath: area.boundaryPath }
+          : { kind: 'boundary', card, path: area.fillPath };
+    const extent = 'full';
+    const extents = { [extent]: { label: course ? 'Full course' : card.name, viewBox } };
+    for (const related of context) {
+      extents[`${related.card.type}/${related.card.id}`] = { label: related.card.name, viewBox: related.viewBox };
+    }
+    return {
+      extent,
+      map: { title: `${card.name} map`, extents, background, land,
+        features: [...context.filter(related => related.kind === 'boundary'), feature,
+          ...context.filter(related => related.kind === 'point')],
+        outsideFrame, source, contextSource, sourceCard }
+    };
+  }
+
+  async function openMapCard(target) {
+    const origin = mapView;
+    mapError = '';
+    mapLoading = true;
+    try {
+      const card = await getViewable(target.type, target.id);
+      if (mapView !== origin) return;
+      if (card) await navigate(target, card, selected, viewableHref(target));
+      else mapError = `Could not open the ${target.name} card.`;
+    } catch {
+      if (mapView === origin) mapError = `Could not open the ${target.name} card.`;
+    } finally {
+      mapLoading = false;
+    }
+  }
+
+  async function navigate(target, card, from, mapFocus = null) {
+    const origin = navigationOrigin(from, mapFocus);
     if (!target.anchor) await open(target, card, true);
-    returnCards = [...returnCards, origin];
+    mapView = null;
+    returnViews = [...returnViews, origin];
     await tick();
     if (target.anchor) {
       const shown = document.getElementById(target.anchor);
@@ -117,13 +203,20 @@
   }
 
   async function goBack() {
-    const origin = returnCards.at(-1);
-    returnCards = returnCards.slice(0, -1);
+    const origin = returnViews.at(-1);
+    returnViews = returnViews.slice(0, -1);
+    mapError = '';
     if (origin.type !== type) await selectType(origin.type, origin.group);
     selected = origin.card;
     selectedId = origin.card.id;
+    mapView = origin.map;
     await tick();
     content.scrollTop = origin.scrollTop;
+    if (origin.mapFocus) {
+      content.querySelector(`[data-map-card="${CSS.escape(origin.mapFocus)}"]`)?.focus({ preventScroll: true });
+    } else if (origin.fromMapButton) {
+      content.querySelector('.show-map')?.focus({ preventScroll: true });
+    }
   }
 
   async function cardWindowChanged(card, opened) {
@@ -177,7 +270,7 @@
     <main class="content" bind:this={content}>
       {#if loadingCard}
         <p class="hint center">Loading…</p>
-      {:else if !selected}
+      {:else if !selected && !mapView}
         <div class="empty">
           <div class="empty-mark">◵</div>
           <p>Select an item to view its card.</p>
@@ -185,15 +278,25 @@
       {/if}
       {#if cards.length}
         <div class="content-inner" class:empty-dock={!selected || loadingCard}>
-          {#if selected && !loadingCard}
-            <button class="back-mobile" onclick={() => { selected = null; selectedId = null; }}>← List</button>
-            {#if returnCards.length}
+          {#if (selected || mapView) && !loadingCard}
+            {#if !mapView}
+              <button class="back-mobile" onclick={() => { clearNavigation(); selected = null; selectedId = null; }}>← List</button>
+            {/if}
+            {#if returnViews.length}
               <button class="card-back" onclick={goBack}>← Back</button>
             {/if}
           {/if}
+          {#if mapView}
+            <CardMap map={mapView.map} extent={mapView.extent} loading={mapLoading}
+              setExtent={(extent) => { mapView = { ...mapView, extent }; }}
+              onNavigate={openMapCard} />
+          {/if}
+          {#if mapError}<p class="hint" role="alert">{mapError}</p>{/if}
           {#each cards as card (card)}
-            <ViewableCard view={card} heading={true} dockVisible={card === selected && !loadingCard}
+            <ViewableCard view={card} heading={true} dockVisible={card === selected && !mapView && !loadingCard}
               onNavigate={(target, loaded) => navigate(target, loaded, card)}
+              onShowMap={card.mapAvailable
+                ? () => showMap(card) : null} {mapOpening}
               onWindowChange={(opened) => cardWindowChanged(card, opened)} />
           {/each}
         </div>

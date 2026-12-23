@@ -1,9 +1,13 @@
 package domain.provenance;
 
 import domain.curation.ValueSource;
+import domain.datasource.api.DatasourceInstanceField;
+import domain.datasource.api.SourceValueKind;
+import domain.datasource.api.SourceValueSchema;
 import domain.datasource.api.acquisition.PopulationSource;
 import domain.datasource.evidence.WikipediaArticle;
 import domain.runtime.ValueObject;
+import domain.runtime.WikidataDynamicObject;
 import objectview.ViewableAdapter;
 import objectview.annotations.DisplayField;
 import objectview.annotations.Hidden;
@@ -42,6 +46,20 @@ public final class InstanceSources {
             "List<Source>", true, true, TYPE,
             false, false, false, false, "", true);
 
+    public static final DatasourceInstanceField STATIC_RECORD_ORIGINS = new DatasourceInstanceField() {
+        @Override public String name() { return "staticRecordSources"; }
+        @Override public String label() { return "Saved record sources"; }
+        @Override public boolean instanceOrigin() { return true; }
+        @Override public Class<Entry> referenceType() { return Entry.class; }
+        @Override public SourceValueSchema valueSchema() {
+            return SourceValueSchema.collection(SourceValueKind.ENTITY_REFERENCE, "");
+        }
+        @Override public Object value(Object source) {
+            if (!(source instanceof WikidataDynamicObject record)) return List.of();
+            return record.populationSources().stream().map(InstanceSources::population).toList();
+        }
+    };
+
     static {
         RecordTypes.declare(TYPE, TypeShape.ofClass(Entry.class).fields());
     }
@@ -70,6 +88,7 @@ public final class InstanceSources {
                 }
             }
             names.add(ACCEPTED_FIELD);
+            names.add(STATIC_RECORD_ORIGINS.name());
             return java.util.Set.copyOf(names);
         }
     }

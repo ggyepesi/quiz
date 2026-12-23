@@ -1,0 +1,38 @@
+{
+  "Q798411": {
+    "latitude": 41.8577741,
+    "longitude": 12.4771912,
+    "sourceLabel": "© OpenStreetMap contributors",
+    "sourceUrl": "https://www.openstreetmap.org/relation/7852"
+  },
+  "Q5147809": {
+    "latitude": 22.1163641,
+    "longitude": 113.5513368,
+    "sourceLabel": "© OpenStreetMap contributors",
+    "sourceUrl": "https://www.openstreetmap.org/node/247813834"
+  },
+  "Q125562036": {
+    "latitude": -0.547213,
+    "longitude": 166.922699,
+    "sourceLabel": "ElevationMap",
+    "sourceUrl": "https://elevationmap.net/anigobwi-nr-1003971406"
+  },
+  "Q131916944": {
+    "latitude": 52.6214342,
+    "longitude": 4.7365647,
+    "sourceLabel": "© OpenStreetMap contributors",
+    "sourceUrl": "https://www.openstreetmap.org/node/8785201643"
+  },
+  "Q134111624": {
+    "latitude": 12.1514143,
+    "longitude": -68.2687352,
+    "sourceLabel": "© OpenStreetMap contributors",
+    "sourceUrl": "https://www.openstreetmap.org/node/3259776864"
+  },
+  "Q142136367": {
+    "latitude": 18.3796727,
+    "longitude": -65.7171068,
+    "sourceLabel": "USGS GNIS (via MyTopo)",
+    "sourceUrl": "https://geo.mytopo.com/feature/puerto-rico/luquillo/populated-place/1992491/costal-azul/"
+  }
+}

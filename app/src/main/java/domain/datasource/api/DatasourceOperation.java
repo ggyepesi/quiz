@@ -6,6 +6,7 @@ import java.util.List;
 public interface DatasourceOperation {
     String id();
     String displayName();
+    default String methodName() { return displayName(); }
     BindingScope scope();
     List<ParameterDescriptor> parameters();
     SourceValueSchema outputSchema();

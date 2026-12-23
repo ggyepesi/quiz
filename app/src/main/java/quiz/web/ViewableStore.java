@@ -75,6 +75,16 @@ public class ViewableStore {
         });
     }
 
+    String cardType(Address address, Viewable value) throws Exception {
+        var source = sources.get(address);
+        return source == null ? value.typeName() : source.cardType(value);
+    }
+
+    ViewableSource.OpenMapInput openMapInput(Address address, Viewable value, String logicalType) throws Exception {
+        var source = sources.get(address);
+        return source == null ? null : source.openMapInput(value, logicalType);
+    }
+
     public void register(ViewableSource source) {
         register(source, "");
     }

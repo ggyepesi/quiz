@@ -247,6 +247,70 @@
       "fields" : [ "java.util.ArrayList", [ ] ]
     }, {
       "@class" : "domain.config.GeneratedFieldModel",
+      "name" : "locatorMap",
+      "type" : "IMAGE",
+      "entityClassName" : "",
+      "unclassedEntity" : false,
+      "cardinality" : "SINGLE",
+      "renderMode" : "AUTO",
+      "required" : false,
+      "filterOperator" : null,
+      "filterValue" : null,
+      "edgeMembership" : "INHERIT",
+      "unit" : "",
+      "mapping" : {
+        "@class" : "domain.config.FieldSourceMapping",
+        "sourceQid" : "",
+        "sourceLabel" : "",
+        "propertyPid" : "P242",
+        "propertyLabel" : "locator map image",
+        "qualifierPid" : "",
+        "qualifierLabel" : "",
+        "subjectField" : "",
+        "matchValueField" : "",
+        "matchRoleField" : "",
+        "inverseField" : "",
+        "direction" : "ROOT_TO_ITEM",
+        "requireLabel" : true,
+        "labelLanguage" : "en",
+        "valueLanguage" : "",
+        "requireSitelink" : false,
+        "limit" : 200,
+        "rankBy" : "",
+        "rankDescending" : true,
+        "productionKind" : "AUTO",
+        "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "sourceType" : "SPARQL"
+      },
+      "sourceBindings" : [ "java.util.ArrayList", [ {
+        "target" : {
+          "scope" : "FIELD_VALUE",
+          "className" : "Constellation",
+          "fieldPath" : "locatorMap",
+          "slot" : "PRIMARY_FIELD_VALUE",
+          "classDeclarationId" : "decl:df2ad74a-e69f-3e14-aa3e-955b7091de5e",
+          "contextClassName" : "",
+          "contextFieldPath" : "",
+          "contextClassDeclarationId" : ""
+        },
+        "recipe" : {
+          "providerId" : "wikidata",
+          "operationId" : "property-value",
+          "parameters" : {
+            "@class" : "java.util.ImmutableCollections$MapN",
+            "label" : "locator map image",
+            "property" : "P242",
+            "sourceType" : "SPARQL",
+            "valueLanguage" : ""
+          }
+        }
+      } ] ],
+      "fields" : [ "java.util.ArrayList", [ ] ]
+    }, {
+      "@class" : "domain.config.GeneratedFieldModel",
       "name" : "skyLocation",
       "type" : "IMAGE",
       "entityClassName" : "",
@@ -535,13 +599,13 @@
         "rankBy" : "",
         "rankDescending" : true,
         "productionKind" : "CHILD_OBJECTS",
-        "relatedRanking" : [ "java.util.ArrayList", [ {
-          "kind" : "FIELD",
-          "field" : "apparentMagnitude"
-        } ] ],
         "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
         "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
         "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "relatedRanking" : [ "java.util.ImmutableCollections$List12", [ {
+          "kind" : "FIELD",
+          "field" : "apparentMagnitude"
+        } ] ],
         "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
         "sourceType" : "SPARQL"
       },
@@ -646,13 +710,13 @@
         "rankBy" : "",
         "rankDescending" : true,
         "productionKind" : "CHILD_OBJECTS",
-        "relatedRanking" : [ "java.util.ArrayList", [ {
-          "kind" : "FIELD",
-          "field" : "apparentMagnitude"
-        } ] ],
         "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
         "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
         "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "relatedRanking" : [ "java.util.ImmutableCollections$List12", [ {
+          "kind" : "FIELD",
+          "field" : "apparentMagnitude"
+        } ] ],
         "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
         "sourceType" : "SPARQL"
       },
@@ -692,7 +756,29 @@
         "values" : "Q8928,Q4193029"
       }
     },
+    "populationMode" : "GENERATED",
     "sourceBindings" : [ "java.util.ArrayList", [ {
+      "target" : {
+        "scope" : "CLASS_POPULATION",
+        "className" : "Constellation",
+        "fieldPath" : "",
+        "slot" : "CLASS_POPULATION",
+        "classDeclarationId" : "decl:df2ad74a-e69f-3e14-aa3e-955b7091de5e",
+        "contextClassName" : "",
+        "contextFieldPath" : "",
+        "contextClassDeclarationId" : ""
+      },
+      "recipe" : {
+        "providerId" : "wikidata",
+        "operationId" : "statement-membership",
+        "parameters" : {
+          "@class" : "java.util.ImmutableCollections$MapN",
+          "includeSubclasses" : "false",
+          "property" : "P31",
+          "values" : "Q8928,Q4193029"
+        }
+      }
+    }, {
       "target" : {
         "scope" : "CLASS_IDENTITY",
         "className" : "Constellation",
@@ -767,23 +853,21 @@
       }
     }, {
       "target" : {
-        "scope" : "CLASS_POPULATION",
+        "scope" : "CLASS_ACTION",
         "className" : "Constellation",
         "fieldPath" : "",
-        "slot" : "CLASS_POPULATION",
+        "slot" : "OPEN_MAP",
         "classDeclarationId" : "decl:df2ad74a-e69f-3e14-aa3e-955b7091de5e",
         "contextClassName" : "",
         "contextFieldPath" : "",
         "contextClassDeclarationId" : ""
       },
       "recipe" : {
-        "providerId" : "wikidata",
-        "operationId" : "statement-membership",
+        "providerId" : "OpenMap",
+        "operationId" : "constellation",
         "parameters" : {
-          "@class" : "java.util.ImmutableCollections$MapN",
-          "includeSubclasses" : "false",
-          "property" : "P31",
-          "values" : "Q8928,Q4193029"
+          "@class" : "java.util.ImmutableCollections$Map1",
+          "iauAbbreviation" : "abbreviation"
         }
       }
     } ] ],
@@ -1048,6 +1132,70 @@
       "fields" : [ "java.util.ArrayList", [ ] ]
     }, {
       "@class" : "domain.config.GeneratedFieldModel",
+      "name" : "locatorMap",
+      "type" : "IMAGE",
+      "entityClassName" : "",
+      "unclassedEntity" : false,
+      "cardinality" : "SINGLE",
+      "renderMode" : "AUTO",
+      "required" : false,
+      "filterOperator" : null,
+      "filterValue" : null,
+      "edgeMembership" : "INHERIT",
+      "unit" : "",
+      "mapping" : {
+        "@class" : "domain.config.FieldSourceMapping",
+        "sourceQid" : "",
+        "sourceLabel" : "",
+        "propertyPid" : "P242",
+        "propertyLabel" : "locator map image",
+        "qualifierPid" : "",
+        "qualifierLabel" : "",
+        "subjectField" : "",
+        "matchValueField" : "",
+        "matchRoleField" : "",
+        "inverseField" : "",
+        "direction" : "ROOT_TO_ITEM",
+        "requireLabel" : true,
+        "labelLanguage" : "en",
+        "valueLanguage" : "",
+        "requireSitelink" : false,
+        "limit" : 200,
+        "rankBy" : "",
+        "rankDescending" : true,
+        "productionKind" : "AUTO",
+        "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "sourceType" : "SPARQL"
+      },
+      "sourceBindings" : [ "java.util.ArrayList", [ {
+        "target" : {
+          "scope" : "FIELD_VALUE",
+          "className" : "Constellation",
+          "fieldPath" : "locatorMap",
+          "slot" : "PRIMARY_FIELD_VALUE",
+          "classDeclarationId" : "decl:df2ad74a-e69f-3e14-aa3e-955b7091de5e",
+          "contextClassName" : "",
+          "contextFieldPath" : "",
+          "contextClassDeclarationId" : ""
+        },
+        "recipe" : {
+          "providerId" : "wikidata",
+          "operationId" : "property-value",
+          "parameters" : {
+            "@class" : "java.util.ImmutableCollections$MapN",
+            "label" : "locator map image",
+            "property" : "P242",
+            "sourceType" : "SPARQL",
+            "valueLanguage" : ""
+          }
+        }
+      } ] ],
+      "fields" : [ "java.util.ArrayList", [ ] ]
+    }, {
+      "@class" : "domain.config.GeneratedFieldModel",
       "name" : "skyLocation",
       "type" : "IMAGE",
       "entityClassName" : "",
@@ -1336,13 +1484,13 @@
         "rankBy" : "",
         "rankDescending" : true,
         "productionKind" : "CHILD_OBJECTS",
-        "relatedRanking" : [ "java.util.ArrayList", [ {
-          "kind" : "FIELD",
-          "field" : "apparentMagnitude"
-        } ] ],
         "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
         "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
         "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "relatedRanking" : [ "java.util.ImmutableCollections$List12", [ {
+          "kind" : "FIELD",
+          "field" : "apparentMagnitude"
+        } ] ],
         "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
         "sourceType" : "SPARQL"
       },
@@ -1447,13 +1595,13 @@
         "rankBy" : "",
         "rankDescending" : true,
         "productionKind" : "CHILD_OBJECTS",
-        "relatedRanking" : [ "java.util.ArrayList", [ {
-          "kind" : "FIELD",
-          "field" : "apparentMagnitude"
-        } ] ],
         "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
         "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
         "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "relatedRanking" : [ "java.util.ImmutableCollections$List12", [ {
+          "kind" : "FIELD",
+          "field" : "apparentMagnitude"
+        } ] ],
         "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
         "sourceType" : "SPARQL"
       },
@@ -1493,7 +1641,29 @@
         "values" : "Q8928,Q4193029"
       }
     },
+    "populationMode" : "GENERATED",
     "sourceBindings" : [ "java.util.ArrayList", [ {
+      "target" : {
+        "scope" : "CLASS_POPULATION",
+        "className" : "Constellation",
+        "fieldPath" : "",
+        "slot" : "CLASS_POPULATION",
+        "classDeclarationId" : "decl:df2ad74a-e69f-3e14-aa3e-955b7091de5e",
+        "contextClassName" : "",
+        "contextFieldPath" : "",
+        "contextClassDeclarationId" : ""
+      },
+      "recipe" : {
+        "providerId" : "wikidata",
+        "operationId" : "statement-membership",
+        "parameters" : {
+          "@class" : "java.util.ImmutableCollections$MapN",
+          "includeSubclasses" : "false",
+          "property" : "P31",
+          "values" : "Q8928,Q4193029"
+        }
+      }
+    }, {
       "target" : {
         "scope" : "CLASS_IDENTITY",
         "className" : "Constellation",
@@ -1568,23 +1738,21 @@
       }
     }, {
       "target" : {
-        "scope" : "CLASS_POPULATION",
+        "scope" : "CLASS_ACTION",
         "className" : "Constellation",
         "fieldPath" : "",
-        "slot" : "CLASS_POPULATION",
+        "slot" : "OPEN_MAP",
         "classDeclarationId" : "decl:df2ad74a-e69f-3e14-aa3e-955b7091de5e",
         "contextClassName" : "",
         "contextFieldPath" : "",
         "contextClassDeclarationId" : ""
       },
       "recipe" : {
-        "providerId" : "wikidata",
-        "operationId" : "statement-membership",
+        "providerId" : "OpenMap",
+        "operationId" : "constellation",
         "parameters" : {
-          "@class" : "java.util.ImmutableCollections$MapN",
-          "includeSubclasses" : "false",
-          "property" : "P31",
-          "values" : "Q8928,Q4193029"
+          "@class" : "java.util.ImmutableCollections$Map1",
+          "iauAbbreviation" : "abbreviation"
         }
       }
     } ] ],

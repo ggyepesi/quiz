@@ -195,6 +195,11 @@ public final class ProductCompiler {
         TextPassageLinks.install(model, modeledPool);
 
         ProductSchema schema = classSchemas.withMembers(memberList);
+        if (model.isStaticDatasource()) {
+            for (var record : modeledPool) {
+                record.dynamicFieldSchema(schema.fieldSchema(record.typeName()));
+            }
+        }
         applyDeclaredCardinality(modeledPool, schema);
         // Give every instance of a class the SAME field order (its ProductClass
         // order), so cards read consistently instead of each entity's raw

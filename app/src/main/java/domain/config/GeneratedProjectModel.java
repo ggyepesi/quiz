@@ -13,7 +13,7 @@ import java.util.Map;
 public class GeneratedProjectModel {
 
     public enum ProjectKind {
-        DOMAIN("Domain"), MODEL("Model");
+        DOMAIN("Domain"), MODEL("Model"), STATIC_DATASOURCE("Static datasource");
         private final String label;
         ProjectKind(String label) { this.label = label; }
         @Override public String toString() { return label; }
@@ -40,6 +40,10 @@ public class GeneratedProjectModel {
     @com.fasterxml.jackson.annotation.JsonInclude(
             com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
     private final List<TextSource> textSources = new ArrayList<>();
+    @com.fasterxml.jackson.annotation.JsonInclude(
+            com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+    private final List<DatasourceClass> datasourceClasses = new ArrayList<>();
+
     @com.fasterxml.jackson.annotation.JsonInclude(
             com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
     private final List<GroupTemplate> groupTemplates = new ArrayList<>();
@@ -155,9 +159,11 @@ public class GeneratedProjectModel {
     }
 
     public boolean isModel() { return projectKind() == ProjectKind.MODEL; }
+    public boolean isStaticDatasource() { return projectKind() == ProjectKind.STATIC_DATASOURCE; }
 
     /** Reuse and execution are independent: a complete model can generate locally. */
     public boolean supportsExecution() {
+        if (isStaticDatasource()) return false;
         return !isModel()
                 || rootClass != null
                 && MembershipPattern.of(rootClass, this) != MembershipPattern.UNCONFIGURED
@@ -510,6 +516,34 @@ public class GeneratedProjectModel {
                 .map(EntityKindRule::copy).forEach(entityKindRules::add);
     }
 
+    public List<DatasourceClass> datasourceClasses() { return List.copyOf(datasourceClasses); }
+
+    public DatasourceClass findDatasourceClass(String name) {
+        return datasourceClasses.stream().filter(declaration -> declaration.name().equals(name))
+                .findFirst().orElse(null);
+    }
+
+    public DatasourceClass.Method datasourceMethod(String providerId, String operationId) {
+        return datasourceClasses.stream().filter(declaration -> declaration.providerId().equals(providerId))
+                .flatMap(declaration -> declaration.methods().stream())
+                .filter(method -> method.operationId().equals(operationId)).findFirst().orElse(null);
+    }
+
+    public void replaceDatasourceClass(DatasourceClass original, DatasourceClass declaration) {
+        if (declaration.name().isBlank()) throw new IllegalArgumentException("Enter a datasource class name.");
+        if (findClass(declaration.name()) != null || datasourceClasses.stream().anyMatch(existing ->
+                !existing.equals(original) && existing.name().equals(declaration.name()))) {
+            throw new IllegalArgumentException("A class named '" + declaration.name() + "' already exists.");
+        }
+        if (datasourceClasses.stream().anyMatch(existing ->
+                !existing.equals(original) && existing.providerId().equals(declaration.providerId()))) {
+            throw new IllegalArgumentException("Provider '" + declaration.providerId() + "' is already declared.");
+        }
+        int index = original == null ? -1 : datasourceClasses.indexOf(original);
+        if (index < 0) datasourceClasses.add(declaration);
+        else datasourceClasses.set(index, declaration);
+    }
+
     public List<ModelImport> imports() {
         return Collections.unmodifiableList(imports);
     }
@@ -666,6 +700,8 @@ public class GeneratedProjectModel {
         this.selections.addAll(other.selections);
         this.textSources.clear();
         this.textSources.addAll(other.textSources);
+        this.datasourceClasses.clear();
+        this.datasourceClasses.addAll(other.datasourceClasses);
         this.groupTemplates.clear();
         this.groupTemplates.addAll(other.groupTemplates);
         this.groupedMapTemplates.clear();
@@ -699,13 +735,10 @@ public class GeneratedProjectModel {
                 root = inList;
             }
         }
-        if (root == null) {
-            root = classes.isEmpty()
-                    ? new GeneratedClassModel("GeneratedClass")
-                    : classes.getFirst();
-        }
+        if (root == null && !classes.isEmpty()) root = classes.getFirst();
+        if (root == null && !isModel()) root = new GeneratedClassModel("GeneratedClass");
         this.rootClass = root;
-        if (!classes.contains(rootClass)) {
+        if (rootClass != null && !classes.contains(rootClass)) {
             classes.addFirst(rootClass);
         }
         ensureDeclarationIdentities();
@@ -1260,6 +1293,7 @@ public class GeneratedProjectModel {
         for (TextSource source : textSources) {
             if (source != null) c.textSources.add(source.copy());
         }
+        c.datasourceClasses.addAll(datasourceClasses);
         c.groupTemplates.addAll(groupTemplates);
         c.groupedMapTemplates.addAll(groupedMapTemplates);
         c.groupedMapUses.addAll(groupedMapUses);
@@ -1297,6 +1331,7 @@ public class GeneratedProjectModel {
         authored.classes.removeIf(GeneratedClassModel::isImported);
         authored.selections.removeIf(Selection::isImported);
         authored.textSources.removeIf(TextSource::isImported);
+        authored.datasourceClasses.removeIf(DatasourceClass::isImported);
         authored.entityKindRules.removeIf(EntityKindRule::isImported);
         authored.entityRepresentationRules.removeIf(
                 EntityRepresentationRule::isImported);

@@ -13,6 +13,7 @@ import domain.config.FieldSourceBindings;
 import domain.config.GeneratedProjectModel;
 import domain.config.GeneratedProjectModelStore;
 import domain.config.LinkPopulationBound;
+import domain.config.OpenMapBinding;
 import domain.config.PopulationSelection;
 import domain.config.Selection;
 import domain.curation.Correction;
@@ -110,6 +111,7 @@ class WikipediaBuildLinksTest {
         country.fields().add(shipped.findClass("Country").fields().stream()
                 .filter(field -> field.name().equals("largestSettlements")).findFirst().orElseThrow().copy());
         var city = shipped.findClass("Settlement").copy();
+        OpenMapBinding.replace(city, null);
         city.fields().removeIf(field -> List.of("capitalOfRegions", "capitalOfStates").contains(field.name()));
         model.addClass(city);
         model.addClass(shipped.findClass("CapitalDetails").copy());

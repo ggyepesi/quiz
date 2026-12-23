@@ -65,6 +65,19 @@
       "qualifierCondition" : null
     }, {
       "@class" : "domain.compile.rule.RuleIncludedField",
+      "fieldName" : "locatorMap",
+      "propertyPid" : "P242",
+      "propertyLabel" : "locator map image",
+      "kind" : "MEDIA",
+      "optional" : true,
+      "collection" : false,
+      "direction" : "ROOT_TO_ITEM",
+      "membershipPid" : "",
+      "membershipQid" : "",
+      "membershipQualifierCondition" : null,
+      "qualifierCondition" : null
+    }, {
+      "@class" : "domain.compile.rule.RuleIncludedField",
       "fieldName" : "hemisphere",
       "propertyPid" : "P361",
       "propertyLabel" : "part of",
@@ -192,10 +205,6 @@
           }
         } ] ],
         "limit" : 6,
-        "relatedRanking" : [ "java.util.ArrayList", [ {
-          "kind" : "FIELD",
-          "field" : "apparentMagnitude"
-        } ] ],
         "includedQids" : [ "java.util.LinkedHashSet", [ ] ],
         "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
         "excludedPredicateObjects" : [ "java.util.ArrayList", [ ] ],
@@ -220,7 +229,11 @@
         "rankCondition" : null,
         "rankFrom" : -1,
         "rankUntil" : -1,
-        "membershipConstraints" : [ "java.util.ArrayList", [ ] ]
+        "membershipConstraints" : [ "java.util.ArrayList", [ ] ],
+        "relatedRanking" : [ "java.util.ImmutableCollections$List12", [ {
+          "kind" : "FIELD",
+          "field" : "apparentMagnitude"
+        } ] ]
       },
       "collection" : true
     }, {
@@ -288,22 +301,6 @@
           "qualifierCondition" : null
         }, {
           "@class" : "domain.compile.rule.RuleIncludedField",
-          "fieldName" : "apparentMagnitude",
-          "propertyPid" : "P1215",
-          "propertyLabel" : "apparent magnitude",
-          "kind" : "AUTO",
-          "optional" : false,
-          "collection" : false,
-          "direction" : "ROOT_TO_ITEM",
-          "membershipPid" : "",
-          "membershipQid" : "",
-          "membershipQualifierCondition" : null,
-          "qualifierCondition" : {
-            "qualifierPid" : "P1227",
-            "allowedQids" : [ "java.util.ImmutableCollections$List12", [ "Q4892529" ] ]
-          }
-        }, {
-          "@class" : "domain.compile.rule.RuleIncludedField",
           "fieldName" : "morphologicalType",
           "propertyPid" : "P223",
           "propertyLabel" : "galaxy morphological type",
@@ -341,28 +338,28 @@
           "membershipQid" : "",
           "membershipQualifierCondition" : null,
           "qualifierCondition" : null
-        } ] ],
-        "limit" : 6,
-        "relatedRanking" : [ "java.util.ArrayList", [ {
-          "kind" : "FIELD",
-          "field" : "apparentMagnitude"
-        } ] ],
-        "includedQids" : [ "java.util.LinkedHashSet", [ ] ],
-        "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
-        "excludedPredicateObjects" : [ "java.util.ArrayList", [ ] ],
-        "valueFilters" : [ "java.util.ArrayList", [ {
-          "@class" : "domain.compile.filter.WikidataValueFilter",
+        }, {
+          "@class" : "domain.compile.rule.RuleIncludedField",
           "fieldName" : "apparentMagnitude",
           "propertyPid" : "P1215",
           "propertyLabel" : "apparent magnitude",
-          "operator" : "LE",
-          "numericValue" : 6.0,
-          "required" : true,
+          "kind" : "AUTO",
+          "optional" : false,
+          "collection" : false,
+          "direction" : "ROOT_TO_ITEM",
+          "membershipPid" : "",
+          "membershipQid" : "",
+          "membershipQualifierCondition" : null,
           "qualifierCondition" : {
             "qualifierPid" : "P1227",
             "allowedQids" : [ "java.util.ImmutableCollections$List12", [ "Q4892529" ] ]
           }
         } ] ],
+        "limit" : 6,
+        "includedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedPredicateObjects" : [ "java.util.ArrayList", [ ] ],
+        "valueFilters" : [ "java.util.ArrayList", [ ] ],
         "edges" : [ "java.util.ArrayList", [ {
           "@class" : "domain.compile.rule.RuleEdge",
           "fieldName" : "stars",
@@ -444,26 +441,10 @@
               }
             } ] ],
             "limit" : 6,
-            "relatedRanking" : [ "java.util.ArrayList", [ {
-              "kind" : "FIELD",
-              "field" : "apparentMagnitude"
-            } ] ],
             "includedQids" : [ "java.util.LinkedHashSet", [ ] ],
             "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
             "excludedPredicateObjects" : [ "java.util.ArrayList", [ ] ],
-            "valueFilters" : [ "java.util.ArrayList", [ {
-              "@class" : "domain.compile.filter.WikidataValueFilter",
-              "fieldName" : "apparentMagnitude",
-              "propertyPid" : "P1215",
-              "propertyLabel" : "apparent magnitude",
-              "operator" : "LE",
-              "numericValue" : 6.0,
-              "required" : true,
-              "qualifierCondition" : {
-                "qualifierPid" : "P1227",
-                "allowedQids" : [ "java.util.ImmutableCollections$List12", [ "Q4892529" ] ]
-              }
-            } ] ],
+            "valueFilters" : [ "java.util.ArrayList", [ ] ],
             "edges" : [ "java.util.ArrayList", [ ] ],
             "requireSitelink" : true,
             "rankBySitelinks" : false,
@@ -472,7 +453,11 @@
             "rankCondition" : null,
             "rankFrom" : -1,
             "rankUntil" : -1,
-            "membershipConstraints" : [ "java.util.ArrayList", [ ] ]
+            "membershipConstraints" : [ "java.util.ArrayList", [ ] ],
+            "relatedRanking" : [ "java.util.ImmutableCollections$List12", [ {
+              "kind" : "FIELD",
+              "field" : "apparentMagnitude"
+            } ] ]
           },
           "collection" : true
         } ] ],
@@ -483,7 +468,11 @@
         "rankCondition" : null,
         "rankFrom" : -1,
         "rankUntil" : -1,
-        "membershipConstraints" : [ "java.util.ArrayList", [ ] ]
+        "membershipConstraints" : [ "java.util.ArrayList", [ ] ],
+        "relatedRanking" : [ "java.util.ImmutableCollections$List12", [ {
+          "kind" : "FIELD",
+          "field" : "apparentMagnitude"
+        } ] ]
       },
       "collection" : true
     } ] ],

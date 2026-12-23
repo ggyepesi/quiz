@@ -82,7 +82,6 @@ import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
-import javax.swing.JSplitPane;
 import javax.swing.JTabbedPane;
 import javax.swing.JTextArea;
 import javax.swing.SwingConstants;
@@ -90,7 +89,6 @@ import javax.swing.SwingWorker;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Cursor;
-import java.awt.Dimension;
 import java.awt.event.ActionEvent;
 import javax.swing.JRootPane;
 import java.awt.FlowLayout;
@@ -179,7 +177,6 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
     private final JButton inspectMembership = new JButton("Review saved membership…");
     private final JButton inspectTableMembership = new JButton("Review retained table rows…");
     private final JLabel membershipReviewStatus = new JLabel();
-    private final JSplitPane workspace;
     private final WorkbenchResultViews previewResults = new WorkbenchResultViews();
     private final JButton preview = new JButton("Preview population");
     private final JButton cancelPreview = new JButton("Cancel preview");
@@ -340,7 +337,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
                     if (busy() || !configuration.resolveUnappliedEdits("creating a population selection")) return;
                     project.projectModel().replaceSelection(population);
                     project.populationChanged(population);
-                    configuration.showNewConstruct(population);
+                    showNewConstruct(population);
                     declarationChanged();
                 });
         instancesWindow.view().editGroupMembership(
@@ -446,6 +443,13 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         transformActions.selectAction(previewAction);
         compilePlan();
         configuration = projectConfiguration();
+        discovery.publicationProjectEdits(
+                () -> !busy() && configuration.resolveUnappliedEdits("saving cited evidence"),
+                source -> {
+                    showNewConstruct(source);
+                    declarationChanged();
+                    updateSave();
+                }, this::curationChanged);
         attachBuildEditor();
         identityRunner.onRunningChanged(running -> {
             configuration.setEditingEnabled(!running);
@@ -457,15 +461,13 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
             @Override public void updateActions() { updateSave(); }
         });
         actionTabs.setName("unified.action-tabs");
+        actionTabs.addTab("Configuration", configuration);
         actionTabs.addTab("Discovery", discoveryActions);
         actionTabs.addTab("Build", buildActions);
         actionTabs.addTab("Datasource", datasourceActions);
         actionTabs.addTab("Transform", new DetachablePanel(
                 transformActions, () -> "Transform — " + project.projectName()));
-        actionTabs.setSelectedComponent(datasourceActions);
-        actionTabs.setMinimumSize(new Dimension(0, ACTIONS_MINIMUM_HEIGHT));
-        workspace = aux.SplitPaneUtils.vertical(configuration, actionTabs, 0.5);
-        add(workspace, BorderLayout.CENTER);
+        add(actionTabs, BorderLayout.CENTER);
 
         var footer = new JPanel(new WrapLayout(FlowLayout.RIGHT, 5, 5));
         footer.add(saveStatus);
@@ -651,15 +653,6 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         }
     }
 
-    @Override public void doLayout() {
-        super.doLayout();
-        // Preferred sizes of the configuration editors must not set the initial split.
-        // After the first real layout the divider belongs to the reader.
-        if (workspace.getDividerLocation() < 0 && workspace.getHeight() > workspace.getDividerSize()) {
-            workspace.setDividerLocation(workspace.getResizeWeight());
-        }
-    }
-
     private static boolean isActionOrResult(WorkbenchActionResultNavigator.Action action,
             WorkbenchActionResultNavigator.Selection selection) {
         return action.id().source().equals(selection.id().source())
@@ -676,14 +669,13 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
                 this::constructSelected, this::fieldApplied, this::classApplied,
                 this::refreshPreview, this::updateSave, this::declarationChanged);
         panel.useQueryRunner(queries.runner());
-        // The editors' own minimum (over 600 px) would otherwise win the split on any
-        // window shorter than about 870 px and squeeze the actions out of sight.
-        panel.setMinimumSize(new Dimension(0, CONFIGURATION_MINIMUM_HEIGHT));
         return panel;
     }
 
-    static final int CONFIGURATION_MINIMUM_HEIGHT = 160;
-    static final int ACTIONS_MINIMUM_HEIGHT = 200;
+    private void showNewConstruct(Object construct) {
+        configuration.showNewConstruct(construct);
+        actionTabs.setSelectedComponent(configuration);
+    }
 
     private boolean canRunGraph() {
         if (project.saveGuard() == null || !GraphRunWorkflow.hasTraversal(selectedClass)) return false;
@@ -1115,6 +1107,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         boolean showingProject = configuration.selectedConstruct() == project.projectModel();
         var activeClass = selectedField == null ? selectedClass : project.projectModel().declaringClass(selectedField);
         String activeField = selectedField == null ? null : selectedField.name();
+        int configurationTab = actionTabs.indexOfComponent(configuration);
         configuration.close();
         closeMergePanel();
         domain = loaded;
@@ -1148,9 +1141,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
                 configuration.selectConstruct(target);
             }
         }
-        int divider = workspace.getDividerLocation();
-        workspace.setTopComponent(configuration);
-        workspace.setDividerLocation(divider);
+        actionTabs.setComponentAt(configurationTab, configuration);
     }
 
     private void publishBuildResults(JPanel workflow, JTabbedPane results) {
@@ -1297,7 +1288,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
     }
 
     private void transformedClassCreated(GeneratedClassModel output) {
-        configuration.showNewConstruct(output);
+        showNewConstruct(output);
         if (buildPlanOpen) resetBuild("");
         updateSave();
     }

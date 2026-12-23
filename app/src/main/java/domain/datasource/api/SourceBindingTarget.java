@@ -73,6 +73,10 @@ public record SourceBindingTarget(
                 SourceBindingSlot.ADDITIONAL_CLASS_POPULATION);
     }
 
+    public static SourceBindingTarget openMap(String className, String declarationId) {
+        return new SourceBindingTarget(BindingScope.CLASS_ACTION, className, "", SourceBindingSlot.OPEN_MAP, declarationId);
+    }
+
     public static SourceBindingTarget classIdentity(String className) {
         return new SourceBindingTarget(BindingScope.CLASS_IDENTITY, className, "",
                 SourceBindingSlot.CLASS_IDENTITY);

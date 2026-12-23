@@ -1,12 +1,15 @@
 package domain.build;
 
 import aux.BatikSvgRasterizer;
+import dataset.DomainStorage;
 import domain.config.FieldCardinality;
 import domain.config.GeneratedProjectModelStore;
 import domain.config.ModelSourceExecutionPlan;
 import domain.datasource.Datasources;
 import domain.datasource.api.SourceExecutionPlan;
+import domain.datasource.api.SourceRuntimeServices;
 import domain.datasource.regionmap.RegionMapCatalogue;
+import domain.datasource.regionmap.RegionMapDatasourceProvider;
 import domain.datasource.schema.FieldType;
 import domain.runtime.GenerationLog;
 import domain.runtime.WikidataDynamicObject;
@@ -40,7 +43,10 @@ class RegionMapAcquisitionTest {
         assertEquals(1, selected.steps().size());
         assertTrue(StandardExternalSourceFamilies.describe(selected).contains("Region maps"));
 
-        var catalogue = RegionMapCatalogue.load(RegionMapCatalogue.IAU_WHOLE_SKY);
+        var loader = new RegionMapCatalogue.Loader(DomainStorage.in(new File("../data/wikidata")));
+        var catalogue = loader.load(RegionMapCatalogue.IAU_WHOLE_SKY);
+        var services = SourceRuntimeServices.builder()
+                .put(RegionMapDatasourceProvider.ID, RegionMapCatalogue.Loader.class, loader).build();
         assertEquals(88, catalogue.regions().size());
         var media = new MediaValueData("Original locator map", "https://example.test/locator.svg", true);
         var pool = new ArrayList<WikidataDynamicObject>();
@@ -56,7 +62,7 @@ class RegionMapAcquisitionTest {
         missing.type(owner.className());
         missing.put(field.name(), media);
         pool.add(missing);
-        var result = ExternalSourceAcquisition.apply(model, pool, selected, null, GenerationLog.NOOP,
+        var result = ExternalSourceAcquisition.apply(model, pool, selected, services, GenerationLog.NOOP,
                 null, ExternalSourceAcquisition.FailurePolicy.STRICT);
         assertTrue(result.complete());
         assertEquals(88, result.values());
@@ -68,12 +74,13 @@ class RegionMapAcquisitionTest {
             String code = object.getDisplayName();
             assertTrue(image.mediaSvg());
             assertSame(media, object.get("locatorMap"));
-            assertEquals(catalogue.sourceUrl(), object.capturedFieldSource().recordUrl());
+            var boundary = catalogue.regions().get(code);
+            assertEquals(boundary.id(), object.capturedFieldSource().sourceId());
+            assertEquals(boundary.sourceUrl(), object.capturedFieldSource().recordUrl());
             byte[] svg;
             try (var input = UrlOpener.open(image.mediaUrl())) {
                 svg = input.readAllBytes();
             }
-            var boundary = catalogue.regions().get(code);
             String xml = new String(svg, StandardCharsets.UTF_8);
             assertTrue(xml.contains(catalogue.background()));
             assertTrue(xml.contains("d=\"" + boundary.fillPath() + "\" fill=\"#78bdf5\""));

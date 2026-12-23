@@ -24,7 +24,8 @@ public record SourceEffect(String reads, List<Activity> activities) {
         GENERATE("Generate"),
         ENRICH("Enrich"),
         FIND_DATA("Find data review"),
-        BUILD("Build, before Save or Publish");
+        BUILD("Build, before Save or Publish"),
+        OPEN_MAP("When you choose Open map on a card");
 
         private final String label;
         Stage(String label) { this.label = label; }
@@ -45,7 +46,8 @@ public record SourceEffect(String reads, List<Activity> activities) {
         ADD("adds links to already-loaded instances"),
         REPLACE("replaces the list"),
         DECIDE_MEMBERSHIP("decides the whole member list (may add or remove members)"),
-        REVIEW_CONFLICTS("asks for review when the evidence disagrees");
+        REVIEW_CONFLICTS("asks for review when the evidence disagrees"),
+        SHOW_MAP("opens a map view");
 
         private final String label;
         Kind(String label) { this.label = label; }
@@ -181,6 +183,7 @@ public record SourceEffect(String reads, List<Activity> activities) {
                     during(Stage.ENRICH, change(Kind.RETAIN)),
                     during(Stage.FIND_DATA, change(Kind.PROPOSE))));
             case CANDIDATE_EVIDENCE -> of(reads, List.of(Stage.FIND_DATA), change(Kind.PROPOSE));
+            case OPEN_MAP -> of(reads, List.of(Stage.OPEN_MAP), change(Kind.SHOW_MAP));
         };
     }
 }

@@ -72,6 +72,18 @@ public final class GeneratedProjectModelValidator {
         FieldSourceBindings.datasourceConfigurationProblems(project).forEach(problem ->
                 problems.add(Problem.error(problem.location(), problem.message())));
         var datasources = domain.datasource.Datasources.standard();
+        for (DatasourceClass declaration : project.datasourceClasses()) {
+            if (declaration.name().isBlank() || declaration.methodIds().isEmpty()
+                    || declaration.methodIds().stream().distinct().count() != declaration.methodIds().size()) {
+                problems.add(Problem.error(declaration.name(), "A datasource class needs a name and distinct methods."));
+            }
+            for (var method : declaration.methods()) {
+                if (datasources.operation(declaration.providerId(), method.operationId(),
+                        domain.datasource.api.MapViewOperation.class).isEmpty()) {
+                    problems.add(Problem.error(declaration.name(), "Unknown map method " + method.reference() + "."));
+                }
+            }
+        }
         FieldSourceCompatibility.placementProblems(project, datasources).forEach(problem ->
                 problems.add(Problem.error(problem.location(), problem.message())));
         // A warning, not an error: errors refuse Save model, and a half-finished edit
@@ -87,6 +99,14 @@ public final class GeneratedProjectModelValidator {
             }
 
             validateClassReferences(project, clazz, references, problems);
+            var openMap = OpenMapBinding.of(clazz);
+            if (openMap != null) {
+                try {
+                    OpenMapBinding.validate(project, clazz, openMap, datasources);
+                } catch (IllegalArgumentException | IllegalStateException invalid) {
+                    problems.add(Problem.error(clazz.className() + " Open map", invalid.getMessage()));
+                }
+            }
             if (clazz.populationHierarchy() != null && !clazz.isImported()) {
                 if (clazz.classKind() != ClassKind.SOURCE || clazz.materializedByTransformation()) {
                     problems.add(Problem.error(clazz.className(),
@@ -311,6 +331,9 @@ public final class GeneratedProjectModelValidator {
      */
     public static ValidationResult validateForAcquisition(GeneratedProjectModel project) {
         if (project == null || project.acquiresInstances()) return validate(project);
+        if (project.isStaticDatasource()) {
+            return new ValidationResult(List.of(Problem.error(project.name(), "This static datasource uses saved records.")));
+        }
         GeneratedProjectModel acquiring = project.copy();
         acquiring.projectKind(GeneratedProjectModel.ProjectKind.DOMAIN);
         return validate(acquiring);
@@ -423,7 +446,8 @@ public final class GeneratedProjectModelValidator {
                 boolean validType = readsValues ? field.type() == FieldType.STRING && !field.unclassedEntity()
                         : field.type() == FieldType.ENTITY && field.unclassedEntity();
                 if (!validType || field.cardinality() != FieldCardinality.COLLECTION
-                        || !field.mapping().propertyPid().isBlank() || !field.sourceBindings().isEmpty()
+                        || !field.mapping().propertyPid().isBlank()
+                        || (!readsValues && !field.sourceBindings().isEmpty())
                         || field.fallbackMapping() != null || field.wikipediaCategoryRule() != null) {
                     problems.add(Problem.error(location, readsValues
                             ? "Group values must be a collection of text values supplied by the template."
@@ -445,9 +469,8 @@ public final class GeneratedProjectModelValidator {
             } else if (!names.add(text.name().toLowerCase(java.util.Locale.ROOT))) {
                 problems.add(Problem.error(where, "Another text source has the same name."));
             }
-            if (!wikidata.WikidataIds.isQid(text.workQid())) {
-                problems.add(Problem.error(where,
-                        "A text source names the Wikidata item of its work."));
+            if (!text.workProblem().isEmpty()) {
+                problems.add(Problem.error(where, text.workProblem()));
             }
             if (!text.locatorProblem().isEmpty()) {
                 problems.add(Problem.error(where, text.locatorProblem()));
@@ -470,9 +493,13 @@ public final class GeneratedProjectModelValidator {
                             "Text passage instances name at least one text source."));
                 }
                 for (String id : spec.textSources()) {
-                    if (project.findTextSourceById(id) == null) {
+                    var source = project.findTextSourceById(id);
+                    if (source == null) {
                         problems.add(Problem.error(where, "Text source " + id
                                 + " is not declared or imported by this project."));
+                    } else if (source.retainedPassage() != null && !wikidata.WikidataIds.isQid(source.workQid())) {
+                        problems.add(Problem.error(where, "Text source “" + source.name()
+                                + "” is a cited passage without a Wikidata work. Read it directly in Discovery."));
                     }
                 }
                 if (field.type() != FieldType.ENTITY
@@ -589,6 +616,9 @@ public final class GeneratedProjectModelValidator {
     private static void validateTransformationBuildSteps(
             GeneratedProjectModel project, List<Problem> problems) {
         List<BuildOperation> operations = project.buildOperations();
+        if (project.isStaticDatasource() && !operations.isEmpty()) {
+            problems.add(Problem.error(project.name(), "A static datasource uses saved records and has no Build steps."));
+        }
         java.util.function.BiPredicate<BuildOperation.Kind, String> has = (kind, id) ->
                 operations.stream().anyMatch(operation -> operation != null
                         && operation.kind() == kind && id.equals(operation.targetDeclarationId()));
@@ -1881,6 +1911,9 @@ public final class GeneratedProjectModelValidator {
 
         if (source.qualifierCondition() != null && !source.qualifierCondition().complete()) {
             problems.add(Problem.error(clazz.className(), "Enter a valid Wikidata qualifier to exclude."));
+        }
+        if (source.excludedTypeQids().stream().anyMatch(id -> !WikidataIds.isQid(id))) {
+            problems.add(Problem.error(clazz.className(), "Excluded value types must be Wikidata item IDs."));
         }
 
         if (!source.propertyRoles().isEmpty() || !source.propertyRoleField().isBlank()) {

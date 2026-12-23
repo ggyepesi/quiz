@@ -256,4 +256,35 @@ class ModelImportResolverTest {
                 .stream().map(Object::toString).filter(p -> p.contains("Held")).toList());
         assertEquals(List.of("Q1"), ImportedPopulationInputs.of(effective).qidsFor("Position"));
     }
+
+    /**
+     * Datasource classes are system classes (#159): every project has the Datasources
+     * model's declarations without an import entry, read-only. A project's own declaration of
+     * the same provider wins, and the Datasources model is not given copies of itself.
+     */
+    @Test void everyProjectHasTheSystemDatasourceClassesWithoutImportingThem() {
+        var system = new GeneratedProjectModel();
+        system.name(DatasourceClass.SYSTEM_MODEL);
+        system.projectKind(GeneratedProjectModel.ProjectKind.MODEL);
+        system.replaceDatasourceClass(null, new DatasourceClass("NaturalEarth", "natural-earth", List.of("country")));
+        system.replaceDatasourceClass(null, new DatasourceClass("OpenMap", "OpenMap", List.of("constellation")));
+        var project = new GeneratedProjectModel();
+        project.name("Countries");
+        project.replaceDatasourceClass(null, new DatasourceClass("LocalSky", "OpenMap", List.of("constellation")));
+
+        var effective = ModelImportResolver.resolve(project, name -> { throw new AssertionError(name); }, system);
+
+        assertTrue(effective.imports().isEmpty());
+        var naturalEarth = effective.findDatasourceClass("NaturalEarth");
+        assertTrue(naturalEarth.isSystem());
+        assertEquals(List.of("country"), naturalEarth.methodIds());
+        assertNull(effective.findDatasourceClass("OpenMap"), "the project's own OpenMap declaration wins");
+        assertFalse(effective.findDatasourceClass("LocalSky").isImported());
+        assertTrue(effective.withoutResolvedImports().datasourceClasses().stream().noneMatch(DatasourceClass::isSystem),
+                "system classes are never saved into the project");
+        assertEquals(List.of("NaturalEarth", "OpenMap"), ModelImportResolver.resolve(system, null, system)
+                .datasourceClasses().stream().map(DatasourceClass::name).toList());
+        assertTrue(ModelImportResolver.resolve(system, null, system).datasourceClasses().stream()
+                .noneMatch(DatasourceClass::isImported));
+    }
 }

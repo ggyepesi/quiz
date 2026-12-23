@@ -154,6 +154,10 @@ class PanelLayoutIsCheckedInTest {
 
         var countries = new domain.config.GeneratedProjectModelStore().load(
                 new java.io.File("../data/wikidata/countries/countries.model.json"));
+        var exactFlagColours = countries.groupTemplates().stream()
+                .filter(template -> template.storedTextSetField().equals("flagColors")).findFirst().orElseThrow();
+        describe(actual, "Group template - Saved text sets",
+                new GroupTemplateEditor.StoredTextSetForm(countries, exactFlagColours).panel());
         var mapTemplate = countries.groupedMapTemplates().getFirst();
         var politicalGroups = countries.findGroupTemplate(mapTemplate.groupTemplateId());
         var nodes = mapTemplate.outputs().stream().flatMap(output -> output.groups().stream())
@@ -190,6 +194,19 @@ class PanelLayoutIsCheckedInTest {
         describe(actual, "Statement qualifier list - CurrencyDetails.status", qualifier);
         var constellations = new GeneratedProjectModelStore().load(
                 new java.io.File("../data/wikidata/constellations/constellations.model.json"));
+        SwingUtilities.invokeAndWait(() -> {
+            var header = new ClassHeaderEditor(() -> constellations);
+            header.show(constellations.findClass("Constellation"));
+            describe(actual, "Constellation - Class settings with Open map", header);
+        });
+        var datasourceModel = new GeneratedProjectModelStore()
+                .load(Path.of("../data/wikidata/datasources/datasources.model.json").toFile());
+        SwingUtilities.invokeAndWait(() -> {
+            try (var editor = new ModelSourceWorkbenchPanel(datasourceModel)) {
+                editor.edit(datasourceModel.datasourceMethod("OpenMap", "constellation"));
+                describe(actual, "Datasources - OpenMap.constellation declaration", editor);
+            }
+        });
         var skyLocation = constellations.findClass("Constellation").fields().stream()
                 .filter(value -> value.name().equals("skyLocation")).findFirst().orElseThrow();
         var mapField = new FieldSourcePanel();
@@ -197,6 +214,46 @@ class PanelLayoutIsCheckedInTest {
         mapField.edit(skyLocation);
         assertEquals(true, mapField.selectConfigurationDetail(FieldConfigurationProjection.PRIMARY));
         describe(actual, "Region map - Constellation.skyLocation", mapField);
+        var geography = new GeneratedProjectModelStore()
+                .load(Path.of("../data/wikidata/geography/geography.model.json").toFile());
+        SwingUtilities.invokeAndWait(() -> {
+            var river = geography.findClass("River");
+            var headwater = river.fields().stream().filter(f -> f.name().equals("headwaterLocation"))
+                    .findFirst().orElseThrow();
+            var reader = new FieldSourcePanel();
+            reader.setProjectModel(geography);
+            reader.edit(headwater);
+            assertEquals(true, reader.selectConfigurationDetail(FieldConfigurationProjection.PRIMARY));
+            var parameter = find(reader, OrderedChoiceList.class,
+                    list -> "field.source.infobox-key".equals(list.getName()));
+            assertEquals(List.of("Infobox river.source1_location"), parameter.chosen());
+            describe(actual, "Wikipedia method - River.headwaterLocation", reader);
+
+            var header = new ClassHeaderEditor(() -> countries);
+            header.show(countries.findClass("Country"));
+            assertEquals("natural-earth.country", find(header, JComboBox.class,
+                    combo -> "class.openMap.method".equals(combo.getName())).getSelectedItem());
+            assertEquals("isoCode", find(header, JComboBox.class,
+                    combo -> "class.openMap.argumentField".equals(combo.getName())).getSelectedItem());
+            describe(actual, "Country - Class settings with Open map", header);
+
+            header.show(countries.findClass("Settlement"));
+            assertEquals("natural-earth.settlement", find(header, JComboBox.class,
+                    combo -> "class.openMap.method".equals(combo.getName())).getSelectedItem());
+            assertEquals(false, find(header, JComboBox.class,
+                    combo -> "class.openMap.argumentField".equals(combo.getName())).isVisible());
+            describe(actual, "Settlement - Class settings with Open map", header);
+
+            var riverHeader = new ClassHeaderEditor(() -> geography);
+            riverHeader.show(river);
+            assertEquals("natural-earth.river", find(riverHeader, JComboBox.class,
+                    combo -> "class.openMap.method".equals(combo.getName())).getSelectedItem());
+            assertEquals("countries", find(riverHeader, JComboBox.class,
+                    combo -> "class.openMap.countryLinksField".equals(combo.getName())).getSelectedItem());
+            assertEquals("settlementsAlongTheRiver", find(riverHeader, JComboBox.class,
+                    combo -> "class.openMap.settlementLinksField".equals(combo.getName())).getSelectedItem());
+            describe(actual, "River - Class settings with Open map", riverHeader);
+        });
         var settlements = countries.findClass("Country").fields().stream()
                 .filter(value -> value.name().equals("largestSettlements")).findFirst().orElseThrow();
         var rankedField = new FieldSourcePanel();
@@ -311,15 +368,18 @@ class PanelLayoutIsCheckedInTest {
                         .selectField(backing.projectModel().rootClass().fields().getFirst());
                 var editor = find(unified, FieldSourcePanel.class);
                 editor.selectConfigurationDetail(FieldConfigurationProjection.PRIMARY);
-                describe(actual, "Unified Workbench / Field source and acquisition plan", unified);
                 var tabs = find(unified, JTabbedPane.class,
                         pane -> "unified.action-tabs".equals(pane.getName()));
+                describe(actual, "Unified Workbench / Configuration / Field source", unified);
+                selectAction(tabs, "Datasource", "Field acquisition plan");
+                describe(actual, "Unified Workbench / Datasource / Field acquisition plan", unified);
 
+                tabs.setSelectedIndex(tabs.indexOfTab("Configuration"));
                 find(unified, SingleRootClassModelPanel.class).selectClass(output);
                 find(unified, ClassSourcePanel.class).configurationEditor().tree()
                         .selectDetail(ClassConfigurationProjection.TRANSFORMATION);
+                describe(actual, "Unified Workbench / Configuration / Edit transformation", unified);
                 tabs.setSelectedIndex(tabs.indexOfTab("Transform"));
-                describe(actual, "Unified Workbench / Edit transformation", unified);
                 var transformActions = (WorkbenchActionResultNavigator) unified.transformView();
                 selectAction(transformActions, "Preview population");
                 describe(actual, "Unified Workbench / Transform / Preview population",
@@ -446,7 +506,8 @@ class PanelLayoutIsCheckedInTest {
                     + (field.isEnabled() ? "" : "  (disabled)");
         }
         if (component instanceof JTextArea area) {
-            if ("load.instances.status".equals(area.getName())) return "label: " + plain(area.getText());
+            if ("load.instances.status".equals(area.getName())
+                    || "datasource.declaration".equals(area.getName())) return "label: " + plain(area.getText());
             return "field.acquisition.plan".equals(area.getName())
                     ? "plan: " + plain(area.getText()).replaceAll("\\s+", " ")
                     : "textarea";

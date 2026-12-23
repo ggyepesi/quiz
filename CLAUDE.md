@@ -261,12 +261,18 @@ construct per thing produced:
    (for example, “Use selected property as edge”), and every command produces an immediate
    visible result or explains why it had no effect. *(Trigger: a selection listener writes state
    outside the view that owns the selection.)*
-11. **The UI is the authority for user-authored configuration.** If a change can be made through
-   the UI, an agent or background process must not make it on the user's behalf without explicit
-   approval of that exact change. Inspection, validation and preview may not mutate.
+11. **If the user cannot see and configure it in the UI, it does not exist as configuration.**
+   Every supported setting must be inspectable and editable in its owning editor. A sidecar
+   file, a hand-edited model entry or a rule in code cannot substitute for that editor.
+   Show what each field holds, what any reference points to, and how its configured source
+   supplies the value. `Object` and `Entity` alone do not describe the information a field
+   holds. When a value keeps a source identity without a target class, say what identity and
+   label it keeps. Apply this to summaries as well as editors.
    Use the declared field name in cards, pickers, charts, explanations and logs. A source
    qualifier's label belongs in the source configuration.
-   *(Trigger: "the user could configure this, but I can save them the step.")*
+   An agent or background process must not make a configuration change on the user's behalf
+   without explicit approval of that exact change. Inspection, validation and preview may not
+   mutate configuration.
 12. **Follow the design; a shortcut is a discussion, not a decision.** If a doc, a rule
    file or an explaining comment states how something works, read it before changing what
    it governs. Diverging is allowed and sometimes right — but it is raised explicitly and
@@ -887,5 +893,3 @@ construct per thing produced:
   `gh issue create --repo ggyepesi/quiz --title … --label …` (labels in use: `bug`,
   `enhancement`, `question`, `modelbuilder`, `webclient`). For work resolved in the same
   session, file it and close it with how it was fixed, so there is an audit trail.
-- **Every generation knob** (membership, filters, ordering, label requirement) should be
-  discoverable and editable in the ModelBuilder UI, not only in code.

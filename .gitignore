@@ -45,6 +45,8 @@ data/wikidata/**/charts/
 !/demo/periodictable.snapshot.json
 !/demo/cats.snapshot.json
 !/demo/egyptiangods.snapshot.json
+# Static datasource records are inputs, not generated run output.
+!/data/wikidata/iauwholeskymap/iauwholeskymap.snapshot.json
 
 ### OCR-miss staging (regenerable by ChartBlurTool)
 data/masks/needs-mask/

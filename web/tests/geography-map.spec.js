@@ -1,0 +1,282 @@
+import { test, expect } from '@playwright/test';
+
+const danube = { type: 'Geography:River', id: 'Q1653', name: 'Danube', mapAvailable: true };
+const aare = { type: 'Geography:River', id: 'Q1675', name: 'Aare', mapAvailable: true };
+const colorado = { type: 'Geography:River', id: 'Q1265', name: 'Colorado River' };
+const orion = { type: 'Constellations:Constellation', id: 'Q8860', name: 'Orion', mapAvailable: true };
+const orionBoundary = { type: 'IAU whole-sky map:ConstellationBoundary', id: 'ORI', name: 'ORI' };
+const skySource = 'https://cdsarc.cds.unistra.fr/viz-bin/cat/VI/49';
+const danubeSource = 'https://github.com/nvkelso/natural-earth-vector/blob/v5.1.2/geojson/ne_10m_rivers_lake_centerlines_scale_rank.geojson';
+const aareSource = 'https://github.com/nvkelso/natural-earth-vector/blob/v5.1.2/geojson/ne_10m_rivers_europe.geojson';
+const budapest = { type: 'Countries:Settlement', id: 'Q1781', name: 'Budapest', mapAvailable: true };
+const hungary = { type: 'Countries:Country', id: 'Q28', name: 'Hungary', mapAvailable: true };
+const countrySource = 'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_10m_admin_0_map_subunits.geojson';
+const unmatched = { type: 'Countries:Country', id: 'Q3', name: 'Unmatched country' };
+const berlin = { type: 'Countries:Settlement', id: 'Q64', name: 'Berlin', mapAvailable: true };
+const aasiaat = { type: 'Countries:Settlement', id: 'Q211218', name: 'Aasiaat', mapAvailable: true };
+const anigobwi = { type: 'Countries:Settlement', id: 'Q125562036', name: 'Anigobwi', mapAvailable: true };
+const aasiaatSource = 'https://www.wikidata.org/w/rest.php/wikibase/v1/statements/q211218%24B344527A-FFEE-46BE-A4D5-B3F9D03E89CE';
+const anigobwiSource = 'https://elevationmap.net/anigobwi-nr-1003971406';
+const unmatchedSettlement = { type: 'Countries:Settlement', id: 'Q4', name: 'Unmatched settlement' };
+const naturalEarthPoint = { label: 'Settlement point', url: 'https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-populated-places/' };
+const pointSources = {
+  [budapest.id]: naturalEarthPoint,
+  [berlin.id]: naturalEarthPoint,
+  [aasiaat.id]: { label: 'Wikidata coordinate (P625)', url: aasiaatSource },
+  [anigobwi.id]: { label: 'ElevationMap', url: anigobwiSource }
+};
+
+async function serveCards(page, requested, budapestStatus = 200) {
+  const cards = [danube, aare, colorado, orion, orionBoundary, budapest, hungary, unmatched, berlin, aasiaat, anigobwi, unmatchedSettlement];
+  await page.route('**/api/**', route => {
+    const url = new URL(route.request().url());
+    const path = decodeURIComponent(url.pathname);
+    if (path === '/api/domains') return route.fulfill({ json: [
+      { name: 'Geography', types: [danube.type] },
+      { name: 'Countries', types: [budapest.type, hungary.type] },
+      { name: 'Constellations', types: [orion.type] },
+      { name: 'IAU whole-sky map', types: [orionBoundary.type] }
+    ] });
+    if (path === '/api/viewables') {
+      return route.fulfill({ json: cards.filter(card => card.type === url.searchParams.get('type')) });
+    }
+    if (path === '/api/groups') return route.fulfill({ json: null });
+    if (path === '/api/map/Q28' && url.searchParams.get('type') === hungary.type) {
+      requested.push('map:Q28');
+      return route.fulfill({ json: { viewBox: '0 0 1024 620',
+        area: { fillPath: 'M 200 200 L 700 200 L 550 400 Z' },
+        land: ['M 50 80 L 150 100 L 110 340 Z'], outsideFrame: [],
+        source: { label: 'Natural Earth 1:10m · v5.1.2 · Public domain', url: countrySource } } });
+    }
+    const river = [aare, danube].find(card => path === `/api/map/${card.id}`
+      && url.searchParams.get('type') === card.type);
+    if (river) {
+      requested.push(`map:${river.id}`);
+      return route.fulfill({ json: { viewBox: '0 0 1024 640', course: 'M100 500L400 320M400 320L600 250',
+        land: ['M 50 80 L 150 100 L 110 340 Z'],
+        source: { label: 'River course', url: river === danube ? danubeSource : aareSource },
+        contextSource: { label: 'Natural Earth boundaries', url: countrySource },
+        context: river === danube ? [
+          { card: { domain: 'Countries', type: 'Country', id: hungary.id }, name: hungary.name,
+            outline: 'M 300 180 L 550 180 L 560 390 L 310 390 Z', viewBox: '250 140 500 320' },
+          { card: { domain: 'Countries', type: 'Settlement', id: budapest.id }, name: budapest.name,
+            point: [440, 256], viewBox: '390 215 128 80', source: naturalEarthPoint }
+        ] : [] } });
+    }
+    if (path === '/api/map/Q8860' && url.searchParams.get('type') === orion.type) {
+      requested.push('map:Q8860');
+      return route.fulfill({ json: { viewBox: '0 0 400 220',
+        background: { url: 'data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22/%3E', width: 400, height: 220 },
+        area: { fillPath: 'M100 150L150 100L150 150Z', boundaryPath: 'M100 150L150 100L150 150Z' },
+        source: { label: 'IAU whole-sky map', url: skySource }, sourceCard: orionBoundary } });
+    }
+    const mappedSettlement = [budapest, berlin, aasiaat, anigobwi].find(card => path === `/api/map/${card.id}`
+      && url.searchParams.get('type') === card.type);
+    if (mappedSettlement) {
+      requested.push(`map:${mappedSettlement.id}`);
+      return route.fulfill({ json: { viewBox: '0 0 1024 640', point: [512, 320],
+        land: ['M 50 80 L 150 100 L 110 340 Z'], source: pointSources[mappedSettlement.id],
+        contextSource: { label: 'Natural Earth boundaries', url: countrySource } } });
+    }
+    const card = cards.find(card => path === `/api/viewable/${card.type}/${card.id}`);
+    if (!card) return route.fulfill({ status: 404 });
+    requested.push(card.id);
+    if (card === budapest && budapestStatus !== 200) return route.fulfill({ status: budapestStatus });
+    return route.fulfill({ json: { ...card, fields: [] } });
+  });
+}
+
+test('a configured sky map opens its region and Back returns to the constellation', async ({ page }) => {
+  const requested = [];
+  await serveCards(page, requested);
+  await page.goto('/?type=Constellations%3AConstellation&id=Q8860');
+  const title = page.locator('main .card.heading > .title:visible');
+  const openMap = title.getByRole('button', { name: 'Open map', exact: true });
+  await openMap.click();
+
+  const map = page.getByRole('region', { name: 'Orion map' });
+  await expect(map.locator('svg')).toHaveAttribute('viewBox', '0 0 400 220');
+  await expect(map.getByRole('link', { name: 'IAU whole-sky map' })).toHaveAttribute('href', skySource);
+  await expect(map.getByRole('link', { name: 'Open Orion card' }).locator('.region-fill')).toBeVisible();
+  await expect(map.getByRole('link', { name: 'Boundaries' })).toHaveCount(0);
+  const sourceCard = map.getByRole('link', { name: 'Boundary record' });
+  await sourceCard.click();
+  await expect(title.locator('.name')).toHaveText('ORI');
+  await expect(title.locator('.badge')).toHaveText('ConstellationBoundary');
+  const back = page.getByRole('button', { name: '← Back', exact: true });
+  await back.click();
+  await expect(map).toBeVisible();
+  await expect(sourceCard).toBeFocused();
+  await back.click();
+  await expect(title.locator('.name')).toHaveText('Orion');
+  await expect(openMap).toBeFocused();
+  expect(requested).toEqual(['Q8860', 'map:Q8860', 'ORI']);
+});
+
+test('a matched River uses the shared map and Back restores its River card', async ({ page }) => {
+  const requested = [];
+  await serveCards(page, requested);
+  await page.goto('/?type=Geography%3ARiver&id=Q1675');
+  const title = page.locator('main .card.heading > .title:visible');
+  const openMap = title.getByRole('button', { name: 'Open map', exact: true });
+  await openMap.click();
+
+  const map = page.getByRole('region', { name: 'Aare map' });
+  await expect(map.getByRole('link', { name: 'River course' })).toHaveAttribute('href', aareSource);
+  await expect(map.getByRole('link', { name: 'Open Aare card' }).locator('.river'))
+    .toHaveAttribute('d', 'M100 500L400 320M400 320L600 250');
+  await page.getByRole('button', { name: '← Back', exact: true }).click();
+  await expect(title.locator('.name')).toHaveText('Aare');
+  await expect(title.locator('.badge')).toHaveText('River');
+  await expect(openMap).toBeFocused();
+  expect(requested).toEqual(['Q1675', 'map:Q1675']);
+
+  await page.getByRole('button', { name: 'Colorado River', exact: true }).click();
+  await expect(title.locator('.name')).toHaveText('Colorado River');
+  await expect(openMap).toHaveCount(0);
+});
+
+test('a matched Settlement opens at its point and Back restores its original card', async ({ page }) => {
+  const requested = [];
+  await serveCards(page, requested);
+  await page.goto('/?type=Countries%3ASettlement&id=Q64');
+  const title = page.locator('main .card.heading > .title:visible');
+  const openMap = title.getByRole('button', { name: 'Open map', exact: true });
+  await expect(openMap).toBeVisible();
+  expect(requested).toEqual(['Q64']);
+  await openMap.click();
+
+  const map = page.getByRole('region', { name: 'Berlin map' });
+  await expect(map.locator('svg')).toHaveAttribute('viewBox', '0 0 1024 640');
+  const marker = map.getByRole('link', { name: 'Open Berlin card' }).locator('circle.marker');
+  await expect(marker).toHaveAttribute('cx', '512');
+  await expect(marker).toHaveAttribute('cy', '320');
+  await expect(map.getByRole('link', { name: 'Settlement point' })).toBeVisible();
+  await page.getByRole('button', { name: '← Back', exact: true }).click();
+  await expect(title.locator('.name')).toHaveText('Berlin');
+  await expect(title.locator('.badge')).toHaveText('Settlement');
+  await expect(openMap).toBeFocused();
+  expect(requested).toEqual(['Q64', 'map:Q64']);
+
+  await page.getByRole('button', { name: 'Unmatched settlement', exact: true }).click();
+  await expect(title.locator('.name')).toHaveText('Unmatched settlement');
+  await expect(openMap).toHaveCount(0);
+});
+
+for (const card of [aasiaat, anigobwi]) {
+  test(`${card.name}'s fallback map links its coordinate source and Back restores its card`, async ({ page }) => {
+    const requested = [];
+    await serveCards(page, requested);
+    await page.goto(`/?${new URLSearchParams({ type: card.type, id: card.id })}`);
+    const title = page.locator('main .card.heading > .title:visible');
+    const openMap = title.getByRole('button', { name: 'Open map', exact: true });
+    await openMap.click();
+
+    const map = page.getByRole('region', { name: `${card.name} map` });
+    const source = pointSources[card.id];
+    await expect(map.getByRole('link', { name: source.label })).toHaveAttribute('href', source.url);
+    await expect(map.getByRole('link', { name: 'Natural Earth boundaries' })).toHaveAttribute('href', countrySource);
+    const marker = map.getByRole('link', { name: `Open ${card.name} card` }).locator('circle.marker');
+    await expect(marker).toHaveAttribute('cx', '512');
+    await expect(marker).toHaveAttribute('cy', '320');
+    await page.getByRole('button', { name: '← Back', exact: true }).click();
+    await expect(title.locator('.name')).toHaveText(card.name);
+    await expect(openMap).toBeFocused();
+    expect(requested).toEqual([card.id, `map:${card.id}`]);
+  });
+}
+
+test('Hungary opens its configured Natural Earth map and Back restores the card', async ({ page }) => {
+  const requested = [];
+  await serveCards(page, requested);
+  await page.goto('/?type=Countries%3ACountry&id=Q28');
+  const title = page.locator('main .card.heading > .title:visible');
+  const openMap = title.getByRole('button', { name: 'Open map', exact: true });
+  await expect(openMap).toBeVisible();
+  expect(requested).toEqual(['Q28']);
+  await openMap.click();
+
+  const map = page.getByRole('region', { name: 'Hungary map' });
+  await expect(map.getByRole('link', { name: /Natural Earth 1:10m/ })).toHaveAttribute('href', countrySource);
+  await expect(map.locator('svg')).toHaveAttribute('viewBox', '0 0 1024 620');
+  await expect(map.getByRole('link', { name: 'Open Hungary card' }).locator('.boundary')).toBeVisible();
+  await page.getByRole('button', { name: '← Back', exact: true }).click();
+  await expect(title.locator('.name')).toHaveText('Hungary');
+  await expect(openMap).toBeFocused();
+  expect(requested).toEqual(['Q28', 'map:Q28']);
+
+  await page.getByRole('button', { name: 'Unmatched country', exact: true }).click();
+  await expect(title.locator('.name')).toHaveText('Unmatched country');
+  await expect(openMap).toHaveCount(0);
+});
+
+test('saved river links open their cards and Back restores the selected map extent', async ({ page }) => {
+  const requested = [];
+  await serveCards(page, requested);
+  await page.goto('/?type=Geography%3ARiver&id=Q1653');
+
+  await page.getByRole('button', { name: 'Open map', exact: true }).click();
+  const map = page.getByRole('region', { name: 'Danube map' });
+  const point = map.getByRole('link', { name: 'Open Budapest card' });
+  await expect(map.getByRole('link', { name: 'Open Hungary card' })).toBeVisible();
+  await expect(map.getByRole('link', { name: 'River course' })).toHaveAttribute('href', danubeSource);
+  await expect(map.getByRole('link', { name: 'Open Danube card' }).locator('.river'))
+    .toHaveAttribute('d', 'M100 500L400 320M400 320L600 250');
+  const extent = map.getByRole('button', { name: 'Hungary', exact: true });
+  const geometry = map.locator('svg');
+  await expect(map.getByRole('button', { name: 'Full course', exact: true }))
+    .toHaveAttribute('aria-pressed', 'true');
+  const initialViewport = await geometry.getAttribute('viewBox');
+  await extent.click();
+  const focusedViewport = await geometry.getAttribute('viewBox');
+  expect(focusedViewport).not.toBe(initialViewport);
+
+  await point.locator('circle.marker').click();
+  const title = page.locator('main .card.heading > .title:visible');
+  await expect(title.locator('.name')).toHaveText('Budapest');
+  await expect(title.locator('.badge')).toHaveText('Settlement');
+  await expect(page.getByRole('combobox', { name: 'Class', exact: true })).toHaveValue(budapest.type);
+  await expect(map).toHaveCount(0);
+
+  const back = page.getByRole('button', { name: '← Back', exact: true });
+  await back.click();
+  await expect(extent).toHaveAttribute('aria-pressed', 'true');
+  await expect(geometry).toHaveAttribute('viewBox', focusedViewport);
+  await expect(point).toBeFocused();
+  await back.click();
+  await expect(title.locator('.name')).toHaveText('Danube');
+  expect(requested).toEqual(['Q1653', 'map:Q1653', 'Q1781']);
+});
+
+test('Budapest opens its configured point map and Back restores its card', async ({ page }) => {
+  const requested = [];
+  await serveCards(page, requested);
+  await page.goto(`/?${new URLSearchParams({ type: budapest.type, id: budapest.id })}`);
+  const title = page.locator('main .card.heading > .title:visible');
+  const openMap = title.getByRole('button', { name: 'Open map', exact: true });
+  await expect(openMap).toBeVisible();
+  expect(requested).toEqual(['Q1781']);
+  await openMap.click();
+
+  const map = page.getByRole('region', { name: 'Budapest map' });
+  await expect(map.getByRole('link', { name: 'Open Budapest card' }).locator('.marker')).toBeVisible();
+  await expect(map.getByRole('link', { name: 'Settlement point' })).toHaveAttribute('href', naturalEarthPoint.url);
+  await expect(map.getByRole('link', { name: 'Natural Earth boundaries' })).toHaveAttribute('href', countrySource);
+
+  await page.getByRole('button', { name: '← Back', exact: true }).click();
+  await expect(title.locator('.name')).toHaveText('Budapest');
+  await expect(openMap).toBeFocused();
+  expect(requested).toEqual(['Q1781', 'map:Q1781']);
+});
+
+test('a failed map link keeps the current map available', async ({ page }) => {
+  await serveCards(page, [], 503);
+  await page.goto('/?type=Geography%3ARiver&id=Q1653');
+  await page.getByRole('button', { name: 'Open map', exact: true }).click();
+  const map = page.getByRole('region', { name: 'Danube map' });
+  await map.getByRole('link', { name: 'Open Budapest card' }).locator('circle.marker').click();
+  await expect(page.getByRole('alert')).toHaveText('Could not open the Budapest card.');
+  await expect(map.getByRole('link', { name: 'Open Budapest card' })).toBeVisible();
+  await page.getByRole('button', { name: '← Back', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Open map', exact: true })).toBeVisible();
+});

@@ -1,5 +1,18 @@
 package quiz.web;
 
+import domain.config.DomainReference;
+import domain.config.OpenMapBinding;
+import domain.datasource.Datasources;
+import domain.datasource.SettlementMapPoints;
+import domain.datasource.api.DatasourceRegistry;
+import domain.datasource.api.MapViewOperation;
+import domain.datasource.api.SourceRuntimeServices;
+import domain.datasource.naturalearth.NaturalEarthData;
+import domain.datasource.naturalearth.NaturalEarthDatasourceProvider;
+import domain.datasource.regionmap.OpenMap;
+import domain.datasource.regionmap.RegionMapCatalogue;
+import wikidata.MonolingualTextCodec;
+
 import dataset.DomainStorage;
 import domain.runtime.WikidataDynamicObject;
 
@@ -36,6 +49,7 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Executors;
@@ -61,6 +75,8 @@ public class ViewableHttpServer {
     private final java.util.concurrent.ExecutorService exec =
             Executors.newCachedThreadPool();
     private final RequestLogFilter logFilter = new RequestLogFilter();
+    private final DatasourceRegistry datasources;
+    private final SourceRuntimeServices mapServices;
     private HttpServer server;
     private SavedQuizzes savedQuizzes;
     private com.sun.net.httpserver.Authenticator quizAuthors;
@@ -71,7 +87,29 @@ public class ViewableHttpServer {
             java.util.List.of();
 
     public ViewableHttpServer(ViewableStore store) {
+        this(store, NaturalEarthData.standard());
+    }
+
+    public ViewableHttpServer(ViewableStore store, DomainStorage storage) {
+        this(store, NaturalEarthData.standard(), SettlementMapPoints.bundled(), new RegionMapCatalogue.Loader(storage));
+    }
+
+    ViewableHttpServer(ViewableStore store, NaturalEarthData mapData) {
+        this(store, mapData, SettlementMapPoints.bundled());
+    }
+
+    ViewableHttpServer(ViewableStore store, NaturalEarthData mapData, SettlementMapPoints settlementMapPoints) {
+        this(store, mapData, settlementMapPoints, new RegionMapCatalogue.Loader(DomainStorage.inDefaultLocation()));
+    }
+
+    private ViewableHttpServer(ViewableStore store, NaturalEarthData mapData, SettlementMapPoints settlementMapPoints,
+            RegionMapCatalogue.Loader regionMaps) {
         this.store = store;
+        this.datasources = Datasources.standard();
+        this.mapServices = SourceRuntimeServices.builder()
+                .put(OpenMap.ID, RegionMapCatalogue.Loader.class, regionMaps)
+                .put(NaturalEarthDatasourceProvider.ID, NaturalEarthData.class, mapData)
+                .put(NaturalEarthDatasourceProvider.ID, SettlementMapPoints.class, settlementMapPoints).build();
         this.blurService = new BlurredImageService(store);
     }
 
@@ -104,6 +142,7 @@ public class ViewableHttpServer {
         context("/api/domains", this::handleDomains);
         context("/api/viewables", this::handleList);
         context("/api/viewable/", this::handleDetail);
+        context("/api/map/", this::handleMap);
         context(ViewableJson.IMAGE_PATH, this::handleImage);
         context("/api/ordering", this::handleOrdering);
         if (savedQuizzes != null) {
@@ -212,10 +251,9 @@ public class ViewableHttpServer {
             }
 
             List<ViewableView.Ref> items = new ArrayList<>();
+            ViewableJson renderer = store.renderer(listed);
             for (Viewable q : qs) {
-                items.add(new ViewableView.Ref(
-                        q.getIdentifier(), q.getDisplayName(), q.typeName(),
-                        ViewableJson.thumbUrl(q), null));
+                items.add(renderer.servedCardRef(q, store.cardType(listed, q)));
             }
             writeJson(ex, 200, items, listed);
         } catch (Exception e) {
@@ -249,10 +287,98 @@ public class ViewableHttpServer {
             Viewable root = address != null && rootAddress != null
                     && address.domain().equals(rootAddress.domain()) ? store.get(rootAddress, rootId) : null;
             var renderer = store.renderer(root == null ? address : rootAddress);
-            writeJson(ex, 200, root == null ? renderer.servedCard(q)
-                    : renderer.servedMember(q, root, null, queryParam(ex, "path")), address);
+            String cardType = store.cardType(address, q);
+            if (root == null) {
+                var card = renderer.servedCard(q, cardType);
+                try {
+                    var call = openMapCall(address, q, cardType);
+                    if (call != null && call.method().available(call.argument(), mapServices)) {
+                        card = card.withMapAvailable();
+                    }
+                } catch (IOException | IllegalArgumentException | IllegalStateException unavailableMap) {
+                    log.warn("Could not load the map for {}: {}", id, unavailableMap.getMessage());
+                }
+                writeJson(ex, 200, card, address);
+            } else {
+                writeJson(ex, 200, renderer.servedMember(q, root, null, queryParam(ex, "path"),
+                        cardType, store.cardType(rootAddress, root)), address);
+            }
         } catch (Exception e) {
             writeJson(ex, 500, Map.of("error", String.valueOf(e.getMessage())));
+        }
+    }
+
+    private record MapCall(MapViewOperation method, String argument, ViewableSource.OpenMapInput input) { }
+
+    private MapCall openMapCall(ViewableStore.Address address, Viewable value, String cardType) throws Exception {
+        var input = store.openMapInput(address, value, cardType);
+        if (input == null) return null;
+        var method = OpenMapBinding.resolve(input.model(), input.binding(), datasources);
+        var field = method.fieldArgument().orElse(null);
+        Object valueOrId = field == null ? value.getIdentifier()
+                : input.fields().read(input.binding().recipe().parameter(field.key()));
+        if (!(valueOrId instanceof String valueText)) return null;
+        var argument = MonolingualTextCodec.text(valueText);
+        return argument.isBlank() ? null : new MapCall(method, argument, input);
+    }
+
+    private List<MapViewOperation.LinkedCard> mapContext(ViewableStore.Address owner, MapCall call) {
+        var links = new LinkedHashMap<MapViewOperation.RecordLink, MapViewOperation.LinkedCard>();
+        for (var parameter : call.method().contextArguments()) {
+            String field = call.input().binding().recipe().parameter(parameter.key());
+            if (field.isBlank()) continue;
+            Object saved = call.input().fields().read(field);
+            Collection<?> targets = saved instanceof Collection<?> values ? values
+                    : saved instanceof Viewable value ? List.of(value) : List.of();
+            for (Object target : targets) {
+                if (!(target instanceof Viewable link)) continue;
+                var address = DomainReference.targetOf(link)
+                        .map(ref -> new ViewableStore.Address(ref.domainName(), ref.className()))
+                        .orElseGet(() -> new ViewableStore.Address(owner.domain(), link.typeName()));
+                try {
+                    var card = store.get(address, link.getIdentifier());
+                    if (card == null) continue;
+                    var related = openMapCall(address, card, store.cardType(address, card));
+                    if (related == null) continue;
+                    var ref = new MapViewOperation.RecordLink(address.domain(), address.type(), card.getIdentifier());
+                    links.putIfAbsent(ref, new MapViewOperation.LinkedCard(
+                            ref, card.getDisplayName(), related.method(), related.argument()));
+                } catch (Exception unavailable) {
+                    log.warn("Could not read the map context card {} / {}: {}",
+                            address, link.getIdentifier(), unavailable.getMessage());
+                }
+            }
+        }
+        return List.copyOf(links.values());
+    }
+
+    private void handleMap(HttpExchange ex) throws IOException {
+        if (!"GET".equals(ex.getRequestMethod())) {
+            sendStatus(ex, 405);
+            return;
+        }
+        String id = ex.getRequestURI().getPath().substring("/api/map/".length());
+        try {
+            var address = addressed(ex, queryParam(ex, "type"));
+            Viewable value = store.get(address, id);
+            var call = value == null ? null : openMapCall(address, value, store.cardType(address, value));
+            var map = call == null ? null
+                    : call.method().open(call.argument(), mapContext(address, call), mapServices);
+            if (map == null) {
+                writeJson(ex, 404, Map.of("error", "No map available for this card."));
+                return;
+            }
+            ObjectNode frame = mapper.valueToTree(map);
+            var record = map.source().record();
+            if (record != null) {
+                var link = frame.putObject("sourceCard");
+                link.put("type", new ViewableStore.Address(record.domain(), record.type()).toString());
+                link.put("id", record.id());
+                link.put("name", record.id());
+            }
+            writeJson(ex, 200, frame);
+        } catch (Exception failure) {
+            writeJson(ex, 500, Map.of("error", String.valueOf(failure.getMessage())));
         }
     }
 

@@ -20,7 +20,16 @@ public record ViewableView(
         String id,
         String name,
         String type,
-        List<Field> fields) {
+        List<Field> fields,
+        Boolean mapAvailable) {
+
+    public ViewableView(String id, String name, String type, List<Field> fields) {
+        this(id, name, type, fields, null);
+    }
+
+    ViewableView withMapAvailable() {
+        return new ViewableView(id, name, type, fields, true);
+    }
 
     /** One run of visible text; a non-null URL makes only this run clickable. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
