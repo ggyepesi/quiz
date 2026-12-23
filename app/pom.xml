@@ -41,6 +41,12 @@
             <version>1.17.2</version>
         </dependency>
 
+        <dependency>
+            <groupId>org.apache.pdfbox</groupId>
+            <artifactId>pdfbox</artifactId>
+            <version>3.0.6</version>
+        </dependency>
+
         <!-- Renders docs/*.md into the checked-in HTML pages (DocsHtmlIsGeneratedTest). -->
         <dependency>
             <groupId>org.commonmark</groupId>

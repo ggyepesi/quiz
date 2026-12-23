@@ -171,7 +171,10 @@ class TextSourceEditingTest {
         var locations = Map.of(TextSource.Site.PERSEUS, "urn:cts:greekLit:tlg0012.tlg001.perseus-eng3:3.7",
                 TextSource.Site.WIKISOURCE, "Award collection/Preface",
                 TextSource.Site.WIKIPEDIA, "Award collection");
-        for (var site : TextSource.Site.values()) {
+        // Every site the editor offers. A cited passage is not authored here: Discovery creates it
+        // with its retained passage, so the editor leaves it out of its site list.
+        for (var site : java.util.Arrays.stream(TextSource.Site.values())
+                .filter(site -> site != TextSource.Site.CITED_PASSAGE).toList()) {
             TextSource text = new TextSource("Example edition");
             text.workQid("Q817383");
             text.site(site);

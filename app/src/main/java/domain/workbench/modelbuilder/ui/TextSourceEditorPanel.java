@@ -42,7 +42,8 @@ final class TextSourceEditorPanel extends JPanel {
 
     private final JTextField workField = new JTextField(12);
     private final JComboBox<TextSource.Site> siteBox =
-            new JComboBox<>(TextSource.Site.values());
+            new JComboBox<>(Arrays.stream(TextSource.Site.values())
+                    .filter(site -> site != TextSource.Site.CITED_PASSAGE).toArray(TextSource.Site[]::new));
     private final JComboBox<TextPassages.Division> divisionBox =
             new JComboBox<>(TextPassages.Division.values());
     private final CardLayout divisionLayout = new CardLayout();
@@ -54,6 +55,7 @@ final class TextSourceEditorPanel extends JPanel {
     private final ConfigurationTreePanel configuration =
             new ConfigurationTreePanel("text-source-configuration", "Text source settings");
     private final JPanel definition = new JPanel(new BorderLayout(4, 4));
+    private final JPanel retainedDetail = new JPanel(new BorderLayout(4, 4));
     private final JTextPane overview = new JTextPane();
     private final JScrollPane overviewDetail = ConfigurationTreePanel.scrollDetail(overview);
     private TextSource shown;
@@ -118,6 +120,20 @@ final class TextSourceEditorPanel extends JPanel {
     /** Shows {@code text}; null shows nothing selected. */
     void edit(GeneratedProjectModel project, TextSource text) {
         shown = text;
+        if (text != null && text.retainedPassage() != null) {
+            var passage = text.retainedPassage();
+            retainedDetail.removeAll();
+            var quote = new JTextArea(passage.excerpt());
+            quote.setEditable(false);
+            quote.setLineWrap(true);
+            quote.setWrapStyleWord(true);
+            retainedDetail.add(new JScrollPane(quote), BorderLayout.CENTER);
+            retainedDetail.add(new objectview.render.TextRow("Citation", objectview.field.FieldPath.ROOT,
+                    objectview.field.LinkedTextSequence.of(objectview.field.LinkedTextSequence.link(
+                            text.description(), passage.document().url()))), BorderLayout.NORTH);
+            refreshDeclaration(project);
+            return;
+        }
         workField.setText(text == null ? "" : text.workQid());
         siteBox.setSelectedItem(text == null ? TextSource.Site.WIKISOURCE : text.site());
         pagesArea.setText(text == null ? "" : String.join("\n", text.pages()));
@@ -148,7 +164,7 @@ final class TextSourceEditorPanel extends JPanel {
         configuration.show(shown == null ? null
                 : ConfigurationReferenceProjection.forTextSource(project, shown),
                 node -> ConfigurationReferenceProjection.TEXT_SOURCE_OVERVIEW.equals(node.detailKey())
-                        ? overviewDetail : definition);
+                        ? overviewDetail : shown.retainedPassage() == null ? definition : retainedDetail);
     }
 
     private void refreshOverview() {
@@ -180,7 +196,7 @@ final class TextSourceEditorPanel extends JPanel {
 
     /** Whether the draft differs from the shown text source. */
     boolean differs() {
-        return shown != null && !shown.isImported()
+        return shown != null && !shown.isImported() && shown.retainedPassage() == null
                 && !(work().equals(shown.workQid()) && Objects.equals(site(), shown.site())
                         && Objects.equals(division(), shown.division())
                         && pages().equals(shown.pages()));

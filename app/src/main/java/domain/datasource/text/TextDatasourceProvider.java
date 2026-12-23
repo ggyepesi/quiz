@@ -40,6 +40,11 @@ public final class TextDatasourceProvider implements DatasourceProvider {
 
     /** Read-only description of a declared document input; neither resolves nor fetches it. */
     public static List<String> documentOverview(TextSource source) {
+        if (source.site() == TextSource.Site.CITED_PASSAGE) {
+            return List.of("Form: An exact saved passage.", "Scope: " + source.description(),
+                    "Support: The selected wording and its citation.",
+                    "Permission: Read the saved text without fetching the publication.");
+        }
         String divisions = source.site().hasConfigurableDivision() ? source.division().label()
                 : "Numbered sections from the edition";
         String locatorKind = source.site() == TextSource.Site.PERSEUS ? "edition chapters" : "pages";

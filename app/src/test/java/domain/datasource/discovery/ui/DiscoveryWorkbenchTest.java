@@ -266,7 +266,7 @@ class DiscoveryWorkbenchTest {
                 JTree tree = workbench.navigator().tree();
                 assertEquals("workbench.action-result.tree", tree.getName());
                 assertEquals(List.of("Wikipedia", "Commons", "Wikipedia pageviews",
-                                "Wikidata", "MANTO", "Metropolitan Museum of Art Collection"),
+                                "Wikidata", "MANTO", "Publications", "Metropolitan Museum of Art Collection"),
                         children(tree, root(tree)));
                 DefaultMutableTreeNode wikipedia = child(root(tree), "Wikipedia");
                 assertEquals(List.of("Analyze retained articles",
@@ -275,10 +275,28 @@ class DiscoveryWorkbenchTest {
                 assertEquals(0, child(wikipedia, "Fetch selected articles").getChildCount(),
                         "result views appear only after the explicit action completes");
                 assertEquals(0, child(wikipedia, "Preview category matches").getChildCount());
+                var publications = child(root(tree), "Publications");
+                assertEquals(List.of("Search publications"), children(tree, publications));
+                assertEquals(0, child(publications, "Search publications").getChildCount());
             } finally {
                 workbench.close();
             }
         });
+    }
+
+    @Test void reviewingSelectedTextKeepsItsExactCitationAndOffsets() {
+        var source = new domain.datasource.evidence.SourceDocument("publication", "test-study",
+                "Test study", "https://example.org/study.pdf#page=5", "test-edition", null,
+                "2026-01-01T00:00:00Z");
+        var page = domain.datasource.evidence.EvidenceFragment.positioned(source, "PDF page 5",
+                40, "Budapest and Vienna");
+        var excerpt = PublicationDiscoveryPanel.selectedEvidence(page, 13, 19);
+        assertSame(source, excerpt.document());
+        assertEquals("PDF page 5", excerpt.section());
+        assertEquals("Vienna", excerpt.excerpt());
+        assertEquals(53, excerpt.startOffset());
+        assertEquals(59, excerpt.endOffset());
+        assertSame(page, PublicationDiscoveryPanel.selectedEvidence(page, 0, 0));
     }
 
     @Test void theCitationLedMantoActionNeedsNoInstancesAndRunsOnlyOnRequest() throws Exception {

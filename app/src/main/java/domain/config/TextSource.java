@@ -3,6 +3,7 @@ package domain.config;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonSetter;
+import domain.datasource.evidence.EvidenceFragment;
 import domain.datasource.evidence.TextPassages;
 import domain.datasource.perseus.PerseusChapterUrn;
 import wikidata.WikidataIds;
@@ -30,14 +31,15 @@ public class TextSource {
     public enum Site {
         WIKIPEDIA("Wikipedia (English)"),
         WIKISOURCE("Wikisource (English)"),
-        PERSEUS("Perseus Digital Library");
+        PERSEUS("Perseus Digital Library"),
+        CITED_PASSAGE("Cited passage");
 
         private final String label;
 
         Site(String label) { this.label = label; }
 
         public String label() { return label; }
-        public boolean hasConfigurableDivision() { return this != PERSEUS; }
+        public boolean hasConfigurableDivision() { return this == WIKIPEDIA || this == WIKISOURCE; }
     }
 
     private String name = "";
@@ -47,6 +49,7 @@ public class TextSource {
     private Site site = Site.WIKISOURCE;
     private final List<String> pages = new ArrayList<>();
     private TextPassages.Division division = DEFAULT_DIVISION;
+    private EvidenceFragment retainedPassage;
 
     public TextSource() {
     }
@@ -56,6 +59,15 @@ public class TextSource {
         name(name);
     }
 
+    public static TextSource citedPassage(String name, EvidenceFragment passage) {
+        var source = new TextSource(name);
+        source.site(Site.CITED_PASSAGE);
+        source.retainedPassage = java.util.Objects.requireNonNull(passage);
+        return source;
+    }
+
+    public EvidenceFragment retainedPassage() { return retainedPassage; }
+
     public String name() { return name == null ? "" : name; }
     public void name(String value) { name = value == null ? "" : value.trim(); }
 
@@ -63,6 +75,13 @@ public class TextSource {
 
     public String documentDescription() {
         return displayName() + " (" + String.join(", ", pages()) + ")";
+    }
+
+    private String citationLabel() {
+        String title = retainedPassage.document().title();
+        if (title.isBlank()) title = retainedPassage.document().sourceId();
+        if (title.isBlank()) title = retainedPassage.document().url();
+        return retainedPassage.section().isBlank() ? title : title + " · " + retainedPassage.section();
     }
 
     public String declarationId() { return DeclarationIds.clean(declarationId); }
@@ -92,7 +111,9 @@ public class TextSource {
     }
 
     /** Page titles or CTS chapter URNs in reading order. */
-    public List<String> pages() { return List.copyOf(pages); }
+    public List<String> pages() {
+        return retainedPassage == null ? List.copyOf(pages) : List.of(citationLabel());
+    }
     public void pages(List<String> values) {
         pages.clear();
         if (values == null) return;
@@ -115,6 +136,9 @@ public class TextSource {
 
     /** A source locator is validated without fetching it. */
     public String locatorProblem() {
+        if (site() == Site.CITED_PASSAGE) {
+            return retainedPassage == null ? "Choose an exact passage with its citation." : "";
+        }
         if (site() == Site.PERSEUS) {
             if (pages.isEmpty() || pages.stream().anyMatch(page -> PerseusChapterUrn.parse(page) == null)) {
                 return "A Perseus text source needs English edition CTS URNs ending in book.chapter.";
@@ -127,10 +151,18 @@ public class TextSource {
 
     /** Whether this text names its work and valid source locations. */
     public boolean isConfigured() {
-        return !name().isBlank() && WikidataIds.isQid(workQid()) && locatorProblem().isEmpty();
+        return !name().isBlank() && workProblem().isEmpty() && locatorProblem().isEmpty();
+    }
+
+    public String workProblem() {
+        return site() != Site.CITED_PASSAGE && !WikidataIds.isQid(workQid())
+                ? "A text source names the Wikidata item of its work." : "";
     }
 
     public String description() {
+        if (site() == Site.CITED_PASSAGE) {
+            return retainedPassage == null ? locatorProblem() : citationLabel();
+        }
         if (site() == Site.PERSEUS) {
             return "Perseus CTS: " + String.join(", ", pages) + " — numbered sections";
         }
@@ -147,6 +179,7 @@ public class TextSource {
         copy.site = site();
         copy.pages.addAll(pages);
         copy.division = division();
+        copy.retainedPassage = retainedPassage;
         return copy;
     }
 }

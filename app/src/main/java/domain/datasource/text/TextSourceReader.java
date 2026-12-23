@@ -17,13 +17,26 @@ public final class TextSourceReader {
     public record Passage(String sourceKey, String label, String part, String citationLabel,
                           EvidenceFragment fragment) { }
 
+    public static Passage readPublicationPage(String url, int page, String title, QueryContext context)
+            throws Exception {
+        return PublicationPdf.read(url, page, title, context);
+    }
+
     public static List<Passage> read(TextSource source, String location, QueryContext context)
             throws Exception {
         return switch (source.site()) {
             case WIKIPEDIA -> readMediaWiki(WikipediaArticleClient.Site.WIKIPEDIA, source, location, context);
             case WIKISOURCE -> readMediaWiki(WikipediaArticleClient.Site.WIKISOURCE, source, location, context);
             case PERSEUS -> readPerseus(source, location, context);
+            case CITED_PASSAGE -> readRetained(source, location);
         };
+    }
+
+    private static List<Passage> readRetained(TextSource source, String location) {
+        var fragment = source.retainedPassage();
+        if (fragment == null || !source.pages().contains(location)) return List.of();
+        return List.of(new Passage(source.declarationId(), source.name(), fragment.section(),
+                location, fragment));
     }
 
     private static List<Passage> readPerseus(TextSource source, String location, QueryContext context)

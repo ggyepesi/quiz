@@ -3,10 +3,20 @@ package domain.transform.app;
 import dataset.DomainStorage;
 import domain.build.ProjectLoad;
 import domain.build.ProjectSave;
+import domain.config.CitedPassageSave;
+import domain.config.TextSource;
+import domain.curation.Curatable;
+import domain.curation.CurationStaging;
 import domain.curation.ManualCuration;
 import domain.datasource.evidence.CategoryMembership;
+import domain.datasource.evidence.EvidenceFragment;
 import domain.datasource.evidence.SourceDocument;
 import domain.datasource.schema.FieldType;
+import domain.datasource.text.TextSourceReader;
+import domain.enrichment.CitedMembership;
+import domain.enrichment.EnrichmentDecision;
+import domain.enrichment.EnrichmentDecisionApplier;
+import domain.transform.ui.ProjectBacking;
 import domain.compile.rule.RuleTreeCompiler;
 import domain.compile.transform.ProductCompiler;
 import objectview.field.FieldSet;
@@ -30,10 +40,12 @@ import objectview.group.ViewableGroup;
 import javax.swing.SwingUtilities;
 import java.awt.Component;
 import java.awt.Container;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -459,6 +471,60 @@ class ConfiguredGroupsTest {
         var restored = DomainCatalog.openProject(snapshot, modelFile, storage);
         assertEquals(List.of("Q1"), ConfiguredGroups.membershipTarget(restored, "DeityGroup", "Q233458", "members")
                 .directMembers().stream().map(Viewable::getIdentifier).toList());
+    }
+
+    @Test void savedPassageAndItsReviewedGroupLinksReopenWithoutChangingTheSnapshot(@TempDir Path dir)
+            throws Exception {
+        var fixture = fixture();
+        var model = fixture.model();
+        model.name("Cited groups");
+        var newMember = new WikidataDynamicObject("Q2", "Another deity");
+        newMember.type("Deity");
+        newMember.directClasses(java.util.Set.of("Deity"));
+        var storage = DomainStorage.in(dir.toFile());
+        ProjectSave.plan(new ProjectSave.Input(model,
+                new ProjectSave.Run(List.of(fixture.member(), fixture.group(), newMember), List.of(), null, model),
+                null, List.of()), storage).write();
+        var snapshot = storage.snapshotFile(model.name());
+        var modelFile = storage.modelFile(model.name());
+        byte[] before = Files.readAllBytes(snapshot.toPath());
+        var domain = DomainCatalog.openProject(snapshot, modelFile, storage);
+        var backing = domain.capability(ProjectBacking.class);
+        var target = ConfiguredGroups.membershipTargets(domain, "Deity").getFirst();
+        var evidence = EvidenceFragment.positioned(new SourceDocument("publication", "test-study",
+                "Test study", "https://example.org/study.pdf#page=5", "edition", null,
+                "2026-01-01T00:00:00Z"), "PDF page 5", 40, "A deity and another deity belong to the group.");
+        var source = TextSource.citedPassage("Test study excerpt", evidence);
+        CitedPassageSave.save(source, modelFile, backing.saveGuard());
+
+        var curation = domain.capability(Curatable.class).curation();
+        var staging = CurationStaging.forCuration(curation);
+        var candidates = domain.instancesOf("Deity");
+        EnrichmentDecisionApplier.acceptAndSave(domain, staging,
+                CitedMembership.propose(domain, target, evidence, candidates).stream()
+                        .map(EnrichmentDecision::acceptDefault).toList());
+        // A second passage about the existing member keeps both citations.
+        var pageSix = EvidenceFragment.excerpt(new SourceDocument("publication", "test-study",
+                "Test study", "https://example.org/study.pdf#page=6", "edition", null,
+                "2026-01-01T00:00:00Z"), "PDF page 6", "A deity was named again.");
+        var current = ConfiguredGroups.membershipTarget(domain, target.group());
+        EnrichmentDecisionApplier.acceptAndSave(domain, staging,
+                CitedMembership.propose(domain, current, pageSix, List.of(candidates.getFirst())).stream()
+                        .map(EnrichmentDecision::acceptDefault).toList());
+        assertEquals(2, target.group().getMembers().size());
+
+        var reopened = DomainCatalog.openProject(snapshot, modelFile, storage);
+        var saved = reopened.capability(ProjectBacking.class).projectModel().findTextSource(source.name());
+        assertEquals(source.declarationId(), saved.declarationId());
+        assertEquals(evidence, saved.retainedPassage());
+        assertEquals(evidence, TextSourceReader.read(saved, saved.pages().getFirst(),
+                new work.QueryContext()).getFirst().fragment());
+        var group = ConfiguredGroups.membershipTargets(reopened, "Deity").getFirst().group();
+        assertEquals(List.of("Q1", "Q2"), group.getMembers().stream().map(Viewable::getIdentifier).toList());
+        var cited = reopened.capability(Curatable.class).curation().corrections();
+        assertEquals(3, cited.size());
+        assertTrue(cited.stream().anyMatch(c -> c.source().evidence().getFirst().evidence().contains(pageSix)));
+        assertArrayEquals(before, Files.readAllBytes(snapshot.toPath()));
     }
 
     @Test void aMemberTypeWithoutASavedTreeGetsAnAllRootOverItsInstances() {

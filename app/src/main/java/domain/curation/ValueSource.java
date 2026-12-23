@@ -91,6 +91,11 @@ public final class ValueSource {
         if (provider.isEmpty() && record.isEmpty() && url.isEmpty()) return null;
         String label = !record.isEmpty() ? record : url;
         if (!provider.isEmpty()) label = label.isEmpty() ? provider : provider + ": " + label;
+        label = evidence().stream().flatMap(claim -> claim.evidence().stream())
+                .filter(fragment -> url.equals(fragment.document().url()) && !fragment.document().title().isBlank())
+                .map(fragment -> fragment.section().isBlank() ? fragment.document().title()
+                        : fragment.document().title() + " · " + fragment.section())
+                .findFirst().orElse(label);
         try {
             URI uri = URI.create(url);
             if (uri.getHost() != null && ("https".equalsIgnoreCase(uri.getScheme())
