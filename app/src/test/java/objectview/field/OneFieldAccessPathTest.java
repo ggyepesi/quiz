@@ -76,6 +76,17 @@ class OneFieldAccessPathTest {
         assertTrue("changed".equals(FieldSet.of(dynamic).read("title")));
     }
 
+    /** Grouping by a saved value branched on DynamicFields to skip a displayed fallback;
+     *  the seam answers that question itself, for both backings alike. */
+    @Test void theSeamReadsTheSavedValueWithoutADisplayedFallback() {
+        assertTrue("t".equals(FieldSet.of(new Declared()).readStored("title")));
+        Dynamic dynamic = new Dynamic();
+        dynamic.fallback.put("tags", List.of("shown only"));
+        assertTrue(List.of("shown only").equals(FieldSet.of(dynamic).read("tags")));
+        assertTrue(FieldSet.of(dynamic).readStored("tags") == null);
+        assertTrue("t".equals(FieldSet.of(dynamic).readStored("title")));
+    }
+
     private static List<Path> mainJavaFiles() throws IOException {
         List<Path> files = new ArrayList<>();
         for (Path root : List.of(Path.of("src", "main", "java"),
@@ -107,7 +118,14 @@ class OneFieldAccessPathTest {
             implements DynamicFields {
         private final java.util.Map<String, Object> values =
                 new java.util.LinkedHashMap<>(java.util.Map.of("title", "t"));
+        private final java.util.Map<String, Object> fallback = new java.util.LinkedHashMap<>();
         @Override public java.util.Map<String, Object> dynamicFieldValues() { return values; }
+        @Override public java.util.Map<String, Object> viewFieldValues() {
+            if (fallback.isEmpty()) return values;
+            var view = new java.util.LinkedHashMap<>(values);
+            view.putAll(fallback);
+            return view;
+        }
         @Override public String getIdentifier() { return "d"; }
         @Override public String getDisplayName() { return "d"; }
     }

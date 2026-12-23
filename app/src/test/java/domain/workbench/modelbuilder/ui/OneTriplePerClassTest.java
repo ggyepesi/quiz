@@ -190,6 +190,9 @@ class OneTriplePerClassTest {
     }
 
     @Test void theSharedTripleStatesWhetherItsInstanceConfigurationIsReady() {
+        // The status line labels its ids from the run-wide cache; a label another test left
+        // there would turn "Q4164871" into "position (Q4164871)".
+        WikidataLabelsForTests.reset();
         GeneratedProjectModel project = new GeneratedProjectModel();
         GeneratedClassModel position = new GeneratedClassModel("Position");
         project.addClass(position);
