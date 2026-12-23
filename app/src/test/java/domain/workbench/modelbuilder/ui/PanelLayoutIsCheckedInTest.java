@@ -207,13 +207,6 @@ class PanelLayoutIsCheckedInTest {
                 describe(actual, "Datasources - OpenMap.constellation declaration", editor);
             }
         });
-        var skyLocation = constellations.findClass("Constellation").fields().stream()
-                .filter(value -> value.name().equals("skyLocation")).findFirst().orElseThrow();
-        var mapField = new FieldSourcePanel();
-        mapField.setProjectModel(constellations);
-        mapField.edit(skyLocation);
-        assertEquals(true, mapField.selectConfigurationDetail(FieldConfigurationProjection.PRIMARY));
-        describe(actual, "Region map - Constellation.skyLocation", mapField);
         var geography = new GeneratedProjectModelStore()
                 .load(Path.of("../data/wikidata/geography/geography.model.json").toFile());
         SwingUtilities.invokeAndWait(() -> {

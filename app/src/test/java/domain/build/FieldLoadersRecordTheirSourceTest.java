@@ -33,7 +33,6 @@ class FieldLoadersRecordTheirSourceTest {
             Map.entry("WikipediaTableReferenceFieldAcquisition", "domain/build/WikipediaTableReferenceFieldAcquisition.java"),
             Map.entry("Pageviews", "domain/build/PageviewsFieldAcquisition.java"),
             Map.entry("NaturalEarthOutlines", "domain/build/NaturalEarthOutlineAcquisition.java"),
-            Map.entry("RegionMapAcquisition", "domain/build/RegionMapAcquisition.java"),
             Map.entry("ImageStatementAcquisition", "domain/build/ImageStatementAcquisition.java"));
 
     @Test void everyRegisteredFamilyNamesTheLoaderThatWritesItsValues() {

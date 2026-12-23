@@ -79,7 +79,7 @@
         <a href="#wikimedia-pageviews">Wikimedia Pageviews</a>
         <a href="#wikimedia-image-statements">Wikidata and Wikimedia Commons</a>
         <a href="#natural-earth">Natural Earth</a>
-        <a href="#region-maps">Region maps</a>
+        <a href="#OpenMap">OpenMap</a>
         <a href="#glottolog">Glottolog</a>
         <a href="#met-collection">Metropolitan Museum of Art Collection</a>
       <a href="#inspection">Inspecting sources</a>
@@ -270,25 +270,6 @@
               <tr><td>NaturalEarth.country</td><td><code>country</code></td><td>CLASS_ACTION</td></tr>
               <tr><td>NaturalEarth.settlement</td><td><code>settlement</code></td><td>CLASS_ACTION</td></tr>
               <tr><td>NaturalEarth.river</td><td><code>river</code></td><td>CLASS_ACTION</td></tr>
-              </tbody>
-            </table></div>
-          </details>
-        </section>
-        <section class="source" id="region-maps">
-          <div class="source-top"><code>region-maps</code><span class="tag">Image field</span></div>
-          <h2>Region maps</h2>
-          <p class="source-lede">A shared map with the instance’s region filled and outlined.</p>
-          <div class="columns">
-            <div><h3>Configure it</h3><p>On a single image field, choose <strong>Reads from → Region maps → Highlight a region</strong>. Select the <strong>Map catalogue</strong> and the <strong>Region code field</strong>. Constellations selects <strong>IAU whole-sky map</strong> and reads <code>abbreviation</code> to fill <code>skyLocation</code>.</p></div>
-            <div><h3>What happens to the result</h3><p>Generate and Enrich draw from the bundled catalogue. Every image has the same background, scale and orientation. The SVG travels with the saved snapshot for offline viewing. The log names any region codes that the catalogue could not match.</p></div>
-          </div>
-          <p class="note">The IAU whole-sky map uses J2000 constellation boundaries. <a href="https://cdsarc.cds.unistra.fr/viz-bin/cat/VI/49">CDS VI/49</a> · <a href="https://ofrohn.github.io/data/#constellation-boundaries">Olaf Frohn’s boundary polygons</a></p>
-          <details>
-            <summary>Registered operations (1)</summary>
-            <div class="table-wrap"><table>
-              <thead><tr><th scope="col">Operation</th><th scope="col">ID</th><th scope="col">Registry scope</th></tr></thead>
-              <tbody>
-              <tr><td>Highlight a region</td><td><code>highlight-region</code></td><td>FIELD_VALUE</td></tr>
               </tbody>
             </table></div>
           </details>

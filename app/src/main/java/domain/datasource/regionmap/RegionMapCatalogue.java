@@ -4,14 +4,12 @@ import dataset.DomainStorage;
 import domain.config.GeneratedProjectModelStore;
 import domain.runtime.WikidataDynamicObject;
 import domain.runtime.WikidataDynamicObjectJsonStore;
-import objectview.media.MediaValueData;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
@@ -24,10 +22,6 @@ public record RegionMapCatalogue(int width, int height, String background, Strin
 
     public RegionMapCatalogue {
         regions = regions == null ? Map.of() : Map.copyOf(regions);
-    }
-
-    public static List<String> names() {
-        return List.of(IAU_WHOLE_SKY);
     }
 
     /** Loads the ordinary saved domain and keeps its map projection within one consumer. */
@@ -93,17 +87,6 @@ public record RegionMapCatalogue(int width, int height, String background, Strin
     private static String key(String code) { return code.strip().toUpperCase(Locale.ROOT); }
 
     public String backgroundImage() { return imageUrl(svg(background)); }
-
-    public MediaValueData highlight(String code, String label) {
-        Boundary region = region(code);
-        if (region == null) return null;
-        String layers = """
-                %s
-                <path d="%s" fill="#78bdf5"/>
-                <path d="%s" fill="none" stroke="#1682c7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-                """.formatted(background, region.fillPath(), region.boundaryPath());
-        return new MediaValueData(label, imageUrl(svg(layers.stripTrailing())), true);
-    }
 
     private String svg(String layers) {
         return """

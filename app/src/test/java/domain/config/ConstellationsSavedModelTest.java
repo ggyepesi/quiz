@@ -10,7 +10,6 @@ import domain.datasource.api.SourceExecutionPlan;
 import domain.datasource.api.SourceRecipe;
 import domain.datasource.api.SourceValueKind;
 import domain.datasource.regionmap.OpenMap;
-import domain.datasource.regionmap.RegionMapDatasourceProvider;
 import wikidata.query.template.rule.RuleNodeQueryBuilder;
 
 import java.io.File;
@@ -25,7 +24,7 @@ class ConstellationsSavedModelTest {
     private static final File MODEL =
             new File("../data/wikidata/constellations/constellations.model.json");
 
-    @Test void theClassMapUsesTheSavedCodeAlongsideTheIndependentImageRecipe() throws Exception {
+    @Test void theClassMapUsesTheSavedCode() throws Exception {
         var model = new GeneratedProjectModelStore().load(MODEL);
         var constellation = model.findClass("Constellation");
         var binding = OpenMapBinding.of(constellation);
@@ -45,11 +44,6 @@ class ConstellationsSavedModelTest {
         assertTrue(ConfigurationReferenceInventory.of(model).referencesToField(constellation.fields().stream()
                 .filter(field -> field.name().equals("abbreviation")).findFirst().orElseThrow()).stream()
                 .anyMatch(reference -> reference.relation() == ConfigurationReferenceInventory.Relation.DATASOURCE_RECIPE_FIELD));
-        var image = constellation.fields().stream().filter(field -> field.name().equals("skyLocation"))
-                .findFirst().orElseThrow();
-        assertEquals(FieldType.IMAGE, image.type());
-        assertTrue(image.sourceBindings().stream().anyMatch(imageBinding ->
-                RegionMapDatasourceProvider.HIGHLIGHT_REGION.equals(imageBinding.recipe().operationId())));
     }
 
     @Test void theDeclarationIsRequiredAndItsImportDoesNotChangeTheSnapshotSignature() throws Exception {
