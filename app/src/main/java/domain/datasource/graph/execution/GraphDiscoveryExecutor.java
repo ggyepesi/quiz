@@ -105,6 +105,10 @@ public final class GraphDiscoveryExecutor {
             throw new IllegalArgumentException(
                     "Store, graph configuration and adjacency acquirer are required");
         }
+        if (configuration.qualifiedClosure() != null) {
+            throw new IllegalArgumentException(
+                    "Open this qualified closure in the History Graph app to run it with its saved evidence.");
+        }
         acquirer.validateRelations(relationsOf(configuration));
         List<EntityRef> initial = distinct(start);
         if (configuration.hierarchyScope() != null) {

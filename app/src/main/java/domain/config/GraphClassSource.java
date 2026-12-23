@@ -3,6 +3,7 @@ package domain.config;
 import domain.datasource.EntityRef;
 import domain.datasource.graph.GraphDiscoveryConfiguration;
 import domain.datasource.graph.GraphDiscoveryConfiguration.NextNode;
+import domain.datasource.graph.QualifiedClosureScope;
 import wikidata.WikidataIds;
 
 import java.util.List;
@@ -39,6 +40,9 @@ public final class GraphClassSource {
     private Value value = new Value(null, List.of(), null);
     @com.fasterxml.jackson.annotation.JsonIgnore
     private Value bound;
+    @com.fasterxml.jackson.annotation.JsonProperty("qualifiedClosure")
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    private QualifiedClosureScope qualifiedClosure;
 
     public GraphClassSource() {}
 
@@ -69,6 +73,10 @@ public final class GraphClassSource {
     }
 
     private Value current() { return bound == null ? value : bound; }
+
+    public QualifiedClosureScope qualifiedClosure() { return qualifiedClosure; }
+
+    public void qualifiedClosure(QualifiedClosureScope scope) { qualifiedClosure = scope; }
 
     public boolean acceptsStopInput() {
         return value.nextNodes().stream().filter(node -> node.repeatStop() != null).count() == 1;
@@ -154,7 +162,7 @@ public final class GraphClassSource {
 
     /** The record the executor takes, named by the class that declares it. */
     public GraphDiscoveryConfiguration configurationFor(String className) {
-        return new GraphDiscoveryConfiguration(className, startNode(), nextNodes(), hierarchyScope());
+        return new GraphDiscoveryConfiguration(className, startNode(), nextNodes(), hierarchyScope(), qualifiedClosure);
     }
 
     /** Resolve level references once, before the graph reaches the executor. */
@@ -166,7 +174,7 @@ public final class GraphClassSource {
                 ? hierarchyValue(project, inputs, owner) : current();
         return new GraphDiscoveryConfiguration(className, effective.startNode(), effective.nextNodes().stream()
                 .map(node -> node.levelCutoff() == null ? node : node.withResolvedLevels(levelOrder(project, node)))
-                .toList(), effective.hierarchyScope());
+                .toList(), effective.hierarchyScope(), qualifiedClosure);
     }
 
     public static List<EntityRef> levelOrder(GeneratedProjectModel project, NextNode node) {
@@ -197,14 +205,16 @@ public final class GraphClassSource {
     public GraphClassSource copy() {
         var copy = new GraphClassSource(value);
         copy.bound = bound;
+        copy.qualifiedClosure = qualifiedClosure;
         return copy;
     }
 
     @Override public boolean equals(Object other) {
-        return other instanceof GraphClassSource source && value.equals(source.value);
+        return other instanceof GraphClassSource source && value.equals(source.value)
+                && java.util.Objects.equals(qualifiedClosure, source.qualifiedClosure);
     }
 
     @Override public int hashCode() {
-        return value.hashCode();
+        return java.util.Objects.hash(value, qualifiedClosure);
     }
 }

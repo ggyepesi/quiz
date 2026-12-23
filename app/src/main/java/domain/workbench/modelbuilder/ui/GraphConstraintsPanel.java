@@ -546,6 +546,8 @@ final class GraphConstraintsPanel extends JPanel {
         run.setVisible(false);
     }
 
+    ClassHeaderEditor classHeader() { return header; }
+
     List<Consumer<GeneratedClassModel>> draftSections() {
         return List.of(header::writeEdits, identityEditor::writeEdits,
                 displayNameEditor::writeEdits, target -> target.graphSource(readGraph()));
@@ -574,7 +576,11 @@ final class GraphConstraintsPanel extends JPanel {
                         "The last node must be the graph's single output class; earlier nodes are Intermediate only");
             }
         }
-        return new GraphClassSource(start, nodes);
+        var graph = new GraphClassSource(start, nodes);
+        if (clazz != null && clazz.graphSource() != null) {
+            graph.qualifiedClosure(clazz.graphSource().qualifiedClosure());
+        }
+        return graph;
     }
 
     void applyEdits() {

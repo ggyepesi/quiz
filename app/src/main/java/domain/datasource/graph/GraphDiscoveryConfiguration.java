@@ -14,7 +14,12 @@ import java.util.List;
  * population members.
  */
 public record GraphDiscoveryConfiguration(String name, StartNode startNode, List<NextNode> nextNodes,
-        HierarchyScope hierarchyScope) {
+        HierarchyScope hierarchyScope, QualifiedClosureScope qualifiedClosure) {
+    public GraphDiscoveryConfiguration(String name, StartNode startNode, List<NextNode> nextNodes,
+            HierarchyScope hierarchyScope) {
+        this(name, startNode, nextNodes, hierarchyScope, null);
+    }
+
     public GraphDiscoveryConfiguration(String name, StartNode startNode, List<NextNode> nextNodes) {
         this(name, startNode, nextNodes, null);
     }
