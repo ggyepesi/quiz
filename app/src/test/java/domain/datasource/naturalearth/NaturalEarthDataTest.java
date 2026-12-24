@@ -84,9 +84,9 @@ class NaturalEarthDataTest {
                 """);
         var services = SourceRuntimeServices.builder()
                 .put(NaturalEarthDatasourceProvider.ID, NaturalEarthData.class, data).build();
-        var method = new NaturalEarthDatasourceProvider().operations().stream()
-                .filter(operation -> operation.id().equals(NaturalEarthDatasourceProvider.COUNTRY))
-                .map(MapViewOperation.class::cast).findFirst().orElseThrow();
+        var method = new domain.config.GeneratedProjectModel()
+                .datasourceMethod(NaturalEarthDatasourceProvider.ID, NaturalEarthDatasourceProvider.COUNTRY)
+                .resolve(domain.datasource.Datasources.standard(), MapViewOperation.class);
 
         assertEquals(List.of("Country", "Asia", "Europe", "World"),
                 method.extents("XX", services).stream().map(MapViewOperation.Extent::label).toList());

@@ -38,6 +38,7 @@ import domain.workbench.unified.ui.UnifiedWorkbenchPanel;
 import domain.workbench.ui.WorkbenchActionResultNavigator;
 
 import javax.swing.AbstractButton;
+import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
@@ -212,6 +213,8 @@ class PanelLayoutIsCheckedInTest {
                 describe(actual, "Datasources - NaturalEarth declaration", editor);
                 editor.edit(datasourceModel.datasourceMethod("natural-earth", "country"));
                 describe(actual, "Datasources - NaturalEarth.country declaration", editor);
+                editor.edit(datasourceModel.datasourceMethod("natural-earth", "waterBody"));
+                describe(actual, "Datasources - NaturalEarth.waterBody declaration", editor);
                 editor.edit(datasourceModel.datasourceMethod("OpenMap", "constellation"));
                 describe(actual, "Datasources - OpenMap.constellation declaration", editor);
                 editor.edit(datasourceModel.findDatasourceClass("Wikipedia"));
@@ -267,6 +270,16 @@ class PanelLayoutIsCheckedInTest {
             assertEquals("settlementsAlongTheRiver", find(reader, JComboBox.class,
                     combo -> "domain.datasource.parameter.settlementLinksField".equals(combo.getName())).getSelectedItem());
             describe(actual, "River - Open map field on demand", reader);
+
+            reader.edit(domain.config.OnDemandFields.declared(geography, geography.findClass("BodyOfWater")).getFirst());
+            assertTrue(reader.selectConfigurationDetail(FieldConfigurationProjection.PRIMARY));
+            var lakeLayer = find(reader, JButton.class,
+                    button -> "datasource.geometry-layer.ne_10m_lakes_europe.geojson.gz".equals(button.getName()));
+            var opened = new java.util.concurrent.atomic.AtomicReference<domain.config.DatasourceClass.Method>();
+            reader.onDatasourceMethod(opened::set);
+            lakeLayer.doClick(0);
+            assertEquals(geography.datasourceMethod("natural-earth", "waterBody"), opened.get());
+            describe(actual, "BodyOfWater - Open map field on demand", reader);
         });
         var settlements = countries.findClass("Country").fields().stream()
                 .filter(value -> value.name().equals("largestSettlements")).findFirst().orElseThrow();

@@ -6,7 +6,6 @@ import domain.build.DomainFinalization;
 import domain.compile.ProjectModelCompiler;
 import domain.compile.transform.OwnedComponents;
 import domain.config.FieldCardinality;
-import domain.config.DatasourceClass;
 import domain.config.DatasourceModelFixture;
 import domain.config.GeneratedProjectModel;
 import domain.config.GeneratedProjectModelStore;
@@ -153,8 +152,6 @@ class DomainAddressedSchemaTest {
         var country = model.getOrCreateClass("Place");
         model.rootClass(country);
         country.addField("code", FieldType.STRING, FieldCardinality.SINGLE);
-        model.replaceDatasourceClass(null, new DatasourceClass("NaturalEarth",
-                NaturalEarthDatasourceProvider.ID, List.of(NaturalEarthDatasourceProvider.COUNTRY)));
         DatasourceModelFixture.addMap(model, country, new SourceRecipe(
                 NaturalEarthDatasourceProvider.ID, NaturalEarthDatasourceProvider.COUNTRY,
                 Map.of(NaturalEarthDatasourceProvider.CODE_FIELD, "code")));

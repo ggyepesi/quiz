@@ -4,6 +4,7 @@ import domain.datasource.SettlementMapPoints;
 import domain.datasource.api.BindingScope;
 import domain.datasource.api.DatasourceOperation;
 import domain.datasource.api.DatasourceProvider;
+import domain.datasource.api.MapGeometryLayers;
 import domain.datasource.api.MapViewOperation;
 import domain.datasource.api.MapViewOperation.Appearance;
 import domain.datasource.api.MapViewOperation.AppearanceOptions;
@@ -32,6 +33,7 @@ import java.util.Collection;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Consumer;
 
 /**
  * Natural Earth: public-domain map data for saved outlines and map views.
@@ -63,9 +65,10 @@ public final class NaturalEarthDatasourceProvider implements DatasourceProvider 
     }
 
     private final List<DatasourceOperation> operations = List.of(
-            new CountryOutline(), new Country(), new Settlement(), new River(), new WaterBody(),
-            new Landform(NaturalEarthLandforms.Kind.PEAK), new Landform(NaturalEarthLandforms.Kind.MOUNTAIN_RANGE),
-            new Landform(NaturalEarthLandforms.Kind.DESERT));
+            new CountryOutline(), new Country(null), new Settlement(List.of()), new River(List.of()), new WaterBody(List.of()),
+            new Landform(NaturalEarthLandforms.Kind.PEAK, List.of()),
+            new Landform(NaturalEarthLandforms.Kind.MOUNTAIN_RANGE, List.of()),
+            new Landform(NaturalEarthLandforms.Kind.DESERT, List.of()));
 
     @Override public String id() { return ID; }
     @Override public String displayName() { return "Natural Earth"; }
@@ -100,8 +103,16 @@ public final class NaturalEarthDatasourceProvider implements DatasourceProvider 
         }
     }
 
-    private interface NaturalEarthMap extends MapViewOperation {
+    private interface NaturalEarthMap extends MapViewOperation.Layered {
         @Override default AppearanceOptions appearanceOptions() { return APPEARANCE; }
+
+        default List<MapGeometryLayers.Layer> declaredLayers(List<MapGeometryLayers.Layer> layers,
+                Consumer<MapGeometryLayers.Layer> validate) {
+            if (layers.isEmpty()) throw new IllegalArgumentException("Declare at least one geometry layer for " + displayName() + ".");
+            var ordered = MapGeometryLayers.ordered(layers);
+            ordered.forEach(validate);
+            return ordered;
+        }
 
         default List<InstanceField> featureFields() {
             return List.of(new InstanceField("source", ResultFieldKind.LINK),
@@ -159,7 +170,7 @@ public final class NaturalEarthDatasourceProvider implements DatasourceProvider 
         }
     }
 
-    private record Country() implements NaturalEarthMap {
+    private record Country(MapGeometryLayers.Layer geometryLayer) implements NaturalEarthMap {
         @Override public String id() { return COUNTRY; }
         @Override public String displayName() { return "NaturalEarth.country"; }
         @Override public String argumentName() { return "isoCode"; }
@@ -168,9 +179,17 @@ public final class NaturalEarthDatasourceProvider implements DatasourceProvider 
                     true, "", List.of(), "The saved two-letter ISO country code, such as HU."));
         }
 
+        @Override public Country withGeometryLayers(List<MapGeometryLayers.Layer> layers) {
+            return new Country(declaredLayers(layers, layer -> {
+                if (!NaturalEarthData.FILE.equals(layer.resource())) {
+                    throw new IllegalArgumentException("Choose the Natural Earth map subunits for " + displayName() + ".");
+                }
+            }).getFirst());
+        }
+
         @Override public boolean available(String value, SourceRuntimeServices services) throws IOException {
             String code = countryCode(value);
-            return code != null && services.require(ID, NaturalEarthData.class).cachedShapes()
+            return geometryLayer != null && code != null && services.require(ID, NaturalEarthData.class).cachedShapes()
                     .filter(shapes -> !shapes.countryRings(code).isEmpty()).isPresent();
         }
 
@@ -196,6 +215,7 @@ public final class NaturalEarthDatasourceProvider implements DatasourceProvider 
         }
 
         @Override public List<Extent> extents(String value, SourceRuntimeServices services) throws IOException {
+            if (geometryLayer == null) return List.of();
             String code = countryCode(value);
             var shapes = services.require(ID, NaturalEarthData.class).cachedShapes().orElse(null);
             if (code == null || shapes == null || shapes.countryRings(code).isEmpty()) return List.of();
@@ -212,6 +232,7 @@ public final class NaturalEarthDatasourceProvider implements DatasourceProvider 
 
         @Override public boolean supportsBlindExtent(String value, String extent, SourceRuntimeServices services)
                 throws IOException {
+            if (geometryLayer == null) return false;
             String code = countryCode(value);
             var shapes = services.require(ID, NaturalEarthData.class).cachedShapes().orElse(null);
             if (code == null || shapes == null || shapes.countryRings(code).isEmpty()) return false;
@@ -230,7 +251,7 @@ public final class NaturalEarthDatasourceProvider implements DatasourceProvider 
         @Override public Frame frame(String value, String extent, List<LinkedCard> context,
                 SourceRuntimeServices services, NaturalEarthOutlines.Shapes shapes, boolean blind) {
             String code = countryCode(value);
-            if (code == null) return null;
+            if (geometryLayer == null || code == null) return null;
             var map = switch (extent) {
                 case "", "country" -> NaturalEarthOutlines.countryMap(shapes, code);
                 case "world" -> NaturalEarthOutlines.worldMap(shapes, code);
@@ -240,10 +261,11 @@ public final class NaturalEarthDatasourceProvider implements DatasourceProvider 
                 }
             };
             if (map == null) return null;
+            var source = sourceOf(geometryLayer);
             var fields = new LinkedHashMap<String, Object>();
             fields.put("isoCode", code.toUpperCase(Locale.ROOT));
             fields.put("bounds", shapes.countryBounds(code));
-            fields.put("source", boundarySource().url());
+            fields.put("source", sourceLink(source));
             var label = shapes.labels().get(code);
             if (label != null) {
                 fields.put("name", label.name());
@@ -251,7 +273,7 @@ public final class NaturalEarthDatasourceProvider implements DatasourceProvider 
                 fields.put("longitude", label.longitude());
             }
             var result = new Result(map.viewBox(), null, map.land(), new Area(map.outline(), null),
-                    null, null, map.outsideFrame(), boundarySource(), null).withInstanceFields(fields, map.labels());
+                    null, null, map.outsideFrame(), source, null).withInstanceFields(fields, map.labels());
             int maxPlaceRank = switch (extent) {
                 case "", "country" -> 8;
                 case "world" -> 2;
@@ -262,30 +284,48 @@ public final class NaturalEarthDatasourceProvider implements DatasourceProvider 
         }
     }
 
-    private record Settlement() implements NaturalEarthMap {
+    private record Settlement(List<MapGeometryLayers.Layer> geometryLayers) implements NaturalEarthMap {
         @Override public String id() { return SETTLEMENT; }
         @Override public String displayName() { return "NaturalEarth.settlement"; }
         @Override public String argumentName() { return "wikidataId"; }
         @Override public String argumentLabel() { return "Saved Wikidata ID"; }
+
+        @Override public Settlement withGeometryLayers(List<MapGeometryLayers.Layer> layers) {
+            return new Settlement(declaredLayers(layers, layer -> {
+                if (!SettlementMapPoints.supports(layer.resource())) {
+                    throw new IllegalArgumentException("Choose a bundled settlement coordinate source for " + layer.name() + ".");
+                }
+            }));
+        }
 
         @Override public List<InstanceField> featureFields() {
             return pointFields();
         }
 
         @Override public boolean available(String qid, SourceRuntimeServices services) throws IOException {
-            return services.require(ID, SettlementMapPoints.class).match(qid) != null
+            return point(qid, services) != null
                     && services.require(ID, NaturalEarthData.class).cachedShapes().isPresent();
         }
 
         @Override public Frame frame(String qid, String extent, List<LinkedCard> context,
                 SourceRuntimeServices services, NaturalEarthOutlines.Shapes shapes, boolean blind) {
-            var point = services.require(ID, SettlementMapPoints.class).match(qid);
-            return point == null ? null : pointFrame(shapes, point.longitude(), point.latitude(),
-                    new Source(point.sourceLabel(), point.sourceUrl(), null));
+            var match = point(qid, services);
+            return match == null ? null : pointFrame(shapes, match.geometry().longitude(), match.geometry().latitude(), source(match));
+        }
+
+        private MapGeometryLayers.Match<SettlementMapPoints.Point> point(String qid, SourceRuntimeServices services) {
+            return geometryLayers.isEmpty() ? null : services.require(ID, SettlementMapPoints.class).match(geometryLayers, qid);
+        }
+
+        private static Source source(MapGeometryLayers.Match<SettlementMapPoints.Point> match) {
+            var point = match.geometry();
+            var layer = match.layer();
+            String label = point.sourceLabel() == null ? layer.name() : layer.name() + " · " + point.sourceLabel();
+            return new Source(label, point.sourceUrl() == null ? layer.sourceUrl() : point.sourceUrl(), null);
         }
     }
 
-    private record River() implements NaturalEarthMap {
+    private record River(List<MapGeometryLayers.Layer> geometryLayers) implements NaturalEarthMap {
         private static final List<ParameterDescriptor> CONTEXT_ARGUMENTS = List.of(
                 new ParameterDescriptor("countryLinksField", "Country links", ParameterDescriptor.Kind.MODEL_FIELD,
                         false, "", List.of(), "Saved links to country cards to show on the river map."),
@@ -298,17 +338,25 @@ public final class NaturalEarthDatasourceProvider implements DatasourceProvider 
         @Override public String argumentLabel() { return "Saved Wikidata ID"; }
         @Override public List<ParameterDescriptor> contextArguments() { return CONTEXT_ARGUMENTS; }
 
+        @Override public River withGeometryLayers(List<MapGeometryLayers.Layer> layers) {
+            return new River(declaredLayers(layers, layer -> {
+                if (!NaturalEarthRiverCourses.supports(layer.resource())) {
+                    throw new IllegalArgumentException("Choose a bundled river course layer for " + layer.name() + ".");
+                }
+            }));
+        }
+
         @Override public boolean available(String qid, SourceRuntimeServices services) throws IOException {
-            return NaturalEarthRiverCourses.bundled().courses().containsKey(qid)
+            return course(qid) != null
                     && services.require(ID, NaturalEarthData.class).cachedShapes().isPresent();
         }
 
         @Override public Frame frame(String qid, String extent, List<LinkedCard> context,
                 SourceRuntimeServices services, NaturalEarthOutlines.Shapes shapes, boolean blind) {
-            var course = NaturalEarthRiverCourses.bundled().courses().get(qid);
-            if (course == null) return null;
-            var map = NaturalEarthOutlines.courseMap(shapes, course);
-            var source = new Source("River course", course.sourceUrl(), null);
+            var match = course(qid);
+            if (match == null) return null;
+            var map = NaturalEarthOutlines.courseMap(shapes, match.geometry());
+            var source = sourceOf(match.layer());
             var features = new ArrayList<Feature>();
             for (var link : context) {
                 var feature = feature(link, map, shapes, services);
@@ -320,6 +368,14 @@ public final class NaturalEarthDatasourceProvider implements DatasourceProvider 
             return new Frame(result, map.grid());
         }
 
+        private MapGeometryLayers.Match<NaturalEarthRiverCourses.Course> course(String qid) {
+            if (geometryLayers.isEmpty()) return null;
+            var course = NaturalEarthRiverCourses.bundled().courses().get(qid);
+            // The retained course has one known source layer, even when the upstream files overlap.
+            return course == null ? null : MapGeometryLayers.match(geometryLayers,
+                    layer -> layer.resource().equals(course.layer()) ? course : null);
+        }
+
         private static Feature feature(LinkedCard link, NaturalEarthOutlines.CourseFrame map,
                 NaturalEarthOutlines.Shapes shapes, SourceRuntimeServices services) {
             if (link.method() instanceof Country) {
@@ -328,57 +384,68 @@ public final class NaturalEarthDatasourceProvider implements DatasourceProvider 
                 return area == null ? null : new Feature(link.card(), link.name(), area.outline(), null,
                         area.viewBox(), null);
             }
-            if (link.method() instanceof Settlement) {
-                var location = services.require(ID, SettlementMapPoints.class).match(link.argument());
-                if (location == null) return null;
+            if (link.method() instanceof Settlement settlement) {
+                var match = settlement.point(link.argument(), services);
+                if (match == null) return null;
+                var location = match.geometry();
                 var point = map.point(location.longitude(), location.latitude());
                 return point == null ? null : new Feature(link.card(), link.name(), null, point.point(),
-                        point.viewBox(), new Source(location.sourceLabel(), location.sourceUrl(), null));
+                        point.viewBox(), Settlement.source(match));
             }
             return null;
         }
     }
 
-    private record WaterBody() implements NaturalEarthMap {
+    private record WaterBody(List<MapGeometryLayers.Layer> geometryLayers) implements NaturalEarthMap {
         @Override public String id() { return WATER_BODY; }
         @Override public String displayName() { return "NaturalEarth.waterBody"; }
         @Override public String argumentName() { return "wikidataId"; }
         @Override public String argumentLabel() { return "Saved Wikidata ID"; }
 
+        @Override public WaterBody withGeometryLayers(List<MapGeometryLayers.Layer> layers) {
+            return new WaterBody(declaredLayers(layers, NaturalEarthPolygonLayers::validate));
+        }
+
         @Override public boolean available(String qid, SourceRuntimeServices services) throws IOException {
-            return NaturalEarthWaterBodies.match(qid) != null
+            return NaturalEarthPolygonLayers.match(geometryLayers, qid) != null
                     && services.require(ID, NaturalEarthData.class).cachedShapes().isPresent();
         }
 
         @Override public Frame frame(String qid, String extent, List<LinkedCard> context,
                 SourceRuntimeServices services, NaturalEarthOutlines.Shapes shapes, boolean blind) {
-            var body = NaturalEarthWaterBodies.match(qid);
-            return body == null ? null : areaFrame(shapes, body.rings(), new Source("Water body outline", body.sourceUrl(), null));
+            var match = NaturalEarthPolygonLayers.match(geometryLayers, qid);
+            return match == null ? null : areaFrame(shapes, match.geometry(), sourceOf(match.layer()));
         }
     }
 
-    private record Landform(NaturalEarthLandforms.Kind kind) implements NaturalEarthMap {
+    private record Landform(NaturalEarthLandforms.Kind kind, List<MapGeometryLayers.Layer> geometryLayers)
+            implements NaturalEarthMap {
         @Override public String id() { return kind.method; }
         @Override public String displayName() { return "NaturalEarth." + kind.method; }
         @Override public String argumentName() { return "wikidataId"; }
         @Override public String argumentLabel() { return "Saved Wikidata ID"; }
+
+        @Override public Landform withGeometryLayers(List<MapGeometryLayers.Layer> layers) {
+            return new Landform(kind, declaredLayers(layers, NaturalEarthPolygonLayers::validate));
+        }
 
         @Override public List<InstanceField> featureFields() {
             return kind == NaturalEarthLandforms.Kind.PEAK ? pointFields() : NaturalEarthMap.super.featureFields();
         }
 
         @Override public boolean available(String qid, SourceRuntimeServices services) throws IOException {
-            return NaturalEarthLandforms.match(kind, qid) != null
+            return NaturalEarthLandforms.match(kind, geometryLayers, qid) != null
                     && services.require(ID, NaturalEarthData.class).cachedShapes().isPresent();
         }
 
         @Override public Frame frame(String qid, String extent, List<LinkedCard> context,
                 SourceRuntimeServices services, NaturalEarthOutlines.Shapes shapes, boolean blind) {
-            var source = new Source(kind.sourceLabel, kind.sourceUrl(), null);
-            return switch (NaturalEarthLandforms.match(kind, qid)) {
+            var match = NaturalEarthLandforms.match(kind, geometryLayers, qid);
+            if (match == null) return null;
+            var source = sourceOf(match.layer());
+            return switch (match.geometry()) {
                 case NaturalEarthLandforms.Point point -> pointFrame(shapes, point.longitude(), point.latitude(), source);
                 case NaturalEarthLandforms.Area area -> areaFrame(shapes, area.rings(), source);
-                case null -> null;
             };
         }
     }
@@ -409,9 +476,17 @@ public final class NaturalEarthDatasourceProvider implements DatasourceProvider 
     /** A method's own values plus its declared source and context-source links. */
     private static Map<String, Object> citedFields(MapViewOperation.Source source, Map<String, Object> values) {
         var fields = new LinkedHashMap<String, Object>(values);
-        if (source.url() != null) fields.put("source", source.url());
+        fields.put("source", sourceLink(source));
         fields.put("contextSource", boundarySource().url());
         return fields;
+    }
+
+    private static Source sourceOf(MapGeometryLayers.Layer layer) {
+        return new Source(layer.name(), layer.sourceUrl(), null);
+    }
+
+    private static String sourceLink(Source source) {
+        return source.label() + "|" + source.url();
     }
 
     private static MapViewOperation.Source boundarySource() {

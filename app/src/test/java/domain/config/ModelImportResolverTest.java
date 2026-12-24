@@ -29,7 +29,7 @@ class ModelImportResolverTest {
         var naturalEarth = catalogue.findDatasourceClass("NaturalEarth");
         assertFalse(naturalEarth.isImported());
         var renamed = new DatasourceClass("InstalledMaps", naturalEarth.providerId(), naturalEarth.methodIds(),
-                "", naturalEarth.instanceFieldIds());
+                "", naturalEarth.instanceFieldIds(), false, naturalEarth.geometryLayers());
         catalogue.replaceDatasourceClass(naturalEarth, renamed);
         store.save(catalogue, catalogueFile);
         assertTrue(store.load(catalogueFile).datasourceClasses().stream().noneMatch(DatasourceClass::isImported));
@@ -41,6 +41,8 @@ class ModelImportResolverTest {
         store.save(fresh, otherFile);
         var reopened = store.load(otherFile);
         assertEquals("InstalledMaps", reopened.datasourceMethod("natural-earth", "country").owner().name());
+        assertEquals(naturalEarth.geometryLayers().get("waterBody"),
+                reopened.datasourceMethod("natural-earth", "waterBody").geometryLayers());
         assertTrue(reopened.findDatasourceClass("InstalledMaps").isSystem());
     }
 

@@ -5,10 +5,13 @@ import domain.config.GeneratedProjectModel;
 import domain.datasource.Datasources;
 import domain.datasource.api.DatasourceOperation;
 import domain.datasource.api.DatasourceProvider;
+import domain.datasource.api.MapGeometryLayers;
 import domain.datasource.api.MapViewOperation;
 import domain.datasource.api.SourceEffect;
 import domain.datasource.api.SourceValueKind;
 import objectview.utils.swing.GridBagUtils;
+import objectview.utils.BrowserLauncher;
+import process.swing.Dialogs;
 
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
@@ -20,13 +23,19 @@ import javax.swing.JList;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
+import javax.swing.JTable;
 import javax.swing.JTextField;
+import javax.swing.table.DefaultTableModel;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Font;
 import java.awt.GridBagLayout;
+import java.awt.Dimension;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.stream.IntStream;
 import java.util.stream.Collectors;
 
@@ -116,6 +125,27 @@ final class DatasourceClassEditor extends JPanel {
             showFields(content, "Fields it fills", method.owner().instanceFields(Datasources.standard()).stream()
                     .filter(factory.instanceFields()::contains).toList());
         }
+        if (operation instanceof MapViewOperation.Layered) {
+            var geometry = section(content, "Geometry layers");
+            showGeometryLayers(geometry, method.geometryLayers(), MapGeometryLayers.Layer::sourceUrl,
+                    layer -> BrowserLauncher.open(layer.sourceUrl()));
+        }
+    }
+
+    static void showGeometryLayers(JPanel geometry, List<MapGeometryLayers.Layer> layers,
+            Function<MapGeometryLayers.Layer, String> tooltip, Consumer<MapGeometryLayers.Layer> open) {
+        geometry.removeAll();
+        for (int row = 0; row < layers.size(); row++) {
+            var layer = layers.get(row);
+            var link = new JButton(layer.name());
+            link.setName("datasource.geometry-layer." + layer.resource());
+            link.setToolTipText(tooltip.apply(layer));
+            link.addActionListener(event -> open.accept(layer));
+            GridBagUtils.labeledRow(geometry, row, "Priority " + layer.priority(), link);
+        }
+        if (layers.isEmpty()) GridBagUtils.labeledRow(geometry, 0, "", new JLabel("None declared"));
+        geometry.revalidate();
+        geometry.repaint();
     }
 
     private static void showFields(JPanel content, String title, List<MapViewOperation.InstanceField> fields) {
@@ -202,6 +232,24 @@ final class DatasourceClassEditor extends JPanel {
         var fieldLabel = new JLabel("Instance fields");
         var fieldChoices = new JScrollPane(fields);
         GridBagUtils.labeledRow(form, 3, fieldLabel, fieldChoices);
+        var layersByProvider = new LinkedHashMap<String, LinkedHashMap<String, List<MapGeometryLayers.Layer>>>();
+        if (original != null) layersByProvider.put(original.providerId(), new LinkedHashMap<>(original.geometryLayers()));
+        var geometryMethods = new JComboBox<String>();
+        var editGeometry = new JButton("Edit layers…");
+        var geometry = new JPanel(new BorderLayout(6, 0));
+        geometry.add(geometryMethods, BorderLayout.CENTER);
+        geometry.add(editGeometry, BorderLayout.EAST);
+        var geometryLabel = new JLabel("Geometry layers");
+        GridBagUtils.labeledRow(form, 4, geometryLabel, geometry);
+        editGeometry.addActionListener(event -> {
+            var provider = (String) providers.getSelectedItem();
+            var method = (String) geometryMethods.getSelectedItem();
+            if (method == null) return;
+            var drafts = layersByProvider.computeIfAbsent(provider, ignored -> new LinkedHashMap<>());
+            var factory = registry.require(provider, method, MapViewOperation.Layered.class);
+            var revised = editLayers(form, factory, drafts.getOrDefault(method, List.of()));
+            if (revised != null) drafts.put(method, revised);
+        });
         Runnable refreshFields = () -> {
             var provider = (String) providers.getSelectedItem();
             var offered = new DatasourceClass(name.getText(), provider, methods.getSelectedValuesList())
@@ -215,6 +263,14 @@ final class DatasourceClassEditor extends JPanel {
             fields.setSelectedIndices(IntStream.range(0, offered.size())
                     .filter(index -> selected.contains(offered.get(index)) || !previouslyOffered.contains(offered.get(index)))
                     .toArray());
+            var previousMethod = geometryMethods.getSelectedItem();
+            geometryMethods.removeAllItems();
+            methods.getSelectedValuesList().stream()
+                    .filter(id -> registry.operation(provider, id, MapViewOperation.Layered.class).isPresent())
+                    .forEach(geometryMethods::addItem);
+            if (previousMethod != null) geometryMethods.setSelectedItem(previousMethod);
+            geometry.setVisible(geometryMethods.getItemCount() > 0);
+            geometryLabel.setVisible(geometry.isVisible());
         };
         methods.addListSelectionListener(event -> {
             if (!event.getValueIsAdjusting()) refreshFields.run();
@@ -239,10 +295,65 @@ final class DatasourceClassEditor extends JPanel {
         while (JOptionPane.showConfirmDialog(parent, form, "Datasource class",
                 JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) == JOptionPane.OK_OPTION) {
             if (!name.getText().isBlank() && !methods.isSelectionEmpty()) {
-                return new DatasourceClass(name.getText(), (String) providers.getSelectedItem(),
-                        methods.getSelectedValuesList(), "", fields.getSelectedValuesList());
+                var provider = (String) providers.getSelectedItem();
+                var selectedMethods = methods.getSelectedValuesList();
+                var layers = new LinkedHashMap<>(layersByProvider.getOrDefault(provider, new LinkedHashMap<>()));
+                layers.keySet().retainAll(selectedMethods);
+                var result = new DatasourceClass(name.getText(), provider, selectedMethods,
+                        "", fields.getSelectedValuesList(), false, layers);
+                try {
+                    for (var method : result.methods()) method.resolve(registry, DatasourceOperation.class);
+                    return result;
+                } catch (IllegalArgumentException invalid) {
+                    Dialogs.showMessage(form, invalid.getMessage(), "Datasource class", JOptionPane.WARNING_MESSAGE);
+                    continue;
+                }
             }
             JOptionPane.showMessageDialog(parent, "Enter a class name and select at least one method.");
+        }
+        return null;
+    }
+
+    private static List<MapGeometryLayers.Layer> editLayers(Component parent, MapViewOperation.Layered factory,
+            List<MapGeometryLayers.Layer> layers) {
+        var rows = new DefaultTableModel(new String[]{"Priority", "Layer", "Bundled file", "Source link"}, 0);
+        layers.forEach(layer -> rows.addRow(new Object[]{layer.priority(), layer.name(), layer.resource(), layer.sourceUrl()}));
+        var table = new JTable(rows);
+        table.setPreferredScrollableViewportSize(new Dimension(710, 125));
+        var panel = new JPanel(new BorderLayout(0, 6));
+        panel.add(new JLabel("Priority 1 is checked first. Layers with the same priority are checked together."), BorderLayout.NORTH);
+        panel.add(new JScrollPane(table), BorderLayout.CENTER);
+        var actions = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEADING));
+        var add = new JButton("Add layer");
+        add.addActionListener(event -> rows.addRow(new Object[]{1, "", "", ""}));
+        var remove = new JButton("Remove layer");
+        remove.setEnabled(false);
+        table.getSelectionModel().addListSelectionListener(event -> remove.setEnabled(table.getSelectedRow() >= 0));
+        remove.addActionListener(event -> {
+            if (table.isEditing()) table.getCellEditor().cancelCellEditing();
+            int row = table.getSelectedRow();
+            if (row >= 0) rows.removeRow(row);
+        });
+        actions.add(add);
+        actions.add(remove);
+        panel.add(actions, BorderLayout.SOUTH);
+        String title = factory.displayName() + " geometry layers";
+        while (Dialogs.confirmResizable(parent, panel, title, null, null) == JOptionPane.OK_OPTION) {
+            if (table.isEditing() && !table.getCellEditor().stopCellEditing()) continue;
+            try {
+                var configured = new ArrayList<MapGeometryLayers.Layer>();
+                for (int row = 0; row < rows.getRowCount(); row++) {
+                    configured.add(new MapGeometryLayers.Layer(Integer.parseInt(rows.getValueAt(row, 0).toString().strip()),
+                            rows.getValueAt(row, 1).toString(), rows.getValueAt(row, 2).toString(), rows.getValueAt(row, 3).toString()));
+                }
+                var ordered = MapGeometryLayers.ordered(configured);
+                factory.withGeometryLayers(ordered);
+                return ordered;
+            } catch (NumberFormatException invalid) {
+                Dialogs.showMessage(parent, "Enter a whole number for each priority.", title, JOptionPane.WARNING_MESSAGE);
+            } catch (IllegalArgumentException invalid) {
+                Dialogs.showMessage(parent, invalid.getMessage(), title, JOptionPane.WARNING_MESSAGE);
+            }
         }
         return null;
     }

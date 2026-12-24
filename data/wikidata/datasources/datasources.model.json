@@ -10,7 +10,97 @@
     "name" : "NaturalEarth",
     "providerId" : "natural-earth",
     "methodIds" : [ "java.util.ImmutableCollections$ListN", [ "country", "settlement", "river", "waterBody", "peak", "mountainRange", "desert" ] ],
-    "instanceFieldIds" : [ "java.util.ImmutableCollections$ListN", [ "map", "isoCode", "name", "latitude", "longitude", "bounds", "source", "contextSource", "reliefSource", "placeNamesSource" ] ]
+    "instanceFieldIds" : [ "java.util.ImmutableCollections$ListN", [ "map", "isoCode", "name", "latitude", "longitude", "bounds", "source", "contextSource", "reliefSource", "placeNamesSource" ] ],
+    "geometryLayers" : {
+      "@class" : "java.util.ImmutableCollections$MapN",
+      "country" : [ "java.util.ImmutableCollections$List12", [ {
+        "priority" : 1,
+        "name" : "Natural Earth map subunits",
+        "resource" : "ne_10m_admin_0_map_subunits.geojson",
+        "sourceUrl" : "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_10m_admin_0_map_subunits.geojson"
+      } ] ],
+      "settlement" : [ "java.util.ImmutableCollections$ListN", [ {
+        "priority" : 1,
+        "name" : "Natural Earth populated places",
+        "resource" : "settlement-points.json",
+        "sourceUrl" : "https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-populated-places/"
+      }, {
+        "priority" : 2,
+        "name" : "Wikidata coordinate (P625)",
+        "resource" : "settlement-coordinates.json",
+        "sourceUrl" : "https://www.wikidata.org/wiki/Property:P625"
+      }, {
+        "priority" : 3,
+        "name" : "Reviewed settlement points",
+        "resource" : "reviewed-settlement-points.json",
+        "sourceUrl" : "https://github.com/ggyepesi/quiz/blob/main/app/src/main/resources/domain/datasource/reviewed-settlement-points.json"
+      } ] ],
+      "river" : [ "java.util.ImmutableCollections$ListN", [ {
+        "priority" : 1,
+        "name" : "Global rivers and lake centerlines",
+        "resource" : "ne_10m_rivers_lake_centerlines_scale_rank.geojson",
+        "sourceUrl" : "https://github.com/nvkelso/natural-earth-vector/blob/v5.1.2/geojson/ne_10m_rivers_lake_centerlines_scale_rank.geojson"
+      }, {
+        "priority" : 2,
+        "name" : "Regional rivers — Australia",
+        "resource" : "ne_10m_rivers_australia.geojson",
+        "sourceUrl" : "https://github.com/nvkelso/natural-earth-vector/blob/v5.1.2/geojson/ne_10m_rivers_australia.geojson"
+      }, {
+        "priority" : 2,
+        "name" : "Regional rivers — Europe",
+        "resource" : "ne_10m_rivers_europe.geojson",
+        "sourceUrl" : "https://github.com/nvkelso/natural-earth-vector/blob/v5.1.2/geojson/ne_10m_rivers_europe.geojson"
+      }, {
+        "priority" : 2,
+        "name" : "Regional rivers — North America",
+        "resource" : "ne_10m_rivers_north_america.geojson",
+        "sourceUrl" : "https://github.com/nvkelso/natural-earth-vector/blob/v5.1.2/geojson/ne_10m_rivers_north_america.geojson"
+      } ] ],
+      "peak" : [ "java.util.ImmutableCollections$List12", [ {
+        "priority" : 1,
+        "name" : "Elevation points",
+        "resource" : "ne_10m_geography_regions_elevation_points.geojson.gz",
+        "sourceUrl" : "https://github.com/nvkelso/natural-earth-vector/blob/v5.1.2/geojson/ne_10m_geography_regions_elevation_points.geojson"
+      } ] ],
+      "mountainRange" : [ "java.util.ImmutableCollections$List12", [ {
+        "priority" : 1,
+        "name" : "Physical region polygons",
+        "resource" : "ne_10m_geography_regions_polys.geojson.gz",
+        "sourceUrl" : "https://github.com/nvkelso/natural-earth-vector/blob/v5.1.2/geojson/ne_10m_geography_regions_polys.geojson"
+      } ] ],
+      "desert" : [ "java.util.ImmutableCollections$List12", [ {
+        "priority" : 1,
+        "name" : "Physical region polygons",
+        "resource" : "ne_10m_geography_regions_polys.geojson.gz",
+        "sourceUrl" : "https://github.com/nvkelso/natural-earth-vector/blob/v5.1.2/geojson/ne_10m_geography_regions_polys.geojson"
+      } ] ],
+      "waterBody" : [ "java.util.ImmutableCollections$ListN", [ {
+        "priority" : 1,
+        "name" : "Global lakes and reservoirs",
+        "resource" : "ne_10m_lakes.geojson.gz",
+        "sourceUrl" : "https://github.com/nvkelso/natural-earth-vector/blob/v5.1.2/geojson/ne_10m_lakes.geojson"
+      }, {
+        "priority" : 1,
+        "name" : "Marine areas",
+        "resource" : "ne_10m_geography_marine_polys.geojson.gz",
+        "sourceUrl" : "https://github.com/nvkelso/natural-earth-vector/blob/v5.1.2/geojson/ne_10m_geography_marine_polys.geojson"
+      }, {
+        "priority" : 2,
+        "name" : "Regional lakes — Australia",
+        "resource" : "ne_10m_lakes_australia.geojson.gz",
+        "sourceUrl" : "https://github.com/nvkelso/natural-earth-vector/blob/v5.1.2/geojson/ne_10m_lakes_australia.geojson"
+      }, {
+        "priority" : 2,
+        "name" : "Regional lakes — Europe",
+        "resource" : "ne_10m_lakes_europe.geojson.gz",
+        "sourceUrl" : "https://github.com/nvkelso/natural-earth-vector/blob/v5.1.2/geojson/ne_10m_lakes_europe.geojson"
+      }, {
+        "priority" : 2,
+        "name" : "Regional lakes — North America",
+        "resource" : "ne_10m_lakes_north_america.geojson.gz",
+        "sourceUrl" : "https://github.com/nvkelso/natural-earth-vector/blob/v5.1.2/geojson/ne_10m_lakes_north_america.geojson"
+      } ] ]
+    }
   }, {
     "name" : "OpenMap",
     "providerId" : "OpenMap",

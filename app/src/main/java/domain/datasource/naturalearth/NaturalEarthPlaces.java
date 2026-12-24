@@ -18,6 +18,7 @@ public record NaturalEarthPlaces(String source, String license, Map<String, List
     public record Point(String name, double longitude, double latitude) { }
 
     public static final String PAGE = "https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-populated-places/";
+    public static final String RESOURCE = "settlement-points.json";
 
     public static NaturalEarthPlaces bundled() {
         return Bundled.CATALOGUE;
@@ -59,7 +60,7 @@ public record NaturalEarthPlaces(String source, String license, Map<String, List
         private static final NaturalEarthPlaces CATALOGUE = load();
 
         private static NaturalEarthPlaces load() {
-            try (var stream = NaturalEarthPlaces.class.getResourceAsStream("settlement-points.json")) {
+            try (var stream = NaturalEarthPlaces.class.getResourceAsStream(RESOURCE)) {
                 if (stream == null) throw new IOException("Missing Natural Earth settlement points.");
                 return new ObjectMapper().readValue(stream, NaturalEarthPlaces.class);
             } catch (IOException failure) {

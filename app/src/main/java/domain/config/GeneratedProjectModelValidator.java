@@ -86,6 +86,12 @@ public final class GeneratedProjectModelValidator {
                 if (datasources.operation(declaration.providerId(), method.operationId(), DatasourceOperation.class)
                         .flatMap(DatasourceOperation::methodDeclaration).isEmpty()) {
                     problems.add(Problem.error(declaration.name(), "Unknown datasource method " + method.reference() + "."));
+                } else {
+                    try {
+                        method.resolve(datasources, DatasourceOperation.class);
+                    } catch (IllegalArgumentException invalid) {
+                        problems.add(Problem.error(declaration.name() + "." + method, invalid.getMessage()));
+                    }
                 }
             }
         }

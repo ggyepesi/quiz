@@ -2,9 +2,11 @@ package quiz.web;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import dataset.DomainStorage;
+import domain.config.DatasourceClass;
 import domain.config.DatasourceModelFixture;
 import domain.config.GeneratedProjectModelStore;
 import domain.config.OpenMapBinding;
+import domain.datasource.api.MapGeometryLayers;
 import domain.datasource.naturalearth.NaturalEarthData;
 import domain.datasource.naturalearth.NaturalEarthMapFixture;
 import domain.runtime.WikidataDynamicObject;
@@ -21,6 +23,7 @@ import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 
 import static quiz.web.OpenMapServingTest.hasMap;
@@ -30,9 +33,67 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class WaterBodyMapServingTest {
-    @Test void matchingSavedLakeAndSeaCardsShowTheirPolygonAndItsSource(@TempDir Path temp) throws Exception {
+    @Test void savedWaterBodyCardsUsePrimaryOutlinesBeforeRegionalLakeFallbacks(@TempDir Path temp) throws Exception {
         var storage = DomainStorage.in(temp.toFile());
         DatasourceModelFixture.copyTo(storage);
+        var server = serveGeography(storage, List.of(water("Q6383", "Lake Balaton"),
+                water("Q166", "Black Sea"), water("Q15523", "Lake Como"), water("Q14381", "Lake Lucerne"),
+                water("Q329266", "Crater Lake"), water("Q14638254", "Percival Lakes"),
+                water("Q2639916", "Lake Mogotoyevo"), water("Q999999999", "Lake Balaton")));
+        try (var http = HttpClient.newHttpClient()) {
+            var lake = checkMap(http, server, "Q6383", "ne_10m_lakes.geojson");
+            var sea = checkMap(http, server, "Q166", "ne_10m_geography_marine_polys.geojson");
+            assertNotEquals(lake.path("area"), sea.path("area"));
+            checkMap(http, server, "Q15523", "ne_10m_lakes.geojson");
+            var lucerne = checkMap(http, server, "Q14381", "ne_10m_lakes_europe.geojson");
+            var crater = checkMap(http, server, "Q329266", "ne_10m_lakes_north_america.geojson");
+            assertEquals("Regional lakes — Europe", lucerne.at("/presentation/fields/1/label").asText());
+            assertEquals("Regional lakes — North America", crater.at("/presentation/fields/1/label").asText());
+            assertNotEquals(lucerne.path("area"), crater.path("area"));
+            checkMap(http, server, "Q14638254", "ne_10m_lakes_australia.geojson");
+            NaturalEarthMapFixture.writeRelief(NaturalEarthData.in(storage).cacheFile().getParent().getParent());
+            var styled = get(http, server,
+                    "/api/map/Q6383?type=Geography%3ABodyOfWater&background=shaded-relief&placeNames=true", 200);
+            assertEquals(lake.path("area"), styled.path("area"));
+            assertTrue(styled.at("/background/terrain").asBoolean());
+            assertTrue(styled.at("/appearance/placeNames").asBoolean());
+            assertEquals("placeNamesSource", styled.at("/presentation/fieldTabs/1/fields/3").asText());
+            for (String id : List.of("Q2639916", "Q999999999")) {
+                assertFalse(hasMap(get(http, server, "/api/viewable/Geography:BodyOfWater/" + id, 200)));
+                get(http, server, "/api/map/" + id + "?type=Geography%3ABodyOfWater", 404);
+            }
+        } finally {
+            server.stop();
+        }
+    }
+
+    @Test void changingTheSavedDatasourceLayersChangesMapAvailabilityAndPriority(@TempDir Path temp) throws Exception {
+        var storage = DomainStorage.in(temp.toFile());
+        DatasourceModelFixture.copyTo(storage);
+        var store = new GeneratedProjectModelStore();
+        var catalogue = store.load(storage.modelFile("Datasources"));
+        var original = catalogue.findDatasourceClass("NaturalEarth");
+        var revised = original.geometryLayers().get("waterBody").stream()
+                .filter(layer -> !layer.resource().equals("ne_10m_lakes_north_america.geojson.gz"))
+                .map(layer -> new MapGeometryLayers.Layer(3 - layer.priority(), layer.name(), layer.resource(), layer.sourceUrl()))
+                .toList();
+        var geometry = new LinkedHashMap<>(original.geometryLayers());
+        geometry.put("waterBody", revised);
+        catalogue.replaceDatasourceClass(original, new DatasourceClass(original.name(), original.providerId(),
+                original.methodIds(), "", original.instanceFieldIds(), false, geometry));
+        store.save(catalogue, storage.modelFile("Datasources"));
+
+        var server = serveGeography(storage, List.of(water("Q15523", "Lake Como"), water("Q329266", "Crater Lake")));
+        try (var http = HttpClient.newHttpClient()) {
+            checkMap(http, server, "Q15523", "ne_10m_lakes_europe.geojson");
+            assertFalse(hasMap(get(http, server, "/api/viewable/Geography:BodyOfWater/Q329266", 200)));
+            get(http, server, "/api/map/Q329266?type=Geography%3ABodyOfWater", 404);
+        } finally {
+            server.stop();
+        }
+    }
+
+    private static ViewableHttpServer serveGeography(DomainStorage storage, List<WikidataDynamicObject> waters) throws Exception {
         var repository = DomainStorage.in(Path.of("../data/wikidata").toFile());
         var modelFile = storage.modelFile("Geography");
         Files.createDirectories(modelFile.toPath().getParent());
@@ -41,8 +102,7 @@ class WaterBodyMapServingTest {
         var binding = OpenMapBinding.calls(model, model.findClass("BodyOfWater")).getFirst().binding();
         assertEquals("waterBody", OpenMapBinding.declaration(model, binding).operationId());
         var snapshot = storage.snapshotFile(model.name());
-        new WikidataDynamicObjectJsonStore().saveWithFieldGraph(List.of(water("Q6383", "Lake Balaton"),
-                water("Q166", "Black Sea"), water("Q999999999", "Lake Balaton")), snapshot, model, List.of());
+        new WikidataDynamicObjectJsonStore().saveWithFieldGraph(waters, snapshot, model, List.of());
         var store = new ViewableStore();
         DomainModelSource.register(store, model.name(), DomainCatalog.open(snapshot, modelFile, storage));
         var cache = NaturalEarthData.in(storage).cacheFile();
@@ -54,22 +114,7 @@ class WaterBodyMapServingTest {
                 """);
         var server = new ViewableHttpServer(store, storage);
         server.start(0);
-        try (var http = HttpClient.newHttpClient()) {
-            var lake = checkMap(http, server, "Q6383", "ne_10m_lakes.geojson");
-            var sea = checkMap(http, server, "Q166", "ne_10m_geography_marine_polys.geojson");
-            assertNotEquals(lake.path("area"), sea.path("area"));
-            NaturalEarthMapFixture.writeRelief(cache.getParent().getParent());
-            var styled = get(http, server,
-                    "/api/map/Q6383?type=Geography%3ABodyOfWater&background=shaded-relief&placeNames=true", 200);
-            assertEquals(lake.path("area"), styled.path("area"));
-            assertTrue(styled.at("/background/terrain").asBoolean());
-            assertTrue(styled.at("/appearance/placeNames").asBoolean());
-            assertEquals("placeNamesSource", styled.at("/presentation/fieldTabs/1/fields/3").asText());
-            assertFalse(hasMap(get(http, server, "/api/viewable/Geography:BodyOfWater/Q999999999", 200)));
-            get(http, server, "/api/map/Q999999999?type=Geography%3ABodyOfWater", 404);
-        } finally {
-            server.stop();
-        }
+        return server;
     }
 
     private static JsonNode checkMap(HttpClient http, ViewableHttpServer server, String id, String layer) throws Exception {

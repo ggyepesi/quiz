@@ -405,6 +405,7 @@ public class FieldSourcePanel extends JPanel {
             new DatasourceOperationForm(datasources, BindingScope.ON_DEMAND_FIELD, null);
     private final JPanel onDemandForm = new JPanel(new BorderLayout(4, 4));
     private final JButton onDemandDeclaration = DatasourceClassEditor.methodLink();
+    private final JPanel onDemandGeometry = new JPanel(new GridBagLayout());
     private final JButton onDemandView = new JButton("Edit result view…");
     private com.fasterxml.jackson.databind.JsonNode onDemandResultView;
     private FormRow datasourceOperationRow;
@@ -3010,7 +3011,11 @@ public class FieldSourcePanel extends JPanel {
         onDemandForm.setBorder(BorderFactory.createTitledBorder("On demand datasource"));
         onDemandForm.add(mapControls, BorderLayout.NORTH);
         onDemandForm.add(onDemandOperation, BorderLayout.CENTER);
-        onDemandForm.add(new JLabel("Runs when the field is opened or used by a quiz."), BorderLayout.SOUTH);
+        var mapDetails = new JPanel(new BorderLayout());
+        onDemandGeometry.setBorder(BorderFactory.createTitledBorder("Geometry layers"));
+        mapDetails.add(onDemandGeometry, BorderLayout.CENTER);
+        mapDetails.add(new JLabel("Runs when the field is opened or used by a quiz."), BorderLayout.SOUTH);
+        onDemandForm.add(mapDetails, BorderLayout.SOUTH);
         sources.add(onDemandForm, BorderLayout.SOUTH);
         primary.add(sources, BorderLayout.CENTER);
         configurationDetails.put(FieldConfigurationProjection.PRIMARY,
@@ -3277,12 +3282,20 @@ public class FieldSourcePanel extends JPanel {
 
     private void refreshOnDemandMethod() {
         var method = onDemandMethod();
-        onDemandDeclaration.setText(method == null ? "" : DatasourceClassEditor.signature(
-                method.owner().name(), method.resolve(datasources, DatasourceOperation.class), method.operationId()));
-        onDemandDeclaration.setVisible(method != null);
-        onDemandView.setVisible(method != null && method.resolve(datasources, DatasourceOperation.class) instanceof MapViewOperation);
-        if (method != null && productionBox.getSelectedItem() == FieldProductionKind.ON_DEMAND) {
-            var output = method.resolve(datasources, DatasourceOperation.class).outputSchema();
+        var operation = method == null ? null : datasources.operation(method.owner().providerId(),
+                method.operationId(), DatasourceOperation.class).orElse(null);
+        onDemandDeclaration.setText(operation == null ? "" : DatasourceClassEditor.signature(
+                method.owner().name(), operation, method.operationId()));
+        onDemandDeclaration.setVisible(operation != null);
+        onDemandView.setVisible(operation instanceof MapViewOperation);
+        onDemandGeometry.setVisible(operation instanceof MapViewOperation.Layered);
+        if (onDemandGeometry.isVisible()) {
+            DatasourceClassEditor.showGeometryLayers(onDemandGeometry, method.geometryLayers(),
+                    layer -> "Open " + method.owner().name() + "." + method + " in Datasources",
+                    layer -> onDatasourceMethod.accept(method));
+        }
+        if (operation != null && productionBox.getSelectedItem() == FieldProductionKind.ON_DEMAND) {
+            var output = operation.outputSchema();
             typeBox.setSelectedItem(output.kind().fieldType());
             shapeBox.setSelectedItem(output.collection() ? FieldCardinality.COLLECTION : FieldCardinality.SINGLE);
         }

@@ -1017,6 +1017,51 @@ subjects from Person
     label: reliefSource
     label: Link
     label: placeNamesSource
+  box: Geometry layers
+    label: Priority 1
+    button: Natural Earth map subunits
+
+== Datasources - NaturalEarth.waterBody declaration ==
+  button: ⇱ To window
+  button: Reusable selections
+  label: NaturalEarth.waterBody(Text wikidataId, …)
+  label: Declared in Datasources
+  box: Arguments
+    label: Text wikidataId
+    label: Saved Wikidata ID
+    label: Text background (optional)
+    label: Background
+    label: Boolean placeNames (optional)
+    label: Place names
+  box: Result
+    label: Returns an instance of
+    label: NaturalEarth
+    label: Result type
+    label: Map view
+    label: Runs when
+    label: When the field is opened or used by a quiz
+  box: Fields it fills
+    label: Image
+    label: map
+    label: Link
+    label: source
+    label: Link
+    label: contextSource
+    label: Link
+    label: reliefSource
+    label: Link
+    label: placeNamesSource
+  box: Geometry layers
+    label: Priority 1
+    button: Global lakes and reservoirs
+    label: Priority 1
+    button: Marine areas
+    label: Priority 2
+    button: Regional lakes — Australia
+    label: Priority 2
+    button: Regional lakes — Europe
+    label: Priority 2
+    button: Regional lakes — North America
 
 == Datasources - OpenMap.constellation declaration ==
   button: ⇱ To window
@@ -1251,6 +1296,9 @@ subjects from Person
     combo: 2 item(s)
     label: Place names:
     label: ISO country code: The saved two-letter ISO country code, such as HU. Default extent: The frame used when the map first opens. Background: The initial map background. Place names: Show city and town names on the map.
+    box: Geometry layers
+      label: Priority 1
+      button: Natural Earth map subunits
     label: Runs when the field is opened or used by a quiz.
   button: Examples…
   button: Apply field source
@@ -1281,6 +1329,13 @@ subjects from Person
     combo: 2 item(s)
     label: Place names:
     label: Background: The initial map background. Place names: Show city and town names on the map.
+    box: Geometry layers
+      label: Priority 1
+      button: Natural Earth populated places
+      label: Priority 2
+      button: Wikidata coordinate (P625)
+      label: Priority 3
+      button: Reviewed settlement points
     label: Runs when the field is opened or used by a quiz.
   button: Examples…
   button: Apply field source
@@ -1315,6 +1370,56 @@ subjects from Person
     combo: 2 item(s)
     label: Place names:
     label: Country links: Saved links to country cards to show on the river map. Settlement links: Saved links to settlement cards to show on the river map. Background: The initial map background. Place names: Show city and town names on the map.
+    box: Geometry layers
+      label: Priority 1
+      button: Global rivers and lake centerlines
+      label: Priority 2
+      button: Regional rivers — Australia
+      label: Priority 2
+      button: Regional rivers — Europe
+      label: Priority 2
+      button: Regional rivers — North America
+    label: Runs when the field is opened or used by a quiz.
+  button: Examples…
+  button: Apply field source
+
+== BodyOfWater - Open map field on demand ==
+  box: Field settings
+  box: Field definition
+    label: Field name:
+    text: [openMap]
+    label: Holds:
+    combo: 9 item(s)  (disabled)
+    label: Of class:
+    combo: 22 item(s)  (disabled)
+      text: [(none)]  (disabled)
+    check: no class (keep label)  (disabled)
+    label: Count:
+    combo: 2 item(s)  (disabled)
+    label: Display:
+    combo: 4 item(s)
+    check: Hide by default
+  label: Load as:
+  combo: 12 item(s)
+  box: On demand datasource
+    button: NaturalEarth.waterBody(Text wikidataId, …)
+    button: Edit result view…
+    combo: 8 item(s)
+    label: Background:
+    combo: 2 item(s)
+    label: Place names:
+    label: Background: The initial map background. Place names: Show city and town names on the map.
+    box: Geometry layers
+      label: Priority 1
+      button: Global lakes and reservoirs
+      label: Priority 1
+      button: Marine areas
+      label: Priority 2
+      button: Regional lakes — Australia
+      label: Priority 2
+      button: Regional lakes — Europe
+      label: Priority 2
+      button: Regional lakes — North America
     label: Runs when the field is opened or used by a quiz.
   button: Examples…
   button: Apply field source

@@ -9,6 +9,11 @@ import java.util.stream.Stream;
 
 /** A registered map factory for a saved field value or instance identity. */
 public interface MapViewOperation extends DatasourceOperation {
+    /** Map factories that take their geometry sources from the datasource declaration. */
+    interface Layered extends MapViewOperation {
+        Layered withGeometryLayers(List<MapGeometryLayers.Layer> layers);
+    }
+
     String BACKGROUND = "background";
     String PLACE_NAMES = "placeNames";
     String EXTENT = "extent";

@@ -191,14 +191,16 @@ class CardMapFieldTest {
         });
         var linked = awaitCountriesTab(tabs[0].component());
         var points = SettlementMapPoints.bundled();
+        var settlementLayers = countries.datasourceMethod("natural-earth", "settlement").geometryLayers();
         for (var city : List.of(budapest, aasiaat, anigobwi)) {
             var saved = linked.displayedObjectsByType().get("Settlement").stream()
                     .filter(card -> card.getIdentifier().equals(city.getIdentifier())).findFirst().orElseThrow();
             var map = expandMap(linked, saved);
             var plain = awaitMapImage(map, "Map");
-            var point = points.match(city.getIdentifier());
+            var geometry = points.match(settlementLayers, city.getIdentifier());
+            var point = geometry.geometry();
             if (city == budapest) {
-                assertBudapestAppearance(map, plain, point);
+                assertBudapestAppearance(map, plain, point, geometry.layer().sourceUrl());
             } else {
                 assertMapDetails(map, Set.of(point.sourceUrl(), NaturalEarthData.URL),
                         Map.of("latitude", point.latitude(), "longitude", point.longitude()));
@@ -218,7 +220,7 @@ class CardMapFieldTest {
         assertArrayEquals(pixels(MapPictures.cardPng(expected, false)), pixels(shown.pngBytes()));
     }
 
-    private static void assertBudapestAppearance(CardMapView pointMap, ImagePane plain, SettlementMapPoints.Point point)
+    private static void assertBudapestAppearance(CardMapView pointMap, ImagePane plain, SettlementMapPoints.Point point, String sourceUrl)
             throws Exception {
         var backgrounds = new AtomicReference<JComboBox<?>>();
         SwingUtilities.invokeAndWait(() -> {
@@ -237,7 +239,7 @@ class CardMapFieldTest {
         });
         var relief = awaitMapImage(pointMap, "Map");
         assertNotSame(named, relief);
-        assertMapDetails(pointMap, Set.of(point.sourceUrl(), NaturalEarthData.URL,
+        assertMapDetails(pointMap, Set.of(sourceUrl, NaturalEarthData.URL,
                 "https://www.naturalearthdata.com/downloads/10m-raster-data/10m-shaded-relief/"),
                 Map.of("latitude", point.latitude(), "longitude", point.longitude()));
     }

@@ -5,7 +5,6 @@ import dataset.DomainStorage;
 import domain.config.DatasourceModelFixture;
 import domain.config.GeneratedProjectModel;
 import domain.config.GeneratedProjectModelStore;
-import domain.config.DatasourceClass;
 import domain.datasource.api.SourceRecipe;
 import domain.datasource.SettlementMapPoints;
 import domain.datasource.naturalearth.NaturalEarthData;
@@ -63,8 +62,6 @@ class SettlementMapServingTest {
         var place = model.getOrCreateClass("Place");
         model.rootClass(place);
         model.getOrCreateClass("Settlement");
-        model.replaceDatasourceClass(null, new DatasourceClass("NaturalEarth",
-                NaturalEarthDatasourceProvider.ID, List.of(NaturalEarthDatasourceProvider.SETTLEMENT)));
         DatasourceModelFixture.addMap(model, place, new SourceRecipe(
                 NaturalEarthDatasourceProvider.ID, NaturalEarthDatasourceProvider.SETTLEMENT, Map.of()));
         var modelFile = cacheDirectory.resolve("countries.model.json").toFile();
@@ -147,7 +144,7 @@ class SettlementMapServingTest {
             assertEquals(512.0, map.path("point").get(0).asDouble());
             assertEquals(320.0, map.path("point").get(1).asDouble());
             assertEquals(1, map.path("land").size());
-            assertEquals("Settlement point", map.at("/source/label").asText());
+            assertEquals("Natural Earth populated places", map.at("/source/label").asText());
             assertEquals("https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-populated-places/",
                     map.at("/source/url").asText());
 
@@ -167,7 +164,8 @@ class SettlementMapServingTest {
                 var reviewedMap = get(http, server, "/api/map/" + id + "?type=Countries%3APlace", 200);
                 var reviewedPoint = bundled.reviewed().get(id);
                 assertEquals(map.path("point"), reviewedMap.path("point"), id);
-                assertEquals(reviewedPoint.sourceLabel(), reviewedMap.at("/source/label").asText(), id);
+                assertEquals("Reviewed settlement points · " + reviewedPoint.sourceLabel(),
+                        reviewedMap.at("/source/label").asText(), id);
                 assertEquals(reviewedPoint.sourceUrl(), reviewedMap.at("/source/url").asText(), id);
                 if (id.equals("Q125562036")) {
                     var nauru = NaturalEarthOutlines.pointMap(cache.cachedShapes().orElseThrow(), 166.922699, -0.547213);
