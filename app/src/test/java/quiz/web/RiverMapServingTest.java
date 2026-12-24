@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import dataset.DomainStorage;
 import domain.build.DomainSave;
 import domain.config.DatasourceModelFixture;
+import domain.config.DatasourceResultViews;
 import domain.config.DomainReference;
 import domain.config.GeneratedProjectModelStore;
 import domain.config.OpenMapBinding;
@@ -13,6 +14,7 @@ import domain.datasource.naturalearth.NaturalEarthRiverCourses;
 import domain.runtime.WikidataDynamicObject;
 import domain.runtime.WikidataDynamicObjectJsonStore;
 import domain.transform.app.DomainCatalog;
+import objectview.viewconfig.ViewConfig;
 import quiz.web.sources.DomainModelSource;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -94,6 +96,10 @@ class RiverMapServingTest {
             assertFalse(course.contains("Z"));
             assertEquals("https://github.com/nvkelso/natural-earth-vector/blob/v5.1.2/geojson/ne_10m_rivers_lake_centerlines_scale_rank.geojson",
                     map.at("/source/url").asText());
+            assertEquals("Map", map.at("/presentation/fieldTabs/0/name").asText());
+            assertEquals("map-drawing", map.at("/presentation/fields/0/kind").asText());
+            assertEquals("Details", map.at("/presentation/fieldTabs/1/name").asText());
+            assertEquals("source", map.at("/presentation/fieldTabs/1/fields/0").asText());
             for (String id : List.of("Q999999999", "Q1265")) {
                 assertFalse(get(http, server, card + id, 200).has("mapAvailable"));
                 get(http, server, maps + id + query, 404);
@@ -101,6 +107,48 @@ class RiverMapServingTest {
             assertFalse(get(http, server, "/api/viewable/Geography:BodyOfWater/Q3392", 200).has("mapAvailable"));
             get(http, server, maps + "Q3392?type=Geography%3ABodyOfWater", 404);
             assertEquals(boundary, Files.readString(cache.cacheFile()));
+        } finally {
+            server.stop();
+        }
+    }
+
+    @Test void aMapViewCanHideTheDrawingAndExposeOnlyTheConfiguredSourceField() throws Exception {
+        var storage = DomainStorage.in(cacheDirectory.toFile());
+        var repo = DomainStorage.in(Path.of("../data/wikidata").toFile());
+        var modelStore = new GeneratedProjectModelStore();
+        var model = modelStore.load(repo.modelFile("Geography"));
+        var river = model.findClass("River");
+        var declaration = OpenMapBinding.declaration(model, OpenMapBinding.of(river)).owner();
+        var view = ViewConfig.leaf();
+        view.addField("source", ViewConfig.leaf());
+        view.fieldTabs(List.of(new ViewConfig.Tab("Map", List.of("map")),
+                new ViewConfig.Tab("Evidence", List.of("source", "contextSource"))));
+        river.openMapView(DatasourceResultViews.write(declaration, view));
+        var modelFile = storage.modelFile(model.name());
+        var snapshot = storage.snapshotFile(model.name());
+        modelStore.save(model, modelFile);
+        new WikidataDynamicObjectJsonStore().saveWithFieldGraph(List.of(river("Q1653", "Danube")),
+                snapshot, model, List.of());
+        var store = new ViewableStore();
+        DomainModelSource.register(store, model.name(), DomainCatalog.open(snapshot, modelFile, storage));
+        var cache = new NaturalEarthData(cacheDirectory);
+        Files.createDirectories(cache.cacheFile().getParent());
+        Files.writeString(cache.cacheFile(), """
+                {"type":"FeatureCollection","features":[
+                 {"type":"Feature","properties":{"SUBUNIT":"Hungary","ISO_A2":"HU"},
+                  "geometry":{"type":"Polygon","coordinates":[[[16,45],[23,45],[23,49],[16,49],[16,45]]]}}]}
+                """);
+        var server = new ViewableHttpServer(store, cache);
+        server.start(0);
+        try (var http = HttpClient.newHttpClient()) {
+            var map = get(http, server, "/api/map/Q1653?type=Geography%3ARiver", 200);
+            assertFalse(map.has("viewBox"));
+            assertEquals(1, map.at("/presentation/fields").size());
+            assertEquals("link", map.at("/presentation/fields/0/kind").asText());
+            assertTrue(map.at("/presentation/fields/0/url").asText().contains("river"));
+            assertEquals(1, map.at("/presentation/fieldTabs").size());
+            assertEquals("Evidence", map.at("/presentation/fieldTabs/0/name").asText());
+            assertEquals("source", map.at("/presentation/fieldTabs/0/fields/0").asText());
         } finally {
             server.stop();
         }

@@ -48,6 +48,7 @@ import domain.compile.rule.RuleTreeSerializer;
 import javax.swing.*;
 import java.awt.*;
 import java.io.File;
+import java.io.IOException;
 import java.util.List;
 import java.util.prefs.Preferences;
 import domain.workbench.ui.ExploreByExamplePanel;
@@ -69,7 +70,7 @@ public class ModelBuilderFrame extends JFrame {
     private final dataset.DomainStorage storage = dataset.DomainStorage.inDefaultLocation();
     /** Survives switching domains: copying here and pasting there is the point. */
     private final GeneratedProjectModel projectModel =
-            GeneratedProjectModel.constellationDemo();
+            demoModel();
 
     private final GenerationRunState runState = new GenerationRunState();
     private boolean closeWhenIdle;
@@ -1773,7 +1774,7 @@ public class ModelBuilderFrame extends JFrame {
         File nextFile = next == null ? null : domainModelFile(next);
         boolean switched = nextFile != null && nextFile.isFile() && doLoadDomain(nextFile);
         if (!switched) {
-            replaceOpenProject(GeneratedProjectModel.constellationDemo(),
+            replaceOpenProject(demoModel(),
                     domain.datasource.graph.GraphDiscoveryState.EMPTY);
             modelChanged();
             classModelPanel.selectClass(projectModel.rootClass());
@@ -1783,6 +1784,14 @@ public class ModelBuilderFrame extends JFrame {
             refreshProjectKindUi();
         }
         refreshProjectPicker();
+    }
+
+    private GeneratedProjectModel demoModel() {
+        try {
+            return new GeneratedProjectModelStore().constellationDemo(storage);
+        } catch (IOException failure) {
+            throw new IllegalStateException("Could not read the shared Datasources model.", failure);
+        }
     }
 
     private void loadSavedModelIfPresent() {

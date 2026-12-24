@@ -646,7 +646,8 @@ public final class ViewableJson {
                         ? field.asSourceField() : field);
             }
             return new ViewableView(q.getIdentifier(),
-                    level.caption() == null ? "" : level.caption(), level.plan().logicalType(), fields);
+                    level.caption() == null ? "" : level.caption(), level.plan().logicalType(), fields, null,
+                    level.config().visibleFieldTabs(fields.stream().map(ViewableView.Field::name).toList()));
         }
 
         private ViewableView.Field field(Viewable owner, RenderExecutor.Decision decision,
@@ -910,10 +911,15 @@ public final class ViewableJson {
 
     // ---- Leaves -------------------------------------------------------------
 
+    enum MapDrawing { INSTANCE }
+
     /** A text, link or media value: the shape decides, for declared and dynamic fields
      * alike. Scalar values, including both booleans, are rendered literally. */
     private static ViewableView.Field leaf(Viewable owner, FieldRef fr, Object value) {
         String name = fr.name();
+        if (value == MapDrawing.INSTANCE) {
+            return new ViewableView.Field(name, "map-drawing", null, null, null, null, null, null, null);
+        }
         if (value instanceof objectview.field.LinkedTextSequence linked) {
             return ViewableView.Field.linkedText(name, linked.text(), linkParts(linked));
         }

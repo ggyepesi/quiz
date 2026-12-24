@@ -25,20 +25,17 @@ public final class ModelImportResolver {
      */
     public static GeneratedProjectModel resolve(
             GeneratedProjectModel authored, Repository repository, GeneratedProjectModel system) {
-        return resolveImports(authored, repository, new ArrayDeque<>(), systemDatasourceClasses(system));
+        return resolveImports(authored, repository, new ArrayDeque<>(), system, systemDatasourceClasses(system));
     }
 
     static void addSystemDatasourceClasses(GeneratedProjectModel target, GeneratedProjectModel system) {
-        if (!DatasourceClass.SYSTEM_MODEL.equalsIgnoreCase(target.name())) {
-            target.systemDatasourceClasses(systemDatasourceClasses(system));
-        }
+        target.systemDatasourceClasses(target == system ? List.of() : systemDatasourceClasses(system));
     }
 
     private static List<DatasourceClass> systemDatasourceClasses(GeneratedProjectModel system) {
         return system == null ? GeneratedProjectModelStore.packagedDatasourceClasses()
-                : system.datasourceClasses().stream()
-                        .filter(declaration -> !declaration.isImported())
-                        .map(declaration -> declaration.importedFrom(system.name())).toList();
+                : system.localDatasourceClasses().stream()
+                        .map(declaration -> declaration.fromSystemModel(system.name())).toList();
     }
 
     private static void importDatasourceClass(GeneratedProjectModel target,
@@ -51,10 +48,11 @@ public final class ModelImportResolver {
     }
 
     private static GeneratedProjectModel resolveImports(GeneratedProjectModel authored,
-            Repository repository, ArrayDeque<String> stack, List<DatasourceClass> system) {
+            Repository repository, ArrayDeque<String> stack, GeneratedProjectModel systemModel,
+            List<DatasourceClass> system) {
         if (authored == null) throw new IllegalArgumentException("Project model is required");
         GeneratedProjectModel effective = authored.copy();
-        effective.systemDatasourceClasses(system);
+        effective.systemDatasourceClasses(authored == systemModel ? List.of() : system);
         if (authored.imports().isEmpty()) return effective;
         if (repository == null) throw new IllegalStateException(
                 "A model repository is required for imports");
@@ -71,7 +69,7 @@ public final class ModelImportResolver {
             GeneratedProjectModel source;
             try {
                 stack.addLast(key);
-                source = resolveImports(repository.load(reference.modelName()), repository, stack, system);
+                source = resolveImports(repository.load(reference.modelName()), repository, stack, systemModel, system);
             } catch (Exception failure) {
                 throw new IllegalStateException("Cannot resolve model '"
                         + reference.modelName() + "': " + failure.getMessage(), failure);

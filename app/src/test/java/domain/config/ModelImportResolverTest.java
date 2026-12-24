@@ -1,8 +1,11 @@
 package domain.config;
 
+import dataset.DomainStorage;
 import domain.datasource.schema.FieldType;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -15,6 +18,31 @@ import static org.junit.jupiter.api.Assertions.*;
  * mutate the model between two resolutions rather than comparing stored bytes.
  */
 class ModelImportResolverTest {
+
+    @Test void newAndReopenedProjectsUseTheInstalledCatalogueEvenWhenNamedDatasources(@TempDir Path temp)
+            throws Exception {
+        var storage = DomainStorage.in(temp.toFile());
+        var store = new GeneratedProjectModelStore();
+        DatasourceModelFixture.copyTo(storage);
+        var catalogueFile = storage.modelFile(DatasourceClass.SYSTEM_MODEL);
+        var catalogue = store.load(catalogueFile);
+        var naturalEarth = catalogue.findDatasourceClass("NaturalEarth");
+        assertFalse(naturalEarth.isImported());
+        var renamed = new DatasourceClass("InstalledMaps", naturalEarth.providerId(), naturalEarth.methodIds(),
+                "", naturalEarth.instanceFieldIds());
+        catalogue.replaceDatasourceClass(naturalEarth, renamed);
+        store.save(catalogue, catalogueFile);
+        assertTrue(store.load(catalogueFile).datasourceClasses().stream().noneMatch(DatasourceClass::isImported));
+
+        var fresh = store.constellationDemo(storage);
+        assertEquals("InstalledMaps", fresh.datasourceMethod("natural-earth", "country").owner().name());
+        fresh.name(DatasourceClass.SYSTEM_MODEL);
+        var otherFile = temp.resolve("other/other.model.json").toFile();
+        store.save(fresh, otherFile);
+        var reopened = store.load(otherFile);
+        assertEquals("InstalledMaps", reopened.datasourceMethod("natural-earth", "country").owner().name());
+        assertTrue(reopened.findDatasourceClass("InstalledMaps").isSystem());
+    }
 
     private static GeneratedProjectModel model(String name) {
         GeneratedProjectModel model = new GeneratedProjectModel();

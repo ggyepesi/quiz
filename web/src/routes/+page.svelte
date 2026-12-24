@@ -141,7 +141,10 @@
   async function mapViewForCard(card) {
     const result = await getMap(card);
     if (!result) throw new Error('Map geometry unavailable.');
-    const { viewBox, background, land, area, point, course, outsideFrame, source, contextSource, sourceCard } = result;
+    const { viewBox, background, land, area, point, course, outsideFrame, source, contextSource, sourceCard,
+      presentation } = result;
+    const title = `${card.name} map`;
+    if (!viewBox) return { map: { title, presentation }, extent: null, fieldTab: null };
     const context = (result.context ?? []).map(feature => {
       const { domain, type, id } = feature.card;
       const address = domain ? `${domain}:${type}` : type;
@@ -163,8 +166,8 @@
       extents[`${related.card.type}/${related.card.id}`] = { label: related.card.name, viewBox: related.viewBox };
     }
     return {
-      extent,
-      map: { title: `${card.name} map`, extents, background, land,
+      extent, fieldTab: null,
+      map: { title, extents, background, land, presentation,
         features: [...context.filter(related => related.kind === 'boundary'), feature,
           ...context.filter(related => related.kind === 'point')],
         outsideFrame, source, contextSource, sourceCard }
@@ -288,6 +291,7 @@
           {/if}
           {#if mapView}
             <CardMap map={mapView.map} extent={mapView.extent} loading={mapLoading}
+              bind:fieldTab={() => mapView?.fieldTab, (fieldTab) => { mapView = { ...mapView, fieldTab }; }}
               setExtent={(extent) => { mapView = { ...mapView, extent }; }}
               onNavigate={openMapCard} />
           {/if}

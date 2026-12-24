@@ -4,9 +4,6 @@ import domain.config.DatasourceResultViews;
 import domain.datasource.MapPictures;
 import domain.datasource.api.MapViewOperation;
 import domain.datasource.api.SourceRuntimeServices;
-import objectview.ViewableAdapter;
-import objectview.field.DynamicFields;
-import objectview.field.FieldSchema;
 import objectview.media.ImagePane;
 import objectview.render.Card;
 import objectview.render.InlineField;
@@ -33,9 +30,7 @@ import java.awt.Insets;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.ExecutionException;
 import java.util.function.Supplier;
 
@@ -160,40 +155,13 @@ final class CardMapView extends JPanel {
     private void showResult(MapViewOperation.Result result) {
         if (showingResult || request.resultView() == null) return;
         showingResult = true;
-        var schema = DatasourceResultViews.schema(request.resultClass());
-        var values = new LinkedHashMap<String, Object>();
-        for (var field : schema.fields()) {
-            Object value = field.name().equals("map") ? (InlineField) (thumbnails, resized) -> {
-                if (mapPanel.getParent() == this) remove(mapPanel);
-                return mapPanel;
-            } : result.instanceValue(field.name());
-            if (value != null) values.put(field.name(), value);
-        }
-        var instance = new ResultInstance(request.resultClass().name(), schema, Map.copyOf(values));
+        InlineField drawing = (thumbnails, resized) -> mapPanel;
+        var instance = DatasourceResultViews.instance(request.resultClass(), result, drawing);
         var context = new RenderContext();
         remove(mapPanel);
         add(new Card(instance, request.resultView(), context, false, true), BorderLayout.CENTER);
         revalidate();
         repaint();
-    }
-
-    private static final class ResultInstance extends ViewableAdapter implements DynamicFields {
-        private final String type;
-        private final FieldSchema schema;
-        private final Map<String, Object> values;
-
-        private ResultInstance(String type, FieldSchema schema, Map<String, Object> values) {
-            this.type = type;
-            this.schema = schema;
-            this.values = values;
-        }
-
-        @Override public String typeName() { return type; }
-        @Override public String getName() { return type; }
-        @Override public String getDisplayName() { return type; }
-        @Override public String getIdentifier() { return type; }
-        @Override public Map<String, Object> dynamicFieldValues() { return values; }
-        @Override public FieldSchema dynamicFieldSchema() { return schema; }
     }
 
     private JComponent imagePane(Display display) {

@@ -528,7 +528,6 @@ public class GeneratedProjectModel {
     /** The project's classes plus the system classes every project has without an import. */
     @JsonIgnore
     public List<DatasourceClass> datasourceClasses() {
-        if (DatasourceClass.SYSTEM_MODEL.equalsIgnoreCase(name())) return List.copyOf(datasourceClasses);
         var shared = systemDatasourceClasses == null
                 ? GeneratedProjectModelStore.packagedDatasourceClasses() : systemDatasourceClasses;
         List<DatasourceClass> effective = new ArrayList<>(datasourceClasses);
@@ -539,6 +538,10 @@ public class GeneratedProjectModel {
             }
         }
         return List.copyOf(effective);
+    }
+
+    List<DatasourceClass> localDatasourceClasses() {
+        return datasourceClasses.stream().filter(declaration -> !declaration.isImported()).toList();
     }
 
     @JsonSetter("datasourceClasses")

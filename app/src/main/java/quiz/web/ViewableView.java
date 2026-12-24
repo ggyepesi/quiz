@@ -1,6 +1,7 @@
 package quiz.web;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import objectview.viewconfig.ViewConfig;
 
 import java.util.List;
 
@@ -21,14 +22,15 @@ public record ViewableView(
         String name,
         String type,
         List<Field> fields,
-        Boolean mapAvailable) {
+        Boolean mapAvailable,
+        @JsonInclude(JsonInclude.Include.NON_EMPTY) List<ViewConfig.Tab> fieldTabs) {
 
     public ViewableView(String id, String name, String type, List<Field> fields) {
-        this(id, name, type, fields, null);
+        this(id, name, type, fields, null, null);
     }
 
     ViewableView withMapAvailable() {
-        return new ViewableView(id, name, type, fields, true);
+        return new ViewableView(id, name, type, fields, true, fieldTabs);
     }
 
     /** One run of visible text; a non-null URL makes only this run clickable. */

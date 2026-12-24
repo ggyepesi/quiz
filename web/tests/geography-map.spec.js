@@ -26,7 +26,7 @@ const pointSources = {
   [anigobwi.id]: { label: 'ElevationMap', url: anigobwiSource }
 };
 
-async function serveCards(page, requested, budapestStatus = 200) {
+async function serveCards(page, requested, budapestStatus = 200, countryMap = null) {
   const cards = [danube, aare, colorado, orion, orionBoundary, budapest, hungary, unmatched, berlin, aasiaat, anigobwi, unmatchedSettlement];
   await page.route('**/api/**', route => {
     const url = new URL(route.request().url());
@@ -43,7 +43,7 @@ async function serveCards(page, requested, budapestStatus = 200) {
     if (path === '/api/groups') return route.fulfill({ json: null });
     if (path === '/api/map/Q28' && url.searchParams.get('type') === hungary.type) {
       requested.push('map:Q28');
-      return route.fulfill({ json: { viewBox: '0 0 1024 620',
+      return route.fulfill({ json: countryMap ?? { viewBox: '0 0 1024 620',
         area: { fillPath: 'M 200 200 L 700 200 L 550 400 Z' },
         land: ['M 50 80 L 150 100 L 110 340 Z'], outsideFrame: [],
         source: { label: 'Natural Earth 1:10m · v5.1.2 · Public domain', url: countrySource } } });
@@ -85,6 +85,55 @@ async function serveCards(page, requested, budapestStatus = 200) {
     return route.fulfill({ json: { ...card, fields: [] } });
   });
 }
+
+test('Browse map uses the configured tab order and draws only the selected fields', async ({ page }) => {
+  const drawing = { name: 'map', kind: 'map-drawing' };
+  const source = { name: 'source', kind: 'link', url: countrySource, label: 'Boundaries' };
+  await serveCards(page, [], 200, {
+    viewBox: '0 0 1024 620', area: { fillPath: 'M 200 200 L 700 200 L 550 400 Z' }, land: [],
+    source: { label: 'Raw map attribution', url: countrySource },
+    presentation: {
+      fields: [drawing, source, { name: 'bounds', kind: 'text', value: '16, 45, 23, 49' }],
+      fieldTabs: [{ name: 'Evidence', fields: ['source', 'bounds'] }, { name: 'Drawing', fields: ['map'] }]
+    }
+  });
+  await page.goto(`/?${new URLSearchParams({ type: hungary.type, id: hungary.id })}`);
+  await page.getByRole('button', { name: 'Open map', exact: true }).click();
+  const map = page.getByRole('region', { name: 'Hungary map' });
+  const evidence = map.getByRole('tab', { name: 'Evidence' });
+  const drawingTab = map.getByRole('tab', { name: 'Drawing' });
+  await expect(map.getByRole('tab')).toHaveText(['Evidence', 'Drawing']);
+  await expect(evidence).toHaveAttribute('aria-selected', 'true');
+  await expect(map.getByRole('link', { name: 'Boundaries' })).toHaveAttribute('href', countrySource);
+  await expect(map.getByText('16, 45, 23, 49')).toBeVisible();
+  await expect(map.getByText('Raw map attribution')).toHaveCount(0);
+  await expect(map.locator('svg')).toHaveCount(0);
+  await evidence.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(drawingTab).toHaveAttribute('aria-selected', 'true');
+  await expect(map.locator('svg')).toHaveAttribute('viewBox', '0 0 1024 620');
+  await expect(map.getByRole('link', { name: 'Boundaries' })).toHaveCount(0);
+  const countryLink = map.getByRole('link', { name: 'Open Hungary card' });
+  await countryLink.locator('path').click();
+  await expect(map).toHaveCount(0);
+  await page.getByRole('button', { name: '← Back', exact: true }).click();
+  await expect(drawingTab).toHaveAttribute('aria-selected', 'true');
+  await expect(countryLink).toBeFocused();
+});
+
+test('a configured map view can show details with the drawing unticked', async ({ page }) => {
+  await serveCards(page, [], 200, {
+    presentation: {
+      fields: [{ name: 'isoCode', kind: 'text', value: 'HU' }],
+      fieldTabs: [{ name: 'Details', fields: ['isoCode'] }]
+    }
+  });
+  await page.goto(`/?${new URLSearchParams({ type: hungary.type, id: hungary.id })}`);
+  await page.getByRole('button', { name: 'Open map', exact: true }).click();
+  const map = page.getByRole('region', { name: 'Hungary map' });
+  await expect(map.getByRole('tabpanel', { name: 'Details' }).getByText('HU', { exact: true })).toBeVisible();
+  await expect(map.locator('svg')).toHaveCount(0);
+});
 
 test('a configured sky map opens its region and Back returns to the constellation', async ({ page }) => {
   const requested = [];

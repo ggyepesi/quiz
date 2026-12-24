@@ -40,8 +40,8 @@ public final class GeneratedProjectModelStore {
             try (var json = GeneratedProjectModelStore.class.getResourceAsStream("datasources.model.json")) {
                 if (json == null) throw new IOException("Packaged Datasources model is missing.");
                 var model = new GeneratedProjectModelStore().mapper.readValue(json, GeneratedProjectModel.class);
-                return model.datasourceClasses().stream()
-                        .map(declaration -> declaration.importedFrom(model.name())).toList();
+                return model.localDatasourceClasses().stream()
+                        .map(declaration -> declaration.fromSystemModel(model.name())).toList();
             } catch (IOException failure) {
                 throw new IllegalStateException("Could not read the packaged Datasources model.", failure);
             }
@@ -169,7 +169,8 @@ public final class GeneratedProjectModelStore {
         // which are never written into its file.
         GeneratedProjectModel resolved = model.copy();
         File storageRoot = file.getParentFile() == null ? null : file.getParentFile().getParentFile();
-        var system = systemDatasources(storageRoot);
+        File systemFile = systemDatasourceFile(storageRoot);
+        var system = sameModelFile(file, systemFile) ? resolved : loadSystemDatasources(systemFile);
         try {
             ModelImportResolver.addSystemDatasourceClasses(resolved, system);
         } catch (IllegalStateException conflict) {
@@ -246,15 +247,16 @@ public final class GeneratedProjectModelStore {
 
         GeneratedProjectModel authored = loadRaw(file);
         File root = file.getParentFile() == null ? null : file.getParentFile().getParentFile();
+        File systemFile = systemDatasourceFile(root);
+        var system = sameModelFile(file, systemFile) ? authored : loadSystemDatasources(systemFile);
         ModelImportResolver.Repository models = name -> {
             if (root == null) throw new IOException("Model directory is unavailable");
             File source = dataset.DomainStorage.in(root).modelFileOf(name);
             if (source == null || !source.isFile()) {
                 throw new IOException("Saved model not found: " + name);
             }
-            return loadRaw(source);
+            return sameModelFile(source, systemFile) ? system : loadRaw(source);
         };
-        var system = systemDatasources(root);
         GeneratedProjectModel effective;
         try {
             effective = ModelImportResolver.resolve(authored, models, system);
@@ -275,19 +277,29 @@ public final class GeneratedProjectModelStore {
     /** Adds the system datasource classes to a project created in memory, as loading it would. */
     public void addSystemDatasourceClasses(GeneratedProjectModel model, dataset.DomainStorage storage)
             throws IOException {
-        File source = storage.modelFileOf(DatasourceClass.SYSTEM_MODEL);
         try {
             ModelImportResolver.addSystemDatasourceClasses(model,
-                    source == null || !source.isFile() ? null : loadRaw(source));
+                    loadSystemDatasources(storage.modelFile(DatasourceClass.SYSTEM_MODEL)));
         } catch (IllegalStateException conflict) {
             throw new IOException(conflict.getMessage(), conflict);
         }
     }
 
-    /** The model declaring the system datasource classes, or null when this store has none. */
-    private GeneratedProjectModel systemDatasources(File root) throws IOException {
-        if (root == null) return null;
-        File source = dataset.DomainStorage.in(root).modelFileOf(DatasourceClass.SYSTEM_MODEL);
+    public GeneratedProjectModel constellationDemo(dataset.DomainStorage storage) throws IOException {
+        var model = GeneratedProjectModel.constellationDemo();
+        addSystemDatasourceClasses(model, storage);
+        return model;
+    }
+
+    private static File systemDatasourceFile(File root) {
+        return root == null ? null : dataset.DomainStorage.in(root).modelFile(DatasourceClass.SYSTEM_MODEL);
+    }
+
+    private static boolean sameModelFile(File file, File systemFile) throws IOException {
+        return systemFile != null && systemFile.getCanonicalFile().equals(file.getCanonicalFile());
+    }
+
+    private GeneratedProjectModel loadSystemDatasources(File source) throws IOException {
         return source == null || !source.isFile() ? null : loadRaw(source);
     }
 

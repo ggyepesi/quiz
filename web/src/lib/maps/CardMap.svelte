@@ -1,12 +1,14 @@
 <script>
   import { viewableHref } from '../api.js';
+  import ViewableCard from '../ViewableCard.svelte';
   import MapDrawing from './MapDrawing.svelte';
 
-  let { map, extent, setExtent, onNavigate, loading = false } = $props();
+  let { map, extent, setExtent, onNavigate, loading = false, fieldTab = $bindable(null) } = $props();
 
-  const viewBox = $derived(map.extents[extent].viewBox);
+  const viewBox = $derived(map.extents?.[extent]?.viewBox);
   // Keep the labels and point readable at each extent as the SVG zooms.
-  const labelScale = $derived(Number(viewBox.split(' ')[2]) / Number(Object.values(map.extents)[0].viewBox.split(' ')[2]));
+  const labelScale = $derived(viewBox ? Number(viewBox.split(' ')[2]) /
+    Number(Object.values(map.extents)[0].viewBox.split(' ')[2]) : 1);
 
   function follow(event, target) {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -15,9 +17,8 @@
   }
 </script>
 
-<section class="map" aria-labelledby="browse-map-title" aria-busy={loading}>
-  <header>
-    <h2 id="browse-map-title" tabindex="-1">{map.title}</h2>
+{#snippet renderMap()}
+  {#if viewBox}
     {#if Object.keys(map.extents).length > 1}
       <div class="extents" role="group" aria-label="Map extent">
         {#each Object.entries(map.extents) as [key, option]}
@@ -26,13 +27,22 @@
         {/each}
       </div>
     {/if}
-  </header>
+    <div class="drawing">
+      <MapDrawing {viewBox} land={map.land} background={map.background} label={map.title}
+        features={map.features} {labelScale} {onNavigate} {loading} />
+    </div>
+    {#if map.outsideFrame?.length}
+      <p class="sources">Parts beyond this view include {map.outsideFrame.join(', ')}.</p>
+    {/if}
+  {/if}
+{/snippet}
 
-  <div class="drawing">
-    <MapDrawing {viewBox} land={map.land} background={map.background} label={map.title}
-      features={map.features} {labelScale} {onNavigate} {loading} />
-  </div>
-
+<section class="map" aria-labelledby="browse-map-title" aria-busy={loading}>
+  <h2 id="browse-map-title" tabindex="-1">{map.title}</h2>
+  {#if map.presentation}
+    <ViewableCard view={map.presentation} bind:fieldTab {renderMap} />
+  {:else}
+  {@render renderMap()}
   <p class="sources">
     {#if map.source}
       {#if map.contextSource}
@@ -52,13 +62,10 @@
         onclick={(event) => follow(event, map.sourceCard)}>Boundary record</a>
     {/if}
   </p>
-  {#if map.outsideFrame?.length}
-    <p class="sources">Parts beyond this view include {map.outsideFrame.join(', ')}.</p>
   {/if}
 </section>
 
 <style>
-  header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
   h2 { font-size: 1.15rem; margin: 0; }
   .extents { display: flex; flex-wrap: wrap; gap: 4px; }
   .extents button { padding: 5px 9px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); }

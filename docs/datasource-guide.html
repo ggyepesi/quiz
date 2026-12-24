@@ -124,7 +124,7 @@
             <div><h3>What happens to the result</h3><p>Generate or Build materializes the configured population and fields. Enrich fills configured fields for existing instances. Its plan can limit the run to selected fields. A route links values; it does not admit new members. Separate Wikidata identities, retained statements and route evidence can be inspected on the resulting objects.</p></div>
           </div>
           <p><strong>Reads from</strong> links a Wikidata property field to <code>Wikidata.propertyValue</code> in the shared Datasources model. For example, <code>River.length</code> binds the property argument to P2043. The Wikipedia infobox binding uses the same method declaration view for <code>Wikipedia.infoboxValue</code>.</p>
-          <p>Projects use the shared Datasources model in their data folder or the copy packaged with the application. When a project declares its own datasource class for a provider, that class must expose every method the project uses. Save identifies any affected field whose method is missing.</p>
+          <p>Saved projects and new projects in the application use the shared <code>datasources/datasources.model.json</code> in their data folder. The application uses its packaged copy when that file is absent. When a project declares its own datasource class for a provider, that class must expose every method the project uses. Save identifies any affected field whose method is missing.</p>
           <p>For a single numeric field with several dated figures, choose <strong>Latest dated numeric value</strong> and set the property and its date qualifier. Wikidata rank is applied first. Within that rank, the latest dated statement supplies the value. When all statements of that rank are undated, the first value in Wikidata's order is used.</p>
           
           <details>
@@ -260,7 +260,7 @@
           </div>
           <div class="columns">
             <div><h3>Open a map from a card</h3><p>In a class’s settings, choose <strong>Open map</strong> → <strong>NaturalEarth.country</strong>, <strong>NaturalEarth.settlement</strong> or <strong>NaturalEarth.river</strong>. A country map reads the class’s saved ISO country code field; settlement and river maps use the card’s saved Wikidata ID. A river map can also show the countries and settlements its saved link fields name. These methods belong to the NaturalEarth datasource class, which every project has without an import.</p></div>
-            <div><h3>What happens to the result</h3><p>Open the named map field on a card to draw its map. Set the visible result fields and their tabs under <strong>Field presentation</strong> in the class’s Open map settings. The map image is generated on demand.</p></div>
+            <div><h3>What happens to the result</h3><p>Open the named map field on a card to view its result. Set the visible result fields and their tabs under <strong>Field presentation</strong> in the class’s Open map settings. Unified Workbench and web Browse use these settings. The map image is generated on demand.</p></div>
           </div>
           <p class="note"><a href="https://www.naturalearthdata.com/">Natural Earth</a> — made with Natural Earth, public domain.</p>
           <details>

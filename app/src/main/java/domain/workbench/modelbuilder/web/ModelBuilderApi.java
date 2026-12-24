@@ -2,6 +2,7 @@ package domain.workbench.modelbuilder.web;
 
 import com.sun.net.httpserver.Headers;
 import com.sun.net.httpserver.HttpExchange;
+import dataset.DomainStorage;
 import domain.runtime.RuleTreeExtractor;
 import domain.config.GeneratedProjectModel;
 import domain.config.GeneratedProjectModelStore;
@@ -27,21 +28,36 @@ import java.util.List;
 public class ModelBuilderApi {
 
     private final GeneratedProjectModel model;
+    private final DomainStorage storage;
     private final GeneratedProjectModelStore modelStore = new GeneratedProjectModelStore();
     private final RuleTreeSerializer ruleTreeStore = new RuleTreeSerializer();
 
     public ModelBuilderApi() {
-        this(GeneratedProjectModel.constellationDemo());
+        this(DomainStorage.inDefaultLocation());
+    }
+
+    public ModelBuilderApi(DomainStorage storage) {
+        this.model = GeneratedProjectModel.constellationDemo();
+        this.model.ensureDeclarationIdentities();
+        this.storage = storage;
     }
 
     public ModelBuilderApi(GeneratedProjectModel model) {
         this.model = model == null ? GeneratedProjectModel.constellationDemo() : model;
+        this.storage = model == null ? DomainStorage.inDefaultLocation() : null;
+    }
+
+    private GeneratedProjectModel currentModel() throws IOException {
+        if (storage == null) return model;
+        var current = model.copy();
+        modelStore.addSystemDatasourceClasses(current, storage);
+        return current;
     }
 
     /** GET /api/builder/model -> the editable project config as JSON. */
     public void handleModel(HttpExchange ex) throws IOException {
         try {
-            sendString(ex, 200, "application/json; charset=utf-8", modelStore.toJson(model));
+            sendString(ex, 200, "application/json; charset=utf-8", modelStore.toJson(currentModel()));
         } catch (Exception e) {
             sendError(ex, e);
         }
@@ -50,7 +66,7 @@ public class ModelBuilderApi {
     /** GET /api/builder/ruletree -> the compiled rule-tree plan as JSON. */
     public void handleRuleTree(HttpExchange ex) throws IOException {
         try {
-            RuleNode root = RuleTreeCompiler.compileProject(model);
+            RuleNode root = RuleTreeCompiler.compileProject(currentModel());
             String json = ruleTreeStore.mapper()
                     .writeValueAsString(RuleTreeConfig.of(root));
             sendString(ex, 200, "application/json; charset=utf-8", json);
@@ -63,7 +79,7 @@ public class ModelBuilderApi {
     public void handleSparqlPreview(HttpExchange ex) throws IOException {
         try {
             int depth = intParam(ex, "depth", 0);
-            RuleNode root = RuleTreeCompiler.compileProject(model);
+            RuleNode root = RuleTreeCompiler.compileProject(currentModel());
             // previewQueries only builds query strings (no client calls).
             List<String> queries = new RuleTreeExtractor(null).previewQueries(root, depth);
             sendString(ex, 200, "text/plain; charset=utf-8",

@@ -12,7 +12,7 @@ import java.util.Map;
 /** A model declaration exposing named methods from a registered datasource provider. */
 @JsonInclude(JsonInclude.Include.NON_EMPTY)
 public record DatasourceClass(String name, String providerId, List<String> methodIds, String importedFrom,
-                              List<String> instanceFieldIds) {
+                              List<String> instanceFieldIds, @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean system) {
     /** The model that declares the system datasource classes every project has without importing them. */
     public static final String SYSTEM_MODEL = "Datasources";
 
@@ -28,15 +28,24 @@ public record DatasourceClass(String name, String providerId, List<String> metho
         this(name, providerId, methodIds, "", List.of());
     }
 
+    public DatasourceClass(String name, String providerId, List<String> methodIds, String importedFrom,
+                           List<String> instanceFieldIds) {
+        this(name, providerId, methodIds, importedFrom, instanceFieldIds, false);
+    }
+
     public boolean isImported() { return !importedFrom.isBlank(); }
 
     /** Whether this declaration comes from the system model rather than this project or an import. */
-    public boolean isSystem() { return SYSTEM_MODEL.equalsIgnoreCase(importedFrom); }
+    public boolean isSystem() { return system; }
 
     public List<Method> methods() { return methodIds.stream().map(id -> new Method(this, id)).toList(); }
 
     public DatasourceClass importedFrom(String model) {
         return new DatasourceClass(name, providerId, methodIds, model, instanceFieldIds);
+    }
+
+    DatasourceClass fromSystemModel(String model) {
+        return new DatasourceClass(name, providerId, methodIds, model, instanceFieldIds, true);
     }
 
     public List<MapViewOperation.InstanceField> availableInstanceFields(DatasourceRegistry registry) {

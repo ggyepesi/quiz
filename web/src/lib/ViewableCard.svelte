@@ -9,13 +9,34 @@
   import { showSourceFields } from './sourceFieldVisibility.js';
 
   let { view, heading = false, depth = 0, ancestors = [], onNavigate = null,
-    onWindowChange = null, onShowMap = null, mapOpening = false, dockVisible = true } = $props();
+    onWindowChange = null, onShowMap = null, mapOpening = false, dockVisible = true,
+    fieldTab = $bindable(null), renderMap = null } = $props();
   const anchor = $props.id();
   const repeated = $derived(view.type && view.id
     ? ancestors.findLastIndex(item => item.type === view.type && item.id === view.id)
     : -1);
   const path = $derived([...ancestors, { type: view.type, id: view.id, anchor }]);
   const fields = $derived((view.fields ?? []).filter((field) => $showSourceFields || !field.sourceField));
+  const fieldsByName = $derived(new Map(fields.map(field => [field.name, field])));
+  const tabs = $derived((view.fieldTabs ?? []).map(tab => ({
+    name: tab.name, fields: tab.fields.map(name => fieldsByName.get(name)).filter(Boolean)
+  })).filter(tab => tab.fields.length));
+  const activeTab = $derived(tabs.find(tab => tab.name === fieldTab) ?? tabs[0]);
+  const activeFields = $derived(activeTab?.fields ?? fields);
+
+  function moveTab(event, index) {
+    let target;
+    switch (event.key) {
+      case 'ArrowLeft': target = (index + tabs.length - 1) % tabs.length; break;
+      case 'ArrowRight': target = (index + 1) % tabs.length; break;
+      case 'Home': target = 0; break;
+      case 'End': target = tabs.length - 1; break;
+      default: return;
+    }
+    event.preventDefault();
+    fieldTab = tabs[target].name;
+    event.currentTarget.parentElement.children[target]?.focus();
+  }
 
   // A collection shows "fieldName (n)" like the desktop CollectionHeader convention.
   // The server sends its size; an object opened in place is not a collection.
@@ -96,8 +117,25 @@
     </div>
   {/if}
 
+  {#if activeTab}
+    <div class="field-tabs" role="tablist" aria-label="Card fields">
+      {#each tabs as tab, index (tab.name)}
+        <button id={`${anchor}-tab-${index}`} role="tab" aria-selected={tab === activeTab}
+          aria-controls={`${anchor}-fields`} tabindex={tab === activeTab ? 0 : -1}
+          onclick={() => fieldTab = tab.name} onkeydown={event => moveTab(event, index)}>{tab.name}</button>
+      {/each}
+    </div>
+  {/if}
+  <div id={`${anchor}-fields`} role={activeTab ? 'tabpanel' : undefined}
+    aria-labelledby={activeTab ? `${anchor}-tab-${tabs.indexOf(activeTab)}` : undefined}>
   <dl class="fields">
-    {#each fields as f (f.name)}
+    {#each activeFields as f (f.name)}
+      {#if f.kind === 'map-drawing' && renderMap}
+        <div class="map-field">
+          <dt class="map-field-label">{fieldLabel(f)}</dt>
+          <dd>{@render renderMap()}</dd>
+        </div>
+      {:else}
       <div class="field">
         <dt title={f.name}>
           {#if foldable(f)}
@@ -160,8 +198,10 @@
           {/if}
         </dd>
       </div>
+      {/if}
     {/each}
   </dl>
+  </div>
 </div>
 </div>
 {/if}
@@ -233,6 +273,11 @@
      field grid — otherwise a depth-3 card squeezes the value column to a few px and
      names wrap one character per line. */
   .fields { margin: 0; display: flex; flex-direction: column; }
+  .field-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-block: 10px; }
+  .field-tabs button { padding: 5px 9px; border: 1px solid var(--line); border-radius: var(--radius-sm); }
+  .field-tabs [aria-selected="true"] { color: var(--accent); background: var(--accent-weak); border-color: var(--accent); }
+  .map-field dd { margin: 0; }
+  .map-field-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .field {
     display: grid;
     /* minmax floors keep the value column from collapsing to a few px. */

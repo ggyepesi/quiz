@@ -2,6 +2,7 @@ package quiz.web;
 
 import domain.config.DomainReference;
 import domain.config.OpenMapBinding;
+import domain.config.DatasourceResultViews;
 import domain.datasource.Datasources;
 import domain.datasource.MapViews;
 import domain.datasource.SettlementMapPoints;
@@ -69,6 +70,7 @@ public class ViewableHttpServer {
     private static final Logger log = LoggerFactory.getLogger(ViewableHttpServer.class);
 
     private final ViewableStore store;
+    private final DomainStorage storage;
     private final ObjectMapper mapper = ViewableJson.mapper();
     private final BlurredImageService blurService;
     private final java.util.concurrent.ExecutorService exec =
@@ -90,7 +92,7 @@ public class ViewableHttpServer {
     }
 
     public ViewableHttpServer(ViewableStore store, DomainStorage storage) {
-        this(store, NaturalEarthData.in(storage), SettlementMapPoints.bundled(), new RegionMapCatalogue.Loader(storage));
+        this(store, NaturalEarthData.in(storage), SettlementMapPoints.bundled(), storage);
     }
 
     ViewableHttpServer(ViewableStore store, NaturalEarthData mapData) {
@@ -98,14 +100,15 @@ public class ViewableHttpServer {
     }
 
     ViewableHttpServer(ViewableStore store, NaturalEarthData mapData, SettlementMapPoints settlementMapPoints) {
-        this(store, mapData, settlementMapPoints, new RegionMapCatalogue.Loader(DomainStorage.inDefaultLocation()));
+        this(store, mapData, settlementMapPoints, DomainStorage.inDefaultLocation());
     }
 
     private ViewableHttpServer(ViewableStore store, NaturalEarthData mapData, SettlementMapPoints settlementMapPoints,
-            RegionMapCatalogue.Loader regionMaps) {
+            DomainStorage storage) {
         this.store = store;
+        this.storage = storage;
         this.datasources = Datasources.standard();
-        this.mapServices = MapViews.services(mapData, settlementMapPoints, regionMaps);
+        this.mapServices = MapViews.services(mapData, settlementMapPoints, new RegionMapCatalogue.Loader(storage));
         this.blurService = new BlurredImageService(store);
     }
 
@@ -161,7 +164,7 @@ public class ViewableHttpServer {
         // Model-builder (workbench) endpoints — read-only first slice, gated by
         // a password since they expose the generation model. Auth only on these
         // contexts; the quiz API stays open.
-        ModelBuilderApi builder = new ModelBuilderApi();
+        ModelBuilderApi builder = new ModelBuilderApi(storage);
         com.sun.net.httpserver.Authenticator builderAuth = new ModelBuilderAuth();
         secured("/api/builder/model", builder::handleModel, builderAuth);
         secured("/api/builder/ruletree", builder::handleRuleTree, builderAuth);
@@ -352,8 +355,21 @@ public class ViewableHttpServer {
                 writeJson(ex, 404, Map.of("error", "No map available for this card."));
                 return;
             }
+            var input = call.input();
+            var owner = input.model().findClass(input.binding().target().className());
+            var declaration = OpenMapBinding.declaration(input.model(), input.binding()).owner();
+            var config = DatasourceResultViews.read(declaration, owner.openMapView());
+            if (config != null) {
+                var instance = DatasourceResultViews.instance(declaration, map, ViewableJson.MapDrawing.INSTANCE);
+                var presentation = ViewableJson.of(instance, config);
+                var drawsMap = presentation.fields().stream().anyMatch(field -> "map-drawing".equals(field.kind()));
+                ObjectNode frame = drawsMap ? mapper.valueToTree(map) : mapper.createObjectNode();
+                frame.set("presentation", mapper.valueToTree(presentation));
+                writeJson(ex, 200, frame);
+                return;
+            }
             ObjectNode frame = mapper.valueToTree(map);
-            var record = map.source().record();
+            var record = map.source() == null ? null : map.source().record();
             if (record != null) {
                 var link = frame.putObject("sourceCard");
                 link.put("type", new ViewableStore.Address(record.domain(), record.type()).toString());
