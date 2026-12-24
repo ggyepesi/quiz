@@ -282,7 +282,7 @@ public final class NaturalEarthOutlines {
     }
 
     /** A local view in which the source point is centered. */
-    public record PointFrame(String viewBox, List<Double> point, List<String> land) { }
+    public record PointFrame(String viewBox, List<Double> point, List<String> land, FrameGrid grid) { }
 
     /** River lines and surrounding boundaries in the same viewport. */
     record CourseFrame(String viewBox, String course, List<String> land,
@@ -350,9 +350,13 @@ public final class NaturalEarthOutlines {
     public static PointFrame pointMap(Shapes shapes, double longitude, double latitude) {
         double height = 640;
         double scale = SIZE / 3.0;
-        double longitudeScale = scale * Math.max(0.25, Math.cos(Math.toRadians(latitude)));
-        double halfLongitude = SIZE / 2.0 / longitudeScale;
+        double longitudeFactor = Math.max(0.25, Math.cos(Math.toRadians(latitude)));
+        double halfLongitude = SIZE / 2.0 / (scale * longitudeFactor);
         double halfLatitude = height / 2 / scale;
+        boolean wraps = longitude - halfLongitude < -180 || longitude + halfLongitude > 180;
+        double centerLongitude = wraps && longitude < 0 ? longitude + 360 : longitude;
+        var grid = new FrameGrid(new Projection(wraps, false, false, longitudeFactor),
+                (centerLongitude - halfLongitude) * longitudeFactor, -latitude - halfLatitude, scale, height);
         var land = new ArrayList<String>();
         for (var rings : shapes.byCode().values()) {
             var nearby = new ArrayList<Ring>();
@@ -362,11 +366,9 @@ public final class NaturalEarthOutlines {
                 for (int shift = -360; shift <= 360; shift += 360) {
                     if (box[2] + shift < longitude - halfLongitude
                             || box[0] + shift > longitude + halfLongitude) continue;
-                    double origin = longitude - shift;
-                    var points = ring.points().stream().map(p -> new double[]{
-                            SIZE / 2.0 + (p[0] - origin) * longitudeScale,
-                            height / 2 + (latitude - p[1]) * scale
-                    }).toList();
+                    double offset = centerLongitude - longitude + shift;
+                    var points = ring.points().stream().map(p ->
+                            grid.fromProjected(new double[]{(p[0] + offset) * longitudeFactor, -p[1]})).toList();
                     nearby.add(new Ring(points, ring.hole(), ring.part(), ring.continent()));
                 }
             }
@@ -374,7 +376,7 @@ public final class NaturalEarthOutlines {
             if (!boundary.isEmpty()) land.add(boundary);
         }
         return new PointFrame("0 0 " + SIZE + " " + number(height),
-                List.of(SIZE / 2.0, height / 2), List.copyOf(land));
+                List.of(SIZE / 2.0, height / 2), List.copyOf(land), grid);
     }
 
     public static MapFrame countryMap(Shapes shapes, String code) {

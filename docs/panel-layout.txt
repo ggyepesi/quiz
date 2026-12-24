@@ -970,6 +970,12 @@ subjects from Person
     button: NaturalEarth.river(Text wikidataId, …)
     label: static NaturalEarth
     button: NaturalEarth.waterBody(Text wikidataId)
+    label: static NaturalEarth
+    button: NaturalEarth.peak(Text wikidataId, …)
+    label: static NaturalEarth
+    button: NaturalEarth.mountainRange(Text wikidataId, …)
+    label: static NaturalEarth
+    button: NaturalEarth.desert(Text wikidataId, …)
 
 == Datasources - NaturalEarth.country declaration ==
   button: ⇱ To window
@@ -1111,7 +1117,7 @@ subjects from Person
     label: Holds:
     combo: 9 item(s)
     label: Of class:
-    combo: 19 item(s)
+    combo: 22 item(s)
       text: [(none)]
     check: no class (keep label)  (disabled)
     label: Count:
@@ -1170,7 +1176,7 @@ subjects from Person
     label: Holds:
     combo: 9 item(s)
     label: Of class:
-    combo: 19 item(s)
+    combo: 22 item(s)
       text: [(none)]
     check: no class (keep label)  (disabled)
     label: Count:
@@ -1236,7 +1242,7 @@ subjects from Person
   box: On demand datasource
     button: NaturalEarth.country(Text isoCode, …)
     button: Edit result view…
-    combo: 5 item(s)
+    combo: 8 item(s)
     label: ISO country code *:
     combo: 2 item(s)
     label: Default extent:
@@ -1270,7 +1276,7 @@ subjects from Person
   box: On demand datasource
     button: NaturalEarth.settlement(Text wikidataId)
     button: Edit result view…
-    combo: 5 item(s)
+    combo: 8 item(s)
     label: No settings to choose.
     label: Runs when the field is opened or used by a quiz.
   button: Examples…
@@ -1284,7 +1290,7 @@ subjects from Person
     label: Holds:
     combo: 9 item(s)  (disabled)
     label: Of class:
-    combo: 19 item(s)  (disabled)
+    combo: 22 item(s)  (disabled)
       text: [(none)]  (disabled)
     check: no class (keep label)  (disabled)
     label: Count:
@@ -1297,7 +1303,7 @@ subjects from Person
   box: On demand datasource
     button: NaturalEarth.river(Text wikidataId, …)
     button: Edit result view…
-    combo: 5 item(s)
+    combo: 8 item(s)
     label: Country links:
     combo: 9 item(s)
     label: Settlement links:

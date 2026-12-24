@@ -15,6 +15,7 @@ import domain.datasource.api.MapViewOperation;
 import domain.datasource.api.SourceRecipe;
 import domain.datasource.api.SourceRuntimeServices;
 import domain.datasource.naturalearth.NaturalEarthData;
+import domain.datasource.naturalearth.NaturalEarthMapFixture;
 import domain.datasource.naturalearth.NaturalEarthDatasourceProvider;
 import domain.datasource.schema.FieldType;
 import domain.runtime.WikidataDynamicObjectJsonStore;
@@ -221,7 +222,7 @@ class SavedQuizzesTest {
                   {"type":"Feature","properties":{"ISO_A2":"SK","SUBUNIT":"Slovakia","CONTINENT":"Europe"},
                    "geometry":{"type":"Polygon","coordinates":[[[16,48],[22,48],[22,50],[16,50],[16,48]]]}}]}
                 """);
-        writeReliefFixture(cache.getParent().getParent());
+        NaturalEarthMapFixture.writeRelief(cache.getParent().getParent());
         var model = storage.modelFile(project.name());
         var snapshot = storage.snapshotFile(project.name());
         Files.createDirectories(model.toPath().getParent());
@@ -352,20 +353,6 @@ class SavedQuizzesTest {
             assertEquals(404, get(client, server, layerURL.replace("layer=0", "layer=9")).statusCode());
         } finally {
             server.stop();
-        }
-    }
-
-    private static void writeReliefFixture(Path cache) throws Exception {
-        var image = new java.awt.image.BufferedImage(360, 180, java.awt.image.BufferedImage.TYPE_BYTE_GRAY);
-        image.getRaster().setSample(199, 42, 0, 175);
-        var bytes = new java.io.ByteArrayOutputStream();
-        assertTrue(javax.imageio.ImageIO.write(image, "tiff", bytes));
-        try (var zip = new java.util.zip.ZipOutputStream(Files.newOutputStream(cache.resolve("SR_LR-v3.2.0.zip")))) {
-            zip.putNextEntry(new java.util.zip.ZipEntry("SR_LR.tif"));
-            bytes.writeTo(zip);
-            zip.closeEntry();
-            zip.putNextEntry(new java.util.zip.ZipEntry("SR_LR.tfw"));
-            zip.write("1\n0\n0\n-1\n-179.5\n89.5\n".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
         }
     }
 

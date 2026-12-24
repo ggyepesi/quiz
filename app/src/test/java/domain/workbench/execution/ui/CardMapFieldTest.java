@@ -74,6 +74,21 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 class CardMapFieldTest {
     @TempDir Path temp;
 
+    @Test void equalMapDrawingsShareTheirImageAcrossCardsButDifferentLabelsAndPointsStaySeparate() throws Exception {
+        var outline = List.of("M10 10H100V100H10Z");
+        var result = new MapViewOperation.Result("0 0 120 120", null, outline, null,
+                List.of(20.0, 40.0), null, List.of(), null, null);
+        var sameDrawing = result.withInstanceFields(Map.of("source", "https://example.test/other-layer"),
+                List.of(new MapViewOperation.Label("Nearby place", 50, 50)));
+        var otherPoint = new MapViewOperation.Result("0 0 120 120", null, outline, null,
+                List.of(40.0, 40.0), null, List.of(), null, null);
+
+        var unlabelled = MapPictures.cardImage(result, false);
+        assertSame(unlabelled, MapPictures.cardImage(sameDrawing, false));
+        assertNotSame(unlabelled, MapPictures.cardImage(sameDrawing, true));
+        assertNotSame(unlabelled, MapPictures.cardImage(otherPoint, false));
+    }
+
     @Test void namedMapUsesTheSelectedFieldAfterSavingAndReopening() throws Exception {
         var storage = DomainStorage.in(temp.toFile());
         DatasourceModelFixture.copyTo(storage);

@@ -169,7 +169,7 @@
       extents[`${related.card.type}/${related.card.id}`] = { label: related.card.name, viewBox: related.viewBox };
     }
     return {
-      extent, fieldTab: null, appearance, field: options?.field,
+      extent, sourceExtent: result.extent, fieldTab: null, appearance, field: options?.field,
       map: { title, viewBox, extents, background, land, presentation, appearanceOptions, placeLabels,
         features: [...context.filter(related => related.kind === 'boundary'), feature,
           ...context.filter(related => related.kind === 'point')],
@@ -185,13 +185,21 @@
     }
   }
 
-  async function changeMap(options) {
+  function selectMapAppearance(appearance) {
+    const { sourceExtent, extent } = mapView;
+    return changeMap(sourceExtent ? { ...appearance, extent: sourceExtent } : appearance, extent);
+  }
+
+  async function changeMap(options, focus = null) {
     const origin = mapView.map;
     mapLoading = true;
     mapError = '';
     try {
       const view = await mapViewForCard(selected, mapView.field ? { ...options, field: mapView.field } : options);
-      if (mapView?.map === origin) mapView = { ...view, fieldTab: mapView.fieldTab };
+      if (mapView?.map === origin) {
+        const extent = view.map.extents?.[focus]?.viewBox ? focus : view.extent;
+        mapView = { ...view, extent, fieldTab: mapView.fieldTab };
+      }
     } catch (failure) {
       if (mapView?.map === origin) mapError = failure.message || 'Could not change the map.';
     } finally {
@@ -318,7 +326,7 @@
           {#if mapView}
             <CardMap map={mapView.map} extent={mapView.extent} appearance={mapView.appearance} loading={mapLoading}
               bind:fieldTab={() => mapView?.fieldTab, (fieldTab) => { mapView = { ...mapView, fieldTab }; }}
-              setExtent={selectMapExtent} setAppearance={(appearance) => changeMap({ ...appearance, extent: mapView.extent })}
+              setExtent={selectMapExtent} setAppearance={selectMapAppearance}
               onNavigate={openMapCard} />
           {/if}
           {#if mapError}<p class="hint" role="alert">{mapError}</p>{/if}

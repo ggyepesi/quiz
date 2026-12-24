@@ -36,12 +36,13 @@ import java.util.Set;
  * reachable object is written once into a pool keyed by qid, and object-valued
  * fields are stored as {@link Ref} markers (just a qid) and re-linked on load.
  *
- * <p>The reader accepts only the current flattened format. Older snapshots must be
- * regenerated from their source/model rather than translated during every load.
+ * <p>The reader accepts the flattened format with inline or shared embedded images.
+ * Older formats must be regenerated from their source/model.
  */
 public class WikidataDynamicObjectJsonStore {
 
-    private static final int FORMAT_VERSION = 7;
+    private static final int INLINE_IMAGE_FORMAT_VERSION = 7;
+    private static final int SHARED_IMAGE_FORMAT_VERSION = 8;
 
     // Object identity is ⟨typeKey, qid⟩, not the bare qid — so two entities that merely
     // share a name across types (a State "France" vs a ViewableGroup "France") never
@@ -313,7 +314,7 @@ public class WikidataDynamicObjectJsonStore {
 
         var records = snapshotRecords(memberRoots, groupRootBindings, declareSchema);
         FlatSnapshot snapshot = new FlatSnapshot();
-        snapshot.version = FORMAT_VERSION;
+        snapshot.version = INLINE_IMAGE_FORMAT_VERSION;
         snapshot.loadedDeclarations = new ArrayList<>(pendingDeclarations);
         snapshot.graphDiscovery = pendingGraphDiscovery;
         snapshot.selfReferences = pendingSelfReferences;
@@ -348,11 +349,13 @@ public class WikidataDynamicObjectJsonStore {
         // One qid can now yield SEVERAL entities — one per distinct real type — so a State
         // "France" and a ViewableGroup "France" stay separate ⟨type, qid⟩ objects instead
         // of merging. An untyped reference copy is absorbed into the single stamped entity.
+        var images = new EmbeddedImages(snapshot.embeddedImages);
         for (List<WikidataDynamicObject> instances : records.byQid().values()) {
             for (var group : entityGroups(instances).entrySet()) {
-                snapshot.entities.add(toEntity(group.getValue(), group.getKey(), snapshot.fieldGraph));
+                snapshot.entities.add(toEntity(group.getValue(), group.getKey(), snapshot.fieldGraph, images));
             }
         }
+        if (!snapshot.embeddedImages.isEmpty()) snapshot.version = SHARED_IMAGE_FORMAT_VERSION;
         List<PersistedMember> members = new ArrayList<>();
         for (Entity entity : snapshot.entities) {
             members.add(new PersistedMember(entity.typeKey, entity.id,
@@ -492,7 +495,7 @@ public class WikidataDynamicObjectJsonStore {
     // UNION of every field's values (so a rich carrier's `type` isn't lost to a
     // field-poor reference copy). Object-valued fields become ⟨type, qid⟩ refs.
     private Entity toEntity(List<WikidataDynamicObject> instances, String typeKey,
-                            SnapshotFieldGraph graph) throws IOException {
+                            SnapshotFieldGraph graph, EmbeddedImages images) throws IOException {
         WikidataDynamicObject first = instances.get(0);
         Entity e = new Entity();
         e.id = first.getIdentifier();
@@ -607,7 +610,7 @@ public class WikidataDynamicObjectJsonStore {
             }
         }
         for (Map.Entry<String, Object> f : merged.entrySet()) {
-            e.fields.put(f.getKey(), encode(f.getValue()));
+            e.fields.put(f.getKey(), encode(f.getValue(), images));
         }
         return e;
     }
@@ -661,11 +664,11 @@ public class WikidataDynamicObjectJsonStore {
         return a != null && a.equals(b);
     }
 
-    private Object encode(Object v) throws IOException {
+    private Object encode(Object v, EmbeddedImages images) throws IOException {
         if (v instanceof WikidataDynamicObject w) {
             // A value object is serialized INLINE (a nested Entity) rather than a Ref to
             // a pooled entity — it has no identity and belongs to this parent.
-            return w.isValueObject() ? inlineEntity(w) : new Ref(typePart(w), w.getIdentifier());
+            return w.isValueObject() ? inlineEntity(w, images) : new Ref(typePart(w), w.getIdentifier());
         }
         if (v instanceof aux.FlexibleDate d) {
             // The compact form carries the precision ("1959" vs "1959-04-06"),
@@ -679,7 +682,7 @@ public class WikidataDynamicObjectJsonStore {
             Map<String, Object> out = new LinkedHashMap<>();
             out.put("$media", true);
             out.put("label", media.mediaLabel());
-            out.put("url", media.mediaUrl());
+            images.writeUrl(media.mediaUrl(), out);
             out.put("svg", media.mediaSvg());
             return out;
         }
@@ -688,20 +691,20 @@ public class WikidataDynamicObjectJsonStore {
         }
         if (v instanceof java.util.Collection<?> list) {
             List<Object> out = new ArrayList<>(list.size());
-            for (Object e : list) out.add(encode(e));
+            for (Object e : list) out.add(encode(e, images));
             return out;
         }
         if (v instanceof java.util.Map<?, ?> map) {
             if (map.keySet().stream().anyMatch(key -> !(key instanceof String))) {
                 var entries = new ArrayList<List<Object>>();
                 for (var entry : map.entrySet()) {
-                    entries.add(java.util.Arrays.asList(encode(entry.getKey()), encode(entry.getValue())));
+                    entries.add(java.util.Arrays.asList(encode(entry.getKey(), images), encode(entry.getValue(), images)));
                 }
                 return new KeyedMap(entries);
             }
             Map<String, Object> out = new LinkedHashMap<>();
             for (Map.Entry<?, ?> entry : map.entrySet()) {
-                out.put(String.valueOf(entry.getKey()), encode(entry.getValue()));
+                out.put(String.valueOf(entry.getKey()), encode(entry.getValue(), images));
             }
             return out;
         }
@@ -712,6 +715,42 @@ public class WikidataDynamicObjectJsonStore {
         throw new IOException("Unsupported snapshot field value "
                 + v.getClass().getName()
                 + "; convert it to a scalar, reference, collection, map, date, or MediaValue");
+    }
+
+    /** Keep one-off and external URLs inline. Pool a payload only after its second occurrence. */
+    private static final class EmbeddedImages {
+        private final Map<String, Map<String, Object>> firstUse = new LinkedHashMap<>();
+        private final List<String> payloads;
+
+        private EmbeddedImages(List<String> payloads) {
+            this.payloads = payloads;
+        }
+
+        private void writeUrl(String url, Map<String, Object> media) {
+            if (isEmbeddedImage(url)) {
+                var previous = firstUse.putIfAbsent(url, media);
+                if (previous != null) {
+                    var index = (Integer) previous.get("embeddedImage");
+                    if (index == null) {
+                        index = payloads.size();
+                        payloads.add(url);
+                        previous.remove("url");
+                        previous.put("embeddedImage", index);
+                    }
+                    media.put("embeddedImage", index);
+                    return;
+                }
+            }
+            media.put("url", url);
+        }
+    }
+
+    private static boolean isEmbeddedImage(String url) {
+        return url != null && url.startsWith("data:image/");
+    }
+
+    private static boolean supportedVersion(int version) {
+        return version == INLINE_IMAGE_FORMAT_VERSION || version == SHARED_IMAGE_FORMAT_VERSION;
     }
 
     // ------------------------------------------------------------------
@@ -744,9 +783,9 @@ public class WikidataDynamicObjectJsonStore {
                     case "templateGroups" -> groups = readList(parser, TemplateGroupSnapshot.class);
                     default -> parser.skipChildren();
                 }
-                if (version == FORMAT_VERSION && groups != null) return List.copyOf(groups);
+                if (supportedVersion(version) && groups != null) return List.copyOf(groups);
             }
-            if (version != FORMAT_VERSION) throw unsupportedSnapshot(file);
+            if (!supportedVersion(version)) throw unsupportedSnapshot(file);
             return List.of();
         }
     }
@@ -784,7 +823,7 @@ public class WikidataDynamicObjectJsonStore {
                 }
             }
         }
-        if (version != FORMAT_VERSION) {
+        if (!supportedVersion(version)) {
             throw new IOException("Unsupported snapshot version; regenerate " + file);
         }
         return result;
@@ -796,13 +835,17 @@ public class WikidataDynamicObjectJsonStore {
     public LoadedSnapshot loadAllWithFieldGraph(File file) throws IOException {
         StreamedSnapshot loaded = readStreamedSnapshot(file);
         FlatSnapshot snapshot = loaded.metadata();
-        if (snapshot == null || snapshot.version != FORMAT_VERSION
+        if (snapshot == null || !supportedVersion(snapshot.version)
                 || snapshot.fieldGraph == null
                 || snapshot.fieldGraph.version != SnapshotFieldGraph.FORMAT_VERSION) {
             throw new IOException("Unsupported snapshot version; regenerate " + file);
         }
+        boolean usesSharedImages = snapshot.version == SHARED_IMAGE_FORMAT_VERSION;
+        if (usesSharedImages == snapshot.embeddedImages.isEmpty()) {
+            throw new IOException("Embedded image table disagrees with the snapshot version in " + file);
+        }
         Map<String, WikidataDynamicObject> entities = loaded.entities();
-        finishEntities(entities, snapshot.fieldGraph);
+        finishEntities(entities, snapshot.fieldGraph, snapshot.embeddedImages);
         List<WikidataDynamicObject> objects = new ArrayList<>(entities.values());
         attachSchemas(objects, snapshot.fieldGraph);
         List<WikidataDynamicObject> groups = resolveRoots(
@@ -853,6 +896,7 @@ public class WikidataDynamicObjectJsonStore {
                             readList(parser, TemplateGroupSnapshot.class);
                     case "roleSelections" -> snapshot.roleSelections =
                             readList(parser, RoleSelectionRef.class);
+                    case "embeddedImages" -> snapshot.embeddedImages = readList(parser, String.class);
                     case "entities" -> readEntities(parser, entities, file);
                     case "loadedDeclarations" -> snapshot.loadedDeclarations =
                             readList(parser, LoadedDeclaration.class);
@@ -1063,16 +1107,30 @@ public class WikidataDynamicObjectJsonStore {
 
     /** Resolves the encoded values after all identities are known, including cycles. */
     private void finishEntities(
-            Map<String, WikidataDynamicObject> byKey, SnapshotFieldGraph fieldGraph) {
+            Map<String, WikidataDynamicObject> byKey, SnapshotFieldGraph fieldGraph, List<String> embeddedImages)
+            throws IOException {
         for (WikidataDynamicObject object : byKey.values()) {
             String concreteType = mostSpecificClass(
                     object.directClassNames(), fieldGraph);
             if (concreteType != null) object.type(concreteType);
         }
-        Map<String, WikidataDynamicObject> byQidSingle = uniqueByQid(byKey);
+        var references = new SnapshotReferences(byKey, uniqueByQid(byKey), embeddedImages);
         for (WikidataDynamicObject object : byKey.values()) {
-            object.dynamicFields().replaceAll((field, value) ->
-                    decode(value, byKey, byQidSingle));
+            for (var field : object.dynamicFields().entrySet()) {
+                field.setValue(decode(field.getValue(), references));
+            }
+        }
+    }
+
+    private record SnapshotReferences(Map<String, WikidataDynamicObject> byKey,
+                                      Map<String, WikidataDynamicObject> byQidSingle,
+                                      List<String> embeddedImages) {
+        private String imageUrl(Object index) throws IOException {
+            if (index instanceof Integer i && i >= 0 && i < embeddedImages.size()) {
+                String url = embeddedImages.get(i);
+                if (isEmbeddedImage(url)) return url;
+            }
+            throw new IOException("Invalid embedded image reference in saved snapshot: " + index);
         }
     }
 
@@ -1160,23 +1218,22 @@ public class WikidataDynamicObjectJsonStore {
         return roots;
     }
 
-    private Object decode(Object v, Map<String, WikidataDynamicObject> byKey,
-            Map<String, WikidataDynamicObject> byQidSingle) {
+    private Object decode(Object v, SnapshotReferences references) throws IOException {
         if (v instanceof Ref ref) {
-            WikidataDynamicObject o = byKey.get(compositeKey(ref.type, ref.id));
+            WikidataDynamicObject o = references.byKey().get(compositeKey(ref.type, ref.id));
             // An untyped ref may not match a stamped entity's ⟨type, qid⟩ key;
             // resolve it only when the qid identifies one entity unambiguously.
-            return o != null ? o : byQidSingle.get(ref.id);
+            return o != null ? o : references.byQidSingle().get(ref.id);
         }
         if (v instanceof Entity e) {
-            return inlineWdo(e, byKey, byQidSingle);   // an inlined value object, not a ref
+            return inlineWdo(e, references);   // an inlined value object, not a ref
         }
         if (v instanceof DateVal d) {
             return aux.FlexibleDate.parse(d.date);
         }
         if (v instanceof List<?> list) {
             List<Object> out = new ArrayList<>(list.size());
-            for (Object e : list) out.add(decode(e, byKey, byQidSingle));
+            for (Object e : list) out.add(decode(e, references));
             return out;
         }
         if (v instanceof KeyedMap keyed) {
@@ -1184,16 +1241,17 @@ public class WikidataDynamicObjectJsonStore {
             for (var pair : keyed.entries) {
                 if (pair == null || pair.size() != 2) continue;
                 Object encodedKey = pair.getFirst();
-                Object key = encodedKey instanceof Ref ref ? byKey.get(compositeKey(ref.type, ref.id))
-                        : decode(encodedKey, byKey, byQidSingle);
-                if (key != null) decoded.put(key, decode(pair.get(1), byKey, byQidSingle));
+                Object key = encodedKey instanceof Ref ref ? references.byKey().get(compositeKey(ref.type, ref.id))
+                        : decode(encodedKey, references);
+                if (key != null) decoded.put(key, decode(pair.get(1), references));
             }
             return decoded;
         }
         if (v instanceof Map<?, ?> map) {
             if (Boolean.TRUE.equals(map.get("$media"))) {
                 Object label = map.get("label");
-                Object url = map.get("url");
+                Object url = map.containsKey("embeddedImage")
+                        ? references.imageUrl(map.get("embeddedImage")) : map.get("url");
                 return new objectview.media.MediaValueData(
                         label == null ? "" : String.valueOf(label),
                         url == null ? "" : String.valueOf(url),
@@ -1202,7 +1260,7 @@ public class WikidataDynamicObjectJsonStore {
             Map<String, Object> out = new LinkedHashMap<>();
             for (Map.Entry<?, ?> entry : map.entrySet()) {
                 out.put(String.valueOf(entry.getKey()),
-                        decode(entry.getValue(), byKey, byQidSingle));
+                        decode(entry.getValue(), references));
             }
             return out;
         }
@@ -1211,7 +1269,7 @@ public class WikidataDynamicObjectJsonStore {
 
     /** A value object serialized in place: a nested {@link Entity} (no qid) with its
      *  fields recursively encoded (entity fields still become Refs). */
-    private Entity inlineEntity(WikidataDynamicObject w) throws IOException {
+    private Entity inlineEntity(WikidataDynamicObject w, EmbeddedImages images) throws IOException {
         Entity e = new Entity();
         e.id = null;                       // a value has no identity
         e.name = w.getDisplayName();
@@ -1245,16 +1303,14 @@ public class WikidataDynamicObjectJsonStore {
         e.type = w.typeName();              // still carried, for rendering
         e.classes.addAll(w.directClassNames());
         for (Map.Entry<String, Object> f : w.dynamicFields().entrySet()) {
-            e.fields.put(f.getKey(), encode(f.getValue()));
+            e.fields.put(f.getKey(), encode(f.getValue(), images));
         }
         return e;
     }
 
     /** Reconstruct an inlined value object (a field-value {@link Entity}, never a pool
      *  member) — a WDO with no qid, marked as a value, fields decoded recursively. */
-    private WikidataDynamicObject inlineWdo(
-            Entity e, Map<String, WikidataDynamicObject> byKey,
-            Map<String, WikidataDynamicObject> byQidSingle) {
+    private WikidataDynamicObject inlineWdo(Entity e, SnapshotReferences references) throws IOException {
         WikidataDynamicObject o = new WikidataDynamicObject(null, e.name);
         if (e.type != null && !e.type.isBlank()) {
             o.type(e.type);
@@ -1286,7 +1342,7 @@ public class WikidataDynamicObjectJsonStore {
         }
         o.valueObject(true);
         for (Map.Entry<String, Object> entry : e.fields.entrySet()) {
-            o.dynamicFields().put(entry.getKey(), decode(entry.getValue(), byKey, byQidSingle));
+            o.dynamicFields().put(entry.getKey(), decode(entry.getValue(), references));
         }
         return o;
     }
@@ -1423,13 +1479,16 @@ public class WikidataDynamicObjectJsonStore {
 
     /** Flattened snapshot: a root-qid list plus a deduped entity pool. */
     public static class FlatSnapshot {
-        public int version = FORMAT_VERSION;
+        public int version = INLINE_IMAGE_FORMAT_VERSION;
         public List<String> roots = new ArrayList<>();
         public List<String> groupRoots = new ArrayList<>();
         public List<GroupRootRef> groupRootBindings = new ArrayList<>();
         @JsonInclude(JsonInclude.Include.NON_NULL)
         public List<TemplateGroupSnapshot> templateGroups;
         public List<RoleSelectionRef> roleSelections = new ArrayList<>();
+        /** Exact embedded image URLs referenced by more than one field value. */
+        @JsonInclude(JsonInclude.Include.NON_EMPTY)
+        public List<String> embeddedImages = new ArrayList<>();
         public List<Entity> entities = new ArrayList<>();
         /** Declarations already fetched — see {@link LoadedDeclaration}. */
         public List<LoadedDeclaration> loadedDeclarations = new ArrayList<>();

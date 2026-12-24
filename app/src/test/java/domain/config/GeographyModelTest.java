@@ -109,7 +109,7 @@ class GeographyModelTest {
         assertTrue(STORAGE.domainKindNames().contains(model.name()));
         var build = CompiledPipelineRun.compile(PipelineRequest.generateDomain(model));
         assertFalse(build.blocked());
-        assertEquals(Set.of("River", "BodyOfWater"), build.domainSources().steps().stream()
+        assertEquals(Set.of("River", "BodyOfWater", "Peak", "MountainRange", "Desert"), build.domainSources().steps().stream()
                 .map(step -> step.binding().target())
                 .filter(target -> target.scope() == BindingScope.CLASS_POPULATION)
                 .map(target -> target.className()).collect(Collectors.toSet()));
@@ -149,6 +149,19 @@ class GeographyModelTest {
                 field.fieldName().equals("basinCountries") && field.propertyPid().equals("P205")));
         assertTrue(waterRule.includedFields().stream().anyMatch(field ->
                 field.fieldName().equals("locatorMap") && field.propertyPid().equals("P242")));
+    }
+
+    @Test void geographyAcquiresTheThreeLandformsAndOpensTheirMapsOnDemand() throws Exception {
+        var model = load();
+        for (var entry : Map.of("Peak", "Q513", "MountainRange", "Q5451", "Desert", "Q6583").entrySet()) {
+            var type = model.findClass(entry.getKey());
+            assertEquals(EntityBound.Kind.EXPLICIT, type.membership().kind());
+            assertEquals(List.of(entry.getValue()), type.membership().qids());
+            var calls = OpenMapBinding.calls(model, type);
+            assertEquals(List.of("openMap"), calls.stream().map(OpenMapBinding.Call::name).toList());
+            var declaration = OpenMapBinding.declaration(model, calls.getFirst().binding());
+            assertEquals("Datasources", declaration.owner().importedFrom());
+        }
     }
 
     @Test void reachedRiverOutletsReuseTheRiverTypesAfterAcquisition() throws Exception {

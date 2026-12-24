@@ -2,12 +2,23 @@ package domain.datasource;
 
 import aux.BatikSvgRasterizer;
 import domain.datasource.api.MapViewOperation;
+import domain.datasource.evidence.ContentDigest;
+import objectview.utils.swing.CachedImage;
 
+import javax.imageio.ImageIO;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.lang.ref.SoftReference;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.ConcurrentHashMap;
 
 /** Renders the registered map geometry without card captions, links or source text. */
 public final class MapPictures {
+    private static final ConcurrentHashMap<ContentDigest, SoftReference<CachedImage>> cardImages =
+            new ConcurrentHashMap<>();
+
     private MapPictures() { }
 
     public static byte[] png(MapViewOperation.Result map) throws Exception {
@@ -20,6 +31,36 @@ public final class MapPictures {
 
     public static byte[] cardPng(MapViewOperation.Result map, boolean showLabels) throws Exception {
         return rasterize(map, showLabels, true);
+    }
+
+    /** Identical drawings share a decoded image. The card still owns its labels and source links. */
+    public static CachedImage cardImage(MapViewOperation.Result map, boolean showLabels) throws Exception {
+        var drawing = svg(map, showLabels, true).getBytes(StandardCharsets.UTF_8);
+        var key = ContentDigest.sha256(drawing);
+        cardImages.entrySet().removeIf(entry -> entry.getValue().get() == null);
+        var image = new CachedImage[1];
+        try {
+            cardImages.compute(key, (digest, cached) -> {
+                var existing = cached == null ? null : cached.get();
+                if (existing != null) {
+                    image[0] = existing;
+                    return cached;
+                }
+                try {
+                    var png = new BatikSvgRasterizer().rasterizeOffline(drawing);
+                    var decoded = ImageIO.read(new ByteArrayInputStream(png));
+                    if (decoded == null) throw new IOException("The rendered map could not be decoded.");
+                    image[0] = new CachedImage(decoded);
+                    return new SoftReference<>(image[0]);
+                } catch (Exception failure) {
+                    throw new CompletionException(failure);
+                }
+            });
+        } catch (CompletionException failure) {
+            if (failure.getCause() instanceof Exception cause) throw cause;
+            throw failure;
+        }
+        return image[0];
     }
 
     private static byte[] rasterize(MapViewOperation.Result map, boolean showLabels, boolean showContext) throws Exception {

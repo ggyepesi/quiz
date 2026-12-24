@@ -2580,6 +2580,174 @@
       "labelLanguage" : "en",
       "primaryListField" : ""
     }
+  }, {
+    "@class" : "domain.config.GeneratedClassModel",
+    "declarationId" : "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+    "className" : "Peak",
+    "classKind" : "SOURCE",
+    "membership" : {
+      "kind" : "EXPLICIT",
+      "qids" : [ "java.util.ImmutableCollections$List12", [ "Q513" ] ],
+      "relationPid" : "",
+      "selectionName" : "",
+      "selectionId" : "",
+      "includeDescendants" : false
+    },
+    "fields" : [ "java.util.ArrayList", [ {
+      "@class" : "domain.config.GeneratedFieldModel",
+      "name" : "openMap",
+      "type" : "MAP_VIEW",
+      "cardinality" : "SINGLE",
+      "mapping" : {
+        "@class" : "domain.config.FieldSourceMapping",
+        "productionKind" : "ON_DEMAND"
+      },
+      "sourceBindings" : [ "java.util.ArrayList", [ {
+        "target" : {
+          "scope" : "ON_DEMAND_FIELD",
+          "className" : "Peak",
+          "fieldPath" : "openMap",
+          "slot" : "ON_DEMAND",
+          "classDeclarationId" : "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+          "contextClassName" : "",
+          "contextFieldPath" : "",
+          "contextClassDeclarationId" : ""
+        },
+        "recipe" : {
+          "providerId" : "natural-earth",
+          "operationId" : "peak",
+          "parameters" : {
+            "@class" : "java.util.ImmutableCollections$Map1",
+            "background" : "shaded-relief"
+          }
+        }
+      } ] ],
+      "resultView" : {
+        "fields" : {
+          "map" : { },
+          "latitude" : { },
+          "longitude" : { },
+          "source" : { },
+          "contextSource" : { },
+          "reliefSource" : { },
+          "placeNamesSource" : { }
+        },
+        "fieldTabs" : [
+          { "name" : "Map", "fields" : [ "map" ] },
+          { "name" : "Details", "fields" : [ "latitude", "longitude", "source", "contextSource", "reliefSource", "placeNamesSource" ] }
+        ]
+      }
+    } ] ]
+  }, {
+    "@class" : "domain.config.GeneratedClassModel",
+    "declarationId" : "decl:94a8dd60-6d21-4a8b-b558-a146548af8be",
+    "className" : "MountainRange",
+    "classKind" : "SOURCE",
+    "membership" : {
+      "kind" : "EXPLICIT",
+      "qids" : [ "java.util.ImmutableCollections$List12", [ "Q5451" ] ],
+      "relationPid" : "",
+      "selectionName" : "",
+      "selectionId" : "",
+      "includeDescendants" : false
+    },
+    "fields" : [ "java.util.ArrayList", [ {
+      "@class" : "domain.config.GeneratedFieldModel",
+      "name" : "openMap",
+      "type" : "MAP_VIEW",
+      "cardinality" : "SINGLE",
+      "mapping" : {
+        "@class" : "domain.config.FieldSourceMapping",
+        "productionKind" : "ON_DEMAND"
+      },
+      "sourceBindings" : [ "java.util.ArrayList", [ {
+        "target" : {
+          "scope" : "ON_DEMAND_FIELD",
+          "className" : "MountainRange",
+          "fieldPath" : "openMap",
+          "slot" : "ON_DEMAND",
+          "classDeclarationId" : "decl:94a8dd60-6d21-4a8b-b558-a146548af8be",
+          "contextClassName" : "",
+          "contextFieldPath" : "",
+          "contextClassDeclarationId" : ""
+        },
+        "recipe" : {
+          "providerId" : "natural-earth",
+          "operationId" : "mountainRange",
+          "parameters" : {
+            "@class" : "java.util.ImmutableCollections$MapN"
+          }
+        }
+      } ] ],
+      "resultView" : {
+        "fields" : {
+          "map" : { },
+          "source" : { },
+          "contextSource" : { },
+          "reliefSource" : { },
+          "placeNamesSource" : { }
+        },
+        "fieldTabs" : [
+          { "name" : "Map", "fields" : [ "map" ] },
+          { "name" : "Details", "fields" : [ "source", "contextSource", "reliefSource", "placeNamesSource" ] }
+        ]
+      }
+    } ] ]
+  }, {
+    "@class" : "domain.config.GeneratedClassModel",
+    "declarationId" : "decl:8db342e2-d3ef-4ec5-af3d-55189ba67383",
+    "className" : "Desert",
+    "classKind" : "SOURCE",
+    "membership" : {
+      "kind" : "EXPLICIT",
+      "qids" : [ "java.util.ImmutableCollections$List12", [ "Q6583" ] ],
+      "relationPid" : "",
+      "selectionName" : "",
+      "selectionId" : "",
+      "includeDescendants" : false
+    },
+    "fields" : [ "java.util.ArrayList", [ {
+      "@class" : "domain.config.GeneratedFieldModel",
+      "name" : "openMap",
+      "type" : "MAP_VIEW",
+      "cardinality" : "SINGLE",
+      "mapping" : {
+        "@class" : "domain.config.FieldSourceMapping",
+        "productionKind" : "ON_DEMAND"
+      },
+      "sourceBindings" : [ "java.util.ArrayList", [ {
+        "target" : {
+          "scope" : "ON_DEMAND_FIELD",
+          "className" : "Desert",
+          "fieldPath" : "openMap",
+          "slot" : "ON_DEMAND",
+          "classDeclarationId" : "decl:8db342e2-d3ef-4ec5-af3d-55189ba67383",
+          "contextClassName" : "",
+          "contextFieldPath" : "",
+          "contextClassDeclarationId" : ""
+        },
+        "recipe" : {
+          "providerId" : "natural-earth",
+          "operationId" : "desert",
+          "parameters" : {
+            "@class" : "java.util.ImmutableCollections$MapN"
+          }
+        }
+      } ] ],
+      "resultView" : {
+        "fields" : {
+          "map" : { },
+          "source" : { },
+          "contextSource" : { },
+          "reliefSource" : { },
+          "placeNamesSource" : { }
+        },
+        "fieldTabs" : [
+          { "name" : "Map", "fields" : [ "map" ] },
+          { "name" : "Details", "fields" : [ "source", "contextSource", "reliefSource", "placeNamesSource" ] }
+        ]
+      }
+    } ] ]
   } ] ],
   "selections" : [ "java.util.ArrayList", [ ] ],
   "entityKindRules" : [ "java.util.ArrayList", [ ] ],
