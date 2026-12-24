@@ -594,10 +594,6 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
         Consumer<Object> destination = consumer == null ? ignored -> { } : consumer;
         datasourceDeclaration.onNavigate(destination);
         fieldSourcePanel.onDatasourceMethod(destination::accept);
-        for (var header : List.of(classSourcePanel.classHeader(), statementSourcePanel.classHeader(),
-                ownedClassPanel.classHeader(), aggregateClassPanel.classHeader(), graphConstraintsPanel.classHeader())) {
-            header.onMapDeclaration(destination::accept);
-        }
         Consumer<ConfigurationReferenceInventory.Site> navigate = site -> {
             Object resolved = ConfigurationReferenceInventory.resolve(projectModel, site);
             if (resolved instanceof ConfigurationReferenceInventory.BindingSite binding) {

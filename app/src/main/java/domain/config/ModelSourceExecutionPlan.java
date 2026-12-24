@@ -71,7 +71,7 @@ public final class ModelSourceExecutionPlan {
             DatasourceOperation operation) {
         var recipe = binding.recipe();
         var scope = binding.target().scope();
-        boolean required = scope == BindingScope.CLASS_ACTION
+        boolean required = scope == BindingScope.ON_DEMAND_FIELD
                 || scope == BindingScope.FIELD_VALUE && operation.methodDeclaration().isPresent();
         if (!required || declaration(project, recipe) != null) return "";
         return missingDeclaration(project, binding);

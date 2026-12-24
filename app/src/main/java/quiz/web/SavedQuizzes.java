@@ -43,6 +43,7 @@ final class SavedQuizzes {
             name = name == null ? "" : name.strip();
             group = group == null ? "" : group;
             queryFields = queryFields == null ? List.of() : List.copyOf(queryFields);
+            if (mapClue != null && queryFields.isEmpty()) queryFields = List.of(mapClue.field());
             answerFields = answerFields == null ? List.of() : List.copyOf(answerFields);
             connectionFields = connectionFields == null ? List.of() : List.copyOf(connectionFields);
             sharedValueFields = sharedValueFields == null ? List.of() : List.copyOf(sharedValueFields);
@@ -98,15 +99,6 @@ final class SavedQuizzes {
         return Map.of("domains", domains, "formats", Format.AVAILABLE);
     }
 
-    Map<String, Object> mapSetup(ViewableStore.Address address) throws Exception {
-        if (!classes.getOrDefault(address.domain(), List.of()).contains(address.type())) return Map.of();
-        var values = instances.list(address);
-        if (values == null || values.isEmpty()) return Map.of();
-        var sample = values.iterator().next();
-        var offer = QuizMapClue.offer(instances.openMapInput(address, sample, address.type()));
-        return offer == null ? Map.of() : Map.of("mapClue", offer);
-    }
-
     List<DomainQuizzes> catalogue() throws IOException {
         var domains = new ArrayList<DomainQuizzes>();
         for (String domain : classes.keySet()) {
@@ -141,9 +133,9 @@ final class SavedQuizzes {
         return run == null ? null : run.drawing(question);
     }
 
-    List<String> mapLand(String runId, int layer) throws IOException {
+    QuizMapClue.Layer mapLayer(String runId, int layer) throws IOException {
         var run = mapRun(runId);
-        return run == null ? null : run.land(layer);
+        return run == null ? null : run.layer(layer);
     }
 
     private QuizMapClue.Run mapRun(String runId) {
@@ -227,8 +219,9 @@ final class SavedQuizzes {
         if (blindMap && quiz.mode() != QuizMode.ABCD && quiz.mode() != QuizMode.LIST) {
             throw new IllegalArgumentException("Choose ABCD or List for a blind map clue.");
         }
-        if (blindMap && !quiz.queryFields().isEmpty()) {
-            throw new IllegalArgumentException("Use the blind map as the question on its own.");
+        var mapPath = blindMap ? FieldPath.parse(quiz.mapClue().field()) : null;
+        if (blindMap && !quiz.queryFields().contains(quiz.mapClue().field())) {
+            throw new IllegalArgumentException("Select the map in Query fields.");
         }
         var address = new ViewableStore.Address(domain, quiz.className());
         var root = quiz.group().isBlank() && !categorize ? null : instances.group(address, quiz.group());
@@ -277,6 +270,7 @@ final class SavedQuizzes {
         var renderer = instances.renderer(address);
         var selected = categorize ? query : used;
         for (var field : Stream.concat(selected.stream(), Stream.ofNullable(hintPath)).toList()) {
+            if (field.equals(mapPath)) continue;
             boolean known = field.size() > 0 && renderer.selectableFields(sample, field.parent().dotted()).stream()
                     .anyMatch(ref -> ref.name().equals(field.leaf()));
             if (!known) {
@@ -310,7 +304,8 @@ final class SavedQuizzes {
             game = CategoryQuizGenerator.generate(renderer, address, categories, query, quiz.size(), hint, quiz.hideQueryLinks());
         } else if (blindMap) {
             var clue = QuizMapClue.prepare(instances, address, sample, quiz.mapClue(), maps);
-            game = QuizGenerator.generate(instances, address, quiz.group(), List.of(),
+            game = QuizGenerator.generate(instances, address, quiz.group(),
+                    query.stream().map(FieldPath::dotted).toList(),
                     answers.stream().map(FieldPath::dotted).toList(), quiz.size(), hint,
                     quiz.mode() == QuizMode.LIST, quiz.hideQueryLinks(), quiz.hideAnswerLinks(), clue, mapRun);
         } else {

@@ -10,6 +10,8 @@ import domain.config.FieldCardinality;
 import domain.config.GeneratedProjectModel;
 import domain.config.GeneratedProjectModelStore;
 import domain.config.OpenMapBinding;
+import domain.config.OnDemandFields;
+import domain.config.FieldProductionKind;
 import domain.datasource.Datasources;
 import domain.datasource.MapPictures;
 import domain.datasource.MapViews;
@@ -88,12 +90,14 @@ class CardMapFieldTest {
         assertTrue(savedView.path("fields").has("map"));
         assertTrue(savedView.findValues("allFields").isEmpty());
         assertTrue(savedView.findValues("addListener").isEmpty());
-        OpenMapBinding.replace(type, OpenMapBinding.bind(type, "openMap", new SourceRecipe(
-                NaturalEarthDatasourceProvider.ID, NaturalEarthDatasourceProvider.COUNTRY,
-                Map.of(NaturalEarthDatasourceProvider.CODE_FIELD, "savedCode"))));
         String generationSignature = DomainSave.signature(project);
         assertFalse(generationSignature.isBlank());
-        type.openMapView(savedView);
+        var openMap = type.addField("openMap", FieldType.MAP_VIEW, FieldCardinality.SINGLE);
+        openMap.mapping().productionKind(FieldProductionKind.ON_DEMAND);
+        openMap.sourceBindings().add(OnDemandFields.bind(project, type, openMap, new SourceRecipe(
+                NaturalEarthDatasourceProvider.ID, NaturalEarthDatasourceProvider.COUNTRY,
+                Map.of(NaturalEarthDatasourceProvider.CODE_FIELD, "savedCode")), Datasources.standard()));
+        openMap.resultView(savedView);
         assertEquals(generationSignature, DomainSave.signature(project));
         var country = new WikidataDynamicObject("Q28", "Country with a configured map");
         country.type("Country");
@@ -112,9 +116,8 @@ class CardMapFieldTest {
         store.save(project, modelFile);
         new WikidataDynamicObjectJsonStore().saveWithFieldGraph(List.of(country), snapshot, project, List.of());
         var reopened = store.load(modelFile);
-        String authored = Files.readString(modelFile.toPath());
-        assertFalse(authored.contains("\"resultView\""));
-        assertEquals(savedView, reopened.findClass("Country").openMapView());
+        var reopenedCountry = reopened.findClass("Country");
+        assertEquals(savedView, OnDemandFields.declared(reopened, reopenedCountry).getFirst().resultView());
         checkCard(storage, reopened, DomainCatalog.open(snapshot, modelFile, storage), "savedCode");
     }
 
@@ -184,7 +187,7 @@ class CardMapFieldTest {
                 .filter(card -> "Q1653".equals(card.getIdentifier())).findFirst().orElseThrow());
         var shown = awaitMapImage(map, "Map");
         var services = MapViews.services(earth, points, new RegionMapCatalogue.Loader(storage));
-        var riverMethod = OpenMapBinding.resolve(geography, OpenMapBinding.of(geography.findClass("River")),
+        var riverMethod = OpenMapBinding.resolve(geography, OpenMapBinding.calls(geography, geography.findClass("River")).getFirst().binding(),
                 Datasources.standard());
         var expected = riverMethod.open("Q1653", List.of(
                 mapLink(countries, hungary, "HU"), mapLink(countries, budapest, "Q1781")), services);
@@ -240,7 +243,7 @@ class CardMapFieldTest {
     }
 
     private static MapViewOperation.LinkedCard mapLink(GeneratedProjectModel countries, Viewable card, String argument) {
-        var binding = OpenMapBinding.of(countries.findClass(card.typeName()));
+        var binding = OpenMapBinding.calls(countries, countries.findClass(card.typeName())).getFirst().binding();
         var method = OpenMapBinding.resolve(countries, binding, Datasources.standard());
         return new MapViewOperation.LinkedCard(
                 new MapViewOperation.RecordLink("Countries", card.typeName(), card.getIdentifier()),
@@ -265,14 +268,15 @@ class CardMapFieldTest {
 
     private static void checkCard(DomainStorage storage, GeneratedProjectModel model,
             DomainModel domain, String argumentField) throws Exception {
-        var binding = OpenMapBinding.of(model.findClass("Country"));
+        var call = OpenMapBinding.calls(model, model.findClass("Country")).getFirst();
+        var binding = call.binding();
         assertEquals("openMap", binding.target().fieldPath());
         assertEquals(argumentField, binding.recipe().parameter(NaturalEarthDatasourceProvider.CODE_FIELD));
-        assertNotNull(model.findClass("Country").openMapView());
+        assertNotNull(call.resultView());
         var hungary = domain.memberRoots().stream().filter(card -> "Q28".equals(card.getIdentifier()))
                 .filter(card -> domain.directClasses(card).contains("Country")).findFirst().orElseThrow();
         assertNull(FieldSet.of(hungary).read("openMap"));
-        assertNull(domain.fieldSchema("Country").field("openMap"), "The quiz schema has no card action");
+        assertNull(domain.fieldSchema("Country").field("openMap"), "On-demand values are outside the stored schema");
 
         var card = new Card[1];
         var map = new CardMapView[1];

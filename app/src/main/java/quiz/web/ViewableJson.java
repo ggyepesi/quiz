@@ -646,7 +646,7 @@ public final class ViewableJson {
                         ? field.asSourceField() : field);
             }
             return new ViewableView(q.getIdentifier(),
-                    level.caption() == null ? "" : level.caption(), level.plan().logicalType(), fields, null,
+                    level.caption() == null ? "" : level.caption(), level.plan().logicalType(), fields,
                     level.config().visibleFieldTabs(fields.stream().map(ViewableView.Field::name).toList()));
         }
 

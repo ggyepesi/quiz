@@ -79,7 +79,7 @@ final class CardMapView extends JPanel {
         mapPanel.add(image, BorderLayout.CENTER);
         mapPanel.add(sources, BorderLayout.SOUTH);
         add(mapPanel, BorderLayout.CENTER);
-        loadExtent("");
+        loadExtent(request.extent());
     }
 
     private record Display(MapViewOperation.Result map, BufferedImage image,
@@ -105,9 +105,7 @@ final class CardMapView extends JPanel {
                 var method = request.method();
                 var map = reuse;
                 if (map == null) {
-                    map = extent.isEmpty() && !context.isEmpty()
-                            ? method.open(request.argument(), context, runtime)
-                            : method.open(request.argument(), extent, runtime);
+                    map = method.open(request.argument(), extent, request.appearance(), context, runtime);
                 }
                 if (map == null) return null;
                 var full = ImageIO.read(new ByteArrayInputStream(MapPictures.cardPng(map, showNames)));

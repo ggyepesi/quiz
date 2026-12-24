@@ -2,9 +2,9 @@ package quiz.web;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import dataset.DomainStorage;
+import domain.config.DatasourceModelFixture;
 import domain.config.GeneratedProjectModel;
 import domain.config.GeneratedProjectModelStore;
-import domain.config.OpenMapBinding;
 import domain.config.DatasourceClass;
 import domain.datasource.api.SourceRecipe;
 import domain.datasource.SettlementMapPoints;
@@ -32,6 +32,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Stream;
 
+import static quiz.web.OpenMapServingTest.hasMap;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -62,8 +63,8 @@ class SettlementMapServingTest {
         model.getOrCreateClass("Settlement");
         model.replaceDatasourceClass(null, new DatasourceClass("NaturalEarth",
                 NaturalEarthDatasourceProvider.ID, List.of(NaturalEarthDatasourceProvider.SETTLEMENT)));
-        OpenMapBinding.replace(place, OpenMapBinding.bind(place, new SourceRecipe(
-                NaturalEarthDatasourceProvider.ID, NaturalEarthDatasourceProvider.SETTLEMENT, Map.of())));
+        DatasourceModelFixture.addMap(model, place, new SourceRecipe(
+                NaturalEarthDatasourceProvider.ID, NaturalEarthDatasourceProvider.SETTLEMENT, Map.of()));
         var modelFile = cacheDirectory.resolve("countries.model.json").toFile();
         var snapshot = cacheDirectory.resolve("countries.snapshot.json").toFile();
         new GeneratedProjectModelStore().save(model, modelFile);
@@ -89,14 +90,14 @@ class SettlementMapServingTest {
         try (var http = HttpClient.newHttpClient()) {
             String card = "/api/viewable/Countries:Place/Q64";
             String point = "/api/map/Q64?type=Countries%3APlace";
-            assertFalse(get(http, server, card, 200).has("mapAvailable"));
+            assertFalse(hasMap(get(http, server, card, 200)));
             get(http, server, point, 404);
-            assertFalse(get(http, server, "/api/viewable/Countries:Place/Q211218", 200).has("mapAvailable"));
-            assertFalse(get(http, server, "/api/viewable/Countries:Place/Q125562036", 200).has("mapAvailable"));
+            assertFalse(hasMap(get(http, server, "/api/viewable/Countries:Place/Q211218", 200)));
+            assertFalse(hasMap(get(http, server, "/api/viewable/Countries:Place/Q125562036", 200)));
 
             Files.createDirectories(cache.cacheFile().getParent());
             Files.writeString(cache.cacheFile(), "{}");
-            assertFalse(get(http, server, card, 200).has("mapAvailable"));
+            assertFalse(hasMap(get(http, server, card, 200)));
             String boundary = """
                     {"type":"FeatureCollection","features":[
                      {"type":"Feature","properties":{"SUBUNIT":"Near Berlin","ISO_A2":"DE"},
@@ -109,17 +110,17 @@ class SettlementMapServingTest {
                       "geometry":{"type":"Polygon","coordinates":[[[166.8,-0.6],[167,-0.6],[167,-0.4],[166.8,-0.6]]]}}]}
                     """;
             Files.writeString(cache.cacheFile(), boundary);
-            assertTrue(get(http, server, card, 200).path("mapAvailable").asBoolean());
-            assertFalse(get(http, server, "/api/viewable/Countries:Settlement/Q1781", 200).has("mapAvailable"));
+            assertTrue(hasMap(get(http, server, card, 200)));
+            assertFalse(hasMap(get(http, server, "/api/viewable/Countries:Settlement/Q1781", 200)));
             get(http, server, "/api/map/Q1781?type=Countries%3ASettlement", 404);
-            assertTrue(get(http, server, "/api/viewable/Countries:Place/Q1781", 200).path("mapAvailable").asBoolean());
+            assertTrue(hasMap(get(http, server, "/api/viewable/Countries:Place/Q1781", 200)));
             var budapestMap = get(http, server, "/api/map/Q1781?type=Countries%3APlace", 200);
             var expectedBudapest = NaturalEarthOutlines.pointMap(cache.cachedShapes().orElseThrow(), 19.081375, 47.501952);
             assertEquals(ViewableJson.mapper().valueToTree(expectedBudapest.land()), budapestMap.path("land"));
             assertEquals(NaturalEarthData.URL, budapestMap.at("/contextSource/url").asText());
             for (var cardWithoutPoint : excluded) {
                 var id = cardWithoutPoint.getIdentifier();
-                assertFalse(get(http, server, "/api/viewable/Countries:Place/" + id, 200).has("mapAvailable"));
+                assertFalse(hasMap(get(http, server, "/api/viewable/Countries:Place/" + id, 200)));
                 get(http, server, "/api/map/" + id + "?type=Countries%3APlace", 404);
             }
 
@@ -132,8 +133,7 @@ class SettlementMapServingTest {
             assertEquals("https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-populated-places/",
                     map.at("/source/url").asText());
 
-            assertTrue(get(http, server, "/api/viewable/Countries:Place/Q211218", 200)
-                    .path("mapAvailable").asBoolean());
+            assertTrue(hasMap(get(http, server, "/api/viewable/Countries:Place/Q211218", 200)));
             var fallbackMap = get(http, server, "/api/map/Q211218?type=Countries%3APlace", 200);
             var expected = NaturalEarthOutlines.pointMap(
                     cache.cachedShapes().orElseThrow(), -52.869444444444, 68.709722222222);
@@ -145,8 +145,7 @@ class SettlementMapServingTest {
 
             for (var reviewedCard : reviewed) {
                 var id = reviewedCard.getIdentifier();
-                assertTrue(get(http, server, "/api/viewable/Countries:Place/" + id, 200)
-                        .path("mapAvailable").asBoolean(), id);
+                assertTrue(hasMap(get(http, server, "/api/viewable/Countries:Place/" + id, 200)), id);
                 var reviewedMap = get(http, server, "/api/map/" + id + "?type=Countries%3APlace", 200);
                 var reviewedPoint = bundled.reviewed().get(id);
                 assertEquals(map.path("point"), reviewedMap.path("point"), id);

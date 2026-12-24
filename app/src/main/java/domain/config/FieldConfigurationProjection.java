@@ -60,7 +60,8 @@ public final class FieldConfigurationProjection {
                 ConfigurationReferenceInventory.fieldSite(owner, path);
         List<ConfigurationReferenceInventory.BindingSite> allBindings =
                 inventory.bindingSites().stream()
-                        .filter(site -> site.binding().target().scope() == BindingScope.FIELD_VALUE)
+                        .filter(site -> site.binding().target().scope() == BindingScope.FIELD_VALUE
+                                || site.binding().target().scope() == BindingScope.ON_DEMAND_FIELD)
                         .filter(site -> site.binding().target().className().equals(owner.className())
                                 && site.binding().target().fieldPath().equals(path))
                         .toList();
@@ -71,6 +72,18 @@ public final class FieldConfigurationProjection {
                 SourceBindingSlot.PRIMARY_FIELD_VALUE, owner.declarationId());
 
         List<ConfigurationNode> children = new ArrayList<>();
+        if (OnDemandFields.isOnDemand(field)) {
+            var onDemand = slot(bindings, SourceBindingSlot.ON_DEMAND);
+            children.add(onDemand.isEmpty()
+                    ? node(owner, path, "on-demand", ConfigurationNode.Kind.AVAILABLE_SLOT,
+                            "+ Choose on-demand method", PRIMARY, List.of())
+                    : bindingNode(project, owner, path, onDemand.getFirst(), registry, PRIMARY, "On demand: ", false));
+            ConfigurationReferenceProjection.uses(fieldSite,
+                    referencesFrom(inventory, fieldSite, allBindings)).ifPresent(children::add);
+            ConfigurationReferenceProjection.usedBy(fieldSite, inventory.to(fieldSite)).ifPresent(children::add);
+            return node(owner, path, "field", ConfigurationNode.Kind.STORED_CONFIGURATION,
+                    owner.className() + "." + path, PRIMARY, children);
+        }
         SlotFit fit = new SlotFit(fallbackFits(field, registry),
                 WikipediaCategoryRule.fillsFieldOfType(field.type()));
         var sites = contextualSources(project, owner, field, path, allBindings, registry, fit, draft);

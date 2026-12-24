@@ -5,7 +5,6 @@ import dataset.DomainStorage;
 import domain.config.FieldCardinality;
 import domain.config.GeneratedProjectModel;
 import domain.config.GeneratedProjectModelStore;
-import domain.config.OpenMapBinding;
 import domain.config.DatasourceModelFixture;
 import domain.datasource.api.SourceRecipe;
 import domain.datasource.regionmap.OpenMap;
@@ -32,6 +31,14 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class OpenMapServingTest {
+    static boolean hasMap(JsonNode card) {
+        for (var field : card.path("fields")) {
+            if ("openMap".equals(field.path("name").asText())
+                    && "map-action".equals(field.path("kind").asText())) return true;
+        }
+        return false;
+    }
+
     @TempDir Path directory;
 
     @Test void openingTheMapCallsTheRegisteredMethodWithTheConfiguredSavedField() throws Exception {
@@ -44,8 +51,9 @@ class OpenMapServingTest {
         model.rootClass(type);
         type.addField("abbreviation", FieldType.STRING, FieldCardinality.SINGLE);
         type.addField("selectedBoundary", FieldType.STRING, FieldCardinality.SINGLE);
-        OpenMapBinding.replace(type, OpenMapBinding.bind(type, new SourceRecipe(
-                OpenMap.ID, OpenMap.CONSTELLATION, Map.of(OpenMap.IAU_ABBREVIATION, "selectedBoundary"))));
+        new GeneratedProjectModelStore().addSystemDatasourceClasses(model, storage);
+        DatasourceModelFixture.addMap(model, type, new SourceRecipe(
+                OpenMap.ID, OpenMap.CONSTELLATION, Map.of(OpenMap.IAU_ABBREVIATION, "selectedBoundary")));
 
         // Two different valid codes show which field the map call actually reads.
         var orion = new WikidataDynamicObject("Q8860", "Orion");
@@ -73,8 +81,8 @@ class OpenMapServingTest {
             String typeQuery = "?type=Constellations%3AConstellation";
 
             // The catalogue is absent during card inspection. Opening a card must not run the method.
-            assertTrue(get(http, server, cards + "Q8860", 200).path("mapAvailable").asBoolean());
-            assertFalse(get(http, server, cards + "Q8910", 200).has("mapAvailable"));
+            assertTrue(hasMap(get(http, server, cards + "Q8860", 200)));
+            assertFalse(hasMap(get(http, server, cards + "Q8910", 200)));
 
             String catalogue = RegionMapCatalogue.IAU_WHOLE_SKY;
             Files.createDirectories(storage.directory(catalogue).toPath());

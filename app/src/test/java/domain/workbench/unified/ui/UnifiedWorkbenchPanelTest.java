@@ -114,6 +114,8 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import domain.config.OnDemandFields;
+import domain.workbench.ui.DatasourceOperationForm;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -291,6 +293,9 @@ class UnifiedWorkbenchPanelTest {
         var draft = new GeneratedProjectModel();
         draft.name("New river project");
         draft.rootClass().className("River");
+        var map = draft.rootClass().addField("openMap", domain.datasource.schema.FieldType.MAP_VIEW,
+                domain.config.FieldCardinality.SINGLE);
+        map.mapping().productionKind(domain.config.FieldProductionKind.ON_DEMAND);
 
         var domain = DomainCatalog.newWorkingProject(draft, storage);
         var model = domain.capability(ProjectBacking.class).projectModel();
@@ -300,19 +305,21 @@ class UnifiedWorkbenchPanelTest {
         assertFalse(storage.snapshotFile(draft.name()).exists());
         SwingUtilities.invokeAndWait(() -> {
             try (var workbench = new UnifiedWorkbenchPanel(domain)) {
-                var methods = find(workbench, JComboBox.class, combo -> "class.openMap.method".equals(combo.getName()));
-                var datasource = find(workbench, JComboBox.class, combo -> "class.openMap.datasource".equals(combo.getName()));
-                assertTrue(datasource.isEnabled());
-                assertEquals(1, methods.getItemCount());
-                datasource.setSelectedItem("NaturalEarth");
+                var configuration = find(workbench, domain.workbench.configuration.ui.ProjectConfigurationPanel.class,
+                        ignored -> true);
+                configuration.selectConstruct(OnDemandFields.declared(model, model.rootClass()).getFirst());
+                var form = find(workbench, JComponent.class,
+                        panel -> "modelbuilder.field.on-demand".equals(panel.getName()));
+                var methods = find(form, JComboBox.class, combo -> "domain.datasource.operation".equals(combo.getName()));
                 assertTrue(methods.isEnabled());
-                assertTrue(IntStream.range(0, methods.getItemCount()).mapToObj(methods::getItemAt)
-                        .anyMatch("natural-earth.river"::equals));
-                assertFalse(IntStream.range(0, methods.getItemCount()).mapToObj(methods::getItemAt)
-                        .anyMatch("OpenMap.constellation"::equals));
-                datasource.setSelectedItem("OpenMap");
-                assertTrue(IntStream.range(0, methods.getItemCount()).mapToObj(methods::getItemAt)
-                        .anyMatch("OpenMap.constellation"::equals));
+                var choices = IntStream.range(0, methods.getItemCount()).mapToObj(methods::getItemAt)
+                        .map(DatasourceOperationForm.Choice.class::cast).toList();
+                var river = choices.stream().filter(choice -> "natural-earth".equals(choice.provider().id())
+                        && "river".equals(choice.operation().id())).findFirst().orElseThrow();
+                assertTrue(choices.stream().anyMatch(choice -> "constellation".equals(choice.operation().id())));
+                methods.setSelectedItem(river);
+                assertNotNull(find(form, JComboBox.class,
+                        combo -> "domain.datasource.parameter.countryLinksField".equals(combo.getName())));
             }
         });
     }
@@ -340,9 +347,12 @@ class UnifiedWorkbenchPanelTest {
                 var declaration = find(workbench, JComponent.class,
                         panel -> "datasource.declaration".equals(panel.getName()));
                 assertNotNull(find(declaration, JLabel.class,
-                        label -> "NaturalEarth.country(Text isoCode)".equals(label.getText())));
+                        label -> "NaturalEarth.country(Text isoCode, …)".equals(label.getText())));
                 assertNotNull(find(declaration, JLabel.class,
                         label -> "ISO country code".equals(label.getText())));
+                for (String option : List.of("Default extent", "Background", "Place names")) {
+                    assertNotNull(find(declaration, JLabel.class, label -> option.equals(label.getText())));
+                }
             }
         });
     }

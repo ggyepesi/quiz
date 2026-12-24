@@ -3,10 +3,10 @@ package domain.build;
 import domain.runtime
         .WikidataDynamicObject;
 import domain.config.GeneratedProjectModel;
+import domain.config.OnDemandFields;
 import domain.config.ModelImport;
 import domain.config.EntityBound;
 import domain.config.GeneratedProjectModelStore;
-import domain.datasource.api.BindingScope;
 import domain.config.PopulationSelection;
 import domain.config.VocabularySelection;
 import domain.compile.transform.DescriptiveVocabularyBuild;
@@ -124,10 +124,9 @@ public final class DomainSave {
         try {
             var generationModel = persistedModel(model);
             for (var clazz : generationModel.classes()) {
-                clazz.sourceBindings().removeIf(binding -> binding.target().scope() == BindingScope.CLASS_ACTION);
-                clazz.openMapView(null);
+                clazz.fields().removeIf(OnDemandFields::isOnDemand);
             }
-            // Imports that only supply class-action methods do not affect saved instances.
+            // Imports that supply runtime datasource methods do not affect saved instances.
             generationModel.imports(generationModel.imports().stream().map(reference ->
                     new ModelImport(reference.modelName(), reference.classNames().stream()
                             .filter(name -> {

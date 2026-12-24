@@ -31,7 +31,7 @@ public enum SourceValueKind {
     /** A retrieved source document — evidence, not a field value. */
     DOCUMENT(null),
     GROUP(null),
-    MAP_VIEW(null) {
+    MAP_VIEW(FieldType.MAP_VIEW) {
         @Override public String toString() { return "Map view"; }
     },
     UNKNOWN(null);

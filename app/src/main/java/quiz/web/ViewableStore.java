@@ -80,9 +80,16 @@ public class ViewableStore {
         return source == null ? value.typeName() : source.cardType(value);
     }
 
-    ViewableSource.OpenMapInput openMapInput(Address address, Viewable value, String logicalType) throws Exception {
+    List<ViewableSource.OpenMapInput> openMapInputs(Address address, Viewable value, String logicalType)
+            throws Exception {
         var source = sources.get(address);
-        return source == null ? null : source.openMapInput(value, logicalType);
+        return source == null ? List.of() : source.openMapInputs(value, logicalType);
+    }
+
+    ViewableSource.OpenMapInput openMapInput(Address address, Viewable value, String type, String field)
+            throws Exception {
+        return openMapInputs(address, value, type).stream()
+                .filter(input -> field == null || input.call().name().equals(field)).findFirst().orElse(null);
     }
 
     public void register(ViewableSource source) {

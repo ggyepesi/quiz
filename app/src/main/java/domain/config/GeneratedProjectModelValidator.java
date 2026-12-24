@@ -104,12 +104,12 @@ public final class GeneratedProjectModelValidator {
             }
 
             validateClassReferences(project, clazz, references, problems);
-            var openMap = OpenMapBinding.of(clazz);
-            if (openMap != null) {
+            for (var field : clazz.fields()) {
+                if (!OnDemandFields.isOnDemand(field)) continue;
                 try {
-                    OpenMapBinding.validate(project, clazz, openMap, datasources);
+                    OnDemandFields.validate(project, clazz, field, OnDemandFields.binding(field), datasources);
                 } catch (IllegalArgumentException | IllegalStateException invalid) {
-                    problems.add(Problem.error(clazz.className() + " Open map", invalid.getMessage()));
+                    problems.add(Problem.error(clazz.className() + "." + field.name(), invalid.getMessage()));
                 }
             }
             if (clazz.populationHierarchy() != null && !clazz.isImported()) {

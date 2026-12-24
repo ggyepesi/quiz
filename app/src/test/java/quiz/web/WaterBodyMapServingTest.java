@@ -1,0 +1,95 @@
+package quiz.web;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import dataset.DomainStorage;
+import domain.config.DatasourceModelFixture;
+import domain.config.GeneratedProjectModelStore;
+import domain.config.OpenMapBinding;
+import domain.datasource.naturalearth.NaturalEarthData;
+import domain.runtime.WikidataDynamicObject;
+import domain.runtime.WikidataDynamicObjectJsonStore;
+import domain.transform.app.DomainCatalog;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import quiz.web.sources.DomainModelSource;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+
+import static quiz.web.OpenMapServingTest.hasMap;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class WaterBodyMapServingTest {
+    @Test void matchingSavedLakeAndSeaCardsShowTheirPolygonAndItsSource(@TempDir Path temp) throws Exception {
+        var storage = DomainStorage.in(temp.toFile());
+        DatasourceModelFixture.copyTo(storage);
+        var repository = DomainStorage.in(Path.of("../data/wikidata").toFile());
+        var modelFile = storage.modelFile("Geography");
+        Files.createDirectories(modelFile.toPath().getParent());
+        Files.copy(repository.modelFile("Geography").toPath(), modelFile.toPath());
+        var model = new GeneratedProjectModelStore().load(modelFile);
+        var binding = OpenMapBinding.calls(model, model.findClass("BodyOfWater")).getFirst().binding();
+        assertEquals("waterBody", OpenMapBinding.declaration(model, binding).operationId());
+        var snapshot = storage.snapshotFile(model.name());
+        new WikidataDynamicObjectJsonStore().saveWithFieldGraph(List.of(water("Q6383", "Lake Balaton"),
+                water("Q166", "Black Sea"), water("Q999999999", "Lake Balaton")), snapshot, model, List.of());
+        var store = new ViewableStore();
+        DomainModelSource.register(store, model.name(), DomainCatalog.open(snapshot, modelFile, storage));
+        var cache = NaturalEarthData.in(storage).cacheFile();
+        Files.createDirectories(cache.getParent());
+        Files.writeString(cache, """
+                {"type":"FeatureCollection","features":[
+                 {"type":"Feature","properties":{"SUBUNIT":"Hungary","ISO_A2":"HU"},
+                  "geometry":{"type":"Polygon","coordinates":[[[16,45],[23,45],[23,49],[16,49],[16,45]]]}}]}
+                """);
+        var server = new ViewableHttpServer(store, storage);
+        server.start(0);
+        try (var http = HttpClient.newHttpClient()) {
+            var lake = checkMap(http, server, "Q6383", "ne_10m_lakes.geojson");
+            var sea = checkMap(http, server, "Q166", "ne_10m_geography_marine_polys.geojson");
+            assertNotEquals(lake.path("area"), sea.path("area"));
+            assertFalse(hasMap(get(http, server, "/api/viewable/Geography:BodyOfWater/Q999999999", 200)));
+            get(http, server, "/api/map/Q999999999?type=Geography%3ABodyOfWater", 404);
+        } finally {
+            server.stop();
+        }
+    }
+
+    private static JsonNode checkMap(HttpClient http, ViewableHttpServer server, String id, String layer) throws Exception {
+        assertTrue(hasMap(get(http, server, "/api/viewable/Geography:BodyOfWater/" + id, 200)));
+        var map = get(http, server, "/api/map/" + id + "?type=Geography%3ABodyOfWater", 200);
+        assertFalse(map.at("/area/fillPath").asText().isBlank());
+        assertEquals("Map", map.at("/presentation/fieldTabs/0/name").asText());
+        assertEquals("Details", map.at("/presentation/fieldTabs/1/name").asText());
+        assertEquals("map-drawing", map.at("/presentation/fields/0/kind").asText());
+        var links = new ArrayList<String>();
+        map.at("/presentation/fields").forEach(field -> {
+            if ("link".equals(field.path("kind").asText())) links.add(field.path("url").asText());
+        });
+        assertEquals(List.of("https://github.com/nvkelso/natural-earth-vector/blob/v5.1.2/geojson/" + layer,
+                NaturalEarthData.URL), links);
+        return map;
+    }
+
+    private static WikidataDynamicObject water(String qid, String name) {
+        var water = new WikidataDynamicObject(qid, name);
+        water.type("BodyOfWater");
+        return water;
+    }
+
+    private static JsonNode get(HttpClient http, ViewableHttpServer server, String path, int status) throws Exception {
+        var response = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + server.port() + path)).build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertEquals(status, response.statusCode(), response.body());
+        return ViewableJson.mapper().readTree(response.body());
+    }
+}

@@ -41,6 +41,7 @@ class EveryOperationStatesItsEffectTest {
     private static SourceBindingTarget target(SourceBindingSlot slot) {
         return switch (slot.scope()) {
             case FIELD_VALUE -> SourceBindingTarget.fieldValue("Owner", "field", slot);
+            case ON_DEMAND_FIELD -> SourceBindingTarget.onDemand("Owner", "", "field");
             case CLASS_POPULATION -> SourceBindingTarget.classPopulation("Owner");
             default -> new SourceBindingTarget(slot.scope(), "Owner", "", slot, "", "", "", "");
         };

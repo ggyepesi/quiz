@@ -24,7 +24,7 @@ public enum SourceBindingSlot {
     CANDIDATE_EVIDENCE("candidate-evidence", BindingScope.FIELD_VALUE, true),
     FALLBACK_FIELD_VALUE("additional-source", BindingScope.FIELD_VALUE),
     ADDITIONAL_CLASS_POPULATION("additional-population", BindingScope.CLASS_POPULATION, true),
-    OPEN_MAP("open-map", BindingScope.CLASS_ACTION);
+    ON_DEMAND("on-demand", BindingScope.ON_DEMAND_FIELD);
 
     private final String id;
     private final BindingScope scope;

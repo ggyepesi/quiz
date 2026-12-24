@@ -12,6 +12,7 @@ import domain.config.GeneratedClassModel;
 import domain.config.GeneratedFieldModel;
 import domain.config.GeneratedProjectModel;
 import domain.config.GroupClassSpec;
+import domain.config.OnDemandFields;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -337,8 +338,8 @@ public final class SnapshotFieldGraph {
                 var outlineFields = GroupClassSpec.childOutlineFields(model, generatedClass);
                 for (GeneratedFieldModel generatedField
                         : generatedClass.effectiveFields(model)) {
-                    if (generatedField == null || generatedField.name() == null
-                            || generatedField.name().isBlank()) {
+                    if (generatedField == null || OnDemandFields.isOnDemand(generatedField)
+                            || generatedField.name() == null || generatedField.name().isBlank()) {
                         continue;
                     }
                     FieldRef declared = domain.transform.ui.FieldDefinitions.toFieldRef(

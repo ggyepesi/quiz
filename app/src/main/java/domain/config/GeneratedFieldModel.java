@@ -30,6 +30,8 @@ public class GeneratedFieldModel {
     @com.fasterxml.jackson.annotation.JsonInclude(
             com.fasterxml.jackson.annotation.JsonInclude.Include.NON_DEFAULT)
     private boolean hiddenByDefault;
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    private com.fasterxml.jackson.databind.JsonNode resultView;
     @com.fasterxml.jackson.annotation.JsonInclude(
             com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
     private CollectionChart collectionChart;
@@ -233,6 +235,12 @@ public class GeneratedFieldModel {
 
     public void hiddenByDefault(boolean value) { hiddenByDefault = value; }
 
+    public com.fasterxml.jackson.databind.JsonNode resultView() { return resultView; }
+
+    public void resultView(com.fasterxml.jackson.databind.JsonNode view) {
+        resultView = view == null ? null : view.deepCopy();
+    }
+
     public GraphExpansionPolicy graphExpansionPolicy() {
         return graphExpansionPolicy == null
                 ? GraphExpansionPolicy.NONE : graphExpansionPolicy;
@@ -307,6 +315,7 @@ public class GeneratedFieldModel {
         c.unclassedEntity = unclassedEntity;
         c.renderMode = renderMode;
         c.hiddenByDefault = hiddenByDefault;
+        c.resultView(resultView);
         c.collectionChart = collectionChart;
         c.linkPopulationBound = linkPopulationBound;
         c.graphExpansionPolicy = graphExpansionPolicy;
@@ -403,6 +412,7 @@ public class GeneratedFieldModel {
                 switch (type) {
                     case STRING -> "String";
                     case IMAGE -> "Image";
+                    case MAP_VIEW -> "Map view";
                     case ENTITY -> entityClassName == null || entityClassName.isBlank()
                             ? (renderAsReference() ? "Viewable" : "Object")
                             : entityClassName;

@@ -25,7 +25,7 @@ public record SourceEffect(String reads, List<Activity> activities) {
         ENRICH("Enrich"),
         FIND_DATA("Find data review"),
         BUILD("Build, before Save or Publish"),
-        OPEN_MAP("When you choose Open map on a card");
+        ON_DEMAND("When the field is opened or used by a quiz");
 
         private final String label;
         Stage(String label) { this.label = label; }
@@ -47,7 +47,7 @@ public record SourceEffect(String reads, List<Activity> activities) {
         REPLACE("replaces the list"),
         DECIDE_MEMBERSHIP("decides the whole member list (may add or remove members)"),
         REVIEW_CONFLICTS("asks for review when the evidence disagrees"),
-        SHOW_MAP("opens a map view");
+        RENDER("renders the field value");
 
         private final String label;
         Kind(String label) { this.label = label; }
@@ -183,7 +183,7 @@ public record SourceEffect(String reads, List<Activity> activities) {
                     during(Stage.ENRICH, change(Kind.RETAIN)),
                     during(Stage.FIND_DATA, change(Kind.PROPOSE))));
             case CANDIDATE_EVIDENCE -> of(reads, List.of(Stage.FIND_DATA), change(Kind.PROPOSE));
-            case OPEN_MAP -> of(reads, List.of(Stage.OPEN_MAP), change(Kind.SHOW_MAP));
+            case ON_DEMAND -> of(reads, List.of(Stage.ON_DEMAND), change(Kind.RENDER));
         };
     }
 }

@@ -93,8 +93,8 @@ export function getViewable(type, id, via = null, onMissing) {
   return json(`${base}?${p}`, onMissing);
 }
 
-export function getMap({ type, id }) {
-  return json(`${apiBase()}/api/map/${encodeURIComponent(id)}?${new URLSearchParams({ type })}`);
+export function getMap({ type, id }, options = {}) {
+  return json(`${apiBase()}/api/map/${encodeURIComponent(id)}?${new URLSearchParams({ type, ...options })}`);
 }
 
 /** Fields of a type, or — with a dotted `path` — the fields available under a
@@ -146,23 +146,22 @@ async function quizRequest(path, options = {}) {
 }
 
 export const getQuizSetup = () => quizRequest('/api/quiz-setup');
-export const getQuizMapClue = (type) => quizRequest(`/api/quiz-setup?${new URLSearchParams({ type })}`);
 export const getSavedQuizzes = () => quizRequest('/api/saved-quizzes');
 export const playSavedQuiz = (domain, name) =>
   quizRequest(`/api/saved-quizzes/play?${new URLSearchParams({ domain, name })}`);
 export const getBlindMap = (url, signal) => quizRequest(url, { signal });
 // Questions of one quiz that share a map frame name the same background layer; fetch it once.
-const blindMapLand = new Map();
-export function getBlindMapLand(url) {
-  if (!blindMapLand.has(url)) {
+const blindMapLayers = new Map();
+export function getBlindMapLayer(url) {
+  if (!blindMapLayers.has(url)) {
     const request = quizRequest(url).catch(error => {
-      if (blindMapLand.get(url) === request) blindMapLand.delete(url);
+      if (blindMapLayers.get(url) === request) blindMapLayers.delete(url);
       throw error;
     });
-    blindMapLand.set(url, request);
-    if (blindMapLand.size > 8) blindMapLand.delete(blindMapLand.keys().next().value);
+    blindMapLayers.set(url, request);
+    if (blindMapLayers.size > 8) blindMapLayers.delete(blindMapLayers.keys().next().value);
   }
-  return blindMapLand.get(url);
+  return blindMapLayers.get(url);
 }
 export const nextSavedQuizNode = (domain, name, path, endNode, guess) =>
   quizRequest('/api/saved-quizzes/next-node', {

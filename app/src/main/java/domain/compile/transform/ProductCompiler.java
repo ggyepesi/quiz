@@ -22,6 +22,7 @@ import domain.config.GroupClassSpec;
 import domain.config.FieldProductionKind;
 import domain.config.InverseFieldResolution;
 import domain.config.OwnedClassSemantics;
+import domain.config.OnDemandFields;
 import domain.config.PopulationSelection;
 import domain.config.StatementFieldSemantics;
 import domain.enrichment.TextPassageLinks;
@@ -323,7 +324,7 @@ public final class ProductCompiler {
         Set<String> names = new LinkedHashSet<>();
         Set<String> outlineFields = GroupClassSpec.childOutlineFields(model, c);
         for (GeneratedFieldModel f : c.effectiveFields(model)) {
-            if (f == null || !names.add(f.name())) {
+            if (f == null || OnDemandFields.isOnDemand(f) || !names.add(f.name())) {
                 continue;
             }
             fields.add(compileField(model, c, f, outlineFields.contains(f.name())));

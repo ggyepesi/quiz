@@ -1,6 +1,7 @@
 package quiz.web;
 
 import domain.config.GeneratedProjectModel;
+import domain.config.OpenMapBinding;
 import domain.datasource.api.SourceBinding;
 import objectview.Viewable;
 import objectview.field.FieldSet;
@@ -26,11 +27,13 @@ public interface ViewableSource {
         return instance.typeName();
     }
 
-    record OpenMapInput(GeneratedProjectModel model, SourceBinding binding, FieldSet fields) { }
+    record OpenMapInput(GeneratedProjectModel model, OpenMapBinding.Call call, FieldSet fields) {
+        SourceBinding binding() { return call.binding(); }
+    }
 
     /** A card's configured call and the saved values available to its argument binding. */
-    default OpenMapInput openMapInput(Viewable instance, String logicalType) throws Exception {
-        return null;
+    default java.util.List<OpenMapInput> openMapInputs(Viewable instance, String logicalType) throws Exception {
+        return java.util.List.of();
     }
 
     /** A loaded dataset's declared schema, including nested types not served on their own. */

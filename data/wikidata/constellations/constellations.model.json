@@ -55,6 +55,35 @@
     },
     "fields" : [ "java.util.ArrayList", [ {
       "@class" : "domain.config.GeneratedFieldModel",
+      "name" : "openMap",
+      "type" : "MAP_VIEW",
+      "cardinality" : "SINGLE",
+      "mapping" : {
+        "@class" : "domain.config.FieldSourceMapping",
+        "productionKind" : "ON_DEMAND"
+      },
+      "sourceBindings" : [ "java.util.ArrayList", [ {
+          "target" : {
+            "scope" : "ON_DEMAND_FIELD",
+            "className" : "Constellation",
+            "fieldPath" : "openMap",
+            "slot" : "ON_DEMAND",
+            "classDeclarationId" : "decl:df2ad74a-e69f-3e14-aa3e-955b7091de5e",
+            "contextClassName" : "",
+            "contextFieldPath" : "",
+            "contextClassDeclarationId" : ""
+          },
+          "recipe" : {
+            "providerId" : "OpenMap",
+            "operationId" : "constellation",
+            "parameters" : {
+              "@class" : "java.util.ImmutableCollections$Map1",
+              "iauAbbreviation" : "abbreviation"
+            }
+          }
+        } ] ]
+    }, {
+      "@class" : "domain.config.GeneratedFieldModel",
       "name" : "abbreviation",
       "type" : "STRING",
       "entityClassName" : "",
@@ -787,25 +816,6 @@
         "parameters" : {
           "@class" : "java.util.ImmutableCollections$Map1",
           "wiki" : "enwiki"
-        }
-      }
-    }, {
-      "target" : {
-        "scope" : "CLASS_ACTION",
-        "className" : "Constellation",
-        "fieldPath" : "",
-        "slot" : "OPEN_MAP",
-        "classDeclarationId" : "decl:df2ad74a-e69f-3e14-aa3e-955b7091de5e",
-        "contextClassName" : "",
-        "contextFieldPath" : "",
-        "contextClassDeclarationId" : ""
-      },
-      "recipe" : {
-        "providerId" : "OpenMap",
-        "operationId" : "constellation",
-        "parameters" : {
-          "@class" : "java.util.ImmutableCollections$Map1",
-          "iauAbbreviation" : "abbreviation"
         }
       }
     } ] ],
@@ -878,6 +888,35 @@
     },
     "fields" : [ "java.util.ArrayList", [ {
       "@class" : "domain.config.GeneratedFieldModel",
+      "name" : "openMap",
+      "type" : "MAP_VIEW",
+      "cardinality" : "SINGLE",
+      "mapping" : {
+        "@class" : "domain.config.FieldSourceMapping",
+        "productionKind" : "ON_DEMAND"
+      },
+      "sourceBindings" : [ "java.util.ArrayList", [ {
+          "target" : {
+            "scope" : "ON_DEMAND_FIELD",
+            "className" : "Constellation",
+            "fieldPath" : "openMap",
+            "slot" : "ON_DEMAND",
+            "classDeclarationId" : "decl:df2ad74a-e69f-3e14-aa3e-955b7091de5e",
+            "contextClassName" : "",
+            "contextFieldPath" : "",
+            "contextClassDeclarationId" : ""
+          },
+          "recipe" : {
+            "providerId" : "OpenMap",
+            "operationId" : "constellation",
+            "parameters" : {
+              "@class" : "java.util.ImmutableCollections$Map1",
+              "iauAbbreviation" : "abbreviation"
+            }
+          }
+        } ] ]
+    }, {
+      "@class" : "domain.config.GeneratedFieldModel",
       "name" : "abbreviation",
       "type" : "STRING",
       "entityClassName" : "",
@@ -1610,25 +1649,6 @@
         "parameters" : {
           "@class" : "java.util.ImmutableCollections$Map1",
           "wiki" : "enwiki"
-        }
-      }
-    }, {
-      "target" : {
-        "scope" : "CLASS_ACTION",
-        "className" : "Constellation",
-        "fieldPath" : "",
-        "slot" : "OPEN_MAP",
-        "classDeclarationId" : "decl:df2ad74a-e69f-3e14-aa3e-955b7091de5e",
-        "contextClassName" : "",
-        "contextFieldPath" : "",
-        "contextClassDeclarationId" : ""
-      },
-      "recipe" : {
-        "providerId" : "OpenMap",
-        "operationId" : "constellation",
-        "parameters" : {
-          "@class" : "java.util.ImmutableCollections$Map1",
-          "iauAbbreviation" : "abbreviation"
         }
       }
     } ] ],

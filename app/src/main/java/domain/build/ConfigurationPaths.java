@@ -28,8 +28,7 @@ public final class ConfigurationPaths {
                 case CLASS_IDENTITY -> "Identity";
                 case CLASS_NAMES -> "Display name";
                 case SOURCE_CORRESPONDENCE -> "Article correspondence";
-                case FIELD_VALUE -> field;
-                case CLASS_ACTION -> field.isBlank() ? "Open map" : field;
+                case FIELD_VALUE, ON_DEMAND_FIELD -> field;
                 case DOCUMENT_EVIDENCE -> scope.label();
             };
         }

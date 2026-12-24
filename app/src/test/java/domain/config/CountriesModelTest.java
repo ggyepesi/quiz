@@ -99,6 +99,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -669,7 +670,9 @@ class CountriesModelTest {
 
         var compiled = ProjectModelCompiler.compile(model);
         var countryRule = RuleTreeCompiler.compileClass(compiled.findClass("Country").orElseThrow(), compiled);
-        countryRule.includedFields().removeIf(field -> !field.fieldName().equals("locatorMap"));
+        assertTrue(countryRule.includedFields().stream().anyMatch(field ->
+                field.fieldName().equals("locatorMap") && field.propertyPid().equals("P242")));
+        countryRule.includedFields().clear();
         countryRule.edges().removeIf(edge -> !edge.fieldName().equals("regions"));
         var startingIds = List.of("Q183", "Q142", "Q668", "Q28", "Q31", "Q17012");
         PopulationSourceExecution.applyExact(countryRule, startingIds);
@@ -706,13 +709,7 @@ class CountriesModelTest {
             @Override public List<WikidataBinding> query(String query) {
                 if (!query.contains("p:P150")) {
                     return startingIds.stream()
-                            .map(qid -> {
-                                String entity = "http://www.wikidata.org/entity/" + qid;
-                                return new WikidataBinding(qid.equals("Q183")
-                                        ? Map.of("value", entity, "locatorMap_0",
-                                                "http://commons.wikimedia.org/wiki/Special:FilePath/Germany%20(orthographic%20projection).svg")
-                                        : Map.of("value", entity));
-                            })
+                            .map(qid -> new WikidataBinding(Map.of("value", "http://www.wikidata.org/entity/" + qid)))
                             .toList();
                 }
                 var country = regionIds.keySet().stream().filter(qid -> query.contains("wd:" + qid + " p:P150"))
@@ -768,9 +765,7 @@ class CountriesModelTest {
         var countries = reopened.instancesOf("Country").stream()
                 .collect(Collectors.toMap(Viewable::getIdentifier, value -> value));
         var germanyFields = FieldSet.of(countries.get("Q183"), reopened.fieldSchema("Country"));
-        var germanyMap = assertInstanceOf(MediaValue.class, germanyFields.read("locatorMap"));
-        assertEquals("Germany (orthographic projection).svg", germanyMap.mediaLabel());
-        assertTrue(germanyMap.mediaSvg());
+        assertNotNull(reopened.fieldSchema("Country").field("locatorMap"));
         var links = assertInstanceOf(List.class, germanyFields.read("regions"));
         assertEquals(2, links.size());
         assertTrue(links.stream().anyMatch(link -> link == regions.get("Q980")));

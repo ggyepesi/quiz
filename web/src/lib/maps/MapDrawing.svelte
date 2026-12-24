@@ -1,7 +1,8 @@
 <script>
   import { viewableHref } from '../api.js';
 
-  let { viewBox, land, background, label, features, labelScale = 1, onNavigate = null, loading = false } = $props();
+  let { viewBox, land, background, label, features, placeLabels = [], labelScale = 1,
+    onNavigate = null, loading = false } = $props();
 
   function follow(event, target) {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -10,7 +11,8 @@
   }
 </script>
 
-<svg {viewBox} style:--label-scale={labelScale} aria-label={label} role={onNavigate ? undefined : 'img'}>
+<svg {viewBox} class:terrain={background?.terrain} style:--label-scale={labelScale}
+  aria-label={label} role={onNavigate ? undefined : 'img'}>
   {#snippet shape(feature)}
     {#if feature.kind === 'point'}
       {#if feature.card}
@@ -28,7 +30,7 @@
     {/if}
   {/snippet}
   {#if background}
-    <image href={background.url} width={background.width} height={background.height} aria-hidden="true" />
+    <image href={background.url} width={background.width} height={background.height} preserveAspectRatio="none" aria-hidden="true" />
   {/if}
   {#each [].concat(land ?? []) as boundary}
     <path class="land" d={boundary} aria-hidden="true" />
@@ -49,6 +51,10 @@
       {@render shape(feature)}
     {/if}
   {/each}
+  {#each placeLabels as place}
+    <circle class="place-dot" cx={place.x} cy={place.y} r={2.25 * labelScale} />
+    <text class="place-name" x={place.x} y={place.y} dx={5 * labelScale} dy={4 * labelScale}>{place.text}</text>
+  {/each}
 </svg>
 
 <style>
@@ -68,6 +74,11 @@
   path { vector-effect: non-scaling-stroke; }
   .land { fill: var(--map-land); stroke: var(--map-border); stroke-width: 0.6px; fill-rule: evenodd; }
   .boundary { fill: var(--map-country); stroke: var(--map-country-border); stroke-width: 1.5px; fill-rule: evenodd; }
+  .terrain .land { fill: none; stroke: #777; }
+  .terrain .boundary { fill-opacity: .3; }
+  .place-dot { fill: #252525; stroke: #fff; stroke-width: .8px; pointer-events: none; }
+  .place-name { fill: #252525; stroke: #fff; stroke-width: 2px; paint-order: stroke;
+    font-size: calc(13px * var(--label-scale)); pointer-events: none; }
   .region-fill { fill: #78bdf5; }
   .region-line { fill: none; stroke: #1682c7; stroke-width: 1.8px; stroke-linecap: round; stroke-linejoin: round; }
   a:hover .region-line, a:focus-visible .region-line { stroke-width: 3px; }

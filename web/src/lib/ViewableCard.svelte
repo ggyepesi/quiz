@@ -106,11 +106,6 @@
     <div class="title">
       <span class="name">{view.name}</span>
       <span class="badge">{typeLabel(view.type)}</span>
-      {#if onShowMap && !detached}
-        <button class="show-map" onclick={onShowMap} disabled={mapOpening}>
-          {mapOpening ? 'Opening map…' : 'Open map'}
-        </button>
-      {/if}
       {#if onWindowChange && !detached}
         <button class="to-window" bind:this={toWindow} onclick={openWindow}>To window</button>
       {/if}
@@ -149,6 +144,10 @@
         <dd>
           {#if folded(f) || f.kind === 'empty'}
             <!-- folded: name (size) alone; empty: the field name alone -->
+          {:else if f.kind === 'map-action' && onShowMap}
+            <button class="show-map" data-map-field={f.name} onclick={() => onShowMap(f.name)} disabled={mapOpening}>
+              {mapOpening ? 'Opening map…' : 'Open map'}
+            </button>
           {:else if f.kind === 'text'}
             {f.value}
           {:else if f.kind === 'linked-text'}

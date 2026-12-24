@@ -7,7 +7,7 @@ public enum BindingScope {
     GROUP_POPULATION("Group population"),
     CLASS_NAMES("Instance names"),
     FIELD_VALUE("Field values"),
-    CLASS_ACTION("Class action"),
+    ON_DEMAND_FIELD("On demand field"),
     /** Reserved for an explicit cross-source identity/join declaration. No standard
      * provider offers one yet; keeping the scope makes that future contract distinct
      * from class identity rather than encoding joins as field recipes. */

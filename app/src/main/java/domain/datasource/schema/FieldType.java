@@ -10,6 +10,7 @@ package domain.datasource.schema;
 public enum FieldType {
     STRING,
     IMAGE,
+    MAP_VIEW,
     ENTITY,
     NUMBER,
     DATE,
@@ -22,6 +23,7 @@ public enum FieldType {
         return switch (this) {
             case STRING -> "String";
             case IMAGE -> "Image";
+            case MAP_VIEW -> "Map view";
             case ENTITY -> "Entity/Object";
             case NUMBER -> "Number";
             case DATE -> "Date";

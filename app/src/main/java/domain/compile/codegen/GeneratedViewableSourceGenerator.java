@@ -226,6 +226,7 @@ public class GeneratedViewableSourceGenerator {
         String base =
                 switch (effectiveType(field)) {
                     case IMAGE -> "objectview.media.ImagePane";
+                    case MAP_VIEW -> "domain.datasource.api.MapViewOperation.Result";
                     // domain.runtime.Quantity carries the unit (e.g. "1538 K") yet sorts
                     // numerically; dimensionless numbers render as the bare value.
                     case NUMBER -> "domain.runtime.Quantity";

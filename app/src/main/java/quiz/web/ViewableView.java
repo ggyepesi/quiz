@@ -22,15 +22,16 @@ public record ViewableView(
         String name,
         String type,
         List<Field> fields,
-        Boolean mapAvailable,
         @JsonInclude(JsonInclude.Include.NON_EMPTY) List<ViewConfig.Tab> fieldTabs) {
 
     public ViewableView(String id, String name, String type, List<Field> fields) {
-        this(id, name, type, fields, null, null);
+        this(id, name, type, fields, null);
     }
 
-    ViewableView withMapAvailable() {
-        return new ViewableView(id, name, type, fields, true, fieldTabs);
+    ViewableView withField(Field field) {
+        var visible = new java.util.ArrayList<>(fields);
+        visible.add(field);
+        return new ViewableView(id, name, type, List.copyOf(visible), fieldTabs);
     }
 
     /** One run of visible text; a non-null URL makes only this run clickable. */

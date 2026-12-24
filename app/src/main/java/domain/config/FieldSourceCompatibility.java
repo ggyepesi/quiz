@@ -124,7 +124,8 @@ public final class FieldSourceCompatibility {
     }
 
     private static boolean fillsField(SourceBinding binding) {
-        return binding.target().slot().suppliesFieldValues();
+        return binding.target().slot().suppliesFieldValues()
+                || binding.target().slot() == domain.datasource.api.SourceBindingSlot.ON_DEMAND;
     }
 
     private static String displayTarget(SourceBinding binding) {

@@ -255,7 +255,8 @@ public final class ProjectModelCompiler {
         List<CompiledField> result = new ArrayList<>();
 
         for (GeneratedFieldModel field : fields) {
-            if (field == null || field.isNameField()) {
+            if (field == null || field.isNameField()
+                    || OnDemandFields.isOnDemand(field)) {
                 continue;
             }
 

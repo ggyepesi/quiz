@@ -25,10 +25,12 @@ public class NaturalEarthData {
     public static final String PAGE = "https://www.naturalearthdata.com/downloads/10m-cultural-vectors/";
 
     private final Path cache;
+    private final NaturalEarthRelief relief;
     private NaturalEarthOutlines.Shapes shapes;
 
     public NaturalEarthData(Path cacheDirectory) {
         this.cache = cacheDirectory.resolve(VERSION).resolve(FILE);
+        this.relief = new NaturalEarthRelief(cacheDirectory.resolve(NaturalEarthRelief.FILE));
     }
 
     /** The cache under the default domain data directory. */
@@ -43,6 +45,8 @@ public class NaturalEarthData {
     }
 
     public Path cacheFile() { return cache; }
+
+    NaturalEarthRelief relief() { return relief; }
 
     /** Opens the existing cache for a read-only map, without downloading or repairing it. */
     public synchronized Optional<NaturalEarthOutlines.Shapes> cachedShapes() throws IOException {

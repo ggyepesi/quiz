@@ -38,6 +38,7 @@ import domain.workbench.unified.ui.UnifiedWorkbenchPanel;
 import domain.workbench.ui.WorkbenchActionResultNavigator;
 
 import javax.swing.AbstractButton;
+import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JList;
@@ -59,6 +60,7 @@ import java.util.function.Predicate;
 import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * What the four class editors put on screen, in order, checked in.
@@ -242,30 +244,29 @@ class PanelLayoutIsCheckedInTest {
             assertEquals("P2043", reader.propertyPidField().getText());
             describe(actual, "Wikidata method - River.length", reader);
 
-            var header = new ClassHeaderEditor(() -> countries);
-            header.show(countries.findClass("Country"));
-            assertEquals("natural-earth.country", find(header, JComboBox.class,
-                    combo -> "class.openMap.method".equals(combo.getName())).getSelectedItem());
-            assertEquals("isoCode", find(header, JComboBox.class,
-                    combo -> "class.openMap.argumentField".equals(combo.getName())).getSelectedItem());
-            describe(actual, "Country - Class settings with Open map", header);
+            reader.setProjectModel(countries);
+            var openMapField = countries.findClass("Country").fields().stream()
+                    .filter(candidate -> candidate.name().equals("openMap")).findFirst().orElseThrow();
+            reader.edit(openMapField);
+            assertTrue(reader.selectConfigurationDetail(FieldConfigurationProjection.PRIMARY));
+            assertEquals("isoCode", find(reader, JComboBox.class,
+                    combo -> "domain.datasource.parameter.codeField".equals(combo.getName())).getSelectedItem());
+            assertEquals("country", find(reader, JComboBox.class,
+                    combo -> "domain.datasource.parameter.extent".equals(combo.getName())).getSelectedItem());
+            describe(actual, "Country - Open map field on demand", reader);
 
-            header.show(countries.findClass("Settlement"));
-            assertEquals("natural-earth.settlement", find(header, JComboBox.class,
-                    combo -> "class.openMap.method".equals(combo.getName())).getSelectedItem());
-            assertEquals(false, find(header, JComboBox.class,
-                    combo -> "class.openMap.argumentField".equals(combo.getName())).isVisible());
-            describe(actual, "Settlement - Class settings with Open map", header);
+            reader.edit(domain.config.OnDemandFields.declared(countries, countries.findClass("Settlement")).getFirst());
+            assertTrue(reader.selectConfigurationDetail(FieldConfigurationProjection.PRIMARY));
+            describe(actual, "Settlement - Open map field on demand", reader);
 
-            var riverHeader = new ClassHeaderEditor(() -> geography);
-            riverHeader.show(river);
-            assertEquals("natural-earth.river", find(riverHeader, JComboBox.class,
-                    combo -> "class.openMap.method".equals(combo.getName())).getSelectedItem());
-            assertEquals("countries", find(riverHeader, JComboBox.class,
-                    combo -> "class.openMap.countryLinksField".equals(combo.getName())).getSelectedItem());
-            assertEquals("settlementsAlongTheRiver", find(riverHeader, JComboBox.class,
-                    combo -> "class.openMap.settlementLinksField".equals(combo.getName())).getSelectedItem());
-            describe(actual, "River - Class settings with Open map", riverHeader);
+            reader.setProjectModel(geography);
+            reader.edit(domain.config.OnDemandFields.declared(geography, river).getFirst());
+            assertTrue(reader.selectConfigurationDetail(FieldConfigurationProjection.PRIMARY));
+            assertEquals("countries", find(reader, JComboBox.class,
+                    combo -> "domain.datasource.parameter.countryLinksField".equals(combo.getName())).getSelectedItem());
+            assertEquals("settlementsAlongTheRiver", find(reader, JComboBox.class,
+                    combo -> "domain.datasource.parameter.settlementLinksField".equals(combo.getName())).getSelectedItem());
+            describe(actual, "River - Open map field on demand", reader);
         });
         var settlements = countries.findClass("Country").fields().stream()
                 .filter(value -> value.name().equals("largestSettlements")).findFirst().orElseThrow();
@@ -511,10 +512,6 @@ class PanelLayoutIsCheckedInTest {
                     + (button.isEnabled() ? "" : "  (disabled)");
         }
         if (component instanceof JComboBox<?> combo) {
-            if ("class.openMap.argumentField".equals(combo.getName())) {
-                return "combo: " + selectedText(combo) + " (" + combo.getItemCount() + " item(s))"
-                        + (combo.isEnabled() ? "" : "  (disabled)");
-            }
             return "combo: " + combo.getItemCount() + " item(s)"
                     + (combo.isEnabled() ? "" : "  (disabled)");
         }
@@ -539,11 +536,6 @@ class PanelLayoutIsCheckedInTest {
         return null;
     }
 
-    private static <T> String selectedText(JComboBox<T> combo) {
-        var cell = combo.getRenderer().getListCellRendererComponent(
-                new JList<>(), combo.getItemAt(combo.getSelectedIndex()), -1, false, false);
-        return cell instanceof JLabel label ? plain(label.getText()) : "";
-    }
 
     private static <T> String rankingList(JList<T> list) {
         return "list: " + IntStream.range(0, list.getModel().getSize()).mapToObj(index -> {

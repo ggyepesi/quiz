@@ -102,10 +102,12 @@ public final class DomainModelSource implements ViewableSource {
         return compatible == null ? primary : compatible;
     }
 
-    @Override public OpenMapInput openMapInput(Viewable instance, String logicalType) throws Exception {
+    @Override public List<OpenMapInput> openMapInputs(Viewable instance, String logicalType) throws Exception {
         var model = savedModel(domain());
-        var binding = OpenMapBinding.of(model == null ? null : model.findClass(logicalType));
-        return binding == null ? null : new OpenMapInput(model, binding, FieldSet.of(instance, fieldSchema(logicalType)));
+        if (model == null) return List.of();
+        var fields = FieldSet.of(instance, fieldSchema(logicalType));
+        return OpenMapBinding.calls(model, model.findClass(logicalType)).stream()
+                .map(call -> new OpenMapInput(model, call, fields)).toList();
     }
 
     @Override public objectview.group.ViewableGroup<?> rootGroup() throws Exception {

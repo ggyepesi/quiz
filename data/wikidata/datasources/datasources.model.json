@@ -9,8 +9,8 @@
   "datasourceClasses" : [ "java.util.ArrayList", [ {
     "name" : "NaturalEarth",
     "providerId" : "natural-earth",
-    "methodIds" : [ "java.util.ImmutableCollections$ListN", [ "country", "settlement", "river" ] ],
-    "instanceFieldIds" : [ "java.util.ImmutableCollections$ListN", [ "map", "isoCode", "name", "latitude", "longitude", "bounds", "source", "contextSource" ] ]
+    "methodIds" : [ "java.util.ImmutableCollections$ListN", [ "country", "settlement", "river", "waterBody" ] ],
+    "instanceFieldIds" : [ "java.util.ImmutableCollections$ListN", [ "map", "isoCode", "name", "latitude", "longitude", "bounds", "source", "contextSource", "reliefSource", "placeNamesSource" ] ]
   }, {
     "name" : "OpenMap",
     "providerId" : "OpenMap",

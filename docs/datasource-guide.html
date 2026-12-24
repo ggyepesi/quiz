@@ -253,25 +253,28 @@
         <section class="source" id="natural-earth">
           <div class="source-top"><code>natural-earth</code><span class="tag">Image field</span></div>
           <h2>Natural Earth</h2>
-          <p class="source-lede">A country’s outline, drawn from Natural Earth’s public-domain 1:10m map subunits and chosen by the instance’s ISO 3166-1 code, and maps of countries, settlements and rivers opened from their cards.</p>
+          <p class="source-lede">A country’s outline, drawn from Natural Earth’s public-domain 1:10m map subunits and chosen by the instance’s ISO 3166-1 code, and maps of countries, settlements, rivers and other bodies of water opened from their cards.</p>
           <div class="columns">
             <div><h3>Configure it</h3><p>Choose <strong>Reads from → Natural Earth → Country outline</strong> on a single image field, then pick the <strong>ISO code field</strong>: another field of the same class holding the two-letter code, such as one read from Wikidata P297. The first run downloads the pinned release once into <code>.natural-earth-cache</code> beside the domain data.</p></div>
             <div><h3>What happens to the result</h3><p>The outline is stored inside the value as an SVG image, so a saved domain shows it offline and on the web. The frame follows the land: a distant islet such as Clipperton Island is left out and named in the drawing. An instance without a code gets no outline; a code Natural Earth has no outline for is named in the run log.</p></div>
           </div>
           <div class="columns">
-            <div><h3>Open a map from a card</h3><p>In a class’s settings, choose <strong>Open map</strong> → <strong>NaturalEarth.country</strong>, <strong>NaturalEarth.settlement</strong> or <strong>NaturalEarth.river</strong>. A country map reads the class’s saved ISO country code field; settlement and river maps use the card’s saved Wikidata ID. A river map can also show the countries and settlements its saved link fields name. These methods belong to the NaturalEarth datasource class, which every project has without an import.</p></div>
-            <div><h3>What happens to the result</h3><p>Open the named map field on a card to view its result. Set the visible result fields and their tabs under <strong>Field presentation</strong> in the class’s Open map settings. Unified Workbench and web Browse use these settings. The map image is generated on demand.</p></div>
+            <div><h3>Configure an on-demand field</h3><p>Open <strong>Country → openMap</strong> in Configuration. The field’s <strong>On demand</strong> production mode uses <code>NaturalEarth.country</code> with the saved <code>isoCode</code> as its argument. Choose the default extent, background and place names there. Use <strong>Edit result view</strong> to pick the returned fields and assign them to tabs.</p></div>
+            <div><h3>Use the field</h3><p>Open <code>openMap</code> on a Country card. In web Quiz Configure, select <code>openMap</code> under <strong>Query fields</strong> in List or ABCD and save the quiz’s own extent, background and place names. Each clue is drawn as it appears. Clues in the same frame share the relief layer, and place names appear only outside the answer’s boundary. Build and Enrich do not store the map.</p></div>
           </div>
+          <p><strong>Other maps.</strong> Settlement, river and water body maps use an On demand field and the saved Wikidata ID. A river map can also show the countries and settlements named by its saved links. The NaturalEarth methods are declared in the shared Datasources model.</p>
+          <p><strong>Water body maps.</strong> The method matches the saved Wikidata ID against Natural Earth’s Lakes and Reservoirs and Marine Areas layers. A match from one layer supplies the highlighted area and a link to that layer in Details. An ID present in both layers is left for review. Marine boundaries are approximate.</p>
           <p class="note"><a href="https://www.naturalearthdata.com/">Natural Earth</a> — made with Natural Earth, public domain.</p>
           <details>
-            <summary>Registered operations (4)</summary>
+            <summary>Registered operations (5)</summary>
             <div class="table-wrap"><table>
               <thead><tr><th scope="col">Operation</th><th scope="col">ID</th><th scope="col">Registry scope</th></tr></thead>
               <tbody>
               <tr><td>Country outline</td><td><code>country-outline</code></td><td>FIELD_VALUE</td></tr>
-              <tr><td>NaturalEarth.country</td><td><code>country</code></td><td>CLASS_ACTION</td></tr>
-              <tr><td>NaturalEarth.settlement</td><td><code>settlement</code></td><td>CLASS_ACTION</td></tr>
-              <tr><td>NaturalEarth.river</td><td><code>river</code></td><td>CLASS_ACTION</td></tr>
+              <tr><td>NaturalEarth.country</td><td><code>country</code></td><td>ON_DEMAND_FIELD</td></tr>
+              <tr><td>NaturalEarth.settlement</td><td><code>settlement</code></td><td>ON_DEMAND_FIELD</td></tr>
+              <tr><td>NaturalEarth.river</td><td><code>river</code></td><td>ON_DEMAND_FIELD</td></tr>
+              <tr><td>NaturalEarth.waterBody</td><td><code>waterBody</code></td><td>ON_DEMAND_FIELD</td></tr>
               </tbody>
             </table></div>
           </details>
@@ -281,7 +284,7 @@
           <h2>OpenMap</h2>
           <p class="source-lede">A map opened from a card, with the instance’s area highlighted on a shared background.</p>
           <div class="columns">
-            <div><h3>Configure it</h3><p>In a class’s settings, choose <strong>Open map</strong> → <strong>OpenMap.constellation</strong> and pick the field holding the IAU constellation abbreviation. Constellations uses it on Constellation with <code>abbreviation</code>. The method belongs to the OpenMap datasource class, which every project has without an import.</p></div>
+            <div><h3>Configure it</h3><p>On the map field, choose <strong>On demand</strong> and <strong>OpenMap.constellation</strong>, then pick the field holding the IAU constellation abbreviation. Constellations uses it on Constellation with <code>abbreviation</code>. The method belongs to the OpenMap datasource class, which every project has without an import.</p></div>
             <div><h3>What happens to the result</h3><p>The card shows a <strong>Map</strong> action that draws the constellation’s boundary on the IAU whole-sky map. The map is drawn when it is opened and is not saved with the domain.</p></div>
           </div>
           <p class="note">The IAU whole-sky map uses J2000 constellation boundaries. <a href="https://cdsarc.cds.unistra.fr/viz-bin/cat/VI/49">CDS VI/49</a> · <a href="https://ofrohn.github.io/data/#constellation-boundaries">Olaf Frohn’s boundary polygons</a></p>
@@ -290,7 +293,7 @@
             <div class="table-wrap"><table>
               <thead><tr><th scope="col">Operation</th><th scope="col">ID</th><th scope="col">Registry scope</th></tr></thead>
               <tbody>
-              <tr><td>OpenMap.constellation</td><td><code>constellation</code></td><td>CLASS_ACTION</td></tr>
+              <tr><td>OpenMap.constellation</td><td><code>constellation</code></td><td>ON_DEMAND_FIELD</td></tr>
               </tbody>
             </table></div>
           </details>

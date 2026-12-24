@@ -93,12 +93,4 @@
   "size" : 10,
   "connectionFields" : [ "landNeighbours", "waterNeighbours" ],
   "hideQueryLinks" : true
-}, {
-  "name" : "location",
-  "className" : "Country",
-  "mode" : "ABCD",
-  "group" : "",
-  "queryFields" : [ "currentFlag", "locatorMap" ],
-  "answerFields" : [ "@view:display" ],
-  "size" : 10
 } ]

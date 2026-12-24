@@ -1,10 +1,11 @@
 <script>
   import { onMount } from 'svelte';
-  import { basicCred, getDimensions, getFields, getGroups, getQuizMapClue, getQuizSetup, saveQuiz, typeLabel } from '$lib/api.js';
+  import { basicCred, getDimensions, getFields, getGroups, getQuizSetup, saveQuiz, typeLabel } from '$lib/api.js';
   import DomainClassPicker from '$lib/DomainClassPicker.svelte';
   import FieldPicker from '$lib/FieldPicker.svelte';
   import GroupTree from '$lib/GroupTree.svelte';
   import EditorCredentials from '$lib/quiz/EditorCredentials.svelte';
+  import MapAppearance from '$lib/maps/MapAppearance.svelte';
   import { preferredClass } from '$lib/domainClassSelection.js';
   import { isTextualKind } from '$lib/fieldKinds.js';
   import { connectionFieldChoices, connectionRuleLabels, usesConnectionFields } from '$lib/quiz/connectionModes.js';
@@ -24,8 +25,8 @@
   let cardFields = $state([]);
   let connectionRules = $state({});
   let hintField = $state('');
-  let mapClue = $state(null);
   let mapExtent = $state('');
+  let mapAppearance = $state({ background: 'plain', placeNames: false });
   let hideQueryLinks = $state(false);
   let hideAnswerLinks = $state(false);
   let answerTab = $state('answers');
@@ -42,13 +43,16 @@
   const format = $derived(formats.find((entry) => entry.mode === mode));
   const connectionMode = $derived(usesConnectionFields(mode));
   const categorize = $derived(mode === 'CATEGORIZE');
-  const offersBlindMap = $derived(!!mapClue?.extents?.length && (mode === 'ABCD' || mode === 'LIST'));
-  const blindMap = $derived(offersBlindMap && !!mapExtent);
+  const supportsMaps = $derived(mode === 'ABCD' || mode === 'LIST');
+  const storedFields = $derived(fields.filter((field) => !field.mapOptions));
+  const mapClue = $derived(supportsMaps
+    ? fields.find((field) => field.mapOptions && promptFields.includes(field.name))?.mapOptions : null);
   const currentGroup = $derived(group ? findNode(groupTree, group) : groupTree);
-  const querySelection = $derived(blindMap ? [] : connectionMode ? cardFields : promptFields.filter((path) => !hidden(path)));
+  const querySelection = $derived(connectionMode ? cardFields
+    : promptFields.filter((path) => !hidden(path) && (supportsMaps || !fields.find((field) => field.name === path)?.mapOptions)));
   const connectionFields = $derived(Object.keys(connectionRules));
   const responseSelection = $derived(connectionMode ? connectionFields : answerFields.filter((path) => !hidden(path)));
-  const ready = $derived(!loadingClass && (blindMap || querySelection.length > 0) &&
+  const ready = $derived(!loadingClass && querySelection.length > 0 &&
     (categorize ? currentGroup?.canCategorize : responseSelection.length > 0));
 
   onMount(async () => {
@@ -84,25 +88,25 @@
     cardFields = [];
     connectionRules = {};
     hintField = '';
-    mapClue = null;
     mapExtent = '';
+    mapAppearance = { background: 'plain', placeNames: false };
     answerTab = 'answers';
     error = '';
     saved = null;
     loadingClass = !!next;
     if (!next) return;
     try {
-      const [available, groups, facets, mapSetup] = await Promise.all([
-        getFields(next), getGroups(next), getDimensions(next), getQuizMapClue(next).catch(() => null)
+      const [available, groups, facets] = await Promise.all([
+        getFields(next), getGroups(next), getDimensions(next)
       ]);
       if (current !== classRequest) return;
       if (!available) throw new Error('Could not read the fields for this class.');
       fields = available;
-      mapClue = mapSetup?.mapClue ?? null;
       groupTree = groups;
       dimensions = facets ?? [];
-      const query = fields.find((field) => ['image', 'images'].includes(field.kind)) ?? fields[0];
-      const other = fields.filter((field) => field !== query);
+      const stored = available.filter((field) => !field.mapOptions);
+      const query = stored.find((field) => ['image', 'images'].includes(field.kind)) ?? stored[0];
+      const other = stored.filter((field) => field !== query);
       const answer = other.find((field) => isTextualKind(field.kind) || ['refs', 'list'].includes(field.kind)) ?? other[0];
       promptFields = query ? [query.name] : [];
       answerFields = answer ? [answer.name] : [];
@@ -153,21 +157,17 @@
     return checked ? [...new Set([...selection, path])] : selection.filter((value) => value !== path);
   }
 
-  function selectQuerySource(source) {
-    if (source === 'fields') {
-      mapExtent = '';
-    } else {
-      mapExtent = mapClue.extents[0].id;
-      const title = fields.find((field) => field.name === '@view:display');
-      if (title) answerFields = [title.name];
-    }
-    clearUsedHint();
-  }
-
   function toggleQuery(path, checked) {
     if (connectionMode) {
       cardFields = selectField(cardFields, path, checked);
     } else {
+      const map = fields.find((field) => field.name === path)?.mapOptions;
+      if (map && checked) {
+        const otherMaps = new Set(fields.filter((field) => field.mapOptions).map((field) => field.name));
+        promptFields = promptFields.filter((selected) => !otherMaps.has(selected));
+        mapExtent = map.defaultExtent;
+        mapAppearance = { ...map.defaultAppearance };
+      }
       promptFields = selectField(promptFields, path, checked);
       if (checked && !categorize) answerFields = selectField(answerFields, path, false);
     }
@@ -203,7 +203,9 @@
           ...(hideQueryLinks ? { hideQueryLinks } : {}),
           ...(hideAnswerLinks && !connectionMode && !categorize ? { hideAnswerLinks } : {}),
           queryFields: querySelection,
-          ...(blindMap ? { mapClue: { field: mapClue.field, extent: mapExtent } } : {}),
+          ...(mapClue ? { mapClue: { field: mapClue.field, extent: mapExtent,
+            ...(mapClue.appearanceOptions?.backgrounds?.length ? { background: mapAppearance.background } : {}),
+            ...(mapClue.appearanceOptions?.placeNames ? { placeNames: mapAppearance.placeNames } : {}) } } : {}),
           ...(connectionMode ? {
             connectionFields: connectionFields.filter((field) => connectionRules[field] === 'RELATION'),
             sharedValueFields: connectionFields.filter((field) => connectionRules[field] === 'SHARED_VALUE')
@@ -256,15 +258,14 @@
               <div class="field-panels">
                 <section aria-label={connectionMode ? 'Card fields' : 'Query fields'}>
                   <h2>{connectionMode ? 'Card fields' : 'Query fields'}</h2>
-                  {#if offersBlindMap}
-                    <label>Question
-                      <select value={blindMap ? 'map' : 'fields'} onchange={(event) => selectQuerySource(event.currentTarget.value)}>
-                        <option value="fields">Selected fields</option>
-                        <option value="map">Blind map ({mapClue.field})</option>
-                      </select>
-                    </label>
-                  {/if}
-                  {#if blindMap}
+                  <div class="fields">
+                    <FieldPicker {type} initialFields={fields} label={connectionMode ? 'Card' : 'Query'}
+                      selected={querySelection} onToggle={toggleQuery}
+                      canSelect={(field, path) => !hidden(path) && (!field.mapOptions || supportsMaps)}
+                      canExpand={(_, path) => !hidden(path)} />
+                  </div>
+                  <label class="inline"><input type="checkbox" bind:checked={hideQueryLinks} /> Hide links to instances</label>
+                  {#if mapClue}
                     <label>Map extent
                       <select bind:value={mapExtent}>
                         {#each mapClue.extents as extent (extent.id)}
@@ -272,13 +273,8 @@
                         {/each}
                       </select>
                     </label>
-                  {:else}
-                    <div class="fields">
-                      <FieldPicker {type} initialFields={fields} label={connectionMode ? 'Card' : 'Query'}
-                        selected={querySelection} onToggle={toggleQuery}
-                        canSelect={(_, path) => !hidden(path)} canExpand={(_, path) => !hidden(path)} />
-                    </div>
-                    <label class="inline"><input type="checkbox" bind:checked={hideQueryLinks} /> Hide links to instances</label>
+                    <MapAppearance options={mapClue.appearanceOptions} appearance={mapAppearance}
+                      onChange={(appearance) => { mapAppearance = appearance; }} />
                   {/if}
                 </section>
                 <section aria-label="Answer setup">
@@ -293,7 +289,7 @@
                   {#if answerTab === 'hint'}
                     <h2 class="sr-only">Hint field</h2>
                     <div class="fields">
-                      <FieldPicker {type} initialFields={fields} label="Hint" selected={hintField ? [hintField] : []}
+                      <FieldPicker {type} initialFields={storedFields} label="Hint" selected={hintField ? [hintField] : []}
                         canSelect={canHint} onToggle={(path, checked) => hintField = checked ? path : ''} />
                     </div>
                   {:else if categorize}
@@ -317,7 +313,7 @@
                     </div>
                   {:else}
                     <div class="fields">
-                      <FieldPicker {type} initialFields={fields} label="Answer"
+                      <FieldPicker {type} initialFields={storedFields} label="Answer"
                         selected={responseSelection} onToggle={toggleAnswer}
                         canSelect={(_, path) => !hidden(path)} canExpand={(_, path) => !hidden(path)} />
                     </div>

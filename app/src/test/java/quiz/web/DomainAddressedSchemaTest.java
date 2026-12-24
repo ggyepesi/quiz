@@ -6,8 +6,8 @@ import domain.build.DomainFinalization;
 import domain.compile.ProjectModelCompiler;
 import domain.compile.transform.OwnedComponents;
 import domain.config.FieldCardinality;
-import domain.config.OpenMapBinding;
 import domain.config.DatasourceClass;
+import domain.config.DatasourceModelFixture;
 import domain.config.GeneratedProjectModel;
 import domain.config.GeneratedProjectModelStore;
 import domain.datasource.schema.FieldType;
@@ -38,6 +38,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.StreamSupport;
 
+import static quiz.web.OpenMapServingTest.hasMap;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -154,9 +155,9 @@ class DomainAddressedSchemaTest {
         country.addField("code", FieldType.STRING, FieldCardinality.SINGLE);
         model.replaceDatasourceClass(null, new DatasourceClass("NaturalEarth",
                 NaturalEarthDatasourceProvider.ID, List.of(NaturalEarthDatasourceProvider.COUNTRY)));
-        OpenMapBinding.replace(country, OpenMapBinding.bind(country, new SourceRecipe(
+        DatasourceModelFixture.addMap(model, country, new SourceRecipe(
                 NaturalEarthDatasourceProvider.ID, NaturalEarthDatasourceProvider.COUNTRY,
-                Map.of(NaturalEarthDatasourceProvider.CODE_FIELD, "code"))));
+                Map.of(NaturalEarthDatasourceProvider.CODE_FIELD, "code")));
         var first = instance("Q1", "First", "Place");
         first.put("code", "AB");
         var second = instance("Q2", "Second", "Place");
@@ -177,7 +178,7 @@ class DomainAddressedSchemaTest {
         var server = new ViewableHttpServer(store, cache);
         server.start(0);
         try (var http = HttpClient.newHttpClient()) {
-            assertFalse(get(http, server, "/api/viewable/Places:Place/Q1").has("mapAvailable"));
+            assertFalse(hasMap(get(http, server, "/api/viewable/Places:Place/Q1")));
             var withoutCache = http.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + server.port()
                     + "/api/map/Q1?type=Places%3APlace")).build(), HttpResponse.BodyHandlers.ofString());
             assertEquals(404, withoutCache.statusCode());
@@ -190,8 +191,8 @@ class DomainAddressedSchemaTest {
                       "geometry":{"type":"Polygon","coordinates":[[[15,46],[16,46],[16,48.5],[15,48.5],[15,46]]]}}]}
                     """;
             Files.writeString(cache.cacheFile(), geoJson);
-            assertTrue(get(http, server, "/api/viewable/Places:Place/Q1").path("mapAvailable").asBoolean());
-            assertFalse(get(http, server, "/api/viewable/Places:Place/Q2").has("mapAvailable"));
+            assertTrue(hasMap(get(http, server, "/api/viewable/Places:Place/Q1")));
+            assertFalse(hasMap(get(http, server, "/api/viewable/Places:Place/Q2")));
             var missing = http.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + server.port()
                     + "/api/map/Q2?type=Places%3APlace")).build(), HttpResponse.BodyHandlers.ofString());
             assertEquals(404, missing.statusCode());

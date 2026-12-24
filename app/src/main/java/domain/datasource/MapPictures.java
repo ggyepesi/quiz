@@ -33,17 +33,21 @@ public final class MapPictures {
                   <rect x="-100000" y="-100000" width="200000" height="200000" fill="#e4effa"/>
                 """.formatted(xml(map.viewBox())));
         var background = map.background();
+        boolean terrain = background != null && background.terrain();
         if (background != null && background.url().startsWith("data:image/")) {
             svg.append("<image xlink:href=\"").append(xml(background.url())).append("\" width=\"")
-                    .append(background.width()).append("\" height=\"").append(background.height()).append("\"/>");
+                    .append(background.width()).append("\" height=\"").append(background.height())
+                    .append("\" preserveAspectRatio=\"none\"/>");
         }
-        for (String land : map.land()) path(svg, land, "#f7f6f2", "#b7bab9");
+        for (String land : map.land()) path(svg, land, terrain ? "none" : "#f7f6f2", terrain ? "#777" : "#b7bab9");
         if (showContext) {
             for (var feature : map.context()) path(svg, feature.outline(), "none", "#965127");
         }
         if (map.area() != null) {
+            if (terrain) svg.append("<g fill-opacity=\"0.3\">");
             path(svg, map.area().fillPath(), "#edc0a3", "#965127");
             path(svg, map.area().boundaryPath(), "none", "#965127");
+            if (terrain) svg.append("</g>");
         }
         path(svg, map.course(), "none", "#216fac");
         point(svg, map.point(), "#216fac");
@@ -54,6 +58,15 @@ public final class MapPictures {
             svg.append("<g fill=\"#303134\" font-family=\"sans-serif\" font-size=\"10\" text-anchor=\"middle\">");
             for (var label : map.labels()) {
                 svg.append("<text x=\"").append(label.x()).append("\" y=\"").append(label.y())
+                        .append("\">").append(xml(label.text())).append("</text>");
+            }
+            svg.append("</g>");
+        }
+        if (!map.placeLabels().isEmpty()) {
+            svg.append("<g fill=\"#252525\" font-family=\"sans-serif\" font-size=\"13\">");
+            for (var label : map.placeLabels()) {
+                point(svg, List.of(label.x(), label.y()), "#252525");
+                svg.append("<text x=\"").append(label.x() + 5).append("\" y=\"").append(label.y() + 4)
                         .append("\">").append(xml(label.text())).append("</text>");
             }
             svg.append("</g>");

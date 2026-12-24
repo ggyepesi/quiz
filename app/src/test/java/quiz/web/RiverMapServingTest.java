@@ -8,6 +8,7 @@ import domain.config.DatasourceResultViews;
 import domain.config.DomainReference;
 import domain.config.GeneratedProjectModelStore;
 import domain.config.OpenMapBinding;
+import domain.config.OnDemandFields;
 import domain.curation.ManualCuration;
 import domain.datasource.naturalearth.NaturalEarthData;
 import domain.datasource.naturalearth.NaturalEarthRiverCourses;
@@ -28,6 +29,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
+import static quiz.web.OpenMapServingTest.hasMap;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -47,12 +49,12 @@ class RiverMapServingTest {
         Files.createDirectories(modelFile.toPath().getParent());
         Files.copy(repo.modelFile("Geography").toPath(), modelFile.toPath());
         var model = new GeneratedProjectModelStore().load(modelFile);
-        var method = OpenMapBinding.declaration(model, OpenMapBinding.of(model.findClass("River")));
+        var method = OpenMapBinding.declaration(model, OpenMapBinding.calls(model, model.findClass("River")).getFirst().binding());
         assertEquals("Datasources", method.owner().importedFrom());
         assertEquals("river", method.operationId());
         var previousModel = model.copy();
         previousModel.imports(List.of());
-        OpenMapBinding.replace(previousModel.findClass("River"), null);
+        previousModel.findClass("River").fields().removeIf(OnDemandFields::isOnDemand);
         assertFalse(DomainSave.signature(model).isBlank());
         assertEquals(DomainSave.signature(previousModel), DomainSave.signature(model));
         var wrongClass = new WikidataDynamicObject("Q3392", "Rhine");
@@ -73,12 +75,12 @@ class RiverMapServingTest {
             String card = "/api/viewable/Geography:River/";
             String query = "?type=Geography%3ARiver";
             String maps = "/api/map/";
-            assertFalse(get(http, server, card + "Q1653", 200).has("mapAvailable"));
+            assertFalse(hasMap(get(http, server, card + "Q1653", 200)));
             get(http, server, maps + "Q1653" + query, 404);
 
             Files.createDirectories(cache.cacheFile().getParent());
             Files.writeString(cache.cacheFile(), "{}");
-            assertFalse(get(http, server, card + "Q1653", 200).has("mapAvailable"));
+            assertFalse(hasMap(get(http, server, card + "Q1653", 200)));
 
             String boundary = """
                     {"type":"FeatureCollection","features":[
@@ -86,7 +88,7 @@ class RiverMapServingTest {
                       "geometry":{"type":"Polygon","coordinates":[[[6,45],[11,45],[11,49],[6,49],[6,45]]]}}]}
                     """;
             Files.writeString(cache.cacheFile(), boundary);
-            assertTrue(get(http, server, card + "Q1653", 200).path("mapAvailable").asBoolean());
+            assertTrue(hasMap(get(http, server, card + "Q1653", 200)));
             var map = get(http, server, maps + "Q1653" + query, 200);
             assertEquals("0 0 1024 640.0", map.path("viewBox").asText());
             assertEquals(1, map.path("land").size());
@@ -101,10 +103,10 @@ class RiverMapServingTest {
             assertEquals("Details", map.at("/presentation/fieldTabs/1/name").asText());
             assertEquals("source", map.at("/presentation/fieldTabs/1/fields/0").asText());
             for (String id : List.of("Q999999999", "Q1265")) {
-                assertFalse(get(http, server, card + id, 200).has("mapAvailable"));
+                assertFalse(hasMap(get(http, server, card + id, 200)));
                 get(http, server, maps + id + query, 404);
             }
-            assertFalse(get(http, server, "/api/viewable/Geography:BodyOfWater/Q3392", 200).has("mapAvailable"));
+            assertFalse(hasMap(get(http, server, "/api/viewable/Geography:BodyOfWater/Q3392", 200)));
             get(http, server, maps + "Q3392?type=Geography%3ABodyOfWater", 404);
             assertEquals(boundary, Files.readString(cache.cacheFile()));
         } finally {
@@ -118,12 +120,13 @@ class RiverMapServingTest {
         var modelStore = new GeneratedProjectModelStore();
         var model = modelStore.load(repo.modelFile("Geography"));
         var river = model.findClass("River");
-        var declaration = OpenMapBinding.declaration(model, OpenMapBinding.of(river)).owner();
+        var binding = OpenMapBinding.calls(model, river).getFirst().binding();
+        var declaration = OpenMapBinding.declaration(model, binding).owner();
         var view = ViewConfig.leaf();
         view.addField("source", ViewConfig.leaf());
         view.fieldTabs(List.of(new ViewConfig.Tab("Map", List.of("map")),
                 new ViewConfig.Tab("Evidence", List.of("source", "contextSource"))));
-        river.openMapView(DatasourceResultViews.write(declaration, view));
+        OnDemandFields.declared(model, river).getFirst().resultView(DatasourceResultViews.write(declaration, view));
         var modelFile = storage.modelFile(model.name());
         var snapshot = storage.snapshotFile(model.name());
         modelStore.save(model, modelFile);

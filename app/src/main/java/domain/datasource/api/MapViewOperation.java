@@ -7,8 +7,11 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
 
-/** A registered card action that maps a saved field value or instance identity. */
+/** A registered map factory for a saved field value or instance identity. */
 public interface MapViewOperation extends DatasourceOperation {
+    String BACKGROUND = "background";
+    String PLACE_NAMES = "placeNames";
+    String EXTENT = "extent";
     /** An absent field argument means the method takes the card's saved identifier. */
     default Optional<ParameterDescriptor> fieldArgument() { return Optional.empty(); }
 
@@ -26,16 +29,31 @@ public interface MapViewOperation extends DatasourceOperation {
         for (var context : contextArguments()) {
             arguments.add(MethodArgument.parameter("List<Link>", context.key(), context));
         }
-        return Optional.of(new MethodDeclaration(id(), SourceBindingSlot.OPEN_MAP, arguments));
+        for (var parameter : renderingParameters()) {
+            arguments.add(MethodArgument.parameter(parameter.kind() == ParameterDescriptor.Kind.BOOLEAN
+                    ? "Boolean" : "Text", parameter.key(), parameter));
+        }
+        return Optional.of(new MethodDeclaration(id(), SourceBindingSlot.ON_DEMAND, arguments));
     }
 
-    @Override default BindingScope scope() { return BindingScope.CLASS_ACTION; }
+    @Override default BindingScope scope() { return BindingScope.ON_DEMAND_FIELD; }
 
     /** Optional saved reference fields to draw in the same frame as the main feature. */
     default List<ParameterDescriptor> contextArguments() { return List.of(); }
 
     @Override default List<ParameterDescriptor> parameters() {
-        return Stream.concat(fieldArgument().stream(), contextArguments().stream()).toList();
+        return Stream.of(fieldArgument().stream(), contextArguments().stream(), renderingParameters().stream())
+                .flatMap(stream -> stream).toList();
+    }
+
+    private List<ParameterDescriptor> renderingParameters() {
+        var choices = blindExtents();
+        if (choices.isEmpty()) return appearanceOptions().parameters();
+        var parameters = new ArrayList<ParameterDescriptor>();
+        parameters.add(new ParameterDescriptor(EXTENT, "Default extent", ParameterDescriptor.Kind.CHOICE, false,
+                choices.getFirst().id(), choices.stream().map(Extent::id).toList(), "The frame used when the map first opens."));
+        parameters.addAll(appearanceOptions().parameters());
+        return parameters;
     }
 
     @Override default SourceValueSchema outputSchema() {
@@ -53,6 +71,46 @@ public interface MapViewOperation extends DatasourceOperation {
 
     /** A stable configured extent and its caption. */
     record Extent(String id, String label) { }
+
+    record BackgroundChoice(String id, String label) {
+        @Override public String toString() { return label; }
+    }
+
+    record Appearance(String background, boolean placeNames) {
+        public static final String PLAIN = "plain";
+        public static final Appearance DEFAULT = new Appearance(PLAIN, false);
+
+        public Appearance {
+            if (background == null || background.isBlank()) background = PLAIN;
+        }
+    }
+
+    /** Choices offered by the method in the map field and quiz editors. */
+    record AppearanceOptions(List<BackgroundChoice> backgrounds, boolean placeNames) {
+        public AppearanceOptions { backgrounds = List.copyOf(backgrounds); }
+
+        List<ParameterDescriptor> parameters() {
+            var parameters = new ArrayList<ParameterDescriptor>();
+            if (!backgrounds.isEmpty()) parameters.add(new ParameterDescriptor(BACKGROUND, "Background",
+                    ParameterDescriptor.Kind.CHOICE, false, Appearance.PLAIN,
+                    backgrounds.stream().map(BackgroundChoice::id).toList(), "The initial map background."));
+            if (placeNames) parameters.add(new ParameterDescriptor(PLACE_NAMES, "Place names",
+                    ParameterDescriptor.Kind.BOOLEAN, false, "false", List.of(), "Show city and town names on the map."));
+            return parameters;
+        }
+
+        public void validate(Appearance appearance) {
+            if (!Appearance.PLAIN.equals(appearance.background())
+                    && backgrounds.stream().noneMatch(choice -> choice.id().equals(appearance.background()))) {
+                throw new IllegalArgumentException("Choose a background supported by the map field.");
+            }
+            if (appearance.placeNames() && !placeNames) {
+                throw new IllegalArgumentException("The map field does not offer place names.");
+            }
+        }
+    }
+
+    default AppearanceOptions appearanceOptions() { return new AppearanceOptions(List.of(), false); }
 
     /** Extents the map can show for this instance. An empty list means the ordinary map frame. */
     default List<Extent> extents(String argument, SourceRuntimeServices services) throws IOException {
@@ -73,9 +131,18 @@ public interface MapViewOperation extends DatasourceOperation {
         return extent.isBlank() ? open(argument, services) : null;
     }
 
-    /** Provides the geometry and an answer-free background for an opted-in blind extent. */
-    default Result openBlind(String argument, String extent, SourceRuntimeServices services) throws IOException {
-        return open(argument, extent, services);
+    /** Opens the requested frame and appearance for either browsing or a quiz clue. */
+    default Result open(String argument, String extent, Appearance appearance, List<LinkedCard> context,
+            SourceRuntimeServices services) throws IOException {
+        appearanceOptions().validate(appearance);
+        return extent.isBlank() && !context.isEmpty() ? open(argument, context, services)
+                : open(argument, extent, services);
+    }
+
+    /** Opens the geometry of a blind clue. Providers that supply place names exclude answer labels here. */
+    default Result openBlindMap(String argument, String extent, Appearance appearance, SourceRuntimeServices services)
+            throws IOException {
+        return open(argument, extent, new Appearance(appearance.background(), false), List.of(), services);
     }
 
     enum ResultFieldKind {
@@ -96,7 +163,7 @@ public interface MapViewOperation extends DatasourceOperation {
                 new InstanceField("source", ResultFieldKind.LINK));
     }
 
-    /** A label in the selected map frame. A blind clue never paints these labels. */
+    /** A label positioned in the selected map frame. */
     record Label(String text, double x, double y) { }
 
     /** The saved target card and its own configured map call. */
@@ -105,7 +172,9 @@ public interface MapViewOperation extends DatasourceOperation {
     record Feature(RecordLink card, String name, String outline, List<Double> point,
                    String viewBox, Source source) { }
 
-    record Background(String url, int width, int height) { }
+    record Background(String url, int width, int height, boolean terrain) {
+        public Background(String url, int width, int height) { this(url, width, height, false); }
+    }
 
     record Area(String fillPath, String boundaryPath) { }
 
@@ -117,17 +186,18 @@ public interface MapViewOperation extends DatasourceOperation {
                   List<Double> point, String course, List<String> outsideFrame, Source source, Source contextSource,
                   List<Feature> context,
                   Map<String, Object> values,
-                  List<Label> labels) {
+                  List<Label> labels, List<Label> placeLabels) {
         public Result {
             values = Map.copyOf(values);
             labels = List.copyOf(labels);
+            placeLabels = List.copyOf(placeLabels);
         }
 
         public Result(String viewBox, Background background, List<String> land, Area area,
                 List<Double> point, String course, List<String> outsideFrame, Source source, Source contextSource,
                 List<Feature> context) {
             this(viewBox, background, land, area, point, course, outsideFrame, source, contextSource,
-                    context, Map.of(), List.of());
+                    context, Map.of(), List.of(), List.of());
         }
 
         public Result(String viewBox, Background background, List<String> land, Area area,
@@ -136,8 +206,12 @@ public interface MapViewOperation extends DatasourceOperation {
         }
 
         public Result withInstanceFields(Map<String, Object> values, List<Label> labels) {
+            return withInstanceFields(values, labels, List.of());
+        }
+
+        public Result withInstanceFields(Map<String, Object> values, List<Label> labels, List<Label> placeLabels) {
             return new Result(viewBox, background, land, area, point, course, outsideFrame, source,
-                    contextSource, context, values, labels);
+                    contextSource, context, values, labels, placeLabels);
         }
 
         /** The value the method supplied for one of its declared instance fields. */

@@ -24,20 +24,20 @@ class ConstellationsSavedModelTest {
     private static final File MODEL =
             new File("../data/wikidata/constellations/constellations.model.json");
 
-    @Test void theClassMapUsesTheSavedCode() throws Exception {
+    @Test void theOnDemandMapUsesTheSavedCode() throws Exception {
         var model = new GeneratedProjectModelStore().load(MODEL);
         var constellation = model.findClass("Constellation");
-        var binding = OpenMapBinding.of(constellation);
+        var binding = mapBinding(model, constellation);
         var expected = new SourceRecipe(OpenMap.ID, OpenMap.CONSTELLATION, Map.of(OpenMap.IAU_ABBREVIATION, "abbreviation"));
         assertEquals(expected, binding.recipe());
-        assertEquals(binding, OpenMapBinding.of(model.copy().findClass("Constellation")));
+        assertEquals(binding, mapBinding(model, model.copy().findClass("Constellation")));
         var method = OpenMapBinding.resolve(model, binding, Datasources.standard());
         assertEquals("OpenMap.constellation", method.displayName());
         assertEquals(SourceValueKind.MAP_VIEW, method.outputSchema().kind());
-        assertEquals(List.of(SourceEffect.Stage.OPEN_MAP), method.effect(binding).runsDuring());
+        assertEquals(List.of(SourceEffect.Stage.ON_DEMAND), method.effect(binding).runsDuring());
         assertEquals(0, SourceExecutionPlan.compile(List.of(binding), Datasources.standard()).selfAcquiring());
         var withoutMap = model.copy();
-        OpenMapBinding.replace(withoutMap.findClass("Constellation"), null);
+        withoutMap.findClass("Constellation").fields().removeIf(OnDemandFields::isOnDemand);
         String generationSignature = DomainSave.signature(model);
         assertTrue(!generationSignature.isBlank());
         assertEquals(generationSignature, DomainSave.signature(withoutMap));
@@ -49,7 +49,7 @@ class ConstellationsSavedModelTest {
     @Test void theDeclarationIsRequiredAndItsImportDoesNotChangeTheSnapshotSignature() throws Exception {
         var store = new GeneratedProjectModelStore();
         var model = store.load(MODEL);
-        var binding = OpenMapBinding.of(model.findClass("Constellation"));
+        var binding = mapBinding(model, model.findClass("Constellation"));
         var declaration = OpenMapBinding.declaration(model, binding);
         assertEquals("Datasources", declaration.owner().importedFrom());
 
@@ -60,8 +60,12 @@ class ConstellationsSavedModelTest {
                 () -> OpenMapBinding.resolve(withoutImport, binding, Datasources.standard()));
         var baseline = ModelImportResolver.resolve(withoutImport, name -> store.loadRaw(
                 dataset.DomainStorage.in(new File("../data/wikidata")).modelFile(name)));
-        OpenMapBinding.replace(baseline.findClass("Constellation"), null);
+        baseline.findClass("Constellation").fields().removeIf(OnDemandFields::isOnDemand);
         assertEquals(DomainSave.signature(baseline), DomainSave.signature(model));
+    }
+
+    private static domain.datasource.api.SourceBinding mapBinding(GeneratedProjectModel model, GeneratedClassModel owner) {
+        return OpenMapBinding.calls(model, owner).getFirst().binding();
     }
 
     @Test void constellationUsesReusableDiscoveryAndArticleCorrespondence()

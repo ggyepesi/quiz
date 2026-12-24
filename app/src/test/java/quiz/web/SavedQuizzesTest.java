@@ -8,8 +8,12 @@ import domain.config.DatasourceModelFixture;
 import domain.config.FieldCardinality;
 import domain.config.GeneratedProjectModel;
 import domain.config.GeneratedProjectModelStore;
-import domain.config.OpenMapBinding;
+import domain.config.FieldProductionKind;
+import domain.config.OnDemandFields;
+import domain.datasource.Datasources;
+import domain.datasource.api.MapViewOperation;
 import domain.datasource.api.SourceRecipe;
+import domain.datasource.api.SourceRuntimeServices;
 import domain.datasource.naturalearth.NaturalEarthData;
 import domain.datasource.naturalearth.NaturalEarthDatasourceProvider;
 import domain.datasource.schema.FieldType;
@@ -46,6 +50,7 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SavedQuizzesTest {
@@ -150,17 +155,54 @@ class SavedQuizzesTest {
         }
     }
 
+    @Test void blindMapLayersShareEqualTerrainAndReopenTheDatasourceWhenRequested() throws IOException {
+        var calls = new ArrayList<MapViewOperation.Appearance>();
+        var shared = new MapViewOperation.Background("data:image/png;base64,AA==", 768, 384, true);
+        var different = new MapViewOperation.Background("data:image/png;base64,AQ==", 768, 384, true);
+        var method = new MapViewOperation() {
+            @Override public String id() { return "fixture"; }
+            @Override public String displayName() { return "Fixture map"; }
+            @Override public Result open(String argument, SourceRuntimeServices services) {
+                throw new AssertionError("The blind map must use the configured background");
+            }
+            @Override public Result openBlindMap(String argument, String extent, Appearance appearance,
+                    SourceRuntimeServices services) {
+                calls.add(appearance);
+                var background = argument.equals("different") ? different : shared;
+                return new Result("0 0 768 384", background, List.of("M0 0Z"),
+                        null, List.of(1.0, 2.0), null, List.of(), null, null);
+            }
+        };
+        var selection = new QuizMapClue.Selection("openMap", "world", "shaded-relief", true);
+        var prepared = new QuizMapClue.Prepared(null, null, selection, method, null);
+        var run = new QuizMapClue.Run();
+        for (String argument : List.of("first", "second", "different")) prepared.clue(run, argument);
+
+        assertTrue(calls.isEmpty());
+        var firstLayer = run.drawing(0).layer();
+        assertEquals(firstLayer, run.drawing(1).layer());
+        assertNotEquals(firstLayer, run.drawing(2).layer());
+        assertEquals(3, calls.size());
+
+        assertEquals(new QuizMapClue.Layer(List.of("M0 0Z"), shared), run.layer(0));
+        assertEquals(4, calls.size());
+        assertEquals(new MapViewOperation.Appearance("shaded-relief", false), calls.getLast());
+    }
+
     @Test void aBlindMapQuizSavesTheExtentAndServesAnonymousGeometryOnDemand() throws Exception {
         var storage = DomainStorage.in(directory.toFile());
         DatasourceModelFixture.copyTo(storage);
         var project = new GeneratedProjectModel();
         project.name("Map fixture");
+        new GeneratedProjectModelStore().addSystemDatasourceClasses(project, storage);
         var type = project.getOrCreateClass("Country");
         project.rootClass(type);
         type.addField("savedCode", FieldType.STRING, FieldCardinality.SINGLE);
-        OpenMapBinding.replace(type, OpenMapBinding.bind(type, "openMap", new SourceRecipe(
-                NaturalEarthDatasourceProvider.ID, NaturalEarthDatasourceProvider.COUNTRY,
-                Map.of(NaturalEarthDatasourceProvider.CODE_FIELD, "savedCode"))));
+        var mapField = type.addField("openMap", FieldType.MAP_VIEW, FieldCardinality.SINGLE);
+        mapField.mapping().productionKind(FieldProductionKind.ON_DEMAND);
+        var recipe = new SourceRecipe(NaturalEarthDatasourceProvider.ID, NaturalEarthDatasourceProvider.COUNTRY,
+                Map.of(NaturalEarthDatasourceProvider.CODE_FIELD, "savedCode"));
+        mapField.sourceBindings().add(OnDemandFields.bind(project, type, mapField, recipe, Datasources.standard()));
         var hungary = new WikidataDynamicObject("Q28", "Hungary");
         hungary.type("Country");
         hungary.put("savedCode", "HU");
@@ -179,6 +221,7 @@ class SavedQuizzesTest {
                   {"type":"Feature","properties":{"ISO_A2":"SK","SUBUNIT":"Slovakia","CONTINENT":"Europe"},
                    "geometry":{"type":"Polygon","coordinates":[[[16,48],[22,48],[22,50],[16,50],[16,48]]]}}]}
                 """);
+        writeReliefFixture(cache.getParent().getParent());
         var model = storage.modelFile(project.name());
         var snapshot = storage.snapshotFile(project.name());
         Files.createDirectories(model.toPath().getParent());
@@ -190,32 +233,78 @@ class SavedQuizzesTest {
 
         var classes = Map.of(project.name(), List.of("Country"));
         var saved = new SavedQuizzes(storage, instances, classes);
-        var offer = (QuizMapClue.Offer) saved.mapSetup(new ViewableStore.Address(project.name(), "Country")).get("mapClue");
-        assertEquals("openMap", offer.field());
-        assertEquals(List.of("country", "continent", "world"),
-                offer.extents().stream().map(extent -> extent.id()).limit(3).toList());
         var mapper = ViewableJson.mapper();
         var request = mapper.readValue("""
                 {"domain":"Map fixture","quiz":{"name":"Country in context","className":"Country",
-                "mode":"ABCD","group":"","queryFields":[],"answerFields":["@view:display"],"size":3,
-                "mapClue":{"field":"openMap","extent":"world"}}}
+                "mode":"ABCD","group":"","queryFields":["openMap"],"answerFields":["@view:display"],"size":3,
+                "mapClue":{"field":"openMap","extent":"world","background":"shaded-relief"}}}
                 """, SavedQuizzes.SaveRequest.class);
         assertEquals(2, saved.save(request).count());
 
         var definition = new SavedQuizzes(storage, instances, classes).find(project.name(), "Country in context");
+        assertEquals(List.of("openMap"), definition.queryFields());
         assertEquals("world", definition.mapClue().extent());
-        var localRequest = mapper.readValue(mapper.writeValueAsString(request).replace("\"world\"", "\"country\"")
-                .replace("\"ABCD\"", "\"LIST\"").replace("Country in context", "Country close-up"),
-                SavedQuizzes.SaveRequest.class);
-        assertEquals(2, saved.save(localRequest).count());
+        for (String mode : List.of("LIST", "ABCD")) {
+            var relief = mapper.readValue("""
+                    {"domain":"Map fixture","quiz":{"name":"Relief %s","className":"Country",
+                     "mode":"%s","group":"","queryFields":["openMap"],"answerFields":["@view:display"],"size":3,
+                     "mapClue":{"field":"openMap","extent":"country","background":"shaded-relief","placeNames":true}}}
+                    """.formatted(mode, mode), SavedQuizzes.SaveRequest.class);
+            assertEquals(2, saved.save(relief).count());
+            var reopened = new SavedQuizzes(storage, instances, classes).find(project.name(), "Relief " + mode);
+            assertEquals("country", reopened.mapClue().extent());
+            assertEquals("shaded-relief", reopened.mapClue().background());
+            assertTrue(reopened.mapClue().placeNames());
+        }
 
         var server = new ViewableHttpServer(instances, storage).savedQuizzes(storage, classes);
         server.start(0);
         try (var client = HttpClient.newHttpClient()) {
+            var offered = json(get(client, server, "/api/fields?type=Map+fixture%3ACountry"));
+            var mapChoice = values(offered).filter(field -> "openMap".equals(field.path("name").asText()))
+                    .findFirst().orElseThrow();
+            assertEquals("on-demand", mapChoice.path("kind").asText());
+            assertEquals(List.of("country", "continent", "world"), values(mapChoice.at("/mapOptions/extents"))
+                    .map(extent -> extent.path("id").asText()).limit(3).toList());
+            assertEquals("country", mapChoice.at("/mapOptions/defaultExtent").asText());
+            assertTrue(mapChoice.at("/mapOptions/appearanceOptions/placeNames").asBoolean());
+            var card = json(get(client, server, "/api/viewable/Map+fixture%3ACountry/Q28"));
+            assertTrue(values(card.path("fields")).anyMatch(field -> "openMap".equals(field.path("name").asText())
+                    && "map-action".equals(field.path("kind").asText())));
             var world = get(client, server, PLAY + "?domain=Map+fixture&name=Country+in+context");
-            var local = get(client, server, PLAY + "?domain=Map+fixture&name=Country+close-up");
             assertEquals(200, world.statusCode());
-            assertEquals(200, local.statusCode());
+            String mapPath = "/api/map/Q28?type=Map+fixture%3ACountry&field=openMap";
+            var ordinary = json(get(client, server, mapPath));
+            var continent = json(get(client, server, mapPath + "&extent=continent"));
+            var wholeWorld = json(get(client, server, mapPath + "&extent=world"));
+            assertEquals(List.of("Country", "Continent", "World"), values(ordinary.path("extents"))
+                    .map(extent -> extent.path("label").asText()).toList());
+            assertNotEquals(ordinary.path("viewBox"), continent.path("viewBox"));
+            assertNotEquals(continent.path("viewBox"), wholeWorld.path("viewBox"));
+            assertFalse(ordinary.has("background"));
+            assertTrue(ordinary.path("placeLabels").isEmpty());
+            var styled = json(get(client, server, mapPath + "&extent=country&background=shaded-relief&placeNames=true"));
+            assertEquals(ordinary.path("area"), styled.path("area"));
+            assertTrue(styled.at("/background/url").asText().startsWith("data:image/png;base64,"));
+            assertTrue(values(styled.path("placeLabels")).anyMatch(place -> "Budapest".equals(place.path("text").asText())));
+            assertEquals(400, get(client, server, mapPath + "&background=unknown").statusCode());
+            for (String mode : List.of("LIST", "ABCD")) {
+                var local = get(client, server, PLAY + "?domain=Map+fixture&name=Relief+" + mode);
+                assertEquals(200, local.statusCode());
+                assertFalse(local.body().contains("data:image"));
+                var localQuestions = json(local).path("questions");
+                var hungaryQuestion = values(localQuestions)
+                        .filter(question -> "Hungary".equals(question.path("answer").asText()))
+                        .findFirst().orElseThrow();
+                var clue = json(get(client, server, hungaryQuestion.at("/prompts/0/url").asText()));
+                assertEquals(styled.path("viewBox"), clue.path("viewBox"));
+                assertFalse(clue.toString().contains("data:image"));
+                var names = values(clue.path("placeLabels")).map(place -> place.path("text").asText()).toList();
+                assertFalse(names.contains("Budapest"), "The label inside Hungary must stay hidden in the clue");
+                assertTrue(names.contains("Bratislava"), "Labels outside Hungary still render: " + names);
+                var layer = json(get(client, server, clue.path("layer").asText()));
+                assertEquals(styled.path("background"), layer.path("background"));
+            }
             var worldQuestions = mapper.readTree(world.body()).path("questions");
             assertEquals(2, worldQuestions.size());
             var worldQuestion = worldQuestions.get(0);
@@ -227,26 +316,26 @@ class SavedQuizzesTest {
             assertFalse(prompt.toString().contains("Hungary"));
 
             var worldURL = prompt.path("url").asText();
-            var localURL = mapper.readTree(local.body()).path("questions").get(0)
-                    .path("prompts").get(0).path("url").asText();
             var worldGeometry = get(client, server, worldURL);
-            var localGeometry = get(client, server, localURL);
             assertEquals(200, worldGeometry.statusCode());
-            assertEquals(200, localGeometry.statusCode());
             var drawing = mapper.readTree(worldGeometry.body());
             assertEquals(3, drawing.size());
-            var landURL = drawing.path("land").asText();
+            var layerURL = drawing.path("layer").asText();
             var secondWorld = mapper.readTree(get(client, server, worldQuestions.get(1).path("prompts").get(0)
                     .path("url").asText()).body());
-            assertEquals(landURL, secondWorld.path("land").asText(),
+            assertEquals(layerURL, secondWorld.path("layer").asText(),
                     "world questions share one background, which the browser fetches once");
             var nextURL = worldQuestions.get(1).path("prompts").get(0).path("url").asText();
             var nextGeometry = get(client, server, nextURL);
             assertEquals(200, nextGeometry.statusCode());
             var nextDrawing = mapper.readTree(nextGeometry.body());
-            assertEquals(landURL, nextDrawing.path("land").asText());
+            assertEquals(layerURL, nextDrawing.path("layer").asText());
             assertFalse(drawing.path("feature").equals(nextDrawing.path("feature")));
-            var land = mapper.readTree(get(client, server, landURL).body());
+            assertFalse(worldGeometry.body().contains("data:image"));
+            assertFalse(nextGeometry.body().contains("data:image"));
+            var layer = json(get(client, server, layerURL));
+            assertTrue(layer.at("/background/url").asText().startsWith("data:image/png;base64,"));
+            var land = layer.path("land");
             assertTrue(land.isArray() && !land.isEmpty());
             var outlines = new java.util.ArrayList<String>();
             land.forEach(outline -> outlines.add(outline.asText()));
@@ -258,11 +347,25 @@ class SavedQuizzesTest {
                     "source", "labels", "context", "card", "https")) {
                 assertFalse(worldGeometry.body().contains(secret), secret);
             }
-            assertFalse(drawing.path("viewBox").equals(mapper.readTree(localGeometry.body()).path("viewBox")));
+            assertEquals(wholeWorld.path("viewBox"), drawing.path("viewBox"));
             assertEquals(404, get(client, server, worldURL.replace("question=0", "question=50")).statusCode());
-            assertEquals(404, get(client, server, landURL.replace("layer=0", "layer=9")).statusCode());
+            assertEquals(404, get(client, server, layerURL.replace("layer=0", "layer=9")).statusCode());
         } finally {
             server.stop();
+        }
+    }
+
+    private static void writeReliefFixture(Path cache) throws Exception {
+        var image = new java.awt.image.BufferedImage(360, 180, java.awt.image.BufferedImage.TYPE_BYTE_GRAY);
+        image.getRaster().setSample(199, 42, 0, 175);
+        var bytes = new java.io.ByteArrayOutputStream();
+        assertTrue(javax.imageio.ImageIO.write(image, "tiff", bytes));
+        try (var zip = new java.util.zip.ZipOutputStream(Files.newOutputStream(cache.resolve("SR_LR-v3.2.0.zip")))) {
+            zip.putNextEntry(new java.util.zip.ZipEntry("SR_LR.tif"));
+            bytes.writeTo(zip);
+            zip.closeEntry();
+            zip.putNextEntry(new java.util.zip.ZipEntry("SR_LR.tfw"));
+            zip.write("1\n0\n0\n-1\n-179.5\n89.5\n".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
         }
     }
 

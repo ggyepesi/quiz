@@ -38,6 +38,8 @@ public enum FieldProductionKind {
      *  that produced this one. The system declares exactly one such field per owned
      *  class; it is recognised by this stored kind, never by its name. */
     OWNER_REFERENCE,
+    /** A registered datasource call evaluated by the consumer of the field. */
+    ON_DEMAND,
     AUTO;
 
     /** Whether the model itself produces this field from already generated data or
@@ -48,7 +50,7 @@ public enum FieldProductionKind {
                     STATEMENT_SUBJECT_MAP, STATEMENT_OBJECT_MAP,
                     STATEMENT_PARTICIPANTS, INVERT, UNION, COMPANION_MATCH,
                     OWNER_REFERENCE -> true;
-            case INLINE_VALUE, DELAYED_ENTITY_FIELD, CHILD_OBJECTS, AUTO -> false;
+            case INLINE_VALUE, DELAYED_ENTITY_FIELD, CHILD_OBJECTS, ON_DEMAND, AUTO -> false;
         };
     }
 
@@ -68,6 +70,7 @@ public enum FieldProductionKind {
             case UNION -> "Union of fields";
             case COMPANION_MATCH -> "Companion match (outcome flag)";
             case OWNER_REFERENCE -> "Owner reference (producing instance)";
+            case ON_DEMAND -> "On demand";
             case AUTO -> "Auto";
         };
     }

@@ -49,7 +49,7 @@ public final class BuildSources {
         LINKS("Links existing instances for "),
         CORRESPONDENCE("Supplies a source link for "),
         EVIDENCE("Supplies evidence for "),
-        ACTION("Opens a map for "),
+        ON_DEMAND("Supplies an on-demand value for "),
         ADMISSION("Adds reviewed instances of ");
 
         private final String verb;
@@ -101,7 +101,7 @@ public final class BuildSources {
     }
 
     private static final List<String> ROLE_ORDER = List.of("Finds instances", "Finds groups", "Admitted by review",
-            "Identity and names", "Fills fields", "Links existing instances", "Evidence", "Opens map");
+            "Identity and names", "Fills fields", "Links existing instances", "Evidence", "On demand");
 
     /** The compact rows, merged by datasource, class and role, in reading order. */
     public static List<Row> rows(List<Source> sources) {
@@ -133,7 +133,7 @@ public final class BuildSources {
                     ? "Identity and names" : "Fills fields";
             case LINKS -> "Links existing instances";
             case EVIDENCE -> "Evidence";
-            case ACTION -> "Opens map";
+            case ON_DEMAND -> "On demand";
             case ADMISSION -> "Admitted by review";
         };
     }
@@ -339,13 +339,11 @@ public final class BuildSources {
             String location = switch (scope) {
                 case CLASS_POPULATION -> target.className() + " → Population";
                 case GROUP_POPULATION -> "Group templates → " + target.className();
-                case FIELD_VALUE -> target.className() + " → Fields → " + field
+                case FIELD_VALUE, ON_DEMAND_FIELD -> target.className() + " → Fields → " + field
                         + " → " + operation.summary(step.binding());
                 case CLASS_IDENTITY -> target.className() + " → Identity";
                 case CLASS_NAMES -> target.className() + " → Display name";
                 case SOURCE_CORRESPONDENCE -> target.className() + " → Source links";
-                case CLASS_ACTION -> target.className() + " → "
-                        + (target.fieldPath().isBlank() ? "Open map" : target.fieldPath());
                 case DOCUMENT_EVIDENCE -> target.className() + " → " + scope.label();
             };
             if (target.contextual()) location += " (at " + target.contextClassName() + "."
@@ -354,8 +352,7 @@ public final class BuildSources {
             if (input.isBlank()) input = step.effect().reads();
             if (scope == BindingScope.CLASS_POPULATION) input = populationDescription(model, step, input);
             String output = switch (scope) {
-                case FIELD_VALUE -> field;
-                case CLASS_ACTION -> operation.outputSchema().kind().toString();
+                case FIELD_VALUE, ON_DEMAND_FIELD -> field;
                 default -> "";
             };
             if (role == Role.EVIDENCE && !output.isBlank()) output = "evidence for " + output;
@@ -407,7 +404,7 @@ public final class BuildSources {
             case CLASS_IDENTITY -> Role.IDENTITY;
             case SOURCE_CORRESPONDENCE -> Role.CORRESPONDENCE;
             case CLASS_NAMES -> Role.VALUES;
-            case CLASS_ACTION -> Role.ACTION;
+            case ON_DEMAND_FIELD -> Role.ON_DEMAND;
             case DOCUMENT_EVIDENCE -> Role.EVIDENCE;
             case FIELD_VALUE -> {
                 var changes = step.effect().activities().stream()

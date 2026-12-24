@@ -55,6 +55,52 @@
     },
     "fields" : [ "java.util.ArrayList", [ {
       "@class" : "domain.config.GeneratedFieldModel",
+      "name" : "openMap",
+      "type" : "MAP_VIEW",
+      "cardinality" : "SINGLE",
+      "mapping" : {
+        "@class" : "domain.config.FieldSourceMapping",
+        "productionKind" : "ON_DEMAND"
+      },
+      "sourceBindings" : [ "java.util.ArrayList", [ {
+          "target" : {
+            "scope" : "ON_DEMAND_FIELD",
+            "className" : "Country",
+            "fieldPath" : "openMap",
+            "slot" : "ON_DEMAND",
+            "classDeclarationId" : "decl:a9ea3d19-f6cd-40ec-8dc5-5aaefb2bfff6",
+            "contextClassName" : "",
+            "contextFieldPath" : "",
+            "contextClassDeclarationId" : ""
+          },
+          "recipe" : {
+            "providerId" : "natural-earth",
+            "operationId" : "country",
+            "parameters" : {
+              "@class" : "java.util.ImmutableCollections$Map1",
+              "codeField" : "isoCode"
+            }
+          }
+        } ] ],
+      "resultView" : {
+        "fields" : {
+          "map" : { },
+          "isoCode" : { },
+          "name" : { },
+          "latitude" : { },
+          "longitude" : { },
+          "bounds" : { },
+          "source" : { },
+          "reliefSource" : { },
+          "placeNamesSource" : { }
+        },
+        "fieldTabs" : [
+          { "name" : "Map", "fields" : [ "map" ] },
+          { "name" : "Details", "fields" : [ "isoCode", "name", "latitude", "longitude", "bounds", "source", "reliefSource", "placeNamesSource" ] }
+        ]
+      }
+    }, {
+      "@class" : "domain.config.GeneratedFieldModel",
       "name" : "isoCode",
       "type" : "STRING",
       "entityClassName" : "",
@@ -1988,41 +2034,7 @@
           "filterValues" : "Abkhazia | Northern Cyprus | Somaliland | South Ossetia | Transnistria"
         }
       }
-    }, {
-      "target" : {
-        "scope" : "CLASS_ACTION",
-        "className" : "Country",
-        "fieldPath" : "openMap",
-        "slot" : "OPEN_MAP",
-        "classDeclarationId" : "decl:a9ea3d19-f6cd-40ec-8dc5-5aaefb2bfff6",
-        "contextClassName" : "",
-        "contextFieldPath" : "",
-        "contextClassDeclarationId" : ""
-      },
-      "recipe" : {
-        "providerId" : "natural-earth",
-        "operationId" : "country",
-        "parameters" : {
-          "@class" : "java.util.ImmutableCollections$Map1",
-          "codeField" : "isoCode"
-        }
-      }
     } ] ],
-    "openMapView" : {
-      "fields" : {
-        "map" : { },
-        "isoCode" : { },
-        "name" : { },
-        "latitude" : { },
-        "longitude" : { },
-        "bounds" : { },
-        "source" : { }
-      },
-      "fieldTabs" : [
-        { "name" : "Map", "fields" : [ "map" ] },
-        { "name" : "Details", "fields" : [ "isoCode", "name", "latitude", "longitude", "bounds", "source" ] }
-      ]
-    },
     "canonical" : {
       "@class" : "domain.config.CanonicalSpec",
       "keyFields" : [ "java.util.ArrayList", [ ] ],
@@ -2092,6 +2104,52 @@
     },
     "fields" : [ "java.util.ArrayList", [ {
       "@class" : "domain.config.GeneratedFieldModel",
+      "name" : "openMap",
+      "type" : "MAP_VIEW",
+      "cardinality" : "SINGLE",
+      "mapping" : {
+        "@class" : "domain.config.FieldSourceMapping",
+        "productionKind" : "ON_DEMAND"
+      },
+      "sourceBindings" : [ "java.util.ArrayList", [ {
+          "target" : {
+            "scope" : "ON_DEMAND_FIELD",
+            "className" : "Country",
+            "fieldPath" : "openMap",
+            "slot" : "ON_DEMAND",
+            "classDeclarationId" : "decl:a9ea3d19-f6cd-40ec-8dc5-5aaefb2bfff6",
+            "contextClassName" : "",
+            "contextFieldPath" : "",
+            "contextClassDeclarationId" : ""
+          },
+          "recipe" : {
+            "providerId" : "natural-earth",
+            "operationId" : "country",
+            "parameters" : {
+              "@class" : "java.util.ImmutableCollections$Map1",
+              "codeField" : "isoCode"
+            }
+          }
+        } ] ],
+      "resultView" : {
+        "fields" : {
+          "map" : { },
+          "isoCode" : { },
+          "name" : { },
+          "latitude" : { },
+          "longitude" : { },
+          "bounds" : { },
+          "source" : { },
+          "reliefSource" : { },
+          "placeNamesSource" : { }
+        },
+        "fieldTabs" : [
+          { "name" : "Map", "fields" : [ "map" ] },
+          { "name" : "Details", "fields" : [ "isoCode", "name", "latitude", "longitude", "bounds", "source", "reliefSource", "placeNamesSource" ] }
+        ]
+      }
+    }, {
+      "@class" : "domain.config.GeneratedFieldModel",
       "name" : "isoCode",
       "type" : "STRING",
       "entityClassName" : "",
@@ -4025,41 +4083,7 @@
           "filterValues" : "Abkhazia | Northern Cyprus | Somaliland | South Ossetia | Transnistria"
         }
       }
-    }, {
-      "target" : {
-        "scope" : "CLASS_ACTION",
-        "className" : "Country",
-        "fieldPath" : "openMap",
-        "slot" : "OPEN_MAP",
-        "classDeclarationId" : "decl:a9ea3d19-f6cd-40ec-8dc5-5aaefb2bfff6",
-        "contextClassName" : "",
-        "contextFieldPath" : "",
-        "contextClassDeclarationId" : ""
-      },
-      "recipe" : {
-        "providerId" : "natural-earth",
-        "operationId" : "country",
-        "parameters" : {
-          "@class" : "java.util.ImmutableCollections$Map1",
-          "codeField" : "isoCode"
-        }
-      }
     } ] ],
-    "openMapView" : {
-      "fields" : {
-        "map" : { },
-        "isoCode" : { },
-        "name" : { },
-        "latitude" : { },
-        "longitude" : { },
-        "bounds" : { },
-        "source" : { }
-      },
-      "fieldTabs" : [
-        { "name" : "Map", "fields" : [ "map" ] },
-        { "name" : "Details", "fields" : [ "isoCode", "name", "latitude", "longitude", "bounds", "source" ] }
-      ]
-    },
     "canonical" : {
       "@class" : "domain.config.CanonicalSpec",
       "keyFields" : [ "java.util.ArrayList", [ ] ],
@@ -4600,6 +4624,47 @@
     },
     "fields" : [ "java.util.ArrayList", [ {
       "@class" : "domain.config.GeneratedFieldModel",
+      "name" : "openMap",
+      "type" : "MAP_VIEW",
+      "cardinality" : "SINGLE",
+      "mapping" : {
+        "@class" : "domain.config.FieldSourceMapping",
+        "productionKind" : "ON_DEMAND"
+      },
+      "sourceBindings" : [ "java.util.ArrayList", [ {
+          "target" : {
+            "scope" : "ON_DEMAND_FIELD",
+            "className" : "Settlement",
+            "fieldPath" : "openMap",
+            "slot" : "ON_DEMAND",
+            "classDeclarationId" : "decl:d00fdf28-2284-4066-a2a1-63c140611555",
+            "contextClassName" : "",
+            "contextFieldPath" : "",
+            "contextClassDeclarationId" : ""
+          },
+          "recipe" : {
+            "providerId" : "natural-earth",
+            "operationId" : "settlement",
+            "parameters" : {
+              "@class" : "java.util.ImmutableCollections$MapN"
+            }
+          }
+        } ] ],
+      "resultView" : {
+        "fields" : {
+          "map" : { },
+          "latitude" : { },
+          "longitude" : { },
+          "source" : { },
+          "contextSource" : { }
+        },
+        "fieldTabs" : [
+          { "name" : "Map", "fields" : [ "map" ] },
+          { "name" : "Details", "fields" : [ "latitude", "longitude", "source", "contextSource" ] }
+        ]
+      }
+    }, {
+      "@class" : "domain.config.GeneratedFieldModel",
       "name" : "capitalOfCountries",
       "type" : "ENTITY",
       "entityClassName" : "CapitalDetails",
@@ -4910,38 +4975,7 @@
           "@class" : "java.util.ImmutableCollections$MapN"
         }
       }
-    }, {
-      "target" : {
-        "scope" : "CLASS_ACTION",
-        "className" : "Settlement",
-        "fieldPath" : "openMap",
-        "slot" : "OPEN_MAP",
-        "classDeclarationId" : "decl:d00fdf28-2284-4066-a2a1-63c140611555",
-        "contextClassName" : "",
-        "contextFieldPath" : "",
-        "contextClassDeclarationId" : ""
-      },
-      "recipe" : {
-        "providerId" : "natural-earth",
-        "operationId" : "settlement",
-        "parameters" : {
-          "@class" : "java.util.ImmutableCollections$MapN"
-        }
-      }
     } ] ],
-    "openMapView" : {
-      "fields" : {
-        "map" : { },
-        "latitude" : { },
-        "longitude" : { },
-        "source" : { },
-        "contextSource" : { }
-      },
-      "fieldTabs" : [
-        { "name" : "Map", "fields" : [ "map" ] },
-        { "name" : "Details", "fields" : [ "latitude", "longitude", "source", "contextSource" ] }
-      ]
-    },
     "canonical" : {
       "@class" : "domain.config.CanonicalSpec",
       "keyFields" : [ "java.util.ArrayList", [ ] ],

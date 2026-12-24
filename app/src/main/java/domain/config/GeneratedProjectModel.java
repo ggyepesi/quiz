@@ -871,8 +871,7 @@ public class GeneratedProjectModel {
             if (binding == null) continue;
             domain.datasource.api.SourceBindingTarget target = binding.target();
             String expectedPath = switch (target.scope()) {
-                case FIELD_VALUE -> path;
-                case CLASS_ACTION -> target.fieldPath();
+                case FIELD_VALUE, ON_DEMAND_FIELD -> path;
                 default -> "";
             };
             if (owner.equals(target.className()) && expectedPath.equals(target.fieldPath())) {

@@ -119,13 +119,13 @@
       map: mapView, mapFocus };
   }
 
-  async function showMap(card) {
+  async function showMap(card, field) {
     if (mapOpening) return;
     mapOpening = true;
     try {
-      const view = await mapViewForCard(card);
+      const view = await mapViewForCard(card, field ? { field } : {});
       if (selected !== card) return;
-      returnViews = [...returnViews, { ...navigationOrigin(card), fromMapButton: true }];
+      returnViews = [...returnViews, { ...navigationOrigin(card), mapField: field }];
       mapError = '';
       mapView = view;
       await tick();
@@ -138,11 +138,11 @@
     }
   }
 
-  async function mapViewForCard(card) {
-    const result = await getMap(card);
+  async function mapViewForCard(card, options) {
+    const result = await getMap(card, options);
     if (!result) throw new Error('Map geometry unavailable.');
     const { viewBox, background, land, area, point, course, outsideFrame, source, contextSource, sourceCard,
-      presentation } = result;
+      presentation, appearance, appearanceOptions, placeLabels } = result;
     const title = `${card.name} map`;
     if (!viewBox) return { map: { title, presentation }, extent: null, fieldTab: null };
     const context = (result.context ?? []).map(feature => {
@@ -160,18 +160,43 @@
       : point ? { kind: 'point', card, point, label: point }
         : area.boundaryPath ? { kind: 'region', card, fillPath: area.fillPath, boundaryPath: area.boundaryPath }
           : { kind: 'boundary', card, path: area.fillPath };
-    const extent = 'full';
-    const extents = { [extent]: { label: course ? 'Full course' : card.name, viewBox } };
+    const extent = result.extent || 'full';
+    const extents = result.extents?.length
+      ? Object.fromEntries(result.extents.map(choice => [choice.id, { label: choice.label }]))
+      : { [extent]: { label: course ? 'Full course' : card.name } };
+    extents[extent].viewBox = viewBox;
     for (const related of context) {
       extents[`${related.card.type}/${related.card.id}`] = { label: related.card.name, viewBox: related.viewBox };
     }
     return {
-      extent, fieldTab: null,
-      map: { title, extents, background, land, presentation,
+      extent, fieldTab: null, appearance, field: options?.field,
+      map: { title, viewBox, extents, background, land, presentation, appearanceOptions, placeLabels,
         features: [...context.filter(related => related.kind === 'boundary'), feature,
           ...context.filter(related => related.kind === 'point')],
         outsideFrame, source, contextSource, sourceCard }
     };
+  }
+
+  function selectMapExtent(extent) {
+    if (mapView.map.extents[extent].viewBox) {
+      mapView = { ...mapView, extent };
+    } else {
+      return changeMap({ ...mapView.appearance, extent });
+    }
+  }
+
+  async function changeMap(options) {
+    const origin = mapView.map;
+    mapLoading = true;
+    mapError = '';
+    try {
+      const view = await mapViewForCard(selected, mapView.field ? { ...options, field: mapView.field } : options);
+      if (mapView?.map === origin) mapView = { ...view, fieldTab: mapView.fieldTab };
+    } catch (failure) {
+      if (mapView?.map === origin) mapError = failure.message || 'Could not change the map.';
+    } finally {
+      mapLoading = false;
+    }
   }
 
   async function openMapCard(target) {
@@ -217,8 +242,9 @@
     content.scrollTop = origin.scrollTop;
     if (origin.mapFocus) {
       content.querySelector(`[data-map-card="${CSS.escape(origin.mapFocus)}"]`)?.focus({ preventScroll: true });
-    } else if (origin.fromMapButton) {
-      content.querySelector('.show-map')?.focus({ preventScroll: true });
+    } else if (origin.mapField != null) {
+      const buttons = content.querySelectorAll(`[data-map-field="${CSS.escape(origin.mapField)}"]`);
+      [...buttons].find((button) => button.getClientRects().length)?.focus({ preventScroll: true });
     }
   }
 
@@ -290,17 +316,16 @@
             {/if}
           {/if}
           {#if mapView}
-            <CardMap map={mapView.map} extent={mapView.extent} loading={mapLoading}
+            <CardMap map={mapView.map} extent={mapView.extent} appearance={mapView.appearance} loading={mapLoading}
               bind:fieldTab={() => mapView?.fieldTab, (fieldTab) => { mapView = { ...mapView, fieldTab }; }}
-              setExtent={(extent) => { mapView = { ...mapView, extent }; }}
+              setExtent={selectMapExtent} setAppearance={(appearance) => changeMap({ ...appearance, extent: mapView.extent })}
               onNavigate={openMapCard} />
           {/if}
           {#if mapError}<p class="hint" role="alert">{mapError}</p>{/if}
           {#each cards as card (card)}
             <ViewableCard view={card} heading={true} dockVisible={card === selected && !mapView && !loadingCard}
               onNavigate={(target, loaded) => navigate(target, loaded, card)}
-              onShowMap={card.mapAvailable
-                ? () => showMap(card) : null} {mapOpening}
+              onShowMap={(field) => showMap(card, field)} {mapOpening}
               onWindowChange={(opened) => cardWindowChanged(card, opened)} />
           {/each}
         </div>

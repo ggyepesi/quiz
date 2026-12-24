@@ -18,7 +18,7 @@ public final class FieldDefinitions {
         FieldKind valueKind = switch (definition.type()) {
             case BOOLEAN -> FieldKind.BOOLEAN;
             case NUMBER, DATE -> FieldKind.ORDERED;
-            case STRING, TEXT -> FieldKind.TEXT;
+            case STRING, TEXT, MAP_VIEW -> FieldKind.TEXT;
             case IMAGE -> FieldKind.MEDIA;
             case ENTITY -> FieldKind.REFERENCE;
             case AUTO -> FieldKind.UNKNOWN;
@@ -32,6 +32,7 @@ public final class FieldDefinitions {
             case STRING -> "String";
             case TEXT -> "Text";
             case IMAGE -> "ImagePane";
+            case MAP_VIEW -> definition.type().toString();
             case ENTITY -> definition.entityClassName().isBlank()
                     ? "Viewable" : definition.entityClassName();
             case AUTO -> "Object";
@@ -73,6 +74,7 @@ public final class FieldDefinitions {
     }
 
     private static FieldType textType(String label) {
+        if (FieldType.MAP_VIEW.toString().equals(label)) return FieldType.MAP_VIEW;
         return label != null && label.toLowerCase(java.util.Locale.ROOT).contains("text")
                 ? FieldType.TEXT : FieldType.STRING;
     }

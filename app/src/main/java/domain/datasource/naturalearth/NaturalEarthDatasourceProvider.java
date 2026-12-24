@@ -36,6 +36,7 @@ public final class NaturalEarthDatasourceProvider implements DatasourceProvider 
     public static final String COUNTRY = "country";
     public static final String SETTLEMENT = "settlement";
     public static final String RIVER = "river";
+    public static final String WATER_BODY = "waterBody";
     public static final String CODE_FIELD = "codeField";
     public static final String FAMILY_FIELD = "natural-earth-outline-field";
 
@@ -50,7 +51,7 @@ public final class NaturalEarthDatasourceProvider implements DatasourceProvider 
     }
 
     private final List<DatasourceOperation> operations = List.of(
-            new CountryOutline(), new Country(), new Settlement(), new River());
+            new CountryOutline(), new Country(), new Settlement(), new River(), new WaterBody());
 
     @Override public String id() { return ID; }
     @Override public String displayName() { return "Natural Earth"; }
@@ -78,8 +79,16 @@ public final class NaturalEarthDatasourceProvider implements DatasourceProvider 
                     new InstanceField("latitude", ResultFieldKind.NUMBER),
                     new InstanceField("longitude", ResultFieldKind.NUMBER),
                     new InstanceField("bounds", ResultFieldKind.TEXT),
-                    new InstanceField("source", ResultFieldKind.LINK));
+                    new InstanceField("source", ResultFieldKind.LINK),
+                    new InstanceField("reliefSource", ResultFieldKind.LINK),
+                    new InstanceField("placeNamesSource", ResultFieldKind.LINK));
         }
+
+        private static final String RELIEF = "shaded-relief";
+        private static final AppearanceOptions APPEARANCE = new AppearanceOptions(List.of(
+                new BackgroundChoice(Appearance.PLAIN, "Plain"), new BackgroundChoice(RELIEF, "Shaded relief")), true);
+
+        @Override public AppearanceOptions appearanceOptions() { return APPEARANCE; }
 
         private static final Extent COUNTRY_FRAME = new Extent("country", "Country");
         private static final Extent CONTINENT_FRAME = new Extent("continent", "Continent");
@@ -130,9 +139,26 @@ public final class NaturalEarthDatasourceProvider implements DatasourceProvider 
         }
 
         @Override public Result open(String value, String extent, SourceRuntimeServices services) throws IOException {
+            return open(value, extent, Appearance.DEFAULT, List.of(), services);
+        }
+
+        @Override public Result open(String value, String extent, Appearance appearance, List<LinkedCard> context,
+                SourceRuntimeServices services) throws IOException {
+            return openCountry(value, extent, appearance, services, false);
+        }
+
+        @Override public Result openBlindMap(String value, String extent, Appearance appearance,
+                SourceRuntimeServices services) throws IOException {
+            return openCountry(value, extent, appearance, services, true);
+        }
+
+        private Result openCountry(String value, String extent, Appearance appearance,
+                SourceRuntimeServices services, boolean blind) throws IOException {
+            APPEARANCE.validate(appearance);
             String code = countryCode(value);
             if (code == null) return null;
-            var shapes = services.require(ID, NaturalEarthData.class).cachedShapes().orElse(null);
+            var data = services.require(ID, NaturalEarthData.class);
+            var shapes = data.cachedShapes().orElse(null);
             if (shapes == null) return null;
             var map = switch (extent) {
                 case "", "country" -> NaturalEarthOutlines.countryMap(shapes, code);
@@ -147,14 +173,30 @@ public final class NaturalEarthDatasourceProvider implements DatasourceProvider 
             fields.put("isoCode", code.toUpperCase(Locale.ROOT));
             fields.put("bounds", shapes.countryBounds(code));
             fields.put("source", boundarySource().url());
+            Background background = null;
+            if (RELIEF.equals(appearance.background())) {
+                background = data.relief().background(map.grid());
+                fields.put("reliefSource", NaturalEarthRelief.PAGE);
+            }
+            List<Label> places = List.of();
+            if (appearance.placeNames()) {
+                int maxRank = switch (extent) {
+                    case "", "country" -> 8;
+                    case "world" -> 2;
+                    default -> 4;
+                };
+                var excluded = blind ? NaturalEarthOutlines.countryArea(shapes, code, map.grid()) : null;
+                places = NaturalEarthPlaces.bundled().labels(map.grid(), maxRank, excluded);
+                fields.put("placeNamesSource", NaturalEarthPlaces.PAGE);
+            }
             var label = shapes.labels().get(code);
             if (label != null) {
                 fields.put("name", label.name());
                 fields.put("latitude", label.latitude());
                 fields.put("longitude", label.longitude());
             }
-            return new Result(map.viewBox(), null, map.land(), new Area(map.outline(), null),
-                    null, null, map.outsideFrame(), boundarySource(), null).withInstanceFields(fields, map.labels());
+            return new Result(map.viewBox(), background, map.land(), new Area(map.outline(), null),
+                    null, null, map.outsideFrame(), boundarySource(), null).withInstanceFields(fields, map.labels(), places);
         }
     }
 
@@ -252,6 +294,37 @@ public final class NaturalEarthDatasourceProvider implements DatasourceProvider 
                         point.viewBox(), new Source(location.sourceLabel(), location.sourceUrl(), null));
             }
             return null;
+        }
+    }
+
+    private record WaterBody() implements MapViewOperation {
+        @Override public String id() { return WATER_BODY; }
+        @Override public String displayName() { return "NaturalEarth.waterBody"; }
+        @Override public String argumentName() { return "wikidataId"; }
+        @Override public String argumentLabel() { return "Saved Wikidata ID"; }
+
+        @Override public List<InstanceField> instanceFields() {
+            return List.of(new InstanceField("map", ResultFieldKind.IMAGE),
+                    new InstanceField("source", ResultFieldKind.LINK),
+                    new InstanceField("contextSource", ResultFieldKind.LINK));
+        }
+
+        @Override public boolean available(String qid, SourceRuntimeServices services) throws IOException {
+            return NaturalEarthWaterBodies.match(qid) != null
+                    && services.require(ID, NaturalEarthData.class).cachedShapes().isPresent();
+        }
+
+        @Override public Result open(String qid, SourceRuntimeServices services) throws IOException {
+            var body = NaturalEarthWaterBodies.match(qid);
+            if (body == null) return null;
+            var shapes = services.require(ID, NaturalEarthData.class).cachedShapes().orElse(null);
+            if (shapes == null) return null;
+            var map = NaturalEarthOutlines.areaMap(shapes, body.rings(), null);
+            if (map == null) return null;
+            var source = new Source("Water body outline", body.sourceUrl(), null);
+            return new Result(map.viewBox(), null, map.land(), new Area(map.outline(), null),
+                    null, null, map.outsideFrame(), source, boundarySource())
+                    .withInstanceFields(citedFields(source, Map.of()), List.of());
         }
     }
 

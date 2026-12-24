@@ -43,12 +43,12 @@ public record SourceBindingTarget(
                     "Source binding slot " + slot + " has scope " + slot.scope()
                             + ", not " + scope);
         }
-        if (scope == BindingScope.FIELD_VALUE && fieldPath.isBlank()) {
+        if ((scope == BindingScope.FIELD_VALUE || scope == BindingScope.ON_DEMAND_FIELD) && fieldPath.isBlank()) {
             throw new IllegalArgumentException("A field-value binding needs a field path");
         }
-        if (scope != BindingScope.FIELD_VALUE && scope != BindingScope.CLASS_ACTION && !fieldPath.isBlank()) {
+        if (scope != BindingScope.FIELD_VALUE && scope != BindingScope.ON_DEMAND_FIELD && !fieldPath.isBlank()) {
             throw new IllegalArgumentException(
-                    "Only a field-value or class-action binding may name a field path");
+                    "Only a field binding may name a field path");
         }
         if (scope != BindingScope.FIELD_VALUE
                 && (!contextClassName.isBlank() || !contextFieldPath.isBlank()
@@ -73,9 +73,9 @@ public record SourceBindingTarget(
                 SourceBindingSlot.ADDITIONAL_CLASS_POPULATION);
     }
 
-    public static SourceBindingTarget openMap(String className, String declarationId, String fieldName) {
-        return new SourceBindingTarget(BindingScope.CLASS_ACTION, className, fieldName,
-                SourceBindingSlot.OPEN_MAP, declarationId);
+    public static SourceBindingTarget onDemand(String className, String declarationId, String fieldName) {
+        return new SourceBindingTarget(BindingScope.ON_DEMAND_FIELD, className, fieldName,
+                SourceBindingSlot.ON_DEMAND, declarationId);
     }
 
     public static SourceBindingTarget classIdentity(String className) {

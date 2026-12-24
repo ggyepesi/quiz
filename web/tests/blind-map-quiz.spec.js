@@ -2,43 +2,50 @@ import { expect, test } from '@playwright/test';
 
 const drawing = {
   viewBox: '0 0 120 80',
-  land: '/api/saved-quizzes/map-land?run=fixture&layer=0',
+  layer: '/api/saved-quizzes/map-layer?run=fixture&layer=0',
   feature: { kind: 'boundary', path: 'M20 20H80V60H20Z' }
 };
 
 const cluePath = '/api/saved-quizzes/map-clue';
-const landPath = '/api/saved-quizzes/map-land';
-const land = ['M0 0H120V80H0Z'];
+const layerPath = '/api/saved-quizzes/map-layer';
+const layer = {
+  land: ['M0 0H120V80H0Z'],
+  background: { url: 'data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22/%3E',
+    width: 120, height: 80, terrain: true }
+};
 const prompt = (question) => ({
   kind: 'blind-map', name: 'Blind map', url: `${cluePath}?run=fixture&question=${question}`
 });
 
-test('Configure saves the chosen extent and ABCD loads and retries its blind map', async ({ page }) => {
+for (const mode of ['ABCD', 'LIST']) test(`Configure saves map appearance and ${mode} loads and retries its clue`, async ({ page }) => {
   const type = 'Countries:Country';
   const domains = [{ name: 'Countries', types: [type] }];
-  const formats = [{ mode: 'ABCD', label: 'ABCD', defaultSize: 10, min: 1, max: 50 }];
+  const formats = [{ mode, label: mode, defaultSize: 10, min: 1, max: 50 }];
   let saved;
   let attempts = 0;
-  let landAttempts = 0;
+  let layerAttempts = 0;
   await page.route('**/api/**', (route) => {
     const url = new URL(route.request().url());
     switch (url.pathname) {
       case '/api/quiz-setup':
-        return route.fulfill({ json: url.searchParams.get('type') === type
-          ? { mapClue: { field: 'openMap', extents: [
-            { id: 'country', label: 'Country' }, { id: 'continent', label: 'Continent' }, { id: 'world', label: 'World' }
-          ] } } : { domains, formats } });
+        return route.fulfill({ json: { domains, formats } });
       case '/api/fields':
         return route.fulfill({ json: [{ name: '@view:display', label: 'Display label', kind: 'text' },
-          { name: 'flag', label: 'Flag', kind: 'image' }] });
+          { name: 'flag', label: 'Flag', kind: 'image' },
+          { name: 'openMap', kind: 'on-demand', mapOptions: { field: 'openMap', defaultExtent: 'country',
+            defaultAppearance: { background: 'plain', placeNames: false }, extents: [
+              { id: 'country', label: 'Country' }, { id: 'continent', label: 'Continent' }, { id: 'world', label: 'World' }
+            ], appearanceOptions: { backgrounds: [
+              { id: 'plain', label: 'Plain' }, { id: 'shaded-relief', label: 'Shaded relief' }
+            ], placeNames: true } } }] });
       case '/api/groups':
         return route.fulfill({ json: null });
       case '/api/dimensions':
         return route.fulfill({ json: [] });
       case '/api/quiz-setup/save': {
         const { quiz } = route.request().postDataJSON();
-        expect(quiz.mapClue).toEqual({ field: 'openMap', extent: 'continent' });
-        expect(quiz.queryFields).toEqual([]);
+        expect(quiz.mapClue).toEqual({ field: 'openMap', extent: 'continent', background: 'shaded-relief', placeNames: true });
+        expect(quiz.queryFields).toEqual(['openMap']);
         expect(quiz.answerFields).toEqual(['@view:display']);
         saved = quiz;
         return route.fulfill({ status: 201, json: { quiz, count: 1 } });
@@ -49,23 +56,29 @@ test('Configure saves the chosen extent and ABCD loads and retries its blind map
         return route.fulfill({ json: { ask: 'Display label', questions: [
           { prompts: [prompt(0)],
             options: ['Hungary', 'Slovakia'], answer: 'Hungary' }
-        ] } });
+        ], choices: ['Hungary', 'Slovakia'].map(value => ({ value, label: value })) } });
       case cluePath:
         return ++attempts === 1
           ? route.fulfill({ status: 503, json: { error: 'Could not load the map clue.' } })
-          : route.fulfill({ json: drawing });
-      case landPath:
-        return ++landAttempts === 1
+          : route.fulfill({ json: { ...drawing,
+            placeLabels: [{ text: 'Bratislava', x: 10, y: 12 }] } });
+      case layerPath:
+        return ++layerAttempts === 1
           ? route.fulfill({ status: 503, json: { error: 'Could not load the background.' } })
-          : route.fulfill({ json: land });
+          : route.fulfill({ json: layer });
       default:
         return route.fulfill({ status: 404 });
     }
   });
 
   await page.goto('/configure');
-  await page.getByRole('combobox', { name: 'Question', exact: true }).selectOption('map');
+  await page.getByRole('checkbox', { name: 'Query field Flag', exact: true }).uncheck();
+  await page.getByRole('checkbox', { name: 'Query field openMap', exact: true }).check();
+  await expect(page.getByRole('combobox', { name: 'Map extent', exact: true })).toHaveValue('country');
+  await expect(page.getByRole('checkbox', { name: 'Answer field openMap', exact: true })).toHaveCount(0);
   await page.getByRole('combobox', { name: 'Map extent', exact: true }).selectOption({ label: 'Continent' });
+  await page.getByRole('combobox', { name: 'Background', exact: true }).selectOption('shaded-relief');
+  await page.getByRole('checkbox', { name: 'Place names', exact: true }).check();
   await page.getByRole('textbox', { name: 'Quiz name' }).fill('Countries on a map');
   await page.getByLabel('Editor password').fill('editor');
   await page.getByRole('button', { name: 'Check and save quiz' }).click();
@@ -78,21 +91,23 @@ test('Configure saves the chosen extent and ABCD loads and retries its blind map
   await expect(page.getByText('Couldn’t load the map clue.')).toBeVisible();
   await page.getByRole('button', { name: 'Retry map' }).click();
   await expect(page.getByRole('img', { name: 'Blind map' })).toBeVisible();
+  await expect(page.getByRole('img', { name: 'Blind map' }).locator('image')).toBeVisible();
+  await expect(page.getByText('Bratislava', { exact: true })).toBeVisible();
   expect(attempts).toBe(3);
-  expect(landAttempts).toBe(2);
+  expect(layerAttempts).toBe(2);
   await page.getByRole('button', { name: 'Zoom image' }).click();
   await expect(page.getByRole('img', { name: 'Blind map' })).toHaveCount(2);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: 'Hungary', exact: true })).toBeVisible();
 });
 
-test('a 50-question List loads only the current clue and loads the next one on Next', async ({ page }) => {
+test('a 50-question List loads only the active clue and fetches terrain once', async ({ page }) => {
   const questions = Array.from({ length: 50 }, (_, index) => ({
     prompts: [prompt(index)], answer: index ? 'Slovakia' : 'Hungary'
   }));
   const choices = ['Hungary', 'Slovakia'].map(value => ({ value, label: value }));
   const requests = [];
-  let landRequests = 0;
+  let layerRequests = 0;
   let releaseFirst;
   const firstClue = new Promise(resolve => { releaseFirst = resolve; });
   await page.route('**/api/**', async (route) => {
@@ -112,9 +127,9 @@ test('a 50-question List loads only the current clue and loads the next one on N
         if (index === 0) await firstClue;
         return route.fulfill({ json: { ...drawing, viewBox: `${index} 0 120 80` } });
       }
-      case landPath:
-        landRequests++;
-        return route.fulfill({ json: land });
+      case layerPath:
+        layerRequests++;
+        return route.fulfill({ json: layer });
       default:
         return route.fulfill({ status: 404 });
     }
@@ -137,6 +152,7 @@ test('a 50-question List loads only the current clue and loads the next one on N
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(page.getByText('Question 2 of 50')).toBeVisible();
   await expect(map).toHaveAttribute('viewBox', '1 0 120 80');
+  await expect(map.locator('image')).toBeVisible();
   expect(requests).toEqual([0, 1]);
-  expect(landRequests).toBe(1);
+  expect(layerRequests).toBe(1);
 });

@@ -53,7 +53,7 @@ public final class DatasourceOperationForm extends JPanel {
     private boolean separateAdvanced;
     private Runnable changed = () -> { };
     private Supplier<List<WikidataDynamicObject>> sectionInstances = List::of;
-    private Supplier<List<String>> classFields = List::of;
+    private java.util.function.BiFunction<DatasourceOperation, ParameterDescriptor, List<String>> classFields = (operation, parameter) -> List.of();
     private Supplier<List<String>> ownerImageFields = List::of;
 
     /**
@@ -124,7 +124,11 @@ public final class DatasourceOperationForm extends JPanel {
 
     /** The fields a {@link ParameterDescriptor.Kind#MODEL_FIELD} parameter may name. */
     public void classFields(Supplier<List<String>> fields) {
-        classFields = fields == null ? List::of : fields;
+        classFields = (operation, parameter) -> fields == null ? List.of() : fields.get();
+    }
+
+    public void classFields(java.util.function.BiFunction<DatasourceOperation, ParameterDescriptor, List<String>> fields) {
+        classFields = fields;
     }
 
     public void ownerImageFields(Supplier<List<String>> fields) {
@@ -323,7 +327,7 @@ public final class DatasourceOperationForm extends JPanel {
                 var names = new java.util.ArrayList<String>();
                 names.add(null);
                 names.addAll(parameter.kind() == ParameterDescriptor.Kind.MODEL_FIELD
-                        ? classFields.get() : ownerImageFields.get());
+                        ? classFields.apply(((Choice) operations.getSelectedItem()).operation(), parameter) : ownerImageFields.get());
                 if (!value.isBlank() && !names.contains(value)) names.add(value);
                 JComboBox<String> box = new JComboBox<>(names.toArray(String[]::new));
                 box.setSelectedItem(value.isBlank() ? null : value);

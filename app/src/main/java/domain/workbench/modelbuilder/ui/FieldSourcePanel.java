@@ -1,6 +1,11 @@
 package domain.workbench.modelbuilder.ui;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import domain.DomainSchemas;
 import domain.build.FieldSourceTargeting;
+import objectview.field.ViewableContractFieldSet;
+import objectview.viewconfig.ViewConfig;
+import objectview.viewconfig.ViewConfigEditor;
 import domain.config.FieldSourceBindings;
 import domain.config.FieldSourceMapping.StartingSubject;
 import domain.datasource.api.SourceBindingSlot;
@@ -23,6 +28,8 @@ import domain.config.ModelSourceExecutionPlan;
 import domain.datasource.EvidenceRecipes;
 import domain.datasource.text.TextDatasourceProvider;
 import domain.datasource.api.ConfigurationElement;
+import domain.datasource.api.BindingScope;
+import domain.datasource.api.MapViewOperation;
 import domain.datasource.api.DatasourceOperation;
 import domain.datasource.api.SourceBinding;
 import domain.datasource.schema.FieldType;
@@ -394,6 +401,12 @@ public class FieldSourcePanel extends JPanel {
             domain.datasource.Datasources.standard();
     private final DatasourceOperationForm datasourceOperationForm =
             new DatasourceOperationForm(datasources, FieldSourceBindings::registryOnly);
+    private final DatasourceOperationForm onDemandOperation =
+            new DatasourceOperationForm(datasources, BindingScope.ON_DEMAND_FIELD, null);
+    private final JPanel onDemandForm = new JPanel(new BorderLayout(4, 4));
+    private final JButton onDemandDeclaration = DatasourceClassEditor.methodLink();
+    private final JButton onDemandView = new JButton("Edit result view…");
+    private com.fasterxml.jackson.databind.JsonNode onDemandResultView;
     private FormRow datasourceOperationRow;
     private final JButton clearSourceOverrideButton =
             new JButton("Use shared default");
@@ -450,6 +463,21 @@ public class FieldSourcePanel extends JPanel {
                 }
                 return this;
             }
+        });
+        onDemandOperation.setName("modelbuilder.field.on-demand");
+        onDemandDeclaration.setName("field.onDemand.declaration");
+        onDemandOperation.classFields((operation, parameter) ->
+                operation instanceof MapViewOperation method && method.contextArguments().contains(parameter)
+                        ? OpenMapBinding.referenceFields(projectModel, ownerClass())
+                        : OpenMapBinding.textFields(projectModel, ownerClass()));
+        onDemandOperation.onChange(this::refreshOnDemandMethod);
+        onDemandDeclaration.addActionListener(event -> {
+            var method = onDemandMethod();
+            if (method != null) onDatasourceMethod.accept(method);
+        });
+        onDemandView.addActionListener(event -> {
+            var method = onDemandMethod();
+            if (method != null) onDemandResultView = editResultView(method.owner(), onDemandResultView);
         });
         productionBox.addActionListener(e -> {
             productionBox.setToolTipText(
@@ -630,6 +658,9 @@ public class FieldSourcePanel extends JPanel {
         productionBox.setEnabled(!(productionBox.getSelectedItem() instanceof FieldProductionKind kind)
                 || !StatementMapFields.isMapProduction(kind));
         acquisitionForm.setVisible(acquired);
+        onDemandForm.setVisible(productionBox.getSelectedItem() == FieldProductionKind.ON_DEMAND);
+        onDemandOperation.setEnabled(owningClass == null || !owningClass.isImported());
+        refreshOnDemandMethod();
         reloadFieldButton.setVisible(acquired && !fieldEditsOnly);
         applicable(qualifierConditionRow, acquired
                 && (owningClass == null || !owningClass.reifiesStatements()));
@@ -706,7 +737,8 @@ public class FieldSourcePanel extends JPanel {
 
     /** The aggregate recipe determines the type, target class and cardinality. */
     private void refreshRecipeShapeAccess() {
-        boolean canSetShape = !filledByRecipe(ownerClass());
+        boolean canSetShape = !filledByRecipe(ownerClass())
+                && productionBox.getSelectedItem() != FieldProductionKind.ON_DEMAND;
         typeBox.setEnabled(canSetShape);
         objectTypeBox.setEnabled(canSetShape);
         shapeBox.setEnabled(canSetShape);
@@ -791,6 +823,7 @@ public class FieldSourcePanel extends JPanel {
                 && owningClass.aggregateSource() != null;
         Object production = productionBox.getSelectedItem();
         return !aggregated
+                && production != FieldProductionKind.ON_DEMAND
                 && production != FieldProductionKind.OWNED_COMPONENT
                 && production != FieldProductionKind.INVERT
                 && production != FieldProductionKind.UNION
@@ -1134,6 +1167,9 @@ public class FieldSourcePanel extends JPanel {
             return;
         }
 
+        var demand = OnDemandFields.binding(field);
+        onDemandOperation.show(demand == null ? null : demand.recipe());
+        onDemandResultView = field.resultView();
         FieldSourceMapping m = field.mapping();
         var unionFilter = m.unionMemberFilter();
         unionFilterField.setText(unionFilter == null ? "" : unionFilter.field());
@@ -2966,7 +3002,17 @@ public class FieldSourcePanel extends JPanel {
         JPanel primary = new JPanel(new BorderLayout());
         primary.add(forms.get(FieldConfigurationProjection.DEFINITION), BorderLayout.NORTH);
         acquisitionForm = forms.get(FieldConfigurationProjection.PRIMARY);
-        primary.add(acquisitionForm, BorderLayout.CENTER);
+        var sources = new JPanel(new BorderLayout());
+        sources.add(acquisitionForm, BorderLayout.CENTER);
+        var mapControls = new JPanel(new FlowLayout(FlowLayout.LEADING, 4, 0));
+        mapControls.add(onDemandDeclaration);
+        mapControls.add(onDemandView);
+        onDemandForm.setBorder(BorderFactory.createTitledBorder("On demand datasource"));
+        onDemandForm.add(mapControls, BorderLayout.NORTH);
+        onDemandForm.add(onDemandOperation, BorderLayout.CENTER);
+        onDemandForm.add(new JLabel("Runs when the field is opened or used by a quiz."), BorderLayout.SOUTH);
+        sources.add(onDemandForm, BorderLayout.SOUTH);
+        primary.add(sources, BorderLayout.CENTER);
         configurationDetails.put(FieldConfigurationProjection.PRIMARY,
                 ConfigurationTreePanel.scrollDetail(primary));
         JPanel advanced = new JPanel(new BorderLayout(4, 8));
@@ -3210,8 +3256,76 @@ public class FieldSourcePanel extends JPanel {
      * unapplied-edits check calls the same method on a copy (#535), so "has unapplied
      * edits" means exactly "Apply would change the model".
      */
+    private JsonNode editResultView(DatasourceClass declaration, JsonNode current) {
+        var schema = DatasourceResultViews.schema(declaration);
+        var config = DatasourceResultViews.read(declaration, current);
+        if (config == null) config = new ViewConfig();
+        var editor = new ViewConfigEditor(config);
+        editor.setPreferredSize(new java.awt.Dimension(560, 420));
+        editor.setConfigRows(config, null, DomainSchemas.fieldTypes(type -> schema, declaration.name()),
+                java.util.Set.of(ViewableContractFieldSet.DISPLAY_KEY, ViewableContractFieldSet.IDENTITY_KEY));
+        editor.offerFieldTabs();
+        return JOptionPane.showConfirmDialog(this, editor, declaration.name() + " result view",
+                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) == JOptionPane.OK_OPTION
+                ? DatasourceResultViews.write(declaration, editor.getConfig()) : current;
+    }
+
+    private DatasourceClass.Method onDemandMethod() {
+        var recipe = onDemandOperation.recipe();
+        return projectModel == null || recipe == null ? null : ModelSourceExecutionPlan.declaration(projectModel, recipe);
+    }
+
+    private void refreshOnDemandMethod() {
+        var method = onDemandMethod();
+        onDemandDeclaration.setText(method == null ? "" : DatasourceClassEditor.signature(
+                method.owner().name(), method.resolve(datasources, DatasourceOperation.class), method.operationId()));
+        onDemandDeclaration.setVisible(method != null);
+        onDemandView.setVisible(method != null && method.resolve(datasources, DatasourceOperation.class) instanceof MapViewOperation);
+        if (method != null && productionBox.getSelectedItem() == FieldProductionKind.ON_DEMAND) {
+            var output = method.resolve(datasources, DatasourceOperation.class).outputSchema();
+            typeBox.setSelectedItem(output.kind().fieldType());
+            shapeBox.setSelectedItem(output.collection() ? FieldCardinality.COLLECTION : FieldCardinality.SINGLE);
+        }
+    }
+
+    private WriteResult writeOnDemand(GeneratedClassModel owner) {
+        var recipe = onDemandOperation.recipe();
+        if (owner == null || owner.isImported() || !owner.fields().contains(field)) {
+            return new WriteResult("Choose an editable class field for this datasource method.", "", false);
+        }
+        if (recipe == null) return new WriteResult("Choose a datasource method.", "", false);
+        try {
+            var binding = OnDemandFields.bind(projectModel, owner, field, recipe, datasources);
+            var shape = ModelSourceExecutionPlan.resolve(projectModel, binding, datasources).outputSchema();
+            var candidate = field.copy();
+            candidate.definition(fieldDefinitionPanel.definition());
+            candidate.type(shape.kind().fieldType());
+            candidate.cardinality(shape.collection() ? FieldCardinality.COLLECTION : FieldCardinality.SINGLE);
+            candidate.mapping().copyFrom(new FieldSourceMapping());
+            candidate.mapping().productionKind(FieldProductionKind.ON_DEMAND);
+            candidate.required(false);
+            candidate.sourceBindings().clear();
+            candidate.sourceBindings().add(binding);
+            candidate.fallbackMapping(null);
+            candidate.wikipediaCategoryRule(null);
+            OnDemandFields.validate(projectModel, owner, candidate, binding, datasources);
+            field.definition(candidate.definition());
+            field.mapping().copyFrom(candidate.mapping());
+            field.required(false);
+            field.sourceBindings().clear();
+            field.sourceBindings().add(binding);
+            field.fallbackMapping(null);
+            field.wikipediaCategoryRule(null);
+            field.resultView(onDemandResultView);
+            return new WriteResult(null, "", false);
+        } catch (IllegalArgumentException invalid) {
+            return new WriteResult(invalid.getMessage(), "", false);
+        }
+    }
+
     private WriteResult writeEdits() {
         GeneratedClassModel owner = ownerClass();
+        if (productionBox.getSelectedItem() == FieldProductionKind.ON_DEMAND) return writeOnDemand(owner);
         var definition = fieldDefinitionPanel.definition();
         var chart = CollectionChart.supports(definition) ? collectionChart.value() : null;
         if (chart != null && (owner == null || !owner.isImported())) {
@@ -3289,6 +3403,10 @@ public class FieldSourcePanel extends JPanel {
             FieldSourceBindings.synchronizeForSave(projectModel);
             return new WriteResult(null, source == null
                     ? displayedSource.propertyLabel() : source.propertyLabel(), false);
+        }
+        if (OnDemandFields.isOnDemand(field)) {
+            field.sourceBindings().removeIf(binding -> binding.target().scope() == BindingScope.ON_DEMAND_FIELD);
+            field.resultView(null);
         }
         m.productionKind(pk);
         m.startingSubjects(subjects);
@@ -3610,6 +3728,7 @@ public class FieldSourcePanel extends JPanel {
             return null;
         }
         return switch (kind) {
+            case ON_DEMAND -> "Run the configured datasource method when this field is opened or used by a quiz.";
             case INLINE_VALUE -> "<html><b>Simple property</b> — a literal value "
                     + "stored as-is.<br><i>Example:</i> area = 1303 (number), "
                     + "abbreviation = \"Ori\", birthDate = 1879.</html>";

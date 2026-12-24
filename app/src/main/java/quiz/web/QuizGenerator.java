@@ -63,7 +63,10 @@ public final class QuizGenerator {
 
         Collection<Viewable> all = store.members(address, group);
         var renderer = store.renderer(address);
-        String prompt = map == null ? fieldLabels(renderer, all, promptFields) : "Blind map";
+        var mapField = map == null ? null : map.selection().field();
+        String prompt = map == null ? fieldLabels(renderer, all, promptFields)
+                : promptFields.stream().map(field -> field.equals(mapField) ? "Blind map"
+                        : fieldLabels(renderer, all, List.of(field))).collect(java.util.stream.Collectors.joining(", "));
         String ask = fieldLabels(renderer, all, answerFields);
         if (all == null || (map == null && promptFields.isEmpty()) || answerFields.isEmpty()) {
             return new Quiz(type, prompt, ask, List.of());
@@ -73,7 +76,7 @@ public final class QuizGenerator {
         // one of them. For a collection answer field (e.g. sharesBorderWith) the
         // question asks about ONE member, and the other members are excluded
         // from the distractor pool so they aren't offered as wrong answers.
-        record Prompt(List<ViewableView.Field> fields, String mapArgument) { }
+        record Prompt(List<ViewableView.Field> fields, String mapArgument, int mapIndex) { }
         record Entry(Prompt prompt, String answer, Set<String> exclude, ViewableView.Field clue) { }
 
         // A single answer field can be image-valued -> render options as
@@ -95,7 +98,12 @@ public final class QuizGenerator {
 
         for (Viewable q : all) {
             List<ViewableView.Field> prompts = new ArrayList<>();
+            int mapIndex = 0;
             for (String pf : promptFields) {
+                if (pf.equals(mapField)) {
+                    mapIndex = prompts.size();
+                    continue;
+                }
                 ViewableView.Field fv = imageField(renderer, type, q, pf, selected, hideQueryLinks);
                 if (fv != null) {
                     prompts.add(fv);
@@ -103,7 +111,7 @@ public final class QuizGenerator {
             }
             String mapArgument = map == null ? null : map.argument(q);
             if (map == null ? prompts.isEmpty() : mapArgument == null) continue;
-            var questionPrompt = new Prompt(prompts, mapArgument);
+            var questionPrompt = new Prompt(prompts, mapArgument, mapIndex);
 
             String answer;
             Set<String> exclude;
@@ -184,7 +192,8 @@ public final class QuizGenerator {
                         matching.stream().map(Entry::clue));
                 clue = QuizHints.choose(candidates.iterator(), java.util.function.Function.identity());
             }
-            var display = maps == null ? e.prompt().fields() : List.of(map.clue(maps, e.prompt().mapArgument()));
+            var display = new ArrayList<>(e.prompt().fields());
+            if (maps != null) display.add(e.prompt().mapIndex(), map.clue(maps, e.prompt().mapArgument()));
             if (allOptions) {
                 questions.add(new Quiz.Question(display, null, e.answer(), null, clue, List.copyOf(correct), null));
                 continue;

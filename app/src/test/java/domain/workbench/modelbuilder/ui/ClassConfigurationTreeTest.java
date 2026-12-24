@@ -13,6 +13,7 @@ import domain.config.GeneratedProjectModel;
 import domain.config.GeneratedProjectModelStore;
 import domain.config.GraphClassSource;
 import domain.config.OpenMapBinding;
+import domain.config.OnDemandFields;
 import domain.config.ClassPopulationMode;
 import domain.config.FieldCardinality;
 import domain.config.PopulationSelection;
@@ -64,43 +65,32 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ClassConfigurationTreeTest {
-    @Test void openMapIsAnExplicitClassDraftWithAStoredTextArgument() throws Exception {
-        var store = new GeneratedProjectModelStore();
-        var model = store.load(new File("../data/wikidata/constellations/constellations.model.json"));
-        var constellation = model.findClass("Constellation").copy();
-        OpenMapBinding.replace(constellation, null);
+    @Test void anOnDemandMapSavesTheSelectedArgumentOnlyOnApply() throws Exception {
+        var model = new GeneratedProjectModelStore()
+                .load(new File("../data/wikidata/constellations/constellations.model.json"));
+        var constellation = model.findClass("Constellation");
+        var field = OnDemandFields.declared(model, constellation).getFirst();
+        constellation.addField("otherAbbreviation", domain.datasource.schema.FieldType.STRING,
+                domain.config.FieldCardinality.SINGLE);
         SwingUtilities.invokeAndWait(() -> {
-            var header = new ClassHeaderEditor(() -> model);
-            header.show(constellation);
-            var draft = new ClassConfigurationDraft(constellation, List.of(header::writeEdits), store);
-            var method = all(header, JComboBox.class).stream()
-                    .filter(combo -> "class.openMap.method".equals(combo.getName())).findFirst().orElseThrow();
-            var code = all(header, JComboBox.class).stream()
-                    .filter(combo -> "class.openMap.argumentField".equals(combo.getName())).findFirst().orElseThrow();
-            assertFalse(code.isEnabled());
-            all(header, JComboBox.class).stream()
-                    .filter(combo -> "class.openMap.datasource".equals(combo.getName()))
-                    .findFirst().orElseThrow().setSelectedItem("OpenMap");
-            method.setSelectedItem("OpenMap.constellation");
-            assertTrue(code.isEnabled());
-            assertEquals("Choose a single text field for IAU abbreviation.", draft.changes().refusal());
-            var labels = all(header, JLabel.class).stream().map(JLabel::getText).toList();
-            assertTrue(labels.containsAll(List.of("iauAbbreviation ←", "Map view", "When you choose Open map on a card")));
-            assertTrue(java.util.stream.IntStream.range(0, code.getItemCount())
-                    .mapToObj(code::getItemAt).anyMatch("abbreviation"::equals));
-            code.setSelectedItem("abbreviation");
-            var name = all(header, javax.swing.JTextField.class).stream()
-                    .filter(field -> "class.openMap.fieldName".equals(field.getName())).findFirst().orElseThrow();
-            name.setText("abbreviation");
-            assertEquals("The class already has a field named abbreviation.", draft.changes().refusal());
-            name.setText("skyMap");
-            org.junit.jupiter.api.Assertions.assertNull(OpenMapBinding.of(constellation));
-            draft.changes().writeTo(constellation);
-            var binding = OpenMapBinding.of(constellation);
-            assertEquals("skyMap", binding.target().fieldPath());
-            assertEquals(OpenMap.ID, binding.recipe().providerId());
-            assertEquals(OpenMap.CONSTELLATION, binding.recipe().operationId());
-            assertEquals("abbreviation", binding.recipe().parameter(OpenMap.IAU_ABBREVIATION));
+            var editor = new FieldSourcePanel();
+            editor.setProjectModel(model);
+            editor.edit(field);
+            assertTrue(editor.selectConfigurationDetail(FieldConfigurationProjection.PRIMARY));
+            var code = all(editor, JComboBox.class).stream()
+                    .filter(combo -> "domain.datasource.parameter.iauAbbreviation".equals(combo.getName()))
+                    .findFirst().orElseThrow();
+            assertEquals("abbreviation", code.getSelectedItem());
+            assertFalse(editor.hasUnappliedEdits());
+            code.setSelectedItem("otherAbbreviation");
+            assertTrue(editor.hasUnappliedEdits());
+            assertEquals("abbreviation", OnDemandFields.binding(field).recipe().parameter(OpenMap.IAU_ABBREVIATION));
+            var apply = all(editor, JButton.class).stream()
+                    .filter(button -> "Apply field source".equals(button.getText())).findFirst().orElseThrow();
+            apply.doClick(0);
+            assertEquals("otherAbbreviation",
+                    OnDemandFields.binding(field).recipe().parameter(OpenMap.IAU_ABBREVIATION));
+            assertFalse(editor.hasUnappliedEdits());
         });
     }
 
@@ -112,7 +102,7 @@ class ClassConfigurationTreeTest {
             var types = switch (domain) {
                 case "countries" -> List.of("Country", "Settlement");
                 case "constellations" -> List.of("Constellation");
-                default -> List.of("River");
+                default -> List.of("River", "BodyOfWater");
             };
             SwingUtilities.invokeAndWait(() -> {
                 var tree = new SingleRootClassModelPanel(model);
@@ -122,11 +112,17 @@ class ClassConfigurationTreeTest {
                     editor.edit(tree.selectedUserObject());
                     for (String type : types) {
                         var clazz = model.findClass(type);
-                        tree.selectConstruct(clazz);
-                        var expected = OpenMapBinding.declaration(model, OpenMapBinding.of(clazz));
+                        var onDemand = OnDemandFields.declared(model, clazz);
+                        assertEquals(List.of("openMap"), onDemand.stream().map(field -> field.name()).toList());
+                        var construct = onDemand.getFirst();
+                        tree.selectConstruct(construct);
+                        assertTrue(find(editor, FieldSourcePanel.class)
+                                .selectConfigurationDetail(FieldConfigurationProjection.PRIMARY));
+                        var expected = OpenMapBinding.declaration(model,
+                                OpenMapBinding.calls(model, clazz).getFirst().binding());
                         assertEquals("Datasources", expected.owner().importedFrom());
                         var link = all(editor, JButton.class).stream()
-                                .filter(button -> "class.openMap.declaration".equals(button.getName())
+                                .filter(button -> "field.onDemand.declaration".equals(button.getName())
                                         && button.isEnabled() && button.isVisible()).findFirst().orElseThrow();
                         link.doClick(0);
                         assertEquals(expected, tree.selectedUserObject());
@@ -138,8 +134,9 @@ class ClassConfigurationTreeTest {
                         assertTrue(labels.containsAll(List.of(link.getText(), "Result type", "Map view",
                                 "Returns an instance of", expected.owner().name(), "Image", "map")));
                         if ("Country".equals(type)) {
-                            assertEquals("NaturalEarth.country(Text isoCode)", link.getText());
-                            assertTrue(labels.containsAll(List.of("Text isoCode", "ISO country code", "Number", "latitude")));
+                            assertEquals("NaturalEarth.country(Text isoCode, …)", link.getText());
+                            assertTrue(labels.containsAll(List.of("Text isoCode", "ISO country code", "Number", "latitude",
+                                    "Text background (optional)", "Boolean placeNames (optional)")));
                             tree.selectConstruct(expected.owner());
                             var factory = all(details, JButton.class).stream()
                                     .filter(button -> "datasource.method.country".equals(button.getName()))
@@ -148,27 +145,21 @@ class ClassConfigurationTreeTest {
                             factory.doClick(0);
                             assertEquals(expected, tree.selectedUserObject());
 
-                            tree.selectConstruct(clazz);
-                            assertTrue(all(editor, JLabel.class).stream()
-                                    .anyMatch(label -> label.isVisible() && "isoCode ←".equals(label.getText())));
-                            var binding = all(editor, JComboBox.class).stream()
-                                    .filter(combo -> "class.openMap.argumentField".equals(combo.getName())
+                            tree.selectConstruct(construct);
+                            var panel = find(editor, FieldSourcePanel.class);
+                            assertTrue(panel.selectConfigurationDetail(FieldConfigurationProjection.PRIMARY));
+                            var binding = all(panel, JComboBox.class).stream()
+                                    .filter(combo -> "domain.datasource.parameter.codeField".equals(combo.getName())
                                             && "isoCode".equals(combo.getSelectedItem()))
                                     .findFirst().orElseThrow();
                             assertEquals("isoCode", binding.getSelectedItem());
-                            assertEquals("Country.isoCode", selectedText(binding));
+                            assertFalse(panel.hasUnappliedEdits());
                         }
                     }
                 }
             });
             assertTrue(store.sameConfiguration(before, model));
         }
-    }
-
-    private static <T> String selectedText(JComboBox<T> combo) {
-        var renderer = combo.getRenderer();
-        return ((JLabel) renderer.getListCellRendererComponent(
-                new JList<>(), combo.getItemAt(combo.getSelectedIndex()), -1, false, false)).getText();
     }
 
     @Test void theSavedInfoboxBindingLinksToTheSameWikipediaMethodAsItsDatasourceClass() throws Exception {

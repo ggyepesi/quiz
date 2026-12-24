@@ -2,13 +2,14 @@
   import { viewableHref } from '../api.js';
   import ViewableCard from '../ViewableCard.svelte';
   import MapDrawing from './MapDrawing.svelte';
+  import MapAppearance from './MapAppearance.svelte';
 
-  let { map, extent, setExtent, onNavigate, loading = false, fieldTab = $bindable(null) } = $props();
+  let { map, extent, setExtent, appearance, setAppearance, onNavigate, loading = false, fieldTab = $bindable(null) } = $props();
 
   const viewBox = $derived(map.extents?.[extent]?.viewBox);
   // Keep the labels and point readable at each extent as the SVG zooms.
   const labelScale = $derived(viewBox ? Number(viewBox.split(' ')[2]) /
-    Number(Object.values(map.extents)[0].viewBox.split(' ')[2]) : 1);
+    Number(map.viewBox.split(' ')[2]) : 1);
 
   function follow(event, target) {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -27,9 +28,11 @@
         {/each}
       </div>
     {/if}
+    <MapAppearance options={map.appearanceOptions} {appearance} onChange={setAppearance} disabled={loading} />
+    {#if loading}<p role="status">Updating map…</p>{/if}
     <div class="drawing">
       <MapDrawing {viewBox} land={map.land} background={map.background} label={map.title}
-        features={map.features} {labelScale} {onNavigate} {loading} />
+        features={map.features} placeLabels={map.placeLabels} {labelScale} {onNavigate} {loading} />
     </div>
     {#if map.outsideFrame?.length}
       <p class="sources">Parts beyond this view include {map.outsideFrame.join(', ')}.</p>

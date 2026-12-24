@@ -240,7 +240,7 @@ final class ConfigurationGraphOverview {
             case GROUP_POPULATION -> "finds groups";
             case CLASS_IDENTITY, CLASS_NAMES -> "supplies names or identity";
             case SOURCE_CORRESPONDENCE -> "supplies article link";
-            case CLASS_ACTION -> "opens a map";
+            case ON_DEMAND_FIELD -> "supplies a value on demand";
             case DOCUMENT_EVIDENCE -> "supplies evidence";
             case FIELD_VALUE -> changes(rule, SourceEffect.Kind.CREATE_ON_ACCEPT) ? "proposes records"
                     : changes(rule, SourceEffect.Kind.FILL) ? "fills field" : "supplies links or evidence";

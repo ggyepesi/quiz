@@ -1,5 +1,5 @@
 <script>
-  import { getBlindMap, getBlindMapLand } from '$lib/api.js';
+  import { getBlindMap, getBlindMapLayer } from '$lib/api.js';
   import MapDrawing from '$lib/maps/MapDrawing.svelte';
   import ZoomableImage from '$lib/ZoomableImage.svelte';
 
@@ -14,8 +14,8 @@
     drawing = null;
     failed = false;
     getBlindMap(url, controller.signal).then(async result => {
-      const land = await getBlindMapLand(result.land);
-      if (!controller.signal.aborted) drawing = { ...result, land };
+      const layer = await getBlindMapLayer(result.layer);
+      if (!controller.signal.aborted) drawing = { ...result, ...layer };
     }).catch(() => {
       if (!controller.signal.aborted) failed = true;
     });
@@ -27,7 +27,8 @@
   <div class="clue">
     <ZoomableImage>
       {#snippet graphic()}
-        <MapDrawing viewBox={drawing.viewBox} land={drawing.land} label="Blind map" features={[drawing.feature]} />
+        <MapDrawing viewBox={drawing.viewBox} land={drawing.land} background={drawing.background}
+          placeLabels={drawing.placeLabels} label="Blind map" features={[drawing.feature]} />
       {/snippet}
     </ZoomableImage>
   </div>

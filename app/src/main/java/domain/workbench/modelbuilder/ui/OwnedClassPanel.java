@@ -73,7 +73,6 @@ final class OwnedClassPanel extends JPanel {
         identity.deferEdits();
     }
 
-    ClassHeaderEditor classHeader() { return header; }
 
     java.util.List<Consumer<GeneratedClassModel>> draftSections() {
         return java.util.List.of(header::writeEdits, identity::writeEdits, displayName::writeEdits);

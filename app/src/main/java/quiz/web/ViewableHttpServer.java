@@ -150,7 +150,7 @@ public class ViewableHttpServer {
             context("/api/saved-quizzes", this::handleSavedQuizzes);
             context("/api/saved-quizzes/play", this::handlePlaySavedQuiz);
             context(QuizMapClue.PATH, this::handleQuizMapClue);
-            context(QuizMapClue.LAND_PATH, this::handleQuizMapLand);
+            context(QuizMapClue.LAYER_PATH, this::handleQuizMapLayer);
             context("/api/saved-quizzes/next-node", this::handleNextQuizNode);
             quizMutation("/api/saved-quizzes/delete", this::handleDeleteSavedQuiz);
         }
@@ -291,13 +291,15 @@ public class ViewableHttpServer {
             String cardType = store.cardType(address, q);
             if (root == null) {
                 var card = renderer.servedCard(q, cardType);
-                try {
-                    var call = openMapCall(address, q, cardType);
-                    if (call != null && call.method().available(call.argument(), mapServices)) {
-                        card = card.withMapAvailable();
+                for (var input : store.openMapInputs(address, q, cardType)) {
+                    try {
+                        var call = openMapCall(input, q);
+                        if (call == null || !call.method().available(call.argument(), mapServices)) continue;
+                        card = card.withField(new ViewableView.Field(input.call().name(), "map-action",
+                                null, null, null, null, null, null, null));
+                    } catch (IOException | IllegalArgumentException | IllegalStateException unavailableMap) {
+                        log.warn("Could not find a map for {}: {}", id, unavailableMap.getMessage());
                     }
-                } catch (IOException | IllegalArgumentException | IllegalStateException unavailableMap) {
-                    log.warn("Could not load the map for {}: {}", id, unavailableMap.getMessage());
                 }
                 writeJson(ex, 200, card, address);
             } else {
@@ -312,7 +314,10 @@ public class ViewableHttpServer {
     private record MapCall(MapViewOperation method, String argument, ViewableSource.OpenMapInput input) { }
 
     private MapCall openMapCall(ViewableStore.Address address, Viewable value, String cardType) throws Exception {
-        var input = store.openMapInput(address, value, cardType);
+        return openMapCall(store.openMapInput(address, value, cardType, null), value);
+    }
+
+    private MapCall openMapCall(ViewableSource.OpenMapInput input, Viewable value) {
         if (input == null) return null;
         var method = OpenMapBinding.resolve(input.model(), input.binding(), datasources);
         var argument = OpenMapBinding.argument(input.binding(), method, input.fields(), value.getIdentifier());
@@ -348,27 +353,48 @@ public class ViewableHttpServer {
         try {
             var address = addressed(ex, queryParam(ex, "type"));
             Viewable value = store.get(address, id);
-            var call = value == null ? null : openMapCall(address, value, store.cardType(address, value));
-            var map = call == null ? null
-                    : call.method().open(call.argument(), mapContext(address, call), mapServices);
+            var call = value == null ? null : openMapCall(
+                    store.openMapInput(address, value, store.cardType(address, value), queryParam(ex, "field")), value);
+            if (call == null) {
+                writeJson(ex, 404, Map.of("error", "No map available for this card."));
+                return;
+            }
+            var extents = call.method().extents(call.argument(), mapServices);
+            String extent = queryParam(ex, "extent");
+            if (extent != null && extents.stream().noneMatch(choice -> choice.id().equals(extent))) {
+                throw new IllegalArgumentException("Choose an extent available for this map.");
+            }
+            String selectedExtent = extent == null ? OpenMapBinding.extent(call.input().binding(), extents) : extent;
+            var defaults = OpenMapBinding.appearance(call.input().binding());
+            String background = queryParam(ex, "background");
+            String placeNames = queryParam(ex, "placeNames");
+            if (placeNames != null && !List.of("true", "false").contains(placeNames)) {
+                throw new IllegalArgumentException("Choose whether to show place names.");
+            }
+            var appearance = new MapViewOperation.Appearance(background == null ? defaults.background() : background,
+                    placeNames == null ? defaults.placeNames() : Boolean.parseBoolean(placeNames));
+            var map = call.method().open(call.argument(), selectedExtent, appearance, mapContext(address, call), mapServices);
             if (map == null) {
                 writeJson(ex, 404, Map.of("error", "No map available for this card."));
                 return;
             }
             var input = call.input();
-            var owner = input.model().findClass(input.binding().target().className());
             var declaration = OpenMapBinding.declaration(input.model(), input.binding()).owner();
-            var config = DatasourceResultViews.read(declaration, owner.openMapView());
+            var config = DatasourceResultViews.read(declaration, input.call().resultView());
+            ObjectNode frame = mapper.valueToTree(map);
+            frame.set("extents", mapper.valueToTree(extents));
+            frame.put("extent", selectedExtent);
+            frame.set("appearanceOptions", mapper.valueToTree(call.method().appearanceOptions()));
+            frame.set("appearance", mapper.valueToTree(appearance));
             if (config != null) {
                 var instance = DatasourceResultViews.instance(declaration, map, ViewableJson.MapDrawing.INSTANCE);
                 var presentation = ViewableJson.of(instance, config);
                 var drawsMap = presentation.fields().stream().anyMatch(field -> "map-drawing".equals(field.kind()));
-                ObjectNode frame = drawsMap ? mapper.valueToTree(map) : mapper.createObjectNode();
+                if (!drawsMap) frame = mapper.createObjectNode();
                 frame.set("presentation", mapper.valueToTree(presentation));
                 writeJson(ex, 200, frame);
                 return;
             }
-            ObjectNode frame = mapper.valueToTree(map);
             var record = map.source() == null ? null : map.source().record();
             if (record != null) {
                 var link = frame.putObject("sourceCard");
@@ -377,7 +403,10 @@ public class ViewableHttpServer {
                 link.put("name", record.id());
             }
             writeJson(ex, 200, frame);
+        } catch (IllegalArgumentException invalid) {
+            writeJson(ex, 400, Map.of("error", String.valueOf(invalid.getMessage())));
         } catch (Exception failure) {
+            log.warn("Could not open the map for {}: {}", id, failure.getMessage());
             writeJson(ex, 500, Map.of("error", String.valueOf(failure.getMessage())));
         }
     }
@@ -571,6 +600,15 @@ public class ViewableHttpServer {
                                         "sharedValueConnection", ConnectionRule.Kind.SHARED_VALUE.supports(choice.field())))
                                 .toList()));
             }
+            if (first != null && (path == null || path.isBlank())) {
+                for (var input : store.openMapInputs(address, first, address.type())) {
+                    var offer = QuizMapClue.offer(input);
+                    if (offer != null) {
+                        out.add(Map.of("name", offer.field(), "label", offer.field(), "kind", "on-demand",
+                                "expandable", false, "mapOptions", offer));
+                    }
+                }
+            }
             writeJson(ex, 200, out);
         } catch (Exception e) {
             writeJson(ex, 500, Map.of("error", String.valueOf(e.getMessage())));
@@ -627,14 +665,7 @@ public class ViewableHttpServer {
 
     private void handleQuizSetup(HttpExchange ex) throws IOException {
         if (!quizMethod(ex, "GET")) return;
-        String type = queryParam(ex, "type");
-        try {
-            writeJson(ex, 200, type == null || type.isBlank()
-                    ? savedQuizzes.setup() : savedQuizzes.mapSetup(addressed(ex, type)));
-        } catch (Exception failure) {
-            log.warn("Could not read quiz map choices for {}", type, failure);
-            writeJson(ex, 500, Map.of("error", "Could not read the map choices for this class."));
-        }
+        writeJson(ex, 200, savedQuizzes.setup());
     }
 
     private void handleSaveQuiz(HttpExchange ex) throws IOException {
@@ -716,15 +747,15 @@ public class ViewableHttpServer {
         }
     }
 
-    private void handleQuizMapLand(HttpExchange ex) throws IOException {
+    private void handleQuizMapLayer(HttpExchange ex) throws IOException {
         if (!quizMethod(ex, "GET")) return;
         try {
-            var land = savedQuizzes.mapLand(queryParam(ex, "run"), intParam(ex, "layer", -1));
-            if (land == null) {
+            var layer = savedQuizzes.mapLayer(queryParam(ex, "run"), intParam(ex, "layer", -1));
+            if (layer == null) {
                 writeJson(ex, 404, Map.of("error", "This map clue is no longer available."));
                 return;
             }
-            writeJson(ex, 200, land);
+            writeJson(ex, 200, layer);
         } catch (IOException | RuntimeException failure) {
             writeJson(ex, 500, Map.of("error", "Could not load the map clue."));
         }

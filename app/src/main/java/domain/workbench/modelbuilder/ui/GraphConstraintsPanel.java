@@ -546,7 +546,6 @@ final class GraphConstraintsPanel extends JPanel {
         run.setVisible(false);
     }
 
-    ClassHeaderEditor classHeader() { return header; }
 
     List<Consumer<GeneratedClassModel>> draftSections() {
         return List.of(header::writeEdits, identityEditor::writeEdits,

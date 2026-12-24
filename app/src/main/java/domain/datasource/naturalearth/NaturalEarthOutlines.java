@@ -61,7 +61,7 @@ public final class NaturalEarthOutlines {
             Map.entry("Navassa Island", "um"), Map.entry("Palmyra Atoll", "um"), Map.entry("Kingman Reef", "um"));
 
     /** One ring of [longitude, latitude] points; the first ring of a polygon is its outline.
-     *  {@code part} is the Natural Earth subunit it comes from. */
+     *  {@code part} names the Natural Earth feature it comes from. */
     public record Ring(List<double[]> points, boolean hole, String part, String continent) {
         public Ring(List<double[]> points, boolean hole, String part) {
             this(points, hole, part, "");
@@ -100,23 +100,16 @@ public final class NaturalEarthOutlines {
                 uncoded.add(feature.path("properties").path("SUBUNIT").asText());
                 continue;
             }
-            var rings = shapes.computeIfAbsent(code, ignored -> new ArrayList<>());
             String part = feature.path("properties").path("SUBUNIT").asText();
             String continent = feature.path("properties").path("CONTINENT").asText();
-            JsonNode geometry = feature.path("geometry");
-            int firstRing = rings.size();
-            switch (geometry.path("type").asText()) {
-                case "Polygon" -> addPolygon(rings, geometry.path("coordinates"), part, continent);
-                case "MultiPolygon" -> geometry.path("coordinates")
-                        .forEach(polygon -> addPolygon(rings, polygon, part, continent));
-                default -> { }
-            }
+            var rings = geometryRings(feature.path("geometry"), part, continent);
+            shapes.computeIfAbsent(code, ignored -> new ArrayList<>()).addAll(rings);
             var properties = feature.path("properties");
             var longitude = properties.path("LABEL_X");
             var latitude = properties.path("LABEL_Y");
             String name = properties.path("NAME").asText();
             if (!name.isBlank() && longitude.isNumber() && latitude.isNumber()) {
-                double area = rings.subList(firstRing, rings.size()).stream().filter(ring -> !ring.hole())
+                double area = rings.stream().filter(ring -> !ring.hole())
                         .mapToDouble(ring -> Math.abs(area(ring.points()))).sum();
                 if (area > labelAreas.getOrDefault(code, 0.0)) {
                     labelAreas.put(code, area);
@@ -135,6 +128,17 @@ public final class NaturalEarthOutlines {
             if (value.length() == 2 && Character.isLetter(value.charAt(0))) return value.toLowerCase(Locale.ROOT);
         }
         return "";
+    }
+
+    static List<Ring> geometryRings(JsonNode geometry, String part, String continent) {
+        var rings = new ArrayList<Ring>();
+        switch (geometry.path("type").asText()) {
+            case "Polygon" -> addPolygon(rings, geometry.path("coordinates"), part, continent);
+            case "MultiPolygon" -> geometry.path("coordinates")
+                    .forEach(polygon -> addPolygon(rings, polygon, part, continent));
+            default -> { }
+        }
+        return rings;
     }
 
     private static void addPolygon(List<Ring> rings, JsonNode polygon, String part, String continent) {
@@ -213,7 +217,7 @@ public final class NaturalEarthOutlines {
         return rings.stream().flatMap(ring -> ring.points().stream()).toList();
     }
 
-    private static UnaryOperator<double[]> projection(List<double[]> points) {
+    private static Projection projection(List<double[]> points) {
         double minLon = 180, maxLon = -180, minLat = 90, maxLat = -90;
         for (double[] p : points) {
             minLon = Math.min(minLon, p[0]); maxLon = Math.max(maxLon, p[0]);
@@ -227,8 +231,12 @@ public final class NaturalEarthOutlines {
             for (double[] p : points) sumLat += p[1];
             midLat = points.isEmpty() ? 0 : sumLat / points.size();
         }
-        double cos = Math.cos(Math.toRadians(midLat));
-        return p -> {
+        return new Projection(wraps, south, north, Math.cos(Math.toRadians(midLat)));
+    }
+
+    private record Projection(boolean wraps, boolean south, boolean north, double cos)
+            implements UnaryOperator<double[]> {
+        @Override public double[] apply(double[] p) {
             double lon = wraps && p[0] < 0 ? p[0] + 360 : p[0];
             if (south || north) {
                 double r = south ? 90 + p[1] : 90 - p[1];
@@ -236,7 +244,16 @@ public final class NaturalEarthOutlines {
                 return new double[]{r * Math.sin(theta), south ? -r * Math.cos(theta) : r * Math.cos(theta)};
             }
             return new double[]{lon * cos, -p[1]};
-        };
+        }
+
+        double[] location(double x, double y) {
+            if (south || north) {
+                double latitude = south ? Math.hypot(x, y) - 90 : 90 - Math.hypot(x, y);
+                return new double[]{Math.toDegrees(Math.atan2(x, south ? -y : y)), latitude};
+            }
+            double longitude = x / cos;
+            return new double[]{Math.IEEEremainder(longitude, 360), -y};
+        }
     }
 
     private static List<Ring> project(List<Ring> rings, UnaryOperator<double[]> projection) {
@@ -246,7 +263,23 @@ public final class NaturalEarthOutlines {
 
     /** A country outline and its surrounding boundaries in the same viewport. */
     public record MapFrame(String viewBox, String outline, List<String> land, List<String> outsideFrame,
-                           List<MapViewOperation.Label> labels) { }
+                           List<MapViewOperation.Label> labels, FrameGrid grid) { }
+
+    /** One geographic transform for the outlines, raster background and labels in a frame. */
+    record FrameGrid(Projection projection, double left, double top, double scale, double height)
+            implements UnaryOperator<double[]> {
+        @Override public double[] apply(double[] point) { return fromProjected(projection.apply(point)); }
+
+        double[] fromProjected(double[] point) {
+            return new double[]{(point[0] - left) * scale, (point[1] - top) * scale};
+        }
+
+        double[] location(double x, double y) {
+            return projection.location(left + x / scale, top + y / scale);
+        }
+
+        int width() { return SIZE; }
+    }
 
     /** A local view in which the source point is centered. */
     public record PointFrame(String viewBox, List<Double> point, List<String> land) { }
@@ -345,10 +378,14 @@ public final class NaturalEarthOutlines {
     }
 
     public static MapFrame countryMap(Shapes shapes, String code) {
-        List<Ring> country = shapes.countryRings(code);
-        if (country.isEmpty()) return null;
-        var projection = projection(ringPoints(country));
-        var framed = frame(project(country, projection));
+        return areaMap(shapes, shapes.countryRings(code), code);
+    }
+
+    /** Frames any sourced area over the shared basemap. */
+    static MapFrame areaMap(Shapes shapes, List<Ring> outline, String excludedCountry) {
+        if (outline.isEmpty()) return null;
+        var projection = projection(ringPoints(outline));
+        var framed = frame(project(outline, projection));
         double[] focus = bounds(framed.drawn().stream().flatMap(ring -> ring.points().stream()).toList());
         double width = focus[2] - focus[0], height = focus[3] - focus[1];
         double frameWidth = 1.36 * Math.max(width, height * 1.15);
@@ -356,20 +393,37 @@ public final class NaturalEarthOutlines {
         double left = (focus[0] + focus[2] - frameWidth) / 2;
         double top = (focus[1] + focus[3] - frameHeight) / 2;
         double scale = SIZE / frameWidth;
-        UnaryOperator<double[]> canvas = p -> new double[]{(p[0] - left) * scale, (p[1] - top) * scale};
         double canvasHeight = frameHeight * scale;
+        var grid = new FrameGrid(projection, left, top, scale, canvasHeight);
         boolean sparse = framed.drawn().stream().filter(ring -> !ring.hole())
                 .mapToDouble(ring -> Math.abs(area(ring.points())) * scale * scale)
                 .max().orElse(0) < SPARSE_AREA;
         var land = new ArrayList<String>();
         shapes.byCode().forEach((other, rings) -> {
-            if (code.equals(other)) return;
-            String boundary = mapPath(project(rings, projection), canvas, canvasHeight, false);
+            if (other.equals(excludedCountry)) return;
+            String boundary = mapPath(project(rings, projection), grid::fromProjected, canvasHeight, false);
             if (!boundary.isEmpty()) land.add(boundary);
         });
         return new MapFrame("0 0 " + SIZE + " " + number(canvasHeight),
-                mapPath(framed.drawn(), canvas, canvasHeight, sparse), List.copyOf(land), framed.omitted(),
-                labels(shapes, point -> canvas.apply(projection.apply(point)), canvasHeight));
+                mapPath(framed.drawn(), grid::fromProjected, canvasHeight, sparse), List.copyOf(land), framed.omitted(),
+                labels(shapes, grid, canvasHeight), grid);
+    }
+
+    /** The answer's geographic rings in the map frame, including holes. */
+    static java.awt.Shape countryArea(Shapes shapes, String code, FrameGrid grid) {
+        var area = new java.awt.geom.Path2D.Double(java.awt.geom.Path2D.WIND_EVEN_ODD);
+        for (var ring : shapes.countryRings(code)) {
+            var points = ring.points();
+            if (points.size() < 3) continue;
+            var first = grid.apply(points.getFirst());
+            area.moveTo(first[0], first[1]);
+            for (int i = 1; i < points.size(); i++) {
+                var point = grid.apply(points.get(i));
+                area.lineTo(point[0], point[1]);
+            }
+            area.closePath();
+        }
+        return area;
     }
 
     static List<String> continents(Shapes shapes, String code) {
@@ -394,17 +448,14 @@ public final class NaturalEarthOutlines {
     static MapFrame worldMap(Shapes shapes, String code) {
         var selected = shapes.countryRings(code);
         return selected.isEmpty() ? null : wideCountryMap(shapes, code, selected,
-                point -> new double[]{point[0], -point[1]}, -180, -90, 360, 180);
+                new Projection(false, false, false, 1), -180, -90, 360, 180);
     }
 
     private static MapFrame wideCountryMap(Shapes shapes, String code, List<Ring> selected,
-            UnaryOperator<double[]> projection, double left, double top, double width, double height) {
+            Projection projection, double left, double top, double width, double height) {
         double scale = SIZE / width;
         double canvasHeight = height * scale;
-        UnaryOperator<double[]> canvas = point -> {
-            var p = projection.apply(point);
-            return new double[]{(p[0] - left) * scale, (p[1] - top) * scale};
-        };
+        var canvas = new FrameGrid(projection, left, top, scale, canvasHeight);
         var land = new ArrayList<String>();
         // Keep the basemap continuous, including the rest of a transcontinental country.
         shapes.byCode().values().forEach(rings -> {
@@ -415,7 +466,7 @@ public final class NaturalEarthOutlines {
         var outside = shapes.countryRings(code).stream().filter(ring -> !selected.contains(ring))
                 .map(Ring::part).distinct().toList();
         return new MapFrame("0 0 " + SIZE + " " + number(canvasHeight), outline, List.copyOf(land), outside,
-                labels(shapes, canvas, canvasHeight));
+                labels(shapes, canvas, canvasHeight), canvas);
     }
 
     private static List<MapViewOperation.Label> labels(Shapes shapes, UnaryOperator<double[]> canvas, double height) {
