@@ -59,6 +59,7 @@ public final class NaturalEarthDatasourceProvider implements DatasourceProvider 
     private record Country() implements MapViewOperation {
         @Override public String id() { return COUNTRY; }
         @Override public String displayName() { return "NaturalEarth.country"; }
+        @Override public String argumentName() { return "isoCode"; }
         @Override public Optional<ParameterDescriptor> fieldArgument() {
             return Optional.of(new ParameterDescriptor(CODE_FIELD, "ISO country code", ParameterDescriptor.Kind.MODEL_FIELD,
                     true, "", List.of(), "The saved two-letter ISO country code, such as HU."));
@@ -70,26 +71,110 @@ public final class NaturalEarthDatasourceProvider implements DatasourceProvider 
                     .filter(shapes -> !shapes.countryRings(code).isEmpty()).isPresent();
         }
 
+        @Override public List<InstanceField> instanceFields() {
+            return List.of(new InstanceField("map", ResultFieldKind.IMAGE),
+                    new InstanceField("isoCode", ResultFieldKind.TEXT),
+                    new InstanceField("name", ResultFieldKind.TEXT),
+                    new InstanceField("latitude", ResultFieldKind.NUMBER),
+                    new InstanceField("longitude", ResultFieldKind.NUMBER),
+                    new InstanceField("bounds", ResultFieldKind.TEXT),
+                    new InstanceField("source", ResultFieldKind.LINK));
+        }
+
+        private static final Extent COUNTRY_FRAME = new Extent("country", "Country");
+        private static final Extent CONTINENT_FRAME = new Extent("continent", "Continent");
+        private static final Extent WORLD_FRAME = new Extent("world", "World");
+        private static final String NAMED_CONTINENT = "continent:";
+        private static final List<Extent> BLIND_EXTENTS = java.util.stream.Stream.concat(
+                java.util.stream.Stream.of(COUNTRY_FRAME, CONTINENT_FRAME, WORLD_FRAME),
+                NaturalEarthOutlines.CONTINENTS.stream().map(Country::continentExtent)).toList();
+
+        private static Extent continentExtent(String name) {
+            return new Extent(NAMED_CONTINENT + name, name);
+        }
+
+        @Override public List<Extent> extents(String value, SourceRuntimeServices services) throws IOException {
+            String code = countryCode(value);
+            var shapes = services.require(ID, NaturalEarthData.class).cachedShapes().orElse(null);
+            if (code == null || shapes == null || shapes.countryRings(code).isEmpty()) return List.of();
+            var continents = NaturalEarthOutlines.continents(shapes, code);
+            var result = new ArrayList<Extent>();
+            result.add(COUNTRY_FRAME);
+            if (continents.size() == 1) result.add(CONTINENT_FRAME);
+            else continents.stream().map(Country::continentExtent).forEach(result::add);
+            result.add(WORLD_FRAME);
+            return List.copyOf(result);
+        }
+
+        @Override public List<Extent> blindExtents() { return BLIND_EXTENTS; }
+
+        @Override public boolean supportsBlindExtent(String value, String extent, SourceRuntimeServices services)
+                throws IOException {
+            String code = countryCode(value);
+            var shapes = services.require(ID, NaturalEarthData.class).cachedShapes().orElse(null);
+            if (code == null || shapes == null || shapes.countryRings(code).isEmpty()) return false;
+            if (extent.equals(COUNTRY_FRAME.id()) || extent.equals(WORLD_FRAME.id())) return true;
+            return continent(shapes, code, extent) != null;
+        }
+
+        private static String continent(NaturalEarthOutlines.Shapes shapes, String code, String extent) {
+            var continents = NaturalEarthOutlines.continents(shapes, code);
+            if (extent.equals(CONTINENT_FRAME.id())) return continents.size() == 1 ? continents.getFirst() : null;
+            if (!extent.startsWith(NAMED_CONTINENT)) return null;
+            String name = extent.substring(NAMED_CONTINENT.length());
+            return continents.contains(name) ? name : null;
+        }
+
         @Override public Result open(String value, SourceRuntimeServices services) throws IOException {
+            return open(value, COUNTRY_FRAME.id(), services);
+        }
+
+        @Override public Result open(String value, String extent, SourceRuntimeServices services) throws IOException {
             String code = countryCode(value);
             if (code == null) return null;
-            var data = services.require(ID, NaturalEarthData.class);
-            var shapes = data.cachedShapes().orElse(null);
-            var map = shapes == null ? null : NaturalEarthOutlines.countryMap(shapes, code);
+            var shapes = services.require(ID, NaturalEarthData.class).cachedShapes().orElse(null);
+            if (shapes == null) return null;
+            var map = switch (extent) {
+                case "", "country" -> NaturalEarthOutlines.countryMap(shapes, code);
+                case "world" -> NaturalEarthOutlines.worldMap(shapes, code);
+                default -> {
+                    String continent = continent(shapes, code, extent);
+                    yield continent == null ? null : NaturalEarthOutlines.continentMap(shapes, code, continent);
+                }
+            };
             if (map == null) return null;
+            var fields = new java.util.LinkedHashMap<String, Object>();
+            fields.put("isoCode", code.toUpperCase(Locale.ROOT));
+            fields.put("bounds", shapes.countryBounds(code));
+            fields.put("source", boundarySource().url());
+            var label = shapes.labels().get(code);
+            if (label != null) {
+                fields.put("name", label.name());
+                fields.put("latitude", label.latitude());
+                fields.put("longitude", label.longitude());
+            }
             return new Result(map.viewBox(), null, map.land(), new Area(map.outline(), null),
-                    null, null, map.outsideFrame(), boundarySource(), null);
+                    null, null, map.outsideFrame(), boundarySource(), null).withInstanceFields(fields, map.labels());
         }
     }
 
     private record Settlement() implements MapViewOperation {
         @Override public String id() { return SETTLEMENT; }
         @Override public String displayName() { return "NaturalEarth.settlement"; }
+        @Override public String argumentName() { return "wikidataId"; }
         @Override public String argumentLabel() { return "Saved Wikidata ID"; }
 
-        @Override public boolean available(String qid, SourceRuntimeServices services) {
-            var data = services.require(ID, NaturalEarthData.class);
-            return !data.downloads() && services.require(ID, SettlementMapPoints.class).match(qid) != null;
+        @Override public List<InstanceField> instanceFields() {
+            return List.of(new InstanceField("map", ResultFieldKind.IMAGE),
+                    new InstanceField("latitude", ResultFieldKind.NUMBER),
+                    new InstanceField("longitude", ResultFieldKind.NUMBER),
+                    new InstanceField("source", ResultFieldKind.LINK),
+                    new InstanceField("contextSource", ResultFieldKind.LINK));
+        }
+
+        @Override public boolean available(String qid, SourceRuntimeServices services) throws IOException {
+            return services.require(ID, SettlementMapPoints.class).match(qid) != null
+                    && services.require(ID, NaturalEarthData.class).cachedShapes().isPresent();
         }
 
         @Override public Result open(String qid, SourceRuntimeServices services) throws IOException {
@@ -99,7 +184,9 @@ public final class NaturalEarthDatasourceProvider implements DatasourceProvider 
             if (shapes == null) return null;
             var map = NaturalEarthOutlines.pointMap(shapes, point.longitude(), point.latitude());
             var source = new Source(point.sourceLabel(), point.sourceUrl(), null);
-            return new Result(map.viewBox(), null, map.land(), null, map.point(), null, List.of(), source, boundarySource());
+            return new Result(map.viewBox(), null, map.land(), null, map.point(), null, List.of(), source, boundarySource())
+                    .withInstanceFields(citedFields(source, Map.of("latitude", point.latitude(),
+                            "longitude", point.longitude())), List.of());
         }
     }
 
@@ -112,8 +199,15 @@ public final class NaturalEarthDatasourceProvider implements DatasourceProvider 
 
         @Override public String id() { return RIVER; }
         @Override public String displayName() { return "NaturalEarth.river"; }
+        @Override public String argumentName() { return "wikidataId"; }
         @Override public String argumentLabel() { return "Saved Wikidata ID"; }
         @Override public List<ParameterDescriptor> contextArguments() { return CONTEXT_ARGUMENTS; }
+
+        @Override public List<InstanceField> instanceFields() {
+            return List.of(new InstanceField("map", ResultFieldKind.IMAGE),
+                    new InstanceField("source", ResultFieldKind.LINK),
+                    new InstanceField("contextSource", ResultFieldKind.LINK));
+        }
 
         @Override public boolean available(String qid, SourceRuntimeServices services) throws IOException {
             return NaturalEarthRiverCourses.bundled().courses().containsKey(qid)
@@ -138,7 +232,8 @@ public final class NaturalEarthDatasourceProvider implements DatasourceProvider 
                 if (feature != null) features.add(feature);
             }
             return new Result(map.viewBox(), null, map.land(), null, null, map.course(),
-                    List.of(), source, boundarySource(), List.copyOf(features));
+                    List.of(), source, boundarySource(), List.copyOf(features))
+                    .withInstanceFields(citedFields(source, Map.of()), List.of());
         }
 
         private static Feature feature(LinkedCard link, NaturalEarthOutlines.CourseFrame map,
@@ -158,6 +253,14 @@ public final class NaturalEarthDatasourceProvider implements DatasourceProvider 
             }
             return null;
         }
+    }
+
+    /** A method's own values plus its declared source and context-source links. */
+    private static Map<String, Object> citedFields(MapViewOperation.Source source, Map<String, Object> values) {
+        var fields = new java.util.LinkedHashMap<String, Object>(values);
+        if (source.url() != null) fields.put("source", source.url());
+        fields.put("contextSource", boundarySource().url());
+        return fields;
     }
 
     private static MapViewOperation.Source boundarySource() {

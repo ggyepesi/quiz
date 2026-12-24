@@ -40,6 +40,15 @@ public final class QuizGenerator {
     static Quiz generate(ViewableStore store, ViewableStore.Address address, String group,
             List<String> promptFields, List<String> answerFields, int n, HintField hint,
             boolean allOptions, boolean hideQueryLinks, boolean hideAnswerLinks) throws Exception {
+        return generate(store, address, group, promptFields, answerFields, n, hint,
+                allOptions, hideQueryLinks, hideAnswerLinks, null, null);
+    }
+
+    static Quiz generate(ViewableStore store, ViewableStore.Address address, String group,
+            List<String> promptFields, List<String> answerFields, int n, HintField hint,
+            boolean allOptions, boolean hideQueryLinks, boolean hideAnswerLinks,
+            QuizMapClue.Prepared map, QuizMapClue.Run maps)
+            throws Exception {
 
         String type = address.toString();
 
@@ -54,9 +63,9 @@ public final class QuizGenerator {
 
         Collection<Viewable> all = store.members(address, group);
         var renderer = store.renderer(address);
-        String prompt = fieldLabels(renderer, all, promptFields);
+        String prompt = map == null ? fieldLabels(renderer, all, promptFields) : "Blind map";
         String ask = fieldLabels(renderer, all, answerFields);
-        if (all == null || promptFields.isEmpty() || answerFields.isEmpty()) {
+        if (all == null || (map == null && promptFields.isEmpty()) || answerFields.isEmpty()) {
             return new Quiz(type, prompt, ask, List.of());
         }
 
@@ -64,7 +73,8 @@ public final class QuizGenerator {
         // one of them. For a collection answer field (e.g. sharesBorderWith) the
         // question asks about ONE member, and the other members are excluded
         // from the distractor pool so they aren't offered as wrong answers.
-        record Entry(List<ViewableView.Field> prompts, String answer, Set<String> exclude, ViewableView.Field clue) {}
+        record Prompt(List<ViewableView.Field> fields, String mapArgument) { }
+        record Entry(Prompt prompt, String answer, Set<String> exclude, ViewableView.Field clue) { }
 
         // A single answer field can be image-valued -> render options as
         // pictures; and if it's a collection, we quiz one member at a time.
@@ -91,9 +101,9 @@ public final class QuizGenerator {
                     prompts.add(fv);
                 }
             }
-            if (prompts.isEmpty()) {
-                continue;
-            }
+            String mapArgument = map == null ? null : map.argument(q);
+            if (map == null ? prompts.isEmpty() : mapArgument == null) continue;
+            var questionPrompt = new Prompt(prompts, mapArgument);
 
             String answer;
             Set<String> exclude;
@@ -144,11 +154,11 @@ public final class QuizGenerator {
                 var presentation = answerPresentation(renderer, type, q, answerFields, answer, hideAnswerLinks);
                 if (presentation != null) renderedAnswers.put(answer, presentation);
             }
-            entries.add(new Entry(prompts, answer, exclude, hint == null ? null : hint.render(renderer, type, q)));
+            entries.add(new Entry(questionPrompt, answer, exclude, hint == null ? null : hint.render(renderer, type, q)));
         }
 
-        var alternatives = new java.util.HashMap<List<ViewableView.Field>, List<Entry>>();
-        for (Entry entry : entries) alternatives.computeIfAbsent(entry.prompts(), ignored -> new ArrayList<>()).add(entry);
+        var alternatives = new java.util.HashMap<Prompt, List<Entry>>();
+        for (Entry entry : entries) alternatives.computeIfAbsent(entry.prompt(), ignored -> new ArrayList<>()).add(entry);
 
         List<String> pool = new ArrayList<>(answerPool);
         Collections.shuffle(entries, R);
@@ -156,12 +166,12 @@ public final class QuizGenerator {
         List<Quiz.Question> questions = new ArrayList<>();
 
         boolean hasImages = !answerImages.isEmpty();
-        var asked = new java.util.HashSet<List<ViewableView.Field>>();
+        var asked = new java.util.HashSet<Prompt>();
 
         for (int i = 0; i < entries.size() && questions.size() < n; i++) {
             Entry e = entries.get(i);
-            if (!asked.add(e.prompts())) continue;
-            var matching = alternatives.get(e.prompts());
+            if (!asked.add(e.prompt())) continue;
+            var matching = alternatives.get(e.prompt());
             Set<String> correct = new LinkedHashSet<>();
             matching.forEach(entry -> correct.addAll(entry.exclude()));
             QuizHints.Clue<ViewableView.Field> clue = null;
@@ -174,8 +184,9 @@ public final class QuizGenerator {
                         matching.stream().map(Entry::clue));
                 clue = QuizHints.choose(candidates.iterator(), java.util.function.Function.identity());
             }
+            var display = maps == null ? e.prompt().fields() : List.of(map.clue(maps, e.prompt().mapArgument()));
             if (allOptions) {
-                questions.add(new Quiz.Question(e.prompts(), null, e.answer(), null, clue, List.copyOf(correct), null));
+                questions.add(new Quiz.Question(display, null, e.answer(), null, clue, List.copyOf(correct), null));
                 continue;
             }
             List<String> opts = FixedChoiceOptions.choose(
@@ -189,7 +200,7 @@ public final class QuizGenerator {
             }
             var optionFields = opts.stream().anyMatch(renderedAnswers::containsKey)
                     ? opts.stream().map(renderedAnswers::get).toList() : null;
-            questions.add(new Quiz.Question(e.prompts(), opts, e.answer(), optImages, clue, null, optionFields));
+            questions.add(new Quiz.Question(display, opts, e.answer(), optImages, clue, null, optionFields));
         }
 
         var choices = allOptions ? pool.stream().sorted(String.CASE_INSENSITIVE_ORDER).map(value ->

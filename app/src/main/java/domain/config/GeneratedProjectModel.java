@@ -1,6 +1,9 @@
 package domain.config;
 
+import com.fasterxml.jackson.annotation.JsonGetter;
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonSetter;
 import domain.datasource.graph.GraphDiscoveryConfiguration;
 import domain.datasource.schema.FieldType;
 
@@ -40,9 +43,10 @@ public class GeneratedProjectModel {
     @com.fasterxml.jackson.annotation.JsonInclude(
             com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
     private final List<TextSource> textSources = new ArrayList<>();
-    @com.fasterxml.jackson.annotation.JsonInclude(
-            com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+    @JsonIgnore
     private final List<DatasourceClass> datasourceClasses = new ArrayList<>();
+    @JsonIgnore
+    private List<DatasourceClass> systemDatasourceClasses;
 
     @com.fasterxml.jackson.annotation.JsonInclude(
             com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
@@ -516,15 +520,44 @@ public class GeneratedProjectModel {
                 .map(EntityKindRule::copy).forEach(entityKindRules::add);
     }
 
-    public List<DatasourceClass> datasourceClasses() { return List.copyOf(datasourceClasses); }
+    /** Saved and hashed: the project's own and imported classes, never the system classes added on read. */
+    @JsonGetter("datasourceClasses")
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    private List<DatasourceClass> declaredDatasourceClasses() { return List.copyOf(datasourceClasses); }
+
+    /** The project's classes plus the system classes every project has without an import. */
+    @JsonIgnore
+    public List<DatasourceClass> datasourceClasses() {
+        if (DatasourceClass.SYSTEM_MODEL.equalsIgnoreCase(name())) return List.copyOf(datasourceClasses);
+        var shared = systemDatasourceClasses == null
+                ? GeneratedProjectModelStore.packagedDatasourceClasses() : systemDatasourceClasses;
+        List<DatasourceClass> effective = new ArrayList<>(datasourceClasses);
+        for (DatasourceClass declaration : shared) {
+            if (findClass(declaration.name()) == null && effective.stream().noneMatch(existing ->
+                    existing.name().equals(declaration.name()) || existing.providerId().equals(declaration.providerId()))) {
+                effective.add(declaration);
+            }
+        }
+        return List.copyOf(effective);
+    }
+
+    @JsonSetter("datasourceClasses")
+    private void readDatasourceClasses(List<DatasourceClass> classes) {
+        datasourceClasses.clear();
+        if (classes != null) datasourceClasses.addAll(classes);
+    }
+
+    void systemDatasourceClasses(List<DatasourceClass> classes) {
+        systemDatasourceClasses = List.copyOf(classes);
+    }
 
     public DatasourceClass findDatasourceClass(String name) {
-        return datasourceClasses.stream().filter(declaration -> declaration.name().equals(name))
+        return datasourceClasses().stream().filter(declaration -> declaration.name().equals(name))
                 .findFirst().orElse(null);
     }
 
     public DatasourceClass.Method datasourceMethod(String providerId, String operationId) {
-        return datasourceClasses.stream().filter(declaration -> declaration.providerId().equals(providerId))
+        return datasourceClasses().stream().filter(declaration -> declaration.providerId().equals(providerId))
                 .flatMap(declaration -> declaration.methods().stream())
                 .filter(method -> method.operationId().equals(operationId)).findFirst().orElse(null);
     }
@@ -702,6 +735,7 @@ public class GeneratedProjectModel {
         this.textSources.addAll(other.textSources);
         this.datasourceClasses.clear();
         this.datasourceClasses.addAll(other.datasourceClasses);
+        this.systemDatasourceClasses = other.systemDatasourceClasses;
         this.groupTemplates.clear();
         this.groupTemplates.addAll(other.groupTemplates);
         this.groupedMapTemplates.clear();
@@ -833,8 +867,11 @@ public class GeneratedProjectModel {
             domain.datasource.api.SourceBinding binding = bindings.get(i);
             if (binding == null) continue;
             domain.datasource.api.SourceBindingTarget target = binding.target();
-            String expectedPath = target.scope() == domain.datasource.api.BindingScope.FIELD_VALUE
-                    ? path : "";
+            String expectedPath = switch (target.scope()) {
+                case FIELD_VALUE -> path;
+                case CLASS_ACTION -> target.fieldPath();
+                default -> "";
+            };
             if (owner.equals(target.className()) && expectedPath.equals(target.fieldPath())) {
                 continue;
             }
@@ -1294,6 +1331,7 @@ public class GeneratedProjectModel {
             if (source != null) c.textSources.add(source.copy());
         }
         c.datasourceClasses.addAll(datasourceClasses);
+        c.systemDatasourceClasses = systemDatasourceClasses;
         c.groupTemplates.addAll(groupTemplates);
         c.groupedMapTemplates.addAll(groupedMapTemplates);
         c.groupedMapUses.addAll(groupedMapUses);
@@ -1332,6 +1370,7 @@ public class GeneratedProjectModel {
         authored.selections.removeIf(Selection::isImported);
         authored.textSources.removeIf(TextSource::isImported);
         authored.datasourceClasses.removeIf(DatasourceClass::isImported);
+        authored.systemDatasourceClasses(List.of());
         authored.entityKindRules.removeIf(EntityKindRule::isImported);
         authored.entityRepresentationRules.removeIf(
                 EntityRepresentationRule::isImported);

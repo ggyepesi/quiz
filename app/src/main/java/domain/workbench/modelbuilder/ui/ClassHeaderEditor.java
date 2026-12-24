@@ -3,6 +3,11 @@ package domain.workbench.modelbuilder.ui;
 import objectview.utils.swing.GridBagUtils;
 import domain.config.ClassConfigurationProjection;
 import domain.config.DatasourceClass;
+import domain.config.DatasourceResultViews;
+import domain.DomainSchemas;
+import objectview.field.ViewableContractFieldSet;
+import objectview.viewconfig.ViewConfig;
+import objectview.viewconfig.ViewConfigEditor;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedProjectModel;
 import domain.config.ClassExtensionRules;
@@ -11,7 +16,6 @@ import domain.datasource.Datasources;
 import domain.datasource.api.DatasourceRegistry;
 import domain.datasource.api.MapViewOperation;
 import domain.datasource.api.SourceBinding;
-import domain.datasource.api.SourceRecipe;
 import process.swing.Dialogs;
 
 import javax.swing.BorderFactory;
@@ -29,9 +33,11 @@ import java.awt.Component;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
+import java.awt.event.ItemEvent;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -57,8 +63,16 @@ final class ClassHeaderEditor extends JPanel {
     private final JComboBox<String> baseClass = new JComboBox<>();
     private final JCheckBox excludeFromQuiz = new JCheckBox("Hide as quiz input");
     private final JCheckBox groupMembersOnly = new JCheckBox("Show only in groups");
+    private final JComboBox<String> mapDatasource = new JComboBox<>();
+    private final JTextField mapFieldName = new JTextField(18);
+    private FormRow mapFieldNameRow;
+    private boolean showingMapSettings;
+    private boolean editorEditable = true;
     private final JComboBox<String> mapMethod = new JComboBox<>();
-    private final JButton mapDeclaration = new JButton("Open method declaration");
+    private final JButton mapDeclaration = DatasourceClassEditor.methodLink();
+    private final JButton editMapView = new JButton("Edit result view…");
+    private FormRow mapViewRow;
+    private com.fasterxml.jackson.databind.JsonNode mapView;
     private FormRow mapDeclarationRow;
     private Consumer<DatasourceClass.Method> onMapDeclaration = ignored -> { };
     private final JComboBox<String> mapArgumentField = new JComboBox<>();
@@ -125,32 +139,69 @@ final class ClassHeaderEditor extends JPanel {
         groupMembersOnly.setToolTipText("Show these records in their groups. Hide the standalone class in the instances window, web app and QuizApp.");
         GridBagUtils.labeledRow(this, c, 4, "Instances:", groupMembersOnly);
 
+        var mapSettings = new JPanel(new GridBagLayout());
+        mapSettings.setBorder(BorderFactory.createTitledBorder("Open map"));
+        GridBagConstraints section = (GridBagConstraints) c.clone();
+        section.gridx = 0;
+        section.gridy = 5;
+        section.gridwidth = 2;
+        section.weightx = 1;
+        add(mapSettings, section);
+
+        mapDatasource.setName("class.openMap.datasource");
+        mapDatasource.addItemListener(event -> {
+            if (!showingMapSettings && event.getStateChange() == ItemEvent.SELECTED) showMapMethods(NO_BASE);
+        });
+        GridBagUtils.labeledRow(mapSettings, c, 0, "Datasource", mapDatasource);
+        mapFieldName.setName("class.openMap.fieldName");
+        mapFieldName.setToolTipText("The name of the link field in the instances view.");
         mapMethod.setName("class.openMap.method");
         mapMethod.setToolTipText("Choose a map method from this project's datasource classes. Use Import class… to bring in a datasource class.");
         mapMethod.setRenderer(new DefaultListCellRenderer() {
             @Override public Component getListCellRendererComponent(JList<?> list, Object value,
                     int index, boolean selected, boolean focused) {
                 var choice = mapMethods.get(value);
-                Object caption = choice == null ? value : choice.declaration().owner().name() + "." + choice.declaration().operationId();
+                Object caption = choice == null ? value : choice.declaration().operationId();
                 return super.getListCellRendererComponent(list, caption, index, selected, focused);
             }
         });
-        mapMethod.addActionListener(event -> refreshQuizAvailability());
-        GridBagUtils.labeledRow(this, c, 5, "Open map method", mapMethod);
-        mapArgumentField.setName("class.openMap.argumentField");
-        mapArgument.setLabelFor(mapArgumentField);
-        GridBagUtils.labeledRow(this, c, 6, mapArgument, mapArgumentField);
-        mapIdentityRow = FormRow.add(this, c, 6, "Argument", mapIdentity);
-        GridBagUtils.labeledRow(this, c, 7, mapResultLabel, mapResult);
-        GridBagUtils.labeledRow(this, c, 8, mapTriggerLabel, mapTrigger);
+        mapMethod.addItemListener(event -> {
+            if (event.getStateChange() != ItemEvent.SELECTED) return;
+            if (!showingMapSettings) {
+                mapView = null;
+                reloadMapArgumentFields(null);
+                reloadMapContextFields(Map.of());
+            }
+            refreshQuizAvailability();
+        });
+        GridBagUtils.labeledRow(mapSettings, c, 1, "Method", mapMethod);
         mapDeclaration.setName("class.openMap.declaration");
         mapDeclaration.addActionListener(event -> {
             var method = mapMethods.get(mapMethod.getSelectedItem());
             if (method != null) onMapDeclaration.accept(method.declaration());
         });
-        mapDeclarationRow = FormRow.add(this, c, 9, "Declaration", mapDeclaration);
+        mapDeclarationRow = FormRow.add(mapSettings, c, 2, "Factory", mapDeclaration);
         mapDeclarationRow.applicable(false);
-        int row = 10;
+        mapFieldNameRow = FormRow.add(mapSettings, c, 3, "Field name", mapFieldName);
+        mapArgumentField.setName("class.openMap.argumentField");
+        mapArgumentField.setRenderer(new DefaultListCellRenderer() {
+            @Override public Component getListCellRendererComponent(JList<?> list, Object value,
+                    int index, boolean selected, boolean focused) {
+                Object caption = clazz != null && value instanceof String field && !NO_BASE.equals(field)
+                        ? clazz.className() + "." + field : value;
+                return super.getListCellRendererComponent(list, caption, index, selected, focused);
+            }
+        });
+        mapArgument.setLabelFor(mapArgumentField);
+        GridBagUtils.labeledRow(mapSettings, c, 4, mapArgument, mapArgumentField);
+        mapIdentityRow = FormRow.add(mapSettings, c, 4, "Argument", mapIdentity);
+        GridBagUtils.labeledRow(mapSettings, c, 5, mapResultLabel, mapResult);
+        GridBagUtils.labeledRow(mapSettings, c, 6, mapTriggerLabel, mapTrigger);
+        editMapView.setName("class.openMap.resultView");
+        editMapView.addActionListener(event -> editMapResultView());
+        mapViewRow = FormRow.add(mapSettings, c, 7, "Field presentation", editMapView);
+        mapViewRow.applicable(false);
+        int row = 8;
         for (var provider : datasources.providers()) {
             for (var operation : provider.operations()) {
                 if (!(operation instanceof MapViewOperation map)) continue;
@@ -159,7 +210,7 @@ final class ClassHeaderEditor extends JPanel {
                     var field = new JComboBox<String>();
                     field.setName("class.openMap." + argument.key());
                     field.setToolTipText(argument.help());
-                    var contextRow = FormRow.add(this, c, row++, argument.label(), field);
+                    var contextRow = FormRow.add(mapSettings, c, row++, argument.label(), field);
                     contextRow.applicable(false);
                     mapContextChoices.put(argument.key(), new ContextChoice(field, contextRow));
                 }
@@ -219,18 +270,42 @@ final class ClassHeaderEditor extends JPanel {
                 }
             }
         }
+        var method = mapMethods.get(selectedMethod);
+        String selectedSource = method == null ? NO_BASE : method.declaration().owner().name();
+        var sources = new DefaultComboBoxModel<String>();
+        sources.addElement(NO_BASE);
+        mapMethods.values().stream().map(choice -> choice.declaration().owner().name())
+                .distinct().sorted().forEach(sources::addElement);
+        sources.setSelectedItem(selectedSource);
+        showingMapSettings = true;
+        try {
+            mapDatasource.setModel(sources);
+            showMapMethods(selectedMethod);
+            mapFieldName.setText(binding == null ? "" : binding.target().fieldPath());
+            mapView = binding == null ? null : value.openMapView();
+            reloadMapArgumentFields(method == null ? null : method.operation().fieldArgument()
+                    .map(argument -> binding.recipe().parameter(argument.key())).orElse(null));
+            reloadMapContextFields(binding == null ? Map.of() : binding.recipe().parameters());
+        } finally {
+            showingMapSettings = false;
+        }
+        refreshQuizAvailability();
+    }
+
+    private void showMapMethods(String selected) {
         var choices = new DefaultComboBoxModel<String>();
         choices.addElement(NO_BASE);
-        mapMethods.keySet().forEach(choices::addElement);
-        if (!NO_BASE.equals(selectedMethod) && !mapMethods.containsKey(selectedMethod)) {
-            choices.addElement(selectedMethod);
-        }
-        choices.setSelectedItem(selectedMethod);
+        mapMethods.forEach((reference, choice) -> {
+            if (choice.declaration().owner().name().equals(mapDatasource.getSelectedItem())) choices.addElement(reference);
+        });
+        if (!NO_BASE.equals(selected) && !mapMethods.containsKey(selected)) choices.addElement(selected);
+        choices.setSelectedItem(selected);
         mapMethod.setModel(choices);
-        var method = mapMethods.get(selectedMethod);
-        reloadMapArgumentFields(method == null ? null : method.operation().fieldArgument()
-                .map(argument -> binding.recipe().parameter(argument.key())).orElse(null));
-        reloadMapContextFields(binding == null ? Map.of() : binding.recipe().parameters());
+        if (!showingMapSettings) {
+            mapView = null;
+            reloadMapArgumentFields(null);
+            reloadMapContextFields(Map.of());
+        }
         refreshQuizAvailability();
     }
 
@@ -269,17 +344,30 @@ final class ClassHeaderEditor extends JPanel {
         mapArgumentField.setModel(choices);
     }
 
+    void editorEditable(boolean editable) {
+        editorEditable = editable;
+        refreshQuizAvailability();
+    }
+
     void refreshQuizAvailability() {
-        boolean editable = clazz != null && !clazz.isImported()
+        boolean editable = editorEditable && clazz != null && !clazz.isImported()
                 && !clazz.classKind().identityFromClassifiedCandidate();
         excludeFromQuiz.setEnabled(editable);
         groupMembersOnly.setEnabled(editable);
+        mapDatasource.setEnabled(editable && mapDatasource.getItemCount() > 1);
         mapMethod.setEnabled(editable && mapMethod.getItemCount() > 1);
         String selected = (String) mapMethod.getSelectedItem();
         var method = mapMethods.get(selected);
         boolean configured = selected != null && !NO_BASE.equals(selected);
+        mapFieldNameRow.applicable(configured);
+        mapFieldName.setEnabled(editable && method != null);
         mapDeclarationRow.applicable(method != null);
-        mapDeclaration.setEnabled(method != null);
+        mapDeclaration.setEnabled(editorEditable && method != null);
+        mapDeclaration.setText(method == null ? "" : DatasourceClassEditor.signature(
+                method.declaration().owner().name(), method.operation(), method.declaration().operationId()));
+        boolean offersResultView = method != null && !method.declaration().owner().instanceFieldIds().isEmpty();
+        mapViewRow.applicable(offersResultView);
+        editMapView.setEnabled(editable && offersResultView);
         var field = method == null ? null : method.operation().fieldArgument().orElse(null);
         mapArgument.setVisible(field != null);
         mapArgumentField.setVisible(field != null);
@@ -296,7 +384,8 @@ final class ClassHeaderEditor extends JPanel {
             choice.row().applicable(context.contains(key));
             choice.field().setEnabled(editable && context.contains(key));
         });
-        mapArgument.setText(field == null ? "" : field.label());
+        mapArgument.setText(field == null ? "" : method.operation().argumentName() + " ←");
+        mapArgument.setToolTipText(field == null ? null : field.label());
         mapArgumentField.setToolTipText(field == null ? null : field.help());
         mapResult.setText(method == null ? "" : method.operation().outputSchema().kind().toString());
         if (method != null && clazz != null) {
@@ -313,7 +402,27 @@ final class ClassHeaderEditor extends JPanel {
         operation.fieldArgument().ifPresent(argument -> addSelectedField(parameters, argument.key(), mapArgumentField));
         operation.contextArguments().forEach(argument ->
                 addSelectedField(parameters, argument.key(), mapContextChoices.get(argument.key()).field()));
-        return OpenMapBinding.bind(owner, new SourceRecipe(method.declaration().owner().providerId(), operation.id(), parameters));
+        return OpenMapBinding.bind(owner, mapFieldName.getText(),
+                method.declaration().recipe(parameters));
+    }
+
+    private void editMapResultView() {
+        var choice = mapMethods.get(mapMethod.getSelectedItem());
+        if (choice == null) return;
+        var declaration = choice.declaration().owner();
+        var schema = DatasourceResultViews.schema(declaration);
+        var config = DatasourceResultViews.read(declaration, mapView);
+        if (config == null) config = new ViewConfig();
+        var editor = new ViewConfigEditor(config);
+        editor.setPreferredSize(new java.awt.Dimension(560, 420));
+        editor.setConfigRows(config, null, DomainSchemas.fieldTypes(type -> schema, declaration.name()),
+                Set.of(ViewableContractFieldSet.DISPLAY_KEY, ViewableContractFieldSet.IDENTITY_KEY));
+        editor.offerFieldTabs();
+        if (JOptionPane.showConfirmDialog(this, editor, declaration.name() + " result view",
+                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) == JOptionPane.OK_OPTION) {
+            mapView = DatasourceResultViews.write(declaration, editor.getConfig());
+            firePropertyChange("mapResultView", false, true);
+        }
     }
 
     /**
@@ -354,6 +463,7 @@ final class ClassHeaderEditor extends JPanel {
             clazz.excludeFromQuiz(excludeFromQuiz.isSelected());
             clazz.groupMembersOnly(groupMembersOnly.isSelected());
             OpenMapBinding.replace(clazz, openMap);
+            clazz.openMapView(openMap == null ? null : mapView);
         }
     }
 }

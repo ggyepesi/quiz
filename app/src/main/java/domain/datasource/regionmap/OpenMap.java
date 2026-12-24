@@ -29,8 +29,12 @@ public final class OpenMap implements DatasourceProvider {
         var source = new MapViewOperation.Source(RegionMapCatalogue.IAU_WHOLE_SKY, boundary.sourceUrl(), record);
         var background = new MapViewOperation.Background(catalogue.backgroundImage(), catalogue.width(), catalogue.height());
         var area = new MapViewOperation.Area(boundary.fillPath(), boundary.boundaryPath());
+        var fields = new java.util.LinkedHashMap<String, Object>();
+        fields.put("abbreviation", boundary.id());
+        if (boundary.sourceUrl() != null) fields.put("source", boundary.sourceUrl());
         return new MapViewOperation.Result("0 0 " + catalogue.width() + " " + catalogue.height(),
-                background, List.of(), area, null, null, List.of(), source, null);
+                background, List.of(), area, null, null, List.of(), source, null)
+                .withInstanceFields(fields, List.of());
     }
 
     private record Constellation() implements MapViewOperation {
@@ -40,6 +44,12 @@ public final class OpenMap implements DatasourceProvider {
             return Optional.of(new ParameterDescriptor(IAU_ABBREVIATION, "IAU abbreviation", ParameterDescriptor.Kind.MODEL_FIELD,
                     true, "", List.of(), "The saved field holding the IAU constellation abbreviation."));
         }
+        @Override public List<InstanceField> instanceFields() {
+            return List.of(new InstanceField("map", ResultFieldKind.IMAGE),
+                    new InstanceField("abbreviation", ResultFieldKind.TEXT),
+                    new InstanceField("source", ResultFieldKind.LINK));
+        }
+
         @Override public Result open(String abbreviation, SourceRuntimeServices services) throws IOException {
             return constellation(abbreviation, services.require(ID, RegionMapCatalogue.Loader.class));
         }

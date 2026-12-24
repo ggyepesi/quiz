@@ -592,6 +592,8 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
 
     public void onConfigurationNavigation(Consumer<Object> consumer) {
         Consumer<Object> destination = consumer == null ? ignored -> { } : consumer;
+        datasourceDeclaration.onNavigate(destination);
+        fieldSourcePanel.onDatasourceMethod(destination::accept);
         for (var header : List.of(classSourcePanel.classHeader(), statementSourcePanel.classHeader(),
                 ownedClassPanel.classHeader(), aggregateClassPanel.classHeader(), graphConstraintsPanel.classHeader())) {
             header.onMapDeclaration(destination::accept);
@@ -957,7 +959,7 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
             effectiveClassPanel.clear();
             kindHeader.setVisible(false);
             showImportedNotice(null);
-            datasourceDeclaration.setText(DatasourceClassEditor.describe(projectModel, selected));
+            datasourceDeclaration.showDeclaration(projectModel, selected);
             layout.show(cardPanel, "datasource-class");
         } else if (selected instanceof GroupedMapTemplate || selected instanceof GroupedMapTemplate.Use
                 || selected == SingleRootClassModelPanel.ConfigurationSection.MAP_TEMPLATES) {
@@ -1635,7 +1637,7 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
         classPublicationLabel.setVisible(!publications.isEmpty());
     }
 
-    private final JTextArea datasourceDeclaration = classSummary("datasource.declaration");
+    private final DatasourceClassEditor datasourceDeclaration = new DatasourceClassEditor();
 
     private void buildUi() {
         cardPanel.add(domainOverview, "domain");

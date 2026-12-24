@@ -108,7 +108,12 @@ public final class DomainSchemas {
     /** Existing config-editor view projected from the canonical schemas. */
     public static FieldTypeSource fieldTypes(
             DomainModel domain, String type) {
-        return new SchemaFieldTypeSource(domain, type);
+        return fieldTypes(domain::fieldSchema, type);
+    }
+
+    /** The config editor can use the same schema the view reads. */
+    public static FieldTypeSource fieldTypes(java.util.function.Function<String, FieldSchema> schemas, String type) {
+        return new SchemaFieldTypeSource(schemas, type);
     }
 
     /** Subclass-specific fields for a view whose declared class may have mixed members. */
@@ -287,10 +292,10 @@ public final class DomainSchemas {
     }
 
     private record SchemaFieldTypeSource(
-            DomainModel domain, String type) implements FieldTypeSource {
+            java.util.function.Function<String, FieldSchema> schemas, String type) implements FieldTypeSource {
 
         private FieldSchema schema(String target) {
-            FieldSchema declared = domain.fieldSchema(target);
+            FieldSchema declared = schemas.apply(target);
             return declared == null ? objectview.field.RecordTypes.schema(target) : declared;
         }
 
@@ -324,7 +329,7 @@ public final class DomainSchemas {
                     // the editor asks for another level only when the user opens that
                     // disclosure. An ancestor guard made the second occurrence look
                     // terminal and contradicted finite, manually authored recursion.
-                    nested = new SchemaFieldTypeSource(domain, target);
+                    nested = new SchemaFieldTypeSource(schemas, target);
                 }
             }
             return new FieldTypeInfo(field.typeLabel(), field.structural(),

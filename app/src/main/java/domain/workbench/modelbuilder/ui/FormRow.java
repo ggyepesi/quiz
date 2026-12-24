@@ -33,7 +33,11 @@ final class FormRow {
     /** Adds a labelled row and keeps hold of both halves. */
     static FormRow add(JPanel form, GridBagConstraints template, int gridy,
                        String text, JComponent field) {
-        JLabel label = new JLabel(text);
+        return add(form, template, gridy, new JLabel(text), field);
+    }
+
+    static FormRow add(JPanel form, GridBagConstraints template, int gridy,
+                       JLabel label, JComponent field) {
         GridBagUtils.labeledRow(form, template, gridy, label, field);
         return new FormRow(label, field);
     }

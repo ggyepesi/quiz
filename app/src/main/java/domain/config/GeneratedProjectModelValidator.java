@@ -4,6 +4,7 @@ import objectview.field.TypedMapEntries;
 
 import domain.datasource.Datasources;
 import domain.datasource.api.BindingScope;
+import domain.datasource.api.DatasourceOperation;
 import domain.datasource.api.SourceRecipe;
 import domain.datasource.api.acquisition.AcquiringClassPopulationOperation;
 import domain.datasource.text.TextDatasourceProvider;
@@ -77,10 +78,14 @@ public final class GeneratedProjectModelValidator {
                     || declaration.methodIds().stream().distinct().count() != declaration.methodIds().size()) {
                 problems.add(Problem.error(declaration.name(), "A datasource class needs a name and distinct methods."));
             }
+            if (declaration.instanceFieldIds().stream().distinct().count() != declaration.instanceFieldIds().size()
+                    || declaration.instanceFieldIds().size() != declaration.instanceFields(datasources).size()) {
+                problems.add(Problem.error(declaration.name(), "Choose distinct instance fields supplied by its factory methods."));
+            }
             for (var method : declaration.methods()) {
-                if (datasources.operation(declaration.providerId(), method.operationId(),
-                        domain.datasource.api.MapViewOperation.class).isEmpty()) {
-                    problems.add(Problem.error(declaration.name(), "Unknown map method " + method.reference() + "."));
+                if (datasources.operation(declaration.providerId(), method.operationId(), DatasourceOperation.class)
+                        .flatMap(DatasourceOperation::methodDeclaration).isEmpty()) {
+                    problems.add(Problem.error(declaration.name(), "Unknown datasource method " + method.reference() + "."));
                 }
             }
         }

@@ -9,6 +9,7 @@ import domain.datasource.api.SourceValueKind;
 import domain.datasource.api.SourceValueSchema;
 import domain.datasource.api.SourceReferenceSchema;
 import domain.datasource.api.SourceBinding;
+import domain.datasource.api.SourceBindingSlot;
 import domain.datasource.api.SourceRecipe;
 import domain.datasource.api.PreparedSourceOperation;
 import domain.datasource.api.acquisition.ClassPopulationOperation;
@@ -16,7 +17,9 @@ import domain.datasource.api.acquisition.PopulationRequest;
 import domain.datasource.EntityRef;
 import wikidata.WikidataIds;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * What Wikidata offers a class, as operations.
@@ -389,6 +392,21 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
 
         EntityOffering {
             parameters = List.copyOf(parameters == null ? List.of() : parameters);
+        }
+
+        @Override public Optional<MethodDeclaration> methodDeclaration() {
+            if (!PROPERTY_VALUE.equals(id)) return Optional.empty();
+            var arguments = new ArrayList<MethodArgument>();
+            arguments.add(new MethodArgument("Item", "item", "Wikidata item matched by QID", "", false));
+            for (var parameter : parameters) {
+                String type = switch (parameter.kind()) {
+                    case REFERENCE -> "Property";
+                    case BOOLEAN -> "Boolean";
+                    default -> "Text";
+                };
+                arguments.add(MethodArgument.parameter(type, parameter.key(), parameter));
+            }
+            return Optional.of(new MethodDeclaration("propertyValue", SourceBindingSlot.PRIMARY_FIELD_VALUE, arguments));
         }
 
         @Override public PreparedSourceOperation prepare(SourceBinding binding) {

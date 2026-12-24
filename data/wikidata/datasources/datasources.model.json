@@ -9,11 +9,21 @@
   "datasourceClasses" : [ "java.util.ArrayList", [ {
     "name" : "NaturalEarth",
     "providerId" : "natural-earth",
-    "methodIds" : [ "java.util.ImmutableCollections$ListN", [ "country", "settlement", "river" ] ]
+    "methodIds" : [ "java.util.ImmutableCollections$ListN", [ "country", "settlement", "river" ] ],
+    "instanceFieldIds" : [ "java.util.ImmutableCollections$ListN", [ "map", "isoCode", "name", "latitude", "longitude", "bounds", "source", "contextSource" ] ]
   }, {
     "name" : "OpenMap",
     "providerId" : "OpenMap",
-    "methodIds" : [ "java.util.ImmutableCollections$List12", [ "constellation" ] ]
+    "methodIds" : [ "java.util.ImmutableCollections$List12", [ "constellation" ] ],
+    "instanceFieldIds" : [ "java.util.ImmutableCollections$ListN", [ "map", "abbreviation", "source" ] ]
+  }, {
+    "name" : "Wikipedia",
+    "providerId" : "wikipedia",
+    "methodIds" : [ "java.util.ImmutableCollections$List12", [ "infobox-parameter" ] ]
+  }, {
+    "name" : "Wikidata",
+    "providerId" : "wikidata",
+    "methodIds" : [ "java.util.ImmutableCollections$List12", [ "property-value" ] ]
   } ] ],
   "entityKindRules" : [ "java.util.ArrayList", [ ] ],
   "entityRepresentationRules" : [ "java.util.ArrayList", [ ] ],

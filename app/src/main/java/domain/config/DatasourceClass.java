@@ -3,12 +3,16 @@ package domain.config;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import domain.datasource.api.DatasourceOperation;
 import domain.datasource.api.DatasourceRegistry;
+import domain.datasource.api.MapViewOperation;
+import domain.datasource.api.SourceRecipe;
 
 import java.util.List;
+import java.util.Map;
 
 /** A model declaration exposing named methods from a registered datasource provider. */
 @JsonInclude(JsonInclude.Include.NON_EMPTY)
-public record DatasourceClass(String name, String providerId, List<String> methodIds, String importedFrom) {
+public record DatasourceClass(String name, String providerId, List<String> methodIds, String importedFrom,
+                              List<String> instanceFieldIds) {
     /** The model that declares the system datasource classes every project has without importing them. */
     public static final String SYSTEM_MODEL = "Datasources";
 
@@ -17,10 +21,11 @@ public record DatasourceClass(String name, String providerId, List<String> metho
         providerId = providerId == null ? "" : providerId;
         methodIds = methodIds == null ? List.of() : List.copyOf(methodIds);
         importedFrom = importedFrom == null ? "" : importedFrom;
+        instanceFieldIds = instanceFieldIds == null ? List.of() : List.copyOf(instanceFieldIds);
     }
 
     public DatasourceClass(String name, String providerId, List<String> methodIds) {
-        this(name, providerId, methodIds, "");
+        this(name, providerId, methodIds, "", List.of());
     }
 
     public boolean isImported() { return !importedFrom.isBlank(); }
@@ -30,10 +35,29 @@ public record DatasourceClass(String name, String providerId, List<String> metho
 
     public List<Method> methods() { return methodIds.stream().map(id -> new Method(this, id)).toList(); }
 
+    public DatasourceClass importedFrom(String model) {
+        return new DatasourceClass(name, providerId, methodIds, model, instanceFieldIds);
+    }
+
+    public List<MapViewOperation.InstanceField> availableInstanceFields(DatasourceRegistry registry) {
+        return methodIds.stream().flatMap(id -> registry.operation(providerId, id, MapViewOperation.class).stream())
+                .flatMap(method -> method.instanceFields().stream()).distinct().toList();
+    }
+
+    public List<MapViewOperation.InstanceField> instanceFields(DatasourceRegistry registry) {
+        var available = availableInstanceFields(registry);
+        return instanceFieldIds.stream().flatMap(name -> available.stream().filter(field -> field.name().equals(name)))
+                .toList();
+    }
+
     @Override public String toString() { return name; }
 
     public record Method(DatasourceClass owner, String operationId) {
         public String reference() { return owner.providerId() + "." + operationId; }
+
+        public SourceRecipe recipe(Map<String, String> arguments) {
+            return new SourceRecipe(owner.providerId(), operationId, arguments);
+        }
 
         public <T extends DatasourceOperation> T resolve(DatasourceRegistry registry, Class<T> type) {
             return registry.require(owner.providerId(), operationId, type);

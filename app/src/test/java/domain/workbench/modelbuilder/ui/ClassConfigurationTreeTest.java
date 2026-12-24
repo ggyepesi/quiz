@@ -5,6 +5,7 @@ import domain.workbench.ui.OrderedChoiceList;
 import domain.config.BuildOperation;
 import domain.config.ClassConfigurationProjection;
 import domain.config.ClassKind;
+import domain.config.FieldConfigurationProjection;
 import domain.config.EntityBound;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedFieldModel;
@@ -22,6 +23,8 @@ import domain.config.TransformationClassSource;
 import domain.config.TransformationStep;
 import domain.datasource.schema.FieldType;
 import domain.datasource.regionmap.OpenMap;
+import domain.datasource.wikipedia.WikipediaDatasourceProvider;
+import domain.datasource.wikidata.WikidataDatasourceProvider;
 import domain.persistence.ProjectSaveGuard;
 import domain.runtime.SnapshotDomain;
 import domain.runtime.WikidataDynamicObject;
@@ -75,17 +78,26 @@ class ClassConfigurationTreeTest {
             var code = all(header, JComboBox.class).stream()
                     .filter(combo -> "class.openMap.argumentField".equals(combo.getName())).findFirst().orElseThrow();
             assertFalse(code.isEnabled());
+            all(header, JComboBox.class).stream()
+                    .filter(combo -> "class.openMap.datasource".equals(combo.getName()))
+                    .findFirst().orElseThrow().setSelectedItem("OpenMap");
             method.setSelectedItem("OpenMap.constellation");
             assertTrue(code.isEnabled());
             assertEquals("Choose a single text field for IAU abbreviation.", draft.changes().refusal());
             var labels = all(header, JLabel.class).stream().map(JLabel::getText).toList();
-            assertTrue(labels.containsAll(List.of("IAU abbreviation", "Map view", "When you choose Open map on a card")));
+            assertTrue(labels.containsAll(List.of("iauAbbreviation ←", "Map view", "When you choose Open map on a card")));
             assertTrue(java.util.stream.IntStream.range(0, code.getItemCount())
                     .mapToObj(code::getItemAt).anyMatch("abbreviation"::equals));
             code.setSelectedItem("abbreviation");
+            var name = all(header, javax.swing.JTextField.class).stream()
+                    .filter(field -> "class.openMap.fieldName".equals(field.getName())).findFirst().orElseThrow();
+            name.setText("abbreviation");
+            assertEquals("The class already has a field named abbreviation.", draft.changes().refusal());
+            name.setText("skyMap");
             org.junit.jupiter.api.Assertions.assertNull(OpenMapBinding.of(constellation));
             draft.changes().writeTo(constellation);
             var binding = OpenMapBinding.of(constellation);
+            assertEquals("skyMap", binding.target().fieldPath());
             assertEquals(OpenMap.ID, binding.recipe().providerId());
             assertEquals(OpenMap.CONSTELLATION, binding.recipe().operationId());
             assertEquals("abbreviation", binding.recipe().parameter(OpenMap.IAU_ABBREVIATION));
@@ -96,6 +108,7 @@ class ClassConfigurationTreeTest {
         var store = new GeneratedProjectModelStore();
         for (String domain : List.of("countries", "constellations", "geography")) {
             var model = store.load(new File("../data/wikidata/" + domain + "/" + domain + ".model.json"));
+            var before = model.copy();
             var types = switch (domain) {
                 case "countries" -> List.of("Country", "Settlement");
                 case "constellations" -> List.of("Constellation");
@@ -117,14 +130,139 @@ class ClassConfigurationTreeTest {
                                         && button.isEnabled() && button.isVisible()).findFirst().orElseThrow();
                         link.doClick(0);
                         assertEquals(expected, tree.selectedUserObject());
-                        var details = all(editor, javax.swing.JTextArea.class).stream()
-                                .filter(area -> "datasource.declaration".equals(area.getName())).findFirst().orElseThrow();
-                        assertTrue(details.getText().contains("Declared in Datasources"));
-                        assertTrue(details.getText().contains("Result type: Map view"));
+                        var path = all(tree, javax.swing.JTree.class).getFirst().getSelectionPath();
+                        assertTrue(java.util.Arrays.stream(path.getPath()).anyMatch(node -> node.toString().equals("Datasource classes")));
+                        var details = find(editor, DatasourceClassEditor.class);
+                        var labels = all(details, JLabel.class).stream().map(JLabel::getText).toList();
+                        assertTrue(labels.stream().anyMatch(text -> text.startsWith("Declared in Datasources")));
+                        assertTrue(labels.containsAll(List.of(link.getText(), "Result type", "Map view",
+                                "Returns an instance of", expected.owner().name(), "Image", "map")));
+                        if ("Country".equals(type)) {
+                            assertEquals("NaturalEarth.country(Text isoCode)", link.getText());
+                            assertTrue(labels.containsAll(List.of("Text isoCode", "ISO country code", "Number", "latitude")));
+                            tree.selectConstruct(expected.owner());
+                            var factory = all(details, JButton.class).stream()
+                                    .filter(button -> "datasource.method.country".equals(button.getName()))
+                                    .findFirst().orElseThrow();
+                            assertEquals(link.getText(), factory.getText());
+                            factory.doClick(0);
+                            assertEquals(expected, tree.selectedUserObject());
+
+                            tree.selectConstruct(clazz);
+                            assertTrue(all(editor, JLabel.class).stream()
+                                    .anyMatch(label -> label.isVisible() && "isoCode ←".equals(label.getText())));
+                            var binding = all(editor, JComboBox.class).stream()
+                                    .filter(combo -> "class.openMap.argumentField".equals(combo.getName())
+                                            && "isoCode".equals(combo.getSelectedItem()))
+                                    .findFirst().orElseThrow();
+                            assertEquals("isoCode", binding.getSelectedItem());
+                            assertEquals("Country.isoCode", selectedText(binding));
+                        }
                     }
                 }
             });
+            assertTrue(store.sameConfiguration(before, model));
         }
+    }
+
+    private static <T> String selectedText(JComboBox<T> combo) {
+        var renderer = combo.getRenderer();
+        return ((JLabel) renderer.getListCellRendererComponent(
+                new JList<>(), combo.getItemAt(combo.getSelectedIndex()), -1, false, false)).getText();
+    }
+
+    @Test void theSavedInfoboxBindingLinksToTheSameWikipediaMethodAsItsDatasourceClass() throws Exception {
+        var store = new GeneratedProjectModelStore();
+        var model = store.load(new File("../data/wikidata/geography/geography.model.json"));
+        var before = model.copy();
+        var headwater = model.findClass("River").fields().stream()
+                .filter(field -> "headwaterLocation".equals(field.name())).findFirst().orElseThrow();
+        var method = model.datasourceMethod(WikipediaDatasourceProvider.ID, WikipediaDatasourceProvider.INFOBOX_PARAMETER);
+        assertTrue(method.owner().isSystem());
+        SwingUtilities.invokeAndWait(() -> {
+            var tree = new SingleRootClassModelPanel(model);
+            try (var editor = new ModelSourceWorkbenchPanel(model)) {
+                editor.onConfigurationNavigation(tree::selectConstruct);
+                tree.addTreeSelectionListener(event -> editor.edit(tree.selectedUserObject()));
+                tree.selectConstruct(headwater);
+                var field = find(editor, FieldSourcePanel.class);
+                assertTrue(field.selectConfigurationDetail(FieldConfigurationProjection.PRIMARY));
+                var binding = all(field, JButton.class).stream()
+                        .filter(button -> "field.source.datasource-method".equals(button.getName())).findFirst().orElseThrow();
+                String signature = "Wikipedia.infoboxValue(Article article, Text property)";
+                assertEquals(signature, binding.getText());
+                assertTrue(binding.isEnabled());
+                var labels = all(field, JLabel.class).stream().map(JLabel::getText).toList();
+                assertTrue(labels.containsAll(List.of("article ←", "Linked English Wikipedia article",
+                        "property ←", "River.headwaterLocation", "Generate project in Build, Enrich")));
+                var property = all(field, OrderedChoiceList.class).stream()
+                        .filter(list -> "field.source.infobox-key".equals(list.getName())).findFirst().orElseThrow();
+                assertEquals(List.of("Infobox river.source1_location"), property.chosen());
+
+                binding.doClick(0);
+                assertEquals(method, tree.selectedUserObject());
+                var details = find(editor, DatasourceClassEditor.class);
+                var declarationLabels = all(details, JLabel.class).stream().map(JLabel::getText).toList();
+                assertTrue(declarationLabels.containsAll(List.of(signature, "Article article", "Text property",
+                        "Set by the destination field", "Generate project in Build, Enrich")));
+                tree.selectConstruct(method.owner());
+                var declaration = all(details, JButton.class).stream()
+                        .filter(button -> "datasource.method.infobox-parameter".equals(button.getName()))
+                        .findFirst().orElseThrow();
+                assertEquals(signature, declaration.getText());
+                declaration.doClick(0);
+                assertEquals(method, tree.selectedUserObject());
+            }
+        });
+        assertTrue(store.sameConfiguration(before, model));
+    }
+
+    @Test void theSavedLengthPropertyLinksToTheWikidataMethodWithoutChangingTheBinding() throws Exception {
+        var store = new GeneratedProjectModelStore();
+        var model = store.load(new File("../data/wikidata/geography/geography.model.json"));
+        var before = model.copy();
+        var length = model.findClass("River").fields().stream()
+                .filter(field -> "length".equals(field.name())).findFirst().orElseThrow();
+        var method = model.datasourceMethod(WikidataDatasourceProvider.ID, WikidataDatasourceProvider.PROPERTY_VALUE);
+        assertTrue(method.owner().isSystem());
+        String signature = "Wikidata.propertyValue(Item item, Property property, …)";
+
+        SwingUtilities.invokeAndWait(() -> {
+            var tree = new SingleRootClassModelPanel(model);
+            try (var editor = new ModelSourceWorkbenchPanel(model)) {
+                editor.onConfigurationNavigation(tree::selectConstruct);
+                tree.addTreeSelectionListener(event -> editor.edit(tree.selectedUserObject()));
+                tree.selectConstruct(length);
+                var field = find(editor, FieldSourcePanel.class);
+                assertTrue(field.selectConfigurationDetail(FieldConfigurationProjection.PRIMARY));
+                var signatureButton = all(field, JButton.class).stream()
+                        .filter(button -> "field.source.datasource-method".equals(button.getName()))
+                        .findFirst().orElseThrow();
+                assertTrue(signatureButton.isVisible());
+                assertTrue(signatureButton.isEnabled());
+                assertEquals(signature, signatureButton.getText());
+                var property = field.propertyPidField();
+                assertEquals("P2043", property.getText());
+                assertTrue(property.isEditable());
+                assertTrue(all(field, JLabel.class).stream()
+                        .anyMatch(label -> label.getLabelFor() == property && "property ←".equals(label.getText())));
+
+                signatureButton.doClick(0);
+                assertEquals(method, tree.selectedUserObject());
+                var details = find(editor, DatasourceClassEditor.class);
+                var labels = all(details, JLabel.class).stream().map(JLabel::getText).toList();
+                assertTrue(labels.containsAll(List.of(signature, "Item item", "Property property",
+                        "Set by the destination field", "Generate project in Build, Enrich")));
+                tree.selectConstruct(method.owner());
+                var classLink = all(details, JButton.class).stream()
+                        .filter(button -> "datasource.method.property-value".equals(button.getName()))
+                        .findFirst().orElseThrow();
+                assertEquals(signature, classLink.getText());
+                classLink.doClick(0);
+                assertEquals(method, tree.selectedUserObject());
+            }
+        });
+        assertTrue(store.sameConfiguration(before, model));
     }
 
     @Test void savedNobelStatementAndAllItsFieldsShowTheirConfiguration() throws Exception {

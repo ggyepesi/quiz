@@ -43,8 +43,11 @@
     check: Hide as quiz input
     label: Instances:
     check: Show only in groups
-    label: Open map method
-    combo: 1 item(s)  (disabled)
+    box: Open map
+      label: Datasource
+      combo: 3 item(s)
+      label: Method
+      combo: 1 item(s)  (disabled)
   label: How do we find instances of this class?
   label: Population source:
   combo: 4 item(s)
@@ -112,8 +115,11 @@
     check: Hide as quiz input
     label: Instances:
     check: Show only in groups
-    label: Open map method
-    combo: 1 item(s)  (disabled)
+    box: Open map
+      label: Datasource
+      combo: 3 item(s)
+      label: Method
+      combo: 1 item(s)  (disabled)
   label: Keep instances of:
   ids: []
     text: []
@@ -151,8 +157,11 @@
     check: Hide as quiz input
     label: Instances:
     check: Show only in groups
-    label: Open map method
-    combo: 1 item(s)  (disabled)
+    box: Open map
+      label: Datasource
+      combo: 3 item(s)
+      label: Method
+      combo: 1 item(s)  (disabled)
   piece: ClassIdentityEditor  [Identity]
     label: What tells two instances apart. The order is part of the identity, because an identifier joins these values in it.
     piece: OrderedChoiceList
@@ -190,8 +199,11 @@
     check: Hide as quiz input
     label: Instances:
     check: Show only in groups
-    label: Open map method
-    combo: 1 item(s)  (disabled)
+    box: Open map
+      label: Datasource
+      combo: 3 item(s)
+      label: Method
+      combo: 1 item(s)  (disabled)
   piece: DisplayNameEditor  [Display name]
     piece: OrderedChoiceList  [Named by, in order — empty means the name it already has]
       list
@@ -215,8 +227,11 @@
     check: Hide as quiz input
     label: Instances:
     check: Show only in groups
-    label: Open map method
-    combo: 1 item(s)  (disabled)
+    box: Open map
+      label: Datasource
+      combo: 3 item(s)
+      label: Method
+      combo: 1 item(s)  (disabled)
   label: Represent matching entities as:
   piece: OrderedChoiceList
     list
@@ -240,8 +255,11 @@
     check: Hide as quiz input
     label: Instances:
     check: Show only in groups
-    label: Open map method
-    combo: 1 item(s)  (disabled)
+    box: Open map
+      label: Datasource
+      combo: 3 item(s)
+      label: Method
+      combo: 1 item(s)  (disabled)
   label: Source links:
   check: Add English Wikipedia source link
 
@@ -258,8 +276,11 @@
     check: Hide as quiz input
     label: Instances:
     check: Show only in groups
-    label: Open map method
-    combo: 1 item(s)  (disabled)
+    box: Open map
+      label: Datasource
+      combo: 3 item(s)
+      label: Method
+      combo: 1 item(s)  (disabled)
   label: Select a reference to open it.
   button: Open  (disabled)
 
@@ -276,8 +297,11 @@
     check: Hide as quiz input
     label: Instances:
     check: Show only in groups
-    label: Open map method
-    combo: 1 item(s)  (disabled)
+    box: Open map
+      label: Datasource
+      combo: 3 item(s)
+      label: Method
+      combo: 1 item(s)  (disabled)
   piece: TripleEditor  [Triple — subject · property · object]
     label: ✓ Ready — statement property P166
 objects: Q35637
@@ -332,8 +356,11 @@ subjects from Person
     check: Hide as quiz input
     label: Instances:
     check: Show only in groups
-    label: Open map method
-    combo: 1 item(s)  (disabled)
+    box: Open map
+      label: Datasource
+      combo: 3 item(s)
+      label: Method
+      combo: 1 item(s)  (disabled)
   piece: ClassIdentityEditor  [Identity]
     label: What tells two instances apart. The order is part of the identity, because an identifier joins these values in it.
     check: Keep each Wikidata statement separate
@@ -370,8 +397,11 @@ subjects from Person
     check: Hide as quiz input
     label: Instances:
     check: Show only in groups
-    label: Open map method
-    combo: 1 item(s)  (disabled)
+    box: Open map
+      label: Datasource
+      combo: 3 item(s)
+      label: Method
+      combo: 1 item(s)  (disabled)
   piece: DisplayNameEditor  [Display name]
     piece: OrderedChoiceList  [Named by, in order — empty means the name it already has]
       list
@@ -396,8 +426,11 @@ subjects from Person
     check: Hide as quiz input
     label: Instances:
     check: Show only in groups
-    label: Open map method
-    combo: 1 item(s)  (disabled)
+    box: Open map
+      label: Datasource
+      combo: 3 item(s)
+      label: Method
+      combo: 1 item(s)  (disabled)
   box: Graph discovery
     label: Expansion policy:
     combo: 2 item(s)
@@ -417,8 +450,11 @@ subjects from Person
     check: Hide as quiz input
     label: Instances:
     check: Show only in groups
-    label: Open map method
-    combo: 1 item(s)  (disabled)
+    box: Open map
+      label: Datasource
+      combo: 3 item(s)
+      label: Method
+      combo: 1 item(s)  (disabled)
   box: Derived runtime recipe
     label: Identity:
     label: derived natural key
@@ -443,8 +479,11 @@ subjects from Person
     check: Hide as quiz input
     label: Instances:
     check: Show only in groups
-    label: Open map method
-    combo: 1 item(s)  (disabled)
+    box: Open map
+      label: Datasource
+      combo: 3 item(s)
+      label: Method
+      combo: 1 item(s)  (disabled)
   label: Select a reference to open it.
   button: Open  (disabled)
 
@@ -461,8 +500,11 @@ subjects from Person
     check: Hide as quiz input
     label: Instances:
     check: Show only in groups
-    label: Open map method
-    combo: 1 item(s)  (disabled)
+    box: Open map
+      label: Datasource
+      combo: 3 item(s)
+      label: Method
+      combo: 1 item(s)  (disabled)
   label: Select a reference to open it.
   button: Open  (disabled)
 
@@ -519,8 +561,11 @@ subjects from Person
     check: Hide as quiz input
     label: Instances:
     check: Show only in groups
-    label: Open map method
-    combo: 1 item(s)  (disabled)
+    box: Open map
+      label: Datasource
+      combo: 3 item(s)
+      label: Method
+      combo: 1 item(s)  (disabled)
   piece: TripleEditor  [Triple — subject · property · object]
     label: ✓ Ready — produced by Person.structuredName
     box: Property
@@ -541,8 +586,11 @@ subjects from Person
     check: Hide as quiz input
     label: Instances:
     check: Show only in groups
-    label: Open map method
-    combo: 1 item(s)  (disabled)
+    box: Open map
+      label: Datasource
+      combo: 3 item(s)
+      label: Method
+      combo: 1 item(s)  (disabled)
   piece: ClassIdentityEditor  [Identity]
     label: What tells two instances apart. The order is part of the identity, because an identifier joins these values in it.
     piece: OrderedChoiceList
@@ -572,8 +620,11 @@ subjects from Person
     check: Hide as quiz input
     label: Instances:
     check: Show only in groups
-    label: Open map method
-    combo: 1 item(s)  (disabled)
+    box: Open map
+      label: Datasource
+      combo: 3 item(s)
+      label: Method
+      combo: 1 item(s)  (disabled)
   piece: DisplayNameEditor  [Display name]
     piece: OrderedChoiceList  [Named by, in order — empty means the name it already has]
       list
@@ -597,8 +648,11 @@ subjects from Person
     check: Hide as quiz input
     label: Instances:
     check: Show only in groups
-    label: Open map method
-    combo: 1 item(s)  (disabled)
+    box: Open map
+      label: Datasource
+      combo: 3 item(s)
+      label: Method
+      combo: 1 item(s)  (disabled)
   label: Select a reference to open it.
   button: Open  (disabled)
 
@@ -615,8 +669,11 @@ subjects from Person
     check: Hide as quiz input
     label: Instances:
     check: Show only in groups
-    label: Open map method
-    combo: 1 item(s)  (disabled)
+    box: Open map
+      label: Datasource
+      combo: 3 item(s)
+      label: Method
+      combo: 1 item(s)  (disabled)
   label: From class:
   combo: 4 item(s)
   piece: OrderedChoiceList  [Aggregated fields]
@@ -648,8 +705,11 @@ subjects from Person
     check: Hide as quiz input
     label: Instances:
     check: Show only in groups
-    label: Open map method
-    combo: 1 item(s)  (disabled)
+    box: Open map
+      label: Datasource
+      combo: 3 item(s)
+      label: Method
+      combo: 1 item(s)  (disabled)
   piece: ClassIdentityEditor  [Identity]
     label: What tells two instances apart. The order is part of the identity, because an identifier joins these values in it.
     piece: OrderedChoiceList
@@ -679,8 +739,11 @@ subjects from Person
     check: Hide as quiz input
     label: Instances:
     check: Show only in groups
-    label: Open map method
-    combo: 1 item(s)  (disabled)
+    box: Open map
+      label: Datasource
+      combo: 3 item(s)
+      label: Method
+      combo: 1 item(s)  (disabled)
   piece: DisplayNameEditor  [Display name]
     piece: OrderedChoiceList  [Named by, in order — empty means the name it already has]
       list
@@ -705,8 +768,11 @@ subjects from Person
     check: Hide as quiz input
     label: Instances:
     check: Show only in groups
-    label: Open map method
-    combo: 1 item(s)  (disabled)
+    box: Open map
+      label: Datasource
+      combo: 3 item(s)
+      label: Method
+      combo: 1 item(s)  (disabled)
   label: Select a reference to open it.
   button: Open  (disabled)
 
@@ -723,8 +789,11 @@ subjects from Person
     check: Hide as quiz input
     label: Instances:
     check: Show only in groups
-    label: Open map method
-    combo: 1 item(s)  (disabled)
+    box: Open map
+      label: Datasource
+      combo: 3 item(s)
+      label: Method
+      combo: 1 item(s)  (disabled)
   label: Select a reference to open it.
   button: Open  (disabled)
 
@@ -749,12 +818,14 @@ subjects from Person
   label: Reads
   label: From:
   button: Wikidata — Statement property ▾
+  label: Method
+  button: Wikidata.propertyValue(Item item, Property property, …)
   label: Statement qualifier:
   ids: []
     text: []
     button: Set  (disabled)
     button: Cancel  (disabled)
-  label: Property:
+  label: property ←
   text: [P569]
   label: date of birth
   button: Choose…
@@ -805,12 +876,14 @@ subjects from Person
   label: Reads
   label: From:
   button: Wikidata — Statement property ▾
+  label: Method
+  button: Wikidata.propertyValue(Item item, Property property, …)
   label: Statement qualifier:
   ids: []
     text: []
     button: Set  (disabled)
     button: Cancel  (disabled)
-  label: Property:
+  label: property ←
   text: [P569]
   label: date of birth
   button: Choose…
@@ -949,6 +1022,8 @@ subjects from Person
   label: Reads
   label: From:
   button: Wikidata — Statement property ▾
+  label: Method
+  button: Wikidata.propertyValue(Item item, Property property, …)
   label: Statement qualifier:
   ids: [P5102]
     label: P5102
@@ -973,21 +1048,176 @@ subjects from Person
   check: Hide as quiz input
   label: Instances:
   check: Show only in groups
-  label: Open map method
-  combo: 5 item(s)
-  label: IAU abbreviation
-  combo: 2 item(s)
-  label: Result type
-  label: Map view
-  label: Runs when
-  label: When you choose Open map on a card
-  label: Declaration
-  button: Open method declaration
+  box: Open map
+    label: Datasource
+    combo: 3 item(s)
+    label: Method
+    combo: 2 item(s)
+    label: Factory
+    button: OpenMap.constellation(Text iauAbbreviation)
+    label: Field name
+    text: []
+    label: iauAbbreviation ←
+    combo: Constellation.abbreviation (2 item(s))
+    label: Result type
+    label: Map view
+    label: Runs when
+    label: When you choose Open map on a card
+    label: Field presentation
+    button: Edit result view…
+
+== Datasources - NaturalEarth declaration ==
+  button: ⇱ To window
+  button: Reusable selections
+  label: datasource NaturalEarth
+  label: Declared in Datasources
+  label: Provider natural-earth
+  box: Instance fields
+    label: Image
+    label: map
+    label: Text
+    label: isoCode
+    label: Text
+    label: name
+    label: Number
+    label: latitude
+    label: Number
+    label: longitude
+    label: Text
+    label: bounds
+    label: Link
+    label: source
+    label: Link
+    label: contextSource
+  box: Factory methods
+    label: static NaturalEarth
+    button: NaturalEarth.country(Text isoCode)
+    label: static NaturalEarth
+    button: NaturalEarth.settlement(Text wikidataId)
+    label: static NaturalEarth
+    button: NaturalEarth.river(Text wikidataId, …)
+
+== Datasources - NaturalEarth.country declaration ==
+  button: ⇱ To window
+  button: Reusable selections
+  label: NaturalEarth.country(Text isoCode)
+  label: Declared in Datasources
+  box: Arguments
+    label: Text isoCode
+    label: ISO country code
+  box: Result
+    label: Returns an instance of
+    label: NaturalEarth
+    label: Result type
+    label: Map view
+    label: Runs when
+    label: When you choose Open map on a card
+  box: Fields it fills
+    label: Image
+    label: map
+    label: Text
+    label: isoCode
+    label: Text
+    label: name
+    label: Number
+    label: latitude
+    label: Number
+    label: longitude
+    label: Text
+    label: bounds
+    label: Link
+    label: source
 
 == Datasources - OpenMap.constellation declaration ==
   button: ⇱ To window
   button: Reusable selections
-  label: OpenMap.constellation Declared in Datasources Argument: IAU abbreviation (text from a saved field) Result type: Map view Runs when: When you choose Open map on a card
+  label: OpenMap.constellation(Text iauAbbreviation)
+  label: Declared in Datasources
+  box: Arguments
+    label: Text iauAbbreviation
+    label: IAU abbreviation
+  box: Result
+    label: Returns an instance of
+    label: OpenMap
+    label: Result type
+    label: Map view
+    label: Runs when
+    label: When you choose Open map on a card
+  box: Fields it fills
+    label: Image
+    label: map
+    label: Text
+    label: abbreviation
+    label: Link
+    label: source
+
+== Datasources - Wikipedia declaration ==
+  button: ⇱ To window
+  button: Reusable selections
+  label: datasource Wikipedia
+  label: Declared in Datasources
+  label: Provider wikipedia
+  box: Methods
+    label: static
+    button: Wikipedia.infoboxValue(Article article, Text property)
+
+== Datasources - Wikipedia.infoboxValue declaration ==
+  button: ⇱ To window
+  button: Reusable selections
+  label: Wikipedia.infoboxValue(Article article, Text property)
+  label: Declared in Datasources
+  box: Arguments
+    label: Article article
+    label: Linked English Wikipedia article
+    label: Text property
+    label: Template.parameter or Rendered.label
+  box: Result
+    label: Result type
+    label: Set by the destination field
+    label: Runs when
+    label: Generate project in Build, Enrich
+
+== Datasources - Wikidata declaration ==
+  button: ⇱ To window
+  button: Reusable selections
+  label: datasource Wikidata
+  label: Declared in Datasources
+  label: Provider wikidata
+  box: Methods
+    label: static
+    button: Wikidata.propertyValue(Item item, Property property, …)
+
+== Datasources - Wikidata.propertyValue declaration ==
+  button: ⇱ To window
+  button: Reusable selections
+  label: Wikidata.propertyValue(Item item, Property property, …)
+  label: Declared in Datasources
+  box: Arguments
+    label: Item item
+    label: Wikidata item matched by QID
+    label: Property property
+    label: Property
+    label: Property additionalProperty (optional)
+    label: Additional relationship
+    label: Text additionalDirection (optional)
+    label: Additional direction
+    label: Property additionalAbsentProperty (optional)
+    label: Related instance without
+    label: Property valueQualifier (optional)
+    label: Qualifier value
+    label: Text valueLanguage (optional)
+    label: Value language
+    label: Property conditionQualifier (optional)
+    label: Only statements with qualifier
+    label: Text conditionValues (optional)
+    label: Allowed qualifier values
+    label: Boolean conditionAbsent (optional)
+    label: Only without the qualifier
+  box: Result
+    label: Result type
+    label: Set by the destination field
+    label: Runs when
+    label: Generate project in Build, Enrich
 
 == Wikipedia method - River.headwaterLocation ==
   box: Field settings
@@ -1011,10 +1241,10 @@ subjects from Person
   label: From:
   button: Wikipedia — Infobox value ▾
   label: Method
-  label: Wikipedia.infoboxValue
-  label: Article
+  button: Wikipedia.infoboxValue(Article article, Text property)
+  label: article ←
   label: Linked English Wikipedia article
-  label: Infobox parameter
+  label: property ←
   piece: OrderedChoiceList
     list
     button: Choose…
@@ -1048,6 +1278,59 @@ subjects from Person
   button: Re-fetch on next enrich
   button: Apply field source
 
+== Wikidata method - River.length ==
+  box: Field settings
+  box: Field definition
+    label: Field name:
+    text: [length]
+    label: Holds:
+    combo: 8 item(s)
+    label: Of class:
+    combo: 19 item(s)
+      text: [(none)]
+    check: no class (keep label)  (disabled)
+    label: Count:
+    combo: 2 item(s)
+    label: Display:
+    combo: 4 item(s)
+    check: Hide by default
+  label: Load as:
+  combo: 11 item(s)
+  label: Reads
+  label: From:
+  button: Wikidata — Statement property ▾
+  label: Method
+  button: Wikidata.propertyValue(Item item, Property property, …)
+  label: Statement qualifier:
+  ids: []
+    text: []
+    button: Set  (disabled)
+    button: Cancel  (disabled)
+  label: property ←
+  text: [P2043]
+  label: length
+  button: Choose…
+  label: Value language:
+  text: []
+  label: Only statements where:
+  label: qualifier
+  ids: []
+    text: []
+    button: Set  (disabled)
+    button: Cancel  (disabled)
+  combo: 2 item(s)
+  ids: []
+    text: []
+    button: Add  (disabled)
+    list
+    button: Remove  (disabled)
+    button: Open  (disabled)
+  label: Found on:
+  combo: 2 item(s)
+  button: Examples…
+  button: Re-fetch on next enrich
+  button: Apply field source
+
 == Country - Class settings with Open map ==
   label: Class name:
   text: [Country]
@@ -1059,16 +1342,23 @@ subjects from Person
   check: Hide as quiz input
   label: Instances:
   check: Show only in groups
-  label: Open map method
-  combo: 5 item(s)
-  label: ISO country code
-  combo: 2 item(s)
-  label: Result type
-  label: Map view
-  label: Runs when
-  label: When you choose Open map on a card
-  label: Declaration
-  button: Open method declaration
+  box: Open map
+    label: Datasource
+    combo: 3 item(s)
+    label: Method
+    combo: 4 item(s)
+    label: Factory
+    button: NaturalEarth.country(Text isoCode)
+    label: Field name
+    text: [openMap]
+    label: isoCode ←
+    combo: Country.isoCode (2 item(s))
+    label: Result type
+    label: Map view
+    label: Runs when
+    label: When you choose Open map on a card
+    label: Field presentation
+    button: Edit result view…
 
 == Settlement - Class settings with Open map ==
   label: Class name:
@@ -1081,16 +1371,23 @@ subjects from Person
   check: Hide as quiz input
   label: Instances:
   check: Show only in groups
-  label: Open map method
-  combo: 5 item(s)
-  label: Argument
-  label: Saved Wikidata ID
-  label: Result type
-  label: Map view
-  label: Runs when
-  label: When you choose Open map on a card
-  label: Declaration
-  button: Open method declaration
+  box: Open map
+    label: Datasource
+    combo: 3 item(s)
+    label: Method
+    combo: 4 item(s)
+    label: Factory
+    button: NaturalEarth.settlement(Text wikidataId)
+    label: Field name
+    text: [openMap]
+    label: Argument
+    label: Saved Wikidata ID
+    label: Result type
+    label: Map view
+    label: Runs when
+    label: When you choose Open map on a card
+    label: Field presentation
+    button: Edit result view…
 
 == River - Class settings with Open map ==
   label: Class name:
@@ -1103,20 +1400,27 @@ subjects from Person
   check: Hide as quiz input
   label: Instances:
   check: Show only in groups
-  label: Open map method
-  combo: 5 item(s)
-  label: Argument
-  label: Saved Wikidata ID
-  label: Result type
-  label: Map view
-  label: Runs when
-  label: When you choose Open map on a card
-  label: Declaration
-  button: Open method declaration
-  label: Country links
-  combo: 9 item(s)
-  label: Settlement links
-  combo: 9 item(s)
+  box: Open map
+    label: Datasource
+    combo: 3 item(s)
+    label: Method
+    combo: 4 item(s)
+    label: Factory
+    button: NaturalEarth.river(Text wikidataId, …)
+    label: Field name
+    text: [openMap]
+    label: Argument
+    label: Saved Wikidata ID
+    label: Result type
+    label: Map view
+    label: Runs when
+    label: When you choose Open map on a card
+    label: Field presentation
+    button: Edit result view…
+    label: Country links
+    combo: 9 item(s)
+    label: Settlement links
+    combo: 9 item(s)
 
 == Ranked related objects - Country.largestSettlements ==
   box: Field settings
@@ -1139,12 +1443,14 @@ subjects from Person
   label: Reads
   label: From:
   button: Wikidata — Statement property ▾
+  label: Method
+  button: Wikidata.propertyValue(Item item, Property property, …)
   label: Statement qualifier:
   ids: []
     text: []
     button: Set  (disabled)
     button: Cancel  (disabled)
-  label: Property:
+  label: property ←
   text: [P17]
   label: country
   button: Choose…
@@ -1384,8 +1690,11 @@ Members of group (Member-side claim): Related record → P463 → this record
     check: Hide as quiz input  (disabled)
     label: Instances:
     check: Show only in groups  (disabled)
-    label: Open map method
-    combo: 1 item(s)  (disabled)
+    box: Open map
+      label: Datasource
+      combo: 3 item(s)  (disabled)
+      label: Method
+      combo: 1 item(s)  (disabled)
   box: Start node
     label: Start with:
     combo: 1 item(s)
@@ -1412,8 +1721,11 @@ Members of group (Member-side claim): Related record → P463 → this record
     check: Hide as quiz input  (disabled)
     label: Instances:
     check: Show only in groups  (disabled)
-    label: Open map method
-    combo: 1 item(s)  (disabled)
+    box: Open map
+      label: Datasource
+      combo: 3 item(s)  (disabled)
+      label: Method
+      combo: 1 item(s)  (disabled)
   box: Path after the start node
     list
     button: Add node to path
@@ -1437,8 +1749,11 @@ Members of group (Member-side claim): Related record → P463 → this record
     check: Hide as quiz input  (disabled)
     label: Instances:
     check: Show only in groups  (disabled)
-    label: Open map method
-    combo: 1 item(s)  (disabled)
+    box: Open map
+      label: Datasource
+      combo: 3 item(s)  (disabled)
+      label: Method
+      combo: 1 item(s)  (disabled)
   box: Incoming edge of next node
     label: ── property out ──▶
     label: Property:
@@ -1476,8 +1791,11 @@ Members of group (Member-side claim): Related record → P463 → this record
     check: Hide as quiz input  (disabled)
     label: Instances:
     check: Show only in groups  (disabled)
-    label: Open map method
-    combo: 1 item(s)  (disabled)
+    box: Open map
+      label: Datasource
+      combo: 3 item(s)  (disabled)
+      label: Method
+      combo: 1 item(s)  (disabled)
   box: Selected path node
     label: Use reached entities as:
     combo: 2 item(s)
@@ -1506,8 +1824,11 @@ Members of group (Member-side claim): Related record → P463 → this record
     check: Hide as quiz input  (disabled)
     label: Instances:
     check: Show only in groups  (disabled)
-    label: Open map method
-    combo: 1 item(s)  (disabled)
+    box: Open map
+      label: Datasource
+      combo: 3 item(s)  (disabled)
+      label: Method
+      combo: 1 item(s)  (disabled)
   box: Evidence for selected node
     label: Evidence relations from this node (one or more may reach evidence)
     label: Property:
@@ -1558,8 +1879,11 @@ Members of group (Member-side claim): Related record → P463 → this record
     check: Hide as quiz input  (disabled)
     label: Instances:
     check: Show only in groups  (disabled)
-    label: Open map method
-    combo: 1 item(s)  (disabled)
+    box: Open map
+      label: Datasource
+      combo: 3 item(s)  (disabled)
+      label: Method
+      combo: 1 item(s)  (disabled)
   piece: ClassIdentityEditor  [Identity]
     label: What tells two instances apart. The order is part of the identity, because an identifier joins these values in it.
     piece: OrderedChoiceList
@@ -1592,8 +1916,11 @@ Members of group (Member-side claim): Related record → P463 → this record
     check: Hide as quiz input  (disabled)
     label: Instances:
     check: Show only in groups  (disabled)
-    label: Open map method
-    combo: 1 item(s)  (disabled)
+    box: Open map
+      label: Datasource
+      combo: 3 item(s)  (disabled)
+      label: Method
+      combo: 1 item(s)  (disabled)
   piece: DisplayNameEditor  [Display name]
     piece: OrderedChoiceList  [Named by, in order — empty means the name it already has]
       list
@@ -1621,8 +1948,11 @@ Members of group (Member-side claim): Related record → P463 → this record
     check: Hide as quiz input  (disabled)
     label: Instances:
     check: Show only in groups  (disabled)
-    label: Open map method
-    combo: 1 item(s)  (disabled)
+    box: Open map
+      label: Datasource
+      combo: 3 item(s)  (disabled)
+      label: Method
+      combo: 1 item(s)  (disabled)
   box: Selected path node
     label: Use reached entities as:
     combo: 2 item(s)
@@ -1667,8 +1997,11 @@ Members of group (Member-side claim): Related record → P463 → this record
     check: Hide as quiz input
     label: Instances:
     check: Show only in groups
-    label: Open map method
-    combo: 5 item(s)
+    box: Open map
+      label: Datasource
+      combo: 3 item(s)
+      label: Method
+      combo: 1 item(s)  (disabled)
   label: How do we find instances of this class?
   label: Population source:
   combo: 4 item(s)
@@ -1797,8 +2130,11 @@ Members of group (Member-side claim): Related record → P463 → this record
     check: Hide as quiz input  (disabled)
     label: Instances:
     check: Show only in groups  (disabled)
-    label: Open map method
-    combo: 1 item(s)  (disabled)
+    box: Open map
+      label: Datasource
+      combo: 3 item(s)  (disabled)
+      label: Method
+      combo: 1 item(s)  (disabled)
   label: Input class: Position
   label: 2 filter step(s)
   button: Add filter…
@@ -1834,12 +2170,14 @@ Members of group (Member-side claim): Related record → P463 → this record
   label: Reads
   label: From:
   button: Wikidata — Statement property ▾  (disabled)
+  label: Method
+  button: Wikidata.propertyValue(Item item, Property property, …)
   label: Statement qualifier:
   ids: []  (read-only)
     text: []
     button: Set  (disabled)
     button: Cancel  (disabled)
-  label: Property:
+  label: property ←
   text: []
   button: Choose…  (disabled)
   label: Value language:
@@ -1883,8 +2221,11 @@ Members of group (Member-side claim): Related record → P463 → this record
     check: Hide as quiz input  (disabled)
     label: Instances:
     check: Show only in groups  (disabled)
-    label: Open map method
-    combo: 1 item(s)  (disabled)
+    box: Open map
+      label: Datasource
+      combo: 3 item(s)  (disabled)
+      label: Method
+      combo: 1 item(s)  (disabled)
   label: Input class: Position
   label: 2 filter step(s)
   label: Edit the population transformation in TransformApp.
@@ -1913,12 +2254,14 @@ Members of group (Member-side claim): Related record → P463 → this record
   label: Reads
   label: From:
   button: Wikidata — Statement property ▾  (disabled)
+  label: Method
+  button: Wikidata.propertyValue(Item item, Property property, …)
   label: Statement qualifier:
   ids: []  (read-only)
     text: []
     button: Set  (disabled)
     button: Cancel  (disabled)
-  label: Property:
+  label: property ←
   text: []
   button: Choose…  (disabled)
   label: Value language:
@@ -1974,12 +2317,14 @@ Members of group (Member-side claim): Related record → P463 → this record
     label: Reads
     label: From:
     button: Wikidata — Statement property ▾
+    label: Method
+    button: Wikidata.propertyValue(Item item, Property property, …)
     label: Statement qualifier:
     ids: []
       text: []
       button: Set  (disabled)
       button: Cancel  (disabled)
-    label: Property:
+    label: property ←
     text: [P1082]
     button: Choose…
     label: Value language:
@@ -2042,8 +2387,11 @@ Members of group (Member-side claim): Related record → P463 → this record
       check: Hide as quiz input  (disabled)
       label: Instances:
       check: Show only in groups  (disabled)
-      label: Open map method
-      combo: 1 item(s)  (disabled)
+      box: Open map
+        label: Datasource
+        combo: 3 item(s)  (disabled)
+        label: Method
+        combo: 1 item(s)  (disabled)
     label: Input class: Position
     label: 2 filter step(s)
     button: Add filter…

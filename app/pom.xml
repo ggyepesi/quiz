@@ -12,6 +12,21 @@
 
     <artifactId>quiz</artifactId>
 
+    <build>
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+            </resource>
+            <resource>
+                <directory>../data/wikidata/datasources</directory>
+                <targetPath>domain/config</targetPath>
+                <includes>
+                    <include>datasources.model.json</include>
+                </includes>
+            </resource>
+        </resources>
+    </build>
+
     <dependencies>
         <!-- The rendering/search library module. -->
         <dependency>

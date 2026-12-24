@@ -3,6 +3,7 @@
   import ImageCarousel from '$lib/ImageCarousel.svelte';
   import LinkedText from '$lib/LinkedText.svelte';
   import ZoomableImage from '$lib/ZoomableImage.svelte';
+  import BlindMapClue from './BlindMapClue.svelte';
   import Self from './QuizPrompt.svelte';
 
   let { fields, compact = false } = $props();
@@ -29,7 +30,11 @@
 {/snippet}
 
 {#each fields as field}
-  {#if field.kind === 'image'}
+  {#if field.kind === 'blind-map'}
+    {#key field.url}
+      <BlindMapClue url={field.url} />
+    {/key}
+  {:else if field.kind === 'image'}
     <ZoomableImage icon={compact} src={assetUrl(field.url)} alt=""
       maxWidth={compact ? 'var(--quiz-image-width, 120px)' : undefined}
       maxHeight={compact ? 'var(--quiz-image-height, 64px)' : undefined} />

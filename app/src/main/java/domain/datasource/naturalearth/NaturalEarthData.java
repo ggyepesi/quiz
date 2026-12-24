@@ -1,6 +1,7 @@
 package domain.datasource.naturalearth;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import dataset.DomainStorage;
 import objectview.utils.UrlOpener;
 
 import java.io.IOException;
@@ -32,7 +33,13 @@ public class NaturalEarthData {
 
     /** The cache under the default domain data directory. */
     public static NaturalEarthData standard() {
-        return new NaturalEarthData(Path.of(aux.Constants.wikidataDataDirectory, ".natural-earth-cache"));
+        return in(DomainStorage.inDefaultLocation());
+    }
+
+    /** The map cache beside a project's registry. */
+    public static NaturalEarthData in(DomainStorage storage) {
+        return new NaturalEarthData(storage.registryFile().toPath().toAbsolutePath()
+                .resolveSibling(".natural-earth-cache"));
     }
 
     public Path cacheFile() { return cache; }

@@ -1,0 +1,97 @@
+package domain.workbench.execution.ui;
+
+import domain.DomainModel;
+import domain.config.DatasourceClass;
+import domain.config.DatasourceResultViews;
+import domain.config.GeneratedProjectModel;
+import domain.config.OpenMapBinding;
+import domain.datasource.Datasources;
+import domain.datasource.api.MapViewOperation;
+import domain.datasource.api.SourceBinding;
+import domain.datasource.api.SourceRuntimeServices;
+import objectview.Viewable;
+import objectview.field.FieldKind;
+import objectview.field.FieldRef;
+import objectview.field.FieldSchema;
+import objectview.field.FieldSet;
+import objectview.render.ExpandableField;
+import objectview.viewconfig.ViewConfig;
+
+import javax.swing.JComponent;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.function.Function;
+import java.util.function.Supplier;
+
+/** Projects named map fields into the instances view. The saved field graph stays unchanged. */
+final class OpenMapFields {
+    record Request(String title, MapViewOperation method, String argument,
+                   DatasourceClass resultClass, ViewConfig resultView) { }
+
+    private OpenMapFields() { }
+
+    static FieldSchema schema(GeneratedProjectModel model, DomainModel domain, String type,
+            Supplier<SourceRuntimeServices> services, Function<Viewable, MapViewOperation.LinkedCard> contextTarget) {
+        FieldSchema original = domain.fieldSchema(type);
+        var clazz = model.findClass(type);
+        var binding = OpenMapBinding.of(clazz);
+        if (original == null || binding == null || binding.target().fieldPath().isBlank()) return original;
+        String name = binding.target().fieldPath();
+        if (original.field(name) != null) return original;
+        MapViewOperation method;
+        try {
+            method = OpenMapBinding.resolve(model, binding, Datasources.standard());
+        } catch (IllegalArgumentException | IllegalStateException unavailable) {
+            return original;
+        }
+        var declaration = OpenMapBinding.declaration(model, binding).owner();
+        var resultView = DatasourceResultViews.read(declaration, clazz.openMapView());
+        var fields = new ArrayList<>(original.fields());
+        fields.add(FieldRef.of(name, FieldKind.TEXT, method.outputSchema().kind().toString(),
+                false, false, false));
+        var declared = List.copyOf(fields);
+        // Redrawing a card reuses only the disclosure key. The field value and its
+        // backing field set belong to the rendering that created them.
+        var disclosureKeys = Collections.synchronizedMap(new IdentityHashMap<Viewable, Object>());
+        return new FieldSchema() {
+            @Override public List<FieldRef> fields() { return declared; }
+
+            @Override public Object readViewValue(Viewable owner, String field, FieldSet backing) {
+                if (!name.equals(field)) return original.readViewValue(owner, field, backing);
+                String argument = OpenMapBinding.argument(binding, method, backing, owner.getIdentifier());
+                if (argument.isBlank()) return null;
+                var request = new Request(owner.getDisplayName(), method, argument, declaration, resultView);
+                var key = disclosureKeys.computeIfAbsent(owner, ignored -> new Object());
+                return new MapField(key, request, services, binding, backing, contextTarget);
+            }
+        };
+    }
+
+    static MapViewOperation.LinkedCard linkedCard(GeneratedProjectModel model, DomainModel domain,
+            String type, Viewable card) {
+        var binding = OpenMapBinding.of(model.findClass(type));
+        if (binding == null) return null;
+        try {
+            var method = OpenMapBinding.resolve(model, binding, Datasources.standard());
+            String argument = OpenMapBinding.argument(binding, method,
+                    FieldSet.of(card, domain.fieldSchema(type)), card.getIdentifier());
+            if (argument.isBlank()) return null;
+            var reference = new MapViewOperation.RecordLink(model.name(), type, card.getIdentifier());
+            return new MapViewOperation.LinkedCard(reference, card.getDisplayName(), method, argument);
+        } catch (IllegalArgumentException | IllegalStateException unavailable) {
+            return null;
+        }
+    }
+
+    private record MapField(Object disclosureKey, Request request, Supplier<SourceRuntimeServices> services, SourceBinding binding,
+            FieldSet fields, Function<Viewable, MapViewOperation.LinkedCard> contextTarget) implements ExpandableField {
+        @Override public JComponent open(boolean thumbnails, Runnable resized) {
+            var context = OpenMapBinding.context(binding, request.method(), fields, contextTarget);
+            return new CardMapView(request, services, context, thumbnails, resized);
+        }
+
+        @Override public String toString() { return ""; }
+    }
+}

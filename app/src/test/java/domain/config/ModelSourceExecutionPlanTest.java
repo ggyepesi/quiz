@@ -1,23 +1,104 @@
 package domain.config;
 
-import java.util.List;
-import domain.datasource.schema.FieldType;
-
+import dataset.DomainStorage;
 import domain.datasource.Datasources;
 import domain.datasource.api.BindingScope;
-import domain.datasource.api.SourceBindingSlot;
+import domain.datasource.api.DatasourceOperation;
 import domain.datasource.api.SourceBinding;
+import domain.datasource.api.SourceBindingSlot;
 import domain.datasource.api.SourceBindingTarget;
 import domain.datasource.api.SourceRecipe;
 import domain.datasource.pageviews.PageviewsDatasourceProvider;
+import domain.datasource.schema.FieldType;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ModelSourceExecutionPlanTest {
+
+    @Test void aMissingDatasourceMethodCannotFallbackToARegistryOperation() {
+        var project = new GeneratedProjectModel();
+        var owner = project.rootClass();
+        owner.addField("area", FieldType.NUMBER, FieldCardinality.SINGLE).mapping().propertyPid("P2046");
+        var registry = Datasources.standard();
+        assertTrue(project.findDatasourceClass("Wikidata").isSystem());
+        assertNotNull(ModelSourceExecutionPlan.synchronizeAndCompile(project, registry).steps(BindingScope.FIELD_VALUE)
+                .getFirst().operation());
+        project.systemDatasourceClasses(List.of());
+        var error = assertThrows(IllegalArgumentException.class,
+                () -> ModelSourceExecutionPlan.compileStored(project, registry));
+        assertTrue(error.getMessage().contains("wikidata.property-value"), error.getMessage());
+        assertTrue(error.getMessage().contains(owner.className() + ".area"), error.getMessage());
+    }
+
+    @Test void savingChecksAnUnbankedFieldAgainstTheProjectsDatasourceDeclaration(@TempDir Path temp) {
+        var project = new GeneratedProjectModel();
+        var owner = project.rootClass();
+        owner.addField("area", FieldType.NUMBER, FieldCardinality.SINGLE).mapping().propertyPid("P2046");
+        project.replaceDatasourceClass(null, new DatasourceClass("Local Wikidata", "wikidata", List.of()));
+        var file = temp.resolve("test.model.json").toFile();
+        var store = new GeneratedProjectModelStore();
+        var error = assertThrows(IOException.class, () -> store.save(project, file));
+        assertTrue(error.getMessage().contains(owner.className() + ".area"), error.getMessage());
+        assertTrue(error.getMessage().contains("Local Wikidata"), error.getMessage());
+        assertFalse(file.exists());
+    }
+
+    @Test void theProjectSeesTheSharedDeclarationsButNeitherSavesNorHashesThem(@TempDir Path temp)
+            throws Exception {
+        var model = new GeneratedProjectModel();
+        var store = new GeneratedProjectModelStore();
+        assertTrue(model.findDatasourceClass("Wikidata").isSystem());
+        String hashed = store.toJson(model);
+        assertFalse(hashed.contains("\"datasourceClasses\""), hashed);
+        var file = temp.resolve("example.model.json").toFile();
+        store.save(model, file);
+        assertFalse(java.nio.file.Files.readString(file.toPath()).contains("\"datasourceClasses\""));
+        assertTrue(store.load(file).findDatasourceClass("Wikidata").isSystem());
+    }
+
+    @Test void geographyFieldPlansResolveTheSameMethodsAsTheConfigurationEditor() throws Exception {
+        var storage = DomainStorage.in(new File("../data/wikidata"));
+        var project = new GeneratedProjectModelStore().load(storage.modelFile("Geography"));
+        var registry = Datasources.standard();
+        var plan = ModelSourceExecutionPlan.compileStored(project, registry);
+        for (String field : List.of("length", "headwaterLocation")) {
+            var step = plan.steps(BindingScope.FIELD_VALUE).stream()
+                    .filter(candidate -> candidate.target().className().equals("River"))
+                    .filter(candidate -> candidate.target().fieldPath().equals(field))
+                    .filter(candidate -> candidate.target().slot() == SourceBindingSlot.PRIMARY_FIELD_VALUE)
+                    .findFirst().orElseThrow();
+            var method = ModelSourceExecutionPlan.declaration(project, step.recipe());
+            assertNotNull(method);
+            assertEquals(field.equals("length") ? "Wikidata" : "Wikipedia", method.owner().name());
+            assertSame(method.resolve(registry, DatasourceOperation.class), step.operation());
+            assertEquals(field.equals("length") ? "P2043" : "Infobox river.source1_location",
+                    step.recipe().parameter(FieldSourceBindings.PROPERTY));
+
+            var incomplete = project.copy();
+            var original = incomplete.findDatasourceClass(method.owner().name());
+            incomplete.replaceDatasourceClass(original, new DatasourceClass(
+                    original.name(), original.providerId(), List.of(), original.importedFrom(), List.of()));
+            var error = assertThrows(IllegalArgumentException.class,
+                    () -> ModelSourceExecutionPlan.resolve(incomplete, step.binding(), registry));
+            assertTrue(error.getMessage().contains(method.reference()), error.getMessage());
+            assertTrue(error.getMessage().contains("River." + field), error.getMessage());
+            assertThrows(IllegalArgumentException.class,
+                    () -> ModelSourceExecutionPlan.compileStored(incomplete, registry));
+            assertTrue(GeneratedProjectModelValidator.validate(incomplete).format().contains(method.reference()));
+        }
+    }
 
     @Test void onePlanContainsPopulationIdentityNamesAndFieldValues() {
         GeneratedProjectModel model = new GeneratedProjectModel();

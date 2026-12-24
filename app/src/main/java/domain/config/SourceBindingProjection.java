@@ -7,7 +7,6 @@ import domain.datasource.api.SourceEffect;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Function;
 
 import static domain.config.ConfigurationNode.Kind.STORED_CONFIGURATION;
 
@@ -19,20 +18,14 @@ final class SourceBindingProjection {
     static final String SETTINGS = "settings";
 
     static ConfigurationNode node(ConfigurationNode.Id id,
-            ConfigurationReferenceInventory.BindingSite site, DatasourceRegistry registry,
-            String detail, String prefix, boolean separateAdvanced, boolean distinguishRecipe) {
-        return node(id, site, registry, detail, prefix, separateAdvanced, distinguishRecipe, ignored -> null);
-    }
-
-    static ConfigurationNode node(ConfigurationNode.Id id,
-            ConfigurationReferenceInventory.BindingSite site, DatasourceRegistry registry,
-            String detail, String prefix, boolean separateAdvanced, boolean distinguishRecipe,
-            Function<String, TextSource> textSource) {
+            ConfigurationReferenceInventory.BindingSite site, GeneratedProjectModel project,
+            DatasourceRegistry registry, String detail, String prefix,
+            boolean separateAdvanced, boolean distinguishRecipe) {
         var binding = site.binding();
         DatasourceOperation operation;
         String provider;
         try {
-            operation = binding.resolve(registry);
+            operation = ModelSourceExecutionPlan.resolve(project, binding, registry);
             provider = registry.provider(binding.recipe().providerId()).orElseThrow().displayName();
         } catch (IllegalArgumentException | IllegalStateException unavailable) {
             return new ConfigurationNode(id, STORED_CONFIGURATION,
@@ -43,7 +36,7 @@ final class SourceBindingProjection {
         var title = prefix + provider + " — " + operation.displayName();
         var children = new ArrayList<ConfigurationNode>();
         try {
-            var effect = ModelSourceExecutionPlan.prepareStep(binding, operation, textSource).effect();
+            var effect = ModelSourceExecutionPlan.prepareStep(binding, operation, project::findTextSourceById).effect();
             // A repeated recipe kind is told apart by what it reads; the title then carries
             // it, and the Reads row would only say it again.
             boolean readsInTitle = distinguishRecipe && !effect.reads().isBlank();

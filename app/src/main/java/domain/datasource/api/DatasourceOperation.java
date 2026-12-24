@@ -1,15 +1,33 @@
 package domain.datasource.api;
 
 import java.util.List;
+import java.util.Optional;
 
 /** A separately configurable capability of a datasource provider. */
 public interface DatasourceOperation {
     String id();
     String displayName();
-    default String methodName() { return displayName(); }
     BindingScope scope();
     List<ParameterDescriptor> parameters();
     SourceValueSchema outputSchema();
+
+    /** A public signature that may be exposed by a datasource class. */
+    default Optional<MethodDeclaration> methodDeclaration() { return Optional.empty(); }
+
+    record MethodDeclaration(String name, SourceBindingSlot defaultSlot, List<MethodArgument> arguments) {
+        public MethodDeclaration {
+            arguments = List.copyOf(arguments);
+        }
+    }
+
+    /** One method input, including inputs supplied by the owning record instead of recipe parameters. */
+    record MethodArgument(String type, String name, String description, String help, boolean optional) {
+        public static MethodArgument parameter(String type, String name, ParameterDescriptor parameter) {
+            return new MethodArgument(type, name, parameter.label(), parameter.help(), !parameter.required());
+        }
+
+        public String declaration() { return type + " " + name; }
+    }
 
     /** How this capability contributes, independent of the particular fields it maps.
      *  Operations with the same method may share a contribution in a configuration view. */
@@ -90,7 +108,7 @@ public interface DatasourceOperation {
      */
     default SourceEffect effect(SourceBinding binding) {
         if (binding == null) throw new IllegalArgumentException("binding is required");
-        return SourceEffect.forSlot(binding, reads(binding), outputSchema());
+        return SourceEffect.forSlot(binding.target().slot(), reads(binding), outputSchema());
     }
 
     /** What the recipe reads: its own summary when that names the recipe, otherwise the

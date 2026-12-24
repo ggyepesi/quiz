@@ -91,7 +91,7 @@ public final class FieldSourceCompatibility {
             if (binding == null || !fillsField(binding)) continue;
             DatasourceOperation operation;
             try {
-                operation = binding.recipe().resolve(registry);
+                operation = ModelSourceExecutionPlan.resolve(project, binding, registry);
             } catch (IllegalArgumentException | IllegalStateException unresolved) {
                 continue;
             }
@@ -114,7 +114,8 @@ public final class FieldSourceCompatibility {
             var operation = registry.provider(binding.recipe().providerId())
                     .flatMap(provider -> provider.operation(binding.recipe().operationId())).orElse(null);
             if (operation == null || operation.scope() != binding.target().scope()) continue;
-            String problem = binding.fieldValueSlotProblem(operation.effect(binding));
+            String problem = ModelSourceExecutionPlan.declarationProblem(project, binding, operation);
+            if (problem.isEmpty()) problem = binding.fieldValueSlotProblem(operation.effect(binding));
             if (!problem.isEmpty()) {
                 problems.add(new FieldSourceBindings.ConfigurationProblem(displayTarget(binding), problem));
             }

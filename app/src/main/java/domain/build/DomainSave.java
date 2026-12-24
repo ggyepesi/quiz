@@ -125,6 +125,7 @@ public final class DomainSave {
             var generationModel = persistedModel(model);
             for (var clazz : generationModel.classes()) {
                 clazz.sourceBindings().removeIf(binding -> binding.target().scope() == BindingScope.CLASS_ACTION);
+                clazz.openMapView(null);
             }
             // Imports that only supply class-action methods do not affect saved instances.
             generationModel.imports(generationModel.imports().stream().map(reference ->

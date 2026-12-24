@@ -95,6 +95,8 @@ class SettlementMapServingTest {
             assertFalse(get(http, server, "/api/viewable/Countries:Place/Q125562036", 200).has("mapAvailable"));
 
             Files.createDirectories(cache.cacheFile().getParent());
+            Files.writeString(cache.cacheFile(), "{}");
+            assertFalse(get(http, server, card, 200).has("mapAvailable"));
             String boundary = """
                     {"type":"FeatureCollection","features":[
                      {"type":"Feature","properties":{"SUBUNIT":"Near Berlin","ISO_A2":"DE"},

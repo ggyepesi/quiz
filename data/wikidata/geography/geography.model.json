@@ -690,7 +690,7 @@
       "target" : {
         "scope" : "CLASS_ACTION",
         "className" : "River",
-        "fieldPath" : "",
+        "fieldPath" : "openMap",
         "slot" : "OPEN_MAP",
         "classDeclarationId" : "decl:486d3184-e6af-49a5-8059-f2a541056f76",
         "contextClassName" : "",
@@ -707,6 +707,17 @@
         }
       }
     } ] ],
+    "openMapView" : {
+      "fields" : {
+        "map" : { },
+        "source" : { },
+        "contextSource" : { }
+      },
+      "fieldTabs" : [
+        { "name" : "Map", "fields" : [ "map" ] },
+        { "name" : "Details", "fields" : [ "source", "contextSource" ] }
+      ]
+    },
     "canonical" : {
       "@class" : "domain.config.CanonicalSpec",
       "keyFields" : [ "java.util.ArrayList", [ ] ],
@@ -1411,7 +1422,7 @@
       "target" : {
         "scope" : "CLASS_ACTION",
         "className" : "River",
-        "fieldPath" : "",
+        "fieldPath" : "openMap",
         "slot" : "OPEN_MAP",
         "classDeclarationId" : "decl:486d3184-e6af-49a5-8059-f2a541056f76",
         "contextClassName" : "",
@@ -1428,6 +1439,17 @@
         }
       }
     } ] ],
+    "openMapView" : {
+      "fields" : {
+        "map" : { },
+        "source" : { },
+        "contextSource" : { }
+      },
+      "fieldTabs" : [
+        { "name" : "Map", "fields" : [ "map" ] },
+        { "name" : "Details", "fields" : [ "source", "contextSource" ] }
+      ]
+    },
     "canonical" : {
       "@class" : "domain.config.CanonicalSpec",
       "keyFields" : [ "java.util.ArrayList", [ ] ],

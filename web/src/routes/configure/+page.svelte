@@ -1,6 +1,6 @@
 <script>
   import { onMount } from 'svelte';
-  import { basicCred, getDimensions, getFields, getGroups, getQuizSetup, saveQuiz, typeLabel } from '$lib/api.js';
+  import { basicCred, getDimensions, getFields, getGroups, getQuizMapClue, getQuizSetup, saveQuiz, typeLabel } from '$lib/api.js';
   import DomainClassPicker from '$lib/DomainClassPicker.svelte';
   import FieldPicker from '$lib/FieldPicker.svelte';
   import GroupTree from '$lib/GroupTree.svelte';
@@ -24,6 +24,8 @@
   let cardFields = $state([]);
   let connectionRules = $state({});
   let hintField = $state('');
+  let mapClue = $state(null);
+  let mapExtent = $state('');
   let hideQueryLinks = $state(false);
   let hideAnswerLinks = $state(false);
   let answerTab = $state('answers');
@@ -40,11 +42,13 @@
   const format = $derived(formats.find((entry) => entry.mode === mode));
   const connectionMode = $derived(usesConnectionFields(mode));
   const categorize = $derived(mode === 'CATEGORIZE');
+  const offersBlindMap = $derived(!!mapClue?.extents?.length && (mode === 'ABCD' || mode === 'LIST'));
+  const blindMap = $derived(offersBlindMap && !!mapExtent);
   const currentGroup = $derived(group ? findNode(groupTree, group) : groupTree);
-  const querySelection = $derived(connectionMode ? cardFields : promptFields.filter((path) => !hidden(path)));
+  const querySelection = $derived(blindMap ? [] : connectionMode ? cardFields : promptFields.filter((path) => !hidden(path)));
   const connectionFields = $derived(Object.keys(connectionRules));
   const responseSelection = $derived(connectionMode ? connectionFields : answerFields.filter((path) => !hidden(path)));
-  const ready = $derived(!loadingClass && querySelection.length > 0 &&
+  const ready = $derived(!loadingClass && (blindMap || querySelection.length > 0) &&
     (categorize ? currentGroup?.canCategorize : responseSelection.length > 0));
 
   onMount(async () => {
@@ -80,18 +84,21 @@
     cardFields = [];
     connectionRules = {};
     hintField = '';
+    mapClue = null;
+    mapExtent = '';
     answerTab = 'answers';
     error = '';
     saved = null;
     loadingClass = !!next;
     if (!next) return;
     try {
-      const [available, groups, facets] = await Promise.all([
-        getFields(next), getGroups(next), getDimensions(next)
+      const [available, groups, facets, mapSetup] = await Promise.all([
+        getFields(next), getGroups(next), getDimensions(next), getQuizMapClue(next).catch(() => null)
       ]);
       if (current !== classRequest) return;
       if (!available) throw new Error('Could not read the fields for this class.');
       fields = available;
+      mapClue = mapSetup?.mapClue ?? null;
       groupTree = groups;
       dimensions = facets ?? [];
       const query = fields.find((field) => ['image', 'images'].includes(field.kind)) ?? fields[0];
@@ -146,6 +153,17 @@
     return checked ? [...new Set([...selection, path])] : selection.filter((value) => value !== path);
   }
 
+  function selectQuerySource(source) {
+    if (source === 'fields') {
+      mapExtent = '';
+    } else {
+      mapExtent = mapClue.extents[0].id;
+      const title = fields.find((field) => field.name === '@view:display');
+      if (title) answerFields = [title.name];
+    }
+    clearUsedHint();
+  }
+
   function toggleQuery(path, checked) {
     if (connectionMode) {
       cardFields = selectField(cardFields, path, checked);
@@ -185,6 +203,7 @@
           ...(hideQueryLinks ? { hideQueryLinks } : {}),
           ...(hideAnswerLinks && !connectionMode && !categorize ? { hideAnswerLinks } : {}),
           queryFields: querySelection,
+          ...(blindMap ? { mapClue: { field: mapClue.field, extent: mapExtent } } : {}),
           ...(connectionMode ? {
             connectionFields: connectionFields.filter((field) => connectionRules[field] === 'RELATION'),
             sharedValueFields: connectionFields.filter((field) => connectionRules[field] === 'SHARED_VALUE')
@@ -237,12 +256,30 @@
               <div class="field-panels">
                 <section aria-label={connectionMode ? 'Card fields' : 'Query fields'}>
                   <h2>{connectionMode ? 'Card fields' : 'Query fields'}</h2>
-                  <div class="fields">
-                    <FieldPicker {type} initialFields={fields} label={connectionMode ? 'Card' : 'Query'}
-                      selected={querySelection} onToggle={toggleQuery}
-                      canSelect={(_, path) => !hidden(path)} canExpand={(_, path) => !hidden(path)} />
-                  </div>
-                  <label class="inline"><input type="checkbox" bind:checked={hideQueryLinks} /> Hide links to instances</label>
+                  {#if offersBlindMap}
+                    <label>Question
+                      <select value={blindMap ? 'map' : 'fields'} onchange={(event) => selectQuerySource(event.currentTarget.value)}>
+                        <option value="fields">Selected fields</option>
+                        <option value="map">Blind map ({mapClue.field})</option>
+                      </select>
+                    </label>
+                  {/if}
+                  {#if blindMap}
+                    <label>Map extent
+                      <select bind:value={mapExtent}>
+                        {#each mapClue.extents as extent (extent.id)}
+                          <option value={extent.id}>{extent.label}</option>
+                        {/each}
+                      </select>
+                    </label>
+                  {:else}
+                    <div class="fields">
+                      <FieldPicker {type} initialFields={fields} label={connectionMode ? 'Card' : 'Query'}
+                        selected={querySelection} onToggle={toggleQuery}
+                        canSelect={(_, path) => !hidden(path)} canExpand={(_, path) => !hidden(path)} />
+                    </div>
+                    <label class="inline"><input type="checkbox" bind:checked={hideQueryLinks} /> Hide links to instances</label>
+                  {/if}
                 </section>
                 <section aria-label="Answer setup">
                   <div class="field-tabs" aria-label="Answer setup views">

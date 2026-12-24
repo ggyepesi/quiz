@@ -2,9 +2,11 @@ package domain.config;
 
 import domain.datasource.api.DatasourceOperation;
 import domain.datasource.api.DatasourceRegistry;
+import domain.datasource.api.BindingScope;
 import domain.datasource.api.ModelConfigurationReference;
 import domain.datasource.api.SourceBinding;
 import domain.datasource.api.SourceExecutionPlan;
+import domain.datasource.api.SourceRecipe;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -42,11 +44,53 @@ public final class ModelSourceExecutionPlan {
             DatasourceRegistry registry, List<SourceBinding> bindings) {
         project.groupTemplates().stream().map(GroupTemplate::groupSourceBinding)
                 .filter(java.util.Objects::nonNull).forEach(bindings::add);
-        SourceExecutionPlan plan = SourceExecutionPlan.compile(
-                bindings, registry, describeReferences(project::findTextSourceById));
+        SourceExecutionPlan plan = SourceExecutionPlan.compileResolved(
+                bindings, binding -> resolve(project, binding, registry),
+                describeReferences(project::findTextSourceById));
         FieldSourceCompatibility.requireCompatible(project, plan);
         FieldSourceBindings.requireCompleteDatasourceMappings(project);
         return plan;
+    }
+
+    /** Resolves the same method reference used in the configuration editor. */
+    public static DatasourceOperation resolve(
+            GeneratedProjectModel project, SourceBinding binding, DatasourceRegistry registry) {
+        var recipe = binding.recipe();
+        var scope = binding.target().scope();
+        var method = declaration(project, recipe);
+        if (method != null) {
+            return recipe.validate(method.resolve(registry, DatasourceOperation.class), scope);
+        }
+        var operation = registry.require(recipe.providerId(), recipe.operationId(), DatasourceOperation.class);
+        String problem = declarationProblem(project, binding, operation);
+        if (!problem.isEmpty()) throw new IllegalArgumentException(problem);
+        return recipe.validate(operation, scope);
+    }
+
+    static String declarationProblem(GeneratedProjectModel project, SourceBinding binding,
+            DatasourceOperation operation) {
+        var recipe = binding.recipe();
+        var scope = binding.target().scope();
+        boolean required = scope == BindingScope.CLASS_ACTION
+                || scope == BindingScope.FIELD_VALUE && operation.methodDeclaration().isPresent();
+        if (!required || declaration(project, recipe) != null) return "";
+        return missingDeclaration(project, binding);
+    }
+
+    static String missingDeclaration(GeneratedProjectModel project, SourceBinding binding) {
+        var recipe = binding.recipe();
+        String method = recipe.providerId() + "." + recipe.operationId();
+        var owner = project == null ? null : project.datasourceClasses().stream()
+                .filter(datasource -> datasource.providerId().equals(recipe.providerId())).findFirst().orElse(null);
+        String location = " for " + binding.target().description() + ".";
+        return owner == null
+                ? "No datasource class declares " + method + location
+                : "Datasource class '" + owner.name() + "' does not declare " + method + location;
+    }
+
+    public static DatasourceClass.Method declaration(GeneratedProjectModel project,
+            SourceRecipe recipe) {
+        return project == null ? null : project.datasourceMethod(recipe.providerId(), recipe.operationId());
     }
 
     /** Prepares a selected or draft binding using the same model references as the full plan. */

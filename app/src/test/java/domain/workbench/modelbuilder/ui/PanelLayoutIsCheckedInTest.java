@@ -17,6 +17,7 @@ import domain.config.GeneratedClassModel;
 import domain.config.GeneratedFieldModel;
 import domain.config.GeneratedProjectModel;
 import domain.config.GeneratedProjectModelStore;
+import domain.config.GeneratedProjectModelValidator;
 import domain.config.GraphClassSource;
 import domain.config.GroupTemplate.SubgroupName;
 import domain.config.StatementClassSource;
@@ -201,10 +202,24 @@ class PanelLayoutIsCheckedInTest {
         });
         var datasourceModel = new GeneratedProjectModelStore()
                 .load(Path.of("../data/wikidata/datasources/datasources.model.json").toFile());
+        var validation = GeneratedProjectModelValidator.validate(datasourceModel);
+        assertEquals(true, validation.valid(), validation.format());
         SwingUtilities.invokeAndWait(() -> {
             try (var editor = new ModelSourceWorkbenchPanel(datasourceModel)) {
+                editor.edit(datasourceModel.findDatasourceClass("NaturalEarth"));
+                describe(actual, "Datasources - NaturalEarth declaration", editor);
+                editor.edit(datasourceModel.datasourceMethod("natural-earth", "country"));
+                describe(actual, "Datasources - NaturalEarth.country declaration", editor);
                 editor.edit(datasourceModel.datasourceMethod("OpenMap", "constellation"));
                 describe(actual, "Datasources - OpenMap.constellation declaration", editor);
+                editor.edit(datasourceModel.findDatasourceClass("Wikipedia"));
+                describe(actual, "Datasources - Wikipedia declaration", editor);
+                editor.edit(datasourceModel.datasourceMethod("wikipedia", "infobox-parameter"));
+                describe(actual, "Datasources - Wikipedia.infoboxValue declaration", editor);
+                editor.edit(datasourceModel.findDatasourceClass("Wikidata"));
+                describe(actual, "Datasources - Wikidata declaration", editor);
+                editor.edit(datasourceModel.datasourceMethod("wikidata", "property-value"));
+                describe(actual, "Datasources - Wikidata.propertyValue declaration", editor);
             }
         });
         var geography = new GeneratedProjectModelStore()
@@ -221,6 +236,11 @@ class PanelLayoutIsCheckedInTest {
                     list -> "field.source.infobox-key".equals(list.getName()));
             assertEquals(List.of("Infobox river.source1_location"), parameter.chosen());
             describe(actual, "Wikipedia method - River.headwaterLocation", reader);
+            var length = river.fields().stream().filter(f -> f.name().equals("length")).findFirst().orElseThrow();
+            reader.edit(length);
+            assertEquals(true, reader.selectConfigurationDetail(FieldConfigurationProjection.PRIMARY));
+            assertEquals("P2043", reader.propertyPidField().getText());
+            describe(actual, "Wikidata method - River.length", reader);
 
             var header = new ClassHeaderEditor(() -> countries);
             header.show(countries.findClass("Country"));
@@ -491,6 +511,10 @@ class PanelLayoutIsCheckedInTest {
                     + (button.isEnabled() ? "" : "  (disabled)");
         }
         if (component instanceof JComboBox<?> combo) {
+            if ("class.openMap.argumentField".equals(combo.getName())) {
+                return "combo: " + selectedText(combo) + " (" + combo.getItemCount() + " item(s))"
+                        + (combo.isEnabled() ? "" : "  (disabled)");
+            }
             return "combo: " + combo.getItemCount() + " item(s)"
                     + (combo.isEnabled() ? "" : "  (disabled)");
         }
@@ -499,8 +523,7 @@ class PanelLayoutIsCheckedInTest {
                     + (field.isEnabled() ? "" : "  (disabled)");
         }
         if (component instanceof JTextArea area) {
-            if ("load.instances.status".equals(area.getName())
-                    || "datasource.declaration".equals(area.getName())) return "label: " + plain(area.getText());
+            if ("load.instances.status".equals(area.getName())) return "label: " + plain(area.getText());
             return "field.acquisition.plan".equals(area.getName())
                     ? "plan: " + plain(area.getText()).replaceAll("\\s+", " ")
                     : "textarea";
@@ -514,6 +537,12 @@ class PanelLayoutIsCheckedInTest {
                     ? "list" : rankingList(list);
         }
         return null;
+    }
+
+    private static <T> String selectedText(JComboBox<T> combo) {
+        var cell = combo.getRenderer().getListCellRendererComponent(
+                new JList<>(), combo.getItemAt(combo.getSelectedIndex()), -1, false, false);
+        return cell instanceof JLabel label ? plain(label.getText()) : "";
     }
 
     private static <T> String rankingList(JList<T> list) {

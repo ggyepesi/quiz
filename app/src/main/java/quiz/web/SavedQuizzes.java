@@ -4,6 +4,11 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dataset.DomainStorage;
+import domain.datasource.MapViews;
+import domain.datasource.SettlementMapPoints;
+import domain.datasource.api.SourceRuntimeServices;
+import domain.datasource.naturalearth.NaturalEarthData;
+import domain.datasource.regionmap.RegionMapCatalogue;
 import domain.persistence.ProjectSaveGuard;
 import domain.transform.FacetGroup;
 import objectview.field.FieldPath;
@@ -18,6 +23,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -31,7 +37,8 @@ final class SavedQuizzes {
                       @JsonInclude(JsonInclude.Include.NON_EMPTY)
                       List<String> sharedValueFields, String hintField,
                       @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean hideQueryLinks,
-                      @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean hideAnswerLinks) {
+                      @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean hideAnswerLinks,
+                      @JsonInclude(JsonInclude.Include.NON_NULL) QuizMapClue.Selection mapClue) {
         Definition {
             name = name == null ? "" : name.strip();
             group = group == null ? "" : group;
@@ -59,17 +66,27 @@ final class SavedQuizzes {
     }
 
     private static final TypeReference<List<Definition>> DEFINITIONS = new TypeReference<>() { };
+    private static final int RETAINED_MAP_RUNS = 256;
     private final DomainStorage storage;
     private final ViewableStore instances;
     private final Map<String, List<String>> classes;
+    private final SourceRuntimeServices maps;
     private final ObjectMapper json = ViewableJson.mapper();
+    private final Map<String, QuizMapClue.Run> mapRuns = new LinkedHashMap<>(16, 0.75f, true);
     private volatile ConnectionGraph lastConnectionGraph;
 
     private record ConnectionGraph(String domain, Definition definition, SixDegreesPaths.PlayGraph graph) { }
 
     SavedQuizzes(DomainStorage storage, ViewableStore instances, Map<String, List<String>> classes) {
+        this(storage, instances, classes, MapViews.services(NaturalEarthData.in(storage),
+                SettlementMapPoints.bundled(), new RegionMapCatalogue.Loader(storage)));
+    }
+
+    SavedQuizzes(DomainStorage storage, ViewableStore instances, Map<String, List<String>> classes,
+            SourceRuntimeServices maps) {
         this.storage = storage;
         this.instances = instances;
+        this.maps = maps;
         this.classes = new java.util.LinkedHashMap<>(classes);
     }
 
@@ -79,6 +96,15 @@ final class SavedQuizzes {
                         .map(type -> new ViewableStore.Address(entry.getKey(), type).toString()).toList()))
                 .toList();
         return Map.of("domains", domains, "formats", Format.AVAILABLE);
+    }
+
+    Map<String, Object> mapSetup(ViewableStore.Address address) throws Exception {
+        if (!classes.getOrDefault(address.domain(), List.of()).contains(address.type())) return Map.of();
+        var values = instances.list(address);
+        if (values == null || values.isEmpty()) return Map.of();
+        var sample = values.iterator().next();
+        var offer = QuizMapClue.offer(instances.openMapInput(address, sample, address.type()));
+        return offer == null ? Map.of() : Map.of("mapClue", offer);
     }
 
     List<DomainQuizzes> catalogue() throws IOException {
@@ -96,11 +122,34 @@ final class SavedQuizzes {
     }
 
     QuizGame play(String domain, Definition quiz) throws Exception {
-        var game = generate(domain, quiz);
+        var maps = quiz.mapClue() == null ? null : new QuizMapClue.Run();
+        var game = generate(domain, quiz, maps);
+        if (maps != null) {
+            synchronized (mapRuns) {
+                mapRuns.put(maps.id(), maps);
+                if (mapRuns.size() > RETAINED_MAP_RUNS) mapRuns.remove(mapRuns.keySet().iterator().next());
+            }
+        }
         if (game instanceof ConnectionGame connection && connection.playGraph() != null) {
             lastConnectionGraph = new ConnectionGraph(domain, quiz, connection.playGraph());
         }
         return game;
+    }
+
+    QuizMapClue.Drawing mapClue(String runId, int question) throws IOException {
+        var run = mapRun(runId);
+        return run == null ? null : run.drawing(question);
+    }
+
+    List<String> mapLand(String runId, int layer) throws IOException {
+        var run = mapRun(runId);
+        return run == null ? null : run.land(layer);
+    }
+
+    private QuizMapClue.Run mapRun(String runId) {
+        synchronized (mapRuns) {
+            return mapRuns.get(runId);
+        }
     }
 
     NextNode nextNode(NodeRequest request) throws Exception {
@@ -158,6 +207,10 @@ final class SavedQuizzes {
     }
 
     QuizGame generate(String domain, Definition quiz) throws Exception {
+        return generate(domain, quiz, null);
+    }
+
+    private QuizGame generate(String domain, Definition quiz, QuizMapClue.Run mapRun) throws Exception {
         var allowedClasses = classes.getOrDefault(domain, List.of());
         if (quiz.className() == null || !allowedClasses.contains(quiz.className())) {
             throw new IllegalArgumentException("Choose a quiz class from the selected domain.");
@@ -170,6 +223,13 @@ final class SavedQuizzes {
 
         boolean usesConnections = quiz.mode().usesConnectionFields();
         boolean categorize = quiz.mode() == QuizMode.CATEGORIZE;
+        boolean blindMap = quiz.mapClue() != null;
+        if (blindMap && quiz.mode() != QuizMode.ABCD && quiz.mode() != QuizMode.LIST) {
+            throw new IllegalArgumentException("Choose ABCD or List for a blind map clue.");
+        }
+        if (blindMap && !quiz.queryFields().isEmpty()) {
+            throw new IllegalArgumentException("Use the blind map as the question on its own.");
+        }
         var address = new ViewableStore.Address(domain, quiz.className());
         var root = quiz.group().isBlank() && !categorize ? null : instances.group(address, quiz.group());
         if (!quiz.group().isBlank() && root == null) {
@@ -202,7 +262,7 @@ final class SavedQuizzes {
         } else if (categorize) {
             if (query.isEmpty()) throw new IllegalArgumentException("Choose a query field besides the category field.");
         } else {
-            if (query.isEmpty() || answers.isEmpty()) {
+            if ((!blindMap && query.isEmpty()) || answers.isEmpty()) {
                 throw new IllegalArgumentException("Select at least one query field and one answer field.");
             }
             String overlap = QuizInputs.disjointFieldProblem(query, answers);
@@ -248,6 +308,11 @@ final class SavedQuizzes {
             var categories = QuizCategories.of(root, values.size());
             if (categories.size() < 2) throw new IllegalArgumentException(QuizCategories.NEEDS_SUBGROUPS);
             game = CategoryQuizGenerator.generate(renderer, address, categories, query, quiz.size(), hint, quiz.hideQueryLinks());
+        } else if (blindMap) {
+            var clue = QuizMapClue.prepare(instances, address, sample, quiz.mapClue(), maps);
+            game = QuizGenerator.generate(instances, address, quiz.group(), List.of(),
+                    answers.stream().map(FieldPath::dotted).toList(), quiz.size(), hint,
+                    quiz.mode() == QuizMode.LIST, quiz.hideQueryLinks(), quiz.hideAnswerLinks(), clue, mapRun);
         } else {
             game = generate(instances, quiz.mode(), address, quiz.group(),
                     query.stream().map(FieldPath::dotted).toList(), answers.stream().map(FieldPath::dotted).toList(),

@@ -1,6 +1,12 @@
 package domain.workbench.execution.ui;
 
 import dataset.DomainStorage;
+import domain.datasource.MapViews;
+import domain.datasource.SettlementMapPoints;
+import domain.datasource.api.MapViewOperation;
+import domain.datasource.api.SourceRuntimeServices;
+import domain.datasource.naturalearth.NaturalEarthData;
+import domain.datasource.regionmap.RegionMapCatalogue;
 import domain.config.DomainReference;
 import domain.config.GeneratedProjectModel;
 import domain.transform.app.LinkedDomains;
@@ -47,6 +53,9 @@ final class LinkedDomainTabs implements RenderContext.ReferenceOpener {
     };
     private LinkedDomains linked = LinkedDomains.none();
     private Scope scope;
+    private volatile DomainStorage storage;
+    private Path mapRegistry;
+    private SourceRuntimeServices mapServices;
     private SwingWorker<LinkedDomains, String> worker;
     private Pending pending;
 
@@ -57,23 +66,38 @@ final class LinkedDomainTabs implements RenderContext.ReferenceOpener {
         main.indexReferenceTargets();
         main.referenceOpener(this);
         status.setName("linked.domains.status");
+        main.mapServices(this::mapServices);
+        main.mapContextTargets(link -> mapContextCard(null, link));
         holder.add(status, BorderLayout.NORTH);
         holder.add(main, BorderLayout.CENTER);
     }
 
     JComponent component() { return holder; }
 
+    /** All inline fields in this window reuse the locally loaded map data. */
+    private synchronized SourceRuntimeServices mapServices() {
+        var location = storage == null ? DomainStorage.inDefaultLocation() : storage;
+        Path registry = location.registryFile().toPath().toAbsolutePath().normalize();
+        if (!registry.equals(mapRegistry)) {
+            mapServices = MapViews.services(NaturalEarthData.in(location), SettlementMapPoints.bundled(),
+                    new RegionMapCatalogue.Loader(location));
+            mapRegistry = registry;
+        }
+        return mapServices;
+    }
+
     /** Rechecks the saved domains on refresh. Multiple requests during one load share it. */
     void use(GeneratedProjectModel project, DomainStorage storage) {
+        this.storage = storage;
         Set<String> names = LinkedDomains.referencedBy(project);
         if (names.isEmpty() || storage == null) {
-            clear();
+            clearLinks();
             return;
         }
         var next = new Scope(project.name(), storage.registryFile().toPath().toAbsolutePath().normalize(),
                 Set.copyOf(names));
         if (!next.equals(scope)) {
-            clear();
+            clearLinks();
             scope = next;
         }
         if (worker != null) return;
@@ -111,6 +135,10 @@ final class LinkedDomainTabs implements RenderContext.ReferenceOpener {
     }
 
     void clear() {
+        clearLinks();
+    }
+
+    private void clearLinks() {
         if (worker != null) {
             var pending = worker;
             worker = null;
@@ -138,6 +166,8 @@ final class LinkedDomainTabs implements RenderContext.ReferenceOpener {
             }
             var panel = new QueryObjectResultPanel(main.detachedSectionOwner());
             panel.referenceOpener(this);
+            panel.mapServices(this::mapServices);
+            panel.mapContextTargets(link -> mapContextCard(name, link));
             panel.sourceFieldsAction(sourceFields);
             ProjectInstancesPresentation.showSaved(panel, domain.model(), domain.domain(), List.of());
             nextPanels.put(key(name), panel);
@@ -195,6 +225,19 @@ final class LinkedDomainTabs implements RenderContext.ReferenceOpener {
     }
 
     private record Found(QueryObjectResultPanel panel, Viewable instance) { }
+
+    private MapViewOperation.LinkedCard mapContextCard(String linkedOwner, Viewable link) {
+        var target = DomainReference.targetOf(link).orElse(null);
+        if (target == null) {
+            String type = link.typeName();
+            if (linkedOwner == null) {
+                return main.referenceTarget(type, link.getIdentifier()).map(card -> main.mapCard(type, card)).orElse(null);
+            }
+            target = new DomainReference(linkedOwner, type);
+        }
+        var found = locate(target, link.getIdentifier());
+        return found == null ? null : found.panel().mapCard(target.className(), found.instance());
+    }
 
     private Found locate(DomainReference target, String id) {
         if (scope == null) return null;

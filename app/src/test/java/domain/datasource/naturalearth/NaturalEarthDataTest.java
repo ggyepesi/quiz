@@ -1,5 +1,7 @@
 package domain.datasource.naturalearth;
 
+import domain.datasource.api.MapViewOperation;
+import domain.datasource.api.SourceRuntimeServices;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -9,6 +11,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -16,6 +19,8 @@ import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -64,6 +69,35 @@ class NaturalEarthDataTest {
         var repaired = download(GEOJSON);
         assertEquals(Set.of("hu"), repaired.shapes().byCode().keySet());
         assertEquals(GEOJSON, Files.readString(repaired.cacheFile()));
+    }
+
+    @Test void transcontinentalCountriesOfferNamedExtentsWithoutImplicitlyChoosingOne() throws Exception {
+        var data = new NaturalEarthData(cache);
+        Files.createDirectories(data.cacheFile().getParent());
+        Files.writeString(data.cacheFile(), """
+                {"type":"FeatureCollection","features":[
+                 {"properties":{"SUBUNIT":"Western part","ISO_A2":"XX","CONTINENT":"Europe"},
+                  "geometry":{"type":"Polygon","coordinates":[[[20,50],[30,50],[30,60],[20,60],[20,50]]]}},
+                 {"properties":{"SUBUNIT":"Eastern part","ISO_A2":"XX","CONTINENT":"Asia"},
+                  "geometry":{"type":"Polygon","coordinates":[[[40,50],[50,50],[50,60],[40,60],[40,50]]]}}
+                ]}
+                """);
+        var services = SourceRuntimeServices.builder()
+                .put(NaturalEarthDatasourceProvider.ID, NaturalEarthData.class, data).build();
+        var method = new NaturalEarthDatasourceProvider().operations().stream()
+                .filter(operation -> operation.id().equals(NaturalEarthDatasourceProvider.COUNTRY))
+                .map(MapViewOperation.class::cast).findFirst().orElseThrow();
+
+        assertEquals(List.of("Country", "Asia", "Europe", "World"),
+                method.extents("XX", services).stream().map(MapViewOperation.Extent::label).toList());
+        assertFalse(method.supportsBlindExtent("XX", "continent", services));
+        assertNull(method.open("XX", "continent", services));
+        assertTrue(method.supportsBlindExtent("XX", "continent:Europe", services));
+        var europe = method.open("XX", "continent:Europe", services);
+        var world = method.open("XX", "world", services);
+        assertEquals(List.of("Eastern part"), europe.outsideFrame());
+        assertTrue(world.outsideFrame().isEmpty());
+        assertNotEquals(europe.area(), world.area());
     }
 
     private NaturalEarthData download(String payload) {

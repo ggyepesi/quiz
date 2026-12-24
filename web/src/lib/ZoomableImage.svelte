@@ -7,7 +7,8 @@
   //   icon     — renders the thumbnail with a separate ⛶ button, so a click
   //              on the thumbnail can reach its host (e.g. a pairing cell).
   let {
-    src,
+    src = null,
+    graphic = null,
     alt = '',
     icon = false,
     maxWidth = '100%',
@@ -112,31 +113,45 @@
     else if (e.key === '+' || e.key === '=') scale = Math.min(8, scale * 1.2);
     else if (e.key === '-') scale = Math.max(1, scale / 1.2);
   }
+
+  const fullInteraction = {
+    onclick: (event) => event.stopPropagation(),
+    onwheel: onWheel,
+    ondblclick: onDblClick,
+    onpointerdown: down,
+    onpointermove: move,
+    onpointerup: up,
+    onpointercancel: up
+  };
 </script>
 
 <svelte:window onkeydown={onKey} />
 
 {#snippet thumbnail()}
-  <img
-    class="thumb image-surface"
-    {src}
-    {alt}
-    loading="lazy"
-    onload={sizeThumbnail}
-    onerror={imageFailed}
-    style="max-width:{maxWidth}; max-height:{maxHeight};"
-    style:height={thumbnailHeight ? `${thumbnailHeight}px` : undefined}
-  />
+  {#if graphic}
+    {@render graphic()}
+  {:else}
+    <img
+      class="thumb image-surface"
+      {src}
+      {alt}
+      loading="lazy"
+      onload={sizeThumbnail}
+      onerror={imageFailed}
+      style="max-width:{maxWidth}; max-height:{maxHeight};"
+      style:height={thumbnailHeight ? `${thumbnailHeight}px` : undefined}
+    />
+  {/if}
 {/snippet}
 
-{#if src}
+{#if src || graphic}
   {#if thumbnailFailed}
     <span class="image-failure" role="status">{failureText}</span>
   {:else if icon}
     {@render thumbnail()}
     <button class="zoom-icon" onclick={show} title="Zoom" aria-label="Zoom image">⛶</button>
   {:else}
-    <button class="thumb-btn" onclick={show} title="Click to zoom" aria-label="Zoom image">
+    <button class="thumb-btn" class:graphic onclick={show} title="Click to zoom" aria-label="Zoom image">
       {@render thumbnail()}
     </button>
   {/if}
@@ -154,22 +169,23 @@
     {#if fullFailed}
       <span class="image-failure" role="status">{failureText}</span>
     {:else}
-      <img
-        class="full image-surface"
-        class:grab={scale > 1}
-        {src}
-        {alt}
-        style="transform: translate({tx}px, {ty}px) scale({scale})"
-        onclick={(e) => e.stopPropagation()}
-        onwheel={onWheel}
-        ondblclick={onDblClick}
-        onpointerdown={down}
-        onpointermove={move}
-        onpointerup={up}
-        onpointercancel={up}
-        onerror={(event) => imageFailed(event, true)}
-        draggable="false"
-      />
+      {#if graphic}
+        <div class="full graphic" class:grab={scale > 1} role="presentation"
+          style="transform: translate({tx}px, {ty}px) scale({scale})" {...fullInteraction}>
+          {@render graphic()}
+        </div>
+      {:else}
+        <img
+          class="full image-surface"
+          class:grab={scale > 1}
+          {src}
+          {alt}
+          style="transform: translate({tx}px, {ty}px) scale({scale})"
+          {...fullInteraction}
+          onerror={(event) => imageFailed(event, true)}
+          draggable="false"
+        />
+      {/if}
       <div class="hint" role="presentation" onclick={(e) => e.stopPropagation()}>
         {onPrev ? '‹ › to change · ' : ''}scroll to zoom · drag to pan · double-click · Esc
       </div>
@@ -236,6 +252,9 @@
   }
   .full.grab { cursor: grab; }
   .full.grab:active { cursor: grabbing; }
+  .thumb-btn.graphic { width: 100%; }
+  .full.graphic { width: min(92vw, 1100px); }
+  .full.graphic :global(svg) { max-height: 88vh; }
 
   .close {
     position: fixed;

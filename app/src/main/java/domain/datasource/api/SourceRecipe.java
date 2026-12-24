@@ -12,9 +12,8 @@ import java.util.Map;
  * so the same contract works throughout ModelBuilder and Transform without importing
  * either application's model.
  *
- * <p>It contains no runtime client or query. Execution resolves the pair through a
- * {@link DatasourceRegistry}, which makes an unavailable provider/operation a visible
- * composition error instead of serialized implementation state.
+ * <p>The provider and operation identify a registered operation and, where the model
+ * declares it, its datasource method. The recipe contains only the call arguments.
  */
 public record SourceRecipe(
         String providerId,
@@ -41,11 +40,11 @@ public record SourceRecipe(
 
     /** Resolve the configured offering, failing with the registry's diagnostic. */
     public DatasourceOperation resolve(DatasourceRegistry registry) {
-        if (registry == null) {
-            throw new IllegalArgumentException("Datasource registry is required");
-        }
-        DatasourceOperation operation = registry.require(
-                providerId, operationId, DatasourceOperation.class);
+        return resolve(registry, null);
+    }
+
+    /** Checks the arguments and slot after the operation has been resolved. */
+    public DatasourceOperation validate(DatasourceOperation operation, BindingScope expectedScope) {
         for (ParameterDescriptor parameter : operation.parameters()) {
             String value = parameter.effectiveValue(parameter(parameter.key()));
             if (parameter.required() && value.isBlank()) {
@@ -59,13 +58,6 @@ public record SourceRecipe(
                         + operationId + " has unknown " + parameter.key() + ": " + value);
             }
         }
-        return operation;
-    }
-
-    /** Resolve and verify that this recipe is being attached at the right scope. */
-    public DatasourceOperation resolve(
-            DatasourceRegistry registry, BindingScope expectedScope) {
-        DatasourceOperation operation = resolve(registry);
         if (expectedScope != null && operation.scope() != expectedScope) {
             throw new IllegalArgumentException(
                     "Datasource recipe " + providerId + "." + operationId
@@ -73,6 +65,14 @@ public record SourceRecipe(
                             + expectedScope);
         }
         return operation;
+    }
+
+    /** Resolve and verify that this recipe is being attached at the right scope. */
+    public DatasourceOperation resolve(DatasourceRegistry registry, BindingScope expectedScope) {
+        if (registry == null) {
+            throw new IllegalArgumentException("Datasource registry is required");
+        }
+        return validate(registry.require(providerId, operationId, DatasourceOperation.class), expectedScope);
     }
 
     private static String cleanRequired(String value, String what) {

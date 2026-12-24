@@ -344,7 +344,8 @@ public final class BuildSources {
                 case CLASS_IDENTITY -> target.className() + " → Identity";
                 case CLASS_NAMES -> target.className() + " → Display name";
                 case SOURCE_CORRESPONDENCE -> target.className() + " → Source links";
-                case CLASS_ACTION -> target.className() + " → Open map";
+                case CLASS_ACTION -> target.className() + " → "
+                        + (target.fieldPath().isBlank() ? "Open map" : target.fieldPath());
                 case DOCUMENT_EVIDENCE -> target.className() + " → " + scope.label();
             };
             if (target.contextual()) location += " (at " + target.contextClassName() + "."

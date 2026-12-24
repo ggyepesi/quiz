@@ -74,7 +74,7 @@ public final class FieldConfigurationProjection {
         SlotFit fit = new SlotFit(fallbackFits(field, registry),
                 WikipediaCategoryRule.fillsFieldOfType(field.type()));
         var sites = contextualSources(project, owner, field, path, allBindings, registry, fit, draft);
-        children.add(producedBy(owner, path, "", field, bindings, registry,
+        children.add(producedBy(project, owner, path, "", field, bindings, registry,
                 directContext, fit, draft, sites.available()));
         children.add(candidateEvidence(project, owner, path, "", bindings, registry,
                 directContext));
@@ -108,7 +108,7 @@ public final class FieldConfigurationProjection {
             var target = sites.getFirst().binding().target();
             String key = contextKey(project, target);
             List<ConfigurationNode> children = new ArrayList<>();
-            children.add(producedBy(owner, path, key + "/", null, sites, registry,
+            children.add(producedBy(project, owner, path, key + "/", null, sites, registry,
                     target, fit, draft, List.of()));
             children.add(candidateEvidence(project, owner, path, key + "/", sites, registry,
                     target));
@@ -152,7 +152,7 @@ public final class FieldConfigurationProjection {
         return "context:" + contextId + ":" + target.contextFieldPath();
     }
 
-    private static ConfigurationNode producedBy(GeneratedClassModel owner, String path,
+    private static ConfigurationNode producedBy(GeneratedProjectModel project, GeneratedClassModel owner, String path,
             String keyPrefix,
             GeneratedFieldModel field,
             List<ConfigurationReferenceInventory.BindingSite> bindings,
@@ -180,7 +180,7 @@ public final class FieldConfigurationProjection {
             children.add(node(owner, path, keyPrefix + "primary", kind, caption,
                     PRIMARY, sourceContext, List.of()));
         } else {
-            children.add(bindingNode(owner, path, primarySite, registry, PRIMARY, "Primary: ", draft != null));
+            children.add(bindingNode(project, owner, path, primarySite, registry, PRIMARY, "Primary: ", draft != null));
         }
 
         if (modelProducer.isBlank()) {
@@ -190,8 +190,8 @@ public final class FieldConfigurationProjection {
                     ? node(owner, path, keyPrefix + "fallback",
                             ConfigurationNode.Kind.AVAILABLE_SLOT,
                             "+ Add fallback source", FALLBACK, sourceContext, List.of())
-                    : bindingNode(owner, path, fallback.getFirst(), registry, FALLBACK,
-                            "Fallback: "));
+                    : bindingNode(project, owner, path, fallback.getFirst(), registry, FALLBACK,
+                            "Fallback: ", false));
 
             List<ConfigurationReferenceInventory.BindingSite> category = slot(
                     bindings, SourceBindingSlot.CATEGORY_EVIDENCE);
@@ -199,8 +199,8 @@ public final class FieldConfigurationProjection {
                     ? node(owner, path, keyPrefix + "category",
                             ConfigurationNode.Kind.AVAILABLE_SLOT,
                             "+ Add category relation", CATEGORY, sourceContext, List.of())
-                    : bindingNode(owner, path, category.getFirst(), registry, CATEGORY,
-                            "Category relation: "));
+                    : bindingNode(project, owner, path, category.getFirst(), registry, CATEGORY,
+                            "Category relation: ", false));
         }
         var advanced = advancedSource(owner, path, keyPrefix, sourceContext, primarySite, registry, draft,
                 availableSites);
@@ -290,7 +290,7 @@ public final class FieldConfigurationProjection {
                     && other.binding().recipe().providerId().equals(recipe.providerId())
                     && other.binding().recipe().operationId().equals(recipe.operationId()));
             children.add(SourceBindingProjection.node(bindingId(owner, path, site),
-                    site, registry, EVIDENCE, "", false, repeatedOperation, project::findTextSourceById));
+                    site, project, registry, EVIDENCE, "", false, repeatedOperation));
         }
         children.add(node(owner, path, keyPrefix + "evidence:add",
                 ConfigurationNode.Kind.AVAILABLE_SLOT,
@@ -300,17 +300,11 @@ public final class FieldConfigurationProjection {
                 "Candidate evidence", EVIDENCE, sourceContext, children);
     }
 
-    private static ConfigurationNode bindingNode(GeneratedClassModel owner, String path,
-            ConfigurationReferenceInventory.BindingSite site, DatasourceRegistry registry,
-            String detail, String prefix) {
-        return bindingNode(owner, path, site, registry, detail, prefix, false);
-    }
-
-    private static ConfigurationNode bindingNode(GeneratedClassModel owner, String path,
+    private static ConfigurationNode bindingNode(GeneratedProjectModel project, GeneratedClassModel owner, String path,
             ConfigurationReferenceInventory.BindingSite site, DatasourceRegistry registry,
             String detail, String prefix, boolean separateAdvanced) {
         return SourceBindingProjection.node(bindingId(owner, path, site),
-                site, registry, detail, prefix, separateAdvanced, false);
+                site, project, registry, detail, prefix, separateAdvanced, false);
     }
 
     private static ConfigurationNode.Id bindingId(GeneratedClassModel owner, String path,

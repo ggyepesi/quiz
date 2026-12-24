@@ -61,7 +61,7 @@
       <QuizPrompt fields={q.prompts} />
     </div>
     <p class="ask">
-      {mode !== 'CATEGORIZE' && q.prompts.length === 1 && (q.prompts[0].kind === 'image' || q.prompts[0].kind === 'images')
+      {mode !== 'CATEGORIZE' && q.prompts.length === 1 && ['image', 'images', 'blind-map'].includes(q.prompts[0].kind)
         ? 'Which one is this?'
         : `Which ${game.ask}?`}
     </p>

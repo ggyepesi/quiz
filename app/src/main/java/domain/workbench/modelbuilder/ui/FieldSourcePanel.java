@@ -6,6 +6,7 @@ import domain.config.FieldSourceMapping.StartingSubject;
 import domain.datasource.api.SourceBindingSlot;
 import domain.datasource.api.SourceBindingTarget;
 import domain.datasource.api.SourceRecipe;
+import domain.datasource.api.SourceExecutionPlan;
 import domain.datasource.wikipedia.WikipediaDatasourceProvider;
 import domain.datasource.wikipedia.WikipediaDatasourceProvider.ArticleTextProjection;
 import domain.runtime.WikidataDynamicObject;
@@ -23,7 +24,6 @@ import domain.datasource.EvidenceRecipes;
 import domain.datasource.text.TextDatasourceProvider;
 import domain.datasource.api.ConfigurationElement;
 import domain.datasource.api.DatasourceOperation;
-import domain.datasource.api.SourceEffect;
 import domain.datasource.api.SourceBinding;
 import domain.datasource.schema.FieldType;
 import domain.config.InverseFieldResolution;
@@ -306,6 +306,7 @@ public class FieldSourcePanel extends JPanel {
             new JComboBox<>(GraphExpansionPolicy.values());
 
     private final JTextField propertyPidField = new JTextField(10);
+    private final JLabel directPropertyArgument = new JLabel("Property:");
     // For a field of a statement-reification class: the qualifier PID this field
     // draws from (e.g. P585 → year). Blank = a direct/value field.
     private final JTextField qualifierPidField = new JTextField(6);
@@ -370,12 +371,16 @@ public class FieldSourcePanel extends JPanel {
     private final JButton chooseSourceProperty = new JButton(SourceChoicePicker.CHOOSE);
     private FormRow introductionProjectionRow;
     private FormRow infoboxKeyRow;
-    private FormRow infoboxMethodRow;
+    private FormRow datasourceMethodRow;
     private FormRow infoboxArticleRow;
     private FormRow infoboxResultRow;
     private FormRow infoboxTargetRow;
     private FormRow infoboxTimingRow;
-    private final JLabel infoboxMethod = new JLabel();
+    private final JButton datasourceMethod = DatasourceClassEditor.methodLink();
+    private final JLabel infoboxArticleArgument = new JLabel();
+    private final JLabel infoboxPropertyArgument = new JLabel();
+    private DatasourceClass.Method datasourceDeclaration;
+    private Consumer<DatasourceClass.Method> onDatasourceMethod = ignored -> { };
     private final JLabel infoboxArticle = new JLabel();
     private final JLabel infoboxResult = new JLabel();
     private final JLabel infoboxTarget = new JLabel();
@@ -718,6 +723,7 @@ public class FieldSourcePanel extends JPanel {
         relatedRanking.setEditingEnabled(editable);
         if (editable) refreshRecipeShapeAccess();
         refreshImportedSourceEditability();
+        refreshDatasourceNavigation();
     }
 
     boolean canEditImportedSource() {
@@ -802,6 +808,10 @@ public class FieldSourcePanel extends JPanel {
     public void onNavigateConfiguration(
             Consumer<ConfigurationReferenceInventory.Site> navigate) {
         configuration.onNavigate(navigate);
+    }
+
+    void onDatasourceMethod(Consumer<DatasourceClass.Method> navigate) {
+        onDatasourceMethod = navigate;
     }
 
     public void setPropertyCache(Map<String, WikidataProperty> cache) {
@@ -1445,20 +1455,44 @@ public class FieldSourcePanel extends JPanel {
 
     private void refreshReadingRows() {
         ReadingChoice choice = readsFrom.getSelectedItem();
+        var methodReference = choice == null || projectModel == null ? null
+                : projectModel.datasourceMethod(choice.provider(), choice.operation());
+        var operation = methodReference != null ? methodReference.resolve(datasources, DatasourceOperation.class)
+                : choice == null ? null
+                : datasources.operation(choice.provider(), choice.operation(), DatasourceOperation.class).orElse(null);
+        var method = operation == null ? null : operation.methodDeclaration().orElse(null);
         applicable(introductionProjectionRow, choice != null
                 && choice.type() == FieldSourceType.WIKIPEDIA_ARTICLE_INTRODUCTION);
-        refreshInfoboxMethod(choice);
+        refreshDatasourceMethod(choice, operation, methodReference);
+        refreshInfoboxBindings(choice, method);
         applicable(manualSourceRow, selectedSourceType() == FieldSourceType.MANUAL);
         applicable(datasourceOperationRow, selectedSourceType() == FieldSourceType.DATASOURCE);
     }
 
-    private void refreshInfoboxMethod(ReadingChoice choice) {
+    private void refreshDatasourceMethod(ReadingChoice choice, DatasourceOperation operation,
+            DatasourceClass.Method method) {
+        datasourceDeclaration = operation != null && operation.methodDeclaration().isPresent() ? method : null;
+        boolean linked = datasourceDeclaration != null;
+        applicable(datasourceMethodRow, linked);
+        refreshDatasourceNavigation();
+        if (linked) {
+            datasourceMethod.setText(DatasourceClassEditor.signature(
+                    datasourceDeclaration.owner().name(), operation, choice.operation()));
+        }
+        directPropertyArgument.setText(linked && choice.type() == FieldSourceType.SPARQL
+                ? FieldSourceBindings.PROPERTY + " ←" : "Property:");
+    }
+
+    private void refreshInfoboxBindings(ReadingChoice choice, DatasourceOperation.MethodDeclaration declaration) {
         boolean chosen = choice != null && choice.type() == FieldSourceType.WIKIPEDIA_INFOBOX;
         applicable(infoboxKeyRow, chosen);
-        applicable(infoboxMethodRow, chosen);
         GeneratedClassModel owner = field == null || !chosen ? null : ownerClass();
-        var operation = !chosen ? null : datasources.require(choice.provider(), choice.operation(), DatasourceOperation.class);
-        if (operation != null) infoboxMethod.setText(operation.methodName());
+        if (chosen && declaration != null) {
+            var arguments = declaration.arguments();
+            infoboxArticleArgument.setText(arguments.getFirst().name() + " ←");
+            infoboxPropertyArgument.setText(arguments.getLast().name() + " ←");
+            infoboxPropertyArgument.setToolTipText(arguments.getLast().description());
+        }
 
         var mapping = owner == null ? null : activeSourceMapping(false).copy();
         if (mapping != null) {
@@ -1473,14 +1507,26 @@ public class FieldSourcePanel extends JPanel {
         applicable(infoboxTimingRow, configured);
         if (!configured) return;
 
-        var step = ModelSourceExecutionPlan.prepareStep(binding, binding.resolve(datasources), ignored -> null);
+        SourceExecutionPlan.Step step;
+        try {
+            step = ModelSourceExecutionPlan.prepareStep(binding,
+                    ModelSourceExecutionPlan.resolve(projectModel, binding, datasources), ignored -> null);
+        } catch (IllegalArgumentException | IllegalStateException unavailable) {
+            infoboxArticle.setText(unavailable.getMessage());
+            infoboxResult.setText("");
+            infoboxTarget.setText(binding.target().description());
+            infoboxTiming.setText("");
+            return;
+        }
         infoboxArticle.setText(step.prepared().details().get("input"));
         var type = (FieldType) typeBox.getSelectedItem();
         infoboxResult.setText((type == FieldType.STRING ? "Text" : type) + " · " + shapeBox.getSelectedItem());
         infoboxTarget.setText(binding.target().description());
-        infoboxTiming.setText(String.join(", ", step.effect().runsDuring().stream()
-                .map(stage -> stage == SourceEffect.Stage.GENERATE ? "Generate project in Build" : stage.label())
-                .toList()));
+        infoboxTiming.setText(DatasourceClassEditor.timing(step.effect()));
+    }
+
+    private void refreshDatasourceNavigation() {
+        datasourceMethod.setEnabled(datasourceDeclaration != null && !inspectingSavedField);
     }
 
     private void refreshReadingControls() {
@@ -2367,9 +2413,15 @@ public class FieldSourcePanel extends JPanel {
         configureReadingChoices();
         GridBagUtils.labeledRow(form, c, y++, "From:", readsFrom);
         introductionProjectionRow = FormRow.add(form, c, y++, "Part of the introduction:", introductionProjection);
-        infoboxMethodRow = FormRow.add(form, c, y++, "Method", infoboxMethod);
-        infoboxArticleRow = FormRow.add(form, c, y++, "Article", infoboxArticle);
-        infoboxKeyRow = FormRow.add(form, c, y++, "Infobox parameter", infoboxKey);
+        datasourceMethod.setName("field.source.datasource-method");
+        datasourceMethod.addActionListener(event -> {
+            if (datasourceDeclaration != null) onDatasourceMethod.accept(datasourceDeclaration);
+        });
+        datasourceMethodRow = FormRow.add(form, c, y++, "Method", datasourceMethod);
+        infoboxArticleArgument.setLabelFor(infoboxArticle);
+        infoboxPropertyArgument.setLabelFor(infoboxKey);
+        infoboxArticleRow = FormRow.add(form, c, y++, infoboxArticleArgument, infoboxArticle);
+        infoboxKeyRow = FormRow.add(form, c, y++, infoboxPropertyArgument, infoboxKey);
         infoboxResultRow = FormRow.add(form, c, y++, "Result type", infoboxResult);
         infoboxTargetRow = FormRow.add(form, c, y++, "Writes to", infoboxTarget);
         infoboxTimingRow = FormRow.add(form, c, y++, "Runs when", infoboxTiming);
@@ -2393,7 +2445,8 @@ public class FieldSourcePanel extends JPanel {
         propRow.add(chooseSourceProperty);
         discoverExternalButton.setVisible(false);
         propRow.add(discoverExternalButton);
-        directPropertyRow = FormRow.add(form, c, y++, "Property:", propRow);
+        directPropertyArgument.setLabelFor(propertyPidField);
+        directPropertyRow = FormRow.add(form, c, y++, directPropertyArgument, propRow);
         valueLanguageField.setToolTipText("Optional language for the value. Entity "
                 + "values accept a Wikidata language QID and use their P407 qualifier; "
                 + "monolingual text uses a language code on the literal ('en', with "
@@ -2780,7 +2833,7 @@ public class FieldSourcePanel extends JPanel {
         }
 
         typeBox.addActionListener(e -> {
-            refreshInfoboxMethod(readsFrom.getSelectedItem());
+            refreshReadingRows();
             updateRecommendation();
             refreshStatementFieldControls();
             refreshCompanionApplicability();
@@ -2796,7 +2849,7 @@ public class FieldSourcePanel extends JPanel {
             refreshTextPassageDestinations();
         });
         shapeBox.addActionListener(e -> {
-            refreshInfoboxMethod(readsFrom.getSelectedItem());
+            refreshReadingRows();
             updateRecommendation();
             refreshStatementFieldControls();
             refreshCandidateEvidenceApplicability();
@@ -2951,7 +3004,8 @@ public class FieldSourcePanel extends JPanel {
             String title = "Applied source for " + binding.target().description();
             String details;
             try {
-                details = String.join("\n", ModelSourceExecutionPlan.prepareStep(binding, binding.resolve(datasources),
+                details = String.join("\n", ModelSourceExecutionPlan.prepareStep(binding,
+                                ModelSourceExecutionPlan.resolve(projectModel, binding, datasources),
                                 id -> projectModel == null ? null : projectModel.findTextSourceById(id))
                         .effect().descriptionElements().stream().map(ConfigurationElement::caption).toList());
             } catch (IllegalArgumentException | IllegalStateException invalid) {
@@ -3997,7 +4051,7 @@ public class FieldSourcePanel extends JPanel {
             String description;
             try {
                 domain.datasource.api.SourceBinding binding = editedDatasourceBinding();
-                description = binding.recipe().resolve(datasources).prepare(binding)
+                description = ModelSourceExecutionPlan.resolve(projectModel, binding, datasources).prepare(binding)
                         .description();
             } catch (RuntimeException refused) {
                 description = "not accepted — " + refused.getMessage();

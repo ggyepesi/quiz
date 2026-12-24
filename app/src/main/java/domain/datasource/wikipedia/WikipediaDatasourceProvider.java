@@ -30,6 +30,7 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /** Wikipedia capabilities exposed without application-side provider branching. */
 public final class WikipediaDatasourceProvider implements DatasourceProvider {
@@ -133,6 +134,11 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
             "Article content", "Reads configured parts of the article.");
 
     private record InfoboxParameter() implements DatasourceOperation {
+        private static final String ARTICLE_INPUT = "Linked English Wikipedia article";
+        private static final ParameterDescriptor PROPERTY = new ParameterDescriptor("property",
+                "Template.parameter or Rendered.label", ParameterDescriptor.Kind.TEXT, true, "", List.of(),
+                "The source parameter or rendered label/value row supplying this field.");
+
         @Override public ContributionMethod contributionMethod() { return ARTICLE_VALUES; }
         @Override public String contributionInput(SourceBinding binding) {
             var key = InfoboxParameters.Key.parse(infoboxParameter(binding));
@@ -145,13 +151,14 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
         }
         @Override public String id() { return INFOBOX_PARAMETER; }
         @Override public String displayName() { return "Infobox value"; }
-        @Override public String methodName() { return "Wikipedia.infoboxValue"; }
+        @Override public Optional<MethodDeclaration> methodDeclaration() {
+            return Optional.of(new MethodDeclaration("infoboxValue", SourceBindingSlot.PRIMARY_FIELD_VALUE, List.of(
+                    new MethodArgument("Article", "article", ARTICLE_INPUT, "", false),
+                    MethodArgument.parameter("Text", PROPERTY.key(), PROPERTY))));
+        }
         @Override public BindingScope scope() { return BindingScope.FIELD_VALUE; }
         @Override public List<ParameterDescriptor> parameters() {
-            return List.of(new ParameterDescriptor("property",
-                    "Template.parameter or Rendered.label",
-                    ParameterDescriptor.Kind.TEXT, true, "", List.of(),
-                    "The source parameter or rendered label/value row supplying this field."));
+            return List.of(PROPERTY);
         }
         @Override public SourceValueSchema outputSchema() {
             return new SourceValueSchema(SourceValueKind.MODEL_VALUE, true, "");
@@ -174,7 +181,7 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
                     binding.target().className() + "." + binding.target().fieldPath()
                             + " — native Infobox " + parameter,
                     java.util.Map.of(
-                            "input", "Linked English Wikipedia article",
+                            "input", ARTICLE_INPUT,
                             "operation", "Parse " + parameter + " from versioned infoboxes",
                             "output", "Fill values according to the configured source slot"),
                     new InfoboxValueSpec(parameter, true), articleCorrespondence());

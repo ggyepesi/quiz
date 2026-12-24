@@ -6,6 +6,8 @@ import java.util.function.BooleanSupplier;
 import domain.DomainModel;
 import domain.DomainSchemas;
 import domain.config.GeneratedProjectModel;
+import domain.datasource.api.MapViewOperation;
+import domain.datasource.api.SourceRuntimeServices;
 import domain.workbench.ui.InstanceMultiView;
 import domain.transform.app.ConfiguredGroups;
 import domain.transform.app.LinkedDomains.CardIndex;
@@ -39,6 +41,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.prefs.Preferences;
 
 public class QueryObjectResultPanel
@@ -84,7 +87,11 @@ public class QueryObjectResultPanel
     /** The domain whose class schemas type the shown sections; when set, each section's
      *  fields are enumerated from its class schema, never from an instance or the Java
      *  carrier class (WikidataDynamicObject). */
-    private domain.DomainModel schemaDomain;
+    private DomainModel schemaDomain;
+    private GeneratedProjectModel mapModel;
+    private Supplier<SourceRuntimeServices> mapServices;
+    private Function<Viewable, MapViewOperation.LinkedCard> mapContextTarget = ignored -> null;
+    private final Map<String, objectview.field.FieldSchema> cardSchemas = new LinkedHashMap<>();
     private Map<String, Set<String>> unusedSourceFields = Map.of();
 
     public QueryObjectResultPanel() {
@@ -203,10 +210,41 @@ public class QueryObjectResultPanel
      *  {@code null} to use each object's own. */
     public void schemaDomain(domain.DomainModel domain) {
         schemaDomain = domain;
+        cardSchemas.clear();
         unusedSourceFields = domain == null ? Map.of() : UnusedSourceFields.byClass(domain);
     }
 
     DomainModel schemaDomain() { return schemaDomain; }
+
+    void mapServices(Supplier<SourceRuntimeServices> services) {
+        mapServices = services;
+        cardSchemas.clear();
+    }
+
+    void mapContextTargets(Function<Viewable, MapViewOperation.LinkedCard> resolver) {
+        mapContextTarget = resolver;
+        cardSchemas.clear();
+    }
+
+    MapViewOperation.LinkedCard mapCard(String type, Viewable card) {
+        return mapModel == null || schemaDomain == null ? null
+                : OpenMapFields.linkedCard(mapModel, schemaDomain, type, card);
+    }
+
+    void mapConfiguration(GeneratedProjectModel model) {
+        mapModel = model;
+        cardSchemas.clear();
+    }
+
+    private objectview.field.FieldSchema cardSchema(String type) {
+        if (mapServices == null || mapModel == null) return schemaDomain.fieldSchema(type);
+        return cardSchemas.computeIfAbsent(type,
+                key -> OpenMapFields.schema(mapModel, schemaDomain, key, mapServices, mapContextTarget));
+    }
+
+    private objectview.viewconfig.FieldTypeSource cardFieldTypes(String type) {
+        return DomainSchemas.fieldTypes(this::cardSchema, type);
+    }
 
     /** Opts a project instances window into the shared group focus controls. */
     /** Only the owning project exposes edits, while linked tabs remain inspectors. */
@@ -441,7 +479,7 @@ public class QueryObjectResultPanel
         MultiView multi = new InstanceMultiView(detachedSectionOwner, sourceFieldsAction);
         multi.context().setReferenceOpener(referenceOpener);
         multi.context().setCollectionPreview(collectionPreview);
-        if (schemaDomain != null) multi.context().setSchemas(schemaDomain::fieldSchema);
+        if (schemaDomain != null) multi.context().setSchemas(this::cardSchema);
         Map<Viewable, java.util.function.Function<Viewable, JComponent>> peerDecorations =
                 new IdentityHashMap<>();
         peerSections.values().forEach(group -> group.all().forEach(value ->
@@ -476,7 +514,7 @@ public class QueryObjectResultPanel
                 multi.addSection(type, sectionTitle(type, values.size()),
                         values.getFirst().getClass(), capped(values),
                         schemaDomain.configSample(type), hiddenFields(type),
-                        schemaDomain.fieldTypes(type), null, null);
+                        cardFieldTypes(type), null, null);
             } else {
                 Viewable sample = values.getFirst();
                 multi.addSection(entry.getKey(), sectionTitle(entry.getKey(), values.size()),
@@ -505,11 +543,11 @@ public class QueryObjectResultPanel
             tabs = new GroupView.GroupTabs(group.outlineField(),
                     singleType ? memberClass + " members" : "Members",
                     schemaDomain == null ? null : schemaDomain.configSample(group.groupClass()),
-                    schemaDomain == null ? null : schemaDomain.fieldTypes(group.groupClass()));
+                    schemaDomain == null ? null : cardFieldTypes(group.groupClass()));
         }
         var view = GroupView.forest(group.root(), context, memberClass,
                 schemaDomain == null ? null : schemaDomain.configSample(memberClass),
-                schemaDomain == null ? null : schemaDomain.fieldTypes(memberClass),
+                schemaDomain == null ? null : cardFieldTypes(memberClass),
                 schemaDomain == null ? List.of() : DomainSchemas.subtypeConfigs(schemaDomain, memberClass),
                 tabs);
         if (groupFocusPreferences != null) {
@@ -739,9 +777,9 @@ public class QueryObjectResultPanel
         } else {
             String type = first.typeName();
             builder.sample(domain.configSample(type))
-                    .fieldTypes(domain.fieldTypes(type))
-                    .typeSchemas(domain::fieldSchema)
-                    .fieldSchemas(value -> domain.fieldSchema(value.typeName()))
+                    .fieldTypes(cardFieldTypes(type))
+                    .typeSchemas(this::cardSchema)
+                    .fieldSchemas(value -> cardSchema(value.typeName()))
                     .hiddenFields(hiddenFields(type));
         }
         SearchableView browser = builder.build();

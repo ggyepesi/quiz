@@ -836,7 +836,7 @@ public final class ConfigurationReferenceInventory {
             }
             DatasourceOperation operation;
             try {
-                operation = binding.resolve(registry);
+                operation = ModelSourceExecutionPlan.resolve(project, binding, registry);
             } catch (IllegalArgumentException | IllegalStateException unavailable) {
                 continue;
             }

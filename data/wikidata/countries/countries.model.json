@@ -1992,7 +1992,7 @@
       "target" : {
         "scope" : "CLASS_ACTION",
         "className" : "Country",
-        "fieldPath" : "",
+        "fieldPath" : "openMap",
         "slot" : "OPEN_MAP",
         "classDeclarationId" : "decl:a9ea3d19-f6cd-40ec-8dc5-5aaefb2bfff6",
         "contextClassName" : "",
@@ -2008,6 +2008,21 @@
         }
       }
     } ] ],
+    "openMapView" : {
+      "fields" : {
+        "map" : { },
+        "isoCode" : { },
+        "name" : { },
+        "latitude" : { },
+        "longitude" : { },
+        "bounds" : { },
+        "source" : { }
+      },
+      "fieldTabs" : [
+        { "name" : "Map", "fields" : [ "map" ] },
+        { "name" : "Details", "fields" : [ "isoCode", "name", "latitude", "longitude", "bounds", "source" ] }
+      ]
+    },
     "canonical" : {
       "@class" : "domain.config.CanonicalSpec",
       "keyFields" : [ "java.util.ArrayList", [ ] ],
@@ -4014,7 +4029,7 @@
       "target" : {
         "scope" : "CLASS_ACTION",
         "className" : "Country",
-        "fieldPath" : "",
+        "fieldPath" : "openMap",
         "slot" : "OPEN_MAP",
         "classDeclarationId" : "decl:a9ea3d19-f6cd-40ec-8dc5-5aaefb2bfff6",
         "contextClassName" : "",
@@ -4030,6 +4045,21 @@
         }
       }
     } ] ],
+    "openMapView" : {
+      "fields" : {
+        "map" : { },
+        "isoCode" : { },
+        "name" : { },
+        "latitude" : { },
+        "longitude" : { },
+        "bounds" : { },
+        "source" : { }
+      },
+      "fieldTabs" : [
+        { "name" : "Map", "fields" : [ "map" ] },
+        { "name" : "Details", "fields" : [ "isoCode", "name", "latitude", "longitude", "bounds", "source" ] }
+      ]
+    },
     "canonical" : {
       "@class" : "domain.config.CanonicalSpec",
       "keyFields" : [ "java.util.ArrayList", [ ] ],
@@ -4884,7 +4914,7 @@
       "target" : {
         "scope" : "CLASS_ACTION",
         "className" : "Settlement",
-        "fieldPath" : "",
+        "fieldPath" : "openMap",
         "slot" : "OPEN_MAP",
         "classDeclarationId" : "decl:d00fdf28-2284-4066-a2a1-63c140611555",
         "contextClassName" : "",
@@ -4899,6 +4929,19 @@
         }
       }
     } ] ],
+    "openMapView" : {
+      "fields" : {
+        "map" : { },
+        "latitude" : { },
+        "longitude" : { },
+        "source" : { },
+        "contextSource" : { }
+      },
+      "fieldTabs" : [
+        { "name" : "Map", "fields" : [ "map" ] },
+        { "name" : "Details", "fields" : [ "latitude", "longitude", "source", "contextSource" ] }
+      ]
+    },
     "canonical" : {
       "@class" : "domain.config.CanonicalSpec",
       "keyFields" : [ "java.util.ArrayList", [ ] ],

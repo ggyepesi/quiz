@@ -167,10 +167,10 @@ public record SourceEffect(String reads, List<Activity> activities) {
      * The neutral default for a binding, read from its stored slot and the operation's
      * declared output: a slot is the stored statement of a binding's role.
      */
-    static SourceEffect forSlot(SourceBinding binding, String reads, SourceValueSchema output) {
+    public static SourceEffect forSlot(SourceBindingSlot slot, String reads, SourceValueSchema output) {
         boolean entities = output != null && output.kind() == SourceValueKind.ENTITY_REFERENCE;
         List<Stage> acquisition = List.of(Stage.GENERATE, Stage.ENRICH);
-        return switch (binding.target().slot()) {
+        return switch (slot) {
             case CLASS_POPULATION, ADDITIONAL_CLASS_POPULATION ->
                     of(reads, List.of(Stage.GENERATE), change(Kind.POPULATE));
             case GROUP_POPULATION -> of(reads, List.of(Stage.BUILD), change(Kind.MAKE_GROUPS), change(Kind.REVIEW_CONFLICTS));

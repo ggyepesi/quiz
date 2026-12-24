@@ -301,9 +301,16 @@ class UnifiedWorkbenchPanelTest {
         SwingUtilities.invokeAndWait(() -> {
             try (var workbench = new UnifiedWorkbenchPanel(domain)) {
                 var methods = find(workbench, JComboBox.class, combo -> "class.openMap.method".equals(combo.getName()));
+                var datasource = find(workbench, JComboBox.class, combo -> "class.openMap.datasource".equals(combo.getName()));
+                assertTrue(datasource.isEnabled());
+                assertEquals(1, methods.getItemCount());
+                datasource.setSelectedItem("NaturalEarth");
                 assertTrue(methods.isEnabled());
                 assertTrue(IntStream.range(0, methods.getItemCount()).mapToObj(methods::getItemAt)
                         .anyMatch("natural-earth.river"::equals));
+                assertFalse(IntStream.range(0, methods.getItemCount()).mapToObj(methods::getItemAt)
+                        .anyMatch("OpenMap.constellation"::equals));
+                datasource.setSelectedItem("OpenMap");
                 assertTrue(IntStream.range(0, methods.getItemCount()).mapToObj(methods::getItemAt)
                         .anyMatch("OpenMap.constellation"::equals));
             }
@@ -330,10 +337,12 @@ class UnifiedWorkbenchPanelTest {
                 var configuration = find(workbench, domain.workbench.configuration.ui.ProjectConfigurationPanel.class,
                         ignored -> true);
                 configuration.selectConstruct(model.datasourceMethod("natural-earth", "country"));
-                var declaration = find(workbench, JTextArea.class,
-                        area -> "datasource.declaration".equals(area.getName()));
-                assertTrue(declaration.getText().startsWith("NaturalEarth.country"));
-                assertTrue(declaration.getText().contains("ISO country code"));
+                var declaration = find(workbench, JComponent.class,
+                        panel -> "datasource.declaration".equals(panel.getName()));
+                assertNotNull(find(declaration, JLabel.class,
+                        label -> "NaturalEarth.country(Text isoCode)".equals(label.getText())));
+                assertNotNull(find(declaration, JLabel.class,
+                        label -> "ISO country code".equals(label.getText())));
             }
         });
     }

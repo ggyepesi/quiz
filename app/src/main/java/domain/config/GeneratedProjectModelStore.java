@@ -33,6 +33,25 @@ public final class GeneratedProjectModelStore {
 
     private final ObjectMapper mapper;
 
+    private static final class PackagedDatasources {
+        private static final List<DatasourceClass> CLASSES = load();
+
+        private static List<DatasourceClass> load() {
+            try (var json = GeneratedProjectModelStore.class.getResourceAsStream("datasources.model.json")) {
+                if (json == null) throw new IOException("Packaged Datasources model is missing.");
+                var model = new GeneratedProjectModelStore().mapper.readValue(json, GeneratedProjectModel.class);
+                return model.datasourceClasses().stream()
+                        .map(declaration -> declaration.importedFrom(model.name())).toList();
+            } catch (IOException failure) {
+                throw new IllegalStateException("Could not read the packaged Datasources model.", failure);
+            }
+        }
+    }
+
+    static List<DatasourceClass> packagedDatasourceClasses() {
+        return PackagedDatasources.CLASSES;
+    }
+
     public GeneratedProjectModelStore() {
         mapper = new ObjectMapper();
         mapper.setVisibility(
@@ -130,6 +149,8 @@ public final class GeneratedProjectModelStore {
         PopulationSourceBindings.synchronize(model);
         ClassSourceBindings.synchronize(model);
         FieldSourceBindings.synchronizeForSave(model);
+        // Bindings created above get their declaration identities, as on load.
+        model.ensureDeclarationIdentities();
     }
 
     public void save(
@@ -146,17 +167,15 @@ public final class GeneratedProjectModelStore {
         model.ensureDeclarationIdentities();
         // Validate the project as loading will resolve it: with the system datasource classes,
         // which are never written into its file.
-        GeneratedProjectModel resolved = model;
+        GeneratedProjectModel resolved = model.copy();
         File storageRoot = file.getParentFile() == null ? null : file.getParentFile().getParentFile();
         var system = systemDatasources(storageRoot);
-        if (system != null) {
-            resolved = model.copy();
-            try {
-                ModelImportResolver.addSystemDatasourceClasses(resolved, system);
-            } catch (IllegalStateException conflict) {
-                throw new IOException(conflict.getMessage(), conflict);
-            }
+        try {
+            ModelImportResolver.addSystemDatasourceClasses(resolved, system);
+        } catch (IllegalStateException conflict) {
+            throw new IOException(conflict.getMessage(), conflict);
         }
+        normalizeForSave(resolved);
         GeneratedProjectModelValidator.ValidationResult validation =
                 GeneratedProjectModelValidator.validate(resolved);
 
@@ -198,8 +217,7 @@ public final class GeneratedProjectModelStore {
                     "model must not be null");
         }
 
-        OwnedClassSemantics.synchronizeOwnerReferences(model);
-        model.ensureDeclarationIdentities();
+        normalizeForSave(model);
         GeneratedProjectModelValidator.ValidationResult validation =
                 GeneratedProjectModelValidator.validate(model);
 
@@ -209,11 +227,6 @@ public final class GeneratedProjectModelStore {
                             + System.lineSeparator()
                             + validation.format());
         }
-
-        PopulationSourceBindings.synchronize(model);
-        ClassSourceBindings.synchronize(model);
-        FieldSourceBindings.synchronizeForSave(model);
-        model.ensureDeclarationIdentities();
 
         return mapper.writeValueAsString(model);
     }
@@ -241,9 +254,10 @@ public final class GeneratedProjectModelStore {
             }
             return loadRaw(source);
         };
+        var system = systemDatasources(root);
         GeneratedProjectModel effective;
         try {
-            effective = ModelImportResolver.resolve(authored, models, systemDatasources(root));
+            effective = ModelImportResolver.resolve(authored, models, system);
         } catch (IllegalStateException failure) {
             throw new IOException(failure.getMessage(), failure);
         }
@@ -253,7 +267,7 @@ public final class GeneratedProjectModelStore {
         DomainReference.resolve(effective, name -> {
             File source = root == null ? null : dataset.DomainStorage.in(root).modelFileOf(name);
             if (source == null || !source.isFile()) return null;
-            return ModelImportResolver.resolve(loadRaw(source), models);
+            return ModelImportResolver.resolve(loadRaw(source), models, system);
         });
         return effective;
     }
@@ -262,9 +276,9 @@ public final class GeneratedProjectModelStore {
     public void addSystemDatasourceClasses(GeneratedProjectModel model, dataset.DomainStorage storage)
             throws IOException {
         File source = storage.modelFileOf(DatasourceClass.SYSTEM_MODEL);
-        if (source == null || !source.isFile()) return;
         try {
-            ModelImportResolver.addSystemDatasourceClasses(model, loadRaw(source));
+            ModelImportResolver.addSystemDatasourceClasses(model,
+                    source == null || !source.isFile() ? null : loadRaw(source));
         } catch (IllegalStateException conflict) {
             throw new IOException(conflict.getMessage(), conflict);
         }

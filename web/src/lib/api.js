@@ -11,7 +11,7 @@ function apiBase() {
 /** Resolve a server-relative path (e.g. an image URL) against the API base.
  *  Absolute URLs (e.g. a Wikimedia Commons chart) are returned untouched. */
 export function assetUrl(path) {
-  if (/^https?:\/\//.test(path)) return path;
+  if (/^(https?:\/\/|data:image\/)/.test(path)) return path;
   return `${apiBase()}${path}`;
 }
 
@@ -146,9 +146,24 @@ async function quizRequest(path, options = {}) {
 }
 
 export const getQuizSetup = () => quizRequest('/api/quiz-setup');
+export const getQuizMapClue = (type) => quizRequest(`/api/quiz-setup?${new URLSearchParams({ type })}`);
 export const getSavedQuizzes = () => quizRequest('/api/saved-quizzes');
 export const playSavedQuiz = (domain, name) =>
   quizRequest(`/api/saved-quizzes/play?${new URLSearchParams({ domain, name })}`);
+export const getBlindMap = (url, signal) => quizRequest(url, { signal });
+// Questions of one quiz that share a map frame name the same background layer; fetch it once.
+const blindMapLand = new Map();
+export function getBlindMapLand(url) {
+  if (!blindMapLand.has(url)) {
+    const request = quizRequest(url).catch(error => {
+      if (blindMapLand.get(url) === request) blindMapLand.delete(url);
+      throw error;
+    });
+    blindMapLand.set(url, request);
+    if (blindMapLand.size > 8) blindMapLand.delete(blindMapLand.keys().next().value);
+  }
+  return blindMapLand.get(url);
+}
 export const nextSavedQuizNode = (domain, name, path, endNode, guess) =>
   quizRequest('/api/saved-quizzes/next-node', {
     method: 'POST',

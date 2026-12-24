@@ -105,6 +105,7 @@ public final class EditableComponents {
                 setEditable(child, editable);
             }
         }
+        if (component instanceof ClassHeaderEditor header) header.editorEditable(editable);
     }
 
     /** The background distinguishes read-only text while the foreground stays legible

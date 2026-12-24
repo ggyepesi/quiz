@@ -4,6 +4,7 @@ import domain.datasource.schema.FieldType;
 import objectview.field.TypedMapEntries;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.databind.JsonNode;
 import domain.datasource.api.SourceRecipe;
 import domain.datasource.api.SourceBinding;
 
@@ -137,6 +138,8 @@ public class GeneratedClassModel {
     /** Explicit population, identity and naming sources for this class. */
     @JsonInclude(JsonInclude.Include.NON_EMPTY)
     private final List<SourceBinding> sourceBindings = new ArrayList<>();
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private JsonNode openMapView;
 
     private CanonicalSpec canonical = new CanonicalSpec();
 
@@ -509,15 +512,20 @@ public class GeneratedClassModel {
      * read off whether one of three fields was blank.
      */
     public EntityBound effectiveMembership(GeneratedProjectModel project) {
+        return effectiveMembership(project, new java.util.HashSet<>());
+    }
+
+    /** A superclass cycle is the validator's to report; the walk stops where it would repeat. */
+    private EntityBound effectiveMembership(GeneratedProjectModel project, java.util.Set<GeneratedClassModel> visited) {
         if (materializedByTransformation() || ownedClass() || membership().bounded()
-                || baseClassName.isEmpty() || project == null) {
+                || baseClassName.isEmpty() || project == null || !visited.add(this)) {
             return membership();
         }
         GeneratedClassModel base = project.findClass(baseClassName);
-        if (base == null || base == this || className.equals(base.className())) {
+        if (base == null || visited.contains(base) || className.equals(base.className())) {
             return membership();
         }
-        return base.effectiveMembership(project);
+        return base.effectiveMembership(project, visited);
     }
 
     public List<String> seedQids() {
@@ -573,6 +581,13 @@ public class GeneratedClassModel {
     }
 
     public List<SourceBinding> sourceBindings() { return sourceBindings; }
+
+    /** View Config for the named map field on this class. */
+    public JsonNode openMapView() { return openMapView; }
+
+    public void openMapView(JsonNode view) {
+        openMapView = view == null ? null : view.deepCopy();
+    }
 
     /** Bind this class to an executable population recipe. The migration adapter
      *  writes the established mapping fields too, so the current compiler executes
@@ -710,6 +725,7 @@ public class GeneratedClassModel {
         copy.transformationSource = transformationSource == null
                 ? null : transformationSource.copy();
         copy.sourceBindings.addAll(sourceBindings);
+        copy.openMapView(openMapView);
         copy.canonical = canonical().copy();   // never null — see canonical()
 
         for (GeneratedFieldModel field : fields) {

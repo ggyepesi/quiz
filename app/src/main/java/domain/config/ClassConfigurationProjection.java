@@ -71,7 +71,7 @@ public final class ClassConfigurationProjection {
                 for (var site : recipes) {
                     details.add(SourceBindingProjection.node(
                             id(clazz, "binding:" + site.bindingSite().fieldPath()),
-                            site, registry, section.detailKey(), "", false, false));
+                            site, project, registry, section.detailKey(), "", false, false));
                 }
                 children.set(index, new ConfigurationNode(section.id(), section.kind(),
                         section.caption(), section.detailKey(), details));

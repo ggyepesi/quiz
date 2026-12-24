@@ -70,6 +70,13 @@ public final class SourceExecutionPlan {
             Collection<SourceBinding> bindings, DatasourceRegistry registry,
             Function<ModelConfigurationReference, String> describeReference) {
         if (registry == null) throw new IllegalArgumentException("Datasource registry is required");
+        return compileResolved(bindings, binding -> binding.resolve(registry), describeReference);
+    }
+
+    /** Uses the owning model's binding resolver when preparing the plan. */
+    public static SourceExecutionPlan compileResolved(Collection<SourceBinding> bindings,
+            Function<SourceBinding, DatasourceOperation> resolve,
+            Function<ModelConfigurationReference, String> describeReference) {
         List<Step> steps = new ArrayList<>();
         LinkedHashMap<SourceBindingTarget, SourceBinding> occupied = new LinkedHashMap<>();
         if (bindings != null) for (SourceBinding binding : bindings) {
@@ -89,7 +96,7 @@ public final class SourceExecutionPlan {
                         + binding.recipe().providerId() + "."
                         + binding.recipe().operationId());
             }
-            steps.add(prepareStep(binding, binding.resolve(registry), describeReference));
+            steps.add(prepareStep(binding, resolve.apply(binding), describeReference));
         }
         return new SourceExecutionPlan(steps);
     }

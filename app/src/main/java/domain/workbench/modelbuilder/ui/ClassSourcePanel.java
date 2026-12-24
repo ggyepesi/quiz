@@ -235,6 +235,7 @@ public class ClassSourcePanel extends JPanel {
         });
         showChosenPopulationSource();
         watchConfiguration(header);
+        header.addPropertyChangeListener("mapResultView", event -> configurationDirty = true);
         watchConfiguration(triple);
         watchConfiguration(representations);
         watchConfiguration(allowedTypesField);

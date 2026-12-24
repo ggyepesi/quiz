@@ -769,7 +769,9 @@ public class SingleRootClassModelPanel extends JPanel {
             declaration.methods().forEach(method -> node.add(new DefaultMutableTreeNode(method)));
             if (declaration.isImported() && !declaration.isSystem()) {
                 imports.computeIfAbsent(declaration.importedFrom(), name -> {
-                    var model = new DefaultMutableTreeNode(new ModelUse(name, List.of()));
+                    var names = projectModel.datasourceClasses().stream()
+                            .filter(source -> source.importedFrom().equals(name)).map(DatasourceClass::name).toList();
+                    var model = new DefaultMutableTreeNode(new ModelUse(name, names));
                     usesNode.add(model);
                     return model;
                 }).add(node);
@@ -1437,8 +1439,9 @@ public class SingleRootClassModelPanel extends JPanel {
                 setText("◇ " + seln.name() + "   [" + detail + "]");
                 setForeground(sel ? getTextSelectionColor()
                         : new Color(90, 110, 60));
-            } else if (uo instanceof DatasourceClass declaration && declaration.isSystem()) {
-                setText(declaration.name() + "   system class (read-only)");
+            } else if (uo instanceof DatasourceClass declaration) {
+                setText(declaration.name() + (declaration.isSystem() ? "   system class (read-only)"
+                        : "   Datasource class" + (declaration.isImported() ? " (read-only)" : "")));
                 setForeground(sel ? getTextSelectionColor()
                         : new Color(60, 90, 120));
             } else if (uo instanceof domain.config.TextSource text) {

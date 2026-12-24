@@ -46,9 +46,9 @@ public record SourceBindingTarget(
         if (scope == BindingScope.FIELD_VALUE && fieldPath.isBlank()) {
             throw new IllegalArgumentException("A field-value binding needs a field path");
         }
-        if (scope != BindingScope.FIELD_VALUE && !fieldPath.isBlank()) {
+        if (scope != BindingScope.FIELD_VALUE && scope != BindingScope.CLASS_ACTION && !fieldPath.isBlank()) {
             throw new IllegalArgumentException(
-                    "Only a field-value binding may name a field path");
+                    "Only a field-value or class-action binding may name a field path");
         }
         if (scope != BindingScope.FIELD_VALUE
                 && (!contextClassName.isBlank() || !contextFieldPath.isBlank()
@@ -73,8 +73,9 @@ public record SourceBindingTarget(
                 SourceBindingSlot.ADDITIONAL_CLASS_POPULATION);
     }
 
-    public static SourceBindingTarget openMap(String className, String declarationId) {
-        return new SourceBindingTarget(BindingScope.CLASS_ACTION, className, "", SourceBindingSlot.OPEN_MAP, declarationId);
+    public static SourceBindingTarget openMap(String className, String declarationId, String fieldName) {
+        return new SourceBindingTarget(BindingScope.CLASS_ACTION, className, fieldName,
+                SourceBindingSlot.OPEN_MAP, declarationId);
     }
 
     public static SourceBindingTarget classIdentity(String className) {

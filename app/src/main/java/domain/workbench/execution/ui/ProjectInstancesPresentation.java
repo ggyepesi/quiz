@@ -29,6 +29,7 @@ public final class ProjectInstancesPresentation {
         var domain = new ProductDomain(schemas.withMembers(schemas.allClassNames()),
                 result.objects(), Viewable.class, null);
         viewer.schemaDomain(domain);
+        viewer.mapConfiguration(model);
         viewer.collectionCharts(model, domain);
         var standalone = Set.copyOf(domain.servedTypes());
         var visible = ConstructInventory.of(model).visibleInstances(result.objects()).stream()
@@ -61,6 +62,7 @@ public final class ProjectInstancesPresentation {
         }
         viewer.configuredGroups(ConfiguredGroups.presentationBindings(domain));
         viewer.schemaDomain(domain);
+        viewer.mapConfiguration(model);
         viewer.collectionCharts(model, domain);
         viewer.acceptSavedRoots(byClass, sections(graphs, review));
     }

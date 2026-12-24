@@ -1,10 +1,12 @@
 package quiz.web;
 
 import domain.config.DomainReference;
+import domain.datasource.api.MapViewOperation;
 import domain.runtime.SnapshotDomain;
 
 import domain.runtime.WikidataDynamicObject;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import objectview.media.ImageRef;
@@ -55,7 +57,12 @@ public final class ViewableJson {
     static final String IMAGE_PATH = "/api/image/";
 
     private static final ObjectMapper MAPPER =
-            new ObjectMapper().setSerializationInclusion(JsonInclude.Include.NON_NULL);
+            new ObjectMapper().setSerializationInclusion(JsonInclude.Include.NON_NULL)
+                    .addMixIn(MapViewOperation.Result.class, MapFrameJson.class);
+
+    /** A map frame is sent without the method's card values and frame labels, which only the desktop card paints. */
+    @JsonIgnoreProperties({"values", "labels"})
+    private abstract static class MapFrameJson { }
 
     private static final ViewableJson UNSCOPED = new ViewableJson(type -> null);
     private final java.util.function.Function<String, FieldSchema> typeSchemas;
