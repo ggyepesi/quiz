@@ -285,10 +285,10 @@ public final class NaturalEarthOutlines {
     public record PointFrame(String viewBox, List<Double> point, List<String> land, FrameGrid grid) { }
 
     /** River lines and surrounding boundaries in the same viewport. */
-    record CourseFrame(String viewBox, String course, List<String> land,
-                       UnaryOperator<double[]> toCanvas, double height) {
+    record CourseFrame(String viewBox, String course, List<String> land, FrameGrid grid) {
         CourseArea area(List<Ring> rings) {
-            var visible = project(rings, toCanvas).stream().filter(ring -> {
+            double height = grid.height();
+            var visible = project(rings, grid).stream().filter(ring -> {
                 var box = bounds(ring.points());
                 return box[2] >= 0 && box[0] <= SIZE && box[3] >= 0 && box[1] <= height;
             }).toList();
@@ -303,13 +303,14 @@ public final class NaturalEarthOutlines {
         }
 
         CoursePoint point(double longitude, double latitude) {
-            var point = toCanvas.apply(new double[]{longitude, latitude});
+            var point = grid.apply(new double[]{longitude, latitude});
             double x = point[0], y = point[1];
-            if (x < 0 || x > SIZE || y < 0 || y > height) return null;
+            if (x < 0 || x > SIZE || y < 0 || y > grid.height()) return null;
             return new CoursePoint(List.of(x, y), focusViewBox(new double[]{x, y, x, y}));
         }
 
         private String focusViewBox(double[] bounds) {
+            double height = grid.height();
             double ratio = SIZE / height;
             double width = Math.max(128, Math.max(bounds[2] - bounds[0], (bounds[3] - bounds[1]) * ratio) * 1.15);
             double frameWidth = Math.min(width, SIZE);
@@ -333,18 +334,17 @@ public final class NaturalEarthOutlines {
         double padding = 48;
         double scale = 1 / Math.max(width / (SIZE - 2 * padding), height / (canvasHeight - 2 * padding));
         double centerX = (focus[0] + focus[2]) / 2, centerY = (focus[1] + focus[3]) / 2;
-        UnaryOperator<double[]> canvas = p -> new double[]{
-                SIZE / 2.0 + (p[0] - centerX) * scale,
-                canvasHeight / 2 + (p[1] - centerY) * scale};
+        var grid = new FrameGrid(projection, centerX - SIZE / 2.0 / scale,
+                centerY - canvasHeight / 2 / scale, scale, canvasHeight);
         var path = new StringBuilder();
-        for (var line : lines) appendPoints(path, line.stream().map(canvas).toList());
+        for (var line : lines) appendPoints(path, line.stream().map(grid::fromProjected).toList());
         var land = new ArrayList<String>();
         for (var rings : shapes.byCode().values()) {
-            String boundary = mapPath(project(rings, projection), canvas, canvasHeight, false);
+            String boundary = mapPath(project(rings, projection), grid::fromProjected, canvasHeight, false);
             if (!boundary.isEmpty()) land.add(boundary);
         }
         return new CourseFrame("0 0 " + SIZE + " " + number(canvasHeight), path.toString(),
-                List.copyOf(land), point -> canvas.apply(projection.apply(point)), canvasHeight);
+                List.copyOf(land), grid);
     }
 
     public static PointFrame pointMap(Shapes shapes, double longitude, double latitude) {

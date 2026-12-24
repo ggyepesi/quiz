@@ -88,11 +88,13 @@
         "fields" : {
           "map" : { },
           "source" : { },
-          "contextSource" : { }
+          "contextSource" : { },
+          "reliefSource" : { },
+          "placeNamesSource" : { }
         },
         "fieldTabs" : [
           { "name" : "Map", "fields" : [ "map" ] },
-          { "name" : "Details", "fields" : [ "source", "contextSource" ] }
+          { "name" : "Details", "fields" : [ "source", "contextSource", "reliefSource", "placeNamesSource" ] }
         ]
       }
     }, {
@@ -830,11 +832,13 @@
         "fields" : {
           "map" : { },
           "source" : { },
-          "contextSource" : { }
+          "contextSource" : { },
+          "reliefSource" : { },
+          "placeNamesSource" : { }
         },
         "fieldTabs" : [
           { "name" : "Map", "fields" : [ "map" ] },
-          { "name" : "Details", "fields" : [ "source", "contextSource" ] }
+          { "name" : "Details", "fields" : [ "source", "contextSource", "reliefSource", "placeNamesSource" ] }
         ]
       }
     }, {
@@ -1567,11 +1571,13 @@
         "fields" : {
           "map" : { },
           "source" : { },
-          "contextSource" : { }
+          "contextSource" : { },
+          "reliefSource" : { },
+          "placeNamesSource" : { }
         },
         "fieldTabs" : [
           { "name" : "Map", "fields" : [ "map" ] },
-          { "name" : "Details", "fields" : [ "source", "contextSource" ] }
+          { "name" : "Details", "fields" : [ "source", "contextSource", "reliefSource", "placeNamesSource" ] }
         ]
       }
     }, {

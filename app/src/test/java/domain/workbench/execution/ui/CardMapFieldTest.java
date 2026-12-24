@@ -20,6 +20,7 @@ import domain.datasource.api.MapViewOperation;
 import domain.datasource.api.SourceRecipe;
 import domain.datasource.naturalearth.NaturalEarthData;
 import domain.datasource.naturalearth.NaturalEarthDatasourceProvider;
+import domain.datasource.naturalearth.NaturalEarthMapFixture;
 import domain.datasource.regionmap.RegionMapCatalogue;
 import domain.datasource.schema.FieldType;
 import domain.runtime.WikidataDynamicObject;
@@ -38,6 +39,7 @@ import org.junit.jupiter.api.io.TempDir;
 import javax.imageio.ImageIO;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
+import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JTabbedPane;
 import javax.swing.JToggleButton;
@@ -157,6 +159,7 @@ class CardMapFieldTest {
         }
         var earth = NaturalEarthData.in(storage);
         Files.createDirectories(earth.cacheFile().getParent());
+        NaturalEarthMapFixture.writeRelief(earth.cacheFile().getParent().getParent());
         Files.writeString(earth.cacheFile(), """
                 {"type":"FeatureCollection","features":[
                  {"type":"Feature","properties":{"SUBUNIT":"Hungary","ISO_A2":"HU"},
@@ -192,10 +195,14 @@ class CardMapFieldTest {
             var saved = linked.displayedObjectsByType().get("Settlement").stream()
                     .filter(card -> card.getIdentifier().equals(city.getIdentifier())).findFirst().orElseThrow();
             var map = expandMap(linked, saved);
-            awaitMapImage(map, "Map");
+            var plain = awaitMapImage(map, "Map");
             var point = points.match(city.getIdentifier());
-            assertMapDetails(map, Set.of(point.sourceUrl(), NaturalEarthData.URL),
-                    Map.of("latitude", point.latitude(), "longitude", point.longitude()));
+            if (city == budapest) {
+                assertBudapestAppearance(map, plain, point);
+            } else {
+                assertMapDetails(map, Set.of(point.sourceUrl(), NaturalEarthData.URL),
+                        Map.of("latitude", point.latitude(), "longitude", point.longitude()));
+            }
         }
 
         var map = expandMap(viewer, domain.memberRoots().stream()
@@ -209,6 +216,30 @@ class CardMapFieldTest {
         assertEquals(2, expected.context().size());
         assertMapDetails(map, Set.of(expected.source().url(), NaturalEarthData.URL), Map.of());
         assertArrayEquals(pixels(MapPictures.cardPng(expected, false)), pixels(shown.pngBytes()));
+    }
+
+    private static void assertBudapestAppearance(CardMapView pointMap, ImagePane plain, SettlementMapPoints.Point point)
+            throws Exception {
+        var backgrounds = new AtomicReference<JComboBox<?>>();
+        SwingUtilities.invokeAndWait(() -> {
+            var places = components(pointMap).filter(JCheckBox.class::isInstance)
+                    .map(JCheckBox.class::cast).filter(box -> "Place names".equals(box.getText()))
+                    .findFirst().orElseThrow();
+            backgrounds.set(components(pointMap).filter(JComboBox.class::isInstance).map(JComboBox.class::cast)
+                    .findFirst().orElseThrow());
+            places.doClick(0);
+        });
+        var named = awaitMapImage(pointMap, "Map");
+        assertNotSame(plain, named);
+        SwingUtilities.invokeAndWait(() -> {
+            assertEquals("Shaded relief", backgrounds.get().getItemAt(1).toString());
+            backgrounds.get().setSelectedIndex(1);
+        });
+        var relief = awaitMapImage(pointMap, "Map");
+        assertNotSame(named, relief);
+        assertMapDetails(pointMap, Set.of(point.sourceUrl(), NaturalEarthData.URL,
+                "https://www.naturalearthdata.com/downloads/10m-raster-data/10m-shaded-relief/"),
+                Map.of("latitude", point.latitude(), "longitude", point.longitude()));
     }
 
     private static QueryObjectResultPanel awaitCountriesTab(JComponent root) throws Exception {

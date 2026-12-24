@@ -4656,11 +4656,13 @@
           "latitude" : { },
           "longitude" : { },
           "source" : { },
-          "contextSource" : { }
+          "contextSource" : { },
+          "reliefSource" : { },
+          "placeNamesSource" : { }
         },
         "fieldTabs" : [
           { "name" : "Map", "fields" : [ "map" ] },
-          { "name" : "Details", "fields" : [ "latitude", "longitude", "source", "contextSource" ] }
+          { "name" : "Details", "fields" : [ "latitude", "longitude", "source", "contextSource", "reliefSource", "placeNamesSource" ] }
         ]
       }
     }, {

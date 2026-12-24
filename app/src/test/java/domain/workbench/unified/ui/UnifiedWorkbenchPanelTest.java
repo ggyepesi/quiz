@@ -78,6 +78,7 @@ import work.QueryContext;
 import work.WorkflowRecorder;
 
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
@@ -320,6 +321,10 @@ class UnifiedWorkbenchPanelTest {
                 methods.setSelectedItem(river);
                 assertNotNull(find(form, JComboBox.class,
                         combo -> "domain.datasource.parameter.countryLinksField".equals(combo.getName())));
+                assertNotNull(find(form, JComboBox.class,
+                        combo -> "domain.datasource.parameter.background".equals(combo.getName())));
+                assertNotNull(find(form, JCheckBox.class,
+                        checkbox -> "domain.datasource.parameter.placeNames".equals(checkbox.getName())));
             }
         });
     }

@@ -11,6 +11,7 @@ import domain.config.OpenMapBinding;
 import domain.config.OnDemandFields;
 import domain.curation.ManualCuration;
 import domain.datasource.naturalearth.NaturalEarthData;
+import domain.datasource.naturalearth.NaturalEarthMapFixture;
 import domain.datasource.naturalearth.NaturalEarthRiverCourses;
 import domain.runtime.WikidataDynamicObject;
 import domain.runtime.WikidataDynamicObjectJsonStore;
@@ -102,6 +103,12 @@ class RiverMapServingTest {
             assertEquals("map-drawing", map.at("/presentation/fields/0/kind").asText());
             assertEquals("Details", map.at("/presentation/fieldTabs/1/name").asText());
             assertEquals("source", map.at("/presentation/fieldTabs/1/fields/0").asText());
+            NaturalEarthMapFixture.writeRelief(cacheDirectory);
+            var styled = get(http, server, maps + "Q1653" + query + "&background=shaded-relief&placeNames=true", 200);
+            assertEquals(course, styled.path("course").asText());
+            assertTrue(styled.at("/background/terrain").asBoolean());
+            assertFalse(styled.path("placeLabels").isEmpty());
+            assertEquals("reliefSource", styled.at("/presentation/fieldTabs/1/fields/2").asText());
             for (String id : List.of("Q999999999", "Q1265")) {
                 assertFalse(hasMap(get(http, server, card + id, 200)));
                 get(http, server, maps + id + query, 404);

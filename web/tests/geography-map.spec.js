@@ -29,6 +29,17 @@ const pointSources = {
   [anigobwi.id]: { label: 'ElevationMap', url: anigobwiSource }
 };
 
+function naturalEarthAppearance(query) {
+  const background = query.get('background') ?? 'plain';
+  return {
+    appearanceOptions: { backgrounds: [{ id: 'plain', label: 'Plain' },
+      { id: 'shaded-relief', label: 'Shaded relief' }], placeNames: true },
+    appearance: { background, placeNames: query.get('placeNames') === 'true' },
+    background: background === 'shaded-relief' ? { url: 'data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22/%3E',
+      width: 1024, height: 640, terrain: true } : undefined
+  };
+}
+
 async function serveCards(page, requested, budapestStatus = 200, countryMap = null) {
   const cards = [danube, aare, colorado, orion, orionBoundary, budapest, hungary, unmatched, berlin, aasiaat, anigobwi, unmatchedSettlement];
   await page.route('**/api/**', route => {
@@ -56,8 +67,10 @@ async function serveCards(page, requested, budapestStatus = 200, countryMap = nu
       && url.searchParams.get('type') === card.type);
     if (river) {
       expect(url.searchParams.get('field')).toBe('openMap');
+      expect(url.searchParams.has('extent')).toBe(false);
       requested.push(`map:${river.id}`);
       return route.fulfill({ json: { viewBox: '0 0 1024 640', course: 'M100 500L400 320M400 320L600 250',
+        ...naturalEarthAppearance(url.searchParams),
         land: ['M 50 80 L 150 100 L 110 340 Z'],
         source: { label: 'River course', url: river === danube ? danubeSource : aareSource },
         contextSource: { label: 'Natural Earth boundaries', url: countrySource },
@@ -80,10 +93,15 @@ async function serveCards(page, requested, budapestStatus = 200, countryMap = nu
       && url.searchParams.get('type') === card.type);
     if (mappedSettlement) {
       expect(url.searchParams.get('field')).toBe('openMap');
+      expect(url.searchParams.has('extent')).toBe(false);
       requested.push(`map:${mappedSettlement.id}`);
+      const style = naturalEarthAppearance(url.searchParams);
       return route.fulfill({ json: { viewBox: '0 0 1024 640', point: [512, 320],
         land: ['M 50 80 L 150 100 L 110 340 Z'], source: pointSources[mappedSettlement.id],
-        contextSource: { label: 'Natural Earth boundaries', url: countrySource } } });
+        contextSource: { label: 'Natural Earth boundaries', url: countrySource },
+        ...style,
+        placeLabels: style.appearance.placeNames ? [{ text: 'Szentendre', x: 550, y: 200 }] : []
+      } });
     }
     const card = cards.find(card => path === `/api/viewable/${card.type}/${card.id}`);
     if (!card) return route.fulfill({ status: 404 });
@@ -334,6 +352,9 @@ test('saved river links open their cards and Back restores the selected map exte
   await extent.click();
   const focusedViewport = await geometry.getAttribute('viewBox');
   expect(focusedViewport).not.toBe(initialViewport);
+  await map.getByRole('combobox', { name: 'Background' }).selectOption('shaded-relief');
+  await expect(geometry.locator('image')).toBeVisible();
+  await expect(geometry).toHaveAttribute('viewBox', focusedViewport);
 
   await point.locator('circle.marker').click();
   const title = page.locator('main .card.heading > .title:visible');
@@ -349,7 +370,7 @@ test('saved river links open their cards and Back restores the selected map exte
   await expect(point).toBeFocused();
   await back.click();
   await expect(title.locator('.name')).toHaveText('Danube');
-  expect(requested).toEqual(['Q1653', 'map:Q1653', 'Q1781']);
+  expect(requested).toEqual(['Q1653', 'map:Q1653', 'map:Q1653', 'Q1781']);
 });
 
 test('Budapest opens its configured point map and Back restores its card', async ({ page }) => {
@@ -366,11 +387,16 @@ test('Budapest opens its configured point map and Back restores its card', async
   await expect(map.getByRole('link', { name: 'Open Budapest card' }).locator('.marker')).toBeVisible();
   await expect(map.getByRole('link', { name: 'Settlement point' })).toHaveAttribute('href', naturalEarthPoint.url);
   await expect(map.getByRole('link', { name: 'Natural Earth boundaries' })).toHaveAttribute('href', countrySource);
+  await expect(map.getByRole('group', { name: 'Map extent' })).toHaveCount(0);
+  await map.getByRole('combobox', { name: 'Background' }).selectOption('shaded-relief');
+  await expect(map.locator('svg image')).toBeVisible();
+  await map.getByRole('checkbox', { name: 'Place names' }).check();
+  await expect(map.getByText('Szentendre', { exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: '← Back', exact: true }).click();
   await expect(title.locator('.name')).toHaveText('Budapest');
   await expect(openMap).toBeFocused();
-  expect(requested).toEqual(['Q1781', 'map:Q1781']);
+  expect(requested).toEqual(['Q1781', 'map:Q1781', 'map:Q1781', 'map:Q1781']);
 });
 
 test('a failed map link keeps the current map available', async ({ page }) => {

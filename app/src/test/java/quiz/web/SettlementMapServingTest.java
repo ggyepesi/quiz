@@ -10,6 +10,7 @@ import domain.datasource.api.SourceRecipe;
 import domain.datasource.SettlementMapPoints;
 import domain.datasource.naturalearth.NaturalEarthData;
 import domain.datasource.naturalearth.NaturalEarthDatasourceProvider;
+import domain.datasource.naturalearth.NaturalEarthMapFixture;
 import domain.datasource.naturalearth.NaturalEarthOutlines;
 import domain.datasource.naturalearth.NaturalEarthPlaces;
 import domain.datasource.wikidata.WikidataCoordinateLocations;
@@ -31,6 +32,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Stream;
+import java.util.stream.StreamSupport;
 
 import static quiz.web.OpenMapServingTest.hasMap;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -118,6 +120,22 @@ class SettlementMapServingTest {
             var expectedBudapest = NaturalEarthOutlines.pointMap(cache.cachedShapes().orElseThrow(), 19.081375, 47.501952);
             assertEquals(ViewableJson.mapper().valueToTree(expectedBudapest.land()), budapestMap.path("land"));
             assertEquals(NaturalEarthData.URL, budapestMap.at("/contextSource/url").asText());
+            assertTrue(budapestMap.at("/appearanceOptions/placeNames").asBoolean());
+            assertTrue(budapestMap.path("extents").isEmpty());
+            assertFalse(budapestMap.has("background"));
+            assertTrue(budapestMap.path("placeLabels").isEmpty());
+
+            NaturalEarthMapFixture.writeRelief(cacheDirectory);
+            var styled = get(http, server,
+                    "/api/map/Q1781?type=Countries%3APlace&background=shaded-relief&placeNames=true", 200);
+            assertEquals(budapestMap.path("point"), styled.path("point"));
+            assertEquals(budapestMap.path("land"), styled.path("land"));
+            assertEquals(budapestMap.path("source"), styled.path("source"));
+            assertTrue(styled.at("/background/url").asText().startsWith("data:image/png;base64,"));
+            var budapestLabel = StreamSupport.stream(styled.path("placeLabels").spliterator(), false)
+                    .filter(label -> "Budapest".equals(label.path("text").asText())).findFirst().orElseThrow();
+            assertEquals(expectedBudapest.point().get(0), budapestLabel.path("x").asDouble(), 0.000001);
+            assertEquals(expectedBudapest.point().get(1), budapestLabel.path("y").asDouble(), 0.000001);
             for (var cardWithoutPoint : excluded) {
                 var id = cardWithoutPoint.getIdentifier();
                 assertFalse(hasMap(get(http, server, "/api/viewable/Countries:Place/" + id, 200)));

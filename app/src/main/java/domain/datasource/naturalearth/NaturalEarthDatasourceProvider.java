@@ -262,18 +262,14 @@ public final class NaturalEarthDatasourceProvider implements DatasourceProvider 
         }
     }
 
-    private record Settlement() implements MapViewOperation {
+    private record Settlement() implements NaturalEarthMap {
         @Override public String id() { return SETTLEMENT; }
         @Override public String displayName() { return "NaturalEarth.settlement"; }
         @Override public String argumentName() { return "wikidataId"; }
         @Override public String argumentLabel() { return "Saved Wikidata ID"; }
 
-        @Override public List<InstanceField> instanceFields() {
-            return List.of(new InstanceField("map", ResultFieldKind.IMAGE),
-                    new InstanceField("latitude", ResultFieldKind.NUMBER),
-                    new InstanceField("longitude", ResultFieldKind.NUMBER),
-                    new InstanceField("source", ResultFieldKind.LINK),
-                    new InstanceField("contextSource", ResultFieldKind.LINK));
+        @Override public List<InstanceField> featureFields() {
+            return pointFields();
         }
 
         @Override public boolean available(String qid, SourceRuntimeServices services) throws IOException {
@@ -281,17 +277,15 @@ public final class NaturalEarthDatasourceProvider implements DatasourceProvider 
                     && services.require(ID, NaturalEarthData.class).cachedShapes().isPresent();
         }
 
-        @Override public Result open(String qid, SourceRuntimeServices services) throws IOException {
+        @Override public Frame frame(String qid, String extent, List<LinkedCard> context,
+                SourceRuntimeServices services, NaturalEarthOutlines.Shapes shapes, boolean blind) {
             var point = services.require(ID, SettlementMapPoints.class).match(qid);
-            if (point == null) return null;
-            var shapes = services.require(ID, NaturalEarthData.class).cachedShapes().orElse(null);
-            if (shapes == null) return null;
-            var source = new Source(point.sourceLabel(), point.sourceUrl(), null);
-            return pointFrame(shapes, point.longitude(), point.latitude(), source).result();
+            return point == null ? null : pointFrame(shapes, point.longitude(), point.latitude(),
+                    new Source(point.sourceLabel(), point.sourceUrl(), null));
         }
     }
 
-    private record River() implements MapViewOperation {
+    private record River() implements NaturalEarthMap {
         private static final List<ParameterDescriptor> CONTEXT_ARGUMENTS = List.of(
                 new ParameterDescriptor("countryLinksField", "Country links", ParameterDescriptor.Kind.MODEL_FIELD,
                         false, "", List.of(), "Saved links to country cards to show on the river map."),
@@ -304,27 +298,15 @@ public final class NaturalEarthDatasourceProvider implements DatasourceProvider 
         @Override public String argumentLabel() { return "Saved Wikidata ID"; }
         @Override public List<ParameterDescriptor> contextArguments() { return CONTEXT_ARGUMENTS; }
 
-        @Override public List<InstanceField> instanceFields() {
-            return List.of(new InstanceField("map", ResultFieldKind.IMAGE),
-                    new InstanceField("source", ResultFieldKind.LINK),
-                    new InstanceField("contextSource", ResultFieldKind.LINK));
-        }
-
         @Override public boolean available(String qid, SourceRuntimeServices services) throws IOException {
             return NaturalEarthRiverCourses.bundled().courses().containsKey(qid)
                     && services.require(ID, NaturalEarthData.class).cachedShapes().isPresent();
         }
 
-        @Override public Result open(String qid, SourceRuntimeServices services) throws IOException {
-            return open(qid, List.of(), services);
-        }
-
-        @Override public Result open(String qid, List<LinkedCard> context, SourceRuntimeServices services) throws IOException {
+        @Override public Frame frame(String qid, String extent, List<LinkedCard> context,
+                SourceRuntimeServices services, NaturalEarthOutlines.Shapes shapes, boolean blind) {
             var course = NaturalEarthRiverCourses.bundled().courses().get(qid);
             if (course == null) return null;
-            var data = services.require(ID, NaturalEarthData.class);
-            var shapes = data.cachedShapes().orElse(null);
-            if (shapes == null) return null;
             var map = NaturalEarthOutlines.courseMap(shapes, course);
             var source = new Source("River course", course.sourceUrl(), null);
             var features = new ArrayList<Feature>();
@@ -332,9 +314,10 @@ public final class NaturalEarthDatasourceProvider implements DatasourceProvider 
                 var feature = feature(link, map, shapes, services);
                 if (feature != null) features.add(feature);
             }
-            return new Result(map.viewBox(), null, map.land(), null, null, map.course(),
+            var result = new Result(map.viewBox(), null, map.land(), null, null, map.course(),
                     List.of(), source, boundarySource(), List.copyOf(features))
                     .withInstanceFields(citedFields(source, Map.of()), List.of());
+            return new Frame(result, map.grid());
         }
 
         private static Feature feature(LinkedCard link, NaturalEarthOutlines.CourseFrame map,
@@ -356,30 +339,21 @@ public final class NaturalEarthDatasourceProvider implements DatasourceProvider 
         }
     }
 
-    private record WaterBody() implements MapViewOperation {
+    private record WaterBody() implements NaturalEarthMap {
         @Override public String id() { return WATER_BODY; }
         @Override public String displayName() { return "NaturalEarth.waterBody"; }
         @Override public String argumentName() { return "wikidataId"; }
         @Override public String argumentLabel() { return "Saved Wikidata ID"; }
-
-        @Override public List<InstanceField> instanceFields() {
-            return List.of(new InstanceField("map", ResultFieldKind.IMAGE),
-                    new InstanceField("source", ResultFieldKind.LINK),
-                    new InstanceField("contextSource", ResultFieldKind.LINK));
-        }
 
         @Override public boolean available(String qid, SourceRuntimeServices services) throws IOException {
             return NaturalEarthWaterBodies.match(qid) != null
                     && services.require(ID, NaturalEarthData.class).cachedShapes().isPresent();
         }
 
-        @Override public Result open(String qid, SourceRuntimeServices services) throws IOException {
+        @Override public Frame frame(String qid, String extent, List<LinkedCard> context,
+                SourceRuntimeServices services, NaturalEarthOutlines.Shapes shapes, boolean blind) {
             var body = NaturalEarthWaterBodies.match(qid);
-            if (body == null) return null;
-            var shapes = services.require(ID, NaturalEarthData.class).cachedShapes().orElse(null);
-            if (shapes == null) return null;
-            var frame = areaFrame(shapes, body.rings(), new Source("Water body outline", body.sourceUrl(), null));
-            return frame == null ? null : frame.result();
+            return body == null ? null : areaFrame(shapes, body.rings(), new Source("Water body outline", body.sourceUrl(), null));
         }
     }
 

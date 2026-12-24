@@ -18,6 +18,7 @@ const prompt = (question) => ({
 });
 
 for (const mode of ['ABCD', 'LIST']) test(`Configure saves map appearance and ${mode} loads and retries its clue`, async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   const type = 'Countries:Country';
   const domains = [{ name: 'Countries', types: [type] }];
   const formats = [{ mode, label: mode, defaultSize: 10, min: 1, max: 50 }];
@@ -60,8 +61,9 @@ for (const mode of ['ABCD', 'LIST']) test(`Configure saves map appearance and ${
       case cluePath:
         return ++attempts === 1
           ? route.fulfill({ status: 503, json: { error: 'Could not load the map clue.' } })
-          : route.fulfill({ json: { ...drawing,
-            placeLabels: [{ text: 'Bratislava', x: 10, y: 12 }] } });
+          : route.fulfill({ json: { ...drawing, viewBox: '0 0 1024 620',
+            feature: { kind: 'boundary', path: 'M350 120H800V500H350Z' },
+            placeLabels: [{ text: 'Bratislava', x: 120, y: 100 }, { text: 'Devín', x: 200, y: 100 }] } });
       case layerPath:
         return ++layerAttempts === 1
           ? route.fulfill({ status: 503, json: { error: 'Could not load the background.' } })
@@ -92,11 +94,14 @@ for (const mode of ['ABCD', 'LIST']) test(`Configure saves map appearance and ${
   await page.getByRole('button', { name: 'Retry map' }).click();
   await expect(page.getByRole('img', { name: 'Blind map' })).toBeVisible();
   await expect(page.getByRole('img', { name: 'Blind map' }).locator('image')).toBeVisible();
-  await expect(page.getByText('Bratislava', { exact: true })).toBeVisible();
+  const placeName = page.getByText('Bratislava', { exact: true });
+  await expect.poll(async () => (await placeName.boundingBox())?.height).toBeGreaterThan(10);
+  await expect(page.getByText('Devín', { exact: true })).toHaveCount(0);
   expect(attempts).toBe(3);
   expect(layerAttempts).toBe(2);
   await page.getByRole('button', { name: 'Zoom image' }).click();
   await expect(page.getByRole('img', { name: 'Blind map' })).toHaveCount(2);
+  await expect.poll(async () => (await placeName.last().boundingBox())?.height).toBeGreaterThan(10);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: 'Hungary', exact: true })).toBeVisible();
 });

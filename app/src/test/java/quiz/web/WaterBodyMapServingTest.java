@@ -6,6 +6,7 @@ import domain.config.DatasourceModelFixture;
 import domain.config.GeneratedProjectModelStore;
 import domain.config.OpenMapBinding;
 import domain.datasource.naturalearth.NaturalEarthData;
+import domain.datasource.naturalearth.NaturalEarthMapFixture;
 import domain.runtime.WikidataDynamicObject;
 import domain.runtime.WikidataDynamicObjectJsonStore;
 import domain.transform.app.DomainCatalog;
@@ -57,6 +58,13 @@ class WaterBodyMapServingTest {
             var lake = checkMap(http, server, "Q6383", "ne_10m_lakes.geojson");
             var sea = checkMap(http, server, "Q166", "ne_10m_geography_marine_polys.geojson");
             assertNotEquals(lake.path("area"), sea.path("area"));
+            NaturalEarthMapFixture.writeRelief(cache.getParent().getParent());
+            var styled = get(http, server,
+                    "/api/map/Q6383?type=Geography%3ABodyOfWater&background=shaded-relief&placeNames=true", 200);
+            assertEquals(lake.path("area"), styled.path("area"));
+            assertTrue(styled.at("/background/terrain").asBoolean());
+            assertTrue(styled.at("/appearance/placeNames").asBoolean());
+            assertEquals("placeNamesSource", styled.at("/presentation/fieldTabs/1/fields/3").asText());
             assertFalse(hasMap(get(http, server, "/api/viewable/Geography:BodyOfWater/Q999999999", 200)));
             get(http, server, "/api/map/Q999999999?type=Geography%3ABodyOfWater", 404);
         } finally {

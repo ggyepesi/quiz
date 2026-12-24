@@ -4,6 +4,33 @@
   let { viewBox, land, background, label, features, placeLabels = [], labelScale = 1,
     onNavigate = null, loading = false } = $props();
 
+  let mapWidth = $state(0);
+  let mapHeight = $state(0);
+  const frame = $derived(viewBox.trim().split(/\s+/).map(Number));
+  const placeScale = $derived(mapWidth && mapHeight
+    ? Math.max(labelScale, frame[2] / mapWidth, frame[3] / mapHeight)
+    : labelScale);
+
+  // The datasource sends places in priority order. Keep that order when the
+  // displayed map is too small to fit all the names at a readable size.
+  const visiblePlaces = $derived.by(() => {
+    const [left, top, width, height] = frame;
+    const occupied = [];
+    return placeLabels.filter(place => {
+      const box = {
+        left: place.x - 4 * placeScale,
+        top: place.y - 12 * placeScale,
+        right: place.x + (10 + place.text.length * 7) * placeScale,
+        bottom: place.y + 9 * placeScale
+      };
+      if (box.left < left || box.top < top || box.right > left + width || box.bottom > top + height
+          || occupied.some(other => box.left < other.right && box.right > other.left
+            && box.top < other.bottom && box.bottom > other.top)) return false;
+      occupied.push(box);
+      return true;
+    });
+  });
+
   function follow(event, target) {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
@@ -11,7 +38,8 @@
   }
 </script>
 
-<svg {viewBox} class:terrain={background?.terrain} style:--label-scale={labelScale}
+<svg {viewBox} bind:clientWidth={mapWidth} bind:clientHeight={mapHeight}
+  class:terrain={background?.terrain} style:--label-scale={labelScale}
   aria-label={label} role={onNavigate ? undefined : 'img'}>
   {#snippet shape(feature)}
     {#if feature.kind === 'point'}
@@ -51,9 +79,11 @@
       {@render shape(feature)}
     {/if}
   {/each}
-  {#each placeLabels as place}
-    <circle class="place-dot" cx={place.x} cy={place.y} r={2.25 * labelScale} />
-    <text class="place-name" x={place.x} y={place.y} dx={5 * labelScale} dy={4 * labelScale}>{place.text}</text>
+  {#each visiblePlaces as place}
+    <g transform={`translate(${place.x} ${place.y}) scale(${placeScale})`}>
+      <circle class="place-dot" r="2.25" />
+      <text class="place-name" x="5" y="4">{place.text}</text>
+    </g>
   {/each}
 </svg>
 
@@ -78,7 +108,7 @@
   .terrain .boundary { fill-opacity: .3; }
   .place-dot { fill: #252525; stroke: #fff; stroke-width: .8px; pointer-events: none; }
   .place-name { fill: #252525; stroke: #fff; stroke-width: 2px; paint-order: stroke;
-    font-size: calc(13px * var(--label-scale)); pointer-events: none; }
+    font-size: 13px; pointer-events: none; }
   .region-fill { fill: #78bdf5; }
   .region-line { fill: none; stroke: #1682c7; stroke-width: 1.8px; stroke-linecap: round; stroke-linejoin: round; }
   a:hover .region-line, a:focus-visible .region-line { stroke-width: 3px; }

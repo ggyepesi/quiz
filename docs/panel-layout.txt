@@ -965,11 +965,11 @@ subjects from Person
     label: static NaturalEarth
     button: NaturalEarth.country(Text isoCode, …)
     label: static NaturalEarth
-    button: NaturalEarth.settlement(Text wikidataId)
+    button: NaturalEarth.settlement(Text wikidataId, …)
     label: static NaturalEarth
     button: NaturalEarth.river(Text wikidataId, …)
     label: static NaturalEarth
-    button: NaturalEarth.waterBody(Text wikidataId)
+    button: NaturalEarth.waterBody(Text wikidataId, …)
     label: static NaturalEarth
     button: NaturalEarth.peak(Text wikidataId, …)
     label: static NaturalEarth
@@ -1274,10 +1274,13 @@ subjects from Person
   label: Load as:
   combo: 12 item(s)
   box: On demand datasource
-    button: NaturalEarth.settlement(Text wikidataId)
+    button: NaturalEarth.settlement(Text wikidataId, …)
     button: Edit result view…
     combo: 8 item(s)
-    label: No settings to choose.
+    label: Background:
+    combo: 2 item(s)
+    label: Place names:
+    label: Background: The initial map background. Place names: Show city and town names on the map.
     label: Runs when the field is opened or used by a quiz.
   button: Examples…
   button: Apply field source
@@ -1308,7 +1311,10 @@ subjects from Person
     combo: 9 item(s)
     label: Settlement links:
     combo: 9 item(s)
-    label: Country links: Saved links to country cards to show on the river map. Settlement links: Saved links to settlement cards to show on the river map.
+    label: Background:
+    combo: 2 item(s)
+    label: Place names:
+    label: Country links: Saved links to country cards to show on the river map. Settlement links: Saved links to settlement cards to show on the river map. Background: The initial map background. Place names: Show city and town names on the map.
     label: Runs when the field is opened or used by a quiz.
   button: Examples…
   button: Apply field source
