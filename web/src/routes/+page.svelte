@@ -139,10 +139,12 @@
   }
 
   async function mapViewForCard(card, options) {
-    const result = await getMap(card, options);
-    if (!result) throw new Error('Map geometry unavailable.');
+    let missing = false;
+    const result = await getMap(card, options, () => { missing = true; });
+    if (!result) throw new Error(missing && options?.geometryLayer
+      ? `No map in this layer for ${card.name}.` : 'Map geometry unavailable.');
     const { viewBox, background, land, area, point, course, outsideFrame, source, contextSource, sourceCard,
-      presentation, appearance, appearanceOptions, placeLabels } = result;
+      presentation, appearance, appearanceOptions, placeLabels, geometryLayers } = result;
     const title = `${card.name} map`;
     if (!viewBox) return { map: { title, presentation }, extent: null, fieldTab: null };
     const context = (result.context ?? []).map(feature => {
@@ -170,7 +172,8 @@
     }
     return {
       extent, sourceExtent: result.extent, fieldTab: null, appearance, field: options?.field,
-      map: { title, viewBox, extents, background, land, presentation, appearanceOptions, placeLabels,
+      geometryLayer: result.geometryLayer ?? '',
+      map: { title, viewBox, extents, background, land, presentation, appearanceOptions, placeLabels, geometryLayers,
         features: [...context.filter(related => related.kind === 'boundary'), feature,
           ...context.filter(related => related.kind === 'point')],
         outsideFrame, source, contextSource, sourceCard }
@@ -190,12 +193,21 @@
     return changeMap(sourceExtent ? { ...appearance, extent: sourceExtent } : appearance, extent);
   }
 
+  function selectGeometryLayer(geometryLayer) {
+    const { sourceExtent, extent, appearance } = mapView;
+    const options = { ...appearance, geometryLayer };
+    if (sourceExtent) options.extent = sourceExtent;
+    return changeMap(options, extent);
+  }
+
   async function changeMap(options, focus = null) {
     const origin = mapView.map;
     mapLoading = true;
     mapError = '';
     try {
-      const view = await mapViewForCard(selected, mapView.field ? { ...options, field: mapView.field } : options);
+      const request = { geometryLayer: mapView.geometryLayer, ...options };
+      if (mapView.field) request.field = mapView.field;
+      const view = await mapViewForCard(selected, request);
       if (mapView?.map === origin) {
         const extent = view.map.extents?.[focus]?.viewBox ? focus : view.extent;
         mapView = { ...view, extent, fieldTab: mapView.fieldTab };
@@ -327,6 +339,7 @@
             <CardMap map={mapView.map} extent={mapView.extent} appearance={mapView.appearance} loading={mapLoading}
               bind:fieldTab={() => mapView?.fieldTab, (fieldTab) => { mapView = { ...mapView, fieldTab }; }}
               setExtent={selectMapExtent} setAppearance={selectMapAppearance}
+              geometryLayer={mapView.geometryLayer} setGeometryLayer={selectGeometryLayer}
               onNavigate={openMapCard} />
           {/if}
           {#if mapError}<p class="hint" role="alert">{mapError}</p>{/if}

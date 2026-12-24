@@ -359,7 +359,11 @@ public class ViewableHttpServer {
                 writeJson(ex, 404, Map.of("error", "No map available for this card."));
                 return;
             }
-            var extents = call.method().extents(call.argument(), mapServices);
+            var input = call.input();
+            var declaration = OpenMapBinding.declaration(input.model(), input.binding());
+            String geometryLayer = queryParam(ex, "geometryLayer");
+            var method = OpenMapBinding.selectGeometryLayer(call.method(), declaration.geometryLayers(), geometryLayer);
+            var extents = method.extents(call.argument(), mapServices);
             String extent = queryParam(ex, "extent");
             if (extent != null && extents.stream().noneMatch(choice -> choice.id().equals(extent))) {
                 throw new IllegalArgumentException("Choose an extent available for this map.");
@@ -373,21 +377,24 @@ public class ViewableHttpServer {
             }
             var appearance = new MapViewOperation.Appearance(background == null ? defaults.background() : background,
                     placeNames == null ? defaults.placeNames() : Boolean.parseBoolean(placeNames));
-            var map = call.method().open(call.argument(), selectedExtent, appearance, mapContext(address, call), mapServices);
+            var map = method.open(call.argument(), selectedExtent, appearance, mapContext(address, call), mapServices);
             if (map == null) {
-                writeJson(ex, 404, Map.of("error", "No map available for this card."));
+                writeJson(ex, 404, Map.of("error", geometryLayer == null || geometryLayer.isEmpty()
+                        ? "No map available for this card." : "No map is available in this layer for this card."));
                 return;
             }
-            var input = call.input();
-            var declaration = OpenMapBinding.declaration(input.model(), input.binding()).owner();
-            var config = DatasourceResultViews.read(declaration, input.call().resultView());
+            var config = DatasourceResultViews.read(declaration.owner(), input.call().resultView());
             ObjectNode frame = mapper.valueToTree(map);
             frame.set("extents", mapper.valueToTree(extents));
             frame.put("extent", selectedExtent);
             frame.set("appearanceOptions", mapper.valueToTree(call.method().appearanceOptions()));
             frame.set("appearance", mapper.valueToTree(appearance));
+            if (!declaration.geometryLayers().isEmpty()) {
+                frame.set("geometryLayers", mapper.valueToTree(declaration.geometryLayers()));
+                frame.put("geometryLayer", geometryLayer == null ? "" : geometryLayer);
+            }
             if (config != null) {
-                var instance = DatasourceResultViews.instance(declaration, map, ViewableJson.MapDrawing.INSTANCE);
+                var instance = DatasourceResultViews.instance(declaration.owner(), map, ViewableJson.MapDrawing.INSTANCE);
                 var presentation = ViewableJson.of(instance, config);
                 var drawsMap = presentation.fields().stream().anyMatch(field -> "map-drawing".equals(field.kind()));
                 if (!drawsMap) frame = mapper.createObjectNode();

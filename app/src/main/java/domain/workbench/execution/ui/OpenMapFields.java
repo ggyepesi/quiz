@@ -6,6 +6,7 @@ import domain.config.DatasourceResultViews;
 import domain.config.GeneratedProjectModel;
 import domain.config.OpenMapBinding;
 import domain.datasource.Datasources;
+import domain.datasource.api.MapGeometryLayers;
 import domain.datasource.api.MapViewOperation;
 import domain.datasource.api.SourceBinding;
 import domain.datasource.api.SourceRuntimeServices;
@@ -28,10 +29,11 @@ import java.util.function.Supplier;
 /** Projects named map fields into the instances view. The saved field graph stays unchanged. */
 final class OpenMapFields {
     record Request(String title, MapViewOperation method, String argument,
-                   DatasourceClass resultClass, ViewConfig resultView, MapViewOperation.Appearance appearance, String extent) { }
+                   DatasourceClass resultClass, ViewConfig resultView, MapViewOperation.Appearance appearance, String extent,
+                   List<MapGeometryLayers.Layer> geometryLayers) { }
 
     private record FieldCall(SourceBinding binding, MapViewOperation method,
-            DatasourceClass resultClass, ViewConfig resultView) { }
+            DatasourceClass.Method declaration, ViewConfig resultView) { }
 
     private OpenMapFields() { }
 
@@ -47,8 +49,8 @@ final class OpenMapFields {
             if (name.isBlank() || original.field(name) != null) continue;
             try {
                 var method = OpenMapBinding.resolve(model, call.binding(), Datasources.standard());
-                var declaration = OpenMapBinding.declaration(model, call.binding()).owner();
-                var resultView = DatasourceResultViews.read(declaration, call.resultView());
+                var declaration = OpenMapBinding.declaration(model, call.binding());
+                var resultView = DatasourceResultViews.read(declaration.owner(), call.resultView());
                 calls.put(name, new FieldCall(call.binding(), method, declaration, resultView));
                 fields.add(FieldRef.of(name, FieldKind.TEXT, method.outputSchema().kind().toString(),
                         false, false, false));
@@ -69,9 +71,10 @@ final class OpenMapFields {
                 if (call == null) return original.readViewValue(owner, field, backing);
                 String argument = OpenMapBinding.argument(call.binding(), call.method(), backing, owner.getIdentifier());
                 if (argument.isBlank()) return null;
-                var request = new Request(owner.getDisplayName(), call.method(), argument, call.resultClass(),
+                var declaration = call.declaration();
+                var request = new Request(owner.getDisplayName(), call.method(), argument, declaration.owner(),
                         call.resultView(), OpenMapBinding.appearance(call.binding()),
-                        OpenMapBinding.extent(call.binding(), call.method().blindExtents()));
+                        OpenMapBinding.extent(call.binding(), call.method().blindExtents()), declaration.geometryLayers());
                 var key = disclosureKeys.computeIfAbsent(owner, ignored -> new java.util.concurrent.ConcurrentHashMap<>())
                         .computeIfAbsent(field, ignored -> new Object());
                 return new MapField(key, request, services, call.binding(), backing, contextTarget);

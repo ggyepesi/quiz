@@ -93,8 +93,8 @@ export function getViewable(type, id, via = null, onMissing) {
   return json(`${base}?${p}`, onMissing);
 }
 
-export function getMap({ type, id }, options = {}) {
-  return json(`${apiBase()}/api/map/${encodeURIComponent(id)}?${new URLSearchParams({ type, ...options })}`);
+export function getMap({ type, id }, options = {}, onMissing) {
+  return json(`${apiBase()}/api/map/${encodeURIComponent(id)}?${new URLSearchParams({ type, ...options })}`, onMissing);
 }
 
 /** Fields of a type, or — with a dotted `path` — the fields available under a

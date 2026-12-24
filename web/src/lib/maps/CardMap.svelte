@@ -4,7 +4,8 @@
   import MapDrawing from './MapDrawing.svelte';
   import MapAppearance from './MapAppearance.svelte';
 
-  let { map, extent, setExtent, appearance, setAppearance, onNavigate, loading = false, fieldTab = $bindable(null) } = $props();
+  let { map, extent, setExtent, appearance, setAppearance, geometryLayer, setGeometryLayer,
+    onNavigate, loading = false, fieldTab = $bindable(null) } = $props();
 
   const viewBox = $derived(map.extents?.[extent]?.viewBox);
   // Keep the labels and point readable at each extent as the SVG zooms.
@@ -28,7 +29,8 @@
         {/each}
       </div>
     {/if}
-    <MapAppearance options={map.appearanceOptions} {appearance} onChange={setAppearance} disabled={loading} />
+    <MapAppearance options={map.appearanceOptions} {appearance} onChange={setAppearance} disabled={loading}
+      geometryLayers={map.geometryLayers} {geometryLayer} onGeometryLayerChange={setGeometryLayer} />
     {#if loading}<p role="status">Updating map…</p>{/if}
     <div class="drawing">
       <MapDrawing {viewBox} land={map.land} background={map.background} label={map.title}

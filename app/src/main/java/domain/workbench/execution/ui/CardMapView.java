@@ -1,6 +1,7 @@
 package domain.workbench.execution.ui;
 
 import domain.config.DatasourceResultViews;
+import domain.config.OpenMapBinding;
 import domain.datasource.MapPictures;
 import domain.datasource.api.MapViewOperation;
 import domain.datasource.api.SourceRuntimeServices;
@@ -38,10 +39,12 @@ final class CardMapView extends JPanel {
     private final JPanel mapPanel = new JPanel(new BorderLayout());
     private final JCheckBox names = new JCheckBox("Show names");
     private final JComboBox<MapViewOperation.BackgroundChoice> background = new JComboBox<>();
+    private final JComboBox<LayerChoice> layers = new JComboBox<>();
     private final JCheckBox placeNames = new JCheckBox("Place names");
     private final JPanel extentControls = new JPanel(new WrapLayout(FlowLayout.LEADING, 4, 0));
     private final JPanel sources = new JPanel(new WrapLayout(FlowLayout.LEADING, 4, 2));
     private final JPanel image = new JPanel(new GridBagLayout());
+    private final JLabel mapStatus = new JLabel();
     private final OpenMapFields.Request request;
     private final Supplier<SourceRuntimeServices> services;
     private final List<MapViewOperation.LinkedCard> context;
@@ -51,7 +54,8 @@ final class CardMapView extends JPanel {
     private List<MapViewOperation.Extent> extents = List.of();
     private String selectedExtent = "";
     private MapViewOperation.Result currentMap;
-    private MapViewOperation.Appearance currentAppearance;
+    private MapChoice currentChoice;
+    private boolean restoringLayer;
     private Card resultCard;
     private Map<String, Object> shownValues = Map.of();
 
@@ -73,14 +77,19 @@ final class CardMapView extends JPanel {
         image.setOpaque(false);
         sources.setOpaque(false);
         extentControls.setName("map.extents");
+        background.setName("map.background");
+        layers.setName("map.layers");
+        mapStatus.setName("map.status");
+        mapStatus.setVisible(false);
         var mapControls = new JPanel(new BorderLayout());
         mapControls.setOpaque(false);
-        mapControls.add(extentControls, BorderLayout.CENTER);
+        mapControls.add(extentControls, BorderLayout.NORTH);
         var appearanceControls = new JPanel(new WrapLayout(FlowLayout.LEADING, 4, 0));
         appearanceControls.setOpaque(false);
         configureAppearance(appearanceControls);
         appearanceControls.add(names);
-        mapControls.add(appearanceControls, BorderLayout.SOUTH);
+        mapControls.add(appearanceControls, BorderLayout.CENTER);
+        mapControls.add(mapStatus, BorderLayout.SOUTH);
         mapPanel.add(mapControls, BorderLayout.NORTH);
         mapPanel.add(image, BorderLayout.CENTER);
         mapPanel.add(sources, BorderLayout.SOUTH);
@@ -101,6 +110,17 @@ final class CardMapView extends JPanel {
             controls.add(background);
             background.addActionListener(event -> loadExtent(selectedExtent));
         }
+        if (!request.geometryLayers().isEmpty()) {
+            layers.addItem(new LayerChoice("", "Automatic"));
+            request.geometryLayers().forEach(layer -> layers.addItem(new LayerChoice(layer.resource(), layer.name())));
+            var label = new JLabel("Layers");
+            label.setLabelFor(layers);
+            controls.add(label);
+            controls.add(layers);
+            layers.addActionListener(event -> {
+                if (!restoringLayer) loadExtent(selectedExtent);
+            });
+        }
         if (options.placeNames()) {
             placeNames.setOpaque(false);
             placeNames.setSelected(request.appearance().placeNames());
@@ -112,27 +132,27 @@ final class CardMapView extends JPanel {
     private record Display(MapViewOperation.Result map, CachedImage image,
                            List<MapViewOperation.Extent> extents) { }
 
+    private record LayerChoice(String resource, String label) {
+        @Override public String toString() { return label; }
+    }
+
+    private record MapChoice(String extent, MapViewOperation.Appearance appearance, String layer) { }
+
     private void loadExtent(String extent) {
         cancel();
         var choice = (MapViewOperation.BackgroundChoice) background.getSelectedItem();
         var appearance = new MapViewOperation.Appearance(
                 choice == null ? request.appearance().background() : choice.id(), placeNames.isSelected());
-        var reuse = selectedExtent.equals(extent) && appearance.equals(currentAppearance) ? currentMap : null;
-        if (reuse == null) currentMap = null;
+        var layer = (LayerChoice) layers.getSelectedItem();
+        var requested = new MapChoice(extent, appearance, layer == null ? "" : layer.resource());
+        var reuse = requested.equals(currentChoice) ? currentMap : null;
         selectedExtent = extent;
         boolean showNames = names.isSelected();
-        var loading = new JLabel("Opening map…");
-        if (image.getComponentCount() != 0 && image.getComponent(0) instanceof ImagePane previous) {
-            loading.setPreferredSize(previous.getPreferredSize());
-        }
-        showImage(loading);
-        sources.removeAll();
-        sources.revalidate();
-        sources.repaint();
+        showStatus("Opening map…");
         worker = new SwingWorker<>() {
             @Override protected Display doInBackground() throws Exception {
                 var runtime = services.get();
-                var method = request.method();
+                var method = OpenMapBinding.selectGeometryLayer(request.method(), request.geometryLayers(), requested.layer());
                 var map = reuse;
                 if (map == null) {
                     map = method.open(request.argument(), extent, appearance, context, runtime);
@@ -147,13 +167,16 @@ final class CardMapView extends JPanel {
                 try {
                     var display = get();
                     if (display == null) {
-                        showImage(new JLabel("No map available."));
+                        showFailure(requested.layer().isEmpty() ? "No map available."
+                                : "No map in this layer for " + request.title() + ".");
                     } else {
                         currentMap = display.map();
-                        currentAppearance = appearance;
+                        currentChoice = requested;
+                        showStatus("");
                         showExtents(extent, display.extents());
                         names.setVisible(!display.map().labels().isEmpty());
                         showImage(imagePane(display));
+                        sources.removeAll();
                         if (request.resultView() == null) {
                             addSource(display.map().contextSource());
                             addSource(display.map().source());
@@ -169,13 +192,34 @@ final class CardMapView extends JPanel {
                     }
                 } catch (ExecutionException unavailable) {
                     LOG.warn("Could not open map for {}", request.title(), unavailable.getCause());
-                    showImage(new JLabel("Couldn’t load map."));
+                    showFailure("Couldn’t load map.");
                 } catch (InterruptedException stopped) {
                     Thread.currentThread().interrupt();
                 }
             }
         };
         worker.execute();
+    }
+
+    private void showFailure(String message) {
+        if (currentChoice != null) {
+            selectedExtent = currentChoice.extent();
+            for (int i = 0; i < layers.getItemCount(); i++) {
+                if (layers.getItemAt(i).resource().equals(currentChoice.layer())) {
+                    restoringLayer = true;
+                    layers.setSelectedIndex(i);
+                    restoringLayer = false;
+                    break;
+                }
+            }
+        }
+        showStatus(message);
+    }
+
+    private void showStatus(String message) {
+        mapStatus.setText(message);
+        mapStatus.setVisible(!message.isEmpty());
+        resized.run();
     }
 
     /** The card and its two tabs are rendered by ObjectView's ordinary View Config. */

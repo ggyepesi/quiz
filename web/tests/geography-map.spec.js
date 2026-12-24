@@ -28,6 +28,11 @@ const pointSources = {
   [aasiaat.id]: { label: 'Wikidata coordinate (P625)', url: aasiaatSource },
   [anigobwi.id]: { label: 'ElevationMap', url: anigobwiSource }
 };
+const settlementLayers = [
+  { resource: 'settlement-points.json', priority: 1, name: 'Natural Earth populated places', sourceUrl: naturalEarthPoint.url },
+  { resource: 'settlement-coordinates.json', priority: 2, name: 'Wikidata coordinate (P625)', sourceUrl: 'https://www.wikidata.org/wiki/Property:P625' },
+  { resource: 'reviewed-settlement-points.json', priority: 3, name: 'Reviewed settlement points', sourceUrl: 'https://example.test/reviewed-points' }
+];
 
 function naturalEarthAppearance(query) {
   const background = query.get('background') ?? 'plain';
@@ -96,9 +101,22 @@ async function serveCards(page, requested, budapestStatus = 200, countryMap = nu
       expect(url.searchParams.has('extent')).toBe(false);
       requested.push(`map:${mappedSettlement.id}`);
       const style = naturalEarthAppearance(url.searchParams);
-      return route.fulfill({ json: { viewBox: '0 0 1024 640', point: [512, 320],
-        land: ['M 50 80 L 150 100 L 110 340 Z'], source: pointSources[mappedSettlement.id],
-        contextSource: { label: 'Natural Earth boundaries', url: countrySource },
+      const geometryLayer = url.searchParams.get('geometryLayer') ?? '';
+      if (geometryLayer === 'reviewed-settlement-points.json' && mappedSettlement === budapest) {
+        return route.fulfill({ status: 404, json: { error: 'No map is available in this layer for this card.' } });
+      }
+      const alternate = mappedSettlement === budapest && geometryLayer === 'settlement-coordinates.json';
+      const source = alternate ? { label: 'Wikidata coordinate (P625)', url: 'https://example.test/budapest-coordinate' }
+        : pointSources[mappedSettlement.id];
+      const contextSource = { label: 'Natural Earth boundaries', url: countrySource };
+      return route.fulfill({ json: { viewBox: '0 0 1024 640', point: [alternate ? 560 : 512, 320],
+        land: ['M 50 80 L 150 100 L 110 340 Z'], source, contextSource,
+        geometryLayers: settlementLayers, geometryLayer,
+        presentation: {
+          fields: [{ name: 'map', kind: 'map-drawing' }, { name: 'source', kind: 'link', ...source },
+            { name: 'contextSource', kind: 'link', ...contextSource }],
+          fieldTabs: [{ name: 'Map', fields: ['map'] }, { name: 'Details', fields: ['source', 'contextSource'] }]
+        },
         ...style,
         placeLabels: style.appearance.placeNames ? [{ text: 'Szentendre', x: 550, y: 200 }] : []
       } });
@@ -272,7 +290,8 @@ test('a matched Settlement opens at its point and Back restores its original car
   const marker = map.getByRole('link', { name: 'Open Berlin card' }).locator('circle.marker');
   await expect(marker).toHaveAttribute('cx', '512');
   await expect(marker).toHaveAttribute('cy', '320');
-  await expect(map.getByRole('link', { name: 'Settlement point' })).toBeVisible();
+  await map.getByRole('tab', { name: 'Details' }).click();
+  await expect(map.getByRole('tabpanel', { name: 'Details' }).getByRole('link', { name: naturalEarthPoint.label })).toBeVisible();
   await page.getByRole('button', { name: '← Back', exact: true }).click();
   await expect(title.locator('.name')).toHaveText('Berlin');
   await expect(title.locator('.badge')).toHaveText('Settlement');
@@ -294,12 +313,14 @@ for (const card of [aasiaat, anigobwi]) {
     await openMap.click();
 
     const map = page.getByRole('region', { name: `${card.name} map` });
-    const source = pointSources[card.id];
-    await expect(map.getByRole('link', { name: source.label })).toHaveAttribute('href', source.url);
-    await expect(map.getByRole('link', { name: 'Natural Earth boundaries' })).toHaveAttribute('href', countrySource);
     const marker = map.getByRole('link', { name: `Open ${card.name} card` }).locator('circle.marker');
     await expect(marker).toHaveAttribute('cx', '512');
     await expect(marker).toHaveAttribute('cy', '320');
+    await map.getByRole('tab', { name: 'Details' }).click();
+    const source = pointSources[card.id];
+    const details = map.getByRole('tabpanel', { name: 'Details' });
+    await expect(details.getByRole('link', { name: source.label })).toHaveAttribute('href', source.url);
+    await expect(details.getByRole('link', { name: 'Natural Earth boundaries' })).toHaveAttribute('href', countrySource);
     await page.getByRole('button', { name: '← Back', exact: true }).click();
     await expect(title.locator('.name')).toHaveText(card.name);
     await expect(openMap).toBeFocused();
@@ -384,19 +405,33 @@ test('Budapest opens its configured point map and Back restores its card', async
   await openMap.click();
 
   const map = page.getByRole('region', { name: 'Budapest map' });
-  await expect(map.getByRole('link', { name: 'Open Budapest card' }).locator('.marker')).toBeVisible();
-  await expect(map.getByRole('link', { name: 'Settlement point' })).toHaveAttribute('href', naturalEarthPoint.url);
-  await expect(map.getByRole('link', { name: 'Natural Earth boundaries' })).toHaveAttribute('href', countrySource);
+  const layers = map.getByRole('combobox', { name: 'Layers' });
+  await expect(layers.getByRole('option')).toHaveText(['Automatic', ...settlementLayers.map(layer => layer.name)]);
+  const marker = map.getByRole('link', { name: 'Open Budapest card' }).locator('.marker');
+  await expect(marker).toHaveAttribute('cx', '512');
+  await layers.selectOption('settlement-coordinates.json');
+  await expect(marker).toHaveAttribute('cx', '560');
+  await expect(layers).toHaveValue('settlement-coordinates.json');
+  await layers.selectOption('reviewed-settlement-points.json');
+  await expect(page.getByRole('alert')).toHaveText('No map in this layer for Budapest.');
+  await expect(layers).toHaveValue('settlement-coordinates.json');
+  await expect(marker).toHaveAttribute('cx', '560');
   await expect(map.getByRole('group', { name: 'Map extent' })).toHaveCount(0);
   await map.getByRole('combobox', { name: 'Background' }).selectOption('shaded-relief');
   await expect(map.locator('svg image')).toBeVisible();
   await map.getByRole('checkbox', { name: 'Place names' }).check();
   await expect(map.getByText('Szentendre', { exact: true })).toBeVisible();
+  await expect(marker).toHaveAttribute('cx', '560');
+  await map.getByRole('tab', { name: 'Details' }).click();
+  await expect(layers).toHaveCount(0);
+  const details = map.getByRole('tabpanel', { name: 'Details' });
+  await expect(details.getByRole('link', { name: 'Wikidata coordinate (P625)' })).toHaveAttribute('href', 'https://example.test/budapest-coordinate');
+  await expect(details.getByRole('link', { name: 'Natural Earth boundaries' })).toHaveAttribute('href', countrySource);
 
   await page.getByRole('button', { name: '← Back', exact: true }).click();
   await expect(title.locator('.name')).toHaveText('Budapest');
   await expect(openMap).toBeFocused();
-  expect(requested).toEqual(['Q1781', 'map:Q1781', 'map:Q1781', 'map:Q1781']);
+  expect(requested).toEqual(['Q1781', 'map:Q1781', 'map:Q1781', 'map:Q1781', 'map:Q1781', 'map:Q1781']);
 });
 
 test('a failed map link keeps the current map available', async ({ page }) => {

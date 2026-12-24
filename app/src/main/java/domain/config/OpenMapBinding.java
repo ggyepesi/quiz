@@ -2,6 +2,7 @@ package domain.config;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import domain.datasource.api.DatasourceRegistry;
+import domain.datasource.api.MapGeometryLayers;
 import domain.datasource.api.MapViewOperation;
 import domain.datasource.api.SourceBinding;
 import domain.datasource.schema.FieldType;
@@ -82,6 +83,17 @@ public final class OpenMapBinding {
             return method;
         }
         throw new IllegalArgumentException("Choose a datasource method that returns a map view.");
+    }
+
+    /** Applies a temporary choice from the owning method's declared geometry layers. */
+    public static MapViewOperation selectGeometryLayer(MapViewOperation method,
+            List<MapGeometryLayers.Layer> layers, String resource) {
+        if (resource == null || resource.isEmpty()) return method;
+        var choice = layers.stream().filter(layer -> layer.resource().equals(resource)).findFirst();
+        if (method instanceof MapViewOperation.Layered factory && choice.isPresent()) {
+            return factory.withGeometryLayers(List.of(choice.get()));
+        }
+        throw new IllegalArgumentException("Choose a geometry layer declared for this map.");
     }
 
     static void validateInputs(GeneratedProjectModel project, GeneratedClassModel clazz,

@@ -38,6 +38,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import javax.imageio.ImageIO;
 import javax.swing.JButton;
+import javax.swing.JLabel;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
@@ -176,11 +177,12 @@ class CardMapFieldTest {
                 storage.snapshotFile("Countries"), countries, List.of());
 
         var danube = object("Q1653", "Danube", "River");
+        var como = object("Q15523", "Lake Como", "BodyOfWater");
         danube.put("countries", List.of(countriesLink(hungary)));
         danube.put("settlementsAlongTheRiver", List.of(countriesLink(budapest)));
         var geography = new GeneratedProjectModelStore().load(storage.modelFile("Geography"));
         var snapshot = storage.snapshotFile("Geography");
-        snapshots.saveWithFieldGraph(List.of(danube), snapshot, geography, List.of());
+        snapshots.saveWithFieldGraph(List.of(danube, como), snapshot, geography, List.of());
         var domain = DomainCatalog.open(snapshot, storage.modelFile("Geography"), storage);
         var viewer = new QueryObjectResultPanel();
         var tabs = new LinkedDomainTabs[1];
@@ -218,17 +220,59 @@ class CardMapFieldTest {
         assertEquals(2, expected.context().size());
         assertMapDetails(map, Set.of(expected.source().url(), NaturalEarthData.URL), Map.of());
         assertArrayEquals(pixels(MapPictures.cardPng(expected, false)), pixels(shown.pngBytes()));
+
+        var lake = expandMap(viewer, domain.memberRoots().stream()
+                .filter(card -> como.getIdentifier().equals(card.getIdentifier())).findFirst().orElseThrow());
+        awaitMapImage(lake, "Map");
+        pickLayer(lake, "Regional lakes — Europe");
+        String regionSource = "https://github.com/nvkelso/natural-earth-vector/blob/v5.1.2/geojson/ne_10m_lakes_europe.geojson";
+        awaitText(lake, "source", "Regional lakes — Europe|" + regionSource);
+        pickLayer(lake, "Marine areas");
+        awaitText(lake, "map.status", "No map in this layer for Lake Como.");
+        SwingUtilities.invokeAndWait(() -> assertEquals("Regional lakes — Europe", layerChoices(lake).getSelectedItem().toString()));
+        assertMapDetails(lake, Set.of(regionSource, NaturalEarthData.URL), Map.of());
+    }
+
+    private static JComboBox<?> layerChoices(CardMapView map) {
+        return components(map).filter(JComboBox.class::isInstance).map(JComboBox.class::cast)
+                .filter(choice -> "map.layers".equals(choice.getName())).findFirst().orElseThrow();
+    }
+
+    private static void pickLayer(CardMapView map, String label) throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            var choices = layerChoices(map);
+            int index = IntStream.range(0, choices.getItemCount())
+                    .filter(i -> label.equals(choices.getItemAt(i).toString())).findFirst().orElseThrow();
+            choices.setSelectedIndex(index);
+        });
+    }
+
+    private static void awaitText(CardMapView map, String field, String expected) throws Exception {
+        var seen = new AtomicReference<Object>();
+        for (int attempt = 0; attempt < 160; attempt++) {
+            SwingUtilities.invokeAndWait(() -> seen.set("map.status".equals(field)
+                    ? components(map).filter(JLabel.class::isInstance).map(JLabel.class::cast)
+                            .filter(label -> field.equals(label.getName())).findFirst().orElseThrow().getText()
+                    : components(map).filter(Card.class::isInstance).map(Card.class::cast).findFirst()
+                            .map(card -> FieldSet.of(card.getViewable()).read(field)).orElse(null)));
+            if (expected.equals(seen.get())) return;
+            Thread.sleep(25);
+        }
+        assertEquals(expected, seen.get());
     }
 
     private static void assertBudapestAppearance(CardMapView pointMap, ImagePane plain, SettlementMapPoints.Point point, String sourceUrl)
             throws Exception {
         var backgrounds = new AtomicReference<JComboBox<?>>();
         SwingUtilities.invokeAndWait(() -> {
+            var layers = layerChoices(pointMap);
+            assertEquals(List.of("Automatic", "Natural Earth populated places", "Wikidata coordinate (P625)", "Reviewed settlement points"),
+                    IntStream.range(0, layers.getItemCount()).mapToObj(index -> layers.getItemAt(index).toString()).toList());
             var places = components(pointMap).filter(JCheckBox.class::isInstance)
                     .map(JCheckBox.class::cast).filter(box -> "Place names".equals(box.getText()))
                     .findFirst().orElseThrow();
             backgrounds.set(components(pointMap).filter(JComboBox.class::isInstance).map(JComboBox.class::cast)
-                    .findFirst().orElseThrow());
+                    .filter(choice -> "map.background".equals(choice.getName())).findFirst().orElseThrow());
             places.doClick(0);
         });
         var named = awaitMapImage(pointMap, "Map");
@@ -423,9 +467,15 @@ class CardMapFieldTest {
         var drawn = new AtomicReference<ImagePane>();
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(15);
         while (drawn.get() == null && System.nanoTime() < deadline) {
-            SwingUtilities.invokeAndWait(() -> drawn.set(components(map)
-                    .filter(ImagePane.class::isInstance).map(ImagePane.class::cast)
-                    .filter(image -> image.getTitle().endsWith(" — " + extent)).findFirst().orElse(null)));
+            SwingUtilities.invokeAndWait(() -> {
+                boolean opening = components(map).filter(JLabel.class::isInstance).map(JLabel.class::cast)
+                        .anyMatch(label -> "map.status".equals(label.getName())
+                                && "Opening map…".equals(label.getText()));
+                if (!opening) {
+                    drawn.set(components(map).filter(ImagePane.class::isInstance).map(ImagePane.class::cast)
+                            .filter(image -> image.getTitle().endsWith(" — " + extent)).findFirst().orElse(null));
+                }
+            });
             if (drawn.get() == null) Thread.sleep(25);
         }
         assertNotNull(drawn.get(), "The selected extent drew the cached Natural Earth map");

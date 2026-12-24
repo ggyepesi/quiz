@@ -49,6 +49,17 @@ class WaterBodyMapServingTest {
             var crater = checkMap(http, server, "Q329266", "ne_10m_lakes_north_america.geojson");
             assertEquals("Regional lakes — Europe", lucerne.at("/presentation/fields/1/label").asText());
             assertEquals("Regional lakes — North America", crater.at("/presentation/fields/1/label").asText());
+            assertEquals(5, lucerne.path("geometryLayers").size());
+            assertEquals(lucerne.path("geometryLayers"), crater.path("geometryLayers"));
+            String mapRequest = "/api/map/%s?type=Geography%%3ABodyOfWater";
+            String europe = "ne_10m_lakes_europe.geojson.gz";
+            var regionalComo = get(http, server, mapRequest.formatted("Q15523") + "&geometryLayer=" + europe, 200);
+            assertEquals(europe, regionalComo.path("geometryLayer").asText());
+            assertEquals(lucerne.path("geometryLayers"), regionalComo.path("geometryLayers"));
+            assertEquals("Regional lakes — Europe", regionalComo.at("/presentation/fields/1/label").asText());
+            get(http, server, mapRequest.formatted("Q14381") + "&geometryLayer=ne_10m_lakes.geojson.gz", 404);
+            get(http, server, mapRequest.formatted("Q14381") + "&geometryLayer=missing.geojson.gz", 400);
+            checkMap(http, server, "Q14381", "ne_10m_lakes_europe.geojson");
             assertNotEquals(lucerne.path("area"), crater.path("area"));
             checkMap(http, server, "Q14638254", "ne_10m_lakes_australia.geojson");
             NaturalEarthMapFixture.writeRelief(NaturalEarthData.in(storage).cacheFile().getParent().getParent());
@@ -85,7 +96,8 @@ class WaterBodyMapServingTest {
 
         var server = serveGeography(storage, List.of(water("Q15523", "Lake Como"), water("Q329266", "Crater Lake")));
         try (var http = HttpClient.newHttpClient()) {
-            checkMap(http, server, "Q15523", "ne_10m_lakes_europe.geojson");
+            var lake = checkMap(http, server, "Q15523", "ne_10m_lakes_europe.geojson");
+            assertEquals(ViewableJson.mapper().valueToTree(MapGeometryLayers.ordered(revised)), lake.path("geometryLayers"));
             assertFalse(hasMap(get(http, server, "/api/viewable/Geography:BodyOfWater/Q329266", 200)));
             get(http, server, "/api/map/Q329266?type=Geography%3ABodyOfWater", 404);
         } finally {
