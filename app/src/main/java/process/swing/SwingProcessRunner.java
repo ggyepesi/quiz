@@ -26,7 +26,9 @@ public final class SwingProcessRunner {
     private final List<AbstractButton> cancelButtons = new CopyOnWriteArrayList<>();
     private final List<Consumer<Boolean>> runningListeners = new CopyOnWriteArrayList<>();
     private volatile SwingWorker<?, ?> worker;
-    private volatile Thread workerThread;
+    /** Guards workerThread so Cancel interrupts only while that thread still runs this process. */
+    private final Object workerLock = new Object();
+    private Thread workerThread;
     private volatile CancellationToken cancellation;
 
     public SwingProcessRunner(
@@ -67,13 +69,19 @@ public final class SwingProcessRunner {
         AtomicReference<ProcessOutcome<R>> terminal = new AtomicReference<>();
         worker = new SwingWorker<ProcessOutcome<R>, Void>() {
             @Override protected ProcessOutcome<R> doInBackground() {
-                workerThread = Thread.currentThread();
+                synchronized (workerLock) {
+                    workerThread = Thread.currentThread();
+                }
                 try {
                     ProcessOutcome<R> outcome = runner.run(process, cancellation);
                     terminal.set(outcome);
                     return outcome;
                 } finally {
-                    workerThread = null;
+                    synchronized (workerLock) {
+                        workerThread = null;
+                        // The pooled thread runs other work next; a late Cancel must not reach it.
+                        Thread.interrupted();
+                    }
                 }
             }
 
@@ -105,8 +113,9 @@ public final class SwingProcessRunner {
         // Interrupt the work without marking SwingWorker itself cancelled. A cancelled
         // SwingWorker discards doInBackground's return value, including accepted partial
         // results; the Process must be allowed to return its explicit CANCELLED outcome.
-        Thread active = workerThread;
-        if (active != null) active.interrupt();
+        synchronized (workerLock) {
+            if (workerThread != null) workerThread.interrupt();
+        }
     }
 
     public boolean isRunning() {

@@ -14,6 +14,8 @@ import work.LogNode;
 import javax.swing.SwingUtilities;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -61,15 +63,18 @@ class RunningStateReleaseTest {
 
     @Test void aCancelledProcessStillReportsThatItStopped() throws Exception {
         SwingProcessRunner runner = new SwingProcessRunner(
-                null, new Recorder(), ProcessInputHandler.unsupported());
+                new work.QueryContext(), new Recorder(), ProcessInputHandler.unsupported());
         List<Boolean> states = new CopyOnWriteArrayList<>();
         runner.onRunningChanged(states::add);
+        var started = new CountDownLatch(1);
+        List<Throwable> unexpected = new CopyOnWriteArrayList<>();
 
         runner.run(new Process<String>() {
             @Override public ProcessPlan plan() {
                 return new ProcessPlan("slow", "waits to be cancelled", Map.of());
             }
             @Override public ProcessOutcome<String> execute(ProcessContext context) {
+                started.countDown();
                 CancellationToken token = context.cancellation();
                 while (!token.isCancelled()) {
                     try {
@@ -82,13 +87,15 @@ class RunningStateReleaseTest {
                 return new ProcessOutcome<>(
                         ProcessStatus.CANCELLED, null, null, "cancelled");
             }
-        }, outcome -> { }, error -> { });
+        }, outcome -> { }, unexpected::add);
 
-        while (!runner.isRunning()) Thread.sleep(5);
+        assertTrue(started.await(10, TimeUnit.SECONDS), "the process starts");
+        assertTrue(runner.isRunning(), "a started process is running until it is cancelled");
         runner.cancel();
         awaitRelease(runner, states);
 
         assertFalse(runner.isRunning());
+        assertEquals(List.of(), unexpected, "the process ends by cancellation, not by an error");
         assertEquals(Boolean.FALSE, states.get(states.size() - 1),
                 "cancelling releases the lock too");
     }
