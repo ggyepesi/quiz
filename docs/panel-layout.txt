@@ -1424,6 +1424,38 @@ subjects from Person
   button: Examples…
   button: Apply field source
 
+== BodyOfWater.nearbySettlements - Wikipedia infobox fallback ==
+  box: Field settings
+  label: Wikipedia evidence:
+  box: Configured evidence recipes
+    list
+    label: Add:
+    combo: 9 item(s)
+    button: Add  (disabled)
+    button: Remove
+    button: Up  (disabled)
+    button: Down  (disabled)
+  label: Reads
+  label: Infobox value key:
+  text: [Rendered.Settlements]
+  label: Ignore article links during Build:
+  text: []
+  label: Membership claim:
+  check: Group-side list for corroborated membership
+  label: Runs during
+  label: During Build:
+  check: Add exact links during Build; review conflicts
+  label: During Generate or Enrich:
+  check: Add missing links to published cards from retained rows
+  label: Applies to
+  label: Replace from row for owner QID:
+  text: []
+  label: Owner scope:
+  check: Read only the named owner
+  button: Examples…
+  button: Re-fetch on next enrich
+  button: Apply field source
+
 == Ranked related objects - Country.largestSettlements ==
   box: Field settings
   box: Field definition

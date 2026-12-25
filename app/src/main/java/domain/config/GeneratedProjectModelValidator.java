@@ -1148,6 +1148,18 @@ public final class GeneratedProjectModelValidator {
                 }
                 String authoritative = domain.datasource.wikipedia.WikipediaDatasourceProvider
                         .authoritativeInfoboxOwnerQid(binding);
+                if (WikipediaDatasourceProvider.addsPublishedInfoboxLinks(binding)
+                        && (field.cardinality() != FieldCardinality.COLLECTION
+                                || DomainReference.of(field.entityClassName()).isEmpty()
+                                || field.linkPopulationBound() == null
+                                || binding.target().fieldPath().contains(".")
+                                || WikipediaDatasourceProvider.applyInfoboxLinksDuringBuild(binding)
+                                || WikipediaDatasourceProvider.infoboxMembershipClaimKind(binding) != null
+                                || !authoritative.isEmpty())) {
+                    problems.add(Problem.error(where, "Adding missing links from retained rows "
+                            + "requires a direct reference list with a published target population "
+                            + "and a separate recipe from Build link replacement or group membership."));
+                }
                 if (!authoritative.isEmpty() && (!wikidata.WikidataIds.isQid(authoritative)
                         || !domain.datasource.wikipedia.WikipediaDatasourceProvider
                                 .applyInfoboxLinksDuringBuild(binding))) {

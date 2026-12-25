@@ -1,6 +1,11 @@
 package domain.build;
 
 import domain.datasource.Datasources;
+import domain.datasource.evidence.InfoboxParameters;
+import domain.datasource.evidence.WikipediaArticle;
+import domain.datasource.evidence.WikipediaFragment;
+import domain.datasource.wikipedia.WikipediaDatasourceProvider;
+import domain.enrichment.WikimediaEntityLookup;
 import domain.datasource.api.SourceBinding;
 import domain.datasource.api.SourceBindingSlot;
 import domain.datasource.api.SourceBindingTarget;
@@ -9,9 +14,11 @@ import domain.datasource.api.SourceRecipe;
 import domain.datasource.api.SourceRuntimeServices;
 import domain.datasource.schema.FieldType;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import wikidata.api.FakeWikidataApiClient;
 import domain.runtime.GenerationLog;
 import domain.runtime.WikidataDynamicObject;
+import domain.runtime.WikidataDynamicObjectJsonStore;
 import domain.config.FieldCardinality;
 import domain.config.DomainReference;
 import domain.config.GeneratedClassModel;
@@ -30,10 +37,82 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class WikidataRelationRouteFieldAcquisitionTest {
+
+    @Test void geographyAddsMissingInfoboxLinksOnlyToPublishedSettlements(@TempDir Path temp) throws Exception {
+        var model = new GeneratedProjectModelStore()
+                .load(Path.of("../data/wikidata/geography/geography.model.json").toFile());
+        var field = "nearbySettlements";
+        var plan = ModelSourceExecutionPlan.synchronizeAndCompile(model, Datasources.standard())
+                .fieldValues("BodyOfWater", field);
+        assertTrue(plan.steps().stream().map(SourceExecutionPlan.Step::binding)
+                .anyMatch(WikipediaDatasourceProvider::addsPublishedInfoboxLinks));
+        var address = new DomainReference("Countries", "Settlement");
+        var sea = new WikidataDynamicObject("Q545", "Baltic Sea");
+        sea.type("BodyOfWater");
+        var existing = WikidataDynamicObject.domainReference("Q167668", "Liepāja", address);
+        sea.put(field, List.of(existing));
+        var row = new WikipediaFragment("Liepāja, Helsinki, Gdynia", List.of(
+                new WikipediaArticle.ArticleLink("Liepāja", "Liepāja", 0, 7),
+                new WikipediaArticle.ArticleLink("Helsinki", "Helsinki", 9, 17),
+                new WikipediaArticle.ArticleLink("Gdynia", "Gdynia", 19, 25)), List.of());
+        var evidence = InfoboxParameters.fromEnglishWikipediaStructured("", Map.of(),
+                Map.of("Settlements", row), "Baltic Sea", "1390592353");
+        sea.infoboxEvidence(evidence, true, true);
+        var river = new WikidataDynamicObject("Q1653", "Danube");
+        river.type("River");
+        river.infoboxEvidence(evidence, true, true);
+        var unread = new WikidataDynamicObject("Q166", "Black Sea");
+        unread.type("BodyOfWater");
+        var lookup = new WikimediaEntityLookup(uri -> """
+                {"query":{"pages":[
+                    {"title":"Liepāja","pageprops":{"wikibase_item":"Q167668"}},
+                    {"title":"Helsinki","pageprops":{"wikibase_item":"Q1757"}},
+                    {"title":"Gdynia","pageprops":{"wikibase_item":"Q385"}}
+                ]}}
+                """);
+        var queries = new work.QueryContext().with(WikimediaEntityLookup.class, lookup);
+        var services = SourceRuntimeServices.builder()
+                .put("wikidata", wikidata.api.WikidataApiClient.class, new FakeWikidataApiClient())
+                .put(WikipediaDatasourceProvider.ID, work.QueryContext.class, queries)
+                .put(WikipediaDatasourceProvider.ID, WikipediaInfoboxAcquisition.Fetcher.class,
+                        title -> { throw new AssertionError("This recipe reads only retained rows"); })
+                .build();
+        var log = new ArrayList<String>();
+        var pool = new ArrayList<>(List.of(sea, river, unread));
+        var family = StandardExternalSourceFamilies.create().require(WikipediaDatasourceProvider.FAMILY_INFOBOX_FIELD);
+        var context = new ExternalSourceFamily.Context(model, pool, plan, services,
+                GenerationLog.of(log::add), new work.CancellationToken(), List.of());
+        var result = family.acquire(context);
+
+        assertEquals(1, result.values(), () -> String.join("\n", log));
+        assertTrue(result.warnings().isEmpty());
+        var values = (List<?>) sea.get(field);
+        assertSame(existing, values.getFirst());
+        var helsinki = (WikidataDynamicObject) values.get(1);
+        assertEquals("Q1757", helsinki.qid());
+        assertEquals(address, helsinki.domainReference());
+        assertSame(evidence, sea.infoboxParameters());
+        assertEquals(3, pool.size(), "links do not add Settlement instances to Geography");
+        assertNull(river.get(field));
+        assertNull(unread.get(field));
+        assertTrue(log.stream().anyMatch(line -> line.contains("Gdynia") && line.contains("needs review")
+                && line.contains("/Special:PermanentLink/1390592353")));
+        assertEquals(0, family.acquire(context).values());
+
+        var store = new WikidataDynamicObjectJsonStore();
+        var snapshot = temp.resolve("geography.snapshot.json").toFile();
+        store.save(pool, snapshot);
+        var reopened = store.load(snapshot).getFirst();
+        var savedLinks = ((List<?>) reopened.get(field)).stream().map(WikidataDynamicObject.class::cast).toList();
+        assertEquals(List.of("Q167668", "Q1757"), savedLinks.stream().map(WikidataDynamicObject::qid).toList());
+        assertTrue(savedLinks.stream().allMatch(link -> address.equals(link.domainReference())));
+        assertEquals(evidence.document(), reopened.infoboxParameters().document());
+    }
 
     @Test void geographyReadsPublishedSettlementsAndKeepsStatementsForSavedWaters() throws Exception {
         var model = new GeneratedProjectModelStore()

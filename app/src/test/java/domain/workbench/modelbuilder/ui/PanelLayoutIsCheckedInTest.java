@@ -280,6 +280,17 @@ class PanelLayoutIsCheckedInTest {
             lakeLayer.doClick(0);
             assertEquals(geography.datasourceMethod("natural-earth", "waterBody"), opened.get());
             describe(actual, "BodyOfWater - Open map field on demand", reader);
+
+            var nearby = geography.findClass("BodyOfWater").fields().stream()
+                    .filter(value -> value.name().equals("nearbySettlements")).findFirst().orElseThrow();
+            reader.edit(nearby);
+            var infoboxFallback = reader.configurationTree().nodes().stream()
+                    .filter(node -> node.caption().equals("Wikipedia — Rendered infobox row links"))
+                    .findFirst().orElseThrow();
+            reader.configurationTree().select(infoboxFallback.id());
+            assertTrue(find(reader, javax.swing.JCheckBox.class, checkbox -> checkbox.getText()
+                    .equals("Add missing links to published cards from retained rows")).isSelected());
+            describe(actual, "BodyOfWater.nearbySettlements - Wikipedia infobox fallback", reader);
         });
         var settlements = countries.findClass("Country").fields().stream()
                 .filter(value -> value.name().equals("largestSettlements")).findFirst().orElseThrow();

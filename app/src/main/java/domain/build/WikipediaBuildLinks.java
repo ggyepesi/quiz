@@ -45,7 +45,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 
-/** Applies explicitly configured Wikipedia links to the final staged Build pool. */
+/** Applies explicitly configured Wikipedia links to a staged pool. */
 public final class WikipediaBuildLinks {
     private WikipediaBuildLinks() { }
 
@@ -65,7 +65,9 @@ public final class WikipediaBuildLinks {
         int decide(Conflict conflict) throws Exception;
     }
 
-    record Result(ProjectBuild.State state, String summary) { }
+    record Result(ProjectBuild.State state, String summary, int added) {
+        Result(ProjectBuild.State state, String summary) { this(state, summary, 0); }
+    }
     private record Evidence(SourceDocument document, String location,
                             List<WikipediaArticle.ArticleLink> links, String rowDigest, String text) {
         static Evidence infobox(SourceDocument document, InfoboxParameters.Key key,
@@ -174,12 +176,13 @@ public final class WikipediaBuildLinks {
             if (field == null || path.contains(".") || !field.collection()
                     || field.type() != domain.datasource.schema.FieldType.ENTITY
                     || field.entityClassName().isBlank()) {
-                throw new IllegalArgumentException("Build Wikipedia links require a declared reference-list "
+                throw new IllegalArgumentException("Wikipedia links require a declared reference-list "
                         + "field, not " + target.className() + "." + path);
             }
             var groupTemplate = groups.template(target.className(), path);
             var statementLinks = InfoboxStatementLinks.of(model, field, binding);
             boolean fillsMissing = WikipediaDatasourceProvider.fillsMissingInfoboxStatement(binding);
+            boolean retainedPublished = WikipediaDatasourceProvider.addsPublishedInfoboxLinks(binding);
             var targetClass = statementLinks != null ? statementLinks.objectClass(model)
                     : groupTemplate == null ? model.findClass(field.entityClassName())
                     : groupTemplate.memberClass(model);
@@ -200,6 +203,7 @@ public final class WikipediaBuildLinks {
             for (var owner : pool) {
                 context.cancellation().throwIfCancelled();
                 if (!applies(model, owner, binding) || generated(model, owner, binding)
+                        || retainedPublished && !owner.directClassNames().contains(target.className())
                         || sentence != null && !sentence.ownerQid().equals(owner.qid())) continue;
                 boolean replace = !authoritative.isEmpty() && authoritative.equals(owner.qid());
                 Evidence evidence;
@@ -241,9 +245,9 @@ public final class WikipediaBuildLinks {
             if (rows.isEmpty()) continue;
             var bound = field.linkPopulationBound();
             var publication = reference == null || bound == null ? null : bound.resolve(targetClass);
-            if (reference != null && publication == null) {
+            if ((reference != null || retainedPublished) && publication == null) {
                 return new Result(ProjectBuild.State.INCOMPLETE, target.className() + "." + path
-                        + " needs a published population for its links to " + reference.qualifiedName() + ".");
+                        + " needs a published population for its links to " + field.entityClassName() + ".");
             }
             var resolvedTitles = publication == null && !fillsMissing ? Map.<String, String>of()
                     : lookup.qidsByWikipediaTitles(rows.stream()
@@ -283,6 +287,12 @@ public final class WikipediaBuildLinks {
                         : statementLinks == null ? resolver.resolveDetailed(links, lookup, context, compatible)
                         : resolver.resolveOccurrences(links, lookup, context, compatible);
                 unresolved += resolution.unresolvedLinks().size();
+                if (retainedPublished && !resolution.unresolvedLinks().isEmpty()) {
+                    var names = resolution.unresolvedLinks().stream()
+                            .map(WikipediaLinkedReferenceResolver.Link::targetTitle).distinct().toList();
+                    log.accept(owner.getDisplayName() + "." + path + " — needs review (no published card): "
+                            + String.join(", ", names) + ". " + evidence.article() + ".");
+                }
                 var existing = groups.currentMembers(target.className(), owner, path, currentValues(owner, path));
                 var current = statementLinks == null ? existing : statementLinks.objects(existing);
                 if (row.replace()) {
@@ -415,7 +425,7 @@ public final class WikipediaBuildLinks {
         return new Result(ProjectBuild.State.CURRENT, "Wikipedia links: added " + changed
                 + (replacements.isEmpty() ? "" : "; replaced " + replacements.size() + " owner list(s)")
                 + "; " + withoutEvidence + " without the configured row or sentence; " + unresolved
-                + " links with no eligible target");
+                + " links with no eligible target", changed);
     }
 
     private static int applyFallbacks(GeneratedProjectModel model, List<WikidataDynamicObject> pool,

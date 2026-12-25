@@ -48,6 +48,16 @@ public final class SourceExecutionPlan {
 
         public SourceBindingTarget target() { return binding.target(); }
         public SourceRecipe recipe() { return binding.recipe(); }
+
+        public boolean contributesEnrichedValues() {
+            return target().slot().suppliesFieldValues() || mode == Mode.ACQUISITION
+                    && effect.at(SourceEffect.Stage.ENRICH).stream()
+                            .flatMap(enrich -> enrich.activities().stream())
+                            .flatMap(activity -> activity.changes().stream())
+                            .anyMatch(change -> change.kind() == SourceEffect.Kind.ADD
+                                    || change.kind() == SourceEffect.Kind.LINK
+                                    || change.kind() == SourceEffect.Kind.FILL);
+        }
     }
 
     private final List<Step> steps;
@@ -138,7 +148,7 @@ public final class SourceExecutionPlan {
         var selected = java.util.Set.copyOf(fields);
         return new SourceExecutionPlan(steps(BindingScope.FIELD_VALUE).stream()
                 .filter(step -> selected.contains(new Field(step.target().className(), step.target().fieldPath()))
-                        && step.target().slot().suppliesFieldValues())
+                        && step.contributesEnrichedValues())
                 .toList());
     }
 

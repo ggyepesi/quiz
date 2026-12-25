@@ -72,7 +72,7 @@ final class EnrichScopePanel extends JPanel {
             GeneratedProjectModel model, SourceExecutionPlan sources) {
         var families = StandardExternalSourceFamilies.create().families();
         var declared = sources.steps(BindingScope.FIELD_VALUE).stream()
-                .filter(step -> step.target().slot().suppliesFieldValues())
+                .filter(SourceExecutionPlan.Step::contributesEnrichedValues)
                 .filter(step -> step.effect().at(SourceEffect.Stage.ENRICH).isPresent())
                 .map(step -> new SourceExecutionPlan.Field(step.target().className(), step.target().fieldPath()))
                 .distinct().toList();

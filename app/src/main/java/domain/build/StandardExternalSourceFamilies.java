@@ -38,6 +38,7 @@ public final class StandardExternalSourceFamilies {
                         domain.datasource.naturalearth.NaturalEarthData.standard())
                 .put(WikipediaDatasourceProvider.ID, WikipediaInfoboxAcquisition.Fetcher.class,
                         context == null ? null : context.optional(WikipediaInfoboxAcquisition.Fetcher.class))
+                .put(WikipediaDatasourceProvider.ID, work.QueryContext.class, context)
                 .build();
     }
 
@@ -221,17 +222,34 @@ public final class StandardExternalSourceFamilies {
                             context.plan())
                     : WikipediaInfoboxAcquisition.apply(context.model(), context.pool(),
                             context.log(), context.cancellation(), client, context.plan());
-            List<String> warnings = result.complete() ? List.of() : List.of(
+            List<String> warnings = new java.util.ArrayList<>();
+            if (!result.complete()) warnings.add(
                     "Wikipedia infobox acquisition failed for "
                             + result.count(WikipediaInfoboxAcquisition.OutcomeState.FAILED)
                             + " configured field target(s); examined-empty fields remain "
                             + "separate from provider failures.");
-            return new Outcome(id(), result.values(),
+            var bindings = context.plan().steps().stream()
+                    .map(domain.datasource.api.SourceExecutionPlan.Step::binding)
+                    .filter(WikipediaDatasourceProvider::addsPublishedInfoboxLinks).toList();
+            int added = 0;
+            String linkSummary = "";
+            if (!bindings.isEmpty()) {
+                var queries = context.services().find(WikipediaDatasourceProvider.ID, work.QueryContext.class)
+                        .orElseGet(work.QueryContext::new).withCancellation(context.cancellation());
+                var log = context.log();
+                var linked = WikipediaBuildLinks.apply(context.model(), bindings, context.pool(),
+                        new domain.curation.ManualCuration(null), queries, log::message,
+                        ignored -> { }, new domain.runtime.BuiltGroupMembership(context.model(), log::message));
+                added = linked.added();
+                linkSummary = " · " + linked.summary();
+                if (linked.state() != ProjectBuild.State.CURRENT) warnings.add(linked.summary());
+            }
+            return new Outcome(id(), result.values() + added,
                     result.values() + " infobox value(s), "
                             + result.count(WikipediaInfoboxAcquisition.OutcomeState.ANSWERED_EMPTY)
                             + " examined empty, "
                             + result.count(WikipediaInfoboxAcquisition.OutcomeState.FAILED)
-                            + " failed", summaryOrder(), warnings);
+                            + " failed" + linkSummary, summaryOrder(), warnings);
         }
     }
 

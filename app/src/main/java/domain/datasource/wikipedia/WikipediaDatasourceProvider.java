@@ -48,6 +48,7 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
     public static final String INFOBOX_ROW_LINKS = "infobox-row-links";
     public static final String MEMBERSHIP_CLAIM_KIND = "membershipClaimKind";
     public static final String APPLY_INFOBOX_LINKS_DURING_BUILD = "applyDuringBuild";
+    public static final String ADD_PUBLISHED_INFOBOX_LINKS = "addPublishedLinksFromRetainedRow";
     public static final String FILL_MISSING_INFOBOX_STATEMENT = "fillMissingStatement";
     public static final String AUTHORITATIVE_INFOBOX_OWNER_QID = "authoritativeOwnerQid";
     public static final String INFOBOX_STATEMENT_QUALIFIER_FIELD = "statementQualifierField";
@@ -235,6 +236,8 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
         /** The stored claim kind reads in the editors' words, not as its saved value. */
         @Override public List<ConfigurationElement> configurationElements(SourceBinding binding) {
             return DatasourceOperation.super.configurationElements(binding).stream()
+                    .filter(element -> !ADD_PUBLISHED_INFOBOX_LINKS.equals(element.key())
+                            || addsPublishedInfoboxLinks(binding))
                     .map(element -> !MEMBERSHIP_CLAIM_KIND.equals(element.key()) ? element
                             : new ConfigurationElement(element.key(), "Membership claim: "
                                     + (infoboxMembershipClaimKind(binding) == Kind.GROUP_LIST
@@ -245,6 +248,14 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
          *  adds its exact links, and for a named owner replaces that owner's list. */
         @Override public SourceEffect effect(SourceBinding binding) {
             String key = infoboxRowLinks(binding);
+            if (addsPublishedInfoboxLinks(binding)) {
+                var add = SourceEffect.change(SourceEffect.Kind.ADD);
+                return new SourceEffect("Retained English Wikipedia infobox row " + key,
+                        List.of(SourceEffect.during(SourceEffect.Stage.GENERATE, add),
+                                SourceEffect.during(SourceEffect.Stage.ENRICH, add),
+                                SourceEffect.during(SourceEffect.Stage.FIND_DATA,
+                                        SourceEffect.change(SourceEffect.Kind.PROPOSE))));
+            }
             if (fillsMissingInfoboxStatement(binding)) {
                 return SourceEffect.of("English Wikipedia infobox row " + key + " when the relationship list is empty",
                         List.of(SourceEffect.Stage.BUILD), SourceEffect.change(SourceEffect.Kind.RETAIN),
@@ -273,6 +284,9 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
         @Override public String displayName() { return "Rendered infobox row links"; }
         @Override public String summary(SourceBinding binding) {
             String key = infoboxRowLinks(binding);
+            if (addsPublishedInfoboxLinks(binding)) {
+                return "Add missing published links from retained " + key + " on this class";
+            }
             if (fillsMissingInfoboxStatement(binding)) {
                 return "Fill missing relationship from " + key + " during Build";
             }
@@ -298,6 +312,11 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
                             false, "false", List.of(),
                             "Add links to uniquely resolved, already-loaded compatible "
                                     + "instances. Keep current values unless an owner is named below."),
+                    new ParameterDescriptor(ADD_PUBLISHED_INFOBOX_LINKS,
+                            "Add missing links to published cards from retained rows",
+                            ParameterDescriptor.Kind.BOOLEAN, false, "false", List.of(),
+                            "During Generate or Enrich, read the retained row on direct instances of this class. "
+                                    + "Add links only to the field's published population."),
                     new ParameterDescriptor(FILL_MISSING_INFOBOX_STATEMENT,
                             "Fill a missing relationship during Build", ParameterDescriptor.Kind.BOOLEAN,
                             false, "false", List.of(),
@@ -347,8 +366,10 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
                             "input", infoboxOwnerScope(binding).isEmpty()
                                     ? "Versioned rendered infobox row on each reachable entity"
                                     : "Versioned rendered infobox row on " + infoboxOwnerScope(binding),
-                            "operation", "Retain its linked Wikipedia article targets",
-                            "output", applyInfoboxLinksDuringBuild(binding)
+                            "operation", addsPublishedInfoboxLinks(binding)
+                                    ? "Resolve retained article titles to Wikidata IDs"
+                                    : "Retain its linked Wikipedia article targets",
+                            "output", applyInfoboxLinksDuringBuild(binding) || addsPublishedInfoboxLinks(binding)
                                     ? summary(binding)
                                     : "Propose loaded target-class instances for review"),
                     new InfoboxValueSpec(parameter, false), articleCorrespondence());
@@ -1004,6 +1025,11 @@ public final class WikipediaDatasourceProvider implements DatasourceProvider {
         return infoboxRowLinkOperation(binding)
                 && (fillsMissingInfoboxStatement(binding)
                     || Boolean.parseBoolean(binding.recipe().parameter(APPLY_INFOBOX_LINKS_DURING_BUILD)));
+    }
+
+    public static boolean addsPublishedInfoboxLinks(SourceBinding binding) {
+        return infoboxRowLinkOperation(binding)
+                && Boolean.parseBoolean(binding.recipe().parameter(ADD_PUBLISHED_INFOBOX_LINKS));
     }
 
     public static boolean fillsMissingInfoboxStatement(SourceBinding binding) {

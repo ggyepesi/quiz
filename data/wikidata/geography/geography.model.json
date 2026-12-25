@@ -2286,6 +2286,26 @@
             "routes" : "[{\"id\":\"settlements-along-river\",\"label\":\"Located in or next to the body of water\",\"steps\":[{\"relation\":\"P206\",\"direction\":\"INCOMING\"}]}]"
           }
         }
+      }, {
+        "target" : {
+          "scope" : "FIELD_VALUE",
+          "className" : "BodyOfWater",
+          "fieldPath" : "nearbySettlements",
+          "slot" : "CANDIDATE_EVIDENCE",
+          "classDeclarationId" : "decl:ce15eb42-3d3e-4191-83c5-ab6f5d0115a7",
+          "contextClassName" : "",
+          "contextFieldPath" : "",
+          "contextClassDeclarationId" : ""
+        },
+        "recipe" : {
+          "providerId" : "wikipedia",
+          "operationId" : "infobox-row-links",
+          "parameters" : {
+            "@class" : "java.util.ImmutableCollections$MapN",
+            "addPublishedLinksFromRetainedRow" : "true",
+            "property" : "Rendered.Settlements"
+          }
+        }
       } ] ],
       "fields" : [ "java.util.ArrayList", [ ] ]
     } ] ],

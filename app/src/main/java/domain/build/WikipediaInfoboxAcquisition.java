@@ -391,6 +391,7 @@ public final class WikipediaInfoboxAcquisition {
         for (SourceExecutionPlan.Step step : sourcePlan.steps(BindingScope.FIELD_VALUE)) {
             if (!WikipediaDatasourceProvider.FAMILY_INFOBOX_FIELD.equals(
                     step.prepared().familyId())) continue;
+            if (WikipediaDatasourceProvider.addsPublishedInfoboxLinks(step.binding())) continue;
             if (!buildFallbacks && WikipediaDatasourceProvider.fillsMissingInfoboxStatement(step.binding())) continue;
             WikipediaDatasourceProvider.InfoboxValueSpec specification =
                     step.prepared().configuration(

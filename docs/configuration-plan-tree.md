@@ -62,6 +62,12 @@ makes Build incomplete. A field decision or multiple compatible targets can requ
 unattended Build stops without replacing the last complete snapshot. Review-only remains the
 default for existing recipes.
 
+For a reference list bounded by a published population, **Add missing links to published
+cards from retained rows** uses the saved infobox during Generate or Enrich. It applies to
+direct instances of the field's declaring class. Existing links stay in the list. Article
+titles resolve to Wikidata IDs in batches, unmatched links are listed for review with the
+source revision, and the published target count stays the same.
+
 **Replace from row for owner QID** optionally makes that same row authoritative for one
 owner. Build replaces only that owner's list with the row's distinct links to already-loaded
 compatible instances. A missing row, unresolvable or ambiguous link, or a competing saved

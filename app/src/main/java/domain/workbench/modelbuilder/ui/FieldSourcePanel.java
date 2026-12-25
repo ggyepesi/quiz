@@ -117,6 +117,8 @@ public class FieldSourcePanel extends JPanel {
     private final JCheckBox infoboxGroupList = new JCheckBox("Group-side list for corroborated membership");
     private final JCheckBox applyInfoboxLinksDuringBuild = new JCheckBox(
             "Add exact links during Build; review conflicts");
+    private final JCheckBox addPublishedInfoboxLinks = new JCheckBox(
+            "Add missing links to published cards from retained rows");
     private final JCheckBox fillMissingInfoboxStatement = new JCheckBox(
             "Fill a missing relationship during Build");
     private final JTextField authoritativeInfoboxOwner = new JTextField(12);
@@ -212,6 +214,7 @@ public class FieldSourcePanel extends JPanel {
     private FormRow infoboxEvidenceKeyRow;
     private FormRow infoboxGroupListRow;
     private FormRow infoboxBuildRow;
+    private FormRow infoboxPublishedLinksRow;
     private FormRow infoboxFillMissingRow;
     private FormRow authoritativeInfoboxOwnerRow;
     private FormRow infoboxStatementQualifierFieldRow;
@@ -1752,6 +1755,7 @@ public class FieldSourcePanel extends JPanel {
         boolean infoboxRecipe = WikipediaDatasourceProvider.infoboxRowLinkOperation(binding);
         applyInfoboxLinksDuringBuild.setSelected(infoboxRecipe && Boolean.parseBoolean(
                 binding.recipe().parameter(WikipediaDatasourceProvider.APPLY_INFOBOX_LINKS_DURING_BUILD)));
+        addPublishedInfoboxLinks.setSelected(WikipediaDatasourceProvider.addsPublishedInfoboxLinks(binding));
         fillMissingInfoboxStatement.setSelected(WikipediaDatasourceProvider.fillsMissingInfoboxStatement(binding));
         authoritativeInfoboxOwner.setText(domain.datasource.wikipedia.WikipediaDatasourceProvider
                 .authoritativeInfoboxOwnerQid(binding));
@@ -2020,7 +2024,7 @@ public class FieldSourcePanel extends JPanel {
         candidateEvidenceRecipes.setToolTipText(referenceCollection || textField
                 ? "Every configured recipe is visible here. Add chooses a recipe kind; "
                         + "selecting a row edits that recipe. Results require review unless "
-                        + "the recipe explicitly adds exact links during Build."
+                        + "the recipe explicitly adds exact links."
                 : selected != CandidateEvidenceChoice.NONE
                         ? "A configured recipe no longer fits this field shape. Remove it "
                                 + "or restore the required field shape."
@@ -2032,6 +2036,8 @@ public class FieldSourcePanel extends JPanel {
         applicable(infoboxEvidenceKeyRow, infobox);
         applicable(infoboxGroupListRow, infobox);
         applicable(infoboxBuildRow, infobox);
+        applicable(infoboxPublishedLinksRow, infobox && (addPublishedInfoboxLinks.isSelected()
+                || referenceCollection && domain.config.DomainReference.of(definition.entityClassName()).isPresent()));
         applicable(authoritativeInfoboxOwnerRow, infobox);
         boolean statementLinks = infobox && field != null
                 && field.mapping().productionKind() == FieldProductionKind.INVERT;
@@ -2187,6 +2193,9 @@ public class FieldSourcePanel extends JPanel {
         if (applyInfoboxLinksDuringBuild.isSelected()) {
             parameters.put(domain.datasource.wikipedia.WikipediaDatasourceProvider
                     .APPLY_INFOBOX_LINKS_DURING_BUILD, "true");
+        }
+        if (addPublishedInfoboxLinks.isSelected()) {
+            parameters.put(WikipediaDatasourceProvider.ADD_PUBLISHED_INFOBOX_LINKS, "true");
         }
         if (fillMissingInfoboxStatement.isSelected()) {
             parameters.put(WikipediaDatasourceProvider.FILL_MISSING_INFOBOX_STATEMENT, "true");
@@ -2617,6 +2626,9 @@ public class FieldSourcePanel extends JPanel {
         textPassageSourcesRow = FormRow.add(form, c, y++, "Text sources:", textPassageSources);
         GridBagUtils.wideRow(form, y++, evidenceActivitiesHeading);
         infoboxBuildRow = FormRow.add(form, c, y++, "During Build:", applyInfoboxLinksDuringBuild);
+        addPublishedInfoboxLinks.setToolTipText("Read saved rows on direct instances of this class. "
+                + "Keep existing values and report links without a published card for review.");
+        infoboxPublishedLinksRow = FormRow.add(form, c, y++, "During Generate or Enrich:", addPublishedInfoboxLinks);
         fillMissingInfoboxStatement.setToolTipText("When the relationship list is empty, load the one "
                 + "linked item if needed and create the same relationship used by the reciprocal fields.");
         infoboxFillMissingRow = FormRow.add(form, c, y++, "", fillMissingInfoboxStatement);
@@ -2663,7 +2675,8 @@ public class FieldSourcePanel extends JPanel {
                 sentencePrefixRow, introductionLinkAfterRow,
                 tableEvidenceSectionRow, tableEvidenceNameRow, tableEvidenceColumnRow,
                 tableContextColumnRow, passageBlockKindRow, textPassageSourcesRow));
-        evidenceHeadingRows.put(evidenceActivitiesHeading, List.of(infoboxBuildRow, infoboxFillMissingRow));
+        evidenceHeadingRows.put(evidenceActivitiesHeading,
+                List.of(infoboxBuildRow, infoboxPublishedLinksRow, infoboxFillMissingRow));
         evidenceHeadingRows.put(evidenceChangesHeading, List.of(tableRowTargetClassRow,
                 tableRowDetailsFieldRow, tableRowSourceFieldRow, tableRowReferencesFieldRow,
                 passageTextFieldRow, passageSourceFieldRow, textPassageTextFieldRow,
