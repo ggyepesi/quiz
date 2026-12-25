@@ -894,7 +894,7 @@ subjects from Person
     label: Holds:
     combo: 9 item(s)
     label: Of class:
-    combo: 18 item(s)
+    combo: 21 item(s)
       text: [(none)]
     check: no class (keep label)  (disabled)
     label: Count:
@@ -1274,7 +1274,7 @@ subjects from Person
     label: Holds:
     combo: 9 item(s)  (disabled)
     label: Of class:
-    combo: 18 item(s)  (disabled)
+    combo: 21 item(s)  (disabled)
       text: [(none)]  (disabled)
     check: no class (keep label)  (disabled)
     label: Count:
@@ -1311,7 +1311,7 @@ subjects from Person
     label: Holds:
     combo: 9 item(s)  (disabled)
     label: Of class:
-    combo: 18 item(s)  (disabled)
+    combo: 21 item(s)  (disabled)
       text: [(none)]  (disabled)
     check: no class (keep label)  (disabled)
     label: Count:
@@ -1432,7 +1432,7 @@ subjects from Person
     label: Holds:
     combo: 9 item(s)
     label: Of class:
-    combo: 18 item(s)
+    combo: 21 item(s)
       text: [Settlement]
     check: no class (keep label)
     label: Count:

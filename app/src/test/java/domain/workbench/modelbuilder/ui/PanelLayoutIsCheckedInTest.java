@@ -267,7 +267,7 @@ class PanelLayoutIsCheckedInTest {
             assertTrue(reader.selectConfigurationDetail(FieldConfigurationProjection.PRIMARY));
             assertEquals("countries", find(reader, JComboBox.class,
                     combo -> "domain.datasource.parameter.countryLinksField".equals(combo.getName())).getSelectedItem());
-            assertEquals("settlementsAlongTheRiver", find(reader, JComboBox.class,
+            assertEquals("nearbySettlements", find(reader, JComboBox.class,
                     combo -> "domain.datasource.parameter.settlementLinksField".equals(combo.getName())).getSelectedItem());
             describe(actual, "River - Open map field on demand", reader);
 

@@ -182,7 +182,7 @@ class CardMapFieldTest {
         var danube = object("Q1653", "Danube", "River");
         var como = object("Q15523", "Lake Como", "BodyOfWater");
         danube.put("countries", List.of(countriesLink(hungary)));
-        danube.put("settlementsAlongTheRiver", List.of(countriesLink(budapest)));
+        danube.put("nearbySettlements", List.of(countriesLink(budapest)));
         var geography = new GeneratedProjectModelStore().load(storage.modelFile("Geography"));
         var snapshot = storage.snapshotFile("Geography");
         snapshots.saveWithFieldGraph(List.of(danube, como), snapshot, geography, List.of());

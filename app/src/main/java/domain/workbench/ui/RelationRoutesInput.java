@@ -3,6 +3,7 @@ package domain.workbench.ui;
 import domain.datasource.graph.GraphTraversalDirection;
 import domain.datasource.graph.RelationRoute;
 import domain.datasource.persistence.RelationRouteJsonCodec;
+import domain.datasource.wikidata.WikidataRelationRouteSpec;
 import domain.datasource.wikidata.WikidataRouteRelation;
 import domain.membership.CorroboratedMembership.Kind;
 import wikidata.ui.WikidataIdText;
@@ -149,6 +150,9 @@ final class RelationRoutesInput extends JPanel {
             domain.build.WikidataGraphAdjacencyAcquisition
                     .requestEstimate(route)
                     .forEach(line -> text.append("  ").append(line).append('\n'));
+        }
+        if (WikidataRelationRouteSpec.isDirectIncomingProperty(edited)) {
+            text.append("With a published link population, read its outgoing statements in Wikidata entity batches and match them to the owners.\n");
         }
         return text.append("Adjacency an earlier route already read is not requested "
                 + "again.").toString();

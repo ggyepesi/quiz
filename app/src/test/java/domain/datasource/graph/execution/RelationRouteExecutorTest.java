@@ -105,6 +105,42 @@ class RelationRouteExecutorTest {
         assertEquals(List.of(secondMember), result.terminals(secondOwner));
     }
 
+    @Test void boundedIncomingUsesOutgoingCoverageWithoutMarkingOwnersComplete() throws Exception {
+        var owner = q("Q101");
+        var subject = q("Q201");
+        var unavailable = q("Q202");
+        var otherWater = q("Q301");
+        var store = new InMemoryGraphStore();
+        var incoming = route("inverse", step(FATHER, GraphTraversalDirection.INCOMING));
+        var acquired = new ArrayList<GraphAdjacencyDemand>();
+        GraphAdjacencyAcquirer acquirer = (local, demand) -> {
+            acquired.add(demand);
+            local.commitAdjacency(new GraphAdjacencyDemand(
+                            List.of(subject), FATHER, GraphTraversalDirection.OUTGOING),
+                    List.of(edge(subject, FATHER, owner, "statement"),
+                            edge(subject, FATHER, otherWater, "outside owner population")),
+                    GraphAdjacencyCoverage.COMPLETE);
+            local.markCoverage(new GraphAdjacencyDemand(List.of(unavailable), FATHER,
+                    GraphTraversalDirection.OUTGOING), GraphAdjacencyCoverage.UNAVAILABLE);
+        };
+
+        var first = RelationRouteExecutor.executeIncomingFrom(
+                store, incoming, List.of(owner), List.of(subject, unavailable), acquirer);
+        var second = RelationRouteExecutor.executeIncomingFrom(
+                store, incoming, List.of(owner), List.of(subject, unavailable), acquirer);
+
+        assertEquals(List.of(new GraphAdjacencyDemand(
+                List.of(subject, unavailable), FATHER, GraphTraversalDirection.OUTGOING)), acquired);
+        assertEquals(List.of(subject), first.terminals(owner));
+        assertEquals(List.of("statement"), first.matches(owner).getFirst().path()
+                .stream().map(GraphEdge::provenanceId).toList());
+        assertEquals(List.of(unavailable), first.unavailable());
+        assertEquals(first.matches(), second.matches());
+        assertEquals(first.unavailable(), second.unavailable());
+        assertEquals(List.of(owner), store.adjacent(new GraphAdjacencyDemand(
+                List.of(owner), FATHER, GraphTraversalDirection.INCOMING)).missingNodes());
+    }
+
     private static RelationRoute route(String id, RelationRoute.Step... steps) {
         return new RelationRoute(id, id, List.of(steps));
     }

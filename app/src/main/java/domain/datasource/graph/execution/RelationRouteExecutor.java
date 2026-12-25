@@ -2,6 +2,7 @@ package domain.datasource.graph.execution;
 
 import domain.datasource.EntityRef;
 import domain.datasource.graph.GraphRelation;
+import domain.datasource.graph.GraphTraversalDirection;
 import domain.datasource.graph.RelationRoute;
 import domain.datasource.graph.store.GraphAdjacencyDemand;
 import domain.datasource.graph.store.GraphAdjacencyResult;
@@ -101,12 +102,7 @@ public final class RelationRouteExecutor {
                 if (frontier.isEmpty()) break;
                 GraphAdjacencyDemand demand = new GraphAdjacencyDemand(
                         frontier, step.relation(), step.direction());
-                GraphAdjacencyResult local = store.adjacent(demand);
-                if (!local.missingNodes().isEmpty()) {
-                    acquirer.acquire(store, new GraphAdjacencyDemand(local.missingNodes(),
-                            step.relation(), step.direction()));
-                    local = store.adjacent(demand);
-                }
+                GraphAdjacencyResult local = readAdjacency(store, demand, acquirer);
                 incomplete.addAll(local.incompleteNodes());
                 unavailable.addAll(local.unavailableNodes());
                 paths = advance(store, paths, step);
@@ -120,6 +116,45 @@ public final class RelationRouteExecutor {
             }
         }
         return new Result(matches, incomplete, unavailable);
+    }
+
+    /**
+     * Resolve a single incoming step from its complete, explicitly bounded set of
+     * possible subjects. Reuse their outgoing coverage without claiming that the
+     * entire incoming adjacency of any owner was read.
+     */
+    public static Result executeIncomingFrom(LocalGraphStore store, RelationRoute route,
+            Collection<EntityRef> owners, List<EntityRef> subjects, GraphAdjacencyAcquirer acquirer)
+            throws Exception {
+        if (route.steps().size() != 1
+                || route.steps().getFirst().direction() != GraphTraversalDirection.INCOMING) {
+            throw new IllegalArgumentException("A bounded incoming lookup needs one incoming step.");
+        }
+        var relation = route.steps().getFirst().relation();
+        acquirer.validateRelations(List.of(relation));
+        var demand = new GraphAdjacencyDemand(subjects, relation, GraphTraversalDirection.OUTGOING);
+        var outgoing = readAdjacency(store, demand, acquirer);
+        Map<EntityRef, LinkedHashMap<EntityRef, Match>> byOwner = new LinkedHashMap<>();
+        owners.forEach(owner -> byOwner.putIfAbsent(owner, new LinkedHashMap<>()));
+        for (GraphEdge edge : outgoing.edges()) {
+            if (!(edge.target() instanceof EntityRef owner)) continue;
+            var hits = byOwner.get(owner);
+            if (hits != null) hits.putIfAbsent(edge.source(), new Match(owner, edge.source(), route, List.of(edge)));
+        }
+        Map<EntityRef, List<Match>> matches = new LinkedHashMap<>();
+        byOwner.forEach((owner, hits) -> matches.put(owner, List.copyOf(hits.values())));
+        var incomplete = new LinkedHashSet<>(outgoing.incompleteNodes());
+        incomplete.addAll(outgoing.missingNodes());
+        return new Result(matches, incomplete, outgoing.unavailableNodes());
+    }
+
+    private static GraphAdjacencyResult readAdjacency(LocalGraphStore store,
+            GraphAdjacencyDemand demand, GraphAdjacencyAcquirer acquirer) throws Exception {
+        var local = store.adjacent(demand);
+        if (local.missingNodes().isEmpty()) return local;
+        acquirer.acquire(store, new GraphAdjacencyDemand(local.missingNodes(),
+                demand.relation(), demand.direction()));
+        return store.adjacent(demand);
     }
 
     private static Map<EntityRef, LinkedHashMap<EntityRef, List<GraphEdge>>> initialPaths(

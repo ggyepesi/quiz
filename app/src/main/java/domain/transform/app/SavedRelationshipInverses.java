@@ -54,13 +54,20 @@ final class SavedRelationshipInverses {
         pool.forEach(instance -> localById.computeIfAbsent(instance.getIdentifier(), key -> new ArrayList<>())
                 .add(instance));
         var records = new ArrayList<>(pool);
-        Map<String, List<WikidataDynamicObject>> foreign = new HashMap<>();
+        Map<String, SavedDomain> foreign = new HashMap<>();
+        Map<WikidataDynamicObject, WikidataDynamicObject> links = new IdentityHashMap<>();
         for (String type : inverts.stream().map(invert -> invert.sourceType()).distinct().toList()) {
             var declaration = project.findClass(type);
             var address = DomainReference.ofReferencedClass(declaration);
-            for (var original : foreign.computeIfAbsent(address.domainName(), name -> load(storage, name))) {
-                if (!original.directClassNames().contains(address.className())) continue;
-                records.add(projectRecord(original, declaration, project, localById, schemas));
+            var source = foreign.computeIfAbsent(address.domainName(), name -> load(storage, name));
+            for (var original : source.objects()) {
+                if (!isInstanceOf(original, address.className(), source.model())) continue;
+                var projection = projectRecord(original, declaration, project, localById, schemas);
+                records.add(projection);
+                var actual = source.model().isSameOrSubclass(original.typeName(), address.className())
+                        ? new DomainReference(address.domainName(), original.typeName()) : address;
+                links.put(projection, WikidataDynamicObject.domainReference(
+                        original.getIdentifier(), original.getDisplayName(), actual));
             }
         }
         // The inverse rows are embedded in local cards. Only their endpoints can
@@ -73,14 +80,19 @@ final class SavedRelationshipInverses {
                 var value = instance.get(invert.backRefField());
                 if (value == null) continue;
                 instance.remove(invert.backRefField());
-                instance.runtimeFieldValue(invert.backRefField(), value);
+                if (value instanceof List<?> values) {
+                    instance.runtimeFieldValue(invert.backRefField(),
+                            values.stream().map(links::get).distinct().toList());
+                } else {
+                    instance.runtimeFieldValue(invert.backRefField(), links.get(value));
+                }
             }
         }
         for (var map : maps) {
             var source = map.source().owner().isReferenced()
                     ? DomainReference.ofReferencedClass(map.source().owner()) : null;
             var subjects = source == null ? pool
-                    : foreign.computeIfAbsent(source.domainName(), name -> load(storage, name));
+                    : foreign.computeIfAbsent(source.domainName(), name -> load(storage, name)).objects();
             applyMap(project, map, source, subjects, pool, localById, schemas);
         }
     }
@@ -168,13 +180,15 @@ final class SavedRelationshipInverses {
         return instance.directClassNames().stream().anyMatch(actual -> project.isSameOrSubclass(actual, type));
     }
 
-    private static List<WikidataDynamicObject> load(DomainStorage storage, String name) {
+    private record SavedDomain(GeneratedProjectModel model, List<WikidataDynamicObject> objects) { }
+
+    private static SavedDomain load(DomainStorage storage, String name) {
         var model = storage.modelFileOf(name);
         var snapshot = storage.snapshotFileOf(name);
-        if (!model.isFile() || !snapshot.isFile()) return List.of();
+        if (!model.isFile() || !snapshot.isFile()) return new SavedDomain(null, List.of());
         try {
             var configuration = new GeneratedProjectModelStore().load(model);
-            return ProjectLoad.project(configuration, storage, snapshot).objects();
+            return new SavedDomain(configuration, ProjectLoad.project(configuration, storage, snapshot).objects());
         } catch (java.io.IOException failure) {
             throw new UncheckedIOException("Could not read the saved relationships from " + name, failure);
         } catch (Exception failure) {

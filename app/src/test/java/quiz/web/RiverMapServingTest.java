@@ -225,7 +225,7 @@ class RiverMapServingTest {
         var curation = ManualCuration.forSnapshot(storage.snapshotFile("Geography"));
         var budapest = curation.corrections().stream()
                 .filter(correction -> correction.qid().equals("Q1653")
-                        && correction.field().equals("settlementsAlongTheRiver"))
+                        && correction.field().equals("nearbySettlements"))
                 .findFirst().orElseThrow();
         assertEquals("https://en.wikipedia.org/w/index.php?title=Danube&oldid=1390460206",
                 budapest.source().recordUrl());

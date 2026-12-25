@@ -19,6 +19,7 @@ import domain.config.FieldCardinality;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedFieldModel;
 import domain.config.GeneratedProjectModel;
+import domain.config.LinkPopulationBound;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -81,12 +82,25 @@ public final class WikidataRelationRouteFieldAcquisition {
             owners.values().stream().flatMap(List::stream).forEach(owner ->
                     owner.clearWikidataRelationRouteMatches(
                             declaration.owner().className(), declaration.field().name()));
-            sink.message("Follow " + declaration.spec().routes().size()
-                    + " bounded route(s) for " + declaration.owner().className() + "."
-                    + declaration.field().name() + " from " + owners.size()
-                    + " owner(s).\n");
-            RelationRouteExecutor.Result result = RelationRouteExecutor.execute(
-                    store, declaration.spec().routes(), List.copyOf(owners.keySet()), acquirer);
+            var routes = declaration.spec().routes();
+            var fieldPath = declaration.owner().className() + "." + declaration.field().name();
+            var publication = declaration.publication();
+            RelationRouteExecutor.Result result;
+            if (publication != null && WikidataRelationRouteSpec.isDirectIncomingProperty(routes)) {
+                var route = routes.getFirst();
+                var subjects = publication.qids().stream().sorted().map(EntityRef::wikidata).toList();
+                sink.message("Read outgoing " + route.steps().getFirst().relation().relationId()
+                        + " from " + subjects.size() + " saved members of “"
+                        + publication.bound().selectionName() + "” and match to "
+                        + owners.size() + " owners of " + fieldPath + ".\n");
+                result = RelationRouteExecutor.executeIncomingFrom(
+                        store, route, owners.keySet(), subjects, acquirer);
+            } else {
+                sink.message("Follow " + routes.size() + " bounded route(s) for " + fieldPath
+                        + " from " + owners.size() + " owner(s).\n");
+                result = RelationRouteExecutor.execute(
+                        store, routes, List.copyOf(owners.keySet()), acquirer);
+            }
             fields++;
             incomplete.addAll(result.incomplete());
             unavailable.addAll(result.unavailable());
@@ -104,7 +118,9 @@ public final class WikidataRelationRouteFieldAcquisition {
                 for (RelationRouteExecutor.Match match : result.matches(owner.getKey())) {
                     EntityRef terminal = match.terminal();
                     if (!EntityRef.WIKIDATA.equals(terminal.namespace())
-                            || !WikidataIds.isQid(terminal.id())) continue;
+                            || !WikidataIds.isQid(terminal.id())
+                            || (declaration.publication() != null
+                                    && !declaration.publication().qids().contains(terminal.id()))) continue;
                     List<domain.provenance.WikidataStatementSource> evidence =
                             statementSources(match.path());
                     WikidataDynamicObject reference = references.computeIfAbsent(
@@ -271,7 +287,14 @@ public final class WikidataRelationRouteFieldAcquisition {
                         + (spec.readsLabels() ? " must be a collection of text values"
                                 : " must be a collection of a configured entity class"));
             }
-            result.add(new Declaration(owner, field, step.target(), spec));
+            var bound = field.linkPopulationBound();
+            var publication = bound == null ? null : bound.resolve(model.findClass(field.entityClassName()));
+            if (bound != null && (publication == null || publication.qids().isEmpty())) {
+                throw new IllegalStateException(owner.className() + "." + field.name()
+                        + " needs the published population “" + bound.selectionName() + "” from "
+                        + field.entityClassName() + ".");
+            }
+            result.add(new Declaration(owner, field, step.target(), spec, publication));
         }
         return List.copyOf(result);
     }
@@ -342,7 +365,8 @@ public final class WikidataRelationRouteFieldAcquisition {
             GeneratedClassModel owner,
             GeneratedFieldModel field,
             SourceBindingTarget target,
-            WikidataRelationRouteSpec spec) { }
+            WikidataRelationRouteSpec spec,
+            LinkPopulationBound.Publication publication) { }
 
     public record Result(
             int fields,

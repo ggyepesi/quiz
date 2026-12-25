@@ -1,5 +1,6 @@
 package domain.datasource.wikidata;
 
+import domain.datasource.graph.GraphTraversalDirection;
 import domain.datasource.graph.RelationRoute;
 import domain.datasource.persistence.RelationRouteJsonCodec;
 import wikidata.query.LabelService;
@@ -22,6 +23,15 @@ public record WikidataRelationRouteSpec(List<RelationRoute> routes, String label
     }
 
     public boolean readsLabels() { return !labelLanguage.isEmpty(); }
+
+    /** A single property step can read the other end first if that population is known. */
+    public static boolean isDirectIncomingProperty(List<RelationRoute> routes) {
+        if (routes.size() != 1 || routes.getFirst().steps().size() != 1) return false;
+        var step = routes.getFirst().steps().getFirst();
+        var relation = WikidataRouteRelation.parse(step.relation());
+        return step.direction() == GraphTraversalDirection.INCOMING
+                && relation != null && relation.kind() == WikidataRouteRelation.Kind.PROPERTY;
+    }
 
     public static WikidataRelationRouteSpec parse(String json) {
         if (json == null || json.isBlank()) {

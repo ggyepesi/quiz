@@ -127,7 +127,7 @@
           "parameters" : {
             "@class" : "java.util.ImmutableCollections$MapN",
             "countryLinksField" : "countries",
-            "settlementLinksField" : "settlementsAlongTheRiver"
+            "settlementLinksField" : "nearbySettlements"
           }
         }
       } ] ],
@@ -624,72 +624,6 @@
             "@class" : "java.util.ImmutableCollections$MapN",
             "applyDuringBuild" : "true",
             "property" : "Rendered.Mouth"
-          }
-        }
-      } ] ],
-      "fields" : [ "java.util.ArrayList", [ ] ]
-    }, {
-      "@class" : "domain.config.GeneratedFieldModel",
-      "name" : "settlementsAlongTheRiver",
-      "type" : "ENTITY",
-      "entityClassName" : "Countries:Settlement",
-      "entityDeclarationId" : "decl:53787a71-dba1-3388-ae4d-b2091b866649",
-      "unclassedEntity" : false,
-      "cardinality" : "COLLECTION",
-      "renderMode" : "REFERENCE",
-      "linkPopulationBound" : {
-        "selectionId" : "decl:839a5699-cc3a-4d70-a77d-887d0530b7ce",
-        "selectionName" : "All settlements"
-      },
-      "required" : false,
-      "filterOperator" : null,
-      "filterValue" : null,
-      "edgeMembership" : "INHERIT",
-      "unit" : "",
-      "mapping" : {
-        "@class" : "domain.config.FieldSourceMapping",
-        "sourceQid" : "",
-        "sourceLabel" : "",
-        "propertyPid" : "",
-        "propertyLabel" : "",
-        "qualifierPid" : "",
-        "qualifierLabel" : "",
-        "subjectField" : "",
-        "matchValueField" : "",
-        "matchRoleField" : "",
-        "inverseField" : "",
-        "direction" : "ROOT_TO_ITEM",
-        "requireLabel" : true,
-        "labelLanguage" : "en",
-        "valueLanguage" : "",
-        "requireSitelink" : false,
-        "limit" : 200,
-        "rankBy" : "",
-        "rankDescending" : true,
-        "productionKind" : "DELAYED_ENTITY_FIELD",
-        "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
-        "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
-        "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
-        "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
-        "sourceType" : "DATASOURCE"
-      },
-      "sourceBindings" : [ "java.util.ArrayList", [ {
-        "target" : {
-          "scope" : "FIELD_VALUE",
-          "className" : "River",
-          "fieldPath" : "settlementsAlongTheRiver",
-          "slot" : "PRIMARY_FIELD_VALUE",
-          "classDeclarationId" : "decl:486d3184-e6af-49a5-8059-f2a541056f76",
-          "contextClassName" : "",
-          "contextFieldPath" : "",
-          "contextClassDeclarationId" : ""
-        },
-        "recipe" : {
-          "providerId" : "wikidata",
-          "operationId" : "relation-routes",
-          "parameters" : {
-            "@class" : "java.util.ImmutableCollections$Map1",
-            "routes" : "[{\"id\":\"settlements-along-river\",\"label\":\"Located in or next to the river\",\"steps\":[{\"relation\":\"P206\",\"direction\":\"INCOMING\"}]}]"
           }
         }
       } ] ],
@@ -906,7 +840,7 @@
           "parameters" : {
             "@class" : "java.util.ImmutableCollections$MapN",
             "countryLinksField" : "countries",
-            "settlementLinksField" : "settlementsAlongTheRiver"
+            "settlementLinksField" : "nearbySettlements"
           }
         }
       } ] ],
@@ -1403,72 +1337,6 @@
             "@class" : "java.util.ImmutableCollections$MapN",
             "applyDuringBuild" : "true",
             "property" : "Rendered.Mouth"
-          }
-        }
-      } ] ],
-      "fields" : [ "java.util.ArrayList", [ ] ]
-    }, {
-      "@class" : "domain.config.GeneratedFieldModel",
-      "name" : "settlementsAlongTheRiver",
-      "type" : "ENTITY",
-      "entityClassName" : "Countries:Settlement",
-      "entityDeclarationId" : "decl:53787a71-dba1-3388-ae4d-b2091b866649",
-      "unclassedEntity" : false,
-      "cardinality" : "COLLECTION",
-      "renderMode" : "REFERENCE",
-      "linkPopulationBound" : {
-        "selectionId" : "decl:839a5699-cc3a-4d70-a77d-887d0530b7ce",
-        "selectionName" : "All settlements"
-      },
-      "required" : false,
-      "filterOperator" : null,
-      "filterValue" : null,
-      "edgeMembership" : "INHERIT",
-      "unit" : "",
-      "mapping" : {
-        "@class" : "domain.config.FieldSourceMapping",
-        "sourceQid" : "",
-        "sourceLabel" : "",
-        "propertyPid" : "",
-        "propertyLabel" : "",
-        "qualifierPid" : "",
-        "qualifierLabel" : "",
-        "subjectField" : "",
-        "matchValueField" : "",
-        "matchRoleField" : "",
-        "inverseField" : "",
-        "direction" : "ROOT_TO_ITEM",
-        "requireLabel" : true,
-        "labelLanguage" : "en",
-        "valueLanguage" : "",
-        "requireSitelink" : false,
-        "limit" : 200,
-        "rankBy" : "",
-        "rankDescending" : true,
-        "productionKind" : "DELAYED_ENTITY_FIELD",
-        "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
-        "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
-        "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
-        "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
-        "sourceType" : "DATASOURCE"
-      },
-      "sourceBindings" : [ "java.util.ArrayList", [ {
-        "target" : {
-          "scope" : "FIELD_VALUE",
-          "className" : "River",
-          "fieldPath" : "settlementsAlongTheRiver",
-          "slot" : "PRIMARY_FIELD_VALUE",
-          "classDeclarationId" : "decl:486d3184-e6af-49a5-8059-f2a541056f76",
-          "contextClassName" : "",
-          "contextFieldPath" : "",
-          "contextClassDeclarationId" : ""
-        },
-        "recipe" : {
-          "providerId" : "wikidata",
-          "operationId" : "relation-routes",
-          "parameters" : {
-            "@class" : "java.util.ImmutableCollections$Map1",
-            "routes" : "[{\"id\":\"settlements-along-river\",\"label\":\"Located in or next to the river\",\"steps\":[{\"relation\":\"P206\",\"direction\":\"INCOMING\"}]}]"
           }
         }
       } ] ],
@@ -2350,6 +2218,72 @@
           "parameters" : {
             "@class" : "java.util.ImmutableCollections$Map1",
             "linkAfter" : "flowing into the"
+          }
+        }
+      } ] ],
+      "fields" : [ "java.util.ArrayList", [ ] ]
+    }, {
+      "@class" : "domain.config.GeneratedFieldModel",
+      "name" : "nearbySettlements",
+      "type" : "ENTITY",
+      "entityClassName" : "Countries:Settlement",
+      "entityDeclarationId" : "decl:53787a71-dba1-3388-ae4d-b2091b866649",
+      "unclassedEntity" : false,
+      "cardinality" : "COLLECTION",
+      "renderMode" : "REFERENCE",
+      "linkPopulationBound" : {
+        "selectionId" : "decl:839a5699-cc3a-4d70-a77d-887d0530b7ce",
+        "selectionName" : "All settlements"
+      },
+      "required" : false,
+      "filterOperator" : null,
+      "filterValue" : null,
+      "edgeMembership" : "INHERIT",
+      "unit" : "",
+      "mapping" : {
+        "@class" : "domain.config.FieldSourceMapping",
+        "sourceQid" : "",
+        "sourceLabel" : "",
+        "propertyPid" : "",
+        "propertyLabel" : "",
+        "qualifierPid" : "",
+        "qualifierLabel" : "",
+        "subjectField" : "",
+        "matchValueField" : "",
+        "matchRoleField" : "",
+        "inverseField" : "",
+        "direction" : "ROOT_TO_ITEM",
+        "requireLabel" : true,
+        "labelLanguage" : "en",
+        "valueLanguage" : "",
+        "requireSitelink" : false,
+        "limit" : 200,
+        "rankBy" : "",
+        "rankDescending" : true,
+        "productionKind" : "DELAYED_ENTITY_FIELD",
+        "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "sourceType" : "DATASOURCE"
+      },
+      "sourceBindings" : [ "java.util.ArrayList", [ {
+        "target" : {
+          "scope" : "FIELD_VALUE",
+          "className" : "BodyOfWater",
+          "fieldPath" : "nearbySettlements",
+          "slot" : "PRIMARY_FIELD_VALUE",
+          "classDeclarationId" : "decl:ce15eb42-3d3e-4191-83c5-ab6f5d0115a7",
+          "contextClassName" : "",
+          "contextFieldPath" : "",
+          "contextClassDeclarationId" : ""
+        },
+        "recipe" : {
+          "providerId" : "wikidata",
+          "operationId" : "relation-routes",
+          "parameters" : {
+            "@class" : "java.util.ImmutableCollections$Map1",
+            "routes" : "[{\"id\":\"settlements-along-river\",\"label\":\"Located in or next to the body of water\",\"steps\":[{\"relation\":\"P206\",\"direction\":\"INCOMING\"}]}]"
           }
         }
       } ] ],

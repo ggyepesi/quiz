@@ -13,12 +13,20 @@ import wikidata.api.FakeWikidataApiClient;
 import domain.runtime.GenerationLog;
 import domain.runtime.WikidataDynamicObject;
 import domain.config.FieldCardinality;
+import domain.config.DomainReference;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedFieldModel;
 import domain.config.GeneratedProjectModel;
+import domain.config.GeneratedProjectModelStore;
+import domain.config.LinkPopulationBound;
+import domain.config.ModelSourceExecutionPlan;
+import domain.config.PopulationSelection;
 
+import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -26,6 +34,87 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class WikidataRelationRouteFieldAcquisitionTest {
+
+    @Test void geographyReadsPublishedSettlementsAndKeepsStatementsForSavedWaters() throws Exception {
+        var model = new GeneratedProjectModelStore()
+                .load(Path.of("../data/wikidata/geography/geography.model.json").toFile());
+        var field = model.findClass("BodyOfWater").fields().stream()
+                .filter(f -> f.name().equals("nearbySettlements")).findFirst().orElseThrow();
+        var publication = field.linkPopulationBound().resolve(model.findClass("Countries:Settlement"));
+        var plan = ModelSourceExecutionPlan.synchronizeAndCompile(model, Datasources.standard())
+                .fieldValues(List.of(new SourceExecutionPlan.Field("BodyOfWater", field.name())));
+        List<List<String>> requests = new ArrayList<>();
+        var api = new FakeWikidataApiClient() {
+            @Override
+            public PartialStatements getStatementsByPropertyPartial(List<String> qids, List<String> properties,
+                    BatchLog log, StatementBatchCommitter committer) throws Exception {
+                assertEquals(List.of("P206"), properties);
+                requests.add(List.copyOf(qids));
+                return super.getStatementsByPropertyPartial(qids, properties, log, committer);
+            }
+        };
+        api.statement("Q1781", "P206", "Q1781$danube", "Q1653", Map.of())
+                .statement("Q72", "P206", "Q72$lake", "Q14407", Map.of())
+                .statement("Q6506", "P206", "Q6506$sea", "Q166", Map.of())
+                .statement("Q6506", "P206", "Q6506$other-water", "Q1070423", Map.of())
+                .statement("Q99999999", "P206", "Q99999999$unpublished", "Q1653", Map.of());
+        var danube = new WikidataDynamicObject("Q1653", "Danube");
+        danube.type("River");
+        var lake = new WikidataDynamicObject("Q14407", "Lake Zurich");
+        lake.type("BodyOfWater");
+        var sea = new WikidataDynamicObject("Q166", "Black Sea");
+        sea.type("BodyOfWater");
+
+        var acquired = WikidataRelationRouteFieldAcquisition.apply(model, List.of(danube, lake, sea),
+                plan, api, null, GenerationLog.NOOP, new work.CancellationToken());
+
+        assertEquals(1, requests.size());
+        assertEquals(publication.qids(), Set.copyOf(requests.getFirst()));
+        assertTrue(acquired.complete());
+        assertEquals(3, acquired.values());
+        assertEquals("Q1781", one(danube.get(field.name())).qid());
+        assertEquals("Q72", one(lake.get(field.name())).qid());
+        assertEquals("Q6506", one(sea.get(field.name())).qid());
+        assertEquals(List.of("Q1781$danube"), danube.wikidataStatementSources()
+                .stream().map(statement -> statement.statement()).toList());
+        assertEquals(List.of("Q72$lake"), lake.wikidataStatementSources()
+                .stream().map(statement -> statement.statement()).toList());
+        assertEquals(List.of("Q6506$sea"), sea.wikidataStatementSources()
+                .stream().map(statement -> statement.statement()).toList());
+    }
+
+    @Test void aRouteFillsLinksOnlyToThePublishedForeignPopulation() throws Exception {
+        var model = new GeneratedProjectModel();
+        var owner = new GeneratedClassModel("Character");
+        var field = owner.addField("companions", FieldType.ENTITY, FieldCardinality.COLLECTION);
+        field.entityClassName("People:Person");
+        model.rootClass(owner);
+
+        var people = new GeneratedProjectModel();
+        people.name("People");
+        people.rootClass(new GeneratedClassModel("Person"));
+        var population = new PopulationSelection("Saved people");
+        population.className("Person");
+        population.instanceQids(List.of("Q201"));
+        population.publishInstances(true);
+        people.addSelection(population);
+        field.linkPopulationBound(new LinkPopulationBound(population.declarationId(), population.name()));
+        DomainReference.resolve(model, name -> people);
+
+        var plan = SourceExecutionPlan.compile(
+                List.of(route("Character", "companions", "P40")), Datasources.standard());
+        var first = character("Q101", "Character");
+        var api = new FakeWikidataApiClient()
+                .statement("Q101", "P40", "Q101$published", "Q201", Map.of())
+                .statement("Q101", "P40", "Q101$unpublished", "Q202", Map.of());
+        var result = WikidataRelationRouteFieldAcquisition.apply(model, List.of(first),
+                plan, api, null, GenerationLog.NOOP, new work.CancellationToken());
+
+        assertEquals(1, result.values());
+        assertEquals("Q201", one(first.get("companions")).qid());
+        assertEquals(List.of("Q101$published"),
+                first.wikidataStatementSources().stream().map(source -> source.statement()).toList());
+    }
 
     @Test void fillsOneEntityCollectionFromTheUnionOfConfiguredRoutes()
             throws Exception {
