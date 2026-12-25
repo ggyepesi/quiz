@@ -41,6 +41,7 @@ import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
+import javax.swing.JDialog;
 import javax.swing.JComponent;
 import javax.swing.JTabbedPane;
 import javax.swing.JToggleButton;
@@ -60,6 +61,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -67,6 +69,7 @@ import java.util.stream.Stream;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -224,6 +227,7 @@ class CardMapFieldTest {
         var lake = expandMap(viewer, domain.memberRoots().stream()
                 .filter(card -> como.getIdentifier().equals(card.getIdentifier())).findFirst().orElseThrow());
         awaitMapImage(lake, "Map");
+        SwingUtilities.invokeAndWait(() -> assertEquals("Global lakes and reservoirs", layerChoices(lake).getSelectedItem().toString()));
         pickLayer(lake, "Regional lakes — Europe");
         String regionSource = "https://github.com/nvkelso/natural-earth-vector/blob/v5.1.2/geojson/ne_10m_lakes_europe.geojson";
         awaitText(lake, "source", "Regional lakes — Europe|" + regionSource);
@@ -231,6 +235,105 @@ class CardMapFieldTest {
         awaitText(lake, "map.status", "No map in this layer for Lake Como.");
         SwingUtilities.invokeAndWait(() -> assertEquals("Regional lakes — Europe", layerChoices(lake).getSelectedItem().toString()));
         assertMapDetails(lake, Set.of(regionSource, NaturalEarthData.URL), Map.of());
+    }
+
+    @Test void nileSelectsTheDrawnLayerAndZoomReusesIt() throws Exception {
+        var storage = DomainStorage.in(temp.toFile());
+        var repo = DomainStorage.in(new File("../data/wikidata"));
+        var geography = new GeneratedProjectModelStore().load(repo.modelFile("Geography"));
+        var binding = OpenMapBinding.calls(geography, geography.findClass("River")).getFirst().binding();
+        var declaration = OpenMapBinding.declaration(geography, binding);
+        var method = OpenMapBinding.resolve(geography, binding, Datasources.standard());
+        var earth = NaturalEarthData.in(storage);
+        Files.createDirectories(earth.cacheFile().getParent());
+        NaturalEarthMapFixture.writeRelief(earth.cacheFile().getParent().getParent());
+        Files.writeString(earth.cacheFile(), """
+                {"type":"FeatureCollection","features":[
+                 {"type":"Feature","properties":{"SUBUNIT":"Egypt","ISO_A2":"EG"},
+                  "geometry":{"type":"Polygon","coordinates":[[[25,22],[36,22],[36,32],[25,32],[25,22]]]}}]}
+                """);
+        var services = MapViews.services(earth, SettlementMapPoints.bundled(), new RegionMapCatalogue.Loader(storage));
+        var request = new OpenMapFields.Request("Nile", method, "Q3392", declaration.owner(), null,
+                MapViewOperation.Appearance.DEFAULT, "", declaration.geometryLayers());
+        var opens = new AtomicInteger();
+        var panel = new AtomicReference<CardMapView>();
+        SwingUtilities.invokeAndWait(() -> panel.set(new CardMapView(request, () -> {
+            opens.incrementAndGet();
+            return services;
+        }, List.of(), false, () -> {})));
+
+        var fit = awaitMapImage(panel.get(), "Map");
+        String globalRivers = "Global rivers and lake centerlines";
+        SwingUtilities.invokeAndWait(() -> {
+            var layers = layerChoices(panel.get());
+            assertEquals(globalRivers, layers.getSelectedItem().toString());
+            assertEquals(List.of(globalRivers, "Regional rivers — Australia", "Regional rivers — Europe",
+                    "Regional rivers — North America"),
+                    IntStream.range(0, layers.getItemCount()).mapToObj(index -> layers.getItemAt(index).toString()).toList());
+        });
+        clickZoom(panel.get(), "Zoom in");
+        var closer = awaitMapImage(panel.get(), "Map");
+        assertFalse(Arrays.equals(pixels(fit.pngBytes()), pixels(closer.pngBytes())));
+        clickZoom(panel.get(), "Zoom out");
+        var restored = awaitMapImage(panel.get(), "Map");
+        assertArrayEquals(pixels(fit.pngBytes()), pixels(restored.pngBytes()));
+        assertEquals(1, opens.get(), "Changing zoom reuses the loaded geometry and background");
+        pickLayer(panel.get(), "Regional rivers — Europe");
+        awaitText(panel.get(), "map.status", "No map in this layer for Nile.");
+        SwingUtilities.invokeAndWait(() -> assertEquals(globalRivers, layerChoices(panel.get()).getSelectedItem().toString()));
+        assertSame(restored, awaitMapImage(panel.get(), "Map"));
+        if (!GraphicsEnvironment.isHeadless()) verifyNileFullSizeMap(panel.get(), opens);
+    }
+
+    private static void verifyNileFullSizeMap(CardMapView inline, AtomicInteger opens) throws Exception {
+        SwingUtilities.invokeAndWait(() -> backgroundChoices(inline).setSelectedIndex(1));
+        var shaded = awaitMapImage(inline, "Map");
+        clickZoom(inline, "Zoom in");
+        var zoomedInline = awaitMapImage(inline, "Map");
+        int opensBeforeDoubleClick = opens.get();
+        var window = new AtomicReference<JDialog>();
+        var fullSize = new AtomicReference<CardMapView>();
+        try {
+            SwingUtilities.invokeAndWait(() -> {
+                window.set(openFullSizeWindow(zoomedInline));
+                assertFalse(window.get().isModal());
+                var panel = fullSizeMap(window.get());
+                fullSize.set(panel);
+                assertEquals("Shaded relief", backgroundChoices(panel).getSelectedItem().toString());
+                assertEquals("Global rivers and lake centerlines", layerChoices(panel).getSelectedItem().toString());
+                assertEquals("125%", zoomButton(panel, "Reset zoom").getText());
+                var image = components(panel).filter(ImagePane.class::isInstance)
+                        .map(ImagePane.class::cast).findFirst().orElseThrow();
+                assertSame(zoomedInline.getCachedImage(), image.getCachedImage());
+                verifyFullImageSize(image);
+            });
+            clickZoom(fullSize.get(), "Zoom out");
+            var zoomedOut = awaitMapImage(fullSize.get(), "Map");
+            assertArrayEquals(pixels(shaded.pngBytes()), pixels(zoomedOut.pngBytes()));
+            assertSame(zoomedInline, awaitMapImage(inline, "Map"));
+            assertEquals(opensBeforeDoubleClick, opens.get(), "The full-size view starts with the loaded map");
+        } finally {
+            if (window.get() != null) SwingUtilities.invokeAndWait(window.get()::dispose);
+        }
+    }
+
+    private static void clickZoom(CardMapView map, String label) throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            var button = zoomButton(map, label);
+            assertTrue(button.isEnabled());
+            button.doClick(0);
+        });
+    }
+
+    private static JButton zoomButton(CardMapView map, String label) {
+        return components(map).filter(JButton.class::isInstance).map(JButton.class::cast)
+                .filter(item -> label.equals(item.getAccessibleContext().getAccessibleName()))
+                .findFirst().orElseThrow();
+    }
+
+    private static JComboBox<?> backgroundChoices(CardMapView map) {
+        return components(map).filter(JComboBox.class::isInstance).map(JComboBox.class::cast)
+                .filter(choice -> "map.background".equals(choice.getName())).findFirst().orElseThrow();
     }
 
     private static JComboBox<?> layerChoices(CardMapView map) {
@@ -243,7 +346,9 @@ class CardMapFieldTest {
             var choices = layerChoices(map);
             int index = IntStream.range(0, choices.getItemCount())
                     .filter(i -> label.equals(choices.getItemAt(i).toString())).findFirst().orElseThrow();
+            var drawn = choices.getSelectedItem();
             choices.setSelectedIndex(index);
+            assertSame(drawn, choices.getSelectedItem(), "The displayed layer stays selected while the map loads");
         });
     }
 
@@ -266,13 +371,19 @@ class CardMapFieldTest {
         var backgrounds = new AtomicReference<JComboBox<?>>();
         SwingUtilities.invokeAndWait(() -> {
             var layers = layerChoices(pointMap);
-            assertEquals(List.of("Automatic", "Natural Earth populated places", "Wikidata coordinate (P625)", "Reviewed settlement points"),
+            assertEquals(List.of("Natural Earth populated places", "Wikidata coordinate (P625)", "Reviewed settlement points"),
                     IntStream.range(0, layers.getItemCount()).mapToObj(index -> layers.getItemAt(index).toString()).toList());
             var places = components(pointMap).filter(JCheckBox.class::isInstance)
                     .map(JCheckBox.class::cast).filter(box -> "Place names".equals(box.getText()))
                     .findFirst().orElseThrow();
-            backgrounds.set(components(pointMap).filter(JComboBox.class::isInstance).map(JComboBox.class::cast)
-                    .filter(choice -> "map.background".equals(choice.getName())).findFirst().orElseThrow());
+            backgrounds.set(backgroundChoices(pointMap));
+            var backgroundPair = backgrounds.get().getParent();
+            var layerPair = layers.getParent();
+            assertDropdownPair(backgroundPair, "Backgrounds", backgrounds.get());
+            assertDropdownPair(layerPair, "Layers", layers);
+            var toolbar = backgroundPair.getParent();
+            assertSame(toolbar, layerPair.getParent());
+            assertEquals(toolbar.getComponentZOrder(backgroundPair) + 1, toolbar.getComponentZOrder(layerPair));
             places.doClick(0);
         });
         var named = awaitMapImage(pointMap, "Map");
@@ -286,6 +397,13 @@ class CardMapFieldTest {
         assertMapDetails(pointMap, Set.of(sourceUrl, NaturalEarthData.URL,
                 "https://www.naturalearthdata.com/downloads/10m-raster-data/10m-shaded-relief/"),
                 Map.of("latitude", point.latitude(), "longitude", point.longitude()));
+    }
+
+    private static void assertDropdownPair(Container pair, String title, JComboBox<?> dropdown) {
+        var label = assertInstanceOf(JLabel.class, pair.getComponent(0));
+        assertEquals(title, label.getText());
+        assertSame(dropdown, label.getLabelFor());
+        assertSame(dropdown, pair.getComponent(1));
     }
 
     private static QueryObjectResultPanel awaitCountriesTab(JComponent root) throws Exception {
@@ -446,7 +564,7 @@ class CardMapFieldTest {
             assertEquals(880, image.getCachedImage().getFullImageWidth());
             assertEquals(520, image.getCachedImage().getFullImageHeight());
             if ("World".equals(extent) && !GraphicsEnvironment.isHeadless()) {
-                SwingUtilities.invokeAndWait(() -> verifyFullSizeWindow(image));
+                verifyFullSizeWindow(image);
             }
         }
         SwingUtilities.invokeAndWait(() -> {
@@ -482,20 +600,47 @@ class CardMapFieldTest {
         return drawn.get();
     }
 
-    private static void verifyFullSizeWindow(ImagePane image) {
+    private static void verifyFullSizeWindow(ImagePane image) throws Exception {
+        var window = new AtomicReference<JDialog>();
+        var map = new AtomicReference<CardMapView>();
+        try {
+            SwingUtilities.invokeAndWait(() -> {
+                window.set(openFullSizeWindow(image));
+                var panel = fullSizeMap(window.get());
+                map.set(panel);
+                var full = components(panel).filter(ImagePane.class::isInstance).map(ImagePane.class::cast)
+                        .findFirst().orElseThrow();
+                verifyFullImageSize(full);
+                assertSame(image.getCachedImage(), full.getCachedImage());
+                assertTrue(components(panel).filter(JToggleButton.class::isInstance).map(JToggleButton.class::cast)
+                        .anyMatch(button -> "World".equals(button.getText()) && button.isSelected()));
+                var continent = components(panel).filter(JToggleButton.class::isInstance).map(JToggleButton.class::cast)
+                        .filter(button -> "Continent".equals(button.getText())).findFirst().orElseThrow();
+                continent.doClick(0);
+            });
+            var continent = awaitMapImage(map.get(), "Continent");
+            SwingUtilities.invokeAndWait(() -> assertEquals(continent.getTitle(), window.get().getTitle()));
+        } finally {
+            if (window.get() != null) SwingUtilities.invokeAndWait(window.get()::dispose);
+        }
+    }
+
+    private static JDialog openFullSizeWindow(ImagePane image) {
         image.dispatchEvent(new MouseEvent(image, MouseEvent.MOUSE_CLICKED, 1, 0,
                 10, 10, 2, false, MouseEvent.BUTTON1));
-        var window = Stream.of(Window.getWindows()).filter(Window::isShowing)
-                .filter(candidate -> candidate instanceof java.awt.Frame frame
-                        && image.getTitle().equals(frame.getTitle())).findFirst().orElseThrow();
-        try {
-            var full = components(window).filter(ImagePane.class::isInstance).map(ImagePane.class::cast)
-                    .findFirst().orElseThrow();
-            assertEquals(880, full.getPreferredSize().width);
-            assertEquals(520, full.getPreferredSize().height);
-        } finally {
-            window.dispose();
-        }
+        return Stream.of(Window.getWindows()).filter(Window::isShowing)
+                .filter(JDialog.class::isInstance).map(JDialog.class::cast)
+                .filter(window -> image.getTitle().equals(window.getTitle())).findFirst().orElseThrow();
+    }
+
+    private static CardMapView fullSizeMap(JDialog window) {
+        return components(window).filter(CardMapView.class::isInstance).map(CardMapView.class::cast)
+                .findFirst().orElseThrow();
+    }
+
+    private static void verifyFullImageSize(ImagePane image) {
+        assertEquals(880, image.getPreferredSize().width);
+        assertEquals(520, image.getPreferredSize().height);
     }
 
     private static Stream<Component> components(Component component) {

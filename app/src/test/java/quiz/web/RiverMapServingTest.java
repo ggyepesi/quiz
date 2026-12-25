@@ -41,6 +41,7 @@ class RiverMapServingTest {
 
     @Test void onlySavedRiversWithAnExactCourseCanOpenTheSourcedMap() throws Exception {
         var danube = river("Q1653", "Danube");
+        var nile = river("Q3392", "Nile");
         var sameName = river("Q999999999", "Danube");
         var colorado = river("Q1265", "Colorado River");
         var storage = DomainStorage.in(cacheDirectory.toFile());
@@ -58,11 +59,11 @@ class RiverMapServingTest {
         previousModel.findClass("River").fields().removeIf(OnDemandFields::isOnDemand);
         assertFalse(DomainSave.signature(model).isBlank());
         assertEquals(DomainSave.signature(previousModel), DomainSave.signature(model));
-        var wrongClass = new WikidataDynamicObject("Q3392", "Rhine");
+        var wrongClass = new WikidataDynamicObject("Q584", "Rhine");
         wrongClass.type("BodyOfWater");
         var snapshot = storage.snapshotFile(model.name());
         new WikidataDynamicObjectJsonStore().saveWithFieldGraph(
-                List.of(danube, sameName, colorado, wrongClass), snapshot, model, List.of());
+                List.of(danube, nile, sameName, colorado, wrongClass), snapshot, model, List.of());
         var store = new ViewableStore();
         DomainModelSource.register(store, model.name(), DomainCatalog.open(snapshot, modelFile, storage));
         var cache = new NaturalEarthData(cacheDirectory) {
@@ -109,12 +110,36 @@ class RiverMapServingTest {
             assertTrue(styled.at("/background/terrain").asBoolean());
             assertFalse(styled.path("placeLabels").isEmpty());
             assertEquals("reliefSource", styled.at("/presentation/fieldTabs/1/fields/2").asText());
+
+            var rivers = get(http, server, maps + "Q3392" + query, 200);
+            assertEquals("ne_10m_rivers_lake_centerlines_scale_rank.geojson", rivers.path("geometryLayer").asText());
+            assertEquals("Global rivers and lake centerlines", rivers.at("/source/label").asText());
+            assertEquals(206, rivers.path("overlayChoices").size());
+            assertEquals(51, rivers.at("/appearanceOptions/backgrounds").size());
+            String layer = "ne_50m_coastline.geojson";
+            Files.writeString(cache.cacheFile().resolveSibling(layer), """
+                    {"type":"FeatureCollection","features":[
+                     {"type":"Feature","properties":{},"geometry":
+                      {"type":"LineString","coordinates":[[30,25],[31,29],[32,31]]}}]}
+                    """);
+            NaturalEarthMapFixture.writeRaster(cacheDirectory.resolve("50m_raster-NE1_50M_SR.zip"), "NE1_50M_SR",
+                    new java.awt.image.BufferedImage(360, 180, java.awt.image.BufferedImage.TYPE_INT_RGB));
+            var layered = get(http, server, maps + "Q3392" + query + "&overlay=" + layer + "&background=ne1_50m_sr", 200);
+            assertEquals(rivers.path("course").asText(), layered.path("course").asText());
+            assertEquals(rivers.path("geometryLayer"), layered.path("geometryLayer"));
+            assertEquals("https://github.com/nvkelso/natural-earth-vector/blob/v5.1.2/geojson/" + layer,
+                    layered.at("/overlay/source/url").asText());
+            assertTrue(layered.at("/overlay/drawing/url").asText().startsWith("data:image/png;base64,"));
+            assertTrue(layered.at("/background/url").asText().startsWith("data:image/png;base64,"));
+            assertTrue(layered.path("presentation").findValuesAsText("url")
+                    .contains("https://www.naturalearthdata.com/downloads/50m-raster-data/50m-natural-earth-1/"));
+            get(http, server, maps + "Q3392" + query + "&overlay=unknown-layer", 400);
             for (String id : List.of("Q999999999", "Q1265")) {
                 assertFalse(hasMap(get(http, server, card + id, 200)));
                 get(http, server, maps + id + query, 404);
             }
-            assertFalse(hasMap(get(http, server, "/api/viewable/Geography:BodyOfWater/Q3392", 200)));
-            get(http, server, maps + "Q3392?type=Geography%3ABodyOfWater", 404);
+            assertFalse(hasMap(get(http, server, "/api/viewable/Geography:BodyOfWater/Q584", 200)));
+            get(http, server, maps + "Q584?type=Geography%3ABodyOfWater", 404);
             assertEquals(boundary, Files.readString(cache.cacheFile()));
         } finally {
             server.stop();

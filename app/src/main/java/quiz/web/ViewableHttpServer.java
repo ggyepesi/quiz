@@ -376,7 +376,7 @@ public class ViewableHttpServer {
                 throw new IllegalArgumentException("Choose whether to show place names.");
             }
             var appearance = new MapViewOperation.Appearance(background == null ? defaults.background() : background,
-                    placeNames == null ? defaults.placeNames() : Boolean.parseBoolean(placeNames));
+                    placeNames == null ? defaults.placeNames() : Boolean.parseBoolean(placeNames), queryParam(ex, "overlay"));
             var map = method.open(call.argument(), selectedExtent, appearance, mapContext(address, call), mapServices);
             if (map == null) {
                 writeJson(ex, 404, Map.of("error", geometryLayer == null || geometryLayer.isEmpty()
@@ -389,9 +389,10 @@ public class ViewableHttpServer {
             frame.put("extent", selectedExtent);
             frame.set("appearanceOptions", mapper.valueToTree(call.method().appearanceOptions()));
             frame.set("appearance", mapper.valueToTree(appearance));
+            var overlays = method.overlayChoices();
+            if (!overlays.isEmpty()) frame.set("overlayChoices", mapper.valueToTree(overlays));
             if (!declaration.geometryLayers().isEmpty()) {
                 frame.set("geometryLayers", mapper.valueToTree(declaration.geometryLayers()));
-                frame.put("geometryLayer", geometryLayer == null ? "" : geometryLayer);
             }
             if (config != null) {
                 var instance = DatasourceResultViews.instance(declaration.owner(), map, ViewableJson.MapDrawing.INSTANCE);

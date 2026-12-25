@@ -81,12 +81,21 @@ public interface MapViewOperation extends DatasourceOperation {
         @Override public String toString() { return label; }
     }
 
-    record Appearance(String background, boolean placeNames) {
+    record OverlayChoice(String id, String label, String scale, String sourceUrl) {
+        @Override public String toString() { return scale.isEmpty() ? label : label + " · " + scale; }
+    }
+
+    record Appearance(String background, boolean placeNames, String overlay) {
         public static final String PLAIN = "plain";
         public static final Appearance DEFAULT = new Appearance(PLAIN, false);
 
+        public Appearance(String background, boolean placeNames) {
+            this(background, placeNames, "");
+        }
+
         public Appearance {
             if (background == null || background.isBlank()) background = PLAIN;
+            if (overlay == null) overlay = "";
         }
     }
 
@@ -117,6 +126,9 @@ public interface MapViewOperation extends DatasourceOperation {
 
     default AppearanceOptions appearanceOptions() { return new AppearanceOptions(List.of(), false); }
 
+    /** Optional datasets that can be drawn over the selected feature. */
+    default List<OverlayChoice> overlayChoices() { return List.of(); }
+
     /** Extents the map can show for this instance. An empty list means the ordinary map frame. */
     default List<Extent> extents(String argument, SourceRuntimeServices services) throws IOException {
         return List.of();
@@ -140,6 +152,7 @@ public interface MapViewOperation extends DatasourceOperation {
     default Result open(String argument, String extent, Appearance appearance, List<LinkedCard> context,
             SourceRuntimeServices services) throws IOException {
         appearanceOptions().validate(appearance);
+        if (!appearance.overlay().isEmpty()) throw new IllegalArgumentException("The map field does not offer overlays.");
         return extent.isBlank() && !context.isEmpty() ? open(argument, context, services)
                 : open(argument, extent, services);
     }
@@ -181,6 +194,8 @@ public interface MapViewOperation extends DatasourceOperation {
         public Background(String url, int width, int height) { this(url, width, height, false); }
     }
 
+    record Overlay(Background drawing, Source source) { }
+
     record Area(String fillPath, String boundaryPath) { }
 
     record RecordLink(String domain, String type, String id) { }
@@ -191,11 +206,18 @@ public interface MapViewOperation extends DatasourceOperation {
                   List<Double> point, String course, List<String> outsideFrame, Source source, Source contextSource,
                   List<Feature> context,
                   Map<String, Object> values,
-                  List<Label> labels, List<Label> placeLabels) {
+                  List<Label> labels, List<Label> placeLabels, Overlay overlay, String geometryLayer) {
         public Result {
             values = Map.copyOf(values);
             labels = List.copyOf(labels);
             placeLabels = List.copyOf(placeLabels);
+        }
+
+        public Result(String viewBox, Background background, List<String> land, Area area,
+                      List<Double> point, String course, List<String> outsideFrame, Source source, Source contextSource,
+                      List<Feature> context, Map<String, Object> values, List<Label> labels, List<Label> placeLabels) {
+            this(viewBox, background, land, area, point, course, outsideFrame, source, contextSource, context,
+                    values, labels, placeLabels, null, null);
         }
 
         public Result(String viewBox, Background background, List<String> land, Area area,
@@ -216,7 +238,7 @@ public interface MapViewOperation extends DatasourceOperation {
 
         public Result withInstanceFields(Map<String, Object> values, List<Label> labels, List<Label> placeLabels) {
             return new Result(viewBox, background, land, area, point, course, outsideFrame, source,
-                    contextSource, context, values, labels, placeLabels);
+                    contextSource, context, values, labels, placeLabels, overlay, geometryLayer);
         }
 
         /** The value the method supplied for one of its declared instance fields. */

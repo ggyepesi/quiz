@@ -53,6 +53,7 @@ class WaterBodyMapServingTest {
             assertEquals(lucerne.path("geometryLayers"), crater.path("geometryLayers"));
             String mapRequest = "/api/map/%s?type=Geography%%3ABodyOfWater";
             String europe = "ne_10m_lakes_europe.geojson.gz";
+            assertEquals(europe, lucerne.path("geometryLayer").asText(), "The reported layer is the one that matched");
             var regionalComo = get(http, server, mapRequest.formatted("Q15523") + "&geometryLayer=" + europe, 200);
             assertEquals(europe, regionalComo.path("geometryLayer").asText());
             assertEquals(lucerne.path("geometryLayers"), regionalComo.path("geometryLayers"));

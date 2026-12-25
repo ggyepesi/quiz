@@ -1,0 +1,208 @@
+# Natural Earth vector release v5.1.2, geojson/
+# Asset filename and caption, tab separated.
+ne_10m_admin_2_counties.geojson	Admin 2 counties
+ne_10m_admin_2_counties_lakes.geojson	Admin 2 counties lakes
+ne_10m_admin_2_counties_scale_rank.geojson	Admin 2 counties scale rank
+ne_10m_admin_2_counties_scale_rank_minor_islands.geojson	Admin 2 counties scale rank minor islands
+ne_10m_admin_2_label_points.geojson	Admin 2 label points
+ne_10m_admin_2_label_points_details.geojson	Admin 2 label points details
+ne_10m_airports.geojson	Airports
+ne_10m_admin_0_antarctic_claim_limit_lines.geojson	Antarctic claim limit lines
+ne_10m_admin_0_antarctic_claims.geojson	Antarctic claims
+ne_10m_antarctic_ice_shelves_lines.geojson	Antarctic ice shelves lines
+ne_10m_antarctic_ice_shelves_polys.geojson	Antarctic ice shelves polygons
+ne_10m_bathymetry_A_10000.geojson	Bathymetry A 10000
+ne_10m_bathymetry_B_9000.geojson	Bathymetry B 9000
+ne_10m_bathymetry_C_8000.geojson	Bathymetry C 8000
+ne_10m_bathymetry_D_7000.geojson	Bathymetry D 7000
+ne_10m_bathymetry_E_6000.geojson	Bathymetry E 6000
+ne_10m_bathymetry_F_5000.geojson	Bathymetry F 5000
+ne_10m_bathymetry_G_4000.geojson	Bathymetry G 4000
+ne_10m_bathymetry_H_3000.geojson	Bathymetry H 3000
+ne_10m_bathymetry_I_2000.geojson	Bathymetry I 2000
+ne_10m_bathymetry_J_1000.geojson	Bathymetry J 1000
+ne_10m_bathymetry_K_200.geojson	Bathymetry K 200
+ne_10m_bathymetry_L_0.geojson	Bathymetry L 0
+ne_10m_admin_0_boundary_lines_disputed_areas.geojson	Boundary lines disputed areas
+ne_10m_admin_0_boundary_lines_land.geojson	Boundary lines land
+ne_10m_admin_0_boundary_lines_map_units.geojson	Boundary lines map units
+ne_10m_admin_0_boundary_lines_maritime_indicator.geojson	Boundary lines maritime indicator
+ne_10m_admin_0_boundary_lines_maritime_indicator_chn.geojson	Boundary lines maritime indicator chn
+ne_10m_coastline.geojson	Coastline
+ne_10m_admin_0_countries.geojson	Countries
+ne_10m_admin_0_countries_lakes.geojson	Countries lakes
+ne_10m_admin_0_countries_nep.geojson	Countries nep
+ne_10m_admin_0_countries_tlc.geojson	Countries tlc
+ne_10m_admin_0_countries_arg.geojson	Countries · Argentina point of view
+ne_10m_admin_0_countries_bdg.geojson	Countries · Bangladesh point of view
+ne_10m_admin_0_countries_bra.geojson	Countries · Brazil point of view
+ne_10m_admin_0_countries_chn.geojson	Countries · China point of view
+ne_10m_admin_0_countries_egy.geojson	Countries · Egypt point of view
+ne_10m_admin_0_countries_fra.geojson	Countries · France point of view
+ne_10m_admin_0_countries_deu.geojson	Countries · Germany point of view
+ne_10m_admin_0_countries_grc.geojson	Countries · Greece point of view
+ne_10m_admin_0_countries_ind.geojson	Countries · India point of view
+ne_10m_admin_0_countries_idn.geojson	Countries · Indonesia point of view
+ne_10m_admin_0_countries_iso.geojson	Countries · ISO point of view
+ne_10m_admin_0_countries_isr.geojson	Countries · Israel point of view
+ne_10m_admin_0_countries_ita.geojson	Countries · Italy point of view
+ne_10m_admin_0_countries_jpn.geojson	Countries · Japan point of view
+ne_10m_admin_0_countries_mar.geojson	Countries · Morocco point of view
+ne_10m_admin_0_countries_nld.geojson	Countries · Netherlands point of view
+ne_10m_admin_0_countries_pak.geojson	Countries · Pakistan point of view
+ne_10m_admin_0_countries_pse.geojson	Countries · Palestine point of view
+ne_10m_admin_0_countries_pol.geojson	Countries · Poland point of view
+ne_10m_admin_0_countries_prt.geojson	Countries · Portugal point of view
+ne_10m_admin_0_countries_rus.geojson	Countries · Russia point of view
+ne_10m_admin_0_countries_sau.geojson	Countries · Saudi Arabia point of view
+ne_10m_admin_0_countries_kor.geojson	Countries · South Korea point of view
+ne_10m_admin_0_countries_esp.geojson	Countries · Spain point of view
+ne_10m_admin_0_countries_swe.geojson	Countries · Sweden point of view
+ne_10m_admin_0_countries_twn.geojson	Countries · Taiwan point of view
+ne_10m_admin_0_countries_tur.geojson	Countries · Turkey point of view
+ne_10m_admin_0_countries_ukr.geojson	Countries · Ukraine point of view
+ne_10m_admin_0_countries_gbr.geojson	Countries · United Kingdom point of view
+ne_10m_admin_0_countries_usa.geojson	Countries · United States point of view
+ne_10m_admin_0_countries_vnm.geojson	Countries · Vietnam point of view
+ne_10m_admin_0_disputed_areas.geojson	Disputed areas
+ne_10m_admin_0_disputed_areas_scale_rank_minor_islands.geojson	Disputed areas scale rank minor islands
+ne_10m_geographic_lines.geojson	Geographic lines
+ne_10m_geography_marine_polys.geojson	Geography marine polygons
+ne_10m_geography_regions_elevation_points.geojson	Geography regions elevation points
+ne_10m_geography_regions_points.geojson	Geography regions points
+ne_10m_geography_regions_polys.geojson	Geography regions polygons
+ne_10m_glaciated_areas.geojson	Glaciated areas
+ne_10m_graticules_1.geojson	Graticules 1
+ne_10m_graticules_10.geojson	Graticules 10
+ne_10m_graticules_15.geojson	Graticules 15
+ne_10m_graticules_20.geojson	Graticules 20
+ne_10m_graticules_30.geojson	Graticules 30
+ne_10m_graticules_5.geojson	Graticules 5
+ne_10m_admin_0_label_points.geojson	Label points
+ne_10m_lakes.geojson	Lakes
+ne_10m_lakes_australia.geojson	Lakes australia
+ne_10m_lakes_europe.geojson	Lakes europe
+ne_10m_lakes_historic.geojson	Lakes historic
+ne_10m_lakes_north_america.geojson	Lakes north america
+ne_10m_lakes_pluvial.geojson	Lakes pluvial
+ne_10m_land.geojson	Land
+ne_10m_land_ocean_label_points.geojson	Land ocean label points
+ne_10m_land_ocean_seams.geojson	Land ocean seams
+ne_10m_land_scale_rank.geojson	Land scale rank
+ne_10m_admin_0_map_subunits.geojson	Map subunits
+ne_10m_admin_0_map_units.geojson	Map units
+ne_10m_minor_islands.geojson	Minor islands
+ne_10m_minor_islands_coastline.geojson	Minor islands coastline
+ne_10m_minor_islands_label_points.geojson	Minor islands label points
+ne_10m_ocean.geojson	Ocean
+ne_10m_ocean_scale_rank.geojson	Ocean scale rank
+ne_10m_admin_0_pacific_groupings.geojson	Pacific groupings
+ne_10m_parks_and_protected_lands_area.geojson	Parks and protected lands area
+ne_10m_parks_and_protected_lands_line.geojson	Parks and protected lands line
+ne_10m_parks_and_protected_lands_point.geojson	Parks and protected lands point
+ne_10m_parks_and_protected_lands_scale_rank.geojson	Parks and protected lands scale rank
+ne_10m_playas.geojson	Playas
+ne_10m_populated_places.geojson	Populated places
+ne_10m_populated_places_simple.geojson	Populated places simple
+ne_10m_ports.geojson	Ports
+ne_10m_railroads.geojson	Railroads
+ne_10m_railroads_north_america.geojson	Railroads north america
+ne_10m_reefs.geojson	Reefs
+ne_10m_rivers_australia.geojson	Rivers australia
+ne_10m_rivers_europe.geojson	Rivers europe
+ne_10m_rivers_lake_centerlines.geojson	Rivers lake centerlines
+ne_10m_rivers_lake_centerlines_scale_rank.geojson	Rivers lake centerlines scale rank
+ne_10m_rivers_north_america.geojson	Rivers north america
+ne_10m_roads.geojson	Roads
+ne_10m_admin_0_scale_rank.geojson	Scale rank
+ne_10m_admin_0_scale_rank_minor_islands.geojson	Scale rank minor islands
+ne_10m_admin_0_seams.geojson	Seams
+ne_10m_admin_0_sovereignty.geojson	Sovereignty
+ne_10m_admin_1_label_points.geojson	Subdivisions label points
+ne_10m_admin_1_label_points_details.geojson	Subdivisions label points details
+ne_10m_admin_1_seams.geojson	Subdivisions seams
+ne_10m_admin_1_states_provinces.geojson	Subdivisions states provinces
+ne_10m_admin_1_states_provinces_lakes.geojson	Subdivisions states provinces lakes
+ne_10m_admin_1_states_provinces_lines.geojson	Subdivisions states provinces lines
+ne_10m_admin_1_states_provinces_scale_rank.geojson	Subdivisions states provinces scale rank
+ne_10m_time_zones.geojson	Time zones
+ne_10m_urban_areas.geojson	Urban areas
+ne_10m_urban_areas_landscan.geojson	Urban areas landscan
+ne_10m_wgs84_bounding_box.geojson	Wgs84 bounding box
+ne_50m_antarctic_ice_shelves_lines.geojson	Antarctic ice shelves lines
+ne_50m_antarctic_ice_shelves_polys.geojson	Antarctic ice shelves polygons
+ne_50m_admin_0_boundary_lines_disputed_areas.geojson	Boundary lines disputed areas
+ne_50m_admin_0_boundary_lines_land.geojson	Boundary lines land
+ne_50m_admin_0_boundary_lines_maritime_indicator.geojson	Boundary lines maritime indicator
+ne_50m_admin_0_boundary_lines_maritime_indicator_chn.geojson	Boundary lines maritime indicator chn
+ne_50m_admin_0_boundary_map_units.geojson	Boundary map units
+ne_50m_admin_0_breakaway_disputed_areas.geojson	Breakaway disputed areas
+ne_50m_coastline.geojson	Coastline
+ne_50m_admin_0_countries.geojson	Countries
+ne_50m_admin_0_countries_lakes.geojson	Countries lakes
+ne_50m_geographic_lines.geojson	Geographic lines
+ne_50m_geography_marine_polys.geojson	Geography marine polygons
+ne_50m_geography_regions_elevation_points.geojson	Geography regions elevation points
+ne_50m_geography_regions_points.geojson	Geography regions points
+ne_50m_geography_regions_polys.geojson	Geography regions polygons
+ne_50m_glaciated_areas.geojson	Glaciated areas
+ne_50m_graticules_1.geojson	Graticules 1
+ne_50m_graticules_10.geojson	Graticules 10
+ne_50m_graticules_15.geojson	Graticules 15
+ne_50m_graticules_20.geojson	Graticules 20
+ne_50m_graticules_30.geojson	Graticules 30
+ne_50m_graticules_5.geojson	Graticules 5
+ne_50m_lakes.geojson	Lakes
+ne_50m_lakes_historic.geojson	Lakes historic
+ne_50m_land.geojson	Land
+ne_50m_admin_0_map_subunits.geojson	Map subunits
+ne_50m_admin_0_map_units.geojson	Map units
+ne_50m_ocean.geojson	Ocean
+ne_50m_admin_0_pacific_groupings.geojson	Pacific groupings
+ne_50m_playas.geojson	Playas
+ne_50m_populated_places.geojson	Populated places
+ne_50m_populated_places_simple.geojson	Populated places simple
+ne_50m_rivers_lake_centerlines.geojson	Rivers lake centerlines
+ne_50m_rivers_lake_centerlines_scale_rank.geojson	Rivers lake centerlines scale rank
+ne_50m_admin_0_scale_rank.geojson	Scale rank
+ne_50m_admin_0_sovereignty.geojson	Sovereignty
+ne_50m_admin_1_states_provinces.geojson	Subdivisions states provinces
+ne_50m_admin_1_states_provinces_lakes.geojson	Subdivisions states provinces lakes
+ne_50m_admin_1_states_provinces_lines.geojson	Subdivisions states provinces lines
+ne_50m_admin_1_states_provinces_scale_rank.geojson	Subdivisions states provinces scale rank
+ne_50m_admin_0_tiny_countries.geojson	Tiny countries
+ne_50m_admin_0_tiny_countries_scale_rank.geojson	Tiny countries scale rank
+ne_50m_urban_areas.geojson	Urban areas
+ne_50m_wgs84_bounding_box.geojson	Wgs84 bounding box
+ne_110m_admin_0_boundary_lines_land.geojson	Boundary lines land
+ne_110m_coastline.geojson	Coastline
+ne_110m_admin_0_countries.geojson	Countries
+ne_110m_admin_0_countries_lakes.geojson	Countries lakes
+ne_110m_geographic_lines.geojson	Geographic lines
+ne_110m_geography_marine_polys.geojson	Geography marine polygons
+ne_110m_geography_regions_elevation_points.geojson	Geography regions elevation points
+ne_110m_geography_regions_points.geojson	Geography regions points
+ne_110m_geography_regions_polys.geojson	Geography regions polygons
+ne_110m_glaciated_areas.geojson	Glaciated areas
+ne_110m_graticules_1.geojson	Graticules 1
+ne_110m_graticules_10.geojson	Graticules 10
+ne_110m_graticules_15.geojson	Graticules 15
+ne_110m_graticules_20.geojson	Graticules 20
+ne_110m_graticules_30.geojson	Graticules 30
+ne_110m_graticules_5.geojson	Graticules 5
+ne_110m_lakes.geojson	Lakes
+ne_110m_land.geojson	Land
+ne_110m_admin_0_map_units.geojson	Map units
+ne_110m_ocean.geojson	Ocean
+ne_110m_admin_0_pacific_groupings.geojson	Pacific groupings
+ne_110m_populated_places.geojson	Populated places
+ne_110m_populated_places_simple.geojson	Populated places simple
+ne_110m_rivers_lake_centerlines.geojson	Rivers lake centerlines
+ne_110m_admin_0_scale_rank.geojson	Scale rank
+ne_110m_admin_0_sovereignty.geojson	Sovereignty
+ne_110m_admin_1_states_provinces.geojson	Subdivisions states provinces
+ne_110m_admin_1_states_provinces_lakes.geojson	Subdivisions states provinces lakes
+ne_110m_admin_1_states_provinces_lines.geojson	Subdivisions states provinces lines
+ne_110m_admin_1_states_provinces_scale_rank.geojson	Subdivisions states provinces scale rank
+ne_110m_admin_0_tiny_countries.geojson	Tiny countries
+ne_110m_wgs84_bounding_box.geojson	Wgs84 bounding box

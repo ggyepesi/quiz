@@ -1,7 +1,7 @@
 <script>
   import { viewableHref } from '../api.js';
 
-  let { viewBox, land, background, label, features, placeLabels = [], labelScale = 1,
+  let { viewBox, land, background, overlay = null, label, features, placeLabels = [], labelScale = 1,
     onNavigate = null, loading = false } = $props();
 
   let mapWidth = $state(0);
@@ -63,6 +63,10 @@
   {#each [].concat(land ?? []) as boundary}
     <path class="land" d={boundary} aria-hidden="true" />
   {/each}
+  {#if overlay}
+    <image class="overlay" href={overlay.url} width={overlay.width} height={overlay.height}
+      preserveAspectRatio="none" aria-hidden="true" />
+  {/if}
   {#each features as feature (feature.card ? viewableHref(feature.card) : feature)}
     {#if feature.card}
       <a href={viewableHref(feature.card)} aria-label={`Open ${feature.card.name} card`}
@@ -102,6 +106,7 @@
     border-radius: var(--radius);
   }
   path { vector-effect: non-scaling-stroke; }
+  .overlay { pointer-events: none; }
   .land { fill: var(--map-land); stroke: var(--map-border); stroke-width: 0.6px; fill-rule: evenodd; }
   .boundary { fill: var(--map-country); stroke: var(--map-country-border); stroke-width: 1.5px; fill-rule: evenodd; }
   .terrain .land { fill: none; stroke: #777; }

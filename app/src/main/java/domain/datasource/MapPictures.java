@@ -35,7 +35,12 @@ public final class MapPictures {
 
     /** Identical drawings share a decoded image. The card still owns its labels and source links. */
     public static CachedImage cardImage(MapViewOperation.Result map, boolean showLabels) throws Exception {
-        var drawing = svg(map, showLabels, true).getBytes(StandardCharsets.UTF_8);
+        return cardImage(map, showLabels, 100);
+    }
+
+    public static CachedImage cardImage(MapViewOperation.Result map, boolean showLabels, int zoomPercent) throws Exception {
+        var drawing = svg(map, showLabels, true, zoomedFrame(map.viewBox(), zoomPercent))
+                .getBytes(StandardCharsets.UTF_8);
         var key = ContentDigest.sha256(drawing);
         cardImages.entrySet().removeIf(entry -> entry.getValue().get() == null);
         var image = new CachedImage[1];
@@ -68,19 +73,32 @@ public final class MapPictures {
     }
 
     private static String svg(MapViewOperation.Result map, boolean showLabels, boolean showContext) {
+        return svg(map, showLabels, showContext, map.viewBox());
+    }
+
+    private static String zoomedFrame(String frame, int zoomPercent) {
+        if (zoomPercent == 100) return frame;
+        var bounds = frame.trim().split("\\s+");
+        double width = Double.parseDouble(bounds[2]);
+        double height = Double.parseDouble(bounds[3]);
+        double visibleWidth = width * 100 / zoomPercent;
+        double visibleHeight = height * 100 / zoomPercent;
+        double left = Double.parseDouble(bounds[0]) + (width - visibleWidth) / 2;
+        double top = Double.parseDouble(bounds[1]) + (height - visibleHeight) / 2;
+        return left + " " + top + " " + visibleWidth + " " + visibleHeight;
+    }
+
+    private static String svg(MapViewOperation.Result map, boolean showLabels, boolean showContext, String frame) {
         var svg = new StringBuilder("""
                 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
                      width="880" height="520" viewBox="%s">
                   <rect x="-100000" y="-100000" width="200000" height="200000" fill="#e4effa"/>
-                """.formatted(xml(map.viewBox())));
+                """.formatted(xml(frame)));
         var background = map.background();
         boolean terrain = background != null && background.terrain();
-        if (background != null && background.url().startsWith("data:image/")) {
-            svg.append("<image xlink:href=\"").append(xml(background.url())).append("\" width=\"")
-                    .append(background.width()).append("\" height=\"").append(background.height())
-                    .append("\" preserveAspectRatio=\"none\"/>");
-        }
+        raster(svg, background);
         for (String land : map.land()) path(svg, land, terrain ? "none" : "#f7f6f2", terrain ? "#777" : "#b7bab9");
+        if (map.overlay() != null) raster(svg, map.overlay().drawing());
         if (showContext) {
             for (var feature : map.context()) path(svg, feature.outline(), "none", "#965127");
         }
@@ -114,6 +132,13 @@ public final class MapPictures {
         }
         svg.append("</svg>");
         return svg.toString();
+    }
+
+    private static void raster(StringBuilder svg, MapViewOperation.Background background) {
+        if (background == null || !background.url().startsWith("data:image/")) return;
+        svg.append("<image xlink:href=\"").append(xml(background.url())).append("\" width=\"")
+                .append(background.width()).append("\" height=\"").append(background.height())
+                .append("\" preserveAspectRatio=\"none\"/>");
     }
 
     private static void path(StringBuilder svg, String path, String fill, String stroke) {

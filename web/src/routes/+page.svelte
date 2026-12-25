@@ -144,7 +144,7 @@
     if (!result) throw new Error(missing && options?.geometryLayer
       ? `No map in this layer for ${card.name}.` : 'Map geometry unavailable.');
     const { viewBox, background, land, area, point, course, outsideFrame, source, contextSource, sourceCard,
-      presentation, appearance, appearanceOptions, placeLabels, geometryLayers } = result;
+      presentation, appearance, appearanceOptions, placeLabels, geometryLayers, overlayChoices, overlay } = result;
     const title = `${card.name} map`;
     if (!viewBox) return { map: { title, presentation }, extent: null, fieldTab: null };
     const context = (result.context ?? []).map(feature => {
@@ -171,9 +171,9 @@
       extents[`${related.card.type}/${related.card.id}`] = { label: related.card.name, viewBox: related.viewBox };
     }
     return {
-      extent, sourceExtent: result.extent, fieldTab: null, appearance, field: options?.field,
+      extent, sourceExtent: result.extent, fieldTab: null, appearance, field: options?.field, zoomPercent: 100,
       geometryLayer: result.geometryLayer ?? '',
-      map: { title, viewBox, extents, background, land, presentation, appearanceOptions, placeLabels, geometryLayers,
+      map: { title, viewBox, extents, background, land, presentation, appearanceOptions, placeLabels, geometryLayers, overlayChoices, overlay,
         features: [...context.filter(related => related.kind === 'boundary'), feature,
           ...context.filter(related => related.kind === 'point')],
         outsideFrame, source, contextSource, sourceCard }
@@ -181,10 +181,11 @@
   }
 
   function selectMapExtent(extent) {
+    if (extent === mapView.extent) return;
     if (mapView.map.extents[extent].viewBox) {
-      mapView = { ...mapView, extent };
+      mapView = { ...mapView, extent, zoomPercent: 100 };
     } else {
-      return changeMap({ ...mapView.appearance, extent });
+      return changeMap({ ...mapView.appearance, extent }, null, 100);
     }
   }
 
@@ -200,7 +201,7 @@
     return changeMap(options, extent);
   }
 
-  async function changeMap(options, focus = null) {
+  async function changeMap(options, focus = null, zoomPercent = mapView.zoomPercent) {
     const origin = mapView.map;
     mapLoading = true;
     mapError = '';
@@ -210,7 +211,7 @@
       const view = await mapViewForCard(selected, request);
       if (mapView?.map === origin) {
         const extent = view.map.extents?.[focus]?.viewBox ? focus : view.extent;
-        mapView = { ...view, extent, fieldTab: mapView.fieldTab };
+        mapView = { ...view, extent, zoomPercent, fieldTab: mapView.fieldTab };
       }
     } catch (failure) {
       if (mapView?.map === origin) mapError = failure.message || 'Could not change the map.';
@@ -340,6 +341,7 @@
               bind:fieldTab={() => mapView?.fieldTab, (fieldTab) => { mapView = { ...mapView, fieldTab }; }}
               setExtent={selectMapExtent} setAppearance={selectMapAppearance}
               geometryLayer={mapView.geometryLayer} setGeometryLayer={selectGeometryLayer}
+              zoomPercent={mapView.zoomPercent} setZoom={(zoomPercent) => { mapView = { ...mapView, zoomPercent }; }}
               onNavigate={openMapCard} />
           {/if}
           {#if mapError}<p class="hint" role="alert">{mapError}</p>{/if}

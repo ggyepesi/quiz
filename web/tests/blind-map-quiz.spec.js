@@ -79,7 +79,7 @@ for (const mode of ['ABCD', 'LIST']) test(`Configure saves map appearance and ${
   await expect(page.getByRole('combobox', { name: 'Map extent', exact: true })).toHaveValue('country');
   await expect(page.getByRole('checkbox', { name: 'Answer field openMap', exact: true })).toHaveCount(0);
   await page.getByRole('combobox', { name: 'Map extent', exact: true }).selectOption({ label: 'Continent' });
-  await page.getByRole('combobox', { name: 'Background', exact: true }).selectOption('shaded-relief');
+  await page.getByRole('combobox', { name: 'Backgrounds', exact: true }).selectOption('shaded-relief');
   await page.getByRole('checkbox', { name: 'Place names', exact: true }).check();
   await page.getByRole('textbox', { name: 'Quiz name' }).fill('Countries on a map');
   await page.getByLabel('Editor password').fill('editor');

@@ -1,0 +1,51 @@
+# Natural Earth georeferenced TIFF products. ID, caption, archive path, source page.
+shaded-relief	Shaded relief	10m_raster/SR_LR.zip	https://www.naturalearthdata.com/downloads/10m-raster-data/10m-shaded-relief/
+hyp_hr	Elevation tints · 1:10m · Large	10m_raster/HYP_HR.zip	https://www.naturalearthdata.com/downloads/10m-raster-data/10m-cross-blend-hypso/
+hyp_lr	Elevation tints · 1:10m · Medium	10m_raster/HYP_LR.zip	https://www.naturalearthdata.com/downloads/10m-raster-data/10m-cross-blend-hypso/
+hyp_hr_sr_w	Elevation tints · relief and water · 1:10m · Large	10m_raster/HYP_HR_SR_W.zip	https://www.naturalearthdata.com/downloads/10m-raster-data/10m-cross-blend-hypso/
+hyp_lr_sr_w	Elevation tints · relief and water · 1:10m · Medium	10m_raster/HYP_LR_SR_W.zip	https://www.naturalearthdata.com/downloads/10m-raster-data/10m-cross-blend-hypso/
+hyp_50m_sr_w	Elevation tints · relief and water · 1:50m	50m_raster/HYP_50M_SR_W.zip	https://www.naturalearthdata.com/downloads/50m-raster-data/50m-cross-blend-hypso/
+hyp_hr_sr_ob_dr	Elevation tints · relief, ocean bottom and drainage · 1:10m · Large	10m_raster/HYP_HR_SR_OB_DR.zip	https://www.naturalearthdata.com/downloads/10m-raster-data/10m-cross-blend-hypso/
+hyp_lr_sr_ob_dr	Elevation tints · relief, ocean bottom and drainage · 1:10m · Medium	10m_raster/HYP_LR_SR_OB_DR.zip	https://www.naturalearthdata.com/downloads/10m-raster-data/10m-cross-blend-hypso/
+hyp_hr_sr_w_dr	Elevation tints · relief, water and drainage · 1:10m · Large	10m_raster/HYP_HR_SR_W_DR.zip	https://www.naturalearthdata.com/downloads/10m-raster-data/10m-cross-blend-hypso/
+hyp_lr_sr_w_dr	Elevation tints · relief, water and drainage · 1:10m · Medium	10m_raster/HYP_LR_SR_W_DR.zip	https://www.naturalearthdata.com/downloads/10m-raster-data/10m-cross-blend-hypso/
+hyp_hr_sr	Elevation tints · with relief · 1:10m · Large	10m_raster/HYP_HR_SR.zip	https://www.naturalearthdata.com/downloads/10m-raster-data/10m-cross-blend-hypso/
+hyp_lr_sr	Elevation tints · with relief · 1:10m · Medium	10m_raster/HYP_LR_SR.zip	https://www.naturalearthdata.com/downloads/10m-raster-data/10m-cross-blend-hypso/
+hyp_50m_sr	Elevation tints · with relief · 1:50m	50m_raster/HYP_50M_SR.zip	https://www.naturalearthdata.com/downloads/50m-raster-data/50m-cross-blend-hypso/
+gray_hr_sr_ob	Gray Earth · relief and ocean bottom · 1:10m · Large	10m_raster/GRAY_HR_SR_OB.zip	https://www.naturalearthdata.com/downloads/10m-raster-data/10m-gray-earth/
+gray_lr_sr_ob	Gray Earth · relief and ocean bottom · 1:10m · Medium	10m_raster/GRAY_LR_SR_OB.zip	https://www.naturalearthdata.com/downloads/10m-raster-data/10m-gray-earth/
+gray_50m_sr_ob	Gray Earth · relief and ocean bottom · 1:50m	50m_raster/GRAY_50M_SR_OB.zip	https://www.naturalearthdata.com/downloads/50m-raster-data/50m-gray-earth/
+gray_hr_sr_w	Gray Earth · relief and water · 1:10m · Large	10m_raster/GRAY_HR_SR_W.zip	https://www.naturalearthdata.com/downloads/10m-raster-data/10m-gray-earth/
+gray_lr_sr_w	Gray Earth · relief and water · 1:10m · Medium	10m_raster/GRAY_LR_SR_W.zip	https://www.naturalearthdata.com/downloads/10m-raster-data/10m-gray-earth/
+gray_50m_sr_w	Gray Earth · relief and water · 1:50m	50m_raster/GRAY_50M_SR_W.zip	https://www.naturalearthdata.com/downloads/50m-raster-data/50m-gray-earth/
+gray_hr_sr_ob_dr	Gray Earth · relief, ocean bottom and drainage · 1:10m · Large	10m_raster/GRAY_HR_SR_OB_DR.zip	https://www.naturalearthdata.com/downloads/10m-raster-data/10m-gray-earth/
+gray_lr_sr_ob_dr	Gray Earth · relief, ocean bottom and drainage · 1:10m · Medium	10m_raster/GRAY_LR_SR_OB_DR.zip	https://www.naturalearthdata.com/downloads/10m-raster-data/10m-gray-earth/
+gray_hr_sr	Gray Earth · with relief · 1:10m · Large	10m_raster/GRAY_HR_SR.zip	https://www.naturalearthdata.com/downloads/10m-raster-data/10m-gray-earth/
+gray_lr_sr	Gray Earth · with relief · 1:10m · Medium	10m_raster/GRAY_LR_SR.zip	https://www.naturalearthdata.com/downloads/10m-raster-data/10m-gray-earth/
+gray_50m_sr	Gray Earth · with relief · 1:50m	50m_raster/GRAY_50M_SR.zip	https://www.naturalearthdata.com/downloads/50m-raster-data/50m-gray-earth/
+msr_50m	Manual shaded relief · 1:50m	50m_raster/MSR_50M.zip	https://www.naturalearthdata.com/downloads/50m-raster-data/50m-manual-shaded-relief/
+ne1_hr_lc_sr	Natural Earth I · land cover and relief · 1:10m · Large	10m_raster/NE1_HR_LC_SR.zip	https://www.naturalearthdata.com/downloads/10m-raster-data/10m-natural-earth-1/
+ne1_lr_lc_sr	Natural Earth I · land cover and relief · 1:10m · Medium	10m_raster/NE1_LR_LC_SR.zip	https://www.naturalearthdata.com/downloads/10m-raster-data/10m-natural-earth-1/
+ne1_hr_lc	Natural Earth I · land cover · 1:10m · Large	10m_raster/NE1_HR_LC.zip	https://www.naturalearthdata.com/downloads/10m-raster-data/10m-natural-earth-1/
+ne1_lr_lc	Natural Earth I · land cover · 1:10m · Medium	10m_raster/NE1_LR_LC.zip	https://www.naturalearthdata.com/downloads/10m-raster-data/10m-natural-earth-1/
+ne1_hr_lc_sr_w	Natural Earth I · land cover, relief and water · 1:10m · Large	10m_raster/NE1_HR_LC_SR_W.zip	https://www.naturalearthdata.com/downloads/10m-raster-data/10m-natural-earth-1/
+ne1_lr_lc_sr_w	Natural Earth I · land cover, relief and water · 1:10m · Medium	10m_raster/NE1_LR_LC_SR_W.zip	https://www.naturalearthdata.com/downloads/10m-raster-data/10m-natural-earth-1/
+ne1_hr_lc_sr_w_dr	Natural Earth I · land cover, relief, water and drainage · 1:10m · Large	10m_raster/NE1_HR_LC_SR_W_DR.zip	https://www.naturalearthdata.com/downloads/10m-raster-data/10m-natural-earth-1/
+ne1_lr_lc_sr_w_dr	Natural Earth I · land cover, relief, water and drainage · 1:10m · Medium	10m_raster/NE1_LR_LC_SR_W_DR.zip	https://www.naturalearthdata.com/downloads/10m-raster-data/10m-natural-earth-1/
+ne1_50m_sr_w	Natural Earth I · relief and water · 1:50m	50m_raster/NE1_50M_SR_W.zip	https://www.naturalearthdata.com/downloads/50m-raster-data/50m-natural-earth-1/
+ne1_50m_sr	Natural Earth I · with relief · 1:50m	50m_raster/NE1_50M_SR.zip	https://www.naturalearthdata.com/downloads/50m-raster-data/50m-natural-earth-1/
+ne2_hr_lc_sr	Natural Earth II · land cover and relief · 1:10m · Large	10m_raster/NE2_HR_LC_SR.zip	https://www.naturalearthdata.com/downloads/10m-raster-data/10m-natural-earth-2/
+ne2_lr_lc_sr	Natural Earth II · land cover and relief · 1:10m · Medium	10m_raster/NE2_LR_LC_SR.zip	https://www.naturalearthdata.com/downloads/10m-raster-data/10m-natural-earth-2/
+ne2_hr_lc	Natural Earth II · land cover · 1:10m · Large	10m_raster/NE2_HR_LC.zip	https://www.naturalearthdata.com/downloads/10m-raster-data/10m-natural-earth-2/
+ne2_lr_lc	Natural Earth II · land cover · 1:10m · Medium	10m_raster/NE2_LR_LC.zip	https://www.naturalearthdata.com/downloads/10m-raster-data/10m-natural-earth-2/
+ne2_hr_lc_sr_w	Natural Earth II · land cover, relief and water · 1:10m · Large	10m_raster/NE2_HR_LC_SR_W.zip	https://www.naturalearthdata.com/downloads/10m-raster-data/10m-natural-earth-2/
+ne2_lr_lc_sr_w	Natural Earth II · land cover, relief and water · 1:10m · Medium	10m_raster/NE2_LR_LC_SR_W.zip	https://www.naturalearthdata.com/downloads/10m-raster-data/10m-natural-earth-2/
+ne2_hr_lc_sr_w_dr	Natural Earth II · land cover, relief, water and drainage · 1:10m · Large	10m_raster/NE2_HR_LC_SR_W_DR.zip	https://www.naturalearthdata.com/downloads/10m-raster-data/10m-natural-earth-2/
+ne2_lr_lc_sr_w_dr	Natural Earth II · land cover, relief, water and drainage · 1:10m · Medium	10m_raster/NE2_LR_LC_SR_W_DR.zip	https://www.naturalearthdata.com/downloads/10m-raster-data/10m-natural-earth-2/
+ne2_50m_sr_w	Natural Earth II · relief and water · 1:50m	50m_raster/NE2_50M_SR_W.zip	https://www.naturalearthdata.com/downloads/50m-raster-data/50m-natural-earth-2/
+ne2_50m_sr	Natural Earth II · with relief · 1:50m	50m_raster/NE2_50M_SR.zip	https://www.naturalearthdata.com/downloads/50m-raster-data/50m-natural-earth-2/
+ob_lr	Ocean bottom · 1:10m	10m_raster/OB_LR.zip	https://www.naturalearthdata.com/downloads/10m-raster-data/10m-ocean-bottom/
+ob_50m	Ocean bottom · 1:50m	50m_raster/OB_50M.zip	https://www.naturalearthdata.com/downloads/50m-raster-data/50m-ocean-bottom/
+prisma_sr_50m	Prisma shaded relief · 1:50m	50m_raster/PRISMA_SR_50M.zip	https://www.naturalearthdata.com/downloads/50m-raster-data/50m-prisma-shaded-relief/
+sr_hr	Shaded relief · 1:10m · Large	10m_raster/SR_HR.zip	https://www.naturalearthdata.com/downloads/10m-raster-data/10m-shaded-relief/
+sr_50m	Shaded relief · 1:50m	50m_raster/SR_50M.zip	https://www.naturalearthdata.com/downloads/50m-raster-data/50m-shaded-relief/

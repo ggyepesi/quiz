@@ -74,32 +74,35 @@ public final class NaturalEarthDatasourceProvider implements DatasourceProvider 
     @Override public String displayName() { return "Natural Earth"; }
     @Override public List<? extends DatasourceOperation> operations() { return operations; }
 
-    private static final String RELIEF = "shaded-relief";
     private static final String RELIEF_SOURCE = "reliefSource";
     private static final String PLACE_NAMES_SOURCE = "placeNamesSource";
-    private static final AppearanceOptions APPEARANCE = new AppearanceOptions(List.of(
-            new BackgroundChoice(Appearance.PLAIN, "Plain"), new BackgroundChoice(RELIEF, "Shaded relief")), true);
+    private static final AppearanceOptions APPEARANCE = new AppearanceOptions(java.util.stream.Stream.concat(
+            java.util.stream.Stream.of(new BackgroundChoice(Appearance.PLAIN, "Plain")),
+            NaturalEarthRasters.catalogue().stream().map(NaturalEarthRasters.RasterLayer::choice)).toList(), true);
 
-    private record Frame(Result result, NaturalEarthOutlines.FrameGrid grid, int maxPlaceRank, Shape excludedArea) {
-        Frame(Result result, NaturalEarthOutlines.FrameGrid grid) {
-            this(result, grid, 8, null);
+    private record Frame(Result result, NaturalEarthOutlines.FrameGrid grid, MapGeometryLayers.Layer layer,
+                         int maxPlaceRank, Shape excludedArea) {
+        Frame(Result result, NaturalEarthOutlines.FrameGrid grid, MapGeometryLayers.Layer layer) {
+            this(result, grid, layer, 8, null);
         }
 
         Result styled(Appearance appearance, NaturalEarthData data) throws IOException {
             var fields = new LinkedHashMap<>(result.values());
             Background background = null;
-            if (RELIEF.equals(appearance.background())) {
-                background = data.relief().background(grid);
-                fields.put(RELIEF_SOURCE, NaturalEarthRelief.PAGE);
+            if (!Appearance.PLAIN.equals(appearance.background())) {
+                var layer = NaturalEarthRasters.layer(appearance.background());
+                background = data.rasters().background(grid, layer);
+                fields.put(RELIEF_SOURCE, layer.sourceUrl());
             }
             List<Label> places = List.of();
             if (appearance.placeNames()) {
                 places = NaturalEarthPlaces.bundled().labels(grid, maxPlaceRank, excludedArea);
                 fields.put(PLACE_NAMES_SOURCE, NaturalEarthPlaces.PAGE);
             }
+            var overlay = appearance.overlay().isEmpty() ? null : data.overlays().render(appearance.overlay(), grid);
             return new Result(result.viewBox(), background, result.land(), result.area(), result.point(),
                     result.course(), result.outsideFrame(), result.source(), result.contextSource(),
-                    result.context(), fields, result.labels(), places);
+                    result.context(), fields, result.labels(), places, overlay, layer.resource());
         }
     }
 
@@ -148,6 +151,8 @@ public final class NaturalEarthDatasourceProvider implements DatasourceProvider 
                 SourceRuntimeServices services) throws IOException {
             return openFrame(argument, extent, appearance, context, services, false);
         }
+
+        @Override default List<OverlayChoice> overlayChoices() { return NaturalEarthOverlays.catalogue(); }
 
         @Override default Result openBlindMap(String argument, String extent, Appearance appearance,
                 SourceRuntimeServices services) throws IOException {
@@ -280,7 +285,7 @@ public final class NaturalEarthDatasourceProvider implements DatasourceProvider 
                 default -> 4;
             };
             var excluded = blind ? NaturalEarthOutlines.countryArea(shapes, code, map.grid()) : null;
-            return new Frame(result, map.grid(), maxPlaceRank, excluded);
+            return new Frame(result, map.grid(), geometryLayer, maxPlaceRank, excluded);
         }
     }
 
@@ -310,7 +315,8 @@ public final class NaturalEarthDatasourceProvider implements DatasourceProvider 
         @Override public Frame frame(String qid, String extent, List<LinkedCard> context,
                 SourceRuntimeServices services, NaturalEarthOutlines.Shapes shapes, boolean blind) {
             var match = point(qid, services);
-            return match == null ? null : pointFrame(shapes, match.geometry().longitude(), match.geometry().latitude(), source(match));
+            return match == null ? null : pointFrame(shapes, match.geometry().longitude(), match.geometry().latitude(),
+                    match.layer(), source(match));
         }
 
         private MapGeometryLayers.Match<SettlementMapPoints.Point> point(String qid, SourceRuntimeServices services) {
@@ -365,7 +371,7 @@ public final class NaturalEarthDatasourceProvider implements DatasourceProvider 
             var result = new Result(map.viewBox(), null, map.land(), null, null, map.course(),
                     List.of(), source, boundarySource(), List.copyOf(features))
                     .withInstanceFields(citedFields(source, Map.of()), List.of());
-            return new Frame(result, map.grid());
+            return new Frame(result, map.grid(), match.layer());
         }
 
         private MapGeometryLayers.Match<NaturalEarthRiverCourses.Course> course(String qid) {
@@ -414,7 +420,7 @@ public final class NaturalEarthDatasourceProvider implements DatasourceProvider 
         @Override public Frame frame(String qid, String extent, List<LinkedCard> context,
                 SourceRuntimeServices services, NaturalEarthOutlines.Shapes shapes, boolean blind) {
             var match = NaturalEarthPolygonLayers.match(geometryLayers, qid);
-            return match == null ? null : areaFrame(shapes, match.geometry(), sourceOf(match.layer()));
+            return match == null ? null : areaFrame(shapes, match.geometry(), match.layer());
         }
     }
 
@@ -442,10 +448,10 @@ public final class NaturalEarthDatasourceProvider implements DatasourceProvider 
                 SourceRuntimeServices services, NaturalEarthOutlines.Shapes shapes, boolean blind) {
             var match = NaturalEarthLandforms.match(kind, geometryLayers, qid);
             if (match == null) return null;
-            var source = sourceOf(match.layer());
             return switch (match.geometry()) {
-                case NaturalEarthLandforms.Point point -> pointFrame(shapes, point.longitude(), point.latitude(), source);
-                case NaturalEarthLandforms.Area area -> areaFrame(shapes, area.rings(), source);
+                case NaturalEarthLandforms.Point point -> pointFrame(shapes, point.longitude(), point.latitude(),
+                        match.layer(), sourceOf(match.layer()));
+                case NaturalEarthLandforms.Area area -> areaFrame(shapes, area.rings(), match.layer());
             };
         }
     }
@@ -457,20 +463,23 @@ public final class NaturalEarthDatasourceProvider implements DatasourceProvider 
                 new InstanceField("contextSource", ResultFieldKind.LINK));
     }
 
-    private static Frame pointFrame(NaturalEarthOutlines.Shapes shapes, double longitude, double latitude, Source source) {
+    private static Frame pointFrame(NaturalEarthOutlines.Shapes shapes, double longitude, double latitude,
+            MapGeometryLayers.Layer layer, Source source) {
         var map = NaturalEarthOutlines.pointMap(shapes, longitude, latitude);
         var result = new Result(map.viewBox(), null, map.land(), null, map.point(), null, List.of(), source, boundarySource())
                 .withInstanceFields(citedFields(source, Map.of("latitude", latitude, "longitude", longitude)), List.of());
-        return new Frame(result, map.grid());
+        return new Frame(result, map.grid(), layer);
     }
 
-    private static Frame areaFrame(NaturalEarthOutlines.Shapes shapes, List<NaturalEarthOutlines.Ring> rings, Source source) {
+    private static Frame areaFrame(NaturalEarthOutlines.Shapes shapes, List<NaturalEarthOutlines.Ring> rings,
+            MapGeometryLayers.Layer layer) {
         var map = NaturalEarthOutlines.areaMap(shapes, rings, null);
         if (map == null) return null;
+        var source = sourceOf(layer);
         var result = new Result(map.viewBox(), null, map.land(), new Area(map.outline(), null),
                 null, null, map.outsideFrame(), source, boundarySource())
                 .withInstanceFields(citedFields(source, Map.of()), List.of());
-        return new Frame(result, map.grid());
+        return new Frame(result, map.grid(), layer);
     }
 
     /** A method's own values plus its declared source and context-source links. */

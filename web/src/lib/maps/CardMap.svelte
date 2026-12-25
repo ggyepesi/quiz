@@ -5,12 +5,24 @@
   import MapAppearance from './MapAppearance.svelte';
 
   let { map, extent, setExtent, appearance, setAppearance, geometryLayer, setGeometryLayer,
-    onNavigate, loading = false, fieldTab = $bindable(null) } = $props();
+    zoomPercent, setZoom, onNavigate, loading = false, fieldTab = $bindable(null) } = $props();
 
-  const viewBox = $derived(map.extents?.[extent]?.viewBox);
+  const fitZoom = 100;
+  const maxZoom = 300;
+  const zoomStep = 25;
+  const viewBox = $derived(zoomedFrame(map.extents?.[extent]?.viewBox, zoomPercent));
   // Keep the labels and point readable at each extent as the SVG zooms.
   const labelScale = $derived(viewBox ? Number(viewBox.split(' ')[2]) /
     Number(map.viewBox.split(' ')[2]) : 1);
+
+  function zoomedFrame(frame, percent) {
+    if (!frame || percent === fitZoom) return frame;
+    const [left, top, width, height] = frame.trim().split(/\s+/).map(Number);
+    const visibleWidth = width * fitZoom / percent;
+    const visibleHeight = height * fitZoom / percent;
+    return [left + (width - visibleWidth) / 2, top + (height - visibleHeight) / 2,
+      visibleWidth, visibleHeight].join(' ');
+  }
 
   function follow(event, target) {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -30,12 +42,28 @@
       </div>
     {/if}
     <MapAppearance options={map.appearanceOptions} {appearance} onChange={setAppearance} disabled={loading}
-      geometryLayers={map.geometryLayers} {geometryLayer} onGeometryLayerChange={setGeometryLayer} />
+      geometryLayers={map.geometryLayers} {geometryLayer} onGeometryLayerChange={setGeometryLayer}
+      overlayChoices={map.overlayChoices} />
+    <div class="zoom" role="group" aria-label="Map zoom">
+      <span>Zoom</span>
+      <button aria-label="Zoom out" title="Zoom out" disabled={loading || zoomPercent <= fitZoom}
+        onclick={() => setZoom(zoomPercent - zoomStep)}>−</button>
+      <button aria-label="Reset zoom" title="Reset zoom" disabled={loading || zoomPercent === fitZoom}
+        onclick={() => setZoom(fitZoom)}>{zoomPercent}%</button>
+      <button aria-label="Zoom in" title="Zoom in" disabled={loading || zoomPercent >= maxZoom}
+        onclick={() => setZoom(zoomPercent + zoomStep)}>+</button>
+    </div>
     {#if loading}<p role="status">Updating map…</p>{/if}
     <div class="drawing">
       <MapDrawing {viewBox} land={map.land} background={map.background} label={map.title}
-        features={map.features} placeLabels={map.placeLabels} {labelScale} {onNavigate} {loading} />
+        overlay={map.overlay?.drawing} features={map.features} placeLabels={map.placeLabels} {labelScale} {onNavigate} {loading} />
     </div>
+    {#if map.overlay?.source}
+      <p class="sources">
+        <a href={map.overlay.source.url} target="_blank" rel="noreferrer">{map.overlay.source.label}</a>
+        {#if !map.overlay.drawing} · No overlay features in this extent.{/if}
+      </p>
+    {/if}
     {#if map.outsideFrame?.length}
       <p class="sources">Parts beyond this view include {map.outsideFrame.join(', ')}.</p>
     {/if}
@@ -72,8 +100,8 @@
 
 <style>
   h2 { font-size: 1.15rem; margin: 0; }
-  .extents { display: flex; flex-wrap: wrap; gap: 4px; }
-  .extents button { padding: 5px 9px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); }
+  .extents, .zoom { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+  .extents button, .zoom button { padding: 5px 9px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); }
   .extents button[aria-pressed="true"] { background: var(--accent-weak); color: var(--accent); border-color: var(--accent); }
   .drawing { margin-top: 12px; }
   .sources { color: var(--muted); font-size: 12px; margin: 9px 0 0; }
