@@ -16,6 +16,26 @@
     "kind" : "CLASS",
     "artifact" : "geography.snapshot.json"
   }, {
+    "declarationId" : "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+    "name" : "Peak",
+    "kind" : "CLASS",
+    "artifact" : "geography.snapshot.json"
+  }, {
+    "declarationId" : "decl:94a8dd60-6d21-4a8b-b558-a146548af8be",
+    "name" : "MountainRange",
+    "kind" : "CLASS",
+    "artifact" : "geography.snapshot.json"
+  }, {
+    "declarationId" : "decl:8db342e2-d3ef-4ec5-af3d-55189ba67383",
+    "name" : "Desert",
+    "kind" : "CLASS",
+    "artifact" : "geography.snapshot.json"
+  }, {
+    "declarationId" : "decl:53787a71-dba1-3388-ae4d-b2091b866649",
+    "name" : "Countries:Settlement",
+    "kind" : "CLASS",
+    "artifact" : "geography.snapshot.json"
+  }, {
     "declarationId" : "decl:0197ddb7-5739-30b0-a946-3ccd0da7e6f3",
     "name" : "Countries:Country",
     "kind" : "CLASS",
@@ -26,8 +46,28 @@
     "kind" : "CLASS",
     "artifact" : "geography.snapshot.json"
   }, {
-    "declarationId" : "decl:53787a71-dba1-3388-ae4d-b2091b866649",
-    "name" : "Countries:Capital",
+    "declarationId" : "decl:50caec45-9ab9-3a7d-b434-8b332c40f0dc",
+    "name" : "Countries:CapitalDetails",
+    "kind" : "CLASS",
+    "artifact" : "geography.snapshot.json"
+  }, {
+    "declarationId" : "decl:84c3aa4b-f8ef-3bce-9b6d-b840650af1fd",
+    "name" : "Countries:Region",
+    "kind" : "CLASS",
+    "artifact" : "geography.snapshot.json"
+  }, {
+    "declarationId" : "decl:ddafc459-8ca6-3e00-983d-9a3a2431e18a",
+    "name" : "Countries:USState",
+    "kind" : "CLASS",
+    "artifact" : "geography.snapshot.json"
+  }, {
+    "declarationId" : "decl:ccfadc0a-84b8-3e99-b1d3-2d371d43d824",
+    "name" : "Countries:EmblemDetails",
+    "kind" : "CLASS",
+    "artifact" : "geography.snapshot.json"
+  }, {
+    "declarationId" : "decl:b653b07a-4c29-32fa-9b34-9a1f2bd846a5",
+    "name" : "Countries:CurrencyDetails",
     "kind" : "CLASS",
     "artifact" : "geography.snapshot.json"
   }, {
@@ -36,8 +76,18 @@
     "kind" : "CLASS",
     "artifact" : "geography.snapshot.json"
   }, {
+    "declarationId" : "decl:50683e57-5b26-3edc-b630-47a1f9de8072",
+    "name" : "Countries:LanguageDetails",
+    "kind" : "CLASS",
+    "artifact" : "geography.snapshot.json"
+  }, {
     "declarationId" : "decl:6835e996-94ef-3df9-89e1-cca5eaaebd9e",
     "name" : "Languages:Language",
+    "kind" : "CLASS",
+    "artifact" : "geography.snapshot.json"
+  }, {
+    "declarationId" : "decl:5e0ca810-5e8e-3cfe-ab1b-147d6be3b34d",
+    "name" : "Languages:SpeakerCount",
     "kind" : "CLASS",
     "artifact" : "geography.snapshot.json"
   }, {
@@ -46,5 +96,5 @@
     "kind" : "CLASS",
     "artifact" : "geography.snapshot.json"
   } ],
-  "snapshotSignature" : "model-v2:8846986858f10db276b365c7c8e84b7ef42dfea50cc5e7023deefa014aff669e"
+  "snapshotSignature" : "model-v2:997ca99671c28461307e1af17f25096ba1e5591735ea44ccb94021a47dc12aeb"
 }

@@ -1293,7 +1293,7 @@ subjects from Person
     label: Default extent:
     combo: 10 item(s)
     label: Background:
-    combo: 2 item(s)
+    combo: 51 item(s)
     label: Place names:
     label: ISO country code: The saved two-letter ISO country code, such as HU. Default extent: The frame used when the map first opens. Background: The initial map background. Place names: Show city and town names on the map.
     box: Geometry layers
@@ -1326,7 +1326,7 @@ subjects from Person
     button: Edit result view…
     combo: 8 item(s)
     label: Background:
-    combo: 2 item(s)
+    combo: 51 item(s)
     label: Place names:
     label: Background: The initial map background. Place names: Show city and town names on the map.
     box: Geometry layers
@@ -1367,7 +1367,7 @@ subjects from Person
     label: Settlement links:
     combo: 9 item(s)
     label: Background:
-    combo: 2 item(s)
+    combo: 51 item(s)
     label: Place names:
     label: Country links: Saved links to country cards to show on the river map. Settlement links: Saved links to settlement cards to show on the river map. Background: The initial map background. Place names: Show city and town names on the map.
     box: Geometry layers
@@ -1406,7 +1406,7 @@ subjects from Person
     button: Edit result view…
     combo: 8 item(s)
     label: Background:
-    combo: 2 item(s)
+    combo: 51 item(s)
     label: Place names:
     label: Background: The initial map background. Place names: Show city and town names on the map.
     box: Geometry layers

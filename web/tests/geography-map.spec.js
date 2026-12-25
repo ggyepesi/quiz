@@ -466,7 +466,7 @@ test('Budapest opens its configured point map and Back restores its card', async
   expect(requested).toEqual(['Q1781', 'map:Q1781', 'map:Q1781', 'map:Q1781', 'map:Q1781', 'map:Q1781']);
 });
 
-test('Nile shows its drawn layer and keeps it through zoom, Back and a missing layer', async ({ page }) => {
+test('Nile pans its loaded map, keeps links clickable and restores the panned view on Back', async ({ page }) => {
   const requested = [];
   await serveCards(page, requested);
   await page.goto(`/?${new URLSearchParams({ type: nile.type, id: nile.id })}`);
@@ -498,21 +498,51 @@ test('Nile shows its drawn layer and keeps it through zoom, Back and a missing l
   await map.getByRole('button', { name: 'Cairo', exact: true }).click();
   await expect(svg).toHaveAttribute('viewBox', '390 215 128 80');
   await zoom.getByRole('button', { name: 'Zoom in' }).click();
-  const cairoFrame = await svg.getAttribute('viewBox');
-  await map.getByRole('link', { name: 'Open Cairo card' }).click();
+  const centeredCairo = await svg.getAttribute('viewBox');
+  const cairoLink = map.getByRole('link', { name: 'Open Cairo card' });
+  const cairoMarker = cairoLink.locator('.marker');
+  await dragFrom(page, cairoMarker, 62, 33);
+  await expect(svg).not.toHaveAttribute('viewBox', centeredCairo);
+  const pannedCairo = await svg.getAttribute('viewBox');
+  await expect(layerImage).toHaveAttribute('href', layerUrl);
+  await expect(river).toHaveAttribute('d', path);
+  await cairoMarker.click();
   await page.getByRole('button', { name: '← Back', exact: true }).click();
-  await expect(svg).toHaveAttribute('viewBox', cairoFrame);
+  await expect(svg).toHaveAttribute('viewBox', pannedCairo);
   await expect(zoom.getByRole('button', { name: 'Reset zoom' })).toHaveText('125%');
+  await map.getByRole('combobox', { name: 'Backgrounds' }).selectOption('shaded-relief');
+  await expect(svg.locator('image:not(.overlay)')).toBeVisible();
+  await expect(svg).toHaveAttribute('viewBox', pannedCairo);
+  await zoom.getByRole('button', { name: 'Reset zoom' }).click();
+  await expect(svg).toHaveAttribute('viewBox', '390 215 128 80');
+  await zoom.getByRole('button', { name: 'Zoom in' }).click();
+  await expect(svg).toHaveAttribute('viewBox', centeredCairo);
+  await dragFrom(page, cairoMarker, 62, 33);
+  await expect(svg).not.toHaveAttribute('viewBox', centeredCairo);
   await map.getByRole('button', { name: 'Full course', exact: true }).click();
   await expect(svg).toHaveAttribute('viewBox', '0 0 1024 640');
+  await zoom.getByRole('button', { name: 'Zoom in' }).click();
+  await expect.poll(async () => (await svg.getAttribute('viewBox')).split(' ').map(Number))
+    .toEqual([expect.closeTo(102.4), 64, expect.closeTo(819.2), 512]);
   await expect(map.getByRole('link', { name: 'River course' })).toHaveAttribute('href', danubeSource);
   await expect(layers).toHaveValue(globalRivers.resource);
   await layers.selectOption(regionalRivers.resource);
   await expect(page.getByRole('alert')).toHaveText('No map in this layer for Nile.');
   await expect(layers).toHaveValue(globalRivers.resource);
   await expect(river).toHaveAttribute('d', path);
-  expect(requested).toEqual(['Q3392', 'map:Q3392', 'map:Q3392', 'Q85', 'map:Q3392']);
+  expect(requested).toEqual(['Q3392', 'map:Q3392', 'map:Q3392', 'Q85', 'map:Q3392', 'map:Q3392']);
 });
+
+async function dragFrom(page, target, dx, dy) {
+  await target.scrollIntoViewIfNeeded();
+  const box = await target.boundingBox();
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + dx, y + dy, { steps: 6 });
+  await page.mouse.up();
+}
 
 test('a failed map link keeps the current map available', async ({ page }) => {
   await serveCards(page, [], 503);

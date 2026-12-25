@@ -9,6 +9,7 @@ import domain.datasource.api.MapGeometryLayers;
 import domain.datasource.api.MapViewOperation;
 import domain.datasource.api.SourceEffect;
 import domain.datasource.api.SourceValueKind;
+import domain.workbench.ui.GeometryLayersPanel;
 import objectview.utils.swing.GridBagUtils;
 import objectview.utils.BrowserLauncher;
 import process.swing.Dialogs;
@@ -35,7 +36,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.function.Consumer;
-import java.util.function.Function;
 import java.util.stream.IntStream;
 import java.util.stream.Collectors;
 
@@ -126,26 +126,11 @@ final class DatasourceClassEditor extends JPanel {
                     .filter(factory.instanceFields()::contains).toList());
         }
         if (operation instanceof MapViewOperation.Layered) {
-            var geometry = section(content, "Geometry layers");
-            showGeometryLayers(geometry, method.geometryLayers(), MapGeometryLayers.Layer::sourceUrl,
+            var geometry = new GeometryLayersPanel();
+            geometry.showLayers(method.geometryLayers(), MapGeometryLayers.Layer::sourceUrl,
                     layer -> BrowserLauncher.open(layer.sourceUrl()));
+            content.add(geometry);
         }
-    }
-
-    static void showGeometryLayers(JPanel geometry, List<MapGeometryLayers.Layer> layers,
-            Function<MapGeometryLayers.Layer, String> tooltip, Consumer<MapGeometryLayers.Layer> open) {
-        geometry.removeAll();
-        for (int row = 0; row < layers.size(); row++) {
-            var layer = layers.get(row);
-            var link = new JButton(layer.name());
-            link.setName("datasource.geometry-layer." + layer.resource());
-            link.setToolTipText(tooltip.apply(layer));
-            link.addActionListener(event -> open.accept(layer));
-            GridBagUtils.labeledRow(geometry, row, "Priority " + layer.priority(), link);
-        }
-        if (layers.isEmpty()) GridBagUtils.labeledRow(geometry, 0, "", new JLabel("None declared"));
-        geometry.revalidate();
-        geometry.repaint();
     }
 
     private static void showFields(JPanel content, String title, List<MapViewOperation.InstanceField> fields) {

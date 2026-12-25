@@ -130,8 +130,6 @@
       "qualifierCondition" : null
     } ] ],
     "limit" : 1000,
-    "sortFieldName" : "",
-    "sortDescending" : false,
     "includedQids" : [ "java.util.LinkedHashSet", [ ] ],
     "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
     "excludedPredicateObjects" : [ "java.util.ArrayList", [ ] ],

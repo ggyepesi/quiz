@@ -280,6 +280,16 @@ public final class Dialogs {
         return dialog;
     }
 
+    /** An inspection-only window opened from {@code parent}: modeless, raised when it
+     * opens and disposed when closed. It changes nothing, so its workbench stays usable. */
+    public static JDialog inspectionWindow(Component parent, String title) {
+        Window owner = parent instanceof Window window ? window
+                : parent == null ? null : SwingUtilities.getWindowAncestor(parent);
+        JDialog dialog = ownedDialog(owner, title, Dialog.ModalityType.MODELESS);
+        dialog.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
+        return dialog;
+    }
+
     private static JDialog ownedDialog(Window owner, String title, Dialog.ModalityType modality) {
         return raiseOnOpen(new JDialog(owner, title, modality));
     }

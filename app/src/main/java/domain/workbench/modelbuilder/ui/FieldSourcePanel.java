@@ -16,6 +16,7 @@ import domain.datasource.wikipedia.WikipediaDatasourceProvider;
 import domain.datasource.wikipedia.WikipediaDatasourceProvider.ArticleTextProjection;
 import domain.runtime.WikidataDynamicObject;
 import domain.workbench.ui.GroupedChoiceButton;
+import domain.workbench.ui.GeometryLayersPanel;
 import domain.workbench.ui.SourceChoicePicker;
 import domain.workbench.ui.SimpleDocumentListener;
 import domain.provenance.WikidataStatementSource;
@@ -405,7 +406,7 @@ public class FieldSourcePanel extends JPanel {
             new DatasourceOperationForm(datasources, BindingScope.ON_DEMAND_FIELD, null);
     private final JPanel onDemandForm = new JPanel(new BorderLayout(4, 4));
     private final JButton onDemandDeclaration = DatasourceClassEditor.methodLink();
-    private final JPanel onDemandGeometry = new JPanel(new GridBagLayout());
+    private final GeometryLayersPanel onDemandGeometry = new GeometryLayersPanel();
     private final JButton onDemandView = new JButton("Edit result view…");
     private com.fasterxml.jackson.databind.JsonNode onDemandResultView;
     private FormRow datasourceOperationRow;
@@ -3012,7 +3013,6 @@ public class FieldSourcePanel extends JPanel {
         onDemandForm.add(mapControls, BorderLayout.NORTH);
         onDemandForm.add(onDemandOperation, BorderLayout.CENTER);
         var mapDetails = new JPanel(new BorderLayout());
-        onDemandGeometry.setBorder(BorderFactory.createTitledBorder("Geometry layers"));
         mapDetails.add(onDemandGeometry, BorderLayout.CENTER);
         mapDetails.add(new JLabel("Runs when the field is opened or used by a quiz."), BorderLayout.SOUTH);
         onDemandForm.add(mapDetails, BorderLayout.SOUTH);
@@ -3290,7 +3290,7 @@ public class FieldSourcePanel extends JPanel {
         onDemandView.setVisible(operation instanceof MapViewOperation);
         onDemandGeometry.setVisible(operation instanceof MapViewOperation.Layered);
         if (onDemandGeometry.isVisible()) {
-            DatasourceClassEditor.showGeometryLayers(onDemandGeometry, method.geometryLayers(),
+            onDemandGeometry.showLayers(method.geometryLayers(),
                     layer -> "Open " + method.owner().name() + "." + method + " in Datasources",
                     layer -> onDatasourceMethod.accept(method));
         }

@@ -6,6 +6,7 @@ import domain.datasource.evidence.ContentDigest;
 import objectview.utils.swing.CachedImage;
 
 import javax.imageio.ImageIO;
+import java.awt.geom.Rectangle2D;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.lang.ref.SoftReference;
@@ -35,11 +36,11 @@ public final class MapPictures {
 
     /** Identical drawings share a decoded image. The card still owns its labels and source links. */
     public static CachedImage cardImage(MapViewOperation.Result map, boolean showLabels) throws Exception {
-        return cardImage(map, showLabels, 100);
+        return cardImage(map, showLabels, Viewport.FIT);
     }
 
-    public static CachedImage cardImage(MapViewOperation.Result map, boolean showLabels, int zoomPercent) throws Exception {
-        var drawing = svg(map, showLabels, true, zoomedFrame(map.viewBox(), zoomPercent))
+    public static CachedImage cardImage(MapViewOperation.Result map, boolean showLabels, Viewport viewport) throws Exception {
+        var drawing = svg(map, showLabels, true, viewport.viewBox(map.viewBox()))
                 .getBytes(StandardCharsets.UTF_8);
         var key = ContentDigest.sha256(drawing);
         cardImages.entrySet().removeIf(entry -> entry.getValue().get() == null);
@@ -76,16 +77,50 @@ public final class MapPictures {
         return svg(map, showLabels, showContext, map.viewBox());
     }
 
-    private static String zoomedFrame(String frame, int zoomPercent) {
-        if (zoomPercent == 100) return frame;
-        var bounds = frame.trim().split("\\s+");
-        double width = Double.parseDouble(bounds[2]);
-        double height = Double.parseDouble(bounds[3]);
-        double visibleWidth = width * 100 / zoomPercent;
-        double visibleHeight = height * 100 / zoomPercent;
-        double left = Double.parseDouble(bounds[0]) + (width - visibleWidth) / 2;
-        double top = Double.parseDouble(bounds[1]) + (height - visibleHeight) / 2;
-        return left + " " + top + " " + visibleWidth + " " + visibleHeight;
+    /** Pan offsets are fractions of the fitted extent, measured from its center. */
+    public record Viewport(int zoomPercent, double panX, double panY) {
+        public static final Viewport FIT = new Viewport(100, 0, 0);
+
+        public Viewport {
+            double limit = (1 - 100.0 / zoomPercent) / 2;
+            panX = Math.clamp(panX, -limit, limit);
+            panY = Math.clamp(panY, -limit, limit);
+        }
+
+        public double magnification() { return zoomPercent / 100.0; }
+
+        public Viewport withZoom(int zoom) { return new Viewport(zoom, panX, panY); }
+
+        public Viewport dragged(double dx, double dy, Rectangle2D fittedFrame) {
+            double scale = magnification();
+            return new Viewport(zoomPercent, panX - dx / (fittedFrame.getWidth() * scale),
+                    panY - dy / (fittedFrame.getHeight() * scale));
+        }
+
+        private String viewBox(String value) {
+            if (zoomPercent == FIT.zoomPercent) return value;
+            var frame = frame(value);
+            double visibleWidth = frame.getWidth() / magnification();
+            double visibleHeight = frame.getHeight() / magnification();
+            double left = frame.getX() + (frame.getWidth() - visibleWidth) / 2 + panX * frame.getWidth();
+            double top = frame.getY() + (frame.getHeight() - visibleHeight) / 2 + panY * frame.getHeight();
+            return left + " " + top + " " + visibleWidth + " " + visibleHeight;
+        }
+    }
+
+    /** The fitted SVG uses uniform scaling inside the raster canvas. */
+    public static Rectangle2D fittedFrame(String viewBox, Rectangle2D canvas) {
+        var frame = frame(viewBox);
+        double scale = Math.min(canvas.getWidth() / frame.getWidth(), canvas.getHeight() / frame.getHeight());
+        double width = frame.getWidth() * scale;
+        double height = frame.getHeight() * scale;
+        return new Rectangle2D.Double(canvas.getCenterX() - width / 2, canvas.getCenterY() - height / 2, width, height);
+    }
+
+    private static Rectangle2D frame(String viewBox) {
+        var bounds = viewBox.trim().split("\\s+");
+        return new Rectangle2D.Double(Double.parseDouble(bounds[0]), Double.parseDouble(bounds[1]),
+                Double.parseDouble(bounds[2]), Double.parseDouble(bounds[3]));
     }
 
     private static String svg(MapViewOperation.Result map, boolean showLabels, boolean showContext, String frame) {

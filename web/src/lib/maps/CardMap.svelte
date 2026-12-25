@@ -5,23 +5,42 @@
   import MapAppearance from './MapAppearance.svelte';
 
   let { map, extent, setExtent, appearance, setAppearance, geometryLayer, setGeometryLayer,
-    zoomPercent, setZoom, onNavigate, loading = false, fieldTab = $bindable(null) } = $props();
+    viewport, setViewport, onNavigate, loading = false, fieldTab = $bindable(null) } = $props();
 
   const fitZoom = 100;
   const maxZoom = 300;
   const zoomStep = 25;
-  const viewBox = $derived(zoomedFrame(map.extents?.[extent]?.viewBox, zoomPercent));
+  const extentFrame = $derived(map.extents?.[extent]?.viewBox);
+  const zoomPercent = $derived(viewport?.zoom ?? fitZoom);
+  const viewBox = $derived(zoomedFrame(extentFrame, viewport));
   // Keep the labels and point readable at each extent as the SVG zooms.
   const labelScale = $derived(viewBox ? Number(viewBox.split(' ')[2]) /
     Number(map.viewBox.split(' ')[2]) : 1);
 
-  function zoomedFrame(frame, percent) {
-    if (!frame || percent === fitZoom) return frame;
+  function zoomedFrame(frame, view) {
+    if (!frame || view.zoom === fitZoom) return frame;
     const [left, top, width, height] = frame.trim().split(/\s+/).map(Number);
-    const visibleWidth = width * fitZoom / percent;
-    const visibleHeight = height * fitZoom / percent;
-    return [left + (width - visibleWidth) / 2, top + (height - visibleHeight) / 2,
+    const visibleWidth = width * fitZoom / view.zoom;
+    const visibleHeight = height * fitZoom / view.zoom;
+    return [left + (width - visibleWidth) / 2 + view.x * width,
+      top + (height - visibleHeight) / 2 + view.y * height,
       visibleWidth, visibleHeight].join(' ');
+  }
+
+  function moveViewport(zoom, x, y) {
+    const limit = (1 - fitZoom / zoom) / 2;
+    const bound = value => Math.min(limit, Math.max(-limit, value));
+    setViewport({ zoom, x: bound(x), y: bound(y) });
+  }
+
+  function setZoom(zoom) {
+    moveViewport(zoom, viewport.x, viewport.y);
+  }
+
+  function beginPan() {
+    const { zoom, x, y } = viewport;
+    const [, , width, height] = extentFrame.trim().split(/\s+/).map(Number);
+    return (dx, dy) => moveViewport(zoom, x - dx / width, y - dy / height);
   }
 
   function follow(event, target) {
@@ -56,7 +75,8 @@
     {#if loading}<p role="status">Updating map…</p>{/if}
     <div class="drawing">
       <MapDrawing {viewBox} land={map.land} background={map.background} label={map.title}
-        overlay={map.overlay?.drawing} features={map.features} placeLabels={map.placeLabels} {labelScale} {onNavigate} {loading} />
+        overlay={map.overlay?.drawing} features={map.features} placeLabels={map.placeLabels} {labelScale} {onNavigate} {loading}
+        beginPan={zoomPercent > fitZoom ? beginPan : null} />
     </div>
     {#if map.overlay?.source}
       <p class="sources">

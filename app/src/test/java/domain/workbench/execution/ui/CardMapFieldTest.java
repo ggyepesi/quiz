@@ -307,14 +307,34 @@ class CardMapFieldTest {
                 assertSame(zoomedInline.getCachedImage(), image.getCachedImage());
                 verifyFullImageSize(image);
             });
-            clickZoom(fullSize.get(), "Zoom out");
+            dragMap(awaitMapImage(fullSize.get(), "Map"), 90, 60);
+            var panned = awaitMapImage(fullSize.get(), "Map");
+            assertFalse(Arrays.equals(pixels(zoomedInline.pngBytes()), pixels(panned.pngBytes())),
+                    "Dragging changes the area shown at the same zoom");
+            SwingUtilities.invokeAndWait(() -> assertEquals("125%", zoomButton(fullSize.get(), "Reset zoom").getText()));
+            clickZoom(fullSize.get(), "Reset zoom");
             var zoomedOut = awaitMapImage(fullSize.get(), "Map");
             assertArrayEquals(pixels(shaded.pngBytes()), pixels(zoomedOut.pngBytes()));
+            clickZoom(fullSize.get(), "Zoom in");
+            var centered = awaitMapImage(fullSize.get(), "Map");
+            assertArrayEquals(pixels(zoomedInline.pngBytes()), pixels(centered.pngBytes()));
             assertSame(zoomedInline, awaitMapImage(inline, "Map"));
-            assertEquals(opensBeforeDoubleClick, opens.get(), "The full-size view starts with the loaded map");
+            assertEquals(opensBeforeDoubleClick, opens.get(), "Opening, panning and resetting reuse the loaded layers");
         } finally {
             if (window.get() != null) SwingUtilities.invokeAndWait(window.get()::dispose);
         }
+    }
+
+    private static void dragMap(ImagePane image, int dx, int dy) throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            int x = image.getWidth() / 2, y = image.getHeight() / 2;
+            image.dispatchEvent(new MouseEvent(image, MouseEvent.MOUSE_PRESSED, 1, MouseEvent.BUTTON1_DOWN_MASK,
+                    x, y, 1, false, MouseEvent.BUTTON1));
+            image.dispatchEvent(new MouseEvent(image, MouseEvent.MOUSE_DRAGGED, 2, MouseEvent.BUTTON1_DOWN_MASK,
+                    x + dx, y + dy, 0, false, MouseEvent.NOBUTTON));
+            image.dispatchEvent(new MouseEvent(image, MouseEvent.MOUSE_RELEASED, 3, 0,
+                    x + dx, y + dy, 1, false, MouseEvent.BUTTON1));
+        });
     }
 
     private static void clickZoom(CardMapView map, String label) throws Exception {
@@ -614,12 +634,20 @@ class CardMapFieldTest {
                 assertSame(image.getCachedImage(), full.getCachedImage());
                 assertTrue(components(panel).filter(JToggleButton.class::isInstance).map(JToggleButton.class::cast)
                         .anyMatch(button -> "World".equals(button.getText()) && button.isSelected()));
-                var continent = components(panel).filter(JToggleButton.class::isInstance).map(JToggleButton.class::cast)
+            });
+            clickZoom(map.get(), "Zoom in");
+            dragMap(awaitMapImage(map.get(), "World"), 60, 45);
+            awaitMapImage(map.get(), "World");
+            SwingUtilities.invokeAndWait(() -> {
+                var continent = components(map.get()).filter(JToggleButton.class::isInstance).map(JToggleButton.class::cast)
                         .filter(button -> "Continent".equals(button.getText())).findFirst().orElseThrow();
                 continent.doClick(0);
             });
             var continent = awaitMapImage(map.get(), "Continent");
-            SwingUtilities.invokeAndWait(() -> assertEquals(continent.getTitle(), window.get().getTitle()));
+            SwingUtilities.invokeAndWait(() -> {
+                assertEquals(continent.getTitle(), window.get().getTitle());
+                assertEquals("100%", zoomButton(map.get(), "Reset zoom").getText());
+            });
         } finally {
             if (window.get() != null) SwingUtilities.invokeAndWait(window.get()::dispose);
         }

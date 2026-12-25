@@ -2,10 +2,13 @@
   import { viewableHref } from '../api.js';
 
   let { viewBox, land, background, overlay = null, label, features, placeLabels = [], labelScale = 1,
-    onNavigate = null, loading = false } = $props();
+    onNavigate = null, loading = false, beginPan = null } = $props();
 
   let mapWidth = $state(0);
   let mapHeight = $state(0);
+  let dragging = $state(false);
+  let drag = null;
+  let suppressLinkClick = false;
   const frame = $derived(viewBox.trim().split(/\s+/).map(Number));
   const placeScale = $derived(mapWidth && mapHeight
     ? Math.max(labelScale, frame[2] / mapWidth, frame[3] / mapHeight)
@@ -31,7 +34,42 @@
     });
   });
 
+  function panStart(event) {
+    if (!event.isPrimary || event.button !== 0) return;
+    suppressLinkClick = false;
+    if (!beginPan || loading) return;
+    const inverse = event.currentTarget.getScreenCTM()?.inverse();
+    if (!inverse) return;
+    drag = {
+      pointer: event.pointerId, x: event.clientX, y: event.clientY,
+      inverse, move: beginPan()
+    };
+  }
+
+  function panMove(event) {
+    if (drag?.pointer !== event.pointerId || !beginPan || loading) return;
+    if (!dragging) {
+      if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 5) return;
+      event.currentTarget.setPointerCapture(event.pointerId);
+      dragging = true;
+      suppressLinkClick = true;
+    }
+    const start = new DOMPoint(drag.x, drag.y).matrixTransform(drag.inverse);
+    const current = new DOMPoint(event.clientX, event.clientY).matrixTransform(drag.inverse);
+    drag.move(current.x - start.x, current.y - start.y);
+  }
+
+  function panEnd(event) {
+    if (drag?.pointer !== event.pointerId) return;
+    drag = null;
+    dragging = false;
+  }
+
   function follow(event, target) {
+    if (suppressLinkClick && event.detail > 0) {
+      event.preventDefault();
+      return;
+    }
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     if (!loading) onNavigate(target);
@@ -39,7 +77,10 @@
 </script>
 
 <svg {viewBox} bind:clientWidth={mapWidth} bind:clientHeight={mapHeight}
-  class:terrain={background?.terrain} style:--label-scale={labelScale}
+  class:terrain={background?.terrain} class:pannable={beginPan && !loading} class:dragging style:--label-scale={labelScale}
+  onpointerdown={panStart} onpointermove={panMove} onpointerup={panEnd} onpointercancel={panEnd}
+  onlostpointercapture={panEnd}
+  ondragstart={(event) => { if (beginPan && !loading) event.preventDefault(); }}
   aria-label={label} role={onNavigate ? undefined : 'img'}>
   {#snippet shape(feature)}
     {#if feature.kind === 'point'}
@@ -105,6 +146,8 @@
     border: 1px solid var(--line-strong);
     border-radius: var(--radius);
   }
+  .pannable { cursor: grab; touch-action: none; user-select: none; }
+  .dragging, .dragging a { cursor: grabbing; }
   path { vector-effect: non-scaling-stroke; }
   .overlay { pointer-events: none; }
   .land { fill: var(--map-land); stroke: var(--map-border); stroke-width: 0.6px; fill-rule: evenodd; }

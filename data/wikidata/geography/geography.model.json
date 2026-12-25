@@ -58,32 +58,10 @@
       "@class" : "domain.config.GeneratedFieldModel",
       "name" : "openMap",
       "type" : "MAP_VIEW",
+      "entityClassName" : "",
+      "unclassedEntity" : false,
       "cardinality" : "SINGLE",
-      "mapping" : {
-        "@class" : "domain.config.FieldSourceMapping",
-        "productionKind" : "ON_DEMAND"
-      },
-      "sourceBindings" : [ "java.util.ArrayList", [ {
-          "target" : {
-            "scope" : "ON_DEMAND_FIELD",
-            "className" : "River",
-            "fieldPath" : "openMap",
-            "slot" : "ON_DEMAND",
-            "classDeclarationId" : "decl:486d3184-e6af-49a5-8059-f2a541056f76",
-            "contextClassName" : "",
-            "contextFieldPath" : "",
-            "contextClassDeclarationId" : ""
-          },
-          "recipe" : {
-            "providerId" : "natural-earth",
-            "operationId" : "river",
-            "parameters" : {
-              "@class" : "java.util.ImmutableCollections$MapN",
-              "countryLinksField" : "countries",
-              "settlementLinksField" : "settlementsAlongTheRiver"
-            }
-          }
-        } ] ],
+      "renderMode" : "AUTO",
       "resultView" : {
         "fields" : {
           "map" : { },
@@ -92,11 +70,68 @@
           "reliefSource" : { },
           "placeNamesSource" : { }
         },
-        "fieldTabs" : [
-          { "name" : "Map", "fields" : [ "map" ] },
-          { "name" : "Details", "fields" : [ "source", "contextSource", "reliefSource", "placeNamesSource" ] }
-        ]
-      }
+        "fieldTabs" : [ {
+          "name" : "Map",
+          "fields" : [ "map" ]
+        }, {
+          "name" : "Details",
+          "fields" : [ "source", "contextSource", "reliefSource", "placeNamesSource" ]
+        } ]
+      },
+      "required" : false,
+      "filterOperator" : null,
+      "filterValue" : null,
+      "edgeMembership" : "INHERIT",
+      "unit" : "",
+      "mapping" : {
+        "@class" : "domain.config.FieldSourceMapping",
+        "sourceQid" : "",
+        "sourceLabel" : "",
+        "propertyPid" : "",
+        "propertyLabel" : "",
+        "qualifierPid" : "",
+        "qualifierLabel" : "",
+        "subjectField" : "",
+        "matchValueField" : "",
+        "matchRoleField" : "",
+        "inverseField" : "",
+        "direction" : "ITEM_TO_ROOT",
+        "requireLabel" : true,
+        "labelLanguage" : "en",
+        "valueLanguage" : "",
+        "requireSitelink" : false,
+        "limit" : 200,
+        "rankBy" : "",
+        "rankDescending" : true,
+        "productionKind" : "ON_DEMAND",
+        "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "sourceType" : "SPARQL"
+      },
+      "sourceBindings" : [ "java.util.ArrayList", [ {
+        "target" : {
+          "scope" : "ON_DEMAND_FIELD",
+          "className" : "River",
+          "fieldPath" : "openMap",
+          "slot" : "ON_DEMAND",
+          "classDeclarationId" : "decl:486d3184-e6af-49a5-8059-f2a541056f76",
+          "contextClassName" : "",
+          "contextFieldPath" : "",
+          "contextClassDeclarationId" : ""
+        },
+        "recipe" : {
+          "providerId" : "natural-earth",
+          "operationId" : "river",
+          "parameters" : {
+            "@class" : "java.util.ImmutableCollections$MapN",
+            "countryLinksField" : "countries",
+            "settlementLinksField" : "settlementsAlongTheRiver"
+          }
+        }
+      } ] ],
+      "fields" : [ "java.util.ArrayList", [ ] ]
     }, {
       "@class" : "domain.config.GeneratedFieldModel",
       "name" : "flowsInto",
@@ -802,32 +837,10 @@
       "@class" : "domain.config.GeneratedFieldModel",
       "name" : "openMap",
       "type" : "MAP_VIEW",
+      "entityClassName" : "",
+      "unclassedEntity" : false,
       "cardinality" : "SINGLE",
-      "mapping" : {
-        "@class" : "domain.config.FieldSourceMapping",
-        "productionKind" : "ON_DEMAND"
-      },
-      "sourceBindings" : [ "java.util.ArrayList", [ {
-          "target" : {
-            "scope" : "ON_DEMAND_FIELD",
-            "className" : "River",
-            "fieldPath" : "openMap",
-            "slot" : "ON_DEMAND",
-            "classDeclarationId" : "decl:486d3184-e6af-49a5-8059-f2a541056f76",
-            "contextClassName" : "",
-            "contextFieldPath" : "",
-            "contextClassDeclarationId" : ""
-          },
-          "recipe" : {
-            "providerId" : "natural-earth",
-            "operationId" : "river",
-            "parameters" : {
-              "@class" : "java.util.ImmutableCollections$MapN",
-              "countryLinksField" : "countries",
-              "settlementLinksField" : "settlementsAlongTheRiver"
-            }
-          }
-        } ] ],
+      "renderMode" : "AUTO",
       "resultView" : {
         "fields" : {
           "map" : { },
@@ -836,11 +849,68 @@
           "reliefSource" : { },
           "placeNamesSource" : { }
         },
-        "fieldTabs" : [
-          { "name" : "Map", "fields" : [ "map" ] },
-          { "name" : "Details", "fields" : [ "source", "contextSource", "reliefSource", "placeNamesSource" ] }
-        ]
-      }
+        "fieldTabs" : [ {
+          "name" : "Map",
+          "fields" : [ "map" ]
+        }, {
+          "name" : "Details",
+          "fields" : [ "source", "contextSource", "reliefSource", "placeNamesSource" ]
+        } ]
+      },
+      "required" : false,
+      "filterOperator" : null,
+      "filterValue" : null,
+      "edgeMembership" : "INHERIT",
+      "unit" : "",
+      "mapping" : {
+        "@class" : "domain.config.FieldSourceMapping",
+        "sourceQid" : "",
+        "sourceLabel" : "",
+        "propertyPid" : "",
+        "propertyLabel" : "",
+        "qualifierPid" : "",
+        "qualifierLabel" : "",
+        "subjectField" : "",
+        "matchValueField" : "",
+        "matchRoleField" : "",
+        "inverseField" : "",
+        "direction" : "ITEM_TO_ROOT",
+        "requireLabel" : true,
+        "labelLanguage" : "en",
+        "valueLanguage" : "",
+        "requireSitelink" : false,
+        "limit" : 200,
+        "rankBy" : "",
+        "rankDescending" : true,
+        "productionKind" : "ON_DEMAND",
+        "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "sourceType" : "SPARQL"
+      },
+      "sourceBindings" : [ "java.util.ArrayList", [ {
+        "target" : {
+          "scope" : "ON_DEMAND_FIELD",
+          "className" : "River",
+          "fieldPath" : "openMap",
+          "slot" : "ON_DEMAND",
+          "classDeclarationId" : "decl:486d3184-e6af-49a5-8059-f2a541056f76",
+          "contextClassName" : "",
+          "contextFieldPath" : "",
+          "contextClassDeclarationId" : ""
+        },
+        "recipe" : {
+          "providerId" : "natural-earth",
+          "operationId" : "river",
+          "parameters" : {
+            "@class" : "java.util.ImmutableCollections$MapN",
+            "countryLinksField" : "countries",
+            "settlementLinksField" : "settlementsAlongTheRiver"
+          }
+        }
+      } ] ],
+      "fields" : [ "java.util.ArrayList", [ ] ]
     }, {
       "@class" : "domain.config.GeneratedFieldModel",
       "name" : "flowsInto",
@@ -1543,30 +1613,10 @@
       "@class" : "domain.config.GeneratedFieldModel",
       "name" : "openMap",
       "type" : "MAP_VIEW",
+      "entityClassName" : "",
+      "unclassedEntity" : false,
       "cardinality" : "SINGLE",
-      "mapping" : {
-        "@class" : "domain.config.FieldSourceMapping",
-        "productionKind" : "ON_DEMAND"
-      },
-      "sourceBindings" : [ "java.util.ArrayList", [ {
-          "target" : {
-            "scope" : "ON_DEMAND_FIELD",
-            "className" : "BodyOfWater",
-            "fieldPath" : "openMap",
-            "slot" : "ON_DEMAND",
-            "classDeclarationId" : "decl:ce15eb42-3d3e-4191-83c5-ab6f5d0115a7",
-            "contextClassName" : "",
-            "contextFieldPath" : "",
-            "contextClassDeclarationId" : ""
-          },
-          "recipe" : {
-            "providerId" : "natural-earth",
-            "operationId" : "waterBody",
-            "parameters" : {
-              "@class" : "java.util.ImmutableCollections$MapN"
-            }
-          }
-        } ] ],
+      "renderMode" : "AUTO",
       "resultView" : {
         "fields" : {
           "map" : { },
@@ -1575,11 +1625,66 @@
           "reliefSource" : { },
           "placeNamesSource" : { }
         },
-        "fieldTabs" : [
-          { "name" : "Map", "fields" : [ "map" ] },
-          { "name" : "Details", "fields" : [ "source", "contextSource", "reliefSource", "placeNamesSource" ] }
-        ]
-      }
+        "fieldTabs" : [ {
+          "name" : "Map",
+          "fields" : [ "map" ]
+        }, {
+          "name" : "Details",
+          "fields" : [ "source", "contextSource", "reliefSource", "placeNamesSource" ]
+        } ]
+      },
+      "required" : false,
+      "filterOperator" : null,
+      "filterValue" : null,
+      "edgeMembership" : "INHERIT",
+      "unit" : "",
+      "mapping" : {
+        "@class" : "domain.config.FieldSourceMapping",
+        "sourceQid" : "",
+        "sourceLabel" : "",
+        "propertyPid" : "",
+        "propertyLabel" : "",
+        "qualifierPid" : "",
+        "qualifierLabel" : "",
+        "subjectField" : "",
+        "matchValueField" : "",
+        "matchRoleField" : "",
+        "inverseField" : "",
+        "direction" : "ITEM_TO_ROOT",
+        "requireLabel" : true,
+        "labelLanguage" : "en",
+        "valueLanguage" : "",
+        "requireSitelink" : false,
+        "limit" : 200,
+        "rankBy" : "",
+        "rankDescending" : true,
+        "productionKind" : "ON_DEMAND",
+        "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "sourceType" : "SPARQL"
+      },
+      "sourceBindings" : [ "java.util.ArrayList", [ {
+        "target" : {
+          "scope" : "ON_DEMAND_FIELD",
+          "className" : "BodyOfWater",
+          "fieldPath" : "openMap",
+          "slot" : "ON_DEMAND",
+          "classDeclarationId" : "decl:ce15eb42-3d3e-4191-83c5-ab6f5d0115a7",
+          "contextClassName" : "",
+          "contextFieldPath" : "",
+          "contextClassDeclarationId" : ""
+        },
+        "recipe" : {
+          "providerId" : "natural-earth",
+          "operationId" : "waterBody",
+          "parameters" : {
+            "@class" : "java.util.ImmutableCollections$MapN"
+          }
+        }
+      } ] ],
+      "fields" : [ "java.util.ArrayList", [ ] ]
     }, {
       "@class" : "domain.config.GeneratedFieldModel",
       "name" : "countries",
@@ -2590,7 +2695,45 @@
     "@class" : "domain.config.GeneratedClassModel",
     "declarationId" : "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
     "className" : "Peak",
+    "baseClassName" : "",
+    "discriminatorPid" : "",
+    "discriminatorQid" : "",
+    "subclassCondition" : {
+      "kind" : "NONE",
+      "includeDescendants" : false
+    },
+    "alias" : "",
+    "importedFrom" : "",
     "classKind" : "SOURCE",
+    "graphSource" : null,
+    "generationDepth" : 1,
+    "instanceMapping" : {
+      "@class" : "domain.config.FieldSourceMapping",
+      "sourceQid" : "",
+      "sourceLabel" : "",
+      "propertyPid" : "",
+      "propertyLabel" : "",
+      "qualifierPid" : "",
+      "qualifierLabel" : "",
+      "subjectField" : "",
+      "matchValueField" : "",
+      "matchRoleField" : "",
+      "inverseField" : "",
+      "direction" : "ITEM_TO_ROOT",
+      "requireLabel" : true,
+      "labelLanguage" : "en",
+      "valueLanguage" : "",
+      "requireSitelink" : false,
+      "limit" : 200,
+      "rankBy" : "",
+      "rankDescending" : true,
+      "productionKind" : "AUTO",
+      "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
+      "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+      "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+      "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+      "sourceType" : "SPARQL"
+    },
     "membership" : {
       "kind" : "EXPLICIT",
       "qids" : [ "java.util.ImmutableCollections$List12", [ "Q513" ] ],
@@ -2603,10 +2746,59 @@
       "@class" : "domain.config.GeneratedFieldModel",
       "name" : "openMap",
       "type" : "MAP_VIEW",
+      "entityClassName" : "",
+      "unclassedEntity" : false,
       "cardinality" : "SINGLE",
+      "renderMode" : "AUTO",
+      "resultView" : {
+        "fields" : {
+          "map" : { },
+          "latitude" : { },
+          "longitude" : { },
+          "source" : { },
+          "contextSource" : { },
+          "reliefSource" : { },
+          "placeNamesSource" : { }
+        },
+        "fieldTabs" : [ {
+          "name" : "Map",
+          "fields" : [ "map" ]
+        }, {
+          "name" : "Details",
+          "fields" : [ "latitude", "longitude", "source", "contextSource", "reliefSource", "placeNamesSource" ]
+        } ]
+      },
+      "required" : false,
+      "filterOperator" : null,
+      "filterValue" : null,
+      "edgeMembership" : "INHERIT",
+      "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
-        "productionKind" : "ON_DEMAND"
+        "sourceQid" : "",
+        "sourceLabel" : "",
+        "propertyPid" : "",
+        "propertyLabel" : "",
+        "qualifierPid" : "",
+        "qualifierLabel" : "",
+        "subjectField" : "",
+        "matchValueField" : "",
+        "matchRoleField" : "",
+        "inverseField" : "",
+        "direction" : "ITEM_TO_ROOT",
+        "requireLabel" : true,
+        "labelLanguage" : "en",
+        "valueLanguage" : "",
+        "requireSitelink" : false,
+        "limit" : 200,
+        "rankBy" : "",
+        "rankDescending" : true,
+        "productionKind" : "ON_DEMAND",
+        "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "sourceType" : "SPARQL"
       },
       "sourceBindings" : [ "java.util.ArrayList", [ {
         "target" : {
@@ -2628,27 +2820,149 @@
           }
         }
       } ] ],
-      "resultView" : {
-        "fields" : {
-          "map" : { },
-          "latitude" : { },
-          "longitude" : { },
-          "source" : { },
-          "contextSource" : { },
-          "reliefSource" : { },
-          "placeNamesSource" : { }
-        },
-        "fieldTabs" : [
-          { "name" : "Map", "fields" : [ "map" ] },
-          { "name" : "Details", "fields" : [ "latitude", "longitude", "source", "contextSource", "reliefSource", "placeNamesSource" ] }
-        ]
+      "fields" : [ "java.util.ArrayList", [ ] ]
+    } ] ],
+    "seedQids" : [ "java.util.ArrayList", [ ] ],
+    "populationSource" : {
+      "providerId" : "wikidata",
+      "operationId" : "seed-list",
+      "parameters" : {
+        "@class" : "java.util.ImmutableCollections$Map1",
+        "ids" : "Q513"
       }
-    } ] ]
+    },
+    "populationMode" : "GENERATED",
+    "sourceBindings" : [ "java.util.ArrayList", [ {
+      "target" : {
+        "scope" : "CLASS_POPULATION",
+        "className" : "Peak",
+        "fieldPath" : "",
+        "slot" : "CLASS_POPULATION",
+        "classDeclarationId" : "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "contextClassName" : "",
+        "contextFieldPath" : "",
+        "contextClassDeclarationId" : ""
+      },
+      "recipe" : {
+        "providerId" : "wikidata",
+        "operationId" : "seed-list",
+        "parameters" : {
+          "@class" : "java.util.ImmutableCollections$Map1",
+          "ids" : "Q513"
+        }
+      }
+    }, {
+      "target" : {
+        "scope" : "CLASS_IDENTITY",
+        "className" : "Peak",
+        "fieldPath" : "",
+        "slot" : "CLASS_IDENTITY",
+        "classDeclarationId" : "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "contextClassName" : "",
+        "contextFieldPath" : "",
+        "contextClassDeclarationId" : ""
+      },
+      "recipe" : {
+        "providerId" : "wikidata",
+        "operationId" : "identifier",
+        "parameters" : {
+          "@class" : "java.util.ImmutableCollections$MapN"
+        }
+      }
+    }, {
+      "target" : {
+        "scope" : "CLASS_NAMES",
+        "className" : "Peak",
+        "fieldPath" : "",
+        "slot" : "CLASS_LABEL",
+        "classDeclarationId" : "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "contextClassName" : "",
+        "contextFieldPath" : "",
+        "contextClassDeclarationId" : ""
+      },
+      "recipe" : {
+        "providerId" : "wikidata",
+        "operationId" : "label",
+        "parameters" : {
+          "@class" : "java.util.ImmutableCollections$MapN"
+        }
+      }
+    }, {
+      "target" : {
+        "scope" : "CLASS_NAMES",
+        "className" : "Peak",
+        "fieldPath" : "",
+        "slot" : "CLASS_ALIASES",
+        "classDeclarationId" : "decl:b1341404-8bf6-4f83-a56e-b720d38c22aa",
+        "contextClassName" : "",
+        "contextFieldPath" : "",
+        "contextClassDeclarationId" : ""
+      },
+      "recipe" : {
+        "providerId" : "wikidata",
+        "operationId" : "aliases",
+        "parameters" : {
+          "@class" : "java.util.ImmutableCollections$MapN"
+        }
+      }
+    } ] ],
+    "canonical" : {
+      "@class" : "domain.config.CanonicalSpec",
+      "keyFields" : [ "java.util.ArrayList", [ ] ],
+      "reductions" : {
+        "@class" : "java.util.LinkedHashMap"
+      },
+      "missingKeyPolicy" : "INCOMPLETE_GROUP",
+      "duplicatePolicy" : [ "domain.config.CanonicalSpec$DuplicatePolicy", "KEEP_ONE" ],
+      "displayNameMode" : "LABEL",
+      "displayNameField" : "",
+      "displayNameTemplate" : "",
+      "labelLanguage" : "en",
+      "primaryListField" : ""
+    }
   }, {
     "@class" : "domain.config.GeneratedClassModel",
     "declarationId" : "decl:94a8dd60-6d21-4a8b-b558-a146548af8be",
     "className" : "MountainRange",
+    "baseClassName" : "",
+    "discriminatorPid" : "",
+    "discriminatorQid" : "",
+    "subclassCondition" : {
+      "kind" : "NONE",
+      "includeDescendants" : false
+    },
+    "alias" : "",
+    "importedFrom" : "",
     "classKind" : "SOURCE",
+    "graphSource" : null,
+    "generationDepth" : 1,
+    "instanceMapping" : {
+      "@class" : "domain.config.FieldSourceMapping",
+      "sourceQid" : "",
+      "sourceLabel" : "",
+      "propertyPid" : "",
+      "propertyLabel" : "",
+      "qualifierPid" : "",
+      "qualifierLabel" : "",
+      "subjectField" : "",
+      "matchValueField" : "",
+      "matchRoleField" : "",
+      "inverseField" : "",
+      "direction" : "ITEM_TO_ROOT",
+      "requireLabel" : true,
+      "labelLanguage" : "en",
+      "valueLanguage" : "",
+      "requireSitelink" : false,
+      "limit" : 200,
+      "rankBy" : "",
+      "rankDescending" : true,
+      "productionKind" : "AUTO",
+      "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
+      "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+      "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+      "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+      "sourceType" : "SPARQL"
+    },
     "membership" : {
       "kind" : "EXPLICIT",
       "qids" : [ "java.util.ImmutableCollections$List12", [ "Q5451" ] ],
@@ -2661,10 +2975,57 @@
       "@class" : "domain.config.GeneratedFieldModel",
       "name" : "openMap",
       "type" : "MAP_VIEW",
+      "entityClassName" : "",
+      "unclassedEntity" : false,
       "cardinality" : "SINGLE",
+      "renderMode" : "AUTO",
+      "resultView" : {
+        "fields" : {
+          "map" : { },
+          "source" : { },
+          "contextSource" : { },
+          "reliefSource" : { },
+          "placeNamesSource" : { }
+        },
+        "fieldTabs" : [ {
+          "name" : "Map",
+          "fields" : [ "map" ]
+        }, {
+          "name" : "Details",
+          "fields" : [ "source", "contextSource", "reliefSource", "placeNamesSource" ]
+        } ]
+      },
+      "required" : false,
+      "filterOperator" : null,
+      "filterValue" : null,
+      "edgeMembership" : "INHERIT",
+      "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
-        "productionKind" : "ON_DEMAND"
+        "sourceQid" : "",
+        "sourceLabel" : "",
+        "propertyPid" : "",
+        "propertyLabel" : "",
+        "qualifierPid" : "",
+        "qualifierLabel" : "",
+        "subjectField" : "",
+        "matchValueField" : "",
+        "matchRoleField" : "",
+        "inverseField" : "",
+        "direction" : "ITEM_TO_ROOT",
+        "requireLabel" : true,
+        "labelLanguage" : "en",
+        "valueLanguage" : "",
+        "requireSitelink" : false,
+        "limit" : 200,
+        "rankBy" : "",
+        "rankDescending" : true,
+        "productionKind" : "ON_DEMAND",
+        "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "sourceType" : "SPARQL"
       },
       "sourceBindings" : [ "java.util.ArrayList", [ {
         "target" : {
@@ -2685,25 +3046,149 @@
           }
         }
       } ] ],
-      "resultView" : {
-        "fields" : {
-          "map" : { },
-          "source" : { },
-          "contextSource" : { },
-          "reliefSource" : { },
-          "placeNamesSource" : { }
-        },
-        "fieldTabs" : [
-          { "name" : "Map", "fields" : [ "map" ] },
-          { "name" : "Details", "fields" : [ "source", "contextSource", "reliefSource", "placeNamesSource" ] }
-        ]
+      "fields" : [ "java.util.ArrayList", [ ] ]
+    } ] ],
+    "seedQids" : [ "java.util.ArrayList", [ ] ],
+    "populationSource" : {
+      "providerId" : "wikidata",
+      "operationId" : "seed-list",
+      "parameters" : {
+        "@class" : "java.util.ImmutableCollections$Map1",
+        "ids" : "Q5451"
       }
-    } ] ]
+    },
+    "populationMode" : "GENERATED",
+    "sourceBindings" : [ "java.util.ArrayList", [ {
+      "target" : {
+        "scope" : "CLASS_POPULATION",
+        "className" : "MountainRange",
+        "fieldPath" : "",
+        "slot" : "CLASS_POPULATION",
+        "classDeclarationId" : "decl:94a8dd60-6d21-4a8b-b558-a146548af8be",
+        "contextClassName" : "",
+        "contextFieldPath" : "",
+        "contextClassDeclarationId" : ""
+      },
+      "recipe" : {
+        "providerId" : "wikidata",
+        "operationId" : "seed-list",
+        "parameters" : {
+          "@class" : "java.util.ImmutableCollections$Map1",
+          "ids" : "Q5451"
+        }
+      }
+    }, {
+      "target" : {
+        "scope" : "CLASS_IDENTITY",
+        "className" : "MountainRange",
+        "fieldPath" : "",
+        "slot" : "CLASS_IDENTITY",
+        "classDeclarationId" : "decl:94a8dd60-6d21-4a8b-b558-a146548af8be",
+        "contextClassName" : "",
+        "contextFieldPath" : "",
+        "contextClassDeclarationId" : ""
+      },
+      "recipe" : {
+        "providerId" : "wikidata",
+        "operationId" : "identifier",
+        "parameters" : {
+          "@class" : "java.util.ImmutableCollections$MapN"
+        }
+      }
+    }, {
+      "target" : {
+        "scope" : "CLASS_NAMES",
+        "className" : "MountainRange",
+        "fieldPath" : "",
+        "slot" : "CLASS_LABEL",
+        "classDeclarationId" : "decl:94a8dd60-6d21-4a8b-b558-a146548af8be",
+        "contextClassName" : "",
+        "contextFieldPath" : "",
+        "contextClassDeclarationId" : ""
+      },
+      "recipe" : {
+        "providerId" : "wikidata",
+        "operationId" : "label",
+        "parameters" : {
+          "@class" : "java.util.ImmutableCollections$MapN"
+        }
+      }
+    }, {
+      "target" : {
+        "scope" : "CLASS_NAMES",
+        "className" : "MountainRange",
+        "fieldPath" : "",
+        "slot" : "CLASS_ALIASES",
+        "classDeclarationId" : "decl:94a8dd60-6d21-4a8b-b558-a146548af8be",
+        "contextClassName" : "",
+        "contextFieldPath" : "",
+        "contextClassDeclarationId" : ""
+      },
+      "recipe" : {
+        "providerId" : "wikidata",
+        "operationId" : "aliases",
+        "parameters" : {
+          "@class" : "java.util.ImmutableCollections$MapN"
+        }
+      }
+    } ] ],
+    "canonical" : {
+      "@class" : "domain.config.CanonicalSpec",
+      "keyFields" : [ "java.util.ArrayList", [ ] ],
+      "reductions" : {
+        "@class" : "java.util.LinkedHashMap"
+      },
+      "missingKeyPolicy" : "INCOMPLETE_GROUP",
+      "duplicatePolicy" : [ "domain.config.CanonicalSpec$DuplicatePolicy", "KEEP_ONE" ],
+      "displayNameMode" : "LABEL",
+      "displayNameField" : "",
+      "displayNameTemplate" : "",
+      "labelLanguage" : "en",
+      "primaryListField" : ""
+    }
   }, {
     "@class" : "domain.config.GeneratedClassModel",
     "declarationId" : "decl:8db342e2-d3ef-4ec5-af3d-55189ba67383",
     "className" : "Desert",
+    "baseClassName" : "",
+    "discriminatorPid" : "",
+    "discriminatorQid" : "",
+    "subclassCondition" : {
+      "kind" : "NONE",
+      "includeDescendants" : false
+    },
+    "alias" : "",
+    "importedFrom" : "",
     "classKind" : "SOURCE",
+    "graphSource" : null,
+    "generationDepth" : 1,
+    "instanceMapping" : {
+      "@class" : "domain.config.FieldSourceMapping",
+      "sourceQid" : "",
+      "sourceLabel" : "",
+      "propertyPid" : "",
+      "propertyLabel" : "",
+      "qualifierPid" : "",
+      "qualifierLabel" : "",
+      "subjectField" : "",
+      "matchValueField" : "",
+      "matchRoleField" : "",
+      "inverseField" : "",
+      "direction" : "ITEM_TO_ROOT",
+      "requireLabel" : true,
+      "labelLanguage" : "en",
+      "valueLanguage" : "",
+      "requireSitelink" : false,
+      "limit" : 200,
+      "rankBy" : "",
+      "rankDescending" : true,
+      "productionKind" : "AUTO",
+      "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
+      "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+      "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+      "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+      "sourceType" : "SPARQL"
+    },
     "membership" : {
       "kind" : "EXPLICIT",
       "qids" : [ "java.util.ImmutableCollections$List12", [ "Q6583" ] ],
@@ -2716,10 +3201,57 @@
       "@class" : "domain.config.GeneratedFieldModel",
       "name" : "openMap",
       "type" : "MAP_VIEW",
+      "entityClassName" : "",
+      "unclassedEntity" : false,
       "cardinality" : "SINGLE",
+      "renderMode" : "AUTO",
+      "resultView" : {
+        "fields" : {
+          "map" : { },
+          "source" : { },
+          "contextSource" : { },
+          "reliefSource" : { },
+          "placeNamesSource" : { }
+        },
+        "fieldTabs" : [ {
+          "name" : "Map",
+          "fields" : [ "map" ]
+        }, {
+          "name" : "Details",
+          "fields" : [ "source", "contextSource", "reliefSource", "placeNamesSource" ]
+        } ]
+      },
+      "required" : false,
+      "filterOperator" : null,
+      "filterValue" : null,
+      "edgeMembership" : "INHERIT",
+      "unit" : "",
       "mapping" : {
         "@class" : "domain.config.FieldSourceMapping",
-        "productionKind" : "ON_DEMAND"
+        "sourceQid" : "",
+        "sourceLabel" : "",
+        "propertyPid" : "",
+        "propertyLabel" : "",
+        "qualifierPid" : "",
+        "qualifierLabel" : "",
+        "subjectField" : "",
+        "matchValueField" : "",
+        "matchRoleField" : "",
+        "inverseField" : "",
+        "direction" : "ITEM_TO_ROOT",
+        "requireLabel" : true,
+        "labelLanguage" : "en",
+        "valueLanguage" : "",
+        "requireSitelink" : false,
+        "limit" : 200,
+        "rankBy" : "",
+        "rankDescending" : true,
+        "productionKind" : "ON_DEMAND",
+        "allowedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "sourceType" : "SPARQL"
       },
       "sourceBindings" : [ "java.util.ArrayList", [ {
         "target" : {
@@ -2740,20 +3272,106 @@
           }
         }
       } ] ],
-      "resultView" : {
-        "fields" : {
-          "map" : { },
-          "source" : { },
-          "contextSource" : { },
-          "reliefSource" : { },
-          "placeNamesSource" : { }
-        },
-        "fieldTabs" : [
-          { "name" : "Map", "fields" : [ "map" ] },
-          { "name" : "Details", "fields" : [ "source", "contextSource", "reliefSource", "placeNamesSource" ] }
-        ]
+      "fields" : [ "java.util.ArrayList", [ ] ]
+    } ] ],
+    "seedQids" : [ "java.util.ArrayList", [ ] ],
+    "populationSource" : {
+      "providerId" : "wikidata",
+      "operationId" : "seed-list",
+      "parameters" : {
+        "@class" : "java.util.ImmutableCollections$Map1",
+        "ids" : "Q6583"
       }
-    } ] ]
+    },
+    "populationMode" : "GENERATED",
+    "sourceBindings" : [ "java.util.ArrayList", [ {
+      "target" : {
+        "scope" : "CLASS_POPULATION",
+        "className" : "Desert",
+        "fieldPath" : "",
+        "slot" : "CLASS_POPULATION",
+        "classDeclarationId" : "decl:8db342e2-d3ef-4ec5-af3d-55189ba67383",
+        "contextClassName" : "",
+        "contextFieldPath" : "",
+        "contextClassDeclarationId" : ""
+      },
+      "recipe" : {
+        "providerId" : "wikidata",
+        "operationId" : "seed-list",
+        "parameters" : {
+          "@class" : "java.util.ImmutableCollections$Map1",
+          "ids" : "Q6583"
+        }
+      }
+    }, {
+      "target" : {
+        "scope" : "CLASS_IDENTITY",
+        "className" : "Desert",
+        "fieldPath" : "",
+        "slot" : "CLASS_IDENTITY",
+        "classDeclarationId" : "decl:8db342e2-d3ef-4ec5-af3d-55189ba67383",
+        "contextClassName" : "",
+        "contextFieldPath" : "",
+        "contextClassDeclarationId" : ""
+      },
+      "recipe" : {
+        "providerId" : "wikidata",
+        "operationId" : "identifier",
+        "parameters" : {
+          "@class" : "java.util.ImmutableCollections$MapN"
+        }
+      }
+    }, {
+      "target" : {
+        "scope" : "CLASS_NAMES",
+        "className" : "Desert",
+        "fieldPath" : "",
+        "slot" : "CLASS_LABEL",
+        "classDeclarationId" : "decl:8db342e2-d3ef-4ec5-af3d-55189ba67383",
+        "contextClassName" : "",
+        "contextFieldPath" : "",
+        "contextClassDeclarationId" : ""
+      },
+      "recipe" : {
+        "providerId" : "wikidata",
+        "operationId" : "label",
+        "parameters" : {
+          "@class" : "java.util.ImmutableCollections$MapN"
+        }
+      }
+    }, {
+      "target" : {
+        "scope" : "CLASS_NAMES",
+        "className" : "Desert",
+        "fieldPath" : "",
+        "slot" : "CLASS_ALIASES",
+        "classDeclarationId" : "decl:8db342e2-d3ef-4ec5-af3d-55189ba67383",
+        "contextClassName" : "",
+        "contextFieldPath" : "",
+        "contextClassDeclarationId" : ""
+      },
+      "recipe" : {
+        "providerId" : "wikidata",
+        "operationId" : "aliases",
+        "parameters" : {
+          "@class" : "java.util.ImmutableCollections$MapN"
+        }
+      }
+    } ] ],
+    "canonical" : {
+      "@class" : "domain.config.CanonicalSpec",
+      "keyFields" : [ "java.util.ArrayList", [ ] ],
+      "reductions" : {
+        "@class" : "java.util.LinkedHashMap"
+      },
+      "missingKeyPolicy" : "INCOMPLETE_GROUP",
+      "duplicatePolicy" : [ "domain.config.CanonicalSpec$DuplicatePolicy", "KEEP_ONE" ],
+      "displayNameMode" : "LABEL",
+      "displayNameField" : "",
+      "displayNameTemplate" : "",
+      "labelLanguage" : "en",
+      "primaryListField" : ""
+    }
   } ] ],
   "selections" : [ "java.util.ArrayList", [ ] ],
   "entityKindRules" : [ "java.util.ArrayList", [ ] ],

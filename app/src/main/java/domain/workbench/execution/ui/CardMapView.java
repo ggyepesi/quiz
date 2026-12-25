@@ -3,6 +3,7 @@ package domain.workbench.execution.ui;
 import domain.config.DatasourceResultViews;
 import domain.config.OpenMapBinding;
 import domain.datasource.MapPictures;
+import domain.datasource.MapPictures.Viewport;
 import domain.datasource.api.MapViewOperation;
 import domain.datasource.api.SourceRuntimeServices;
 import objectview.field.FieldPath;
@@ -15,6 +16,7 @@ import objectview.utils.swing.CachedImage;
 import objectview.utils.swing.GridBagUtils;
 import objectview.utils.swing.SwingWindowActivation;
 import objectview.utils.swing.WrapLayout;
+import process.swing.Dialogs;
 
 import javax.swing.ButtonGroup;
 import javax.swing.JButton;
@@ -28,16 +30,22 @@ import javax.swing.JScrollPane;
 import javax.swing.JToggleButton;
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
-import javax.swing.WindowConstants;
 import java.awt.BorderLayout;
-import java.awt.Dialog;
+import java.awt.Cursor;
 import java.awt.FlowLayout;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.GraphicsEnvironment;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
+import java.awt.Point;
+import java.awt.RenderingHints;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
+import java.awt.geom.Rectangle2D;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutionException;
@@ -46,7 +54,6 @@ import java.util.function.Supplier;
 /** Shows a registered map result as an ordinary image in the expanded card field. */
 final class CardMapView extends JPanel {
     private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(CardMapView.class);
-    private static final int FIT_ZOOM = 100;
     private static final int MAX_ZOOM = 300;
     private static final int ZOOM_STEP = 25;
     private final JPanel mapPanel = new JPanel(new BorderLayout());
@@ -74,7 +81,7 @@ final class CardMapView extends JPanel {
     private String selectedExtent = "";
     private Display currentDisplay;
     private MapChoice currentChoice;
-    private int zoomPercent = FIT_ZOOM;
+    private Viewport viewport = Viewport.FIT;
     private boolean restoringAppearance;
     private Card resultCard;
     private Map<String, Object> shownValues = Map.of();
@@ -124,7 +131,7 @@ final class CardMapView extends JPanel {
         mapPanel.add(sources, BorderLayout.SOUTH);
         add(mapPanel, BorderLayout.CENTER);
         if (initial == null) loadExtent(request.extent());
-        else showDisplay(initial.display(), initial.choice(), initial.zoom());
+        else showDisplay(initial.display(), initial.choice(), initial.viewport());
     }
 
     private void configureAppearance(JPanel controls) {
@@ -169,7 +176,7 @@ final class CardMapView extends JPanel {
         if (restoringAppearance || choice == null) return;
         if (currentChoice != null && choice.resource().equals(currentChoice.layer())) return;
         selectDrawnLayer();
-        loadExtent(selectedExtent, zoomPercent, choice.resource());
+        loadExtent(selectedExtent, viewport, choice.resource());
     }
 
     private void selectDrawnLayer() {
@@ -196,9 +203,9 @@ final class CardMapView extends JPanel {
         zoomControls.setOpaque(false);
         zoomControls.setVisible(false);
         zoomControls.add(new JLabel("Zoom"));
-        addZoomButton(zoomOut, "Zoom out", () -> changeZoom(zoomPercent - ZOOM_STEP));
-        addZoomButton(resetZoom, "Reset zoom", () -> changeZoom(FIT_ZOOM));
-        addZoomButton(zoomIn, "Zoom in", () -> changeZoom(zoomPercent + ZOOM_STEP));
+        addZoomButton(zoomOut, "Zoom out", () -> changeZoom(viewport.zoomPercent() - ZOOM_STEP));
+        addZoomButton(resetZoom, "Reset zoom", () -> changeZoom(Viewport.FIT.zoomPercent()));
+        addZoomButton(zoomIn, "Zoom in", () -> changeZoom(viewport.zoomPercent() + ZOOM_STEP));
     }
 
     private void addZoomButton(JButton button, String label, Runnable action) {
@@ -209,21 +216,22 @@ final class CardMapView extends JPanel {
     }
 
     private void changeZoom(int zoom) {
-        if (currentChoice != null) loadExtent(currentChoice.extent(), zoom);
+        if (currentChoice != null) loadExtent(currentChoice.extent(), viewport.withZoom(zoom));
     }
 
     private void updateZoomControls(boolean loading) {
         zoomControls.setVisible(currentDisplay != null);
+        int zoomPercent = viewport.zoomPercent();
         resetZoom.setText(zoomPercent + "%");
-        resetZoom.setEnabled(!loading && zoomPercent != FIT_ZOOM);
-        zoomOut.setEnabled(!loading && zoomPercent > FIT_ZOOM);
+        resetZoom.setEnabled(!loading && zoomPercent != Viewport.FIT.zoomPercent());
+        zoomOut.setEnabled(!loading && zoomPercent > Viewport.FIT.zoomPercent());
         zoomIn.setEnabled(!loading && zoomPercent < MAX_ZOOM);
     }
 
-    private record Display(MapViewOperation.Result map, CachedImage image,
+    private record Display(MapViewOperation.Result map, CachedImage image, CachedImage fittedImage,
                            List<MapViewOperation.Extent> extents, boolean showNames) { }
 
-    private record OpenedMap(Display display, MapChoice choice, int zoom) { }
+    private record OpenedMap(Display display, MapChoice choice, Viewport viewport) { }
 
     private record LayerChoice(String resource, String label) {
         @Override public String toString() { return label; }
@@ -232,14 +240,14 @@ final class CardMapView extends JPanel {
     private record MapChoice(String extent, MapViewOperation.Appearance appearance, String layer) { }
 
     private void loadExtent(String extent) {
-        loadExtent(extent, zoomPercent);
+        loadExtent(extent, viewport);
     }
 
-    private void loadExtent(String extent, int zoom) {
-        loadExtent(extent, zoom, currentChoice == null ? "" : currentChoice.layer());
+    private void loadExtent(String extent, Viewport view) {
+        loadExtent(extent, view, currentChoice == null ? "" : currentChoice.layer());
     }
 
-    private void loadExtent(String extent, int zoom, String layer) {
+    private void loadExtent(String extent, Viewport view, String layer) {
         cancel();
         var choice = (MapViewOperation.BackgroundChoice) background.getSelectedItem();
         var overlay = (MapViewOperation.OverlayChoice) overlays.getSelectedItem();
@@ -255,14 +263,16 @@ final class CardMapView extends JPanel {
         showStatus("Opening map…");
         worker = new SwingWorker<>() {
             @Override protected Display doInBackground() throws Exception {
-                if (reuse != null) return new Display(reuse.map(), MapPictures.cardImage(reuse.map(), showNames, zoom),
-                        reuse.extents(), showNames);
+                if (reuse != null) {
+                    var fit = reuse.showNames() == showNames ? reuse.fittedImage() : MapPictures.cardImage(reuse.map(), showNames);
+                    return display(reuse.map(), fit, reuse.extents(), showNames, view);
+                }
                 var runtime = services.get();
                 var method = OpenMapBinding.selectGeometryLayer(request.method(), request.geometryLayers(), requested.layer());
                 var map = method.open(request.argument(), extent, appearance, context, runtime);
                 if (map == null) return null;
-                return new Display(map, MapPictures.cardImage(map, showNames, zoom),
-                        method.extents(request.argument(), runtime), showNames);
+                return display(map, MapPictures.cardImage(map, showNames), method.extents(request.argument(), runtime),
+                        showNames, view);
             }
 
             @Override protected void done() {
@@ -274,7 +284,7 @@ final class CardMapView extends JPanel {
                         showFailure(requested.layer().isEmpty() ? "No map available."
                                 : "No map in this layer for " + request.title() + ".");
                     } else {
-                        showDisplay(display, requested, zoom);
+                        showDisplay(display, requested, view);
                     }
                 } catch (ExecutionException unavailable) {
                     LOG.warn("Could not open map for {}", request.title(), unavailable.getCause());
@@ -287,13 +297,19 @@ final class CardMapView extends JPanel {
         worker.execute();
     }
 
-    private void showDisplay(Display display, MapChoice choice, int zoom) {
+    private static Display display(MapViewOperation.Result map, CachedImage fit, List<MapViewOperation.Extent> extents,
+            boolean showNames, Viewport viewport) throws Exception {
+        var image = viewport.zoomPercent() == Viewport.FIT.zoomPercent() ? fit : MapPictures.cardImage(map, showNames, viewport);
+        return new Display(map, image, fit, extents, showNames);
+    }
+
+    private void showDisplay(Display display, MapChoice choice, Viewport view) {
         currentDisplay = display;
         var map = display.map();
         var drawnLayer = map.geometryLayer();
         currentChoice = new MapChoice(choice.extent(), choice.appearance(), drawnLayer == null ? "" : drawnLayer);
         selectedExtent = choice.extent();
-        zoomPercent = zoom;
+        viewport = view;
         selectDrawnLayer();
         restoreDrawnAppearance();
         layers.setEnabled(layers.getItemCount() > 0);
@@ -331,6 +347,7 @@ final class CardMapView extends JPanel {
             selectedExtent = currentChoice.extent();
             restoreDrawnAppearance();
         }
+        if (image.getComponentCount() != 0 && image.getComponent(0) instanceof PannableMapImage pane) pane.clearPreview();
         layers.setEnabled(layers.getItemCount() > 0);
         updateZoomControls(false);
         showStatus(message);
@@ -384,8 +401,9 @@ final class CardMapView extends JPanel {
                 .map(MapViewOperation.Extent::label).findFirst().orElse("Map");
         String title = request.title() + " — " + extentLabel;
         try {
-            var pane = new ImagePane(title, null, display.image(), true, false,
-                    ImagePane.ImageKind.FULL, ImagePane.LoadPolicy.IMMEDIATE);
+            var pane = fullSize && viewport.zoomPercent() > Viewport.FIT.zoomPercent()
+                    ? new PannableMapImage(title, display)
+                    : new ImagePane(title, null, display.image(), true, false, ImagePane.ImageKind.FULL, ImagePane.LoadPolicy.IMMEDIATE);
             if (fullSize) {
                 var source = display.image();
                 pane.setDisplayCap(Math.max(source.getFullImageWidth(), source.getFullImageHeight()));
@@ -403,9 +421,8 @@ final class CardMapView extends JPanel {
     private void openFullSizeMap(ImagePane pane) {
         if (fullSize || currentDisplay == null || GraphicsEnvironment.isHeadless()) return;
         var view = new CardMapView(request, services, context, false, () -> {},
-                new OpenedMap(currentDisplay, currentChoice, zoomPercent));
-        var window = new JDialog(SwingUtilities.getWindowAncestor(this), pane.getTitle(), Dialog.ModalityType.MODELESS);
-        window.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
+                new OpenedMap(currentDisplay, currentChoice, viewport));
+        var window = Dialogs.inspectionWindow(this, pane.getTitle());
         window.setContentPane(new JScrollPane(view));
         window.addWindowListener(new WindowAdapter() {
             @Override public void windowClosed(WindowEvent event) {
@@ -420,6 +437,80 @@ final class CardMapView extends JPanel {
                 Math.min(window.getHeight(), bounds.height - insets.top - insets.bottom));
         window.setLocationRelativeTo(pane);
         SwingWindowActivation.showAndFocus(window);
+    }
+
+    private final class PannableMapImage extends ImagePane {
+        private final java.awt.Image fittedImage;
+        private final String frame;
+        private Point pressed;
+        private Viewport preview;
+
+        PannableMapImage(String title, Display display) throws Exception {
+            super(title, null, display.image(), true, false, ImageKind.FULL, LoadPolicy.IMMEDIATE);
+            fittedImage = display.fittedImage().getFullImage();
+            frame = display.map().viewBox();
+            setCursor(Cursor.getPredefinedCursor(Cursor.MOVE_CURSOR));
+            var pan = new MouseAdapter() {
+                @Override public void mousePressed(MouseEvent event) {
+                    if (worker == null && SwingUtilities.isLeftMouseButton(event)) pressed = event.getPoint();
+                }
+
+                @Override public void mouseDragged(MouseEvent event) {
+                    if (pressed == null || worker != null) return;
+                    double dx = event.getX() - pressed.x, dy = event.getY() - pressed.y;
+                    if (preview == null && Math.hypot(dx, dy) < 5) return;
+                    preview = viewport.dragged(dx, dy, MapPictures.fittedFrame(frame, canvas()));
+                    repaint();
+                }
+
+                @Override public void mouseReleased(MouseEvent event) {
+                    if (pressed == null || !SwingUtilities.isLeftMouseButton(event)) return;
+                    pressed = null;
+                    if (worker == null && preview != null && !preview.equals(viewport)) {
+                        loadExtent(currentChoice.extent(), preview);
+                    } else {
+                        clearPreview();
+                    }
+                }
+            };
+            addMouseListener(pan);
+            addMouseMotionListener(pan);
+        }
+
+        private Rectangle2D canvas() {
+            double width = fittedImage.getWidth(null), height = fittedImage.getHeight(null);
+            double scale = Math.min(getWidth() / width, getHeight() / height);
+            return new Rectangle2D.Double(0, 0, width * scale, height * scale);
+        }
+
+        private void clearPreview() {
+            preview = null;
+            repaint();
+        }
+
+        @Override protected void paintComponent(Graphics graphics) {
+            if (preview == null) {
+                super.paintComponent(graphics);
+                return;
+            }
+            // Translate the already loaded fit image during the gesture.
+            // Releasing draws the selected area at full quality.
+            var drawing = (Graphics2D) graphics.create();
+            try {
+                var canvas = canvas();
+                var fittedFrame = MapPictures.fittedFrame(frame, canvas);
+                double zoom = preview.magnification();
+                drawing.clip(canvas);
+                drawing.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+                drawing.translate(canvas.getCenterX() - zoom * (canvas.getCenterX() + preview.panX() * fittedFrame.getWidth()),
+                        canvas.getCenterY() - zoom * (canvas.getCenterY() + preview.panY() * fittedFrame.getHeight()));
+                drawing.scale(zoom * canvas.getWidth() / fittedImage.getWidth(null),
+                        zoom * canvas.getHeight() / fittedImage.getHeight(null));
+                drawing.drawImage(fittedImage, 0, 0, null);
+            } finally {
+                drawing.dispose();
+            }
+        }
     }
 
     private void showImage(JComponent component) {
@@ -443,7 +534,7 @@ final class CardMapView extends JPanel {
                 button.setSelected(choice.id().equals(selectedExtent));
                 button.addActionListener(event -> {
                     if (button.isSelected() && !choice.id().equals(selectedExtent)) {
-                        loadExtent(choice.id(), FIT_ZOOM);
+                        loadExtent(choice.id(), Viewport.FIT);
                     }
                 });
                 group.add(button);

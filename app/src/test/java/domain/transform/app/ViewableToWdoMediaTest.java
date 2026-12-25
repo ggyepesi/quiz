@@ -2,6 +2,8 @@ package domain.transform.app;
 
 import objectview.media.ImagePane;
 import objectview.utils.swing.CachedImage;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import objectview.ViewableAdapter;
 import domain.runtime.WikidataDynamicObject;
@@ -21,10 +23,18 @@ import static org.junit.jupiter.api.Assumptions.assumeFalse;
  */
 class ViewableToWdoMediaTest {
 
-    static {
-        // Lazy so ImagePane construction doesn't render; it still needs a display for
-        // its static JFrame, so the test itself skips when truly headless (see below).
-        System.setProperty("objectview.lazyImages", "true");
+    private static String previousLazyImages;
+
+    // Lazy so ImagePane construction doesn't render; it still needs a display for its
+    // static JFrame, so the test itself skips when truly headless (see below). The
+    // property is JVM-wide: restore it, or every later test's ImagePane stays unloaded.
+    @BeforeAll static void lazyImages() {
+        previousLazyImages = System.setProperty("objectview.lazyImages", "true");
+    }
+
+    @AfterAll static void restoreImages() {
+        if (previousLazyImages == null) System.clearProperty("objectview.lazyImages");
+        else System.setProperty("objectview.lazyImages", previousLazyImages);
     }
 
     /** A minimal hand-written Viewable with one image field and a list of images. */
