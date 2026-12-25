@@ -2,8 +2,10 @@
   import QuizPrompt from './QuizPrompt.svelte';
   import RoundActions from './RoundActions.svelte';
   import QuizHint from './QuizHint.svelte';
+  import QuizPromptProblem from './QuizPromptProblem.svelte';
+  import { promptRecovery } from './promptRecovery.svelte.js';
 
-  let { game, replay, leave, yesNo, nextNode } = $props();
+  let { game, replay, leave, yesNo, nextNode, finish = null } = $props();
   let index = $state(0);
   let path = $state([]);
   let answer = $state(null);
@@ -12,6 +14,8 @@
   let guessText = $state('');
   let feedback = $state('');
   let checking = $state(false);
+  let skipped = $state(0);
+  const recovery = promptRecovery();
 
   const round = $derived(game.rounds[index]);
   const canGuess = $derived(!yesNo && !!game.nodeChoices?.length);
@@ -33,11 +37,13 @@
   }
 
   async function extend(guess) {
-    if (checking || complete) return;
+    if (checking || complete || recovery.current) return;
+    const activeRound = index;
     checking = true;
     feedback = '';
     try {
       const { step } = await nextNode([round.startNode, ...path.map((step) => step.toNode)], round.endNode, guess);
+      if (activeRound !== index) return;
       if (!step) {
         feedback = 'Dead end. Undo a step to try another route.';
         return;
@@ -46,9 +52,9 @@
       guessText = '';
       feedback = step.toNode === round.endNode ? 'Path complete.' : guess ? '' : 'Next node revealed.';
     } catch (failure) {
-      feedback = failure.message;
+      if (activeRound === index) recovery.report({ message: failure.message, retry: () => extend(guess) });
     } finally {
-      checking = false;
+      if (activeRound === index) checking = false;
     }
   }
 
@@ -71,6 +77,8 @@
   }
 
   function advance() {
+    recovery.clear();
+    checking = false;
     index++;
     path = [];
     answer = null;
@@ -78,6 +86,12 @@
     hintShown = false;
     guessText = '';
     feedback = '';
+    if (index === game.rounds.length) finish?.('Trial complete.');
+  }
+
+  function skipRound() {
+    skipped++;
+    advance();
   }
 </script>
 
@@ -85,16 +99,20 @@
   <p class="progress">Round {index + 1} of {game.rounds.length}</p>
   <section class="game" aria-labelledby="connection-question">
     <h2 id="connection-question">{yesNo ? 'Are these two connected?' : 'How are these two connected?'}</h2>
-    <div class="cards">
-      <div class="card">
-        <QuizPrompt fields={round.start} />
-        {#if hintShown && round.startHint}<QuizHint field={round.startHint} />{/if}
+    {#key index}
+      <div class="cards" inert={!!recovery.current}>
+        <div class="card">
+          <QuizPrompt fields={round.start} onFailure={recovery.report} />
+          {#if hintShown && round.startHint}<QuizHint field={round.startHint} />{/if}
+        </div>
+        <div class="card">
+          <QuizPrompt fields={round.end} onFailure={recovery.report} />
+          {#if hintShown && round.endHint}<QuizHint field={round.endHint} />{/if}
+        </div>
       </div>
-      <div class="card">
-        <QuizPrompt fields={round.end} />
-        {#if hintShown && round.endHint}<QuizHint field={round.endHint} />{/if}
-      </div>
-    </div>
+    {/key}
+    <QuizPromptProblem {recovery} skip={skipRound} {leave} skipLabel="Skip round" />
+    {#if skipped}<p role="status">Rounds skipped: {skipped}</p>{/if}
     {#if yesNo && answered}
       <p role="status">
         {#if answer !== null}{answer === connected ? 'Correct.' : 'Incorrect.'}{/if}
@@ -113,7 +131,7 @@
         {/each}
       </ol>
     {/if}
-    {#if canGuess && !complete}
+    {#if canGuess && !complete && !recovery.current}
       <form class="next-node" onsubmit={submitGuess}>
         <label for="next-connection-node">Next node</label>
         <input id="next-connection-node" list="connection-nodes" bind:value={guessText} autocomplete="off" disabled={checking} />
@@ -124,22 +142,24 @@
       </form>
     {/if}
     {#if feedback}<p role="status">{feedback}</p>{/if}
-    <RoundActions reveal={(yesNo ? answered : complete || checking) ? null : showAnswer}
-      hint={!hintShown && (round.startHint || round.endHint) && !(yesNo ? answered : complete || checking) ? () => hintShown = true : null}
-      advance={(!yesNo || answered) && !checking ? advance : null}
-      advanceLabel={index + 1 < game.rounds.length ? 'Next round' : 'Finish'}>
-      {#if yesNo}
-        {#if !answered}
-          <button onclick={() => choose(true)}>Yes</button>
-          <button onclick={() => choose(false)}>No</button>
+    {#if !recovery.current}
+      <RoundActions reveal={(yesNo ? answered : complete || checking) ? null : showAnswer}
+        hint={!hintShown && (round.startHint || round.endHint) && !(yesNo ? answered : complete || checking) ? () => hintShown = true : null}
+        advance={(!yesNo || answered) && !checking ? advance : null}
+        advanceLabel={index + 1 < game.rounds.length ? 'Next round' : finish ? 'Finish trial' : 'Finish'}>
+        {#if yesNo}
+          {#if !answered}
+            <button onclick={() => choose(true)}>Yes</button>
+            <button onclick={() => choose(false)}>No</button>
+          {/if}
+        {:else}
+          <button onclick={revealNext} disabled={complete || checking}>Reveal next node</button>
+          {#if canGuess}
+            <button onclick={undo} disabled={checking || shown || !path.length}>Undo last step</button>
+          {/if}
         {/if}
-      {:else}
-        <button onclick={revealNext} disabled={complete || checking}>Reveal next node</button>
-        {#if canGuess}
-          <button onclick={undo} disabled={checking || shown || !path.length}>Undo last step</button>
-        {/if}
-      {/if}
-    </RoundActions>
+      </RoundActions>
+    {/if}
   </section>
 {:else}
   <p>All rounds complete.</p>

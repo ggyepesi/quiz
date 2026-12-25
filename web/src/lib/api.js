@@ -137,11 +137,13 @@ export function getOrderingQuiz(
 async function quizRequest(path, options = {}) {
   const response = await fetch(`${apiBase()}${path}`, { cache: 'no-store', ...options,
     headers: { 'ngrok-skip-browser-warning': '1', ...options.headers } });
-  if (response.status === 401) {
-    throw new Error('Check the editor username and password.');
-  }
   const result = await response.json().catch(() => null);
-  if (!response.ok || result === null) throw new Error(result?.error ?? 'Could not reach the quiz service.');
+  if (!response.ok || result === null) {
+    const error = new Error(response.status === 401 ? 'Check the editor username and password.'
+      : result?.error ?? 'Could not reach the quiz service.');
+    error.status = response.status;
+    throw error;
+  }
   return result;
 }
 
@@ -163,12 +165,14 @@ export function getBlindMapLayer(url) {
   }
   return blindMapLayers.get(url);
 }
+const postQuiz = (url, body) => quizRequest(url, {
+  method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+});
+export const tryQuiz = (definition) => postQuiz('/api/quiz-setup/try', definition);
 export const nextSavedQuizNode = (domain, name, path, endNode, guess) =>
-  quizRequest('/api/saved-quizzes/next-node', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ domain, name, path, endNode, guess })
-  });
+  postQuiz('/api/saved-quizzes/next-node', { domain, name, path, endNode, guess });
+export const nextTrialQuizNode = (trial, path, endNode, guess) =>
+  postQuiz('/api/saved-quizzes/next-node', { trial, path, endNode, guess });
 const editSavedQuiz = (path, method, credentials, jsonBody) => quizRequest(path, {
   method,
   // Use the credentials from the form and let it handle any authentication error.

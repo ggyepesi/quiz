@@ -3,10 +3,12 @@
   import QuizPrompt from './QuizPrompt.svelte';
   import RoundActions from './RoundActions.svelte';
   import QuizHint from './QuizHint.svelte';
+  import QuizPromptProblem from './QuizPromptProblem.svelte';
+  import { promptRecovery } from './promptRecovery.svelte.js';
 
   const ROUND = 4;
   const COLORS = ['#34a853', '#1a73e8', '#d93025', '#9334e6', '#e8710a', '#0891b2', '#b8860b'];
-  let { game, replay, leave } = $props();
+  let { game, replay, leave, finish = null } = $props();
   let roundIdx = $state(0);
   let left = $state([]);
   let right = $state([]);
@@ -15,6 +17,8 @@
   let wrong = $state(null);
   let score = $state(0);
   let shown = $state(false);
+  let skipped = $state(0);
+  const recovery = promptRecovery();
 
   const roundCount = $derived(Math.ceil(game.pairs.length / ROUND));
   const roundSolved = $derived(left.length > 0 && left.every((item) => item.matched));
@@ -32,24 +36,27 @@
 
   function setupRound(idx) {
     const slice = game.pairs.slice(idx * ROUND, idx * ROUND + ROUND);
-    left = slice.map((p) => ({ prompts: p.prompts, answer: p.answer, hint: p.hint, hintShown: false, matched: false, color: null }));
-    right = shuffle(slice).map((pair) => ({
-      answer: pair.answer, fields: pair.answerFields, matched: false, color: null
-    }));
+    left = slice.map((p, index) => ({ prompts: p.prompts, answer: p.answer, hint: p.hint,
+      number: index + 1, hintShown: false, matched: false, scored: false, color: null }));
+    recovery.clear();
+    right = shuffle(slice.map((pair, index) => ({
+      answer: pair.answer, fields: pair.answerFields, number: index + 1, matched: false, color: null
+    })));
     selected = null;
     wrong = null;
     shown = false;
   }
 
   function clickLeft(i) {
-    if (left[i].matched) return;
+    if (left[i].matched || recovery.current) return;
     selected = selected === i ? null : i;
   }
 
   function clickRight(j) {
-    if (right[j].matched || selected === null) return;
+    if (right[j].matched || selected === null || recovery.current) return;
     if (left[selected].answer === right[j].answer) {
       matchPair(left[selected], right[j]);
+      left[selected].scored = true;
       score++;
       selected = null;
     } else {
@@ -64,9 +71,8 @@
 
   function matchPair(prompt, answer) {
     const color = COLORS[colorIdx++ % COLORS.length];
-    const pair = left.indexOf(prompt) + 1;
-    Object.assign(prompt, { matched: true, color, pair });
-    Object.assign(answer, { matched: true, color, pair });
+    Object.assign(prompt, { matched: true, color });
+    Object.assign(answer, { matched: true, color, pair: prompt.number });
   }
 
   function showAnswer() {
@@ -81,6 +87,22 @@
   function next() {
     roundIdx++;
     if (roundIdx < roundCount) setupRound(roundIdx);
+    else finish?.(`Trial complete. Pairs matched: ${score}.`);
+  }
+
+  function skipPair(item) {
+    recovery.remove(item);
+    const candidates = item.matched
+      ? right.filter(pair => pair.pair === item.number)
+      : right.filter(pair => !pair.matched && pair.answer === item.answer);
+    const answer = candidates.find(pair => pair.number === item.number) ?? candidates[0];
+    if (answer) right.splice(right.indexOf(answer), 1);
+    left.splice(left.indexOf(item), 1);
+    if (item.scored) score--;
+    skipped++;
+    selected = null;
+    wrong = null;
+    if (!left.length) next();
   }
 
 </script>
@@ -88,7 +110,7 @@
 {#if done}
   <div class="results">
     <div class="big">{score} matched</div>
-    <p class="hint">Nicely paired!</p>
+    <p class="hint">{skipped ? `Pairs skipped: ${skipped}` : 'Nicely paired!'}</p>
     <div class="row">
       <button class="primary" onclick={replay}>Play again</button>
       <button class="ghost" onclick={leave}>Saved quizzes</button>
@@ -98,9 +120,11 @@
   <p class="progress">Round {roundIdx + 1} of {roundCount} · Matched {score}</p>
   <div class="board">
     <p class="ask">Match each item to its <strong>{game.ask}</strong></p>
-    <div class="cols">
+    <QuizPromptProblem {recovery} skip={skipPair} {leave} skipLabel="Skip pair" />
+    {#if skipped}<p role="status">Pairs skipped: {skipped}</p>{/if}
+    <div class="cols" inert={!!recovery.current}>
       <div class="col">
-        {#each left as item, i}
+        {#each left as item, i (item)}
           <!-- a div (not button) so the corner zoom button can nest: click
                the cell to select, click ⛶ to zoom -->
           <div
@@ -114,14 +138,14 @@
             onclick={(event) => { if (!event.target.closest('a, button')) clickLeft(i); }}
             onkeydown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); clickLeft(i); } }}
           >
-            <QuizPrompt fields={item.prompts} compact />
-            {#if shown}<span class="pair-number">Pair {item.pair}</span>{/if}
+            <QuizPrompt fields={item.prompts} compact onFailure={(issue) => recovery.report(issue, item)} />
+            {#if shown}<span class="pair-number">Pair {item.number}</span>{/if}
           </div>
           {#if item.hintShown}<QuizHint field={item.hint} />{/if}
         {/each}
       </div>
       <div class="col">
-        {#each right as item, j}
+        {#each right as item, j (item)}
           <div
             class="cell answer-cell"
             class:matched={item.matched}
@@ -145,9 +169,11 @@
     </div>
 
     {#if shown}<p role="status">Matching pairs shown.</p>{/if}
-    <RoundActions reveal={roundSolved ? null : showAnswer} advance={roundSolved ? next : null}
-      hint={left[selected]?.hint && !left[selected].hintShown ? () => left[selected].hintShown = true : null}
-      advanceLabel={roundIdx + 1 < roundCount ? 'Next round' : 'See results'} />
+    {#if !recovery.current}
+      <RoundActions reveal={roundSolved ? null : showAnswer} advance={roundSolved ? next : null}
+        hint={left[selected]?.hint && !left[selected].hintShown ? () => left[selected].hintShown = true : null}
+        advanceLabel={roundIdx + 1 < roundCount ? 'Next round' : finish ? 'Finish trial' : 'See results'} />
+    {/if}
   </div>
 {/if}
 

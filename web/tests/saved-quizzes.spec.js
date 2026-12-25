@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 
 test('a viewBox-only flag has a contrasting background in a quiz and when zoomed', async ({ page }) => {
   const flagUrl = '/norway-flag.svg';
+  let starts = 0;
   await page.route(`**${flagUrl}`, route => route.fulfill({
     contentType: 'image/svg+xml',
     body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 22 16"><rect width="22" height="16" fill="white"/><rect y="5" width="22" height="11" fill="red"/></svg>'
@@ -10,7 +11,9 @@ test('a viewBox-only flag has a contrasting background in a quiz and when zoomed
     { domain: 'Countries', quizzes: [{ name: 'Flags', className: 'Country', mode: 'ABCD' }] }
   ] }));
   await page.route('**/api/quiz-setup', route => route.fulfill({ json: { formats: [{ mode: 'ABCD', label: 'ABCD' }] } }));
-  await page.route('**/api/saved-quizzes/play?**', route => route.fulfill({ json: { questions: [{
+  await page.route('**/api/saved-quizzes/play?**', route => ++starts === 1
+    ? route.fulfill({ status: 503, json: { error: 'Could not open Flags.' } })
+    : route.fulfill({ json: { questions: [{
     prompts: [{ name: 'currentFlag', kind: 'image', url: flagUrl }],
     options: ['Svalbard and Jan Mayen', 'Denmark'],
     answer: 'Svalbard and Jan Mayen'
@@ -18,6 +21,9 @@ test('a viewBox-only flag has a contrasting background in a quiz and when zoomed
 
   await page.goto('/play');
   await page.getByRole('button', { name: 'Flags Country' }).click();
+  await expect(page.getByRole('alert')).toHaveText('Could not open Flags.');
+  await expect(page.getByRole('button', { name: 'Choose another quiz' })).toBeVisible();
+  await page.getByRole('button', { name: 'Retry' }).click();
   const zoom = page.getByRole('button', { name: 'Zoom image' });
   const image = zoom.locator('img');
   await expect(image).toHaveJSProperty('complete', true);
@@ -52,6 +58,8 @@ test('a quiz image carousel can move past a failed download', async ({ page }) =
   await page.getByRole('button', { name: 'Flags Country' }).click();
   const status = page.getByText('Couldn’t load image', { exact: true });
   await expect(status).toBeVisible();
+  await expect(page.getByRole('alert')).toContainText('Couldn’t load the prompt image for Flags.');
+  await page.getByRole('button', { name: 'Keep question' }).click();
   await page.getByRole('button', { name: 'next', exact: true }).click();
   await expect(status).toHaveCount(0);
   await expect(page.locator(`img[src="${available}"]`)).toBeVisible();
@@ -416,7 +424,7 @@ for (const [mode, label] of [['SIX_DEGREES', 'Six Degrees'], ['CONNECTIVITY', 'C
           expect(saved.hintField).toBe('kind');
           return route.fulfill({ status: 201, json: { quiz: saved, count: yesNo ? 2 : 1 } });
         case '/api/saved-quizzes':
-          return route.fulfill({ json: [{ domain: 'Mythology', quizzes: [saved] }] });
+          return route.fulfill({ json: saved ? [{ domain: 'Mythology', quizzes: [saved] }] : [] });
         case '/api/saved-quizzes/play': {
           const rounds = [{ start: [display('A')], end: [display('C')], startNode: 'a', endNode: 'c', steps,
             startHint: { name: 'Character type', kind: 'text', value: 'Mortal' },
@@ -529,3 +537,142 @@ for (const [mode, label] of [['SIX_DEGREES', 'Six Degrees'], ['CONNECTIVITY', 'C
     await expect(page.getByText('All rounds complete.')).toBeVisible();
   });
 }
+
+test('editing a saved quiz tries the draft, handles clue errors and returns to it', async ({ page }) => {
+  const original = {
+    name: 'Element symbols', description: 'First description', className: 'Element',
+    mode: 'ABCD', size: 2, group: '', queryFields: ['symbol'], answerFields: ['name']
+  };
+  let saved = original;
+  let trialRequests = 0;
+  let saves = 0;
+  let imageRequests = 0;
+  const clueUrl = '/trial-symbol.svg';
+  const unavailableUrl = '/missing-trial-clue.svg';
+  await page.route(`**${clueUrl}`, route => ++imageRequests === 1
+    ? route.fulfill({ status: 503 })
+    : route.fulfill({ contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="60" height="40"><text x="0" y="20">He</text></svg>' }));
+  await page.route(`**${unavailableUrl}`, route => route.fulfill({ status: 503 }));
+  await page.route('**/api/**', route => {
+    switch (new URL(route.request().url()).pathname) {
+      case '/api/quiz-setup':
+        return route.fulfill({ json: {
+          domains: [{ name: 'Periodic Table', types: ['Periodic Table:Element'] }],
+          formats: [{ mode: 'ABCD', label: 'ABCD', defaultSize: 10, min: 1, max: 50 }]
+        } });
+      case '/api/fields':
+        return route.fulfill({ json: [
+          { name: 'symbol', label: 'Symbol', kind: 'text' },
+          { name: 'name', label: 'Name', kind: 'text' }
+        ] });
+      case '/api/groups': return route.fulfill({ json: null });
+      case '/api/dimensions': return route.fulfill({ json: [] });
+      case '/api/saved-quizzes':
+        return route.fulfill({ json: [{ domain: 'Periodic Table', quizzes: [saved] }] });
+      case '/api/quiz-setup/try': {
+        expect(route.request().postDataJSON()).toEqual({
+          domain: 'Periodic Table',
+          quiz: { ...original, name: 'Identify elements', description: 'Draft description' }
+        });
+        expect(route.request().headers().authorization).toBeUndefined();
+        if (++trialRequests === 1) {
+          return route.fulfill({ status: 503, json: { error: 'Could not start the trial.' } });
+        }
+        return route.fulfill({ json: { game: { ask: 'Name', questions: [
+          { prompts: [{ name: 'symbol', kind: 'image', url: unavailableUrl }],
+            options: ['Hydrogen', 'Helium'], answer: 'Hydrogen' },
+          { prompts: [{ name: 'symbol', kind: 'image', url: clueUrl }],
+            options: ['Hydrogen', 'Helium'], answer: 'Helium' }
+        ] } } });
+      }
+      case '/api/quiz-setup/save': {
+        const { original: previous, quiz } = route.request().postDataJSON();
+        expect(previous).toEqual(original);
+        expect(route.request().headers().authorization).toBe('Basic ' + Buffer.from('builder:editor').toString('base64'));
+        saves++;
+        saved = quiz;
+        return route.fulfill({ status: 200, json: { quiz, count: 2 } });
+      }
+      default: return route.fulfill({ status: 404 });
+    }
+  });
+
+  await page.goto('/configure');
+  const picker = page.getByRole('combobox', { name: 'Saved quiz', exact: true });
+  const name = page.getByLabel('Quiz name', { exact: true });
+  const description = page.getByLabel('Description', { exact: true });
+  await picker.selectOption(original.name);
+  await expect(description).toHaveValue(original.description);
+  await expect(page.getByLabel('Questions', { exact: true })).toHaveValue('2');
+  await name.fill('Identify elements');
+  await description.fill('Draft description');
+  await page.getByRole('button', { name: 'Try quiz', exact: true }).click();
+  await expect(page.getByRole('alert')).toHaveText('Could not start the trial.');
+  await expect(page.getByRole('button', { name: 'Edit settings' })).toBeVisible();
+  await page.getByRole('button', { name: 'Retry', exact: true }).click();
+
+  const trial = page.getByRole('dialog', { name: 'Try quiz' });
+  await expect(trial.getByText('Draft description')).toBeVisible();
+  await expect(trial.getByRole('alert')).toContainText('Couldn’t load the prompt image');
+  await expect(trial.getByText('Question 1 of 2', { exact: false })).toBeVisible();
+  await expect(trial.getByRole('button', { name: 'Hydrogen', exact: true })).toBeDisabled();
+  await expect(trial.getByRole('button', { name: 'Keep question' })).toBeVisible();
+  await expect(trial.getByRole('button', { name: 'End quiz' })).toBeVisible();
+  await trial.getByRole('button', { name: 'Skip question' }).click();
+  await expect(trial.getByText('Question 2 of 2', { exact: false })).toBeVisible();
+  await expect(trial.getByRole('alert')).toContainText('Couldn’t load the prompt image');
+  await trial.getByRole('button', { name: 'Retry', exact: true }).click();
+  await expect(trial.locator(`img[src="${clueUrl}"]`)).toHaveJSProperty('naturalWidth', 60);
+  await trial.getByRole('button', { name: 'Helium', exact: true }).click();
+  await trial.getByRole('button', { name: 'Finish trial' }).click();
+
+  await expect(trial).toBeHidden();
+  await expect(page.getByText('Trial complete. Score 1 of 1.')).toBeVisible();
+  await expect(picker).toHaveValue(original.name);
+  await expect(name).toHaveValue('Identify elements');
+  await expect(description).toHaveValue('Draft description');
+  await page.getByRole('button', { name: 'Try quiz', exact: true }).click();
+  await trial.getByRole('button', { name: 'Quit quiz' }).click();
+  await expect(trial).toBeHidden();
+  await expect(picker).toHaveValue(original.name);
+  await expect(description).toHaveValue('Draft description');
+  expect(saves).toBe(0);
+  await page.getByLabel('Editor password').fill('editor');
+  await page.getByRole('button', { name: 'Check and save changes' }).click();
+  await expect(picker).toHaveValue('Identify elements');
+  expect(saves).toBe(1);
+  await page.reload();
+  await picker.selectOption('Identify elements');
+  await expect(description).toHaveValue('Draft description');
+});
+
+test('skipping a failed pairing clue removes only one matching answer', async ({ page }) => {
+  await page.route('**/missing-pair.svg', route => route.fulfill({ status: 503 }));
+  const quiz = { name: 'Match symbols', className: 'Element', mode: 'PAIRS' };
+  await page.route('**/api/**', route => {
+    switch (new URL(route.request().url()).pathname) {
+      case '/api/quiz-setup': return route.fulfill({ json: { formats: [{ mode: 'PAIRS', label: 'Pairing' }] } });
+      case '/api/saved-quizzes':
+        return route.fulfill({ json: [{ domain: 'Periodic Table', quizzes: [quiz] }] });
+      case '/api/saved-quizzes/play':
+        return route.fulfill({ json: { ask: 'State', pairs: [
+          { prompts: [{ name: 'Symbol', kind: 'image', url: '/missing-pair.svg' }], answer: 'Gas' },
+          { prompts: [{ name: 'Symbol', kind: 'text', value: 'He' }], answer: 'Gas' }
+        ] } });
+      default: return route.fulfill({ status: 404 });
+    }
+  });
+
+  await page.goto('/play');
+  await page.getByRole('button', { name: 'Match symbols Element' }).click();
+  await expect(page.getByRole('alert')).toContainText('Couldn’t load the prompt image');
+  await page.getByRole('button', { name: 'Skip pair' }).click();
+  const gas = page.getByRole('button', { name: 'Gas', exact: true });
+  await expect(gas).toHaveCount(1);
+  await page.getByRole('button', { name: 'He', exact: true }).click();
+  await gas.click();
+  await page.getByRole('button', { name: 'See results' }).click();
+  await expect(page.getByText('1 matched', { exact: true })).toBeVisible();
+  await expect(page.getByText('Pairs skipped: 1', { exact: true })).toBeVisible();
+});

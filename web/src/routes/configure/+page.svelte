@@ -1,10 +1,13 @@
 <script>
-  import { onMount } from 'svelte';
-  import { basicCred, getDimensions, getFields, getGroups, getQuizSetup, saveQuiz, typeLabel } from '$lib/api.js';
+  import { onMount, tick } from 'svelte';
+  import { basicCred, getDimensions, getFields, getGroups, getQuizSetup, getSavedQuizzes,
+    nextTrialQuizNode, saveQuiz, tryQuiz, typeLabel } from '$lib/api.js';
   import DomainClassPicker from '$lib/DomainClassPicker.svelte';
   import FieldPicker from '$lib/FieldPicker.svelte';
   import GroupTree from '$lib/GroupTree.svelte';
   import EditorCredentials from '$lib/quiz/EditorCredentials.svelte';
+  import QuizPlayer from '$lib/quiz/QuizPlayer.svelte';
+  import QuizProblem from '$lib/quiz/QuizProblem.svelte';
   import MapAppearance from '$lib/maps/MapAppearance.svelte';
   import { preferredClass } from '$lib/domainClassSelection.js';
   import { isTextualKind } from '$lib/fieldKinds.js';
@@ -12,8 +15,11 @@
 
   let domains = $state([]);
   let formats = $state([]);
+  let catalogue = $state([]);
+  let original = $state(null);
   let type = $state('');
   let name = $state('');
+  let description = $state('');
   let mode = $state('');
   let size = $state();
   let fields = $state([]);
@@ -35,11 +41,18 @@
   let loading = $state(true);
   let loadingClass = $state(false);
   let saving = $state(false);
+  let startingTrial = $state(false);
   let error = $state('');
+  let retry = $state(null);
   let saved = $state(null);
+  let trial = $state(null);
+  let trialDialog = $state();
+  let trialResult = $state('');
   let classRequest = 0;
 
-  const domain = $derived(domains.find((entry) => entry.types.includes(type))?.name);
+  const domainOf = (address) => domains.find((entry) => entry.types.includes(address))?.name;
+  const domain = $derived(domainOf(type));
+  const savedForDomain = $derived(catalogue.find((entry) => entry.domain === domain)?.quizzes ?? []);
   const format = $derived(formats.find((entry) => entry.mode === mode));
   const connectionMode = $derived(usesConnectionFields(mode));
   const categorize = $derived(mode === 'CATEGORIZE');
@@ -55,19 +68,50 @@
   const ready = $derived(!loadingClass && querySelection.length > 0 &&
     (categorize ? currentGroup?.canCategorize : responseSelection.length > 0));
 
-  onMount(async () => {
+  onMount(loadSetup);
+
+  function clearError() {
+    error = '';
+    retry = null;
+  }
+
+  function showError(failure, action) {
+    error = failure.message;
+    retry = !failure.status || failure.status >= 500 ? action : null;
+  }
+
+  async function loadSetup() {
+    loading = true;
+    clearError();
     try {
       const setup = await getQuizSetup();
       domains = setup.domains;
       formats = setup.formats;
       if (formats.length) selectMode(formats[0].mode);
-      await selectClass(preferredClass(domains));
+      await Promise.all([selectClass(preferredClass(domains)), loadCatalogue()]);
     } catch (failure) {
-      error = failure.message;
+      showError(failure, loadSetup);
     } finally {
       loading = false;
     }
-  });
+  }
+
+  async function loadCatalogue() {
+    try {
+      catalogue = await getSavedQuizzes();
+    } catch (failure) {
+      showError(failure, loadCatalogue);
+    }
+  }
+
+  function chooseClass(next) {
+    if (original && domainOf(next) !== domain) {
+      original = null;
+      name = '';
+      description = '';
+    }
+    return selectClass(next);
+  }
 
   function selectMode(next) {
     mode = next;
@@ -76,7 +120,7 @@
     clearUsedHint();
   }
 
-  async function selectClass(next) {
+  async function selectClass(next, retrySelection = () => selectClass(next)) {
     const current = ++classRequest;
     type = next;
     groupTree = null;
@@ -91,15 +135,18 @@
     mapExtent = '';
     mapAppearance = { background: 'plain', placeNames: false };
     answerTab = 'answers';
-    error = '';
+    hideQueryLinks = false;
+    hideAnswerLinks = false;
+    trialResult = '';
+    clearError();
     saved = null;
     loadingClass = !!next;
-    if (!next) return;
+    if (!next) return false;
     try {
       const [available, groups, facets] = await Promise.all([
         getFields(next), getGroups(next), getDimensions(next)
       ]);
-      if (current !== classRequest) return;
+      if (current !== classRequest) return false;
       if (!available) throw new Error('Could not read the fields for this class.');
       fields = available;
       groupTree = groups;
@@ -112,10 +159,54 @@
       answerFields = answer ? [answer.name] : [];
       const caption = fields.find((field) => field.name === '@view:display') ?? query;
       cardFields = caption ? [caption.name] : [];
+      return true;
     } catch (failure) {
-      if (current === classRequest) error = failure.message;
+      if (current === classRequest) showError(failure, retrySelection);
+      return false;
     } finally {
       if (current === classRequest) loadingClass = false;
+    }
+  }
+
+  async function selectSavedQuiz(title) {
+    const quiz = savedForDomain.find((entry) => entry.name === title);
+    if (!quiz) {
+      original = null;
+      name = '';
+      description = '';
+      if (formats.length) selectMode(formats[0].mode);
+      await selectClass(type);
+      return;
+    }
+    const address = `${domain}:${quiz.className}`;
+    original = quiz;
+    name = quiz.name;
+    description = quiz.description ?? '';
+    if (domainOf(address) !== domain) {
+      showError({ message: `The saved class “${quiz.className}” is unavailable. Choose a class to update this quiz.`, status: 400 });
+      return;
+    }
+    const loaded = await selectClass(address, () => selectSavedQuiz(title));
+    if (!loaded || original?.name !== quiz.name || type !== address) return;
+    mode = quiz.mode;
+    size = quiz.size;
+    group = quiz.group ?? '';
+    promptFields = connectionMode ? [] : [...(quiz.queryFields ?? [])];
+    cardFields = connectionMode ? [...(quiz.queryFields ?? [])] : [];
+    answerFields = [...(quiz.answerFields ?? [])];
+    connectionRules = Object.fromEntries([
+      ...(quiz.connectionFields ?? []).map(field => [field, 'RELATION']),
+      ...(quiz.sharedValueFields ?? []).map(field => [field, 'SHARED_VALUE'])
+    ]);
+    hintField = quiz.hintField ?? '';
+    hideQueryLinks = quiz.hideQueryLinks ?? false;
+    hideAnswerLinks = quiz.hideAnswerLinks ?? false;
+    if (quiz.mapClue && mapClue) {
+      mapExtent = quiz.mapClue.extent ?? mapClue.defaultExtent;
+      mapAppearance = {
+        background: quiz.mapClue.background ?? mapClue.defaultAppearance.background,
+        placeNames: quiz.mapClue.placeNames ?? mapClue.defaultAppearance.placeNames
+      };
     }
   }
 
@@ -190,32 +281,71 @@
     clearUsedHint();
   }
 
+  function draft() {
+    const quiz = {
+      name, description, className: typeLabel(type), mode, group, size,
+      queryFields: querySelection,
+      ...(hintField ? { hintField } : {}),
+      ...(hideQueryLinks ? { hideQueryLinks } : {}),
+      ...(hideAnswerLinks && !connectionMode && !categorize ? { hideAnswerLinks } : {})
+    };
+    if (mapClue) {
+      quiz.mapClue = { field: mapClue.field, extent: mapExtent,
+        ...(mapClue.appearanceOptions?.backgrounds?.length ? { background: mapAppearance.background } : {}),
+        ...(mapClue.appearanceOptions?.placeNames ? { placeNames: mapAppearance.placeNames } : {}) };
+    }
+    if (connectionMode) {
+      quiz.connectionFields = connectionFields.filter((field) => connectionRules[field] === 'RELATION');
+      quiz.sharedValueFields = connectionFields.filter((field) => connectionRules[field] === 'SHARED_VALUE');
+    } else if (!categorize) {
+      quiz.answerFields = responseSelection;
+    }
+    return { domain, quiz };
+  }
+
   async function save(event) {
-    event.preventDefault();
-    if (saving || !ready) return;
+    event?.preventDefault();
+    if (saving || startingTrial || !ready) return;
     saving = true;
-    error = '';
+    clearError();
     saved = null;
+    trialResult = '';
     try {
-      saved = await saveQuiz({
-        domain, quiz: { name, className: typeLabel(type), mode, group, size,
-          ...(hintField ? { hintField } : {}),
-          ...(hideQueryLinks ? { hideQueryLinks } : {}),
-          ...(hideAnswerLinks && !connectionMode && !categorize ? { hideAnswerLinks } : {}),
-          queryFields: querySelection,
-          ...(mapClue ? { mapClue: { field: mapClue.field, extent: mapExtent,
-            ...(mapClue.appearanceOptions?.backgrounds?.length ? { background: mapAppearance.background } : {}),
-            ...(mapClue.appearanceOptions?.placeNames ? { placeNames: mapAppearance.placeNames } : {}) } } : {}),
-          ...(connectionMode ? {
-            connectionFields: connectionFields.filter((field) => connectionRules[field] === 'RELATION'),
-            sharedValueFields: connectionFields.filter((field) => connectionRules[field] === 'SHARED_VALUE')
-          } : categorize ? {} : { answerFields: responseSelection }) }
-      }, basicCred(user, password));
+      const request = draft();
+      const previous = original;
+      saved = await saveQuiz(previous ? { ...request, original: previous } : request, basicCred(user, password));
+      const quizzes = previous
+        ? savedForDomain.map(quiz => quiz.name === previous.name ? saved.quiz : quiz)
+        : [...savedForDomain, saved.quiz];
+      catalogue = [...catalogue.filter(entry => entry.domain !== request.domain), { domain: request.domain, quizzes }];
+      if (previous) original = saved.quiz;
     } catch (failure) {
-      error = failure.message;
+      showError(failure, save);
     } finally {
       saving = false;
     }
+  }
+
+  async function startTrial() {
+    if (startingTrial || saving || !ready) return;
+    startingTrial = true;
+    trialResult = '';
+    clearError();
+    try {
+      const request = draft();
+      trial = { ...await tryQuiz(request), quiz: request.quiz };
+      await tick();
+      trialDialog.showModal();
+    } catch (failure) {
+      showError(failure, startTrial);
+    } finally {
+      startingTrial = false;
+    }
+  }
+
+  function finishTrial(result) {
+    trialResult = result;
+    trialDialog.close();
   }
 </script>
 
@@ -227,8 +357,19 @@
     <p>No saved domains have quiz classes.</p>
   {:else if domains.length}
     <form onsubmit={save}>
-      <fieldset disabled={saving}>
-        <DomainClassPicker {domains} {type} onselect={selectClass} />
+      <fieldset disabled={saving || startingTrial}>
+        <DomainClassPicker {domains} {type} onselect={chooseClass} />
+        {#if savedForDomain.length}
+          <label>Saved quiz
+            <select value={original?.name ?? ''} disabled={loadingClass}
+              onchange={(event) => selectSavedQuiz(event.currentTarget.value)}>
+              <option value="">New quiz</option>
+              {#each savedForDomain as quiz (quiz.name)}
+                <option value={quiz.name}>{quiz.name}</option>
+              {/each}
+            </select>
+          </label>
+        {/if}
         <div class="row">
           <label>Quiz name <input required maxlength="120" bind:value={name} /></label>
           <label>Quiz type
@@ -242,6 +383,7 @@
             </label>
           {/if}
         </div>
+        <label>Description <textarea rows="2" bind:value={description}></textarea></label>
         {#if loadingClass}
           <p role="status">Loading {typeLabel(type)} fields…</p>
         {:else}
@@ -328,19 +470,38 @@
           {/if}
         {/if}
         <EditorCredentials bind:user bind:password />
-        <button class="primary" disabled={!ready}>
-          {saving ? 'Checking and saving…' : 'Check and save quiz'}
-        </button>
+        <div class="actions">
+          <button type="button" class="secondary" disabled={!ready} onclick={startTrial}>
+            {startingTrial ? 'Starting trial…' : 'Try quiz'}
+          </button>
+          <button class="primary" disabled={!ready}>
+            {saving ? 'Checking and saving…' : original ? 'Check and save changes' : 'Check and save quiz'}
+          </button>
+        </div>
       </fieldset>
     </form>
   {/if}
-  {#if error}<p class="error" role="alert">{error}</p>{/if}
+  {#if error}
+    <QuizProblem message={error} actions={[
+      ...(retry ? [{ label: 'Retry', run: retry }] : []),
+      { label: 'Edit settings', run: clearError }
+    ]} />
+  {/if}
+  {#if trialResult}<p role="status">{trialResult}</p>{/if}
   {#if saved}
     <p role="status">Saved “{saved.quiz.name}” with {saved.count} playable {saved.count === 1 ? 'item' : 'items'}.
       <a href="/play">Play quizzes</a>
     </p>
   {/if}
 </main>
+
+<dialog bind:this={trialDialog} aria-label="Try quiz" onclose={() => { trial = null; }}>
+  {#if trial}
+    <QuizPlayer quiz={trial.quiz} game={trial.game} {fields}
+      leave={() => trialDialog.close()} finish={finishTrial}
+      nextNode={(path, endNode, guess) => nextTrialQuizNode(trial.connectionRun, path, endNode, guess)} />
+  {/if}
+</dialog>
 
 <style>
   main { width: min(100% - 32px, 910px); margin: 24px auto; }
@@ -351,7 +512,7 @@
   label.inline { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
   label.connection-rule { grid-template-columns: minmax(0, 1fr) minmax(8rem, 1fr); align-items: center; gap: 8px; padding: 3px 0; }
   label.connection-rule span { overflow-wrap: anywhere; }
-  input:not([type='checkbox']), select { width: 100%; padding: 8px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); }
+  input:not([type='checkbox']), select, textarea { width: 100%; padding: 8px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); }
   .row, .field-panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; }
   .field-panels section { min-width: 0; }
   .fields, .group-tree { max-height: 280px; overflow-y: auto; padding: 8px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); }
@@ -359,8 +520,12 @@
   .field-tabs button { font-size: 0.9rem; padding: 0 4px; color: var(--muted); border-bottom: 2px solid transparent; }
   .field-tabs button[aria-pressed='true'] { color: var(--fg); border-color: var(--accent); font-weight: 650; }
   .primary { justify-self: start; padding: 9px 16px; border-radius: var(--radius-sm); background: var(--accent); color: white; font-weight: 600; }
-  .primary:disabled { opacity: 0.55; }
+  .secondary { padding: 9px 16px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .actions button:disabled { opacity: 0.55; }
   .hint { margin: 0; color: var(--muted); }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .error { color: #b00020; }
+  dialog { width: min(100% - 24px, 760px); max-height: 90dvh; overflow: auto; padding: 16px;
+    border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--panel); color: var(--fg); }
+  dialog::backdrop { background: rgb(16 24 40 / 45%); }
 </style>

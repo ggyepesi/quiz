@@ -26,11 +26,13 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.stream.Stream;
 
 /** Named quiz definitions beside their domains, with one generator for checking and playing. */
 final class SavedQuizzes {
-    record Definition(String name, String className, QuizMode mode, String group,
+    record Definition(String name, @JsonInclude(JsonInclude.Include.NON_EMPTY) String description,
+                      String className, QuizMode mode, String group,
                       List<String> queryFields, List<String> answerFields, int size,
                       @JsonInclude(JsonInclude.Include.NON_EMPTY)
                       List<String> connectionFields,
@@ -41,6 +43,7 @@ final class SavedQuizzes {
                       @JsonInclude(JsonInclude.Include.NON_NULL) QuizMapClue.Selection mapClue) {
         Definition {
             name = name == null ? "" : name.strip();
+            description = description == null ? "" : description.strip();
             group = group == null ? "" : group;
             queryFields = queryFields == null ? List.of() : List.copyOf(queryFields);
             if (mapClue != null && queryFields.isEmpty()) queryFields = List.of(mapClue.field());
@@ -51,10 +54,11 @@ final class SavedQuizzes {
         }
     }
 
-    record SaveRequest(String domain, Definition quiz) { }
-    record NodeRequest(String domain, String name, List<String> path, String endNode, String guess) { }
+    record SaveRequest(String domain, Definition quiz, Definition original) { }
+    record NodeRequest(String domain, String name, List<String> path, String endNode, String guess, String trial) { }
     record NextNode(ConnectionGame.Step step) { }
     record Saved(Definition quiz, int count) { }
+    record Trial(QuizGame game, String connectionRun) { }
     record DomainQuizzes(String domain, List<Definition> quizzes) { }
     record Format(QuizMode mode, String label, int defaultSize, int min, int max) {
         static final List<Format> AVAILABLE = List.of(
@@ -67,16 +71,18 @@ final class SavedQuizzes {
     }
 
     private static final TypeReference<List<Definition>> DEFINITIONS = new TypeReference<>() { };
-    private static final int RETAINED_MAP_RUNS = 256;
+    private static final int RETAINED_RUNS = 256;
     private final DomainStorage storage;
     private final ViewableStore instances;
     private final Map<String, List<String>> classes;
     private final SourceRuntimeServices maps;
     private final ObjectMapper json = ViewableJson.mapper();
     private final Map<String, QuizMapClue.Run> mapRuns = new LinkedHashMap<>(16, 0.75f, true);
+    private final Map<String, DraftConnection> connectionRuns = new LinkedHashMap<>(16, 0.75f, true);
     private volatile ConnectionGraph lastConnectionGraph;
 
     private record ConnectionGraph(String domain, Definition definition, SixDegreesPaths.PlayGraph graph) { }
+    private record DraftConnection(String domain, Definition quiz) { }
 
     SavedQuizzes(DomainStorage storage, ViewableStore instances, Map<String, List<String>> classes) {
         this(storage, instances, classes, MapViews.services(NaturalEarthData.in(storage),
@@ -116,16 +122,29 @@ final class SavedQuizzes {
     QuizGame play(String domain, Definition quiz) throws Exception {
         var maps = quiz.mapClue() == null ? null : new QuizMapClue.Run();
         var game = generate(domain, quiz, maps);
-        if (maps != null) {
-            synchronized (mapRuns) {
-                mapRuns.put(maps.id(), maps);
-                if (mapRuns.size() > RETAINED_MAP_RUNS) mapRuns.remove(mapRuns.keySet().iterator().next());
-            }
-        }
+        if (maps != null) retainRun(mapRuns, maps.id(), maps);
         if (game instanceof ConnectionGame connection && connection.playGraph() != null) {
             lastConnectionGraph = new ConnectionGraph(domain, quiz, connection.playGraph());
         }
         return game;
+    }
+
+    Trial tryDraft(SaveRequest request) throws Exception {
+        var quiz = requireDefinition(request);
+        var game = play(request.domain(), quiz);
+        String run = null;
+        if (quiz.mode() == QuizMode.SIX_DEGREES) {
+            run = UUID.randomUUID().toString();
+            retainRun(connectionRuns, run, new DraftConnection(request.domain(), quiz));
+        }
+        return new Trial(game, run);
+    }
+
+    private static <T> void retainRun(Map<String, T> runs, String id, T run) {
+        synchronized (runs) {
+            runs.put(id, run);
+            if (runs.size() > RETAINED_RUNS) runs.remove(runs.keySet().iterator().next());
+        }
     }
 
     QuizMapClue.Drawing mapClue(String runId, int question) throws IOException {
@@ -146,15 +165,27 @@ final class SavedQuizzes {
 
     NextNode nextNode(NodeRequest request) throws Exception {
         if (request == null) throw new IllegalArgumentException("The current round is unavailable.");
-        var quiz = find(request.domain(), request.name());
+        String domain = request.domain();
+        Definition quiz;
+        if (request.trial() != null) {
+            DraftConnection draft;
+            synchronized (connectionRuns) {
+                draft = connectionRuns.get(request.trial());
+            }
+            if (draft == null) throw new IllegalArgumentException("This trial has expired. Start Try again.");
+            domain = draft.domain();
+            quiz = draft.quiz();
+        } else {
+            quiz = find(domain, request.name());
+        }
         if (quiz == null || quiz.mode() != QuizMode.SIX_DEGREES) {
             throw new IllegalArgumentException("This Six Degrees quiz could not be found.");
         }
         var cached = lastConnectionGraph;
-        if (cached == null || !cached.domain().equals(request.domain()) || !cached.definition().equals(quiz)) {
-            var address = new ViewableStore.Address(request.domain(), quiz.className());
+        if (cached == null || !cached.domain().equals(domain) || !cached.definition().equals(quiz)) {
+            var address = new ViewableStore.Address(domain, quiz.className());
             var renderer = instances.renderer(address);
-            cached = new ConnectionGraph(request.domain(), quiz, SixDegreesPaths.playGraph(
+            cached = new ConnectionGraph(domain, quiz, SixDegreesPaths.playGraph(
                     instances.list(address), connectionRules(quiz), renderer::schema));
             lastConnectionGraph = cached;
         }
@@ -170,22 +201,33 @@ final class SavedQuizzes {
     }
 
     Saved save(SaveRequest request) throws Exception {
-        if (request == null || request.quiz() == null) throw new IllegalArgumentException("Enter a quiz definition.");
+        Definition quiz = requireDefinition(request);
         String domain = request.domain();
-        Definition quiz = request.quiz();
         if (quiz.name().isBlank() || quiz.name().length() > 120) {
             throw new IllegalArgumentException("Enter a quiz name between 1 and 120 characters.");
         }
         var game = generate(domain, quiz);
         return ProjectSaveGuard.exclusive(storage, () -> {
             var definitions = new ArrayList<>(definitions(domain));
-            if (definitions.stream().anyMatch(existing -> existing.name().equalsIgnoreCase(quiz.name()))) {
+            var original = request.original();
+            int position = original == null ? -1 : definitions.indexOf(original);
+            if (original != null && position < 0) {
+                throw new IllegalArgumentException("The saved quiz changed after you opened it. Reload it to edit the current version.");
+            }
+            if (definitions.stream().anyMatch(existing -> !existing.equals(original)
+                    && existing.name().equalsIgnoreCase(quiz.name()))) {
                 throw new IllegalArgumentException("A quiz with that name already exists in this domain.");
             }
-            definitions.add(quiz);
+            if (position < 0) definitions.add(quiz);
+            else definitions.set(position, quiz);
             writeDefinitions(domain, definitions);
             return new Saved(quiz, game.itemCount());
         });
+    }
+
+    private static Definition requireDefinition(SaveRequest request) {
+        if (request == null || request.quiz() == null) throw new IllegalArgumentException("Enter a quiz definition.");
+        return request.quiz();
     }
 
     boolean delete(String domain, String name) throws Exception {

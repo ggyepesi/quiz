@@ -6,7 +6,15 @@
   import BlindMapClue from './BlindMapClue.svelte';
   import Self from './QuizPrompt.svelte';
 
-  let { fields, compact = false } = $props();
+  let { fields, compact = false, onFailure = null } = $props();
+
+  function imageFailure(field) {
+    if (!onFailure) return null;
+    return (retry) => onFailure({
+      message: `Couldn’t load the prompt image for ${field.heading ?? field.name}.`,
+      retry
+    });
+  }
 
   function text(field) {
     switch (field.kind) {
@@ -32,19 +40,19 @@
 {#each fields as field}
   {#if field.kind === 'blind-map'}
     {#key field.url}
-      <BlindMapClue url={field.url} />
+      <BlindMapClue url={field.url} {onFailure} />
     {/key}
   {:else if field.kind === 'image'}
-    <ZoomableImage icon={compact} src={assetUrl(field.url)} alt=""
+    <ZoomableImage icon={compact} src={assetUrl(field.url)} alt="" onImageError={imageFailure(field)}
       maxWidth={compact ? 'var(--quiz-image-width, 120px)' : undefined}
       maxHeight={compact ? 'var(--quiz-image-height, 64px)' : undefined} />
   {:else if field.kind === 'images'}
-    <ImageCarousel urls={field.values} maxWidth={compact ? '120px' : '240px'}
+    <ImageCarousel urls={field.values} onImageError={imageFailure(field)} maxWidth={compact ? '120px' : '240px'}
       maxHeight={compact ? '64px' : '180px'} />
   {:else if field.kind === 'inline'}
     {#each field.nodes as node}
       {#if node.name}<span>{node.name}</span>{/if}
-      <Self fields={node.fields} {compact} />
+      <Self fields={node.fields} {compact} {onFailure} />
     {/each}
   {:else if compact}
     <span class="compact">{@render value(field)}</span>

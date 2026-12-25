@@ -3,10 +3,14 @@
   import MapDrawing from '$lib/maps/MapDrawing.svelte';
   import ZoomableImage from '$lib/ZoomableImage.svelte';
 
-  let { url } = $props();
+  let { url, onFailure = null } = $props();
   let attempt = $state(0);
   let drawing = $state(null);
   let failed = $state(false);
+
+  function retry() {
+    attempt++;
+  }
 
   $effect(() => {
     attempt;
@@ -17,7 +21,9 @@
       const layer = await getBlindMapLayer(result.layer);
       if (!controller.signal.aborted) drawing = { ...result, ...layer };
     }).catch(() => {
-      if (!controller.signal.aborted) failed = true;
+      if (controller.signal.aborted) return;
+      failed = true;
+      onFailure?.({ message: 'Couldn’t load the map clue.', retry, retryLabel: 'Retry map' });
     });
     return () => controller.abort();
   });
@@ -33,8 +39,12 @@
     </ZoomableImage>
   </div>
 {:else if failed}
-  <p role="status">Couldn’t load the map clue.</p>
-  <button onclick={() => attempt++}>Retry map</button>
+  {#if onFailure}
+    <p role="status">Map unavailable</p>
+  {:else}
+    <p role="status">Couldn’t load the map clue.</p>
+    <button onclick={retry}>Retry map</button>
+  {/if}
 {:else}
   <p role="status">Loading map clue…</p>
 {/if}

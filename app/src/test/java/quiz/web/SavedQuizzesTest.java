@@ -1,6 +1,7 @@
 package quiz.web;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.sun.net.httpserver.BasicAuthenticator;
 import dataset.DomainStorage;
 import domain.compile.transform.ProductCompiler;
@@ -58,6 +59,7 @@ class SavedQuizzesTest {
     private static final String TITLE = "Names & places + people";
     private static final String PLAY = "/api/saved-quizzes/play";
     private static final String SAVE = "/api/quiz-setup/save";
+    private static final String TRY = "/api/quiz-setup/try";
     private static final String LIST = "/api/saved-quizzes";
     private static final String DELETE = "/api/saved-quizzes/delete";
 
@@ -441,6 +443,83 @@ class SavedQuizzesTest {
         }
     }
 
+    @Test void anUnsavedTrialUsesTheDraftAndAnEditReplacesOnlyTheOriginalQuiz() throws Exception {
+        var storage = DomainStorage.in(directory.toFile());
+        var server = start(storage, true);
+        String first = quiz("Greece", "ABCD", "question", "answer", "");
+        String sibling = first.replace(TITLE, "Other quiz");
+        try (var client = HttpClient.newHttpClient()) {
+            var created = post(client, server, first, true);
+            assertEquals(201, created.statusCode(), created.body());
+            assertEquals(201, post(client, server, sibling, true).statusCode());
+
+            var mapper = ViewableJson.mapper();
+            var edit = mapper.readValue(first, ObjectNode.class);
+            var original = json(created).path("quiz");
+            edit.set("original", original);
+            var editedQuiz = (ObjectNode) edit.path("quiz");
+            editedQuiz.put("name", "Greek characters");
+            editedQuiz.put("description", "Identify characters shown in the question.");
+            editedQuiz.put("size", 1);
+
+            var trial = post(client, server, TRY, edit.toString(), false);
+            assertEquals(200, trial.statusCode(), trial.body());
+            assertEquals(1, json(trial).path("game").path("questions").size());
+            assertEquals(404, get(client, server, PLAY + "?domain=Greece&name=Greek%20characters").statusCode());
+            assertEquals(4, json(get(client, server, play("Greece"))).path("questions").size());
+
+            editedQuiz.put("name", "OTHER QUIZ");
+            assertEquals(400, post(client, server, edit.toString(), true).statusCode());
+            editedQuiz.put("name", "Greek characters");
+            var updated = post(client, server, edit.toString(), true);
+            assertEquals(200, updated.statusCode(), updated.body());
+            assertEquals(1, json(updated).path("count").asInt());
+            var stale = post(client, server, edit.toString(), true);
+            assertEquals(400, stale.statusCode(), stale.body());
+            assertTrue(json(stale).path("error").asText().contains("changed after you opened it"));
+        } finally {
+            server.stop();
+        }
+
+        server = start(storage, true);
+        try (var client = HttpClient.newHttpClient()) {
+            var quizzes = json(get(client, server, LIST)).get(0).path("quizzes");
+            assertEquals(List.of("Greek characters", "Other quiz"),
+                    values(quizzes).map(quiz -> quiz.path("name").asText()).toList());
+            assertEquals("Identify characters shown in the question.", quizzes.get(0).path("description").asText());
+            assertEquals(404, get(client, server, play("Greece")).statusCode());
+            assertEquals(1, json(get(client, server, PLAY + "?domain=Greece&name=Greek%20characters"))
+                    .path("questions").size());
+        } finally {
+            server.stop();
+        }
+    }
+
+    @Test void aSixDegreesTrialCanRevealTheNextNodeWithoutSavingTheQuiz() throws Exception {
+        var server = start(DomainStorage.in(directory.toFile()), true);
+        try (var client = HttpClient.newHttpClient()) {
+            var definition = ViewableJson.mapper().writeValueAsString(Map.of("domain", "Greece", "quiz", Map.of(
+                    "className", "Character", "mode", "SIX_DEGREES", "size", 4,
+                    "group", "All Character/Selected endpoints",
+                    "queryFields", List.of("@view:display"), "connectionFields", List.of("father", "mother"))));
+            var response = post(client, server, TRY, definition, false);
+            assertEquals(200, response.statusCode(), response.body());
+            var trial = json(response);
+            var round = trial.path("game").path("rounds").get(0);
+            String trialId = trial.path("connectionRun").asText();
+            assertFalse(trialId.isBlank());
+            var guess = new SavedQuizzes.NodeRequest(null, null,
+                    List.of(round.path("startNode").asText()), round.path("endNode").asText(), null, trialId);
+            var hint = post(client, server, "/api/saved-quizzes/next-node",
+                    ViewableJson.mapper().writeValueAsString(guess), false);
+            assertEquals(200, hint.statusCode(), hint.body());
+            assertEquals("Greece question 2", json(hint).path("step").path("to").asText());
+            assertEquals(0, json(get(client, server, LIST)).size());
+        } finally {
+            server.stop();
+        }
+    }
+
     @Test void anAuthorizedDeleteRemovesOnlyTheNamedQuizAndSurvivesReopen() throws Exception {
         var storage = DomainStorage.in(directory.toFile());
         var server = start(storage, true);
@@ -797,7 +876,12 @@ class SavedQuizzesTest {
 
     private static HttpResponse<String> post(HttpClient client, ViewableHttpServer server, String json,
             boolean authorized) throws Exception {
-        var request = request(server, SAVE, authorized).header("Content-Type", "application/json")
+        return post(client, server, SAVE, json, authorized);
+    }
+
+    private static HttpResponse<String> post(HttpClient client, ViewableHttpServer server, String path,
+            String json, boolean authorized) throws Exception {
+        var request = request(server, path, authorized).header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(json)).build();
         return client.send(request, HttpResponse.BodyHandlers.ofString());
     }
@@ -809,7 +893,7 @@ class SavedQuizzesTest {
 
     private static HttpResponse<String> nextNode(HttpClient client, ViewableHttpServer server, List<String> path,
             String end, String guess) throws Exception {
-        var action = new SavedQuizzes.NodeRequest("Greece", TITLE, path, end, guess);
+        var action = new SavedQuizzes.NodeRequest("Greece", TITLE, path, end, guess, null);
         var request = request(server, "/api/saved-quizzes/next-node", false)
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(ViewableJson.mapper().writeValueAsString(action))).build();

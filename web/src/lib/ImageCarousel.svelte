@@ -5,7 +5,7 @@
   // urls: image URLs. Shows one at a time with left/right arrow stripes when
   // there's more than one, plus the same corner zoom (⛶) icon as a single
   // image — it zooms the CURRENT image.
-  let { urls = [], maxWidth = '100%', maxHeight = '170px' } = $props();
+  let { urls = [], maxWidth = '100%', maxHeight = '170px', onImageError = null } = $props();
 
   let idx = $state(0);
   const n = $derived(urls.length);
@@ -25,6 +25,7 @@
         alt=""
         {maxWidth}
         {maxHeight}
+        {onImageError}
         onPrev={n > 1 ? () => step(-1) : null}
         onNext={n > 1 ? () => step(1) : null}
       />

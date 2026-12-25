@@ -146,7 +146,8 @@ public class ViewableHttpServer {
         context("/api/ordering", this::handleOrdering);
         if (savedQuizzes != null) {
             context("/api/quiz-setup", this::handleQuizSetup);
-            quizMutation("/api/quiz-setup/save", this::handleSaveQuiz);
+            quizMutation("/api/quiz-setup/save", ex -> handleQuizDefinition(ex, true));
+            context("/api/quiz-setup/try", ex -> handleQuizDefinition(ex, false));
             context("/api/saved-quizzes", this::handleSavedQuizzes);
             context("/api/saved-quizzes/play", this::handlePlaySavedQuiz);
             context(QuizMapClue.PATH, this::handleQuizMapClue);
@@ -676,7 +677,7 @@ public class ViewableHttpServer {
         writeJson(ex, 200, savedQuizzes.setup());
     }
 
-    private void handleSaveQuiz(HttpExchange ex) throws IOException {
+    private void handleQuizDefinition(HttpExchange ex, boolean save) throws IOException {
         if (!quizMethod(ex, "POST")) return;
         String contentType = ex.getRequestHeaders().getFirst("Content-Type");
         if (contentType == null || !contentType.split(";", 2)[0].strip().equalsIgnoreCase("application/json")) {
@@ -691,13 +692,20 @@ public class ViewableHttpServer {
                 return;
             }
             var request = mapper.readValue(data, SavedQuizzes.SaveRequest.class);
-            writeJson(ex, 201, savedQuizzes.save(request));
+            if (save) {
+                var saved = savedQuizzes.save(request);
+                writeJson(ex, request.original() == null ? 201 : 200, saved);
+            } else {
+                var trial = savedQuizzes.tryDraft(request);
+                writeQuizGame(ex, trial.game(), trial, new ViewableStore.Address(request.domain(), request.quiz().className()));
+            }
         } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
             writeJson(ex, 400, Map.of("error", "The quiz definition could not be read."));
         } catch (IllegalArgumentException e) {
             writeJson(ex, 400, Map.of("error", e.getMessage()));
         } catch (Exception e) {
-            writeJson(ex, 500, Map.of("error", "Could not save the quiz."));
+            log.warn(save ? "Could not save the quiz." : "Could not start the trial.", e);
+            writeJson(ex, 500, Map.of("error", save ? "Could not save the quiz." : "Could not start the trial."));
         }
     }
 
@@ -732,8 +740,8 @@ public class ViewableHttpServer {
                 writeJson(ex, 404, Map.of("error", "This saved quiz could not be found."));
                 return;
             }
-            writeQuizGame(ex, savedQuizzes.play(domain, quiz),
-                    new ViewableStore.Address(domain, quiz.className()));
+            var game = savedQuizzes.play(domain, quiz);
+            writeQuizGame(ex, game, game, new ViewableStore.Address(domain, quiz.className()));
         } catch (IllegalArgumentException e) {
             writeJson(ex, 400, Map.of("error", e.getMessage()));
         } catch (Exception e) {
@@ -795,9 +803,9 @@ public class ViewableHttpServer {
         return false;
     }
 
-    private void writeQuizGame(HttpExchange ex, QuizGame game, ViewableStore.Address address) throws IOException {
+    private void writeQuizGame(HttpExchange ex, QuizGame game, Object body, ViewableStore.Address address) throws IOException {
         game.promptFields().forEach(this::prewarm);
-        writeJson(ex, 200, game, address);
+        writeJson(ex, 200, body, address);
     }
 
     // GET /api/ordering?type=&group=&prompt=&answer=&order=&valueType=&n=

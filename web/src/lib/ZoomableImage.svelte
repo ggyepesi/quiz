@@ -16,7 +16,8 @@
     // Optional: when a carousel passes these, the lightbox shows ‹ › arrows
     // that step through the set (the parent updates `src`).
     onPrev = null,
-    onNext = null
+    onNext = null,
+    onImageError = null
   } = $props();
 
   let open = $state(false);
@@ -50,6 +51,12 @@
     if (full) fullFailed = true;
     else thumbnailFailed = true;
     console.warn('Could not load image', event.currentTarget.currentSrc || src);
+    if (!onImageError) return;
+    if (full) close();
+    onImageError(() => {
+      if (full) show();
+      else thumbnailFailed = false;
+    });
   }
 
   function step(d, e) {
@@ -109,7 +116,10 @@
   }
   function onKey(e) {
     if (!open) return;
-    if (e.key === 'Escape') close();
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      close();
+    }
     else if (e.key === '+' || e.key === '=') scale = Math.min(8, scale * 1.2);
     else if (e.key === '-') scale = Math.max(1, scale / 1.2);
   }

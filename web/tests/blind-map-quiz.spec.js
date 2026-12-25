@@ -52,7 +52,7 @@ for (const mode of ['ABCD', 'LIST']) test(`Configure saves map appearance and ${
         return route.fulfill({ status: 201, json: { quiz, count: 1 } });
       }
       case '/api/saved-quizzes':
-        return route.fulfill({ json: [{ domain: 'Countries', quizzes: [saved] }] });
+        return route.fulfill({ json: saved ? [{ domain: 'Countries', quizzes: [saved] }] : [] });
       case '/api/saved-quizzes/play':
         return route.fulfill({ json: { ask: 'Display label', questions: [
           { prompts: [prompt(0)],

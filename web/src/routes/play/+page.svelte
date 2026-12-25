@@ -2,11 +2,10 @@
   import { onMount } from 'svelte';
   import { basicCred, deleteSavedQuiz, getFields, getQuizSetup, getSavedQuizzes, nextSavedQuizNode, playSavedQuiz } from '$lib/api.js';
   import { alphabeticalDomains } from '$lib/domainClassSelection.js';
-  import MultipleChoicePlayer from '$lib/quiz/MultipleChoicePlayer.svelte';
-  import PairingPlayer from '$lib/quiz/PairingPlayer.svelte';
-  import ConnectionPlayer from '$lib/quiz/ConnectionPlayer.svelte';
+  import QuizPlayer from '$lib/quiz/QuizPlayer.svelte';
+  import QuizProblem from '$lib/quiz/QuizProblem.svelte';
   import EditorCredentials from '$lib/quiz/EditorCredentials.svelte';
-  import { connectionFieldChoices, connectionRuleLabels, isConnectivity, usesConnectionFields } from '$lib/quiz/connectionModes.js';
+  import { usesConnectionFields } from '$lib/quiz/connectionModes.js';
 
   let catalogue = $state([]);
   let formats = $state([]);
@@ -14,6 +13,7 @@
   let current = $state(null);
   let loading = $state(true);
   let error = $state('');
+  let failedStart = $state(null);
   let deleteDialog = $state();
   let deletion = $state(null);
   let user = $state('builder');
@@ -28,7 +28,11 @@
     })).filter((format) => format.quizzes.length)
   })));
 
-  onMount(async () => {
+  onMount(loadCatalogue);
+
+  async function loadCatalogue() {
+    loading = true;
+    error = '';
     try {
       const [saved, setup] = await Promise.all([getSavedQuizzes(), getQuizSetup()]);
       catalogue = saved;
@@ -38,25 +42,22 @@
     } finally {
       loading = false;
     }
-  });
+  }
 
   async function start(domain, quiz) {
     loading = true;
     error = '';
+    failedStart = null;
     notice = '';
     game = null;
     try {
       const [played, fields] = await Promise.all([playSavedQuiz(domain, quiz.name), usesConnectionFields(quiz.mode)
         ? getFields(`${domain}:${quiz.className}`).catch(() => []) : []]);
-      const labels = new Map(connectionFieldChoices(fields).map((field) => [field.name, field.label]));
-      const connections = [
-        ...(quiz.connectionFields ?? []).map((field) => ({ field, mode: connectionRuleLabels.RELATION })),
-        ...(quiz.sharedValueFields ?? []).map((field) => ({ field, mode: connectionRuleLabels.SHARED_VALUE }))
-      ].map(({ field, mode }) => ({ label: labels.get(field) ?? field, mode }));
-      current = { domain, quiz, connections };
+      current = { domain, quiz, fields };
       game = played;
     } catch (failure) {
       error = failure.message;
+      failedStart = { domain, quiz };
     } finally {
       loading = false;
     }
@@ -105,35 +106,19 @@
 </script>
 
 <main>
-  {#if game}<button class="quit" onclick={leave}>Quit quiz</button>{/if}
-
   {#if loading}
     <p role="status">Loading quizzes…</p>
   {:else if game}
-    <h1>{current.quiz.name}</h1>
-    {#if current.connections.length}
-      <section class="connections" aria-label="Connection fields">
-        <h2>Connection fields</h2>
-        <dl>
-          {#each current.connections as connection}
-            <div><dt>{connection.label}</dt><dd>{connection.mode}</dd></div>
-          {/each}
-        </dl>
-      </section>
-    {/if}
-    {#key game}
-      {#if current.quiz.mode === 'PAIRS'}
-        <PairingPlayer {game} {replay} {leave} />
-      {:else if usesConnectionFields(current.quiz.mode)}
-        <ConnectionPlayer {game} {replay} {leave} yesNo={isConnectivity(current.quiz.mode)}
-          nextNode={(path, endNode, guess) => nextSavedQuizNode(current.domain, current.quiz.name, path, endNode, guess)} />
-      {:else}
-        <MultipleChoicePlayer {game} {replay} {leave} mode={current.quiz.mode} />
-      {/if}
-    {/key}
+    <QuizPlayer quiz={current.quiz} fields={current.fields} {game} {replay} {leave}
+      nextNode={(path, endNode, guess) => nextSavedQuizNode(current.domain, current.quiz.name, path, endNode, guess)} />
   {:else}
     <h1>Play a quiz</h1>
-    {#if error}<p class="error" role="alert">{error}</p>{/if}
+    {#if error}
+      <QuizProblem message={error} actions={failedStart ? [
+        { label: 'Retry', run: () => start(failedStart.domain, failedStart.quiz) },
+        { label: 'Choose another quiz', run: () => { error = ''; failedStart = null; } }
+      ] : [{ label: 'Retry', run: loadCatalogue }]} />
+    {/if}
     {#if notice}<p role="status">{notice}</p>{/if}
     {#if !catalogue.length && !error}
       <p>No saved quizzes yet. Open <a href="/configure">Configure quiz</a> to add one.</p>
@@ -150,6 +135,7 @@
                   <button class="play" onclick={() => start(entry.domain, quiz)}>
                     <strong>{quiz.name}</strong>
                     <span>{quiz.className}</span>
+                    {#if quiz.description}<span class="description">{quiz.description}</span>{/if}
                   </button>
                   <button class="delete" aria-label={`Delete ${quiz.name}`} onclick={() => confirmDelete(entry.domain, quiz)}>Delete</button>
                 </li>
@@ -182,7 +168,6 @@
 
 <style>
   main { width: min(100% - 32px, 660px); margin: 24px auto; display: grid; justify-items: center; }
-  .quit { justify-self: start; color: var(--accent); padding: 6px 10px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); }
   h1 { margin: 18px 0 8px; font-size: 1.45rem; }
   h2 { margin: 14px 0 8px; font-size: 1.06rem; }
   h3 { margin: 8px 0 4px; font-size: 0.94rem; }
@@ -195,11 +180,7 @@
   .delete { color: #b00020; padding: 8px 10px; }
   .delete:hover { text-decoration: underline; }
   li span { color: var(--muted); }
-  .connections { width: auto; max-width: 100%; }
-  .connections h2 { margin: 4px 0; font-size: 0.9rem; }
-  dl { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; }
-  dl div { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 6px; }
-  dd { margin: 0; color: var(--muted); }
+  .description { white-space: pre-wrap; }
   dialog { width: min(100% - 32px, 460px); padding: 20px; color: var(--fg); border: 1px solid var(--line-strong); border-radius: var(--radius); }
   dialog::backdrop { background: rgb(16 24 40 / 45%); }
   dialog h2 { margin-top: 0; overflow-wrap: anywhere; }
