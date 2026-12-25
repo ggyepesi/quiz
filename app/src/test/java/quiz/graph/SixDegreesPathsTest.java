@@ -5,6 +5,8 @@ import objectview.annotations.Reference;
 import objectview.field.FieldPath;
 import objectview.field.ViewableContractFieldSet;
 import org.junit.jupiter.api.Test;
+import quiz.graph.SixDegreesPaths.MoveMode;
+import quiz.graph.SixDegreesPaths.MoveStatus;
 
 import java.time.Duration;
 import java.util.ArrayList;
@@ -251,16 +253,84 @@ class SixDegreesPathsTest {
         var first = SixDegreesPaths.nodeKey(start);
         var last = SixDegreesPaths.nodeKey(goal);
         var dead = SixDegreesPaths.nodeKey(deadEnd);
-        assertThrows(IllegalArgumentException.class, () -> graph.next(List.of(first), last, last));
-        assertEquals(deadEnd, graph.next(List.of(first), last, dead).to());
-        assertNull(graph.next(List.of(first, dead), last, null));
-        assertThrows(IllegalArgumentException.class, () -> graph.next(List.of(first, dead), last, first));
-        assertEquals(shortRoute, graph.next(List.of(first), last, null).to());
+        assertEquals(2, graph.position(List.of(first), last, MoveMode.LIST).stepsRemaining());
+        assertThrows(IllegalArgumentException.class, () -> graph.move(List.of(first), last, last, MoveMode.LIST));
+        var failed = graph.move(List.of(first), last, dead, MoveMode.LIST);
+        assertEquals(deadEnd, failed.step().to());
+        assertEquals(MoveStatus.DEAD_END, failed.position().status());
+        assertNull(failed.position().stepsRemaining());
+        assertTrue(failed.position().choices().isEmpty());
+        assertNull(graph.move(List.of(first, dead), last, null, MoveMode.LIST).step());
+        assertThrows(IllegalArgumentException.class, () -> graph.move(List.of(first, dead), last, first, MoveMode.LIST));
+        assertEquals(shortRoute, graph.move(List.of(first), last, null, MoveMode.LIST).step().to());
 
         var detourKey = SixDegreesPaths.nodeKey(detour);
-        assertEquals(detour, graph.next(List.of(first), last, detourKey).to());
-        assertEquals(continuation, graph.next(List.of(first, detourKey), last, null).to());
-        assertEquals(goal, graph.next(List.of(first, detourKey, SixDegreesPaths.nodeKey(continuation)), last, null).to());
+        var rerouted = graph.move(List.of(first), last, detourKey, MoveMode.LIST);
+        assertEquals(detour, rerouted.step().to());
+        assertEquals(MoveStatus.PLAYING, rerouted.position().status());
+        assertEquals(2, rerouted.position().stepsRemaining(), "the detour leaves two more steps from the new card");
+        assertEquals(List.of(SixDegreesPaths.nodeKey(continuation)), rerouted.position().choices().stream()
+                .map(SixDegreesPaths.Choice::key).toList());
+        assertEquals(continuation, graph.move(List.of(first, detourKey), last, null, MoveMode.LIST).step().to());
+        var complete = graph.move(List.of(first, detourKey, SixDegreesPaths.nodeKey(continuation)),
+                last, null, MoveMode.LIST);
+        assertEquals(goal, complete.step().to());
+        assertEquals(0, complete.position().stepsRemaining());
+    }
+
+    @Test void fourChoicesExcludeTheOtherShortestMovesAndCanFailImmediately() {
+        var start = new Character("Start");
+        var goal = new Character("Goal");
+        var bridge = new Character("Bridge");
+        var twin = new Character("Equal route");
+        var leaves = List.of(new Character("Leaf A"), new Character("Leaf B"), new Character("Leaf C"));
+        start.father = List.of(bridge, twin, leaves.get(0), leaves.get(1), leaves.get(2));
+        bridge.father = List.of(goal);
+        twin.father = List.of(goal);
+        var loaded = new ArrayList<>(List.of(start, goal, bridge, twin));
+        loaded.addAll(leaves);
+        var graph = SixDegreesPaths.playGraph(loaded, List.of(relation("father")), ignored -> null);
+        var travelled = List.of(SixDegreesPaths.nodeKey(start));
+        String target = SixDegreesPaths.nodeKey(goal);
+
+        var options = graph.position(travelled, target, MoveMode.ABCD).choices();
+        assertEquals(4, options.size());
+        var moves = options.stream().map(choice -> graph.move(travelled, target, choice.key(), MoveMode.ABCD)).toList();
+        assertEquals(1, moves.stream().filter(SixDegreesPaths.Move::shortest).count());
+        assertEquals(3, moves.stream().filter(move -> move.position().status() == MoveStatus.DEAD_END).count());
+        assertEquals(options, graph.position(travelled, target, MoveMode.ABCD).choices(), "Undo restores the same choices");
+    }
+
+    @Test void sparseStepsKeepTheirAvailableChoicesAndDoNotRemoveTheRound() {
+        var start = new Character("Start");
+        var bridge = new Character("Bridge");
+        var goal = new Character("Goal");
+        var deadEnd = new Character("Dead end");
+        start.father = List.of(bridge, deadEnd);
+        bridge.father = List.of(goal);
+        var loaded = List.of(start, bridge, goal, deadEnd);
+        var game = SixDegreesPaths.game(loaded, List.of(start, goal), List.of(relation("father")),
+                ignored -> null, ignored -> List.of(FieldPath.of(ViewableContractFieldSet.DISPLAY_KEY)),
+                1, new Random(2));
+        var round = game.rounds().getFirst();
+        assertEquals(2, round.steps().size());
+        var graph = game.playGraph();
+        var path = List.of(SixDegreesPaths.nodeKey(start));
+        String target = SixDegreesPaths.nodeKey(goal);
+        var options = graph.position(path, target, MoveMode.ABCD).choices();
+        assertEquals(Set.of("Bridge", "Dead end", "Goal"), options.stream().map(SixDegreesPaths.Choice::label)
+                .collect(java.util.stream.Collectors.toSet()));
+        var disconnectedGuess = graph.move(path, target, target, MoveMode.ABCD);
+        assertNull(disconnectedGuess.step());
+        assertEquals(MoveStatus.PLAYING, disconnectedGuess.position().status());
+        assertEquals(options, disconnectedGuess.position().choices());
+        var first = graph.move(path, target, SixDegreesPaths.nodeKey(bridge), MoveMode.ABCD);
+        assertTrue(first.shortest());
+        assertEquals(Set.of(target, SixDegreesPaths.nodeKey(deadEnd)), first.position().choices().stream()
+                .map(SixDegreesPaths.Choice::key).collect(java.util.stream.Collectors.toSet()));
+        assertEquals(MoveStatus.COMPLETE,
+                graph.move(List.of(path.getFirst(), SixDegreesPaths.nodeKey(bridge)), target, target, MoveMode.ABCD)
+                        .position().status());
     }
 
     @Test void sharedCurrenciesReadEveryRelationshipAndIgnoreItsStatus() {

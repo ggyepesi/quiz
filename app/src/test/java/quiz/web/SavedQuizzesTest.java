@@ -495,17 +495,21 @@ class SavedQuizzesTest {
         }
     }
 
-    @Test void aSixDegreesTrialCanRevealTheNextNodeWithoutSavingTheQuiz() throws Exception {
+    @Test void aSixDegreesListTrialOffersOnlyNeighboursAndCanRevealTheNextMoveBeforeSaving() throws Exception {
         var server = start(DomainStorage.in(directory.toFile()), true);
         try (var client = HttpClient.newHttpClient()) {
             var definition = ViewableJson.mapper().writeValueAsString(Map.of("domain", "Greece", "quiz", Map.of(
-                    "className", "Character", "mode", "SIX_DEGREES", "size", 4,
+                    "className", "Character", "mode", "SIX_DEGREES", "size", 4, "moveMode", "LIST",
                     "group", "All Character/Selected endpoints",
                     "queryFields", List.of("@view:display"), "connectionFields", List.of("father", "mother"))));
             var response = post(client, server, TRY, definition, false);
             assertEquals(200, response.statusCode(), response.body());
             var trial = json(response);
             var round = trial.path("game").path("rounds").get(0);
+            assertTrue(trial.path("game").path("nodeChoices").isMissingNode());
+            assertEquals(2, round.path("position").path("stepsRemaining").asInt());
+            assertEquals(List.of("Greece question 2"), values(round.path("position").path("choices"))
+                    .map(choice -> choice.path("label").asText()).toList());
             String trialId = trial.path("connectionRun").asText();
             assertFalse(trialId.isBlank());
             var guess = new SavedQuizzes.NodeRequest(null, null,
@@ -514,6 +518,10 @@ class SavedQuizzesTest {
                     ViewableJson.mapper().writeValueAsString(guess), false);
             assertEquals(200, hint.statusCode(), hint.body());
             assertEquals("Greece question 2", json(hint).path("step").path("to").asText());
+            assertEquals("PLAYING", json(hint).path("position").path("status").asText());
+            assertEquals(1, json(hint).path("position").path("stepsRemaining").asInt());
+            assertEquals(round.path("endNode").asText(),
+                    json(hint).path("position").path("choices").get(0).path("key").asText());
             assertEquals(0, json(get(client, server, LIST)).size());
         } finally {
             server.stop();

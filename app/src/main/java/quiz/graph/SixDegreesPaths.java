@@ -7,6 +7,7 @@ import objectview.field.FieldSchema;
 import objectview.field.ResolvedFieldPath;
 import objectview.field.LinkedTextSequence;
 import objectview.field.ValuePresence;
+import quiz.data.FixedChoiceOptions;
 
 import java.lang.reflect.Array;
 import java.util.ArrayList;
@@ -20,6 +21,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 import java.util.function.Predicate;
 import java.util.function.Function;
 import java.util.stream.Stream;
@@ -39,6 +41,26 @@ public final class SixDegreesPaths {
 
     public record Choice(String key, String label) {
         @Override public String toString() { return label; }
+    }
+
+    public enum MoveMode {
+        FREE("Type a card"), ABCD("ABCD"), LIST("List");
+
+        private final String label;
+
+        MoveMode(String label) { this.label = label; }
+
+        @Override public String toString() { return label; }
+    }
+
+    public enum MoveStatus { PLAYING, COMPLETE, DEAD_END }
+
+    /** A null remaining distance means the destination is unreachable from here. */
+    public record Position(MoveStatus status, List<Choice> choices, Integer stepsRemaining) { }
+    public record Move(Step step, Position position, boolean shortest) { }
+
+    public static String noRounds() {
+        return "No pairs are connected in two to six steps using these fields and group.";
     }
 
     public static String nodeKey(Viewable value) {
@@ -95,6 +117,12 @@ public final class SixDegreesPaths {
         boolean adjacent(Identity from, Identity to) {
             return direct.getOrDefault(from, Map.of()).containsKey(to)
                     || shared.getOrDefault(from, List.of()).stream().anyMatch(group -> group.members().contains(to));
+        }
+
+        Stream<Identity> neighbours(Identity node) {
+            return Stream.concat(direct.getOrDefault(node, Map.of()).keySet().stream(),
+                    shared.getOrDefault(node, List.of()).stream().flatMap(group -> group.members().stream()))
+                    .distinct();
         }
 
         List<Reason> reasons(Identity from, Identity to) {
@@ -227,17 +255,64 @@ public final class SixDegreesPaths {
     public static final class PlayGraph {
         private final Map<Identity, Viewable> instances;
         private final Map<String, Identity> keys = new HashMap<>();
+        private final Map<Identity, Choice> choices = new HashMap<>();
         private final Connections graph;
 
         private PlayGraph(Map<Identity, Viewable> instances, List<ConnectionRule> connections,
                 Function<Viewable, FieldSchema> schemas, boolean playable) {
             this.instances = instances;
             instances.forEach((identity, card) -> keys.put(nodeKey(card), identity));
+            SixDegreesPaths.choices(instances.values()).forEach(choice -> choices.put(keys.get(choice.key()), choice));
             graph = playable ? SixDegreesPaths.graph(instances, connections, schemas) : null;
         }
 
-        /** Apply a guess or suggest one step along a shortest continuation of the current path. */
+        private record Cursor(Identity from, Identity goal, Set<Identity> visited, Search search) {
+            Identity next() { return search.parent().get(from); }
+            boolean shortest(Identity to) {
+                Integer distance = search.depth().get(from);
+                return distance != null && distance > 0
+                        && Integer.valueOf(distance - 1).equals(search.depth().get(to));
+            }
+        }
+
+        public Position position(List<String> travelled, String destination, MoveMode mode) {
+            return position(cursor(travelled, destination), mode);
+        }
+
         public Step next(List<String> travelled, String destination, String guess) {
+            return move(travelled, destination, guess, MoveMode.FREE).step();
+        }
+
+        /** Apply a guess or suggest one step along a shortest continuation of the current path. */
+        public Move move(List<String> travelled, String destination, String guess, MoveMode mode) {
+            var before = cursor(travelled, destination);
+            if (before.from().equals(before.goal())) {
+                throw new IllegalArgumentException("The current path has no next node.");
+            }
+            Identity to = before.next();
+            if (guess != null) {
+                to = keys.get(guess);
+                if (to == null) throw new IllegalArgumentException("Choose a card from the list.");
+                if (before.visited().contains(to)) throw new IllegalArgumentException("That card is already on your path.");
+                boolean adjacent = graph.adjacent(before.from(), to);
+                if (before.next() != null && mode == MoveMode.ABCD) {
+                    var offered = position(before, mode);
+                    if (offered.choices().stream().noneMatch(choice -> choice.key().equals(guess))) {
+                        throw new IllegalArgumentException("Choose one of the offered cards.");
+                    }
+                    if (!adjacent) return new Move(null, offered, false);
+                } else if (!adjacent) {
+                    throw new IllegalArgumentException("That card is not connected to the current node.");
+                }
+            }
+            if (before.next() == null) return new Move(null, position(before, mode), false);
+            var visited = new HashSet<>(before.visited());
+            visited.add(to);
+            var after = cursor(to, before.goal(), visited);
+            return new Move(step(instances, graph, before.from(), to), position(after, mode), before.shortest(to));
+        }
+
+        private Cursor cursor(List<String> travelled, String destination) {
             if (graph == null || travelled == null || travelled.isEmpty() || travelled.size() > instances.size()) {
                 throw new IllegalArgumentException("The current path is unavailable. Restart this round.");
             }
@@ -251,22 +326,54 @@ public final class SixDegreesPaths {
                 from = current;
             }
             Identity goal = keys.get(destination);
-            if (goal == null || visited.contains(goal)) {
+            if (goal == null || visited.contains(goal) && !goal.equals(from)) {
                 throw new IllegalArgumentException("The current path has no next node.");
             }
-            if (guess != null) {
-                Identity to = keys.get(guess);
-                if (to == null) throw new IllegalArgumentException("Choose a card from the list.");
-                if (visited.contains(to)) throw new IllegalArgumentException("That card is already on your path.");
-                if (!graph.adjacent(from, to)) throw new IllegalArgumentException("That card is not connected to the current node.");
-                return step(instances, graph, from, to);
-            }
+            return cursor(from, goal, visited);
+        }
+
+        private Cursor cursor(Identity from, Identity goal, Set<Identity> visited) {
             // Search back from the destination. The current node's parent is the
             // next node to visit, and the earlier guesses are excluded from the search.
-            visited.remove(from);
-            var search = graph.search(goal, visited::contains, Integer.MAX_VALUE, from);
-            Identity next = search.parent().get(from);
-            return next == null ? null : step(instances, graph, from, next);
+            var search = graph.search(goal, node -> !node.equals(from) && visited.contains(node),
+                    Integer.MAX_VALUE, from);
+            return new Cursor(from, goal, visited, search);
+        }
+
+        private Stream<Identity> legalMoves(Cursor cursor) {
+            return graph.neighbours(cursor.from()).filter(node -> !cursor.visited().contains(node));
+        }
+
+        private Stream<Identity> distractors(Cursor cursor) {
+            return legalMoves(cursor).filter(node -> !cursor.shortest(node));
+        }
+
+        private Position position(Cursor cursor, MoveMode mode) {
+            Integer remaining = cursor.search().depth().get(cursor.from());
+            if (remaining == null) return new Position(MoveStatus.DEAD_END, List.of(), null);
+            if (remaining == 0) return new Position(MoveStatus.COMPLETE, List.of(), 0);
+            if (mode == MoveMode.FREE) return new Position(MoveStatus.PLAYING, List.of(), remaining);
+            if (mode == MoveMode.LIST) {
+                return new Position(MoveStatus.PLAYING, legalMoves(cursor).map(choices::get)
+                        .sorted(Comparator.comparing(Choice::label, String.CASE_INSENSITIVE_ORDER)).toList(), remaining);
+            }
+            // Stable for the same position, including after Undo and if the web graph is reloaded.
+            var decoys = distractors(cursor).map(choices::get).sorted(Comparator.comparing(Choice::key)).toList();
+            var shuffle = new Random(java.util.Objects.hash(cursor.from(), cursor.goal(), cursor.visited()));
+            var correct = List.of(choices.get(cursor.next()));
+            if (decoys.size() >= 3) {
+                return new Position(MoveStatus.PLAYING,
+                        FixedChoiceOptions.choose(correct, List.of(), decoys, 4, shuffle), remaining);
+            }
+            var nonNeighbours = choices.entrySet().stream()
+                    .filter(entry -> !cursor.visited().contains(entry.getKey())
+                            && !graph.adjacent(cursor.from(), entry.getKey()))
+                    .map(Map.Entry::getValue).sorted(Comparator.comparing(Choice::key)).toList();
+            var options = new ArrayList<>(FixedChoiceOptions.choose(
+                    correct, List.of(), nonNeighbours, 4 - decoys.size(), shuffle));
+            options.addAll(decoys);
+            Collections.shuffle(options, shuffle);
+            return new Position(MoveStatus.PLAYING, List.copyOf(options), remaining);
         }
     }
 

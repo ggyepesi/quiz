@@ -5,9 +5,11 @@
   import QuizPromptProblem from './QuizPromptProblem.svelte';
   import { promptRecovery } from './promptRecovery.svelte.js';
 
-  let { game, replay, leave, yesNo, nextNode, finish = null } = $props();
+  let { game, replay, leave, yesNo, nextNode, moveMode = 'FREE', finish = null } = $props();
   let index = $state(0);
   let path = $state([]);
+  let positions = $state([]);
+  let deadEnd = $state(false);
   let answer = $state(null);
   let shown = $state(false);
   let hintShown = $state(false);
@@ -18,12 +20,28 @@
   const recovery = promptRecovery();
 
   const round = $derived(game.rounds[index]);
-  const canGuess = $derived(!yesNo && !!game.nodeChoices?.length);
+  const canGuess = $derived(!yesNo && (moveMode !== 'FREE' || !!game.nodeChoices?.length));
+  const position = $derived(positions.at(-1) ?? round?.position);
+  const failed = $derived(!shown && (deadEnd || position?.status === 'DEAD_END'));
+  const visibleMoves = $derived((position?.choices ?? [])
+    .filter(choice => choice.label.toLowerCase().includes(guessText.trim().toLowerCase())));
   const complete = $derived(shown || (canGuess
     ? path.at(-1)?.toNode === round?.endNode
     : path.length === round?.steps.length));
   const connected = $derived((round?.steps.length ?? 0) > 0);
   const answered = $derived(shown || answer !== null);
+  const pathProgress = $derived.by(() => {
+    if (!round || yesNo) return '';
+    const shortest = round.steps.length;
+    const summary = [`Shortest from start: ${shortest} steps`];
+    if (shown) return summary[0];
+    summary.push(`Steps taken: ${path.length}`);
+    const remaining = failed ? null : position?.stepsRemaining ?? (complete ? 0 : null);
+    if (remaining > 0 && path.length) summary.push(`Shortest from here: ${remaining}`);
+    const extra = remaining === null ? 0 : path.length + remaining - shortest;
+    if (extra > 0) summary.push(`${remaining > 0 ? 'At least ' : ''}${extra} extra ${extra === 1 ? 'step' : 'steps'}`);
+    return summary.join(' · ');
+  });
 
   function showAnswer() {
     shown = true;
@@ -37,20 +55,25 @@
   }
 
   async function extend(guess) {
-    if (checking || complete || recovery.current) return;
+    if (checking || complete || failed || recovery.current) return;
     const activeRound = index;
     checking = true;
     feedback = '';
     try {
-      const { step } = await nextNode([round.startNode, ...path.map((step) => step.toNode)], round.endNode, guess);
+      const { step, position: updated, shortest } =
+        await nextNode([round.startNode, ...path.map((step) => step.toNode)], round.endNode, guess);
       if (activeRound !== index) return;
       if (!step) {
-        feedback = 'Dead end. Undo a step to try another route.';
+        if (updated?.status === 'PLAYING') feedback = 'That card is not connected to the current card.';
+        else deadEnd = true;
         return;
       }
       path = [...path, step];
+      positions = [...positions, updated];
       guessText = '';
-      feedback = step.toNode === round.endNode ? 'Path complete.' : guess ? '' : 'Next node revealed.';
+      feedback = step.toNode === round.endNode ? 'Path complete.'
+        : !guess ? 'Next node revealed.'
+        : moveMode === 'ABCD' && shortest === false ? 'That move takes a detour.' : '';
     } catch (failure) {
       if (activeRound === index) recovery.report({ message: failure.message, retry: () => extend(guess) });
     } finally {
@@ -72,6 +95,8 @@
 
   function undo() {
     path = path.slice(0, -1);
+    positions = positions.slice(0, -1);
+    deadEnd = false;
     guessText = '';
     feedback = 'Last step undone.';
   }
@@ -81,6 +106,8 @@
     checking = false;
     index++;
     path = [];
+    positions = [];
+    deadEnd = false;
     answer = null;
     shown = false;
     hintShown = false;
@@ -119,6 +146,9 @@
         {connected ? 'These two are connected. Here is the shortest path.' : 'There is no path between them in the loaded data.'}
       </p>
     {/if}
+    {#if !yesNo}
+      <p class="progress" aria-live="polite">{pathProgress}</p>
+    {/if}
     {#if path.length}
       <ol aria-label={canGuess ? 'Your path' : 'Revealed path'} aria-live="polite">
         {#each path as step}
@@ -131,7 +161,7 @@
         {/each}
       </ol>
     {/if}
-    {#if canGuess && !complete && !recovery.current}
+    {#if canGuess && !complete && !failed && !recovery.current && moveMode === 'FREE'}
       <form class="next-node" onsubmit={submitGuess}>
         <label for="next-connection-node">Next node</label>
         <input id="next-connection-node" list="connection-nodes" bind:value={guessText} autocomplete="off" disabled={checking} />
@@ -141,10 +171,32 @@
         <button disabled={checking || !guessText.trim()}>Add node</button>
       </form>
     {/if}
-    {#if feedback}<p role="status">{feedback}</p>{/if}
+    {#if canGuess && !complete && !failed && !recovery.current && moveMode === 'ABCD'}
+      <div class="next-node" role="group" aria-label="Next move choices">
+        {#each position?.choices ?? [] as choice, index (choice.key)}
+          <button type="button" disabled={checking} onclick={() => extend(choice.key)}>
+            {'ABCD'[index]}. {choice.label}
+          </button>
+        {/each}
+      </div>
+    {/if}
+    {#if canGuess && !complete && !failed && !recovery.current && moveMode === 'LIST'}
+      <div class="next-node">
+        <label for="filter-connection-moves">Find a connected card</label>
+        <input id="filter-connection-moves" bind:value={guessText} disabled={checking} />
+      </div>
+      <ul class="move-list" aria-label="Connected cards">
+        {#each visibleMoves as choice (choice.key)}
+          <li><button type="button" disabled={checking} onclick={() => extend(choice.key)}>{choice.label}</button></li>
+        {/each}
+      </ul>
+    {/if}
+    {#if failed}<p role="status">Dead end. This attempt failed. Undo the last move or show the solution.</p>
+    {:else if feedback}<p role="status">{feedback}</p>{/if}
     {#if !recovery.current}
       <RoundActions reveal={(yesNo ? answered : complete || checking) ? null : showAnswer}
-        hint={!hintShown && (round.startHint || round.endHint) && !(yesNo ? answered : complete || checking) ? () => hintShown = true : null}
+        revealLabel={yesNo ? 'Show answer' : 'Show solution'}
+        hint={!hintShown && (round.startHint || round.endHint) && !(yesNo ? answered : complete || checking || failed) ? () => hintShown = true : null}
         advance={(!yesNo || answered) && !checking ? advance : null}
         advanceLabel={index + 1 < game.rounds.length ? 'Next round' : finish ? 'Finish trial' : 'Finish'}>
         {#if yesNo}
@@ -153,9 +205,9 @@
             <button onclick={() => choose(false)}>No</button>
           {/if}
         {:else}
-          <button onclick={revealNext} disabled={complete || checking}>Reveal next node</button>
+          <button onclick={revealNext} disabled={complete || failed || checking}>Reveal next node</button>
           {#if canGuess}
-            <button onclick={undo} disabled={checking || shown || !path.length}>Undo last step</button>
+            <button onclick={undo} disabled={checking || shown || !path.length}>Undo last move</button>
           {/if}
         {/if}
       </RoundActions>
@@ -179,6 +231,7 @@
   li { margin: 5px 0; overflow-wrap: anywhere; }
   .next-node { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 14px 0; }
   .next-node input { flex: 1 1 12rem; min-width: 0; padding: 8px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); }
+  .move-list { list-style: none; padding: 0; max-height: 16rem; overflow: auto; }
   .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 16px 0; }
   button { padding: 9px 13px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); }
   button:disabled { opacity: 0.5; cursor: default; }

@@ -4,6 +4,7 @@ import aux.SplitPaneUtils;
 import objectview.Viewable;
 import quiz.QuizInputs.QuizClass;
 import quiz.graph.ConnectionRule;
+import quiz.graph.SixDegreesPaths.MoveMode;
 import quiz.ui.QuizConnectionEditor;
 import objectview.field.FieldPath;
 import objectview.field.FieldSet;
@@ -419,7 +420,15 @@ public class QuizFactory {
         answerEditorPanel.add(hideAnswerLinks);
 
         var connections = new QuizConnectionEditor(connectionFields());
-        var connectionsPanel = new JScrollPane(connections);
+        var moveMode = new JComboBox<>(MoveMode.values());
+        var moveLabel = new JLabel("Move selection");
+        moveLabel.setLabelFor(moveMode);
+        var moveSettings = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        moveSettings.add(moveLabel);
+        moveSettings.add(moveMode);
+        var connectionsPanel = new JPanel(new BorderLayout());
+        connectionsPanel.add(moveSettings, BorderLayout.NORTH);
+        connectionsPanel.add(new JScrollPane(connections), BorderLayout.CENTER);
         var fieldTabs = new JTabbedPane();
         fieldTabs.addTab("Answers", answerEditorPanel);
         var hintPanel = new JPanel(new BorderLayout());
@@ -453,7 +462,7 @@ public class QuizFactory {
 
         JButton createQuizButton = getCreateQuizButton(
                 group, queryEditor, answerEditor, connections, hintEditor, categoryFieldNotice,
-                hideQueryLinks, hideAnswerLinks);
+                hideQueryLinks, hideAnswerLinks, moveMode);
         createQuizButton.addPropertyChangeListener("enabled",
                 event -> classPicker.setEnabled(createQuizButton.isEnabled()));
 
@@ -606,7 +615,8 @@ public class QuizFactory {
                                         AtomicReference<ViewConfigEditor> hintEditor,
                                         JLabel categoryFieldNotice,
                                         JCheckBox hideQueryLinks,
-                                        JCheckBox hideAnswerLinks) {
+                                        JCheckBox hideAnswerLinks,
+                                        JComboBox<MoveMode> moveMode) {
         JButton createQuizButton = new JButton("Create quiz");
         createQuizButton.addActionListener(e -> {
             if (group.getSelection() == null) {
@@ -648,7 +658,7 @@ public class QuizFactory {
                 var hint = configuredHint(hintEditor.get(), queryConfig, answerConfig, answerType, selectedGroup,
                         rules.stream().map(ConnectionRule::field).toList());
                 quiz = createQuiz(queryConfig, answerConfig, answerType,
-                        selectedGroup, viewables, rules);
+                        selectedGroup, viewables, rules, moveMode.getItemAt(moveMode.getSelectedIndex()));
                 if (hint != null) quiz.setHint(hint.path(), hint.config());
             } catch (RuntimeException failure) {
                 showQuizCreationFailure(failure);
@@ -705,7 +715,8 @@ public class QuizFactory {
                             QuizAnswerType answerType,
                             ViewableGroup<?> selectedGroup,
                             Map<String, ? extends Viewable> viewables,
-                            List<ConnectionRule> connections) {
+                            List<ConnectionRule> connections,
+                            MoveMode moveMode) {
         Quiz quiz = switch (answerType) {
             case ABCD, LIST ->
                     new QuizListABCD(queryConfig, answerConfig, answerType,
@@ -715,7 +726,7 @@ public class QuizFactory {
                                   viewables, true);
             case CATEGORIZE -> new QuizCategorize(queryConfig, selectedGroup,
                                                   viewables, true);
-            case SIXDEGREES -> new QuizSixDegrees(queryConfig, selectedGroup, viewables, instances, connections);
+            case SIXDEGREES -> new QuizSixDegrees(queryConfig, selectedGroup, viewables, instances, connections, moveMode);
             default -> throw new IllegalArgumentException();
         };
         quiz.setSchemas(this::fieldSchemaFor, domain::fieldSchema);

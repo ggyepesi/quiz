@@ -33,7 +33,8 @@
     {#if quiz.mode === 'PAIRS'}
       <PairingPlayer {game} {replay} {leave} {finish} />
     {:else if usesConnectionFields(quiz.mode)}
-      <ConnectionPlayer {game} {replay} {leave} {finish} yesNo={isConnectivity(quiz.mode)} {nextNode} />
+      <ConnectionPlayer {game} {replay} {leave} {finish} yesNo={isConnectivity(quiz.mode)}
+        moveMode={quiz.moveMode ?? 'FREE'} {nextNode} />
     {:else}
       <MultipleChoicePlayer {game} {replay} {leave} {finish} mode={quiz.mode} />
     {/if}

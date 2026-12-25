@@ -15,12 +15,14 @@
 
   let domains = $state([]);
   let formats = $state([]);
+  let connectionMoveModes = $state([]);
   let catalogue = $state([]);
   let original = $state(null);
   let type = $state('');
   let name = $state('');
   let description = $state('');
   let mode = $state('');
+  let moveMode = $state('FREE');
   let size = $state();
   let fields = $state([]);
   let groupTree = $state(null);
@@ -87,6 +89,7 @@
       const setup = await getQuizSetup();
       domains = setup.domains;
       formats = setup.formats;
+      connectionMoveModes = setup.sixDegreesMoveModes ?? [];
       if (formats.length) selectMode(formats[0].mode);
       await Promise.all([selectClass(preferredClass(domains)), loadCatalogue()]);
     } catch (failure) {
@@ -109,6 +112,7 @@
       original = null;
       name = '';
       description = '';
+      moveMode = 'FREE';
     }
     return selectClass(next);
   }
@@ -174,6 +178,7 @@
       original = null;
       name = '';
       description = '';
+      moveMode = 'FREE';
       if (formats.length) selectMode(formats[0].mode);
       await selectClass(type);
       return;
@@ -189,6 +194,7 @@
     const loaded = await selectClass(address, () => selectSavedQuiz(title));
     if (!loaded || original?.name !== quiz.name || type !== address) return;
     mode = quiz.mode;
+    moveMode = quiz.moveMode ?? 'FREE';
     size = quiz.size;
     group = quiz.group ?? '';
     promptFields = connectionMode ? [] : [...(quiz.queryFields ?? [])];
@@ -297,6 +303,7 @@
     if (connectionMode) {
       quiz.connectionFields = connectionFields.filter((field) => connectionRules[field] === 'RELATION');
       quiz.sharedValueFields = connectionFields.filter((field) => connectionRules[field] === 'SHARED_VALUE');
+      if (mode === 'SIX_DEGREES' && moveMode !== 'FREE') quiz.moveMode = moveMode;
     } else if (!categorize) {
       quiz.answerFields = responseSelection;
     }
@@ -377,6 +384,13 @@
               {#each formats as option}<option value={option.mode}>{option.label}</option>{/each}
             </select>
           </label>
+          {#if mode === 'SIX_DEGREES' && connectionMoveModes.length}
+            <label>Move selection
+              <select bind:value={moveMode}>
+                {#each connectionMoveModes as option}<option value={option.mode}>{option.label}</option>{/each}
+              </select>
+            </label>
+          {/if}
           {#if format}
             <label>{connectionMode ? 'Rounds' : mode === 'PAIRS' ? 'Pairs' : 'Questions'}
               <input type="number" min={format.min} max={format.max} required bind:value={size} />

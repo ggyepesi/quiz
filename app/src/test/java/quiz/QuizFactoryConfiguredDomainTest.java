@@ -27,6 +27,7 @@ import objectview.viewconfig.ViewConfig;
 import objectview.viewconfig.ViewConfigEditor;
 import org.junit.jupiter.api.Test;
 import quiz.data.ViewableKeyExtractor;
+import quiz.graph.SixDegreesPaths.MoveMode;
 import domain.transform.ui.ReflectionDomain;
 import quiz.ui.QuizCardFactory;
 import quiz.ui.QuizCardRole;
@@ -37,6 +38,7 @@ import quiz.web.sources.DomainModelSource;
 
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
+import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JRadioButton;
 import javax.swing.SwingUtilities;
@@ -550,6 +552,19 @@ class QuizFactoryConfiguredDomainTest {
             assertFalse(empty.isSelected());
             empty.doClick(0);
             assertEquals(Boolean.TRUE, search.selectedNavigator().viewEditor().emptyFieldsVisibleChoice());
+        });
+    }
+
+    @Test void theSixDegreesSetupOffersMoveSelectionWithItsConnectionFields() throws Exception {
+        var domain = new ReflectionDomain(List.of(new Person("Charles", "king")));
+        SwingUtilities.invokeAndWait(() -> {
+            var panel = QuizFactory.domainSetupPanel(domain);
+            descendants(panel, JRadioButton.class).filter(radio -> "Six Degrees".equals(radio.getText()))
+                    .findFirst().orElseThrow().doClick(0);
+            var picker = descendants(panel, JLabel.class).filter(label -> "Move selection".equals(label.getText()))
+                    .map(JLabel::getLabelFor).map(JComboBox.class::cast).findFirst().orElseThrow();
+            assertEquals(List.of(MoveMode.FREE, MoveMode.ABCD, MoveMode.LIST),
+                    java.util.stream.IntStream.range(0, picker.getItemCount()).mapToObj(picker::getItemAt).toList());
         });
     }
 

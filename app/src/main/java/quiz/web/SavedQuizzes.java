@@ -40,7 +40,8 @@ final class SavedQuizzes {
                       List<String> sharedValueFields, String hintField,
                       @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean hideQueryLinks,
                       @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean hideAnswerLinks,
-                      @JsonInclude(JsonInclude.Include.NON_NULL) QuizMapClue.Selection mapClue) {
+                      @JsonInclude(JsonInclude.Include.NON_NULL) QuizMapClue.Selection mapClue,
+                      @JsonInclude(JsonInclude.Include.NON_NULL) SixDegreesPaths.MoveMode moveMode) {
         Definition {
             name = name == null ? "" : name.strip();
             description = description == null ? "" : description.strip();
@@ -51,12 +52,17 @@ final class SavedQuizzes {
             connectionFields = connectionFields == null ? List.of() : List.copyOf(connectionFields);
             sharedValueFields = sharedValueFields == null ? List.of() : List.copyOf(sharedValueFields);
             hintField = hintField == null || hintField.isBlank() ? null : hintField.strip();
+            if (moveMode == SixDegreesPaths.MoveMode.FREE) moveMode = null;
+        }
+
+        SixDegreesPaths.MoveMode connectionMoveMode() {
+            return moveMode == null ? SixDegreesPaths.MoveMode.FREE : moveMode;
         }
     }
 
     record SaveRequest(String domain, Definition quiz, Definition original) { }
     record NodeRequest(String domain, String name, List<String> path, String endNode, String guess, String trial) { }
-    record NextNode(ConnectionGame.Step step) { }
+    record NextNode(ConnectionGame.Step step, SixDegreesPaths.Position position, boolean shortest) { }
     record Saved(Definition quiz, int count) { }
     record Trial(QuizGame game, String connectionRun) { }
     record DomainQuizzes(String domain, List<Definition> quizzes) { }
@@ -102,7 +108,9 @@ final class SavedQuizzes {
                 "types", entry.getValue().stream()
                         .map(type -> new ViewableStore.Address(entry.getKey(), type).toString()).toList()))
                 .toList();
-        return Map.of("domains", domains, "formats", Format.AVAILABLE);
+        var moveModes = Stream.of(SixDegreesPaths.MoveMode.values())
+                .map(mode -> Map.of("mode", mode.name(), "label", mode.toString())).toList();
+        return Map.of("domains", domains, "formats", Format.AVAILABLE, "sixDegreesMoveModes", moveModes);
     }
 
     List<DomainQuizzes> catalogue() throws IOException {
@@ -189,8 +197,9 @@ final class SavedQuizzes {
                     instances.list(address), connectionRules(quiz), renderer::schema));
             lastConnectionGraph = cached;
         }
-        var step = cached.graph().next(request.path(), request.endNode(), request.guess());
-        return new NextNode(step == null ? null : ConnectionGame.Step.of(step));
+        var move = cached.graph().move(request.path(), request.endNode(), request.guess(), quiz.connectionMoveMode());
+        return new NextNode(move.step() == null ? null : ConnectionGame.Step.of(move.step()),
+                move.position(), move.shortest());
     }
 
     private static List<ConnectionRule> connectionRules(Definition quiz) {
@@ -256,6 +265,9 @@ final class SavedQuizzes {
         }
 
         boolean usesConnections = quiz.mode().usesConnectionFields();
+        if (quiz.mode() != QuizMode.SIX_DEGREES && quiz.moveMode() != null) {
+            throw new IllegalArgumentException("The move selection applies to Six Degrees.");
+        }
         boolean categorize = quiz.mode() == QuizMode.CATEGORIZE;
         boolean blindMap = quiz.mapClue() != null;
         if (blindMap && quiz.mode() != QuizMode.ABCD && quiz.mode() != QuizMode.LIST) {
@@ -331,11 +343,11 @@ final class SavedQuizzes {
             }
             boolean yesNo = quiz.mode() == QuizMode.CONNECTIVITY;
             var game = ConnectionGame.generate(renderer, address, values, instances.members(address, quiz.group()),
-                    query, connections, quiz.size(), yesNo, hint, quiz.hideQueryLinks());
+                    query, connections, quiz.size(), yesNo, hint, quiz.hideQueryLinks(), quiz.connectionMoveMode());
             if (game.itemCount() == 0) {
                 throw new IllegalArgumentException(yesNo
                         ? "At least two cards in the selected group need a value in the chosen card fields."
-                        : "No pairs are connected in two to six steps using these fields and group.");
+                        : SixDegreesPaths.noRounds());
             }
             return game;
         }

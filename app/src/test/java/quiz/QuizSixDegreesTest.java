@@ -10,10 +10,15 @@ import objectview.render.Card;
 import objectview.render.TextBlock;
 import objectview.viewconfig.ViewConfig;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import quiz.graph.SixDegreesPaths.MoveMode;
 
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
+import javax.swing.JList;
+import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import java.awt.Component;
 import java.awt.Container;
@@ -62,20 +67,24 @@ class QuizSixDegreesTest {
             quiz.run();
             SwingUtilities.invokeAndWait(() -> {
                 assertTrue(steps(quiz).isEmpty());
+                assertTrue(labels(quiz).anyMatch(label -> label.equals("Shortest from start: 2 steps · Steps taken: 0")));
                 enter(quiz, "Parent");
                 assertEquals(1, steps(quiz).size());
                 assertTrue(steps(quiz).getFirst().endsWith("→ Parent"));
+                assertTrue(labels(quiz).anyMatch(label -> label.endsWith("Steps taken: 1 · Shortest from here: 1")));
                 enter(quiz, "Dead end");
                 assertEquals(2, steps(quiz).size());
-                button(quiz, "Reveal next node").doClick(0);
-                assertTrue(labels(quiz).anyMatch(label -> label.contains("Dead end. Undo a step")));
-                button(quiz, "Undo last step").doClick(0);
+                assertTrue(labels(quiz).anyMatch(label -> label.contains("Dead end. This attempt failed")));
+                assertFalse(button(quiz, "Reveal next node").isEnabled());
+                assertTrue(button(quiz, "Show solution").isEnabled());
+                button(quiz, "Undo last move").doClick(0);
                 assertEquals(1, steps(quiz).size());
                 button(quiz, "Reveal next node").doClick(0);
                 assertEquals(2, steps(quiz).size());
                 assertTrue(steps(quiz).getLast().startsWith("Parent ←"));
+                assertTrue(labels(quiz).anyMatch(label -> label.equals("Shortest from start: 2 steps · Steps taken: 2")));
                 assertFalse(button(quiz, "Reveal next node").isEnabled());
-                assertFalse(button(quiz, "Show answer").isEnabled());
+                assertFalse(button(quiz, "Show solution").isEnabled());
             });
         } finally {
             SwingUtilities.invokeAndWait(quiz.frame::dispose);
@@ -108,8 +117,73 @@ class QuizSixDegreesTest {
                 assertEquals(2, cards.size());
                 assertTrue(cards.stream().allMatch(card -> card.getTitle().isEmpty()));
                 assertTrue(labels(quiz).noneMatch(label -> label.contains("endpoint")));
-                button(quiz, "Show answer").doClick(0);
+                button(quiz, "Show solution").doClick(0);
                 assertEquals(2, steps(quiz).size());
+            });
+        } finally {
+            SwingUtilities.invokeAndWait(quiz.frame::dispose);
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = MoveMode.class, names = {"ABCD", "LIST"})
+    void desktopOffersLegalChoicesAndCanShowTheSolutionAfterAFailure(MoveMode mode) throws Exception {
+        assumeFalse(GraphicsEnvironment.isHeadless());
+        var first = new Character("First");
+        var middle = new Character("Middle");
+        var last = new Character("Last");
+        var dead = new Character("Dead end");
+        var leaves = new java.util.ArrayList<Character>();
+        for (int i = 0; i < 6; i++) leaves.add(new Character("Leaf " + i));
+        first.neighbours = List.of(middle, dead, leaves.get(0), leaves.get(1));
+        last.neighbours = List.of(middle, leaves.get(2), leaves.get(3), leaves.get(4));
+        middle.neighbours = List.of(leaves.get(5));
+        var loaded = new java.util.ArrayList<>(List.of(first, middle, last, dead));
+        loaded.addAll(leaves);
+        var group = new ViewableGroup("Endpoints");
+        group.addMember(first, false);
+        group.addMember(last, false);
+        var config = ViewConfig.leaf();
+        config.addField(ViewableContractFieldSet.DISPLAY_KEY, ViewConfig.leaf());
+        var ref = new AtomicReference<QuizSixDegrees>();
+        SwingUtilities.invokeAndWait(() -> ref.set(new QuizSixDegrees(config, group, Map.of(), loaded,
+                List.of(relation("neighbours")), mode)));
+        var quiz = ref.get();
+        try {
+            assertNull(quiz.prepareQuiz());
+            quiz.run();
+            SwingUtilities.invokeAndWait(() -> {
+                if (mode == MoveMode.ABCD) {
+                    var options = abcdChoices(quiz);
+                    assertEquals(4, options.size());
+                    options.stream().filter(button -> button.getText().matches("[ABCD]\\. (Dead end|Leaf [0-4])"))
+                            .findFirst().orElseThrow().doClick(0);
+                } else {
+                    var search = descendants(quiz.frame).filter(JTextField.class::isInstance).map(JTextField.class::cast)
+                            .findFirst().orElseThrow();
+                    var options = descendants(quiz.frame).filter(JList.class::isInstance).map(JList.class::cast)
+                            .findFirst().orElseThrow();
+                    assertEquals(4, options.getModel().getSize());
+                    search.setText("leaf");
+                    assertTrue(options.getModel().getSize() < 4);
+                    options.setSelectedIndex(0);
+                    button(quiz, "Add node").doClick(0);
+                }
+                assertTrue(labels(quiz).anyMatch(label -> label.contains("This attempt failed")));
+                assertTrue(button(quiz, "Undo last move").isEnabled());
+                if (mode == MoveMode.ABCD) {
+                    button(quiz, "Undo last move").doClick(0);
+                    button(quiz, "Reveal next node").doClick(0);
+                    var options = abcdChoices(quiz);
+                    assertEquals(4, options.size(), "other cards fill the shortage of adjacent distractors");
+                    options.stream().filter(button -> button.getText().matches("[ABCD]\\. (Dead end|Leaf [0-4])"))
+                            .findFirst().orElseThrow().doClick(0);
+                    assertEquals(1, steps(quiz).size());
+                    assertTrue(labels(quiz).anyMatch(label -> label.equals("That card is not connected to the current card.")));
+                }
+                button(quiz, "Show solution").doClick(0);
+                assertEquals(2, steps(quiz).size());
+                assertTrue(steps(quiz).stream().allMatch(line -> line.contains("Middle")));
             });
         } finally {
             SwingUtilities.invokeAndWait(quiz.frame::dispose);
@@ -136,6 +210,11 @@ class QuizSixDegreesTest {
                 .filter(button -> label.equals(button.getText())).findFirst().orElseThrow();
     }
 
+    private static List<JButton> abcdChoices(QuizSixDegrees quiz) {
+        return descendants(quiz.frame).filter(JButton.class::isInstance).map(JButton.class::cast)
+                .filter(button -> button.getText().matches("[ABCD]\\. .+")).toList();
+    }
+
     private static void enter(QuizSixDegrees quiz, String name) {
         var picker = descendants(quiz.frame).filter(JComboBox.class::isInstance)
                 .map(JComboBox.class::cast).findFirst().orElseThrow();
@@ -153,6 +232,7 @@ class QuizSixDegreesTest {
         private final String label;
         @Reference private Character father;
         @Reference private Character mother;
+        @Reference private List<Character> neighbours;
         private String clue;
 
         Character(String label) { this.label = label; }
