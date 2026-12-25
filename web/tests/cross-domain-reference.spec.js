@@ -40,7 +40,7 @@ test('a saved country opens its language in the owning domain and the language l
   expect(requests).toEqual(['Countries:Country/Q30', 'Languages:Language/Q1860']);
 
   await page.locator('.chip').getByRole('link', { name: 'United States' }).click();
-  await expect(page.getByText('US', { exact: true })).toHaveCount(1);
+  await expect(page.getByText('US', { exact: true }).filter({ visible: true })).toHaveCount(1);
   expect(requests).toEqual(['Countries:Country/Q30', 'Languages:Language/Q1860', 'Countries:Country/Q30']);
 });
 
@@ -99,7 +99,7 @@ test('Hungary → Budapest → Hungary opens each target card and stops repeated
   });
 
   await page.goto('/');
-  const title = page.locator('main .card.heading > .title .name');
+  const title = page.locator('main .card.heading:visible > .title .name');
   await page.getByRole('button', { name: 'Hungary', exact: true }).click();
   await expect(title).toHaveText('Hungary');
   const panel = page.locator('main.content');
@@ -179,7 +179,7 @@ test('Japan and Japanese open each other from the saved projects', async ({ page
     decodeURIComponent(new URL(response.url()).pathname) === '/api/viewable/Countries:Country/Q17');
   await countries.getByRole('link', { name: 'Japan' }).click();
   expect((await openedCountry).ok()).toBe(true);
-  await expect(page.getByText('JP', { exact: true })).toHaveCount(1);
+  await expect(page.getByText('JP', { exact: true }).filter({ visible: true })).toHaveCount(1);
 });
 
 test('capital maps open both typed keys and show the shared details', async ({ page }) => {
@@ -206,7 +206,7 @@ test('capital maps open both typed keys and show the shared details', async ({ p
   });
 
   await page.goto('/');
-  const title = page.locator('main .card.heading > .title .name');
+  const title = page.locator('main .card.heading:visible > .title .name');
   await page.getByRole('button', { name: 'Germany', exact: true }).click();
   const qualifier = page.getByText('seat of government', { exact: true });
   const berlinLink = page.getByRole('link', { name: 'Berlin', exact: true });

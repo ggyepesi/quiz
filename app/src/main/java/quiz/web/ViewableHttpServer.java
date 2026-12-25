@@ -278,7 +278,9 @@ public class ViewableHttpServer {
             var address = addressed(ex, type);
             Viewable q = store.get(address, id);
             if (q == null) {
-                writeJson(ex, 404, Map.of("error", "not found: " + type + "/" + id));
+                var location = queryParam(ex, "root") == null ? store.groupLocation(address, id) : null;
+                if (location != null) writeJson(ex, 200, location);
+                else writeJson(ex, 404, Map.of("error", "not found: " + type + "/" + id));
                 return;
             }
             String rootType = queryParam(ex, "root");

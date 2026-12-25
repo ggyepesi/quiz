@@ -38,6 +38,7 @@ import objectview.field.LinkedTextSequence;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -81,6 +82,49 @@ public final class ConfiguredGroups {
     }
 
     private ConfiguredGroups() { }
+
+    /** Linkable groups in the saved outline, indexed under their own and description identities. */
+    public static final class LinkIndex {
+        public record Target(String memberClass, ViewableGroup<?> group) { }
+
+        private final DomainModel domain;
+        private final Map<String, List<Target>> byId = new HashMap<>();
+
+        public LinkIndex(DomainModel domain) {
+            this.domain = domain;
+            if (domain == null) return;
+            for (var binding : presentationBindings(domain)) {
+                for (var node : binding.independentTargets()) {
+                    if (!(node instanceof ViewableGroup<?> group)) continue;
+                    var target = new Target(binding.memberClass(), group);
+                    add(group.getIdentifier(), target);
+                    if (group.description() != null) {
+                        add(group.description().getIdentifier(), target);
+                    }
+                }
+            }
+        }
+
+        private void add(String id, Target target) {
+            if (id != null && !id.isBlank()) byId.computeIfAbsent(id, ignored -> new ArrayList<>()).add(target);
+        }
+
+        public Optional<Target> find(String type, String id) {
+            var candidates = byId.getOrDefault(id, List.of());
+            var exact = candidates.stream().filter(target -> id.equals(target.group().getIdentifier())
+                            && (type.equals(target.group().typeName())
+                            || type.equals(target.group().identityTypeName())))
+                    .distinct().limit(2).toList();
+            if (!exact.isEmpty()) return exact.size() == 1 ? Optional.of(exact.getFirst()) : Optional.empty();
+
+            var descriptions = candidates.stream()
+                    .filter(target -> target.group().description() != null
+                            && id.equals(target.group().description().getIdentifier())
+                            && (type.equals(target.memberClass()) || domain.isSubclassOf(target.memberClass(), type)))
+                    .distinct().limit(2).toList();
+            return descriptions.size() == 1 ? Optional.of(descriptions.getFirst()) : Optional.empty();
+        }
+    }
 
     public static Viewable sourceRecord(ViewableGroup<?> group) {
         if (group instanceof ConfiguredGroup configured && configured.sourceRecord() != null) {

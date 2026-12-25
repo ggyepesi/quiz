@@ -32,8 +32,20 @@
   const filtered = $derived(
     items.filter((i) => i.name.toLowerCase().includes(q.toLowerCase()))
   );
-  const cards = $derived(selected && !windowCards.includes(selected)
-    ? [...windowCards, selected] : windowCards);
+  const activeNode = $derived(findGroup(groups, activeGroup));
+  const showingGroup = $derived(activeNode && !selected && !mapView && !loadingList && !loadingCard);
+  // Keep the originating card's disclosures and tabs alive while Back can return to it.
+  const cards = $derived([...new Set([...windowCards, ...returnViews.map(view => view.card), selected].filter(Boolean))]);
+
+  function findGroup(node, name) {
+    if (!node || !name) return null;
+    if (node.fullName === name) return node;
+    for (const child of node.children ?? []) {
+      const found = findGroup(child, name);
+      if (found) return found;
+    }
+    return null;
+  }
 
   onMount(async () => {
     try {
@@ -58,9 +70,10 @@
     return loadScope(group, true);
   }
 
-  function selectGroup(group) {
+  async function selectGroup(group) {
     clearNavigation();
-    return loadScope(group);
+    await loadScope(group);
+    content.scrollTop = 0;
   }
 
   async function loadScope(group, readGroups = false) {
@@ -85,12 +98,20 @@
   async function open(item, loaded = null, selectClass = false) {
     loadingCard = true;
     try {
+      const target = item.group ? item
+        : windowCards.find(card => card.type === item.type && card.id === item.id)
+          ?? loaded ?? await getViewable(item.type, item.id);
+      if (target?.group) {
+        q = '';
+        if (type !== target.type) await selectType(target.type, target.group);
+        else await loadScope(target.group);
+        return;
+      }
       if (selectClass && item.type !== type && domains.some(entry => entry.types.includes(item.type))) {
         await selectType(item.type);
       }
       selectedId = item.id;
-      selected = windowCards.find(card => card.type === item.type && card.id === item.id)
-        ?? loaded ?? await getViewable(item.type, item.id);
+      selected = target;
     } finally {
       loadingCard = false;
     }
@@ -102,8 +123,16 @@
   }
 
   function selectCard(item) {
+    if (showingGroup) return navigate(item, null, null);
     clearNavigation();
     return open(item);
+  }
+
+  function showList() {
+    clearNavigation();
+    if (showingGroup) return selectGroup('');
+    selected = null;
+    selectedId = null;
   }
 
   function clearNavigation() {
@@ -113,9 +142,9 @@
   }
 
   function navigationOrigin(card, mapFocus = null) {
-    const fromCurrentScope = card === selected || card.type === type;
+    const fromCurrentScope = !card || card === selected || card.type === type;
     return { card, type: fromCurrentScope ? type : card.type,
-      group: fromCurrentScope ? activeGroup : '', scrollTop: content.scrollTop,
+      group: fromCurrentScope ? activeGroup : '', query: fromCurrentScope ? q : '', scrollTop: content.scrollTop,
       map: mapView, mapFocus };
   }
 
@@ -240,9 +269,14 @@
 
   async function navigate(target, card, from, mapFocus = null) {
     const origin = navigationOrigin(from, mapFocus);
-    if (!target.anchor) await open(target, card, true);
-    mapView = null;
     returnViews = [...returnViews, origin];
+    try {
+      if (!target.anchor) await open(target, card, true);
+    } catch (failure) {
+      returnViews = returnViews.filter(view => view !== origin);
+      throw failure;
+    }
+    mapView = null;
     await tick();
     if (target.anchor) {
       const shown = document.getElementById(target.anchor);
@@ -255,12 +289,14 @@
 
   async function goBack() {
     const origin = returnViews.at(-1);
-    returnViews = returnViews.slice(0, -1);
     mapError = '';
     if (origin.type !== type) await selectType(origin.type, origin.group);
+    else if (origin.group !== activeGroup) await loadScope(origin.group);
+    q = origin.query;
     selected = origin.card;
-    selectedId = origin.card.id;
+    selectedId = origin.card?.id ?? null;
     mapView = origin.map;
+    returnViews = returnViews.slice(0, -1);
     await tick();
     content.scrollTop = origin.scrollTop;
     if (origin.mapFocus) {
@@ -281,13 +317,24 @@
   }
 </script>
 
+{#snippet instanceRows()}
+  {#if activeGroup && !items.length}
+    <p class="hint">No instances in this group.</p>
+  {:else}
+    {#each filtered as item}
+      <button class="row" class:active={selectedId === item.id}
+        onclick={() => selectCard(item)} title={item.name}>{item.name}</button>
+    {/each}
+  {/if}
+{/snippet}
+
 <div class="app">
 
   {#if error}
     <div class="banner">{error}</div>
   {/if}
 
-  <div class="body" class:show-detail={!!selected}>
+  <div class="body" class:show-detail={!!selected || !!showingGroup}>
     <aside class="sidebar">
       <div class="choose">
         <DomainClassPicker {domains} {type} onselect={selectClass}
@@ -299,19 +346,8 @@
       <div class="list">
         {#if loadingList}
           <p class="hint">Loading…</p>
-        {:else if activeGroup && !items.length}
-          <p class="hint">No instances in this group.</p>
-        {:else}
-          {#each filtered as item}
-            <button
-              class="row"
-              class:active={selectedId === item.id}
-              onclick={() => selectCard(item)}
-              title={item.name}
-            >
-              {item.name}
-            </button>
-          {/each}
+        {:else if !showingGroup}
+          {@render instanceRows()}
         {/if}
       </div>
       {#if !loadingList}
@@ -322,17 +358,17 @@
     <main class="content" bind:this={content}>
       {#if loadingCard}
         <p class="hint center">Loading…</p>
-      {:else if !selected && !mapView}
+      {:else if !selected && !mapView && !showingGroup}
         <div class="empty">
           <div class="empty-mark">◵</div>
           <p>Select an item to view its card.</p>
         </div>
       {/if}
-      {#if cards.length}
-        <div class="content-inner" class:empty-dock={!selected || loadingCard}>
-          {#if (selected || mapView) && !loadingCard}
+      {#if cards.length || showingGroup}
+        <div class="content-inner" class:empty-dock={(!selected && !showingGroup) || loadingCard}>
+          {#if (selected || mapView || showingGroup) && !loadingCard}
             {#if !mapView}
-              <button class="back-mobile" onclick={() => { clearNavigation(); selected = null; selectedId = null; }}>← List</button>
+              <button class="back-mobile" onclick={showList}>← List</button>
             {/if}
             {#if returnViews.length}
               <button class="card-back" onclick={goBack}>← Back</button>
@@ -345,6 +381,25 @@
               geometryLayer={mapView.geometryLayer} setGeometryLayer={selectGeometryLayer}
               viewport={mapView.viewport} setViewport={(viewport) => { mapView = { ...mapView, viewport }; }}
               onNavigate={openMapCard} />
+          {/if}
+          {#if showingGroup}
+            <section class="group-detail" aria-labelledby="selected-group">
+              <h1 id="selected-group">{activeNode.name}</h1>
+              {#if activeNode.children?.length}
+                <section aria-labelledby="child-groups">
+                  <h2 id="child-groups">Child groups</h2>
+                  {#each activeNode.children as child}
+                    <button class="row" onclick={() => navigate({ type, group: child.fullName }, null, null)}>
+                      {child.name} ({child.count})
+                    </button>
+                  {/each}
+                </section>
+              {/if}
+              <section aria-labelledby="group-members">
+                <h2 id="group-members">Members ({items.length})</h2>
+                {@render instanceRows()}
+              </section>
+            </section>
           {/if}
           {#if mapError}<p class="hint" role="alert">{mapError}</p>{/if}
           {#each cards as card (card)}
@@ -416,6 +471,8 @@
   .card-back { margin-bottom: 12px; color: var(--accent); }
   .content-inner { max-width: 720px; margin: 0 auto; padding: 26px 24px; }
   .content-inner.empty-dock { padding: 0; }
+  .group-detail h1 { margin: 0 0 18px; font-size: 24px; }
+  .group-detail h2 { margin: 16px 0 6px; font-size: 15px; }
 
   .hint { color: var(--muted); }
   .hint.center { text-align: center; padding-top: 40px; }

@@ -213,6 +213,41 @@ class CrossDomainReferenceContractTest {
 
     @Test
     @EnabledIfSystemProperty(named = "cross.domain.saved", matches = "true")
+    void savedAfghanistanOpensThePamirGroupAndItsWakhiMemberOnTheWeb() throws Exception {
+        var storage = savedProjectStorage();
+        var countries = DomainCatalog.open(storage.snapshotFile("Countries"), storage.modelFile("Countries"), storage);
+        var languages = DomainCatalog.open(storage.snapshotFile("Languages"), storage.modelFile("Languages"), storage);
+        var store = new ViewableStore();
+        DomainModelSource.register(store, "Countries", countries);
+        DomainModelSource.register(store, "Languages", languages);
+        var server = new ViewableHttpServer(store);
+        server.start(0);
+        try (var http = HttpClient.newHttpClient()) {
+            var afghanistan = response(http, server, "/api/viewable/Countries:Country/Q889");
+            var pamirLink = mapEntry(afghanistan, "languages", "Q1772864").path("key");
+            assertEquals("Languages:Language", pamirLink.path("type").asText());
+            var location = follow(http, server, pamirLink);
+            assertEquals("Languages:Language", location.path("type").asText());
+
+            var groups = response(http, server, "/api/groups?type=Languages%3ALanguage");
+            var group = groups.findParents("fullName").stream()
+                    .filter(node -> "Q1772864".equals(node.path("ref").path("id").asText()))
+                    .findFirst().orElseThrow();
+            assertEquals(group.path("fullName").asText(), location.path("group").asText());
+            var members = response(http, server, "/api/viewables?type=Languages%3ALanguage&group="
+                    + URLEncoder.encode(location.path("group").asText(), StandardCharsets.UTF_8));
+            assertEquals(group.path("count").asInt(), members.size());
+            var wakhi = members.findParents("id").stream()
+                    .filter(node -> "Q34208".equals(node.path("id").asText()))
+                    .findFirst().orElseThrow();
+            assertEquals("Wakhi", follow(http, server, wakhi).path("name").asText());
+        } finally {
+            server.stop();
+        }
+    }
+
+    @Test
+    @EnabledIfSystemProperty(named = "cross.domain.saved", matches = "true")
     void savedUsDollarAndEnglishOpenWithThreeTypedCountryMaps() throws Exception {
         var storage = savedProjectStorage();
         var countries = DomainCatalog.open(storage.snapshotFile("Countries"), storage.modelFile("Countries"), storage);

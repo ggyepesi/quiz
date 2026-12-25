@@ -8,7 +8,6 @@ import domain.config.GeneratedProjectModel;
 import domain.persistence.ProjectSaveGuard;
 import domain.transform.ui.ProjectBacking;
 import objectview.Viewable;
-import objectview.group.ViewableGroup;
 
 import java.io.File;
 import java.io.IOException;
@@ -130,11 +129,9 @@ public final class LinkedDomains {
 
     /** Resolves among cards with the requested identifier, including compatible subclasses. */
     public static final class CardIndex {
-        private record GroupTarget(String memberClass, ViewableGroup<?> group) { }
-
         private final DomainModel domain;
         private final Map<String, List<Viewable>> byId = new HashMap<>();
-        private final Map<String, List<GroupTarget>> groupsByDescription = new HashMap<>();
+        private final ConfiguredGroups.LinkIndex groupLinks;
 
         public CardIndex(DomainModel domain, Collection<? extends Viewable> roots) {
             this.domain = domain;
@@ -144,18 +141,7 @@ public final class LinkedDomains {
                     byId.computeIfAbsent(id, ignored -> new ArrayList<>()).add(root);
                 }
             }
-            if (domain == null) return;
-            for (var binding : ConfiguredGroups.presentationBindings(domain)) {
-                for (var target : binding.independentTargets()) {
-                    if (target instanceof ViewableGroup<?> group && group.description() != null) {
-                        String id = group.description().getIdentifier();
-                        if (id != null && !id.isBlank()) {
-                            groupsByDescription.computeIfAbsent(id, ignored -> new ArrayList<>())
-                                    .add(new GroupTarget(binding.memberClass(), group));
-                        }
-                    }
-                }
-            }
+            groupLinks = new ConfiguredGroups.LinkIndex(domain);
         }
 
         public Optional<Viewable> find(String className, String id) {
@@ -173,11 +159,7 @@ public final class LinkedDomains {
             }
             // Some statements name a group of the requested class. Follow its
             // exact description identity only when one matching outline node exists.
-            var groups = groupsByDescription.getOrDefault(id, List.of()).stream()
-                    .filter(target -> className.equals(target.memberClass())
-                            || domain.isSubclassOf(target.memberClass(), className))
-                    .map(GroupTarget::group).distinct().limit(2).toList();
-            return groups.size() == 1 ? Optional.of(groups.getFirst()) : Optional.empty();
+            return groupLinks.find(className, id).map(ConfiguredGroups.LinkIndex.Target::group);
         }
     }
 

@@ -160,7 +160,7 @@ test('Browse selects nested groups, lists their members, and restores the group 
   await page.goto('/');
   const group = page.getByRole('combobox', { name: 'Group', exact: true });
   const countryType = page.getByRole('combobox', { name: 'Class', exact: true });
-  const card = page.locator('main .card.heading > .title .name');
+  const card = page.locator('main .card.heading:visible > .title .name');
   const hungaryRow = page.getByRole('button', { name: 'Hungary', exact: true });
   const serbiaRow = page.getByRole('button', { name: 'Serbia', exact: true });
   await expect(group.locator('option')).toHaveText([
@@ -168,6 +168,15 @@ test('Browse selects nested groups, lists their members, and restores the group 
     'By political status › Unassigned (0)', 'Continent › Europe (2)'
   ]);
   await expect(serbiaRow).toBeVisible();
+
+  await group.selectOption('By political status');
+  const children = page.getByRole('region', { name: 'Child groups' });
+  await children.getByRole('button', { name: 'UN members (1)' }).click();
+  await expect(group).toHaveValue(unMembers);
+  await expect(page.getByRole('heading', { name: 'Members (1)' })).toBeVisible();
+  await page.getByRole('button', { name: '← Back', exact: true }).click();
+  await expect(group).toHaveValue('By political status');
+  await expect(children).toBeVisible();
 
   await group.selectOption(unMembers);
   await expect(serbiaRow).toHaveCount(0);
@@ -188,4 +197,85 @@ test('Browse selects nested groups, lists their members, and restores the group 
   await countryType.selectOption(city);
   await expect(group).toBeDisabled();
   await expect(group).toHaveValue('');
+});
+
+test('Afghanistan opens Pamir and Wakhi, and Back restores both scroll positions', async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 390 });
+  const countryType = 'Countries:Country';
+  const languageType = 'Languages:Language';
+  const afghanistan = { type: countryType, id: 'Q889', name: 'Afghanistan' };
+  const pamir = { type: languageType, id: 'Q1772864', name: 'Pamir' };
+  const wakhi = { type: languageType, id: 'Q34208', name: 'Wakhi' };
+  const members = [wakhi, ...['Yazgulyam', 'Sanglechi', 'Munji', 'Yadgha', 'Old Wanji',
+    'Ishkashimi', 'Shughni', 'Sarikoli'].map(name => ({ type: languageType, id: name, name }))];
+  const requests = [];
+  await page.route('**/api/**', async (route) => {
+    const url = new URL(route.request().url());
+    const type = url.searchParams.get('type');
+    const path = decodeURIComponent(url.pathname);
+    switch (path) {
+      case '/api/domains':
+        return route.fulfill({ json: [
+          { name: 'Countries', types: [countryType] }, { name: 'Languages', types: [languageType] }
+        ] });
+      case '/api/groups':
+        return route.fulfill({ json: type === countryType ? null
+          : { children: [{ name: 'Pamir', fullName: 'Pamir', count: members.length }] } });
+      case '/api/viewables':
+        return route.fulfill({ json: type === countryType ? [afghanistan] : members });
+      case `/api/viewable/${countryType}/Q889`:
+        requests.push(path);
+        return route.fulfill({ json: { ...afghanistan, fields: [
+          { name: 'overview', kind: 'text', value: 'Afghanistan is in Asia. '.repeat(450) },
+          { name: 'languages', kind: 'map', size: 1, open: false, entries: [{ key: pamir }] },
+          { name: 'notes', kind: 'text', value: 'More about Afghanistan. '.repeat(250) }
+        ] } });
+      case `/api/viewable/${languageType}/Q1772864`:
+        requests.push(path);
+        return route.fulfill({ json: { type: languageType, group: 'Pamir' } });
+      case `/api/viewable/${languageType}/Q34208`:
+        requests.push(path);
+        return route.fulfill({ json: { ...wakhi, fields: [{ name: 'languageCode', kind: 'text', value: 'wbl' }] } });
+      default:
+        return route.fulfill({ status: 404 });
+    }
+  });
+
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Afghanistan', exact: true }).click();
+  await page.getByRole('button', { name: 'languages (1)' }).click();
+  const panel = page.locator('main.content');
+  const scroll = () => panel.evaluate(element => element.scrollTop);
+  const pamirLink = panel.getByRole('link', { name: 'Pamir', exact: true });
+  await pamirLink.scrollIntoViewIfNeeded();
+  const countryScroll = await scroll();
+  expect(countryScroll).toBeGreaterThan(0);
+  await pamirLink.click();
+
+  const group = page.getByRole('combobox', { name: 'Group', exact: true });
+  const membersRegion = panel.getByRole('region', { name: 'Members (9)' });
+  await expect(group).toHaveValue('Pamir');
+  await expect(panel.getByRole('heading', { name: 'Pamir', exact: true })).toBeVisible();
+  const wakhiRow = membersRegion.getByRole('button', { name: 'Wakhi', exact: true });
+  await wakhiRow.scrollIntoViewIfNeeded();
+  await panel.evaluate(element => { element.scrollTop = 55; });
+  const groupScroll = await scroll();
+  expect(groupScroll).toBeGreaterThan(0);
+  await wakhiRow.click();
+  await expect(panel.getByText('wbl', { exact: true })).toBeVisible();
+
+  const back = panel.getByRole('button', { name: '← Back', exact: true });
+  await back.click();
+  await expect(membersRegion).toBeVisible();
+  await expect(group).toHaveValue('Pamir');
+  await expect.poll(scroll).toBe(groupScroll);
+  await back.click();
+  await expect(group).toHaveValue('');
+  await expect(pamirLink).toBeVisible();
+  await expect.poll(scroll).toBe(countryScroll);
+  expect(requests).toEqual([
+    `/api/viewable/${countryType}/Q889`,
+    `/api/viewable/${languageType}/Q1772864`,
+    `/api/viewable/${languageType}/Q34208`
+  ]);
 });

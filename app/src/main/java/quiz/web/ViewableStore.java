@@ -1,5 +1,7 @@
 package quiz.web;
 
+import domain.DomainModel;
+import domain.transform.app.ConfiguredGroups;
 import objectview.Viewable;
 import objectview.group.ViewableGroup;
 
@@ -54,6 +56,25 @@ public class ViewableStore {
     private final Map<String, Viewable> index = new LinkedHashMap<>();
     private final Map<Address, List<Viewable>> topByType = new LinkedHashMap<>();
     private final Map<Address, ViewableGroup<?>> rootGroupByType = new LinkedHashMap<>();
+    private final Map<String, ConfiguredGroups.LinkIndex> groupLinks = new LinkedHashMap<>();
+
+    public void registerGroupLinks(String domain, DomainModel model) {
+        groupLinks.put(domain, new ConfiguredGroups.LinkIndex(model));
+    }
+
+    /** The same scope the picker uses when a saved link names the group or its description. */
+    record GroupLocation(String type, String group) { }
+
+    GroupLocation groupLocation(Address requested, String id) {
+        if (requested == null) return null;
+        var index = groupLinks.get(requested.domain());
+        if (index == null) return null;
+        return index.find(requested.type(), id).map(target -> {
+            var scope = new Address(requested.domain(), target.memberClass());
+            return sources.containsKey(scope)
+                    ? new GroupLocation(scope.toString(), target.group().getFullName()) : null;
+        }).orElse(null);
+    }
 
     /** Scope both card and nested-type schema lookup to the addressed dataset. */
     ViewableJson renderer(Address address) {

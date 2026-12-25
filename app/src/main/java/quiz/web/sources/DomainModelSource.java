@@ -199,6 +199,7 @@ public final class DomainModelSource implements ViewableSource {
             store.register(new DomainModelSource(type, () -> domain), name);
             addresses.add(new ViewableStore.Address(name, type).toString());
         }
+        if (!addresses.isEmpty()) store.registerGroupLinks(name, domain);
         return List.copyOf(addresses);
     }
 }
