@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 
 import javax.swing.JDialog;
 import javax.swing.JFrame;
+import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
@@ -27,6 +28,40 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * window is the same as Back to panel, and the window's size is remembered for the session.
  */
 class DetachablePanelTest {
+
+    @Test void backToPanelRaisesTheDockInsteadOfTheDetachedWindowsOwner() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            var content = new JLabel("results");
+            var panel = new DetachablePanel(content, () -> "Results", JDialog::addNotify);
+            var project = new JFrame("Project");
+            var raised = new java.util.concurrent.atomic.AtomicBoolean();
+            var instances = new JFrame("Instances") {
+                @Override public void toFront() { raised.set(true); }
+            };
+            try {
+                instances.setContentPane(panel);
+                instances.setSize(300, 240);
+                instances.setVisible(true);
+                panel.windowOwner(project);
+                panel.toWindow();
+                var detached = panel.window();
+                assertSame(project, detached.getOwner());
+                raised.set(false);
+
+                var back = find(detached, JButton.class, DetachablePanel.BACK_TO_PANEL);
+                assertNotNull(back);
+                back.doClick(0);
+
+                assertTrue(raised.get(), "the window receiving the returned panel is raised");
+                assertSame(instances, SwingUtilities.getWindowAncestor(content));
+                assertFalse(detached.isDisplayable());
+            } finally {
+                panel.backToPanel();
+                instances.dispose();
+                project.dispose();
+            }
+        });
+    }
 
     @Test void theSameContentMovesToAWindowAndBackWithItsState() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
@@ -120,8 +155,13 @@ class DetachablePanelTest {
     private static <T extends java.awt.Component> T find(
             java.awt.Container root, Class<T> type, String text) {
         for (var child : root.getComponents()) {
-            if (type.isInstance(child) && child instanceof JLabel label && text.equals(label.getText())) {
-                return type.cast(child);
+            if (type.isInstance(child)) {
+                String caption = switch (child) {
+                    case JLabel label -> label.getText();
+                    case JButton button -> button.getText();
+                    default -> null;
+                };
+                if (text.equals(caption)) return type.cast(child);
             }
             if (child instanceof java.awt.Container container) {
                 T found = find(container, type, text);

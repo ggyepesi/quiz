@@ -195,7 +195,7 @@ public final class DetachablePanel extends JPanel {
         JDialog dialog = Dialogs.workbenchToolWindow(owner, windowTitle);
         JButton back = new JButton(BACK_TO_PANEL);
         back.setName("detachable.window.back");
-        back.addActionListener(event -> backToPanel());
+        back.addActionListener(event -> backToPanelAndFocus());
         JPanel bar = new JPanel(new FlowLayout(FlowLayout.RIGHT, 2, 0));
         if (toolbarControl != null) bar.add(toolbarControl);
         bar.add(back);
@@ -211,7 +211,7 @@ public final class DetachablePanel extends JPanel {
         dialog.setContentPane(pane);
         // Closing the window is the same as Back to panel: nothing is ever lost with it.
         dialog.addWindowListener(new WindowAdapter() {
-            @Override public void windowClosing(WindowEvent event) { backToPanel(); }
+            @Override public void windowClosing(WindowEvent event) { backToPanelAndFocus(); }
             @Override public void windowClosed(WindowEvent event) {
                 if (window == dialog) backToPanel();
             }
@@ -233,6 +233,18 @@ public final class DetachablePanel extends JPanel {
         dockingListener.accept(true);
         opener.accept(dialog);
         restoreScroll(dialog, dockedScroll);
+    }
+
+    private void backToPanelAndFocus() {
+        if (window == null) return;
+        Window dock = SwingUtilities.getWindowAncestor(this);
+        if (dock == null && virtualizedDock) dock = window.getOwner();
+        backToPanel();
+        Window destination = SwingUtilities.getWindowAncestor(content);
+        if (destination == null) destination = dock;
+        if (destination != null && destination.isShowing()) {
+            SwingWindowActivation.showAndFocus(destination);
+        }
     }
 
     /** Returns the content to this panel and disposes its window. */
