@@ -29,7 +29,8 @@ family stay in the Language list.
 
 Languages publishes **All languages**. Countries keeps the official and spoken
 language relationships it acquires, with the language name and identity. A relationship
-opens the saved Languages card when available and shows the name as plain text otherwise.
+opens the saved Language card when available. It can also open a matching group in
+Languages, such as Pamir. If neither is available, the name appears as plain text.
 Languages reads the corresponding country links from the saved Countries statements.
 If several Wikidata items share one code, a unique item supported by both the
 Glottocode and ISO 639-3 code can resolve the match. Competing matches remain in
@@ -41,6 +42,26 @@ item with another Glottolog record. Glottolog also lists
 [Amam](https://glottolog.org/resource/languoid/id/amam1246) in Papua New Guinea.
 Amam already has a Language card and is a candidate for an additional spoken
 language link.
+
+## Pamir regional group
+
+The **Regional language groups** template uses Wikidata's Pamir item (Q1772864)
+for the group description. The scholarly lists supply the membership of this
+regional group at the level of individual Language cards. Wikidata's direct
+subclass statements also include subgroups such as Sanglechi-Ishkashimi and
+Yidgha-Munja, which do not identify individual members. Each card keeps its
+Glottolog family. Open **Membership evidence** to see the publication for each
+selection.
+
+Pamir includes the existing Ishkashimi language card `glottolog:ishk1246` on
+the evidence of Edelman and Dodykhudoeva (p. 95). ISO 639-3 `isk` identifies
+the loaded language. Wikidata Q33419 records Glottolog's dialect code
+`ishk1244`, so the cross-source identity remains in catalogue review.
+
+The 18 December Build retained Condamine-Upper Clarence Bandjalang in the
+Language class under `glottolog:cond1242` and reported its match to Wikidata's
+Githabul (Q48987680) for review. The language still has ISO 639-3 `gih`.
+The change in the published Wikidata identifiers is independent of Pamir.
 
 ## Shared article review
 
