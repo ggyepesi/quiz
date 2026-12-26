@@ -67,6 +67,237 @@
       "recordUrl" : "https://en.wikipedia.org/w/index.php?title=Danube&oldid=1390460206",
       "evidence" : [ ]
     }
+  }, {
+    "type" : "Harbour",
+    "qid" : "Q4325167",
+    "field" : "cargoTonnes",
+    "value" : 168000000,
+    "origin" : "manual",
+    "policy" : "REPLACE"
+  }, {
+    "type" : "Harbour",
+    "qid" : "Q4325167",
+    "field" : "cargoYear",
+    "value" : 2025,
+    "origin" : "manual",
+    "policy" : "REPLACE"
+  }, {
+    "type" : "Harbour",
+    "qid" : "Q4325167",
+    "field" : "cargoSource",
+    "value" : "https://morport.com/rus/news/gruzooborot-morskih-portov-rossii-za-2025-god",
+    "origin" : "manual",
+    "policy" : "REPLACE"
+  }, {
+    "type" : "Harbour",
+    "qid" : "Q822981",
+    "field" : "cargoTonnes",
+    "value" : 52263000,
+    "origin" : "manual",
+    "policy" : "REPLACE"
+  }, {
+    "type" : "Harbour",
+    "qid" : "Q822981",
+    "field" : "cargoYear",
+    "value" : 2025,
+    "origin" : "manual",
+    "policy" : "REPLACE"
+  }, {
+    "type" : "Harbour",
+    "qid" : "Q822981",
+    "field" : "cargoSource",
+    "value" : "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/mar_go_aa?lang=en&freq=A&direct=TOTAL&unit=THS_T&time=2025&rep_mar=RO_0ROCND",
+    "origin" : "manual",
+    "policy" : "REPLACE"
+  }, {
+    "type" : "Harbour",
+    "qid" : "Q4373220",
+    "field" : "cargoTonnes",
+    "value" : 36637190,
+    "origin" : "manual",
+    "policy" : "REPLACE"
+  }, {
+    "type" : "Harbour",
+    "qid" : "Q4373220",
+    "field" : "cargoYear",
+    "value" : 2025,
+    "origin" : "manual",
+    "policy" : "REPLACE"
+  }, {
+    "type" : "Harbour",
+    "qid" : "Q4373220",
+    "field" : "cargoSource",
+    "value" : "https://www.uspa.gov.ua/wp-content/uploads/2026/05/zvit-z-upravlinnya-2025-minify.pdf#page=8",
+    "origin" : "manual",
+    "policy" : "REPLACE"
+  }, {
+    "type" : "Harbour",
+    "qid" : "Q4450802",
+    "field" : "cargoTonnes",
+    "value" : 29500000,
+    "origin" : "manual",
+    "policy" : "REPLACE"
+  }, {
+    "type" : "Harbour",
+    "qid" : "Q4450802",
+    "field" : "cargoYear",
+    "value" : 2025,
+    "origin" : "manual",
+    "policy" : "REPLACE"
+  }, {
+    "type" : "Harbour",
+    "qid" : "Q4450802",
+    "field" : "cargoSource",
+    "value" : "https://morport.com/rus/news/gruzooborot-morskih-portov-rossii-za-2025-god",
+    "origin" : "manual",
+    "policy" : "REPLACE"
+  }, {
+    "type" : "Harbour",
+    "qid" : "Q4514057",
+    "field" : "cargoTonnes",
+    "value" : 23059060,
+    "origin" : "manual",
+    "policy" : "REPLACE"
+  }, {
+    "type" : "Harbour",
+    "qid" : "Q4514057",
+    "field" : "cargoYear",
+    "value" : 2025,
+    "origin" : "manual",
+    "policy" : "REPLACE"
+  }, {
+    "type" : "Harbour",
+    "qid" : "Q4514057",
+    "field" : "cargoSource",
+    "value" : "https://www.uspa.gov.ua/wp-content/uploads/2026/05/zvit-z-upravlinnya-2025-minify.pdf#page=8",
+    "origin" : "manual",
+    "policy" : "REPLACE"
+  }, {
+    "type" : "Harbour",
+    "qid" : "Q108718020",
+    "field" : "cargoTonnes",
+    "value" : 21800000,
+    "origin" : "manual",
+    "policy" : "REPLACE"
+  }, {
+    "type" : "Harbour",
+    "qid" : "Q108718020",
+    "field" : "cargoYear",
+    "value" : 2025,
+    "origin" : "manual",
+    "policy" : "REPLACE"
+  }, {
+    "type" : "Harbour",
+    "qid" : "Q108718020",
+    "field" : "cargoSource",
+    "value" : "https://morport.com/rus/news/gruzooborot-morskih-portov-rossii-za-2025-god",
+    "origin" : "manual",
+    "policy" : "REPLACE"
+  }, {
+    "type" : "Harbour",
+    "qid" : "Q1567774",
+    "field" : "cargoTonnes",
+    "value" : 15230000,
+    "origin" : "manual",
+    "policy" : "REPLACE"
+  }, {
+    "type" : "Harbour",
+    "qid" : "Q1567774",
+    "field" : "cargoYear",
+    "value" : 2025,
+    "origin" : "manual",
+    "policy" : "REPLACE"
+  }, {
+    "type" : "Harbour",
+    "qid" : "Q1567774",
+    "field" : "cargoSource",
+    "value" : "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/mar_go_aa?lang=en&freq=A&direct=TOTAL&unit=THS_T&time=2025&rep_mar=BG_0BGBOJ",
+    "origin" : "manual",
+    "policy" : "REPLACE"
+  }, {
+    "type" : "Harbour",
+    "qid" : "Q4331470",
+    "field" : "cargoTonnes",
+    "value" : 13582080,
+    "origin" : "manual",
+    "policy" : "REPLACE"
+  }, {
+    "type" : "Harbour",
+    "qid" : "Q4331470",
+    "field" : "cargoYear",
+    "value" : 2025,
+    "origin" : "manual",
+    "policy" : "REPLACE"
+  }, {
+    "type" : "Harbour",
+    "qid" : "Q4331470",
+    "field" : "cargoSource",
+    "value" : "https://www.uspa.gov.ua/wp-content/uploads/2026/05/zvit-z-upravlinnya-2025-minify.pdf#page=8",
+    "origin" : "manual",
+    "policy" : "REPLACE"
+  }, {
+    "type" : "Harbour",
+    "qid" : "Q1567857",
+    "field" : "cargoTonnes",
+    "value" : 12260000,
+    "origin" : "manual",
+    "policy" : "REPLACE"
+  }, {
+    "type" : "Harbour",
+    "qid" : "Q1567857",
+    "field" : "cargoYear",
+    "value" : 2025,
+    "origin" : "manual",
+    "policy" : "REPLACE"
+  }, {
+    "type" : "Harbour",
+    "qid" : "Q1567857",
+    "field" : "cargoSource",
+    "value" : "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/mar_go_aa?lang=en&freq=A&direct=TOTAL&unit=THS_T&time=2025&rep_mar=BG_0BGVAR",
+    "origin" : "manual",
+    "policy" : "REPLACE"
+  }, {
+    "type" : "Harbour",
+    "qid" : "Q2917500",
+    "field" : "cargoTonnes",
+    "value" : 9700000,
+    "origin" : "manual",
+    "policy" : "REPLACE"
+  }, {
+    "type" : "Harbour",
+    "qid" : "Q2917500",
+    "field" : "cargoYear",
+    "value" : 2025,
+    "origin" : "manual",
+    "policy" : "REPLACE"
+  }, {
+    "type" : "Harbour",
+    "qid" : "Q2917500",
+    "field" : "cargoSource",
+    "value" : "https://www.railway.ge/app/uploads/sites/5/2026/06/Annual-Report-2025.pdf#page=48",
+    "origin" : "manual",
+    "policy" : "REPLACE"
+  }, {
+    "type" : "Harbour",
+    "qid" : "Q6017326",
+    "field" : "cargoTonnes",
+    "value" : 2079268,
+    "origin" : "manual",
+    "policy" : "REPLACE"
+  }, {
+    "type" : "Harbour",
+    "qid" : "Q6017326",
+    "field" : "cargoYear",
+    "value" : 2025,
+    "origin" : "manual",
+    "policy" : "REPLACE"
+  }, {
+    "type" : "Harbour",
+    "qid" : "Q6017326",
+    "field" : "cargoSource",
+    "value" : "https://www.kap.org.tr/en/Bildirim/1564660",
+    "origin" : "manual",
+    "policy" : "REPLACE"
   } ],
   "fieldDefinitions" : [ ],
   "merges" : [ ],

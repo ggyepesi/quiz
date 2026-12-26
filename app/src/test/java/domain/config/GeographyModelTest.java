@@ -109,7 +109,8 @@ class GeographyModelTest {
         assertTrue(STORAGE.domainKindNames().contains(model.name()));
         var build = CompiledPipelineRun.compile(PipelineRequest.generateDomain(model));
         assertFalse(build.blocked());
-        assertEquals(Set.of("River", "BodyOfWater", "Peak", "MountainRange", "Desert"), build.domainSources().steps().stream()
+        assertEquals(Set.of("River", "BodyOfWater", "Peak", "MountainRange", "Desert", "Harbour"),
+                build.domainSources().steps().stream()
                 .map(step -> step.binding().target())
                 .filter(target -> target.scope() == BindingScope.CLASS_POPULATION)
                 .map(target -> target.className()).collect(Collectors.toSet()));

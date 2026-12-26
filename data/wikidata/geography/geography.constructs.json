@@ -31,6 +31,11 @@
     "kind" : "CLASS",
     "artifact" : "geography.snapshot.json"
   }, {
+    "declarationId" : "decl:979104a3-c977-404c-a3ef-c7534c7d3ed1",
+    "name" : "Harbour",
+    "kind" : "CLASS",
+    "artifact" : "geography.snapshot.json"
+  }, {
     "declarationId" : "decl:53787a71-dba1-3388-ae4d-b2091b866649",
     "name" : "Countries:Settlement",
     "kind" : "CLASS",
