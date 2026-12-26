@@ -205,8 +205,11 @@ Build results show each graph's saved candidates, decisions and reasons. **Revie
 under **Build project** reopens the saved annotations for inspection and editing.
 Following an instance link reveals the tab containing the destination card and raises its window.
 When the tab strip overflows, bring the selected tab into view in its existing position.
-The shared Back action raises the originating window and restores its tab and scroll
-position. Manual tab changes and search-hit navigation do not create a Back entry.
+Each followed link captures its originating tab and scroll position at the click, even if
+the target is still loading. Successful links share one Back stack across domains and classes.
+Back restores the most recent available location and raises its window. When a linked tab has
+been rebuilt, it uses the original card's identity to restore the location. Expanding a field,
+selecting a tab, navigating search hits, and showing the same project again leave the stack unchanged.
 In the workbench, **To window** moves one whole section, including both panes of a group.
 A detached instance panel belongs to the workbench so it can sit alongside the instances window.
 A detached section has its own search and does not participate in the docked search. It stays

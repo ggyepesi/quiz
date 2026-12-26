@@ -16,9 +16,11 @@ import domain.runtime.WikidataDynamicObject;
 import domain.transform.app.DomainCatalog;
 import objectview.Viewable;
 import objectview.ViewableAdapter;
+import objectview.field.FieldProperties;
 import objectview.field.FieldSet;
 import objectview.field.ViewableContractFieldSet;
 import objectview.render.Card;
+import objectview.render.CollectionHeader;
 import objectview.render.GroupView;
 import objectview.render.ReferenceRow;
 import objectview.render.RenderContext;
@@ -29,12 +31,17 @@ import objectview.viewconfig.ViewConfig;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import javax.swing.Action;
 import javax.swing.JLabel;
+import javax.swing.JScrollPane;
 import javax.swing.JTabbedPane;
 import javax.swing.SwingUtilities;
+import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.Dimension;
 import java.awt.Point;
+import java.awt.event.MouseEvent;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -56,6 +63,200 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** Linked tabs follow the current saved files and reveal the same cards as the owner view. */
 class LinkedDomainTabsTest {
     @TempDir Path root;
+
+    @Test void followingACountryWhileItLoadsKeepsTheReturnPathAcrossBothDomains() throws Exception {
+        var fixture = harbours();
+        followCountryWhileLoading(fixture);
+        SwingUtilities.invokeAndWait(() -> {
+            var pane = find(fixture.tabs().component(), JTabbedPane.class);
+            var target = panel(fixture.tabs(), "Countries");
+            assertSame(target, pane.getSelectedComponent());
+            var context = target.activeRenderContext();
+            assertTrue(context.backAction().isEnabled());
+            assertEquals("← Back to Geography", context.backAction().getValue(Action.NAME));
+
+            followHarbour(target);
+            assertSame(fixture.main(), pane.getSelectedComponent());
+            assertSame(context.backAction(), fixture.main().activeRenderContext().backAction());
+            assertEquals("← Back to Countries", context.backAction().getValue(Action.NAME));
+            assertTrue(fixture.main().activeRenderContext().back());
+            assertSame(target, pane.getSelectedComponent());
+            assertTrue(context.back());
+            assertSame(fixture.main(), pane.getSelectedComponent());
+            assertFalse(context.backAction().isEnabled());
+        });
+    }
+
+    @Test void backOpensTheOriginalCountryCardEvenAfterItsLinkedTabIsRebuilt() throws Exception {
+        var fixture = harbours();
+        followCountryWhileLoading(fixture);
+        var original = onEdt(() -> {
+            var country = panel(fixture.tabs(), "Countries");
+            followHarbour(country);
+            fixture.tabs().invalidateSavedRelationships();
+            return country;
+        });
+        refresh(fixture.tabs(), fixture.model(), fixture.storage());
+
+        SwingUtilities.invokeAndWait(() -> {
+            var pane = find(fixture.tabs().component(), JTabbedPane.class);
+            var current = panel(fixture.tabs(), "Countries");
+            assertNotSame(original, current);
+            assertSame(fixture.main(), pane.getSelectedComponent());
+
+            var context = fixture.main().activeRenderContext();
+            assertTrue(context.back());
+            assertSame(current, pane.getSelectedComponent());
+            var card = find(current, Card.class);
+            assertNotNull(card);
+            assertEquals("Q43", card.renderedInstance().getIdentifier());
+
+            assertTrue(current.activeRenderContext().back());
+            assertSame(fixture.main(), pane.getSelectedComponent());
+            assertFalse(context.backAction().isEnabled());
+        });
+    }
+
+    @Test void aDelayedCountryLinkReturnsToWhereItWasClicked() throws Exception {
+        var fixture = harbours();
+        var viewport = onEdt(() -> {
+            fixture.tabs().use(fixture.model(), fixture.storage());
+            var harbour = fixture.main().displayedObjectsByType().get("Harbour").getFirst();
+            var card = referenceCard(harbour, "countries", fixture.main().activeRenderContext());
+            var bounds = scrollPaneFor(card);
+            fixture.main().add(bounds, BorderLayout.NORTH);
+            var view = bounds.getViewport();
+            view.setViewPosition(new Point(0, 40));
+
+            var link = find(card, ReferenceRow.class);
+            assertNotNull(link);
+            assertEquals(new Point(0, 40), view.getViewPosition());
+            click(link);
+            view.setViewPosition(new Point(0, 120));
+            return view;
+        });
+        awaitLinkedDomains(fixture.tabs());
+
+        SwingUtilities.invokeAndWait(() -> {
+            var pane = find(fixture.tabs().component(), JTabbedPane.class);
+            assertSame(panel(fixture.tabs(), "Countries"), pane.getSelectedComponent());
+            assertTrue(fixture.main().activeRenderContext().back());
+            assertSame(fixture.main(), pane.getSelectedComponent());
+            assertEquals(new Point(0, 40), viewport.getViewPosition());
+        });
+    }
+
+    @Test void showingTheSameProjectWithoutLinkedDomainsKeepsItsBackHistory() throws Exception {
+        var storage = DomainStorage.in(root.toFile());
+        var project = project("Local", "Person");
+        project.addClass(new GeneratedClassModel("Place"));
+        save(storage, project, instance("Q1", "First", "Person"), instance("Q2", "Second", "Place"));
+        var model = effective(storage, project);
+        var domain = DomainCatalog.openProject(storage.snapshotFile("Local"), storage.modelFile("Local"), storage);
+        SwingUtilities.invokeAndWait(() -> {
+            var main = new QueryObjectResultPanel();
+            var tabs = new LinkedDomainTabs(main);
+            ProjectInstancesPresentation.showSaved(main, model, domain, List.of());
+            tabs.use(model, storage);
+
+            var scroll = scrollPaneFor(new JLabel("Current location"));
+            main.add(scroll, BorderLayout.NORTH);
+            var context = main.activeRenderContext();
+            scroll.getViewport().setViewPosition(new Point(0, 40));
+            assertTrue(context.focusTopLevel(domain.instancesOf("Place").getFirst(),
+                    scroll.getViewport().getView()));
+            assertTrue(context.backAction().isEnabled());
+
+            tabs.use(model, storage);
+            scroll.getViewport().setViewPosition(new Point(0, 120));
+            assertTrue(context.back());
+            assertEquals(new Point(0, 40), scroll.getViewport().getViewPosition());
+
+            assertTrue(context.focusTopLevel(domain.instancesOf("Place").getFirst(),
+                    scroll.getViewport().getView()));
+            tabs.clear();
+            assertFalse(context.backAction().isEnabled());
+        });
+    }
+
+    private record HarbourFixture(DomainStorage storage, GeneratedProjectModel model,
+                                  QueryObjectResultPanel main, LinkedDomainTabs tabs) { }
+
+    private HarbourFixture harbours() throws Exception {
+        var storage = DomainStorage.in(root.toFile());
+        var countries = project("Countries", "Country");
+        reference(countries.rootClass(), "harbours", "Geography:Harbour");
+        var turkey = instance("Q43", "Turkey", "Country");
+        var harbour = new DomainReference("Geography", "Harbour");
+        turkey.put("harbours", List.of(
+                WikidataDynamicObject.domainReference("Q1242787", "Samsunport", harbour),
+                WikidataDynamicObject.domainReference("Q2", "Trabzon", harbour)));
+        save(storage, countries, turkey);
+
+        var geography = project("Geography", "Harbour");
+        reference(geography.rootClass(), "countries", "Countries:Country");
+        var samsunport = instance("Q1242787", "Samsunport", "Harbour");
+        samsunport.put("countries", List.of(WikidataDynamicObject.domainReference(
+                "Q43", "Turkey", new DomainReference("Countries", "Country"))));
+        save(storage, geography, samsunport, instance("Q2", "Trabzon", "Harbour"));
+        var model = effective(storage, geography);
+        var domain = DomainCatalog.openProject(storage.snapshotFile("Geography"), storage.modelFile("Geography"),
+                storage);
+        return onEdt(() -> {
+            var main = new QueryObjectResultPanel();
+            var tabs = new LinkedDomainTabs(main);
+            ProjectInstancesPresentation.showSaved(main, model, domain, List.of());
+            return new HarbourFixture(storage, model, main, tabs);
+        });
+    }
+
+    private static void followCountryWhileLoading(HarbourFixture fixture) throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            fixture.tabs().use(fixture.model(), fixture.storage());
+            var main = fixture.main();
+            assertTrue(main.activeRenderContext().focusTopLevel(main.displayedObjectsByType().get("Harbour").getFirst()));
+            var row = find(main, ReferenceRow.class);
+            assertNotNull(row);
+            assertTrue(row.matchesRenderedText(List.of("Turkey"), true));
+            click(row);
+        });
+        awaitLinkedDomains(fixture.tabs());
+    }
+
+    private static void followHarbour(QueryObjectResultPanel countryPanel) {
+        // Materialize the source collection regardless of the viewport's size in this test.
+        var context = countryPanel.activeRenderContext();
+        var country = countryPanel.displayedObjectsByType().get("Country").getFirst();
+        var card = referenceCard(country, "harbours", context);
+        countryPanel.add(scrollPaneFor(card), BorderLayout.NORTH);
+        var header = find(card, CollectionHeader.class);
+        assertNotNull(header);
+        assertEquals("harbours", header.getClientProperty(FieldProperties.FIELD_NAME_PROPERTY));
+        assertFalse(header.isExpanded());
+        header.dispatchEvent(new MouseEvent(header, MouseEvent.MOUSE_CLICKED, 1, 0,
+                3, 5, 1, false, MouseEvent.BUTTON1));
+        assertTrue(find(card, CollectionHeader.class).isExpanded());
+        assertTrue(context.backAction().isEnabled());
+        var row = find(card, ReferenceRow.class);
+        assertNotNull(row);
+        assertTrue(row.matchesRenderedText(List.of("Samsunport"), true));
+        click(row);
+    }
+
+    private static Card referenceCard(Viewable instance, String field, RenderContext context) {
+        var link = ViewConfig.leaf();
+        link.addField(ViewableContractFieldSet.DISPLAY_KEY, ViewConfig.leaf());
+        var view = ViewConfig.leaf();
+        view.addField(field, link);
+        return new Card(instance, view, context, false);
+    }
+
+    private static JScrollPane scrollPaneFor(Component content) {
+        var scroll = new JScrollPane(content);
+        scroll.getViewport().setExtentSize(new Dimension(200, 30));
+        scroll.getViewport().setViewSize(new Dimension(500, 300));
+        return scroll;
+    }
 
     private static void click(ReferenceRow row) {
         row.setSize(row.getPreferredSize());

@@ -13,6 +13,7 @@ import domain.config.GeneratedProjectModel;
 import domain.transform.app.LinkedDomains;
 import objectview.Viewable;
 import objectview.render.RenderContext;
+import objectview.render.RenderContext.ReturnPoint;
 import objectview.render.RenderRefreshHost;
 
 import javax.swing.AbstractAction;
@@ -21,6 +22,7 @@ import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTabbedPane;
+import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
 import java.awt.BorderLayout;
 import java.awt.Component;
@@ -38,12 +40,12 @@ import java.util.concurrent.ExecutionException;
 final class LinkedDomainTabs implements RenderContext.ReferenceOpener {
     private record Scope(String project, Path registry, Set<String> domains) { }
 
-    /** A link followed while the linked domains were still loading. */
-    private record Pending(Viewable link, Runnable unavailable) { }
+    private record FollowedLink(DomainReference target, String id, ReturnPoint origin, Runnable unavailable) { }
 
     private final QueryObjectResultPanel main;
     private final JPanel holder = new JPanel(new BorderLayout());
     private final JTabbedPane tabs = new JTabbedPane();
+    private final RenderContext.NavigationHistory history = new RenderContext.NavigationHistory();
     private final JLabel status = new JLabel();
     private final Map<String, QueryObjectResultPanel> panels = new LinkedHashMap<>();
     private final Action sourceFields = new AbstractAction("Show source fields") {
@@ -60,10 +62,11 @@ final class LinkedDomainTabs implements RenderContext.ReferenceOpener {
     private SwingWorker<LinkedDomains, String> worker;
     private GenerationRun accepted;
     private boolean reread;
-    private Pending pending;
+    private FollowedLink pending;
 
     LinkedDomainTabs(QueryObjectResultPanel main) {
         this.main = main;
+        tabs.addChangeListener(ignored -> history.refresh());
         sourceFields.putValue(Action.SELECTED_KEY, true);
         main.sourceFieldsAction(sourceFields);
         main.indexReferenceTargets();
@@ -96,17 +99,18 @@ final class LinkedDomainTabs implements RenderContext.ReferenceOpener {
     /** Rechecks linked domains when their saved files or the accepted run change. */
     void use(GeneratedProjectModel project, DomainStorage storage, GenerationRun accepted) {
         this.storage = storage;
-        Set<String> names = LinkedDomains.referencedBy(project);
-        if (names.isEmpty() || storage == null) {
+        if (project == null) {
             clearLinks();
             return;
         }
-        var next = new Scope(project.name(), storage.registryFile().toPath().toAbsolutePath().normalize(),
-                Set.copyOf(names));
+        Set<String> names = LinkedDomains.referencedBy(project);
+        Path registry = storage == null ? null : storage.registryFile().toPath().toAbsolutePath().normalize();
+        var next = new Scope(project.name(), registry, Set.copyOf(names));
         if (!next.equals(scope)) {
             clearLinks();
             scope = next;
         }
+        if (names.isEmpty() || storage == null) return;
         if (worker != null) {
             if (this.accepted == accepted) return;
             cancelLoad();
@@ -140,7 +144,7 @@ final class LinkedDomainTabs implements RenderContext.ReferenceOpener {
                 refreshRenderedInstances(holder);
                 var followed = pending;
                 pending = null;
-                if (followed != null) open(followed.link(), null, followed.unavailable());
+                if (followed != null) follow(followed);
             }
         };
         worker.execute();
@@ -161,6 +165,7 @@ final class LinkedDomainTabs implements RenderContext.ReferenceOpener {
         pending = null;
         accepted = null;
         reread = false;
+        history.clear();
         install(LinkedDomains.none());
         status.setText("");
     }
@@ -218,35 +223,54 @@ final class LinkedDomainTabs implements RenderContext.ReferenceOpener {
     @Override public boolean open(Viewable link, Component origin, Runnable unavailable) {
         var target = DomainReference.targetOf(link).orElse(null);
         if (target == null) return false;
-        if (worker != null) {
-            // Followed once loading finishes; the status already names what is being read.
-            pending = new Pending(link, unavailable);
-            return true;
-        }
+        var followed = new FollowedLink(target, link.getIdentifier(), captureReturnPoint(origin), unavailable);
+        if (worker == null) follow(followed);
+        else pending = followed;
+        return true;
+    }
+
+    private void follow(FollowedLink followed) {
+        var target = followed.target();
         var failure = linked.failure(target.domainName());
         if (failure.isPresent()) {
             status.setText(failure.get());
-            return true;
+            return;
         }
-        var found = locate(target, link.getIdentifier());
+        var found = locate(target, followed.id());
         if (found == null) {
-            unavailable.run();
-            return true;
+            followed.unavailable().run();
+            return;
         }
-        if (tabs.indexOfComponent(found.panel()) >= 0) tabs.setSelectedComponent(found.panel());
         var context = found.panel().activeRenderContext();
-        if (context != null) context.focusTopLevel(found.instance(), origin);
-        return true;
+        if (context != null) context.focusWithReturn(found.instance(), followed.origin());
+    }
+
+    @Override public ReturnPoint captureReturnPoint(Component origin) {
+        if (origin != null) {
+            var panel = SwingUtilities.getAncestorOfClass(QueryObjectResultPanel.class, origin);
+            if (panel == main) return RenderContext.captureReturnPoint(origin, main::activeRenderContext);
+            for (var entry : panels.entrySet()) {
+                if (entry.getValue() != panel) continue;
+                String name = entry.getKey();
+                return RenderContext.captureReturnPoint(origin, () -> {
+                    var current = panels.get(name);
+                    return current == null ? null : current.activeRenderContext();
+                });
+            }
+        }
+        return RenderContext.ReferenceOpener.super.captureReturnPoint(origin);
     }
 
     @Override public boolean available(Viewable link) {
         var target = DomainReference.targetOf(link).orElse(null);
         // An unreadable snapshot leaves availability unknown. Its load error is shown
         // separately and the address can work on a later refresh.
-        return target == null || scope == null || worker != null
+        return target == null || scope == null || storage == null || worker != null
                 || linked.failure(target.domainName()).isPresent()
                 || locate(target, link.getIdentifier()) != null;
     }
+
+    @Override public RenderContext.NavigationHistory navigationHistory() { return history; }
 
     @Override public String caption(Viewable link) {
         var address = DomainReference.targetOf(link).orElse(null);
