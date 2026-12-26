@@ -106,7 +106,7 @@ public final class WikidataRelationRouteFieldAcquisition {
             unavailable.addAll(result.unavailable());
             if (declaration.spec().readsLabels()) {
                 if (result.incomplete().isEmpty() && result.unavailable().isEmpty()) {
-                    values += storeLabels(declaration, owners, result, api, sink, unavailable);
+                    values += storeLabels(declaration, owners, result, acquirer, api, sink, unavailable);
                 }
                 continue;
             }
@@ -122,7 +122,7 @@ public final class WikidataRelationRouteFieldAcquisition {
                             || (declaration.publication() != null
                                     && !declaration.publication().qids().contains(terminal.id()))) continue;
                     List<domain.provenance.WikidataStatementSource> evidence =
-                            statementSources(match.path());
+                            statementSources(match.path(), acquirer);
                     WikidataDynamicObject reference = references.computeIfAbsent(
                             terminal, ignored -> new WikidataDynamicObject(
                                     terminal.id(), terminal.id()));
@@ -159,7 +159,8 @@ public final class WikidataRelationRouteFieldAcquisition {
     }
 
     private static int storeLabels(Declaration declaration, Map<EntityRef, List<WikidataDynamicObject>> owners,
-            RelationRouteExecutor.Result matches, WikidataApiClient api, GenerationLog log,
+            RelationRouteExecutor.Result matches, WikidataGraphAdjacencyAcquisition acquirer,
+            WikidataApiClient api, GenerationLog log,
             LinkedHashSet<EntityRef> unavailable) throws Exception {
         String language = declaration.spec().labelLanguage();
         List<String> qids = owners.keySet().stream().flatMap(owner -> matches.matches(owner).stream())
@@ -193,7 +194,7 @@ public final class WikidataRelationRouteFieldAcquisition {
                     break;
                 }
                 texts.add(label);
-                evidence.addAll(statementSources(match.path()));
+                evidence.addAll(statementSources(match.path(), acquirer));
             }
             var values = List.copyOf(texts);
             for (var owner : entry.getValue()) {
@@ -321,8 +322,8 @@ public final class WikidataRelationRouteFieldAcquisition {
      * one statement; a property edge without a statement id (none was returned) is
      * left out rather than recorded as an anonymous claim.
      */
-    static List<domain.provenance.WikidataStatementSource> statementSources(
-            List<domain.datasource.graph.store.GraphEdge> path) {
+    private static List<WikidataStatementSource> statementSources(
+            List<domain.datasource.graph.store.GraphEdge> path, WikidataGraphAdjacencyAcquisition acquirer) {
         List<domain.provenance.WikidataStatementSource> sources = new ArrayList<>();
         for (int index = 0; index < path.size(); index++) {
             domain.datasource.graph.store.GraphEdge edge = path.get(index);
@@ -335,6 +336,15 @@ public final class WikidataRelationRouteFieldAcquisition {
                         sources.add(new domain.provenance.WikidataStatementSource(
                                 edge.provenanceId(), edge.source().id(), relation.pid(),
                                 object.id(), ""));
+                    }
+                }
+                case STATEMENT_VALUE -> {
+                    var statement = acquirer.retainedStatement(edge.provenanceId());
+                    if (statement != null && edge.target() instanceof EntityRef object) {
+                        var references = statement.references().stream()
+                                .map(ref -> new WikidataStatementSource.Reference(ref.hash(), ref.claims())).toList();
+                        sources.add(new WikidataStatementSource(statement.id(), edge.source().id(), relation.pid(),
+                                object.id(), "", statement.rank(), statement.qualifiers(), references));
                     }
                 }
                 case STATEMENT -> {

@@ -15,6 +15,7 @@ import domain.datasource.graph.store.GraphAdjacencyCoverage;
 import domain.datasource.graph.store.GraphAdjacencyDemand;
 import domain.datasource.graph.store.GraphEdge;
 import domain.datasource.graph.store.LocalGraphStore;
+import domain.datasource.wikidata.WikidataRouteRelation;
 import wikidata.WikidataBatchFailureClassifier;
 import wikidata.WikidataBinding;
 import wikidata.WikidataIds;
@@ -44,11 +45,11 @@ public final class WikidataGraphAdjacencyAcquisition implements GraphAdjacencyAc
     private final WikidataSparqlClient sparql;
     private final GenerationLog log;
     private final CancellationToken cancellation;
-    /** Statements a statement step read, by GUID. The entity response that produced a
-     * statement node already carries all of its qualifiers, so a following qualifier step
-     * reads them here instead of requesting the same entities and property again. */
+    /** Full statements used by route evidence, and statements read for qualifier steps. */
     private final Map<String, WikidataApiClient.ApiStatement> retainedStatements =
-            new java.util.HashMap<>();
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    WikidataApiClient.ApiStatement retainedStatement(String id) { return retainedStatements.get(id); }
 
     public WikidataGraphAdjacencyAcquisition(
             WikidataApiClient api,
@@ -235,11 +236,13 @@ public final class WikidataGraphAdjacencyAcquisition implements GraphAdjacencyAc
             } else {
                 requests = "1 Wikidata entity request per " + ENTITY_BATCH_SIZE + " " + from;
             }
+            String restriction = relation == null || relation.absentQualifier().isEmpty() ? ""
+                    : " without " + relation.absentQualifier();
             lines.add("Step " + (index + 1) + " — "
                     + (step.direction() == GraphTraversalDirection.INCOMING
                             ? "incoming " : "outgoing ")
                     + (relation == null ? step.relation().relationId()
-                            : relation.kind() + " " + relation.pid())
+                            : relation.kind() + " " + relation.pid() + restriction)
                     + ": " + requests);
             previous = relation;
         }
@@ -267,26 +270,38 @@ public final class WikidataGraphAdjacencyAcquisition implements GraphAdjacencyAc
             List<GraphRelation> relations) throws Exception {
         if (api == null) throw new IllegalStateException(
                 "No Wikidata action API is configured for outgoing graph edges");
+        var best = relations.stream().filter(relation -> !readsAllRanks(relation)).toList();
+        var all = relations.stream().filter(WikidataGraphAdjacencyAcquisition::readsAllRanks).toList();
+        if (!best.isEmpty()) acquireOutgoing(store, requested, best, false);
+        if (!all.isEmpty()) acquireOutgoing(store, requested, all, true);
+    }
+
+    private static boolean readsAllRanks(GraphRelation relation) {
+        return WikidataRouteRelation.parse(relation).kind() == WikidataRouteRelation.Kind.STATEMENT_VALUE;
+    }
+
+    private void acquireOutgoing(LocalGraphStore store, List<EntityRef> requested,
+            List<GraphRelation> relations, boolean allRanks) throws Exception {
         List<String> qids = requested.stream().map(EntityRef::id).toList();
-        List<String> pids = relations.stream().map(GraphRelation::relationId).toList();
+        List<String> pids = relations.stream().map(WikidataRouteRelation::parse)
+                .map(WikidataRouteRelation::pid).distinct().toList();
         String source = "graph adjacency";
         api.facts().recordRetentionPlan(source, qids, pids);
         api.facts().recordDemand(source, qids, pids);
         WikidataApiClient.PartialStatements loaded;
         try (GenerationLog.Group group = log.group(acquisitionTitle(
                 requested, relations, GraphTraversalDirection.OUTGOING))) {
-            loaded = api.getStatementsByPropertyPartial(qids, pids, group.batchSink(),
-                    (completedQids, statements) -> {
-                        List<EntityRef> completedNodes = completedQids.stream()
-                                .map(EntityRef::wikidata).toList();
-                        for (GraphRelation relation : relations) {
-                            GraphAdjacencyDemand completed = new GraphAdjacencyDemand(
-                                    completedNodes, relation,
-                                    GraphTraversalDirection.OUTGOING);
-                            store.commitAdjacency(completed, edges(relation, statements),
-                                    GraphAdjacencyCoverage.COMPLETE);
-                        }
-                    });
+            WikidataApiClient.StatementBatchCommitter commit = (completedQids, statements) -> {
+                List<EntityRef> completedNodes = completedQids.stream().map(EntityRef::wikidata).toList();
+                for (GraphRelation relation : relations) {
+                    GraphAdjacencyDemand completed = new GraphAdjacencyDemand(
+                            completedNodes, relation, GraphTraversalDirection.OUTGOING);
+                    store.commitAdjacency(completed, edges(relation, statements), GraphAdjacencyCoverage.COMPLETE);
+                }
+            };
+            loaded = allRanks ? api.getStatementsByPropertyPartial(qids, pids, group.batchSink(), commit,
+                    WikidataApiClient.StatementDetail.FULL)
+                    : api.getStatementsByPropertyPartial(qids, pids, group.batchSink(), commit);
         }
         Set<String> unavailable = new LinkedHashSet<>(loaded.unavailableQids());
         for (EntityRef node : requested) {
@@ -334,16 +349,24 @@ public final class WikidataGraphAdjacencyAcquisition implements GraphAdjacencyAc
         }
     }
 
-    private static List<GraphEdge> edges(
+    private List<GraphEdge> edges(
             GraphRelation relation,
             Map<String, Map<String, List<WikidataApiClient.ApiStatement>>> statements) {
         List<GraphEdge> edges = new ArrayList<>();
+        var configured = WikidataRouteRelation.parse(relation);
         Map<String, List<WikidataApiClient.ApiStatement>> byEntity =
-                statements.getOrDefault(relation.relationId(), Map.of());
+                statements.getOrDefault(configured.pid(), Map.of());
         for (Map.Entry<String, List<WikidataApiClient.ApiStatement>> entry
                 : byEntity.entrySet()) {
             EntityRef entity = EntityRef.wikidata(entry.getKey());
             for (WikidataApiClient.ApiStatement statement : entry.getValue()) {
+                if (configured.kind() == WikidataRouteRelation.Kind.STATEMENT_VALUE
+                        && (statement.value() == null || "deprecated".equals(statement.rank())
+                            || (!configured.absentQualifier().isEmpty()
+                                && statement.qualifiers().containsKey(configured.absentQualifier())))) continue;
+                if (configured.kind() == WikidataRouteRelation.Kind.STATEMENT_VALUE) {
+                    retainedStatements.put(statement.id(), statement);
+                }
                 edges.add(new GraphEdge(entity, relation,
                         value(statement), statement.id()));
             }
@@ -410,8 +433,8 @@ public final class WikidataGraphAdjacencyAcquisition implements GraphAdjacencyAc
     private static void requireWikidataRelation(GraphRelation relation) {
         if (domain.datasource.wikidata.WikidataRouteRelation.parse(relation) == null) {
             throw new IllegalArgumentException(
-                    "Wikidata graph acquisition requires a property, statement:PID or "
-                            + "qualifier:PID relation: "
+                    "Wikidata graph acquisition requires a property, statement:PID or qualifier:PID relation, "
+                            + "or a statement-value relation: "
                             + relation);
         }
     }

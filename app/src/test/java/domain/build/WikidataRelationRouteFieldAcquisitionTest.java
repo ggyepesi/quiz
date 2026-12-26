@@ -43,6 +43,54 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class WikidataRelationRouteFieldAcquisitionTest {
 
+    @Test void desertFieldsReadTheLocatorMapDescriptionAndCurrentCountries() throws Exception {
+        var model = new GeneratedProjectModelStore()
+                .load(Path.of("../data/wikidata/geography/geography.model.json").toFile());
+        var plan = ModelSourceExecutionPlan.synchronizeAndCompile(model, Datasources.standard());
+        var locatorMap = plan.fieldValues("Desert", "locatorMap").steps().getFirst().binding();
+        assertEquals("P242", locatorMap.recipe().parameter("property"));
+        assertEquals(FieldType.IMAGE, model.findClass("Desert").fields().stream()
+                .filter(field -> field.name().equals("locatorMap")).findFirst().orElseThrow().type());
+
+        String id = "Q20155858";
+        var desert = new WikidataDynamicObject(id, "Hamada du Draa");
+        desert.type("Desert");
+        var pool = List.of(desert);
+
+        var api = new FakeWikidataApiClient() {
+            @Override public PartialStatements getStatementsByPropertyPartial(List<String> owners,
+                    List<String> properties, BatchLog log, StatementBatchCommitter committer,
+                    StatementDetail detail) throws Exception {
+                assertEquals(StatementDetail.FULL, detail);
+                assertEquals(List.of("P17"), properties);
+                return super.getStatementsByPropertyPartial(owners, properties, log, committer, detail);
+            }
+        };
+        api.statement(id, "P17", new wikidata.api.WikidataApiClient.ApiStatement(
+                        id + "$algeria", "Q262", "wikibase-entityid", Map.of(), "preferred", List.of()))
+                .statement(id, "P17", id + "$morocco", "Q1028", Map.of())
+                .statement(id, "P17", id + "$france", "Q142", Map.of("P582", List.of("1962")))
+                .statement(id, "P17", new wikidata.api.WikidataApiClient.ApiStatement(
+                        id + "$deprecated", "Q30", "wikibase-entityid", Map.of(), "deprecated", List.of()));
+        var links = WikidataRelationRouteFieldAcquisition.apply(model, pool,
+                plan.fieldValues("Desert", "countries"), api, null, GenerationLog.NOOP, new work.CancellationToken());
+        assertEquals(2, links.values());
+        assertEquals(List.of("preferred", "normal"), desert.wikidataStatementSources().stream()
+                .map(domain.provenance.WikidataStatementSource::rank).toList());
+        domain.compile.transform.EntityFieldTypeConstraints.applyLinkPopulationBounds(model, pool);
+        var countries = (List<?>) desert.get("countries");
+        assertEquals(List.of("Q262", "Q1028"), countries.stream().map(WikidataDynamicObject.class::cast)
+                .map(WikidataDynamicObject::qid).toList());
+        assertTrue(countries.stream().map(WikidataDynamicObject.class::cast).allMatch(link ->
+                new DomainReference("Countries", "Country").equals(link.domainReference())));
+
+        var sparql = new wikidata.FakeWikidataSparqlClient().row(Map.of(
+                "entity", "http://www.wikidata.org/entity/" + id, "description", "plateau in Morocco"));
+        WikidataComputedFieldAcquisition.apply(model, pool, plan.fieldValues("Desert", "description"),
+                sparql, GenerationLog.NOOP);
+        assertEquals("plateau in Morocco", desert.get("description"));
+    }
+
     @Test void geographyAddsMissingInfoboxLinksOnlyToPublishedSettlements(@TempDir Path temp) throws Exception {
         var model = new GeneratedProjectModelStore()
                 .load(Path.of("../data/wikidata/geography/geography.model.json").toFile());

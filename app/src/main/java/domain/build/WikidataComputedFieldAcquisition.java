@@ -437,6 +437,10 @@ public final class WikidataComputedFieldAcquisition {
                 for (WikidataBinding row : client.query(query(qids, spec))) {
                     String qid = qidFromUri(row.value("entity"));
                     if (qid == null) continue;
+                    if (spec.kind() == WikidataDatasourceProvider.ComputedFieldSpec.Kind.DESCRIPTION) {
+                        result.put(qid, row.value("description"));
+                        continue;
+                    }
                     String count = row.value("count");
                     if (count == null || count.isBlank()) continue;
                     try {
@@ -465,6 +469,11 @@ public final class WikidataComputedFieldAcquisition {
             return "SELECT ?entity ?count WHERE { VALUES ?entity { " + values
                     + " } OPTIONAL { ?entity wikibase:sitelinks ?sitelinks . } "
                     + "BIND(COALESCE(?sitelinks, 0) AS ?count) }";
+        }
+        if (spec.kind() == WikidataDatasourceProvider.ComputedFieldSpec.Kind.DESCRIPTION) {
+            return "SELECT ?entity ?description WHERE { VALUES ?entity { " + values
+                    + " } OPTIONAL { ?entity schema:description ?description . "
+                    + "FILTER(LANG(?description) = \"" + spec.language() + "\") } }";
         }
         return "SELECT ?entity (COUNT(DISTINCT ?source) AS ?count) WHERE { VALUES ?entity { "
                 + values + " } OPTIONAL { ?source wdt:" + spec.propertyPid() + " "

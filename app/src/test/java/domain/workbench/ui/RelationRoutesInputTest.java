@@ -19,6 +19,20 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** The route editor previews the exact routes and the requests each step makes. */
 class RelationRoutesInputTest {
 
+    @Test void statementValuesKeepTheirQualifierFilterWhenTheEditorReopens() {
+        var editor = new RelationRoutesInput.RouteTableModel(WikidataRelationRouteSpec.parse("""
+                [{"id":"countries","label":"Countries","steps":[
+                  {"relation":"statement-value:P17:P582","direction":"OUTGOING"}]}]
+                """).routes());
+        int qualifier = RelationRoutesInput.RouteTableModel.ABSENT_QUALIFIER;
+        assertTrue(editor.isCellEditable(0, qualifier));
+        assertEquals("P582", editor.getValueAt(0, qualifier));
+        assertTrue(RelationRoutesInput.preview(editor).contains("P17 without P582"));
+        var recipe = new WikidataRelationRouteSpec(editor.routes()).toJson();
+        assertEquals("statement-value:P17:P582", WikidataRelationRouteSpec.parse(recipe)
+                .routes().getFirst().steps().getFirst().relation().relationId());
+    }
+
     @Test void readOnlyConfigurationListsTheRelationshipsWithoutOpeningTheEditor() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             var input = new RelationRoutesInput("wikidata", """

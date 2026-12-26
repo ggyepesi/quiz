@@ -67,7 +67,7 @@ public record WikidataRelationRouteSpec(List<RelationRoute> routes, String label
             }
             relation.requireDirection(step.direction());
             node = switch (relation.kind()) {
-                case PROPERTY -> {
+                case PROPERTY, STATEMENT_VALUE -> {
                     requireNode(route, index, relation, node, NodeKind.ENTITY);
                     yield NodeKind.ENTITY;
                 }

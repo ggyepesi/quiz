@@ -204,9 +204,9 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
             offering(ALIASES, "Also known as", BindingScope.CLASS_NAMES,
                     SourceValueSchema.collection(SourceValueKind.LANGUAGE_TEXT),
                     List.of(LANGUAGES)),
-            offering(DESCRIPTION, "Description", BindingScope.FIELD_VALUE,
-                    new SourceValueSchema(SourceValueKind.LANGUAGE_TEXT, false, ""),
-                    List.of(LANGUAGES)),
+            new ComputedFieldOffering(DESCRIPTION, "Description", List.of(
+                    new ParameterDescriptor("language", "Language code", ParameterDescriptor.Kind.TEXT,
+                            false, "en", List.of(), "Read the Wikidata description in this language."))),
             offering(PROPERTY_VALUE, "Statement property", BindingScope.FIELD_VALUE,
                     new SourceValueSchema(SourceValueKind.MODEL_VALUE, true, ""),
                     List.of(
@@ -464,7 +464,7 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
             this(kind, propertyPid, "");
         }
 
-        public enum Kind { SITELINKS, INCOMING_RELATION, INHERITED_INCOMING_RELATION, ENTITY_LABEL, LATEST_QUANTITY }
+        public enum Kind { SITELINKS, INCOMING_RELATION, INHERITED_INCOMING_RELATION, ENTITY_LABEL, DESCRIPTION, LATEST_QUANTITY }
     }
 
     private record RelationRoutesOffering(boolean labels) implements DatasourceOperation {
@@ -558,7 +558,7 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
             implements DatasourceOperation {
         @Override public BindingScope scope() { return BindingScope.FIELD_VALUE; }
         @Override public SourceValueSchema outputSchema() {
-            return new SourceValueSchema(ENTITY_LABEL_FIELD.equals(id)
+            return new SourceValueSchema(ENTITY_LABEL_FIELD.equals(id) || DESCRIPTION.equals(id)
                     ? SourceValueKind.LANGUAGE_TEXT : SourceValueKind.QUANTITY, false, "");
         }
         @Override public String contributionInput(SourceBinding binding) {
@@ -570,6 +570,10 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
             if (ENTITY_LABEL_FIELD.equals(id)) {
                 wikidata.query.LabelService.requireLanguageCode(language);
                 language = language.toLowerCase(java.util.Locale.ROOT);
+            }
+            if (DESCRIPTION.equals(id)) {
+                language = parameters.getFirst().effectiveValue(language).toLowerCase(java.util.Locale.ROOT);
+                wikidata.query.LabelService.requireLanguageCode(language);
             }
             String property = binding.recipe().parameter("property").trim().toUpperCase();
             if ((INCOMING_RELATION_COUNT.equals(id)
@@ -591,6 +595,7 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
             ComputedFieldSpec.Kind kind = switch (id) {
                 case SITELINK_COUNT -> ComputedFieldSpec.Kind.SITELINKS;
                 case ENTITY_LABEL_FIELD -> ComputedFieldSpec.Kind.ENTITY_LABEL;
+                case DESCRIPTION -> ComputedFieldSpec.Kind.DESCRIPTION;
                 case INCOMING_RELATION_COUNT -> ComputedFieldSpec.Kind.INCOMING_RELATION;
                 case INHERITED_INCOMING_RELATION_COUNT -> ComputedFieldSpec.Kind.INHERITED_INCOMING_RELATION;
                 case LATEST_DATED_QUANTITY -> ComputedFieldSpec.Kind.LATEST_QUANTITY;
@@ -600,6 +605,7 @@ public final class WikidataDatasourceProvider implements DatasourceProvider {
             String operation = switch (spec.kind()) {
                 case SITELINKS -> "Read wikibase:sitelinks";
                 case ENTITY_LABEL -> "Read the label in " + language;
+                case DESCRIPTION -> "Read the description in " + language;
                 case LATEST_QUANTITY -> "Read the best-ranked " + property
                         + " value with the latest " + dateQualifier + " date";
                 case INCOMING_RELATION ->

@@ -61,6 +61,7 @@ final class RelationRoutesInput extends JPanel {
                 claimLabel(null), claimLabel(Kind.GROUP_LIST), claimLabel(Kind.MEMBER_CLAIM)});
         table.getColumnModel().getColumn(RouteTableModel.CLAIM).setCellEditor(new DefaultCellEditor(claim));
         WikidataLinks.installOnColumn(table, 3);
+        WikidataLinks.installOnColumn(table, RouteTableModel.ABSENT_QUALIFIER);
 
         JButton addRoute = new JButton("Add route");
         JButton addStep = new JButton("Add step");
@@ -127,7 +128,7 @@ final class RelationRoutesInput extends JPanel {
             }
         });
         dialog.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
-        dialog.setSize(820, 430);
+        dialog.setSize(990, 430);
         dialog.setMinimumSize(new Dimension(650, 300));
         dialog.setLocationRelativeTo(owner);
         dialog.setVisible(true);
@@ -179,6 +180,8 @@ final class RelationRoutesInput extends JPanel {
         var relation = WikidataRouteRelation.parse(step.relation());
         String property = relation == null ? step.relation().relationId() : switch (relation.kind()) {
             case PROPERTY -> relation.pid();
+            case STATEMENT_VALUE -> relation.pid() + " (preferred and normal statements"
+                    + (relation.absentQualifier().isEmpty() ? "" : " without " + relation.absentQualifier()) + ")";
             case STATEMENT -> relation.pid() + " statement";
             case QUALIFIER -> relation.pid() + " qualifier";
         };
@@ -199,6 +202,7 @@ final class RelationRoutesInput extends JPanel {
         String label;
         WikidataRouteRelation.Kind kind;
         String pid;
+        String absentQualifier = "";
         GraphTraversalDirection direction;
 
         Row(String routeId, String label, WikidataRouteRelation.Kind kind, String pid,
@@ -213,8 +217,9 @@ final class RelationRoutesInput extends JPanel {
 
     static final class RouteTableModel extends AbstractTableModel {
         private static final String[] COLUMNS = {
-                "Route", "Step", "Relation kind", "Property", "Direction", "Membership claim"};
+                "Route", "Step", "Relation kind", "Property", "Direction", "Membership claim", "Without qualifier"};
         static final int CLAIM = 5;
+        static final int ABSENT_QUALIFIER = 6;
         private final List<Row> rows = new ArrayList<>();
         private final Map<String, Kind> membershipKinds = new LinkedHashMap<>();
         private int nextRoute = 1;
@@ -233,7 +238,9 @@ final class RelationRoutesInput extends JPanel {
         @Override public int getColumnCount() { return COLUMNS.length; }
         @Override public String getColumnName(int column) { return COLUMNS[column]; }
         @Override public boolean isCellEditable(int row, int column) {
-            return column != 1 && (column != CLAIM || stepNumber(row) == 1);
+            return column != 1 && (column != CLAIM || stepNumber(row) == 1)
+                    && (column != ABSENT_QUALIFIER
+                        || rows.get(row).kind == WikidataRouteRelation.Kind.STATEMENT_VALUE);
         }
         @Override public Class<?> getColumnClass(int column) {
             return column == 1 ? Integer.class
@@ -249,6 +256,7 @@ final class RelationRoutesInput extends JPanel {
                 case 3 -> value.pid;
                 case 4 -> value.direction;
                 case CLAIM -> stepNumber(row) == 1 ? claimLabel(membershipKinds.get(value.routeId)) : "";
+                case ABSENT_QUALIFIER -> value.absentQualifier;
                 default -> "";
             };
         }
@@ -262,9 +270,13 @@ final class RelationRoutesInput extends JPanel {
                     }
                     fireTableDataChanged();
                 }
-                case 2 -> current.kind = (WikidataRouteRelation.Kind) value;
+                case 2 -> {
+                    current.kind = (WikidataRouteRelation.Kind) value;
+                    if (current.kind != WikidataRouteRelation.Kind.STATEMENT_VALUE) current.absentQualifier = "";
+                }
                 case 3 -> current.pid = value == null ? "" : value.toString().trim().toUpperCase();
                 case 4 -> current.direction = (GraphTraversalDirection) value;
+                case ABSENT_QUALIFIER -> current.absentQualifier = value == null ? "" : value.toString().strip();
                 case CLAIM -> {
                     if (stepNumber(row) != 1) return;
                     membershipKinds.remove(current.routeId);
@@ -324,7 +336,7 @@ final class RelationRoutesInput extends JPanel {
                 List<RelationRoute.Step> steps = new ArrayList<>();
                 for (Row row : members) {
                     steps.add(new RelationRoute.Step(
-                            new WikidataRouteRelation(row.kind, row.pid).relation(),
+                            new WikidataRouteRelation(row.kind, row.pid, row.absentQualifier).relation(),
                             row.direction));
                 }
                 result.add(new RelationRoute(entry.getKey(), label, steps, membershipKinds.get(entry.getKey())));
@@ -349,8 +361,9 @@ final class RelationRoutesInput extends JPanel {
                 throw new IllegalArgumentException("Not a Wikidata route relation: "
                         + step.relation().relationId());
             }
-            return new Row(route.id(), route.label(), relation.kind(), relation.pid(),
-                    step.direction());
+            var row = new Row(route.id(), route.label(), relation.kind(), relation.pid(), step.direction());
+            row.absentQualifier = relation.absentQualifier();
+            return row;
         }
     }
 }
