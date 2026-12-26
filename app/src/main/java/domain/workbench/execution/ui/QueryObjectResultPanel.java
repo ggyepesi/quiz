@@ -762,6 +762,7 @@ public class QueryObjectResultPanel
 
         Viewable first = shown.getFirst();
         var context = new RenderContext();
+        context.setReferenceOpener(referenceOpener);
         if (detachedSectionOwner != null) {
             context.setCardWindowOpener(DetachablePanel::openCard);
         }
@@ -784,7 +785,6 @@ public class QueryObjectResultPanel
         }
         SearchableView browser = builder.build();
         activeContext = browser.renderContext();
-        activeContext.setReferenceOpener(referenceOpener);
 
         JPanel wrapped = new JPanel(new BorderLayout());
 

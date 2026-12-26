@@ -17,6 +17,8 @@ import domain.transform.app.DomainCatalog;
 import objectview.Viewable;
 import objectview.ViewableAdapter;
 import objectview.field.FieldSet;
+import objectview.field.ViewableContractFieldSet;
+import objectview.render.Card;
 import objectview.render.GroupView;
 import objectview.render.ReferenceRow;
 import objectview.render.RenderContext;
@@ -32,6 +34,7 @@ import javax.swing.JTabbedPane;
 import javax.swing.SwingUtilities;
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.Point;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -53,6 +56,59 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** Linked tabs follow the current saved files and reveal the same cards as the owner view. */
 class LinkedDomainTabsTest {
     @TempDir Path root;
+
+    private static void click(ReferenceRow row) {
+        row.setSize(row.getPreferredSize());
+        var point = new Point(Math.max(1, row.getWidth() - 3), row.getHeight() / 2);
+        row.beginSelection(point);
+        row.endSelection(point);
+    }
+
+    @Test void anAcceptedCountryReferenceUsesItsSavedCardNameBeforeAndAfterSaving() throws Exception {
+        var storage = DomainStorage.in(root.toFile());
+        save(storage, project("Countries", "Country"), instance("Q837", "Nepal", "Country"));
+        var geography = project("Geography", "Peak");
+        reference(geography.rootClass(), "countries", "Countries:Country");
+        var model = effective(storage, geography);
+        var peak = instance("Q513", "Mount Everest", "Peak");
+        var address = new DomainReference("Countries", "Country");
+        var link = WikidataDynamicObject.domainReference("Q837", "Q837", address);
+        peak.put("countries", List.of(link));
+        var accepted = new GenerationRun(model, 1, null, List.of(peak), null, List.of());
+        var snapshot = storage.snapshotFile("Geography");
+        var acceptedView = DomainCatalog.inspectRun(snapshot, model, accepted, storage);
+        assertFalse(snapshot.exists());
+
+        var tabs = onEdt(() -> new LinkedDomainTabs(new QueryObjectResultPanel()));
+        refresh(tabs, model, storage);
+        SwingUtilities.invokeAndWait(() -> assertCountryLink(tabs, acceptedView.instancesOf("Peak").getFirst()));
+        assertEquals("Q837", link.getDisplayName(), "presenting the link does not change the accepted data");
+
+        save(storage, model, peak);
+        var reopened = DomainCatalog.openProject(snapshot, storage.modelFile("Geography"), storage);
+        SwingUtilities.invokeAndWait(() -> assertCountryLink(tabs, reopened.instancesOf("Peak").getFirst()));
+    }
+
+    private static void assertCountryLink(LinkedDomainTabs tabs, Viewable peak) {
+        var context = new RenderContext();
+        context.setReferenceOpener(tabs);
+        context.setValueLinker(wikidata.ui.WikidataLinks.valueLinker());
+        var countries = ViewConfig.leaf();
+        countries.addField(ViewableContractFieldSet.DISPLAY_KEY, ViewConfig.leaf());
+        var view = ViewConfig.leaf();
+        view.addField("countries", countries);
+        var card = new Card(peak, view, context, false);
+        var row = find(card, ReferenceRow.class);
+        assertNotNull(row);
+        assertTrue(row.matchesRenderedText(List.of("Nepal"), true));
+        assertEquals("", row.url(), "the Wikidata ID linker does not replace the card destination");
+        var pane = find(tabs.component(), JTabbedPane.class);
+        pane.setSelectedIndex(0);
+        click(row);
+        var countryPanel = panel(tabs, "Countries");
+        assertSame(countryPanel, pane.getSelectedComponent());
+        assertEquals("Q837", countryPanel.displayedObjectsByType().get("Country").getFirst().getIdentifier());
+    }
 
     @Test void linkedCountriesUseAcceptedDesertRelationshipsBeforeSave() throws Exception {
         var storage = DomainStorage.in(root.toFile());

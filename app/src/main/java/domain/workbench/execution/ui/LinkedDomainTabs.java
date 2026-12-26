@@ -248,6 +248,13 @@ final class LinkedDomainTabs implements RenderContext.ReferenceOpener {
                 || locate(target, link.getIdentifier()) != null;
     }
 
+    @Override public String caption(Viewable link) {
+        var address = DomainReference.targetOf(link).orElse(null);
+        if (address == null) return null;
+        var found = locate(address, link.getIdentifier());
+        return found == null ? null : found.instance().getDisplayName();
+    }
+
     private record Found(QueryObjectResultPanel panel, Viewable instance) { }
 
     private MapViewOperation.LinkedCard mapContextCard(String linkedOwner, Viewable link) {

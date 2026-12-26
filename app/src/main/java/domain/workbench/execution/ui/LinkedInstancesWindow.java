@@ -60,6 +60,10 @@ public final class LinkedInstancesWindow implements RenderContext.ReferenceOpene
         return tabs == null || tabs.available(link);
     }
 
+    @Override public String caption(Viewable link) {
+        return tabs == null ? null : tabs.caption(link);
+    }
+
     private void show(Component origin) {
         Window owner = origin == null ? null : SwingUtilities.getWindowAncestor(origin);
         if (tabs == null) {
