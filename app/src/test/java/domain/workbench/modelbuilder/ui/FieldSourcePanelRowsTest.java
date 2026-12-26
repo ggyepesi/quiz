@@ -284,6 +284,29 @@ class FieldSourcePanelRowsTest {
         assertTrue(query.contains("LIMIT 1"), query);
     }
 
+    @Test void anOwnedFieldCanConfigureTheSavedInverseThroughItsOwner() throws Exception {
+        var model = new GeneratedProjectModelStore().load(
+                new java.io.File("../data/wikidata/countries/countries.model.json"));
+        var field = model.findClass("CountryGeography").fields().stream()
+                .filter(value -> value.name().equals("otherBodiesOfWater")).findFirst().orElseThrow();
+
+        javax.swing.SwingUtilities.invokeAndWait(() -> {
+            var panel = new FieldSourcePanel();
+            panel.showLocalFieldEditor();
+            panel.setProjectModel(model);
+            panel.edit(field);
+            var inverse = named(panel, JComboBox.class, "field.source.inverseField");
+            var exact = named(panel, JCheckBox.class, "field.source.exactInverseClass");
+            assertEquals("countries", inverse.getSelectedItem());
+            assertTrue(exact.isSelected());
+            assertFalse(panel.hasUnappliedEdits());
+            exact.doClick();
+            assertTrue(panel.hasUnappliedEdits());
+            assertTrue(panel.applyUnappliedEdits());
+            assertFalse(field.mapping().exactInverseSourceClass());
+        });
+    }
+
     @Test void aCrossDomainFieldCanChooseAndReopenItsPublishedPopulation(@TempDir Path temp)
             throws Exception {
         var countries = new GeneratedProjectModel();

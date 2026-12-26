@@ -2,6 +2,7 @@ package domain.transform.app;
 
 import dataset.DomainStorage;
 import domain.DomainModel;
+import domain.build.GenerationRun;
 import domain.config.ConstructInventory;
 import domain.config.DomainReference;
 import domain.config.GeneratedProjectModel;
@@ -35,16 +36,18 @@ public final class LinkedDomains {
     private final Map<String, Loaded> loaded;
     private final Map<Files, Loaded> byFile;
     private final Map<String, String> failures;
+    private final GenerationRun accepted;
 
     private LinkedDomains(Map<String, Loaded> loaded, Map<Files, Loaded> byFile,
-                          Map<String, String> failures) {
+                          Map<String, String> failures, GenerationRun accepted) {
         this.loaded = loaded;
         this.byFile = byFile;
         this.failures = failures;
+        this.accepted = accepted;
     }
 
     public static LinkedDomains none() {
-        return new LinkedDomains(Map.of(), Map.of(), Map.of());
+        return new LinkedDomains(Map.of(), Map.of(), Map.of(), null);
     }
 
     /** The domains {@code project}'s classes link to, by the name each link states. */
@@ -54,9 +57,9 @@ public final class LinkedDomains {
         return names;
     }
 
-    /** Checks saved files and opens changed domains off the Swing thread. */
+    /** Checks saved files and the accepted relationship input off the Swing thread. */
     public static LinkedDomains load(GeneratedProjectModel project, DomainStorage storage,
-                                     LinkedDomains previous, Consumer<String> progress)
+                                     GenerationRun accepted, LinkedDomains previous, Consumer<String> progress)
             throws InterruptedException {
         Map<String, Loaded> loaded = new LinkedHashMap<>();
         Map<Files, Loaded> byFile = new LinkedHashMap<>();
@@ -65,9 +68,10 @@ public final class LinkedDomains {
         var entries = DomainCatalog.modelBacked(storage, (snapshot, model, location) -> {
             var files = new Files(snapshot.getCanonicalFile(), model.getCanonicalFile());
             Loaded saved = previous.byFile.get(files);
-            if (!current(saved)) {
+            if (!current(saved) || previous.accepted != accepted && referencedBy(saved.model()).stream()
+                    .anyMatch(project.name()::equalsIgnoreCase)) {
                 progress.accept("Loading instances from " + snapshot.getPath());
-                DomainModel domain = DomainCatalog.openProject(snapshot, model, location);
+                DomainModel domain = DomainCatalog.openProject(snapshot, model, location, accepted);
                 var configuration = domain.capability(ProjectBacking.class).projectModel();
                 var roots = ConstructInventory.of(configuration).visibleInstances(domain.memberRoots());
                 saved = new Loaded(domain, configuration, new CardIndex(domain, roots));
@@ -98,7 +102,7 @@ public final class LinkedDomains {
                         + unreadable.getMessage());
             }
         }
-        return new LinkedDomains(loaded, byFile, failures);
+        return new LinkedDomains(loaded, byFile, failures, accepted);
     }
 
     private static boolean current(Loaded saved) throws IOException {

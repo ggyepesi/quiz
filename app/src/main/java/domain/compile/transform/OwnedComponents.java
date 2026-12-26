@@ -123,13 +123,7 @@ public final class OwnedComponents {
                             // The owner's identifier and, by default, its display name.
                             // The target class and production site already identify what
                             // kind of component this is; neither belongs in instance text.
-                            component = new WikidataDynamicObject(
-                                    owner.getIdentifier(),
-                                    partName(owner, field));
-                            component.part(true);
-                            component.type(target.className());
-                            component.directClasses(List.of(target.className()));
-                            component.typeKey(typeKey);
+                            component = newPart(owner, target.className(), ownerClass.className(), field);
                             current.put(identity, component);
                             created++;
                             manufactured.add(component);
@@ -225,6 +219,18 @@ public final class OwnedComponents {
                 ? null : project.findClass(component.typeName());
         return model != null && model.canonical().displayNameMode()
                 != domain.config.CanonicalSpec.DisplayNameMode.LABEL;
+    }
+
+    /** Create the same typed part for a presentation that derives its contents from saved links. */
+    public static WikidataDynamicObject newPart(WikidataDynamicObject owner, String type,
+            String ownerClass, GeneratedFieldModel site) {
+        var component = new WikidataDynamicObject(owner.getIdentifier(), partName(owner, site));
+        component.part(true);
+        component.type(type);
+        component.directClasses(List.of(type));
+        component.typeKey(siteKey(type, ownerClass, site.name()));
+        component.put(OwnedClassSemantics.OWNER_FIELD, owner);
+        return component;
     }
 
     /** The owner's display name is the neutral default. The component's class and its

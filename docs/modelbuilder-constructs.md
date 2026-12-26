@@ -306,7 +306,9 @@ Build keeps the statement as evidence on its source instance and omits the
 relationship from both cards.
 
 Reopening or refreshing the instances window checks the saved files again and
-reuses tabs whose files are current. A missing target reads as plain text
+reuses tabs whose inputs are current. After **Accept**, linked tabs in that
+workbench derive backlinks from the open project's accepted instances, even
+before **Save domain**. A missing target reads as plain text
 ending in “(not available)”. If a snapshot fails to load, its error appears
 above the tabs and other linked domains stay available. On the web, the target
 domain must also be served. A link that finds no card uses the same

@@ -159,6 +159,7 @@ public class FieldSourcePanel extends JPanel {
     private FormRow directPropertyRow;
     private FormRow propertyDirectionRow;
     private FormRow inverseFieldRow;
+    private FormRow exactInverseSourceRow;
     private FormRow unionSourcesRow;
     private FormRow unionFilterFieldRow;
     private FormRow unionFilterValueRow;
@@ -305,6 +306,7 @@ public class FieldSourcePanel extends JPanel {
                             && !StatementMapFields.isMapProduction(kind))
                     .toArray(FieldProductionKind[]::new));
     private final JComboBox<String> inverseFieldBox = new JComboBox<>();
+    private final JCheckBox exactInverseSource = new JCheckBox("Exclude subclasses of the source class");
     // A union's sources are picked from the owning class's declared field tree with
     // the finite field picker the quiz key uses; a typed path is how a model drifts
     // from what it names (directive 14).
@@ -499,6 +501,8 @@ public class FieldSourcePanel extends JPanel {
         });
         productionBox.setToolTipText(
                 productionExplain((FieldProductionKind) productionBox.getSelectedItem()));
+        inverseFieldBox.setName("field.source.inverseField");
+        exactInverseSource.setName("field.source.exactInverseClass");
         inverseFieldBox.setToolTipText("The forward reference on the target class whose "
                 + "values this collection reverses. No datasource query is issued.");
         unionSourcesHolder.setToolTipText("Tick the fields whose values are combined, read "
@@ -1179,6 +1183,7 @@ public class FieldSourcePanel extends JPanel {
         var unionFilter = m.unionMemberFilter();
         unionFilterField.setText(unionFilter == null ? "" : unionFilter.field());
         unionFilterValue.setText(unionFilter == null ? "" : unionFilter.value());
+        exactInverseSource.setSelected(field.mapping().exactInverseSourceClass());
 
 
         fieldDefinitionPanel.edit(field.definition());
@@ -2375,6 +2380,8 @@ public class FieldSourcePanel extends JPanel {
         }
         boolean invert = productionBox.getSelectedItem() == FieldProductionKind.INVERT;
         applicable(inverseFieldRow, invert);
+        var source = projectModel == null ? null : projectModel.findClass(selectedEntityClass());
+        applicable(exactInverseSourceRow, invert && source != null && source.isReferenced());
     }
 
     public void useProperty(String pid, String label) {
@@ -2436,6 +2443,7 @@ public class FieldSourcePanel extends JPanel {
         GridBagUtils.wideRow(form, y++, producedBy);
         productionRow = FormRow.add(form, c, y++, "Load as:", productionBox);
         inverseFieldRow = FormRow.add(form, c, y++, "Inverse of:", inverseFieldBox);
+        exactInverseSourceRow = FormRow.add(form, c, y++, "Source scope:", exactInverseSource);
         unionSourcesRow = FormRow.add(form, c, y++, "Union of fields:",
                 unionSourcesHolder);
         unionFilterFieldRow = FormRow.add(form, c, y++, "Filter by field on each member", unionFilterField);
@@ -3558,6 +3566,9 @@ public class FieldSourcePanel extends JPanel {
         m.inverseField(m.productionKind() == FieldProductionKind.INVERT
                 && inverseFieldBox.getSelectedItem() != null
                 ? inverseFieldBox.getSelectedItem().toString() : "");
+        var inverseSource = projectModel == null ? null : projectModel.findClass(selectedEntityClass());
+        m.exactInverseSourceClass(m.productionKind() == FieldProductionKind.INVERT
+                && inverseSource != null && inverseSource.isReferenced() && exactInverseSource.isSelected());
         if (m.productionKind() != FieldProductionKind.UNION) {
             m.unionSourcePaths().clear();
             m.unionMemberFilter(null);

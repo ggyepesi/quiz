@@ -56,7 +56,7 @@ import java.util.stream.Collectors;
  * Show instances for an open project's accepted run. The window owns the toolbar,
  * ordinary class and graph-annotation views, and their presentation state. The host
  * still owns applying graph results, starting workflows and changing the working model.
- * Linked-domain tabs browse saved cards while the active project owns the working state.
+ * Linked-domain tabs browse saved cards with backlinks to the active project's accepted run.
  */
 public final class InstancesWindow implements AutoCloseable {
     // Both workbenches read the same choices from this location.
@@ -138,7 +138,7 @@ public final class InstancesWindow implements AutoCloseable {
 
     /** Raise the already refreshed view without rebuilding its cards or resetting search. */
     public void reveal() {
-        linkedDomains.use(model, storage(modelFile.get()));
+        refreshLinkedDomains(modelFile.get());
         if (window == null) window = create(linkedDomains.component(), toolbar);
         refreshTitle();
         SwingWindowActivation.showAndFocus(window);
@@ -149,7 +149,7 @@ public final class InstancesWindow implements AutoCloseable {
         GenerationRun run = runState.current();
         if (run == null && instanceDomain == null) return;
         File projectFile = modelFile.get();
-        linkedDomains.use(model, storage(projectFile));
+        refreshLinkedDomains(projectFile);
         instances.groupFocusPreferences(groupClass -> groupFocusPreferences(projectFile, groupClass));
         // The window has one projection: the accepted run plus every graph result still
         // owned by its named graph class. Sending the run on its own would remove valid
@@ -164,6 +164,11 @@ public final class InstancesWindow implements AutoCloseable {
         } else {
             ProjectInstancesPresentation.show(instances, model, run.objectResult(), graphs, review);
         }
+    }
+
+    private void refreshLinkedDomains(File projectFile) {
+        var accepted = runState.hasUnsavedInstances() ? runState.current() : null;
+        linkedDomains.use(model, storage(projectFile), accepted);
     }
 
     /** The next view refresh reads backlinks against the new saved snapshot. */

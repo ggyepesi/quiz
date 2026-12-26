@@ -1321,6 +1321,10 @@ public final class GeneratedProjectModelValidator {
             GeneratedClassModel forwardOwner =
                     project.findClass(inverse.entityClassName());
             if (forwardOwner == null) continue; // ordinary reference validation owns it
+            if (inverse.mapping().exactInverseSourceClass() && !forwardOwner.isReferenced()) {
+                problems.add(Problem.error(path(owner, inverse),
+                        "Excluding source subclasses requires an inverse from a saved domain."));
+            }
             var candidates = InverseFieldResolution.forwardFields(
                     project, forwardOwner.className(), owner.className());
             String selected = clean(inverse.mapping().inverseField());

@@ -216,8 +216,14 @@ public final class DomainCatalog {
     /** Opens an editable project and requires its saved model alongside the snapshot. */
     public static DomainModel openProject(File snapshot, File model, DomainStorage storage)
             throws Exception {
+        return openProject(snapshot, model, storage, null);
+    }
+
+    /** A linked tab can read incoming relationships from its owning window's accepted run. */
+    static DomainModel openProject(File snapshot, File model, DomainStorage storage, GenerationRun accepted)
+            throws Exception {
         if (!model.isFile()) throw new IOException("No saved model at " + model.getPath());
-        DomainModel loaded = open(snapshot, model, storage);
+        DomainModel loaded = openSaved(snapshot, model, storage, null, accepted).domain();
         if (loaded.capability(ProjectBacking.class) == null) {
             throw new IOException("No saved model at " + model.getPath());
         }
@@ -231,7 +237,7 @@ public final class DomainCatalog {
      */
     public static DomainModel open(File snap, File model, DomainStorage storage)
             throws Exception {
-        return openSaved(snap, model, storage, null).domain();
+        return openSaved(snap, model, storage, null, null).domain();
     }
 
     /** Read both presentations of one snapshot: the raw execution run and the curated
@@ -283,11 +289,11 @@ public final class DomainCatalog {
     public static OpenedRun openRun(File snapshot, File model, DomainStorage storage,
             java.util.function.Consumer<String> log) throws Exception {
         Objects.requireNonNull(log);
-        return openSaved(snapshot, model, storage, log);
+        return openSaved(snapshot, model, storage, log, null);
     }
 
     private static OpenedRun openSaved(File snap, File model, DomainStorage storage,
-            java.util.function.Consumer<String> runLog) throws Exception {
+            java.util.function.Consumer<String> runLog, GenerationRun accepted) throws Exception {
         ProjectSaveGuard guard = null;
         GeneratedProjectModel project = null;
         if (model != null && model.isFile()) {
@@ -311,7 +317,7 @@ public final class DomainCatalog {
         // Both views start with the same class claims. Only the inspection copy gets curation.
         var domain = materialize(snap, model, project, effective, guard, storage,
                 new ArrayList<>(saved.objects()), saved,
-                projected == null ? saved.groupRootBindings() : projected.groups(), saved.templateGroups(), curation);
+                projected == null ? saved.groupRootBindings() : projected.groups(), saved.templateGroups(), curation, accepted);
         if (guard != null) guard.check();
         return new OpenedRun(domain, loaded);
     }
@@ -327,7 +333,7 @@ public final class DomainCatalog {
         var curation = ManualCuration.forSnapshot(snapshot);
         curation.projectClasses(ConstructInventory.of(model), storage.savedInventory(model.name()));
         return materialize(snapshot, null, null, model, null, storage,
-                PoolCopy.deepCopy(run.dynamicObjects()), null, List.of(), run.templateGroups(), curation);
+                PoolCopy.deepCopy(run.dynamicObjects()), null, List.of(), run.templateGroups(), curation, null);
     }
 
     /** The accepted run takes over the workbench's data but not its working configuration. */
@@ -340,7 +346,7 @@ public final class DomainCatalog {
         var view = materialize(snapshot, project.modelFile(), project.projectModel(),
                 run.modelSnapshot(), guard, guard == null ? null : guard.storage(),
                 PoolCopy.deepCopy(run.dynamicObjects()), null,
-                List.of(), run.templateGroups(), curation);
+                List.of(), run.templateGroups(), curation, null);
         if (project instanceof CuratableDomain previous) view.carryWorkingChanges(previous);
         else project.unsavedModelChanges().forEach(view::recordModelChange);
         return view;
@@ -349,7 +355,7 @@ public final class DomainCatalog {
     private static CuratableDomain materialize(File snap, File model, GeneratedProjectModel project,
             GeneratedProjectModel effectiveProject, ProjectSaveGuard guard, DomainStorage storage,
             List<WikidataDynamicObject> pool, LoadedSnapshot loaded, List<LoadedGroupRoot> groups,
-            List<TemplateGroupSnapshot> templateGroups, ManualCuration curation) {
+            List<TemplateGroupSnapshot> templateGroups, ManualCuration curation, GenerationRun accepted) {
         var fieldGraph = loaded == null ? null : loaded.fieldGraph();
         var roleSelections = loaded == null ? java.util.Map.<String, List<WikidataDynamicObject>>of()
                 : loaded.roleSelections();
@@ -373,7 +379,7 @@ public final class DomainCatalog {
         } else {
             base = ProductCompiler.compileSaved(effectiveProject, pool, roleSelections, compiled,
                     project != null, reviewedGroups(effectiveProject, templateGroups, reviewMembers, curation));
-            SavedRelationshipInverses.apply(effectiveProject, storage, pool, schemas);
+            SavedRelationshipInverses.apply(effectiveProject, storage, pool, schemas, accepted);
             groupedMaps.apply(pool, compiled);
             ConfiguredGroups.replayMembershipCuration(base, curation.corrections());
         }
@@ -437,24 +443,24 @@ public final class DomainCatalog {
             List<WikidataDynamicObject> roots, File snapshot, ManualCuration curation, BuiltGroupMembership membership) {
         var pool = WikidataObjectGraph.reachable(PoolCopy.deepCopy(roots));
         var schema = ProductCompiler.classSchemas(model);
-        applyGroupInputCuration(model, snapshot, pool, curation, schema);
+        applyInputCuration(model, snapshot, pool, curation, schema);
         var domain = ProductCompiler.compileBuiltGroups(model, pool, schema, membership);
         return ConfiguredGroups.snapshotTemplates(model, domain);
     }
 
-    /** Read the same effective card values as the preview, without changing Build's instance pool. */
-    public static List<WikidataDynamicObject> curatedGroupInputs(GeneratedProjectModel model,
+    /** Read the same effective card values as the preview on a detached instance pool. */
+    public static List<WikidataDynamicObject> curatedInputs(GeneratedProjectModel model,
             List<WikidataDynamicObject> roots, File snapshot, ManualCuration curation) {
         var copies = PoolCopy.deepCopy(roots);
         var pool = WikidataObjectGraph.reachable(copies);
-        var curated = applyGroupInputCuration(model, snapshot, pool, curation, ProductCompiler.classSchemas(model));
+        var curated = applyInputCuration(model, snapshot, pool, curation, ProductCompiler.classSchemas(model));
         Set<WikidataDynamicObject> candidates = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
         candidates.addAll(copies);
         candidates.addAll(curated);
         return pool.stream().filter(candidates::contains).toList();
     }
 
-    private static List<WikidataDynamicObject> applyGroupInputCuration(GeneratedProjectModel model,
+    private static List<WikidataDynamicObject> applyInputCuration(GeneratedProjectModel model,
             File snapshot, List<WikidataDynamicObject> pool, ManualCuration curation, ProductSchema schema) {
         return applyCuration(snapshot, pool, curation, type -> {
             var declared = model.findClass(type);

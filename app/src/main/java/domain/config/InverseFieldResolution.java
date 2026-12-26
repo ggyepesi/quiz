@@ -31,8 +31,14 @@ public final class InverseFieldResolution {
 
     public static List<ForwardField> forwardFields(GeneratedProjectModel project,
             String sourceClass, String inverseOwner) {
-        return forwardFields(sourceClass, target -> target.equals(inverseOwner)
-                        || EntityRepresentations.mayRepresent(project, target, inverseOwner),
+        var source = project.findClass(sourceClass);
+        var destination = project.findClass(inverseOwner);
+        var owningTypes = source != null && source.isReferenced() && OwnedClassSemantics.isOwnedClass(destination)
+                ? OwnedClassSemantics.ownerClasses(project, destination).stream()
+                        .map(GeneratedClassModel::className).toList()
+                : List.of(inverseOwner);
+        return forwardFields(sourceClass, target -> owningTypes.stream().anyMatch(type ->
+                        target.equals(type) || EntityRepresentations.mayRepresent(project, target, type)),
                 type -> {
                     var owner = project.findClass(type);
                     if (owner == null) return List.of();

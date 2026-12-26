@@ -112,7 +112,7 @@ final class GeneratedGroups {
         var choices = curation.membershipReviewChoices();
         var candidates = instances.stream().filter(value -> !value.isPart()).toList();
         var imageCandidates = sourcedTemplates.stream().anyMatch(GeneratedGroups::matchesImages)
-                ? DomainCatalog.curatedGroupInputs(model, candidates, snapshotFile, curation) : candidates;
+                ? DomainCatalog.curatedInputs(model, candidates, snapshotFile, curation) : candidates;
         for (var template : sourcedTemplates) {
             var snapshot = WikipediaListGroups.apply(model, template, matchesImages(template) ? imageCandidates : candidates,
                     previous, choices, context);

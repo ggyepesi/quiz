@@ -299,6 +299,15 @@ class PanelLayoutIsCheckedInTest {
                     .equals("Add missing links to published cards from retained rows")).isSelected());
             describe(actual, "BodyOfWater.nearbySettlements - Wikipedia infobox fallback", reader);
         });
+        SwingUtilities.invokeAndWait(() -> {
+            var otherWaters = countries.findClass("CountryGeography").fields().stream()
+                    .filter(value -> value.name().equals("otherBodiesOfWater")).findFirst().orElseThrow();
+            var inverse = new FieldSourcePanel();
+            inverse.showLocalFieldEditor();
+            inverse.setProjectModel(countries);
+            inverse.edit(otherWaters);
+            describe(actual, "Saved inverse - CountryGeography.otherBodiesOfWater", inverse);
+        });
         var settlements = countries.findClass("Country").fields().stream()
                 .filter(value -> value.name().equals("largestSettlements")).findFirst().orElseThrow();
         var rankedField = new FieldSourcePanel();

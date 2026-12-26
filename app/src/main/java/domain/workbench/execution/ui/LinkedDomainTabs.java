@@ -1,6 +1,7 @@
 package domain.workbench.execution.ui;
 
 import dataset.DomainStorage;
+import domain.build.GenerationRun;
 import domain.datasource.MapViews;
 import domain.datasource.SettlementMapPoints;
 import domain.datasource.api.MapViewOperation;
@@ -57,6 +58,7 @@ final class LinkedDomainTabs implements RenderContext.ReferenceOpener {
     private Path mapRegistry;
     private SourceRuntimeServices mapServices;
     private SwingWorker<LinkedDomains, String> worker;
+    private GenerationRun accepted;
     private boolean reread;
     private Pending pending;
 
@@ -87,8 +89,12 @@ final class LinkedDomainTabs implements RenderContext.ReferenceOpener {
         return mapServices;
     }
 
-    /** Rechecks the saved domains on refresh. Multiple requests during one load share it. */
     void use(GeneratedProjectModel project, DomainStorage storage) {
+        use(project, storage, null);
+    }
+
+    /** Rechecks linked domains when their saved files or the accepted run change. */
+    void use(GeneratedProjectModel project, DomainStorage storage, GenerationRun accepted) {
         this.storage = storage;
         Set<String> names = LinkedDomains.referencedBy(project);
         if (names.isEmpty() || storage == null) {
@@ -101,7 +107,11 @@ final class LinkedDomainTabs implements RenderContext.ReferenceOpener {
             clearLinks();
             scope = next;
         }
-        if (worker != null) return;
+        if (worker != null) {
+            if (this.accepted == accepted) return;
+            cancelLoad();
+        }
+        this.accepted = accepted;
 
         status.setText("Loading linked domains: " + String.join(", ", names));
         GeneratedProjectModel snapshot = project.copy();
@@ -109,7 +119,7 @@ final class LinkedDomainTabs implements RenderContext.ReferenceOpener {
         reread = false;
         worker = new SwingWorker<>() {
             @Override protected LinkedDomains doInBackground() throws Exception {
-                return LinkedDomains.load(snapshot, storage, previous, this::publish);
+                return LinkedDomains.load(snapshot, storage, accepted, previous, this::publish);
             }
 
             @Override protected void process(List<String> steps) {
@@ -149,6 +159,7 @@ final class LinkedDomainTabs implements RenderContext.ReferenceOpener {
         cancelLoad();
         scope = null;
         pending = null;
+        accepted = null;
         reread = false;
         install(LinkedDomains.none());
         status.setText("");

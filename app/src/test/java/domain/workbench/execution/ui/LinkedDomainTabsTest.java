@@ -1,7 +1,9 @@
 package domain.workbench.execution.ui;
 
 import dataset.DomainStorage;
+import domain.build.GenerationRun;
 import domain.build.ProjectSave;
+import domain.config.ClassKind;
 import domain.config.FieldCardinality;
 import domain.config.FieldProductionKind;
 import domain.config.FieldRenderMode;
@@ -51,6 +53,84 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** Linked tabs follow the current saved files and reveal the same cards as the owner view. */
 class LinkedDomainTabsTest {
     @TempDir Path root;
+
+    @Test void linkedCountriesUseAcceptedDesertRelationshipsBeforeSave() throws Exception {
+        var storage = DomainStorage.in(root.toFile());
+        var countries = project("Countries", "Country");
+        var geographySection = new GeneratedClassModel("CountryGeography");
+        geographySection.classKind(ClassKind.OWNED);
+        countries.addClass(geographySection);
+        var section = countries.rootClass().addField("geography", FieldType.ENTITY, FieldCardinality.SINGLE);
+        section.entityClassName(geographySection.className());
+        section.mapping().productionKind(FieldProductionKind.OWNED_COMPONENT);
+        var deserts = geographySection.addField("deserts", FieldType.ENTITY, FieldCardinality.COLLECTION);
+        deserts.entityClassName("Geography:Desert");
+        deserts.renderMode(FieldRenderMode.REFERENCE);
+        deserts.mapping().productionKind(FieldProductionKind.INVERT);
+        deserts.mapping().inverseField("countries");
+        effective(storage, countries);
+
+        var geography = project("Geography", "Desert");
+        reference(geography.rootClass(), "countries", "Countries:Country");
+        var countryAddress = new DomainReference("Countries", "Country");
+        var chile = WikidataDynamicObject.domainReference("Q298", "Chile", countryAddress);
+        var peru = WikidataDynamicObject.domainReference("Q419", "Peru", countryAddress);
+        var savedDesert = instance("Q47141", "Atacama Desert", "Desert");
+        savedDesert.put("countries", List.of(peru));
+        save(storage, geography, savedDesert);
+        save(storage, countries, instance("Q298", "Chile", "Country"), instance("Q419", "Peru", "Country"));
+        var model = effective(storage, geography);
+        var geographySnapshot = storage.snapshotFile("Geography").toPath();
+        var countriesSnapshot = storage.snapshotFile("Countries").toPath();
+        byte[] savedGeography = Files.readAllBytes(geographySnapshot);
+        byte[] savedCountries = Files.readAllBytes(countriesSnapshot);
+
+        var main = new QueryObjectResultPanel();
+        var tabs = onEdt(() -> new LinkedDomainTabs(main));
+        refresh(tabs, model, storage);
+        SwingUtilities.invokeAndWait(() -> assertDesertBacklink(tabs, "Q419", "Q298"));
+
+        var newDesert = instance("Q47141", "Atacama Desert", "Desert");
+        newDesert.put("countries", List.of(chile));
+        var accepted = new GenerationRun(model, 1, null, List.of(newDesert), null, List.of());
+        var acceptedView = DomainCatalog.inspectRun(geographySnapshot.toFile(), model, accepted, storage);
+        SwingUtilities.invokeAndWait(() -> {
+            ProjectInstancesPresentation.showSaved(main, model, acceptedView, List.of());
+            tabs.use(model, storage, accepted);
+            assertTrue(tabs.open(chile, null, () -> { throw new AssertionError("Chile is saved"); }));
+        });
+        awaitLinkedDomains(tabs);
+        SwingUtilities.invokeAndWait(() -> {
+            assertSame(panel(tabs, "Countries"), find(tabs.component(), JTabbedPane.class).getSelectedComponent());
+            var backlink = assertDesertBacklink(tabs, "Q298", "Q419");
+            assertTrue(tabs.open(backlink, null, () -> { throw new AssertionError("Atacama is open"); }));
+            assertSame(main, find(tabs.component(), JTabbedPane.class).getSelectedComponent());
+        });
+        assertArrayEquals(savedGeography, Files.readAllBytes(geographySnapshot));
+        assertArrayEquals(savedCountries, Files.readAllBytes(countriesSnapshot));
+
+        refresh(tabs, model, storage);
+        SwingUtilities.invokeAndWait(() -> assertDesertBacklink(tabs, "Q419", "Q298"));
+        save(storage, model, newDesert);
+        SwingUtilities.invokeAndWait(tabs::invalidateSavedRelationships);
+        refresh(tabs, model, storage);
+        SwingUtilities.invokeAndWait(() -> assertDesertBacklink(tabs, "Q298", "Q419"));
+        assertArrayEquals(savedCountries, Files.readAllBytes(countriesSnapshot));
+    }
+
+    private static Viewable assertDesertBacklink(LinkedDomainTabs tabs, String withLink, String withoutLink) {
+        var cards = panel(tabs, "Countries").displayedObjectsByType().get("Country");
+        var owner = cards.stream().filter(card -> withLink.equals(card.getIdentifier())).findFirst().orElseThrow();
+        var other = cards.stream().filter(card -> withoutLink.equals(card.getIdentifier())).findFirst().orElseThrow();
+        var section = (Viewable) FieldSet.of(owner).read("geography");
+        var links = (List<?>) FieldSet.of(section).read("deserts");
+        assertEquals(1, links.size());
+        var link = (Viewable) links.getFirst();
+        assertEquals("Q47141", link.getIdentifier());
+        assertEquals(new DomainReference("Geography", "Desert"), DomainReference.targetOf(link).orElseThrow());
+        assertNull(FieldSet.of(other).read("geography"));
+        return link;
+    }
 
     @Test void savingNewRelationshipsRefreshesTheAlreadyOpenLinkedTab() throws Exception {
         var storage = DomainStorage.in(root.toFile());
@@ -343,6 +423,10 @@ class LinkedDomainTabsTest {
     private static void refresh(LinkedDomainTabs tabs, GeneratedProjectModel project, DomainStorage storage)
             throws Exception {
         SwingUtilities.invokeAndWait(() -> tabs.use(project, storage));
+        awaitLinkedDomains(tabs);
+    }
+
+    private static void awaitLinkedDomains(LinkedDomainTabs tabs) throws Exception {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(15);
         while (onEdt(() -> status(tabs.component()).getText().startsWith("Loading"))) {
             assertTrue(System.nanoTime() < deadline, "linked domains finish loading");

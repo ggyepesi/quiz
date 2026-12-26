@@ -894,7 +894,7 @@ subjects from Person
     label: Holds:
     combo: 9 item(s)
     label: Of class:
-    combo: 22 item(s)
+    combo: 26 item(s)
       text: [(none)]
     check: no class (keep label)  (disabled)
     label: Count:
@@ -1180,7 +1180,7 @@ subjects from Person
     label: Alias:
     text: []
     label: Superclass:
-    combo: 20 item(s)
+    combo: 21 item(s)
     label: QuizApp:
     check: Hide as quiz input
     label: Instances:
@@ -1211,7 +1211,7 @@ subjects from Person
     label: Holds:
     combo: 9 item(s)
     label: Of class:
-    combo: 23 item(s)
+    combo: 24 item(s)
       text: [(none)]
     check: no class (keep label)  (disabled)
     label: Count:
@@ -1270,7 +1270,7 @@ subjects from Person
     label: Holds:
     combo: 9 item(s)
     label: Of class:
-    combo: 23 item(s)
+    combo: 24 item(s)
       text: [(none)]
     check: no class (keep label)  (disabled)
     label: Count:
@@ -1323,7 +1323,7 @@ subjects from Person
     label: Holds:
     combo: 9 item(s)  (disabled)
     label: Of class:
-    combo: 22 item(s)  (disabled)
+    combo: 26 item(s)  (disabled)
       text: [(none)]  (disabled)
     check: no class (keep label)  (disabled)
     label: Count:
@@ -1360,7 +1360,7 @@ subjects from Person
     label: Holds:
     combo: 9 item(s)  (disabled)
     label: Of class:
-    combo: 22 item(s)  (disabled)
+    combo: 26 item(s)  (disabled)
       text: [(none)]  (disabled)
     check: no class (keep label)  (disabled)
     label: Count:
@@ -1397,7 +1397,7 @@ subjects from Person
     label: Holds:
     combo: 9 item(s)  (disabled)
     label: Of class:
-    combo: 23 item(s)  (disabled)
+    combo: 24 item(s)  (disabled)
       text: [(none)]  (disabled)
     check: no class (keep label)  (disabled)
     label: Count:
@@ -1440,7 +1440,7 @@ subjects from Person
     label: Holds:
     combo: 9 item(s)  (disabled)
     label: Of class:
-    combo: 23 item(s)  (disabled)
+    combo: 24 item(s)  (disabled)
       text: [(none)]  (disabled)
     check: no class (keep label)  (disabled)
     label: Count:
@@ -1505,6 +1505,33 @@ subjects from Person
   button: Re-fetch on next enrich
   button: Apply field source
 
+== Saved inverse - CountryGeography.otherBodiesOfWater ==
+  box: Field settings
+  box: Field definition
+    label: Field name:
+    text: [otherBodiesOfWater]
+    label: Holds:
+    combo: 9 item(s)
+    label: Of class:
+    combo: 24 item(s)
+      text: [Geography:BodyOfWater]
+    check: no class (keep label)
+    label: Count:
+    combo: 2 item(s)
+    label: Display:
+    combo: 4 item(s)
+    check: Hide by default
+  label: Allowed link population
+  combo: 1 item(s)
+  label: Load as:
+  combo: 12 item(s)
+  label: Inverse of:
+  combo: 3 item(s)
+  label: Source scope:
+  check: Exclude subclasses of the source class
+  button: Examples…
+  button: Apply field source
+
 == Ranked related objects - Country.largestSettlements ==
   box: Field settings
   box: Field definition
@@ -1513,7 +1540,7 @@ subjects from Person
     label: Holds:
     combo: 9 item(s)
     label: Of class:
-    combo: 22 item(s)
+    combo: 26 item(s)
       text: [Settlement]
     check: no class (keep label)
     label: Count:

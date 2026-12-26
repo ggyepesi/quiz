@@ -311,7 +311,7 @@ public class TransformEngine {
                 c.collection() ? new ArrayList<>(records) : records.iterator().next()));
     }
 
-    static List<WikidataDynamicObject> forwardReferences(WikidataDynamicObject source, InvertConstruct invert) {
+    public static List<WikidataDynamicObject> forwardReferences(WikidataDynamicObject source, InvertConstruct invert) {
         Object value = invert.readsOwnedPath()
                 ? FieldAccess.getPathValues(source, FieldPath.parse(invert.refField()))
                 : source.get(invert.refField());
