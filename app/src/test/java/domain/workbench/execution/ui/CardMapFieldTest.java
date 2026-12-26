@@ -631,13 +631,23 @@ class CardMapFieldTest {
                 var full = components(panel).filter(ImagePane.class::isInstance).map(ImagePane.class::cast)
                         .findFirst().orElseThrow();
                 verifyFullImageSize(full);
+                assertTrue(image.getPreferredSize().width < full.getPreferredSize().width);
                 assertSame(image.getCachedImage(), full.getCachedImage());
                 assertTrue(components(panel).filter(JToggleButton.class::isInstance).map(JToggleButton.class::cast)
                         .anyMatch(button -> "World".equals(button.getText()) && button.isSelected()));
             });
             clickZoom(map.get(), "Zoom in");
-            dragMap(awaitMapImage(map.get(), "World"), 60, 45);
+            var zoomed = awaitMapImage(map.get(), "World");
+            SwingUtilities.invokeAndWait(() -> assertEquals("125%", zoomButton(map.get(), "Reset zoom").getText()));
+            dragMap(zoomed, 60, 45);
             awaitMapImage(map.get(), "World");
+            clickZoom(map.get(), "Reset zoom");
+            var reset = awaitMapImage(map.get(), "World");
+            SwingUtilities.invokeAndWait(() -> {
+                verifyFullImageSize(reset);
+                assertEquals("100%", zoomButton(map.get(), "Reset zoom").getText());
+            });
+            assertArrayEquals(pixels(image.pngBytes()), pixels(reset.pngBytes()));
             SwingUtilities.invokeAndWait(() -> {
                 var continent = components(map.get()).filter(JToggleButton.class::isInstance).map(JToggleButton.class::cast)
                         .filter(button -> "Continent".equals(button.getText())).findFirst().orElseThrow();
@@ -669,6 +679,8 @@ class CardMapFieldTest {
     private static void verifyFullImageSize(ImagePane image) {
         assertEquals(880, image.getPreferredSize().width);
         assertEquals(520, image.getPreferredSize().height);
+        assertEquals(image.getPreferredSize(), image.getMinimumSize(), "The full-size window should scroll before shrinking the map");
+        assertEquals(image.getPreferredSize(), image.getSize(), "The laid-out drawing should be full size");
     }
 
     private static Stream<Component> components(Component component) {

@@ -407,6 +407,9 @@ final class CardMapView extends JPanel {
             if (fullSize) {
                 var source = display.image();
                 pane.setDisplayCap(Math.max(source.getFullImageWidth(), source.getFullImageHeight()));
+                // The window scrolls when the drawing cannot fit. A smaller minimum
+                // would let GridBagLayout fall back to a thumbnail on its first pass.
+                pane.setMinimumSize(pane.getPreferredSize());
             } else if (thumbnails) {
                 pane.setDisplayCap(ImagePane.THUMBNAIL_DISPLAY_CAP);
             }
@@ -435,6 +438,10 @@ final class CardMapView extends JPanel {
         var insets = window.getToolkit().getScreenInsets(screen);
         window.setSize(Math.min(window.getWidth(), bounds.width - insets.left - insets.right),
                 Math.min(window.getHeight(), bounds.height - insets.top - insets.bottom));
+        // The controls wrap once the window has its final width. Lay out the map
+        // and its controls at that width before showing the window.
+        view.mapPanel.invalidate();
+        window.validate();
         window.setLocationRelativeTo(pane);
         SwingWindowActivation.showAndFocus(window);
     }
