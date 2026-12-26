@@ -23,13 +23,25 @@ public final class StatementPatterns {
      */
     public static String value(String subject, String pid, String object,
             QualifierCondition condition, String name) {
+        return value(subject, pid, object, condition, name, false);
+    }
+
+    /** Read the same qualified value starting at its bound object. */
+    public static String valueFromBoundObject(String subject, String pid, String object,
+            QualifierCondition condition, String name) {
+        return value(subject, pid, object, condition, name, true);
+    }
+
+    private static String value(String subject, String pid, String object,
+            QualifierCondition condition, String name, boolean bindObjectFirst) {
         if (!usable(condition)) {
             return subject + " wdt:" + pid + " " + object + " .";
         }
         String statement = "?" + name.replace("?", "").replaceAll("[^A-Za-z0-9_]", "_")
                 + "_qs";
-        return statement(subject, pid, statement, condition)
-                + "\n" + statement + " ps:" + pid + " " + object + " .";
+        String mainValue = statement + " ps:" + pid + " " + object + " .";
+        String eligible = statement(subject, pid, statement, condition);
+        return bindObjectFirst ? mainValue + "\n" + eligible : eligible + "\n" + mainValue;
     }
 
     /**

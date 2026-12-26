@@ -307,13 +307,20 @@ public class ExploreByExamplePanel extends JPanel {
             Component parent, SwingQueryRunner runner, String initialName,
             boolean relationPanelNeeded,
             BiConsumer<String, String> onSelected) {
+        showPicker(parent, runner, initialName, relationPanelNeeded, "Use selected entity", onSelected);
+    }
+
+    public static void showPicker(
+            Component parent, SwingQueryRunner runner, String initialName,
+            boolean relationPanelNeeded, String action,
+            BiConsumer<String, String> onSelected) {
         Window owner = process.swing.Dialogs.owner(parent);
         JDialog dialog = new JDialog(owner, "Find Wikidata entity",
                 Dialog.ModalityType.APPLICATION_MODAL);
         process.swing.Dialogs.raiseOnOpen(dialog);
         ExploreByExamplePanel explorer = new ExploreByExamplePanel();
         explorer.setQueryRunner(runner);
-        explorer.entityPicker("Use selected entity", relationPanelNeeded);
+        explorer.entityPicker(action, relationPanelNeeded);
         explorer.onUseAsSourceQid((qid, label) -> {
             // Close immediately: the consumer may persist curation and rebuild a large
             // instance panel. Keeping the modal picker visible during that work makes a

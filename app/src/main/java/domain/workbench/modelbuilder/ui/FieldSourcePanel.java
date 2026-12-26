@@ -40,11 +40,14 @@ import wikidata.WikidataIds;
 
 import objectview.utils.swing.GridBagUtils;
 
+import domain.compile.ProjectModelCompiler;
 import domain.compile.codegen.GeneratedViewableSourceGenerator;
 import domain.compile.filter.WikidataValueFilterOperator;
 import domain.compile.rule.RuleNode;
+import domain.compile.rule.RuleTreeCompiler;
 import wikidata.explore.WikidataProperty;
 import wikidata.explore.WikidataPropertyScore;
+import wikidata.explore.query.logical.PreviewRelatedPopulationTypesQuery;
 import domain.config.*;
 import domain.workbench.execution.ui.SwingQueryRunner;
 
@@ -53,6 +56,8 @@ import javax.swing.table.DefaultTableModel;
 import java.awt.*;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -81,6 +86,7 @@ public class FieldSourcePanel extends JPanel {
     private java.util.function.Supplier<java.util.List<String>> targetClassCandidates =
             java.util.List::of;
     private SwingQueryRunner queryRunner;
+    private SwingQueryRunner relatedPreviewRunner;
     private Supplier<? extends Collection<? extends Viewable>> sourceInstances = List::of;
 
     private final JButton discoverExternalButton = new JButton("Discover properties");
@@ -1404,6 +1410,78 @@ public class FieldSourcePanel extends JPanel {
         }
         WikidataLabels.seed(matches);
         return matches.keySet().iterator().next();
+    }
+
+    void relatedPopulationPreviewRunner(SwingQueryRunner runner) {
+        relatedPreviewRunner = runner;
+        startingInstances.offerTypePreview(runner == null ? null : this::chooseStartingInstanceToPreview);
+    }
+
+    private void chooseStartingInstanceToPreview() {
+        var owner = ownerClass();
+        var runner = relatedPreviewRunner;
+        if (owner == null || owner.isImported() || inspectingSavedField || runner == null || runner.isRunning()) return;
+        Map<String, String> labels = new LinkedHashMap<>();
+        var saved = field.mapping().startingSubjects();
+        if (saved != null) saved.forEach((qid, subject) -> labels.put(qid, subject.label()));
+        for (String id : startingInstances.subjectIds()) labels.putIfAbsent(id, "");
+        for (var member : sourceMembers()) {
+            if (WikidataIds.isQid(member.qid())) labels.put(member.qid(), member.getDisplayName());
+        }
+        var choices = labels.entrySet().stream()
+                .map(item -> new SourceChoicePicker.Choice<>(item.getKey(),
+                        item.getValue().isBlank() ? item.getKey() : item.getValue(), item.getKey(), ""))
+                .sorted(Comparator.comparing(SourceChoicePicker.Choice<String>::label, String.CASE_INSENSITIVE_ORDER))
+                .toList();
+        if (choices.isEmpty()) {
+            startingInstances.previewStatus("Load " + owner.className() + " instances to choose by name, or add a QID.");
+            return;
+        }
+        SourceChoicePicker.choose(this, "Preview types for " + owner.className() + "." + field.name(),
+                "Search " + owner.className(), choices, "Choose a starting instance.", startingInstances.selectedSubject(),
+                null, id -> previewStartingInstance(runner, owner, id, labels.get(id)));
+    }
+
+    private void previewStartingInstance(SwingQueryRunner runner, GeneratedClassModel owner, String id, String label) {
+        var openedField = field;
+        var openedModel = projectModel;
+        String subject = label == null || label.isBlank() ? id : label;
+        try {
+            var draft = editedField();
+            if (draft == null) return;
+            if (draft.write().refusal() != null) throw new IllegalArgumentException(draft.write().refusal());
+            var rule = relatedPopulationRule(draft.model(), owner.className(), openedField.name());
+            var query = new PreviewRelatedPopulationTypesQuery(rule, id, subject);
+            startingInstances.previewStatus("Reading related types for " + subject + "…");
+            runner.runOnCompletion(query, result -> SwingUtilities.invokeLater(() -> {
+                if (field != openedField || projectModel != openedModel) return;
+                startingInstances.previewStatus("");
+                RelatedPopulationTypesPreview.show(this, subject, result, rule.includeRelatedSubclasses(), types -> {
+                    if (field != openedField || projectModel != openedModel || !startingInstances.isRestricted()) return;
+                    Map<String, String> names = new LinkedHashMap<>();
+                    names.put(id, subject);
+                    result.types().forEach(type -> names.put(type.qid(), type.label()));
+                    WikidataLabels.seed(names);
+                    startingInstances.addPreviewTypes(id, types);
+                    startingInstances.previewStatus("Types added for " + subject + ". Press Apply to keep them.");
+                });
+            }), error -> {
+                if (field != openedField || projectModel != openedModel) return;
+                startingInstances.previewStatus("");
+                Dialogs.showMessage(this, error.getMessage(), "Could not preview related types", JOptionPane.ERROR_MESSAGE);
+            }, () -> {
+                if (field == openedField && projectModel == openedModel) startingInstances.previewStatus("");
+            });
+        } catch (IllegalArgumentException incomplete) {
+            Dialogs.showMessage(this, incomplete.getMessage(), "Could not preview related types", JOptionPane.WARNING_MESSAGE);
+        }
+    }
+
+    static RuleNode relatedPopulationRule(GeneratedProjectModel model, String owner, String fieldName) {
+        var compiled = ProjectModelCompiler.compile(model);
+        return RuleTreeCompiler.compileClass(compiled.findClass(owner).orElseThrow(), compiled).edges().stream()
+                .filter(edge -> edge.fieldName().equals(fieldName)).map(edge -> edge.childNode()).findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("Configure the relationship property before previewing types."));
     }
 
     private Map<String, StartingSubject> configuredStartingSubjects() {

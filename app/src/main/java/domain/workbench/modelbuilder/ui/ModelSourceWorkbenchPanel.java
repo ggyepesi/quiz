@@ -251,6 +251,7 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
 
     public void sourcePreviewQueryRunner(SwingQueryRunner queryRunner) {
         groupPreviewRunner = queryRunner;
+        fieldSourcePanel.relatedPopulationPreviewRunner(queryRunner);
         textSourceEditor.browseChapters(queryRunner == null ? null : () -> browsePerseus(queryRunner));
     }
 
@@ -643,6 +644,7 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
             Consumer<GeneratedClassModel> transformationApplied) {
         configurationAccess = ConfigurationAccess.UNIFIED_WORKBENCH;
         classSourcePanel.deferClassEdits();
+        classSourcePanel.offerMembershipTypePreview();
         statementSourcePanel.deferClassEdits();
         ownedClassPanel.deferClassEdits();
         aggregateClassPanel.deferClassEdits();
@@ -838,6 +840,7 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
             }
         }
         applyClass.setEnabled(editable);
+        classSourcePanel.membershipTypePreviewEditable(editable && classDraft != null);
         classSourcePanel.refreshTransformationAccess();
     }
 

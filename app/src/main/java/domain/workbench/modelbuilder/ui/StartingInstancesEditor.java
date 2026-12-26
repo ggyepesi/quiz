@@ -6,11 +6,13 @@ import wikidata.ui.WikidataLabels;
 import wikidata.ui.WikidataLinks;
 
 import javax.swing.BoxLayout;
+import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -23,6 +25,9 @@ final class StartingInstancesEditor extends JPanel {
     private final JTextField typeIds = new JTextField();
     private final JTextField excludedTypeIds = new JTextField();
     private final JLabel typeCaption = new JLabel();
+    private final JButton preview = new JButton("Choose instance and preview types…");
+    private final JLabel previewStatus = new JLabel();
+    private Runnable previewTypes;
     private final WikidataIdListEditor subjects;
     private final WikidataIdListEditor types = new WikidataIdListEditor(typeIds, WikidataIdListEditor.Kind.QID);
     private final WikidataIdListEditor excludedTypes =
@@ -39,7 +44,12 @@ final class StartingInstancesEditor extends JPanel {
         includeSubclasses.setName("field.source.includeRelatedSubclasses");
         includeSubclasses.setToolTipText("Match current Wikidata type statements, including subclasses.");
         excludedTypes.setName("field.source.excludedRelatedTypes");
-        for (var row : List.of(restricted, subjects, typeCaption, types, includeSubclasses,
+        preview.setName("field.source.previewRelatedTypes");
+        preview.setToolTipText("Choose an instance by name and see which types its related items have.");
+        preview.addActionListener(event -> {
+            if (previewTypes != null) previewTypes.run();
+        });
+        for (var row : List.of(restricted, subjects, preview, previewStatus, typeCaption, types, includeSubclasses,
                 new JLabel("Exclude instances of"), excludedTypes)) {
             row.setAlignmentX(LEFT_ALIGNMENT);
             add(row);
@@ -58,6 +68,7 @@ final class StartingInstancesEditor extends JPanel {
     void edit(Map<String, StartingSubject> saved, Iterable<String> commonTypes,
             boolean includeRelatedSubclasses, Iterable<String> excluded) {
         typeDrafts.clear();
+        previewStatus("");
         typeDrafts.put(null, String.join(" ", commonTypes));
         var labels = new LinkedHashMap<String, String>();
         if (saved != null) saved.forEach((qid, subject) -> {
@@ -107,7 +118,33 @@ final class StartingInstancesEditor extends JPanel {
         return text.isBlank() ? List.of() : List.of(text.strip().split("\\s+"));
     }
 
-    private String selectedSubject() {
+    void offerTypePreview(Runnable action) {
+        previewTypes = action;
+        refreshPreview();
+    }
+
+    void previewStatus(String status) {
+        previewStatus.setText(status);
+        refreshPreview();
+    }
+
+    private void refreshPreview() {
+        boolean shown = restricted.isSelected() && previewTypes != null;
+        preview.setVisible(shown);
+        previewStatus.setVisible(shown && !previewStatus.getText().isBlank());
+    }
+
+    List<String> subjectIds() { return subjects.shownIds(); }
+
+    void addPreviewTypes(String subject, List<String> found) {
+        subjects.addIds(List.of(subject));
+        subjects.idList().setSelectedValue(subject, true);
+        var merged = new LinkedHashSet<>(typesFor(subject));
+        merged.addAll(found);
+        typeIds.setText(String.join(" ", merged));
+    }
+
+    String selectedSubject() {
         return restricted.isSelected() ? subjects.idList().getSelectedValue() : null;
     }
 
@@ -115,6 +152,7 @@ final class StartingInstancesEditor extends JPanel {
         boolean scoped = restricted.isSelected();
         String qid = selectedSubject();
         subjects.setVisible(scoped);
+        refreshPreview();
         typeCaption.setText(qid == null ? "Keep instances of" : "Keep instances of — " + WikidataLinks.labelledPlain(qid));
         typeCaption.setToolTipText("Leave the list empty to keep all types.");
         typeCaption.setVisible(!scoped || qid != null);

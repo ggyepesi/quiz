@@ -965,7 +965,7 @@ public final class RuleNodeQueryBuilder {
             RankedRead read, List<String> explicitCandidates, java.util.Collection<String> selected,
             boolean bindParentFirst) {
         return childQueryForParent(node, parentQid, limit, membershipTypes, allowedTypes,
-                read, explicitCandidates, selected, bindParentFirst, "", Map.of(), false);
+                read, explicitCandidates, selected, bindParentFirst, "", Map.of(), false, false);
     }
 
     /** Same ranking, but bind the parent's candidates and measure before following the type path. */
@@ -974,7 +974,7 @@ public final class RuleNodeQueryBuilder {
             String typeRoot, RankedRead read, List<String> explicitCandidates,
             java.util.Collection<String> selected) {
         return childQueryForParent(node, parentQid, limit, membershipTypes, List.of(),
-                read, explicitCandidates, selected, true, RuleNode.cleanQid(typeRoot), Map.of(), false);
+                read, explicitCandidates, selected, true, RuleNode.cleanQid(typeRoot), Map.of(), false, false);
     }
 
     /** A single limit over the configured comparison, including type when it breaks ties. */
@@ -984,17 +984,25 @@ public final class RuleNodeQueryBuilder {
         if (!node.includeRelatedSubclasses() && !subclassPaths && node.relatedRanking().stream()
                 .noneMatch(criterion -> criterion.kind() == RelatedRankCriterion.Kind.TYPE)) {
             return childQueryForParent(node, parentQid, limit, membershipTypes, typeRanks.keySet(),
-                    RankedRead.ALL_VALUES, explicitCandidates, List.of(), false, "", Map.of(), false);
+                    RankedRead.ALL_VALUES, explicitCandidates, List.of(), false, "", Map.of(), false, false);
         }
         return childQueryForParent(node, parentQid, limit, membershipTypes, List.of(),
-                RankedRead.ALL_VALUES, explicitCandidates, List.of(), !typeRanks.isEmpty(), "", typeRanks, subclassPaths);
+                RankedRead.ALL_VALUES, explicitCandidates, List.of(), !typeRanks.isEmpty(), "", typeRanks,
+                subclassPaths, false);
+    }
+
+    /** Preview the same related candidates before applying their per-instance type filter. */
+    public static String relatedPopulationCandidatesQuery(RuleNode node, String parentQid) {
+        return childQueryForParent(node, parentQid, node.limit(), List.of(), List.of(),
+                RankedRead.UNRANKED, List.of(), List.of(), false, "", Map.of(), false, true);
     }
 
     private static String childQueryForParent(
             RuleNode node, String parentQid, int limit,
             java.util.Collection<String> membershipTypes, java.util.Collection<String> allowedTypes,
             RankedRead read, List<String> explicitCandidates, java.util.Collection<String> selected,
-            boolean bindParentFirst, String subclassRoot, Map<String, Integer> typeRanks, boolean subclassPaths) {
+            boolean bindParentFirst, String subclassRoot, Map<String, Integer> typeRanks, boolean subclassPaths,
+            boolean previewTypes) {
         boolean subclassPath = !subclassRoot.isBlank() || subclassPaths;
         var criteria = node.relatedRanking();
         boolean rankTypesTogether = !typeRanks.isEmpty()
@@ -1107,14 +1115,14 @@ public final class RuleNodeQueryBuilder {
 
         boolean expandedRelatedTypes = subclassPath || !typeRanks.isEmpty()
                 || !allowedTypes.isEmpty() && (node.ranksTypeFirst() || node.includeRelatedSubclasses());
-        if (resolvedTypes || expandedRelatedTypes || node.hasQualifiedMembershipFilter()) {
+        if (previewTypes || resolvedTypes || expandedRelatedTypes || node.hasQualifiedMembershipFilter()) {
             q.rawWhere("hint:Query hint:optimizer \"None\" .");
         }
         // The leading tier can start from its selective type index. If that did not
         // fill the list, bind this parent's candidates before inspecting wider types.
         boolean bindCandidatesFirst = bindParentFirst || !explicitCandidates.isEmpty();
         if (bindCandidatesFirst) {
-            if (explicitCandidates.isEmpty()) appendRelatedCandidates(q, node, pid, parentTerm);
+            if (explicitCandidates.isEmpty()) appendRelatedCandidates(q, node, pid, parentTerm, previewTypes);
             else q.valuesQids("value", explicitCandidates);
             q.rawWhere(earlyMeasure);
             if (expandedRelatedTypes) q.triple("?value", "p:P31", "?relatedTypeStatement");
@@ -1144,11 +1152,10 @@ public final class RuleNodeQueryBuilder {
             // not a scan followed by a FILTER.
             appendMembershipFilter(q, node);
         }
-        if (!bindCandidatesFirst) appendRelatedCandidates(q, node, pid, parentTerm);
+        if (!bindCandidatesFirst) appendRelatedCandidates(q, node, pid, parentTerm, previewTypes);
         if (expandedRelatedTypes) {
             // A valid city class can coexist with a preferred administrative type.
-            q.filterNotExists("?relatedTypeStatement wikibase:rank wikibase:DeprecatedRank .");
-            q.filterNotExists("?relatedTypeStatement pq:P582 ?typeEnd .");
+            appendCurrentRelatedTypeConditions(q);
         }
         if (!resolvedTypes && !node.hasQualifiedMembershipFilter()) {
             appendMembershipFilter(q, node);
@@ -1226,13 +1233,32 @@ public final class RuleNodeQueryBuilder {
         return labelled.build();
     }
 
+    /** Direct type evidence for a bounded set returned by a related population lookup. */
+    public static String relatedCandidateTypesQuery(List<String> candidates, RuleNode node) {
+        var query = new WikidataQueryBuilder().select("value").select("type").select("typeLabel")
+                .valuesQids("value", candidates);
+        if (node.includeRelatedSubclasses()) {
+            query.triple("?value", "p:P31", "?relatedTypeStatement")
+                    .triple("?relatedTypeStatement", "ps:P31", "?type");
+            appendCurrentRelatedTypeConditions(query);
+        } else {
+            query.triple("?value", "wdt:P31", "?type");
+        }
+        return query.where(LabelService.service(labelLanguage(node), "type", "typeLabel")).build();
+    }
+
+    private static void appendCurrentRelatedTypeConditions(WikidataQueryBuilder query) {
+        query.filterNotExists("?relatedTypeStatement wikibase:rank wikibase:DeprecatedRank .");
+        query.filterNotExists("?relatedTypeStatement pq:P582 ?typeEnd .");
+    }
+
     private static String ordering(String expression, boolean descending) {
         return (descending ? "DESC(" : "ASC(") + expression + ")";
     }
 
     private static void appendRelatedCandidates(WikidataQueryBuilder q, RuleNode node,
-            String pid, String parentTerm) {
-        String primary = relatedCandidatePattern(node, pid, node.direction(), parentTerm);
+            String pid, String parentTerm, boolean bindReverseValueFirst) {
+        String primary = relatedCandidatePattern(node, pid, node.direction(), parentTerm, bindReverseValueFirst);
         var additional = node.additionalRelation();
         if (additional == null) {
             q.rawWhere(primary);
@@ -1241,7 +1267,8 @@ public final class RuleNodeQueryBuilder {
         q.rawWhere("{");
         q.rawWhere(primary);
         q.rawWhere("} UNION {");
-        q.rawWhere(relatedCandidatePattern(node, additional.propertyPid(), additional.direction(), parentTerm));
+        q.rawWhere(relatedCandidatePattern(node, additional.propertyPid(), additional.direction(), parentTerm,
+                bindReverseValueFirst));
         if (!additional.absentPropertyPid().isBlank()) {
             q.filterNotExists("?value wdt:" + additional.absentPropertyPid() + " ?excludedCandidateValue .");
         }
@@ -1249,7 +1276,11 @@ public final class RuleNodeQueryBuilder {
     }
 
     private static String relatedCandidatePattern(RuleNode node, String pid, RuleDirection direction,
-            String parentTerm) {
+            String parentTerm, boolean bindReverseValueFirst) {
+        if (bindReverseValueFirst && direction == RuleDirection.ITEM_TO_ROOT && node.hasQualifiedMembership()) {
+            return StatementPatterns.valueFromBoundObject("?value", pid, parentTerm,
+                    node.membershipQualifierCondition(), "?value");
+        }
         return node.hasQualifiedMembership()
                 ? RuleIncludedFieldSparql.valuePattern(pid, direction,
                         node.membershipQualifierCondition(), parentTerm, "?value")

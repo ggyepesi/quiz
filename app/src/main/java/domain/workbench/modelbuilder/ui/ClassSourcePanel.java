@@ -11,6 +11,7 @@ import domain.workbench.ui.SimpleDocumentListener;
 
 import domain.compile.rule.RuleTreeCompiler;
 import domain.compile.rule.RuleNode;
+import domain.compile.ProjectModelCompiler;
 import domain.config.RuleDirection;
 import domain.config.CanonicalSpec;
 import domain.config.ClassConfigurationProjection;
@@ -36,8 +37,11 @@ import domain.datasource.api.SourceBindingTarget;
 import domain.datasource.api.SourceRecipe;
 import domain.datasource.api.acquisition.AcquiringClassPopulationOperation;
 import domain.workbench.ui.DatasourceOperationForm;
+import domain.workbench.ui.ExploreByExamplePanel;
 import domain.transform.pipeline.ui.TransformationConfigurationEditor;
 import wikidata.explore.query.logical.ClassSearchQuery;
+import wikidata.explore.query.logical.PreviewMembershipTypeQuery;
+import wikidata.explore.query.result.MembershipTypePreview;
 import wikidata.explore.query.result.TableQueryResult;
 import domain.workbench.execution.ui.SwingQueryRunner;
 import wikidata.api.WikidataApiClient;
@@ -51,6 +55,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+import process.swing.Dialogs;
+import wikidata.ui.WikidataLabels;
 import wikidata.ui.WikidataLinks;
 
 public class ClassSourcePanel extends JPanel {
@@ -143,6 +149,9 @@ public class ClassSourcePanel extends JPanel {
     // e.g. Academy Awards (Q19020) wdt:P527 → its award categories — so the
     // multi-QID membership is data-driven instead of a hand-pasted QID list.
     private final JButton fromPartsButton = new JButton("Find related objects…");
+    private final JButton previewMembershipType = new JButton("Choose type and preview members…");
+    private final JLabel membershipPreviewStatus = new JLabel();
+    private boolean membershipPreviewEditable;
     private final JCheckBox notableOnlyBox =
             new JCheckBox("Notable only (require Wikipedia article)");
 
@@ -232,7 +241,7 @@ public class ClassSourcePanel extends JPanel {
         alternativePopulationSource.choices().forEach(populationSource::addItem);
         populationSource.addActionListener(event -> {
             showChosenPopulationSource();
-            configurationDirty = true;
+            configurationChanged();
         });
         showChosenPopulationSource();
         watchConfiguration(header);
@@ -286,6 +295,8 @@ public class ClassSourcePanel extends JPanel {
         this.queryRunner = queryRunner;
         wireQuery();
         updateSearchButtonState();
+        queryRunner.onRunningChanged(ignored -> refreshMembershipTypePreview());
+        refreshMembershipTypePreview();
     }
 
     public void afterChange(Consumer<Void> afterChange) {
@@ -294,10 +305,12 @@ public class ClassSourcePanel extends JPanel {
 
     public void edit(GeneratedClassModel clazz) {
         this.clazz = clazz;
+        membershipPreviewStatus.setText("");
 
         if (clazz == null) {
             clear();
             refreshConfiguration();
+            refreshMembershipTypePreview();
             return;
         }
 
@@ -338,6 +351,7 @@ public class ClassSourcePanel extends JPanel {
         updateSearchButtonState();
         configurationDirty = false;
         refreshConfiguration();
+        refreshMembershipTypePreview();
     }
 
     // Fill the extends combo with the other classes (excluding self), selecting
@@ -552,27 +566,22 @@ public class ClassSourcePanel extends JPanel {
             // Text nobody can type into — a class name shown, an id's links re-rendered
             // as its label arrives — changes nothing that a flush should write.
         } else if (component instanceof javax.swing.text.JTextComponent text) {
-            text.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
-                @Override public void insertUpdate(javax.swing.event.DocumentEvent e) {
-                    configurationDirty = true;
-                }
-                @Override public void removeUpdate(javax.swing.event.DocumentEvent e) {
-                    configurationDirty = true;
-                }
-                @Override public void changedUpdate(javax.swing.event.DocumentEvent e) {
-                    configurationDirty = true;
-                }
-            });
+            text.getDocument().addDocumentListener(SimpleDocumentListener.of(this::configurationChanged));
         } else if (component instanceof javax.swing.JToggleButton toggle) {
-            toggle.addItemListener(e -> configurationDirty = true);
+            toggle.addItemListener(e -> configurationChanged());
         } else if (component instanceof javax.swing.JComboBox<?> combo) {
-            combo.addItemListener(e -> configurationDirty = true);
+            combo.addItemListener(e -> configurationChanged());
         } else if (component instanceof javax.swing.JSpinner spinner) {
             spinner.addChangeListener(e -> configurationDirty = true);
         }
         if (component instanceof Container container) {
             for (Component child : container.getComponents()) watchConfiguration(child);
         }
+    }
+
+    private void configurationChanged() {
+        configurationDirty = true;
+        refreshMembershipTypePreview();
     }
 
     private void buildUi() {
@@ -599,6 +608,7 @@ public class ClassSourcePanel extends JPanel {
         GridBagUtils.wideRow(form, y++, populationReplaces);
         GridBagUtils.wideRow(form, y++, alternativePopulationSource);
         GridBagUtils.wideRow(form, y++, triple);
+        GridBagUtils.wideRow(form, y++, membershipPreviewStatus);
         var ancestors = WikidataIdLines.qidList(populationAncestors);
         ancestors.setName("class.populationAncestors");
         ancestors.setToolTipText("Build keeps candidates whose parent paths reach one of these ancestors.");
@@ -708,8 +718,11 @@ public class ClassSourcePanel extends JPanel {
         findRelationButton.setToolTipText(
                 "Search Wikidata properties by name (e.g. \"nominated\" → P1411)");
         findRelationButton.addActionListener(e -> pickProperty());
+        previewMembershipType.setEnabled(false);
+        previewMembershipType.setVisible(false);
+        previewMembershipType.addActionListener(event -> chooseMembershipType());
         triple.actions(List.of(findRelationButton),
-                List.of(fromPartsButton));
+                List.of(fromPartsButton, previewMembershipType));
 
         form = membershipSearch;
         form.setBorder(BorderFactory.createEmptyBorder(6, 6, 6, 6));
@@ -961,6 +974,117 @@ public class ClassSourcePanel extends JPanel {
         log.accept("Added membership type " + qid + "\n");
     }
 
+    private void chooseMembershipType() {
+        if (!previewMembershipType.isEnabled()) return;
+        try {
+            readMembershipTypeDraft(clazz.copy());
+            ExploreByExamplePanel.showPicker(this, queryRunner, "", false, "Preview selected type",
+                    (qid, label) -> SwingUtilities.invokeLater(() -> previewMembershipType(qid, label)));
+        } catch (IllegalArgumentException ex) {
+            membershipPreviewStatus.setText(ex.getMessage());
+        }
+    }
+
+    private void previewMembershipType(String type, String label) {
+        if (!previewMembershipType.isEnabled()) return;
+        var openedClass = clazz;
+        var openedProject = projectModel;
+        try {
+            var query = membershipTypePreviewQuery(type, label);
+            membershipPreviewStatus.setText("Reading members of " + label + "…");
+            Runnable finished = () -> {
+                if (clazz != openedClass || projectModel != openedProject) return;
+                membershipPreviewStatus.setText("");
+            };
+            queryRunner.runOnCompletion(query, result -> SwingUtilities.invokeLater(() -> {
+                finished.run();
+                if (clazz != openedClass || projectModel != openedProject) return;
+                showMembershipTypeReview(result);
+            }), error -> {
+                finished.run();
+                if (clazz == openedClass && projectModel == openedProject) {
+                    Dialogs.showMessage(this, error.getMessage(), "Could not preview members", JOptionPane.ERROR_MESSAGE);
+                }
+            }, finished);
+        } catch (IllegalArgumentException ex) {
+            membershipPreviewStatus.setText(ex.getMessage());
+        }
+    }
+
+    private void showMembershipTypeReview(MembershipTypePreview result) {
+        var dialog = Dialogs.reviewDialog(this, SubclassDiscoveryPanel.previewTitle(result));
+        dialog.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
+        dialog.setContentPane(populationTypePreviewView(clazz.className(), result,
+                triple.objectQids().contains(result.qid()), () -> {
+                    try {
+                        stageMembershipType(result.qid(), result.label());
+                        membershipPreviewStatus.setText("Type added to the draft. Press Apply class settings to keep it.");
+                        dialog.dispose();
+                    } catch (IllegalArgumentException ex) {
+                        Dialogs.showMessage(dialog, ex.getMessage(), "Could not add type", JOptionPane.WARNING_MESSAGE);
+                    }
+                }));
+        dialog.setSize(900, 650);
+        dialog.setLocationRelativeTo(this);
+        dialog.setVisible(true);
+    }
+
+    PreviewMembershipTypeQuery membershipTypePreviewQuery(String type, String label) {
+        var project = projectModel.copy();
+        readMembershipTypeDraft(project.findClass(clazz.className()));
+        var compiled = ProjectModelCompiler.compile(project);
+        var rule = RuleTreeCompiler.compileClass(compiled.findClass(clazz.className()).orElseThrow(), compiled);
+        return PreviewMembershipTypeQuery.forPopulation(type, label, rule);
+    }
+
+    private EntityBound readMembershipTypeDraft(GeneratedClassModel draft) {
+        String refusal = membershipTypePreviewRefusal();
+        if (refusal != null) throw new IllegalArgumentException(refusal);
+        writePopulation(draft, draftLimit(), true);
+        return draft.membership();
+    }
+
+    private String membershipTypePreviewRefusal() {
+        if (clazz == null || clazz.isImported() || populationSource.getSelectedItem() != WIKIDATA_POPULATION) {
+            return "Select an editable class with a Wikidata population.";
+        }
+        boolean usesHierarchy = usePopulationHierarchy.isVisible() ? usePopulationHierarchy.isSelected()
+                : clazz.populationHierarchy() != null;
+        boolean hasAncestors = populationAncestorsRow.applicable() ? !populationAncestors.getText().isBlank()
+                : !clazz.populationAncestorQids().isEmpty();
+        if (!triple.canPreviewMembershipTypes() || !seedQidsArea.getText().isBlank() || usesHierarchy || hasAncestors) {
+            return "This preview uses a class population defined by Wikidata types.";
+        }
+        return null;
+    }
+
+    void stageMembershipType(String type, String label) {
+        var membership = readMembershipTypeDraft(clazz.copy());
+        if (!WikidataIds.isQid(type)) throw new IllegalArgumentException("Choose a Wikidata type.");
+        if (label != null && !label.isBlank()) WikidataLabels.seed(Map.of(type, label));
+        var types = new ArrayList<>(membership.qids());
+        if (!types.contains(type)) {
+            types.add(type);
+            triple.objectQids(types);
+        }
+    }
+
+    static JComponent populationTypePreviewView(String className, MembershipTypePreview result,
+            boolean alreadyIncluded, Runnable stage) {
+        var panel = new JPanel(new BorderLayout());
+        panel.add(SubclassDiscoveryPanel.populationPreviewView(result), BorderLayout.CENTER);
+        var footer = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
+        footer.add(new JLabel("Matching " + className + " records for this type"
+                + (alreadyIncluded ? ". This type is already in the draft." : ".")));
+        if (!alreadyIncluded) {
+            var add = new JButton("Add type to draft");
+            add.addActionListener(event -> stage.run());
+            footer.add(add);
+        }
+        panel.add(footer, BorderLayout.SOUTH);
+        return panel;
+    }
+
     private ClassSearchQuery buildSearchQuery() {
         if (clazz == null) {
             return null;
@@ -1071,6 +1195,24 @@ public class ClassSourcePanel extends JPanel {
         identityEditor.deferEdits();
     }
 
+    /** Offered by hosts where population edits wait for Apply class settings. */
+    void offerMembershipTypePreview() {
+        previewMembershipType.setVisible(true);
+        refreshMembershipTypePreview();
+    }
+
+    void membershipTypePreviewEditable(boolean editable) {
+        membershipPreviewEditable = editable;
+        refreshMembershipTypePreview();
+    }
+
+    private void refreshMembershipTypePreview() {
+        if (!previewMembershipType.isVisible()) return;
+        String refusal = membershipTypePreviewRefusal();
+        previewMembershipType.setToolTipText(refusal);
+        previewMembershipType.setEnabled(membershipPreviewEditable && refusal == null
+                && queryRunner != null && !queryRunner.isRunning());
+    }
 
     java.util.List<Consumer<GeneratedClassModel>> draftSections() {
         return java.util.List.of(header::writeEdits, identityEditor::writeEdits,

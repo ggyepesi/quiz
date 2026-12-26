@@ -322,6 +322,44 @@ class PanelLayoutIsCheckedInTest {
         describe(actual, "Discovery - add types to the ranked field draft",
                 SubclassDiscoveryPanel.previewView(settlementTypes, rankedField.rankedTypeDraft()));
 
+        SwingUtilities.invokeAndWait(() -> {
+            var regions = countries.findClass("Country").fields().stream()
+                    .filter(value -> value.name().equals("regions")).findFirst().orElseThrow();
+            var regionField = new FieldSourcePanel();
+            regionField.showLocalFieldEditor();
+            regionField.setProjectModel(countries);
+            regionField.relatedPopulationPreviewRunner(new domain.workbench.execution.ui.SwingQueryRunner(
+                    new work.QueryContext(), null));
+            regionField.edit(regions);
+            assertTrue(regionField.selectConfigurationDetail(FieldConfigurationProjection.PRIMARY));
+            describe(actual, "Related population recipe - Country.regions", regionField);
+            var prefectures = new wikidata.explore.query.logical.PreviewRelatedPopulationTypesQuery.Type(
+                    "Q50337", "Prefecture of Japan", 1,
+                    List.of(new wikidata.explore.query.result.MembershipTypeCandidate.Member("Q1490", "Tokyo")));
+            var found = new wikidata.explore.query.logical.PreviewRelatedPopulationTypesQuery.Result(
+                    1, 0, false, List.of(prefectures));
+            describe(actual, "Related population recipe - Preview candidate types",
+                    new RelatedPopulationTypesPreview(found, true, ignored -> { }));
+        });
+        SwingUtilities.invokeAndWait(() -> {
+            var waterModel = geography.copy();
+            var bodyOfWater = waterModel.findClass("BodyOfWater");
+            bodyOfWater.membership(EntityBound.relation("P31", List.of("Q39594", "Q1322134"), false));
+            wikidata.ui.WikidataLabels.seed(java.util.Map.of("Q39594", "Bay", "Q1322134", "Gulf"));
+            var waters = new ClassSourcePanel();
+            waters.offerMembershipTypePreview();
+            waters.membershipTypePreviewEditable(true);
+            waters.setProjectModel(waterModel);
+            waters.setQueryRunner(new domain.workbench.execution.ui.SwingQueryRunner(new work.QueryContext(), null));
+            waters.edit(bodyOfWater);
+            waters.configurationEditor().tree().selectDetail(ClassConfigurationProjection.PRODUCTION);
+            describe(actual, "Population type recipe - Geography BodyOfWater", waters);
+            var bays = new wikidata.explore.query.result.MembershipTypePreview("Q39594", "Bay", false, 1, false,
+                    List.of(new wikidata.explore.query.result.MembershipTypeCandidate.Member("Q19082", "Bay of Bengal")));
+            describe(actual, "Population type recipe - Preview members",
+                    ClassSourcePanel.populationTypePreviewView("BodyOfWater", bays, false, () -> { }));
+        });
+
         // A work's stories: the text source it reads, and the recipe that names it.
         GeneratedProjectModel stories = storiesProject();
         TextSourceEditorPanel text = new TextSourceEditorPanel();

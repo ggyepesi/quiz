@@ -8,11 +8,14 @@ import wikidata.explore.query.result.MembershipTypeCandidate;
 import wikidata.explore.query.result.MembershipTypePreview;
 import wikidata.query.template.rule.RuleNodeQueryBuilder;
 import domain.compile.rule.RuleNode;
+import domain.config.MembershipPattern;
+import domain.config.RuleDirection;
 import work.Query;
 import work.QueryContext;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -33,6 +36,7 @@ public final class PreviewMembershipTypeQuery implements Query<MembershipTypePre
     private final String label;
     private final boolean includeSubclasses;
     private final RuleNode classRule;
+    private final boolean usePopulationLimits;
 
     public PreviewMembershipTypeQuery(String qid, boolean includeSubclasses) {
         this(qid, "", includeSubclasses);
@@ -46,11 +50,23 @@ public final class PreviewMembershipTypeQuery implements Query<MembershipTypePre
     /** {@code classRule} is the selected class's compiled rule, or null for none. */
     public PreviewMembershipTypeQuery(String qid, String label,
             boolean includeSubclasses, RuleNode classRule) {
+        this(qid, label, includeSubclasses, classRule, false);
+    }
+
+    /** A configuration preview uses the class's ranking, filters and limit for one proposed type. */
+    public static PreviewMembershipTypeQuery forPopulation(String qid, String label, RuleNode classRule) {
+        return new PreviewMembershipTypeQuery(qid, label,
+                classRule.membershipIncludesDescendants(), classRule, true);
+    }
+
+    private PreviewMembershipTypeQuery(String qid, String label,
+            boolean includeSubclasses, RuleNode classRule, boolean usePopulationLimits) {
         if (!WikidataIds.isQid(qid)) throw new IllegalArgumentException("Choose a type QID.");
         this.qid = qid;
         this.label = label == null ? "" : label;
         this.includeSubclasses = includeSubclasses;
         this.classRule = classRule;
+        this.usePopulationLimits = usePopulationLimits;
     }
 
     @Override public String purpose() { return "Preview a membership type"; }
@@ -60,6 +76,11 @@ public final class PreviewMembershipTypeQuery implements Query<MembershipTypePre
                 : "member P31 selected type";
     }
     @Override public Map<String, String> parameters() {
+        if (usePopulationLimits) {
+            return Map.of("typeQid", qid, "class", classRule.name(),
+                    "includeSubclasses", Boolean.toString(includeSubclasses),
+                    "previewLimit", Integer.toString(Math.min(classRule.limit(), MEMBER_LIMIT)));
+        }
         return Map.of("typeQid", qid,
                 "includeSubclasses", Boolean.toString(includeSubclasses),
                 "countBound", Integer.toString(COUNT_BOUND),
@@ -67,6 +88,7 @@ public final class PreviewMembershipTypeQuery implements Query<MembershipTypePre
     }
 
     @Override public MembershipTypePreview execute(QueryContext context) throws Exception {
+        if (usePopulationLimits) return previewPopulation(context);
         String relation = includeSubclasses ? "wdt:P31/wdt:P279*" : "wdt:P31";
         int bounded = context.step("Count members of " + qid + " up to " + COUNT_BOUND,
                 "SPARQL", skeleton(), parameters(), step -> {
@@ -106,6 +128,32 @@ public final class PreviewMembershipTypeQuery implements Query<MembershipTypePre
         return new MembershipTypePreview(qid, label, includeSubclasses,
                 Math.min(bounded, COUNT_BOUND), bounded > COUNT_BOUND, members,
                 classFilters);
+    }
+
+    private MembershipTypePreview previewPopulation(QueryContext context) throws Exception {
+        int limit = Math.min(classRule.limit(), MEMBER_LIMIT + 1);
+        RuleNode rule = withMembershipType(classRule, qid, includeSubclasses, limit);
+        return context.step("Preview " + classRule.name() + " for "
+                        + (label.isBlank() ? qid : label),
+                "SPARQL", "Class population query for the selected type", parameters(), step -> {
+                    String request = RuleNodeQueryBuilder.valuesQuery(rule);
+                    step.request(request);
+                    var rows = WikidataAccess.sparql(context, Datasource.WIKIDATA).query(request);
+                    var members = new LinkedHashMap<String, MembershipTypeCandidate.Member>();
+                    for (WikidataBinding row : rows) {
+                        String member = row.qid("value");
+                        if (WikidataIds.isQid(member)) {
+                            members.putIfAbsent(member, new MembershipTypeCandidate.Member(member, row.value("valueLabel")));
+                        }
+                    }
+                    // English and multilingual labels can both occupy a query row for one item.
+                    boolean capped = limit > MEMBER_LIMIT && rows.size() >= limit;
+                    var result = new MembershipTypePreview(qid, label, includeSubclasses,
+                            Math.min(members.size(), MEMBER_LIMIT), capped,
+                            members.values().stream().limit(MEMBER_LIMIT).toList());
+                    step.summary(summary(result));
+                    return result;
+                });
     }
 
     private MembershipTypePreview.ClassFilters classFilters(QueryContext context)
@@ -155,17 +203,23 @@ public final class PreviewMembershipTypeQuery implements Query<MembershipTypePre
      */
     static RuleNode candidatePopulationRule(RuleNode classRule, String typeQid,
             boolean includeSubclasses) {
-        RuleNode rule = classRule.backboneCopy(COUNT_BOUND + 1);
-        rule.sourceQid(typeQid);
-        rule.additionalSourceQids().clear();
-        rule.propertyPid(domain.config.MembershipPattern.INSTANCE_OF);
-        rule.direction(domain.config.RuleDirection.ITEM_TO_ROOT);
-        rule.membershipIncludesDescendants(includeSubclasses);
-        rule.membershipQualifierCondition(null);
+        RuleNode rule = withMembershipType(classRule, typeQid, includeSubclasses, COUNT_BOUND + 1);
         rule.rankBySitelinks(false);
         rule.rankPropertyPid("");
         rule.rankCondition(null);
         rule.rankBand(RuleNode.UNBOUNDED, RuleNode.UNBOUNDED);
+        return rule;
+    }
+
+    private static RuleNode withMembershipType(RuleNode classRule, String typeQid,
+            boolean includeSubclasses, int limit) {
+        RuleNode rule = classRule.backboneCopy(limit);
+        rule.sourceQid(typeQid);
+        rule.additionalSourceQids().clear();
+        rule.propertyPid(MembershipPattern.INSTANCE_OF);
+        rule.direction(RuleDirection.ITEM_TO_ROOT);
+        rule.membershipIncludesDescendants(includeSubclasses);
+        rule.membershipQualifierCondition(null);
         return rule;
     }
 

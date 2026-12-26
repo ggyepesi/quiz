@@ -139,7 +139,9 @@ final class TripleEditor extends JPanel {
         membershipQualifierValues.setToolTipText(
                 "Allowed qualifier-value QIDs, separated by spaces or commas.");
         membershipQualifierRow.add(new JLabel("Property:"));
-        membershipQualifierRow.add(WikidataIdLines.pid(membershipQualifierProperty));
+        var qualifierPropertyEditor = WikidataIdLines.pid(membershipQualifierProperty);
+        qualifierPropertyEditor.setName("population.qualifierProperty");
+        membershipQualifierRow.add(qualifierPropertyEditor);
         membershipQualifierRow.add(new JLabel("Allowed values:"));
         membershipQualifierRow.add(WikidataIdLines.qidList(membershipQualifierValues));
         membershipQualifierRow.add(membershipQualifierAbsent);
@@ -623,6 +625,15 @@ final class TripleEditor extends JPanel {
         return !objectQids().isEmpty()
                 || !membershipQualifierProperty.getText().trim().isEmpty()
                 || !membershipQualifierValues.getText().trim().isEmpty();
+    }
+
+    boolean canPreviewMembershipTypes() {
+        String pid = propertyPid();
+        return (pid.isEmpty() || MembershipPattern.INSTANCE_OF.equals(pid))
+                && !followFromSubjects.isSelected()
+                && !membershipQualifierAbsent.isSelected()
+                && membershipQualifierProperty.getText().isBlank()
+                && membershipQualifierValues.getText().isBlank();
     }
 
     /**

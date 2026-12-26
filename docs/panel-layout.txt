@@ -1634,6 +1634,203 @@ subjects from Person
   button: View Config...
   check: Highlight Fields
 
+== Related population recipe - Country.regions ==
+  box: Field settings
+  box: Field definition
+    label: Field name:
+    text: [regions]
+    label: Holds:
+    combo: 9 item(s)
+    label: Of class:
+    combo: 24 item(s)
+      text: [Region]
+    check: no class (keep label)
+    label: Count:
+    combo: 2 item(s)
+    label: Display:
+    combo: 4 item(s)
+    check: Hide by default
+  box: Collection chart
+    check: Show comparison chart
+  label: Load as:
+  combo: 12 item(s)
+  label: Reads
+  label: From:
+  button: Wikidata — Statement property ▾
+  label: Method
+  button: Wikidata.propertyValue(Item item, Property property, …)
+  label: Statement qualifier:
+  ids: []
+    text: []
+    button: Set  (disabled)
+    button: Cancel  (disabled)
+  label: property ←
+  text: [P150]
+  label: contains the administrative territorial entity
+  button: Choose…
+  label: Value language:
+  text: []
+  label: Only statements where:
+  label: qualifier
+  ids: [P582]
+    label: P582
+    button: Change
+    button: Remove
+  combo: 2 item(s)
+  ids: []
+    text: []
+    button: Add  (disabled)
+    list
+    button: Remove  (disabled)
+    button: Open  (disabled)
+  label: Additional relationship:
+  ids: [P131]
+    label: P131
+    button: Change
+    button: Remove
+  combo: 2 item(s)
+  label: Related instance has no:
+  ids: [P576]
+    label: P576
+    button: Change
+    button: Remove
+  label: Starting instances:
+  check: Use only these starting instances
+  ids: [Q142 Q183 Q28 Q29 Q38 Q668 Q96]
+    text: []
+    button: Add starting instance  (disabled)
+    label: Enter a loaded instance name or a Wikidata QID.
+    list
+    button: Remove
+    button: Open
+  button: Choose instance and preview types…
+  label: Keep instances of — France (Q142)
+  ids: [Q36784]
+    text: []
+    button: Add  (disabled)
+    list
+    button: Remove  (disabled)
+    button: Open  (disabled)
+  check: Include subclasses of these types
+  label: Exclude instances of
+  ids: []
+    text: []
+    button: Add  (disabled)
+    list
+    button: Remove  (disabled)
+    button: Open  (disabled)
+  label: Limit per starting instance:
+  text: [200]
+  label: Rank by:
+  piece: OrderedChoiceList
+    list: []
+    button: Add criterion…
+    button: Remove  (disabled)
+    button: Up  (disabled)
+    button: Down  (disabled)
+  label: Found on:
+  combo: 2 item(s)
+  button: Examples…
+  button: Apply field source
+
+== Related population recipe - Preview candidate types ==
+  label: 1 candidate before type filters and ranking.
+  label: Counts show direct types. A selected type can also keep instances of its subclasses.
+  label: ▼ Search / sort / view
+  button: ← Back  (disabled)
+  button: Search Config...
+  box: Search
+  button: Sort Config...
+  button: Sort
+  button: Restore Order
+  button: View Config...
+  check: Highlight Fields
+  label: Ctrl/Cmd-click to select several types.
+  button: Add selected types to draft  (disabled)
+
+== Population type recipe - Geography BodyOfWater ==
+  box: Class settings
+  piece: ClassHeaderEditor
+    label: Class name:
+    text: [BodyOfWater]
+    label: Alias:
+    text: [Body of water]
+    label: Superclass:
+    combo: 21 item(s)
+    label: QuizApp:
+    check: Hide as quiz input
+    label: Instances:
+    check: Show only in groups
+  label: How do we find instances of this class?
+  label: Population source:
+  combo: 5 item(s)
+  piece: TripleEditor  [Triple — subject · property · object]
+    label: ✓ Ready — property P31 points to Bay (Q39594), Gulf (Q1322134)
+    label: Instances produced: BodyOfWater
+    label: Restrict to these subject QIDs:
+    ids: []
+      text: []
+      button: Add  (disabled)
+      list
+      button: Remove  (disabled)
+      button: Open  (disabled)
+    box: Property
+      label: Wikidata property:
+      text: [P31]
+      button: Find…
+      label: instance of
+      check: Follow property from selected subjects
+      label: Statement qualifier (optional):
+      label: Property:
+      ids: []
+        text: []
+        button: Set  (disabled)
+        button: Cancel  (disabled)
+      label: Allowed values:
+      ids: []
+        text: []
+        button: Add  (disabled)
+        list
+        button: Remove  (disabled)
+        button: Open  (disabled)
+      check: Only without the qualifier
+    piece: EntityEndEditor  [Object]
+      label: Entities allowed:
+      ids: [Q39594 Q1322134]
+        text: []
+        button: Add  (disabled)
+        list
+        button: Remove  (disabled)
+        button: Open  (disabled)
+      check: include subclasses of these QIDs (P279*)
+      label: Bounding the object restricts which entities become instances of this class.
+    button: Find related objects…
+    button: Choose type and preview members…
+    label: Matching subjects become instances of this class.
+  check: Restrict population to a hierarchy
+  box: Additional population sources
+    list
+    label: Add:
+    combo: 5 item(s)
+    button: Add  (disabled)
+    button: Remove  (disabled)
+    button: Up  (disabled)
+    button: Down  (disabled)
+
+== Population type recipe - Preview members ==
+  label: Bay (Q39594): 1 member(s) by direct P31; showing all 1.
+  label: ▼ Search / sort / view
+  button: ← Back  (disabled)
+  button: Search Config...
+  box: Search
+  button: Sort Config...
+  button: Sort
+  button: Restore Order
+  button: View Config...
+  check: Highlight Fields
+  label: Matching BodyOfWater records for this type.
+  button: Add type to draft
+
 == Text source - TextSourceEditorPanel ==
   label: Prose Edda (Brodeur, 1916)
   box: Text source settings

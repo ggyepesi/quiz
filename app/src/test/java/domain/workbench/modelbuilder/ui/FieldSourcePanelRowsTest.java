@@ -153,6 +153,94 @@ class FieldSourcePanelRowsTest {
         assertFalse(reopened.findClass("Region").membership().bounded());
     }
 
+    @Test void previewReadsTheRegionsRecipeAndAddsOnlyTheChosenTypesToTheDraft() throws Exception {
+        var model = new GeneratedProjectModelStore()
+                .load(Path.of("../data/wikidata/countries/countries.model.json").toFile());
+        var country = model.findClass("Country");
+        var regions = country.fields().stream().filter(field -> field.name().equals("regions")).findFirst().orElseThrow();
+        var before = Map.copyOf(regions.mapping().startingSubjects());
+        var rule = FieldSourcePanel.relatedPopulationRule(model, country.className(), regions.name());
+        var requests = new ArrayList<String>();
+        var fake = new wikidata.FakeWikidataSparqlClient() {
+            @Override public List<wikidata.WikidataBinding> query(String sparql) {
+                requests.add(sparql);
+                if (requests.size() == 1) return List.of(
+                        binding("value", "Q1490", "valueLabel", "Tokyo"),
+                        binding("value", "Q122723", "valueLabel", "Kagawa"),
+                        binding("value", "Q18883", "valueLabel", "Unclassified candidate"));
+                return List.of(
+                        binding("value", "Q1490", "type", "Q50337", "typeLabel", "Prefecture of Japan"),
+                        binding("value", "Q1490", "type", "Q50337", "typeLabel", "Prefecture of Japan"),
+                        binding("value", "Q122723", "type", "Q50337", "typeLabel", "Prefecture of Japan"),
+                        binding("value", "Q1490", "type", "Q515", "typeLabel", "City"),
+                        binding("value", "Q1", "type", "Q1", "typeLabel", "Outside the preview"));
+            }
+        };
+        var context = wikidata.query.core.WikidataAccess.of(fake, null).bind();
+        var result = new wikidata.explore.query.logical.PreviewRelatedPopulationTypesQuery(rule, "Q17", "Japan")
+                .execute(context);
+        assertEquals(2, requests.size());
+        var candidates = requests.getFirst();
+        assertTrue(candidates.contains("wd:Q17 p:P150"), candidates);
+        assertTrue(candidates.contains("UNION") && candidates.contains("ps:P131"), candidates);
+        assertTrue(candidates.contains("hint:Query hint:optimizer") &&
+                candidates.indexOf("ps:P131 wd:Q17") < candidates.indexOf("?value p:P131"), candidates);
+        assertTrue(candidates.contains("pq:P582") && candidates.contains("wdt:P576"), candidates);
+        assertFalse(candidates.contains("VALUES ?allowedType"), candidates);
+        assertTrue(requests.getLast().contains("?value wdt:P31 ?type"), requests.getLast());
+        assertEquals(3, result.candidateCount());
+        assertEquals(1, result.untypedCount());
+        assertFalse(result.capped());
+        assertEquals(List.of("Q50337", "Q515"), result.types().stream().map(type -> type.qid()).toList());
+        assertEquals(2, result.types().getFirst().count());
+        assertEquals(List.of("Kagawa", "Tokyo"), result.types().getFirst().examples().stream()
+                .map(member -> member.label()).toList());
+        assertEquals(before, regions.mapping().startingSubjects());
+
+        var japan = new domain.runtime.WikidataDynamicObject("Q17", "Japan");
+        japan.type(country.className());
+        javax.swing.SwingUtilities.invokeAndWait(() -> {
+            var preview = new RelatedPopulationTypesPreview(result, false, ignored -> { });
+            var view = components(preview, objectview.view.SearchableView.class).getFirst();
+            try {
+                var columns = view.table().columns().stream()
+                        .map(objectview.field.ViewableFieldPaths.PathInfo::dotted).toList();
+                assertTrue(columns.containsAll(List.of("Wikidata", "Candidates", "Examples")), columns.toString());
+                var prefecture = (domain.transform.DynamicViewable) view.table().items().getFirst();
+                assertEquals(2, prefecture.get("Candidates"));
+                assertEquals("Kagawa, Tokyo", prefecture.get("Examples"));
+                assertEquals("https://www.wikidata.org/wiki/Q50337",
+                        view.renderContext().valueLink(prefecture.get("Wikidata")));
+            } finally {
+                view.dispose();
+            }
+            var panel = new FieldSourcePanel();
+            panel.showLocalFieldEditor();
+            panel.setProjectModel(model);
+            panel.sourceInstances(() -> List.of(japan));
+            panel.relatedPopulationPreviewRunner(new domain.workbench.execution.ui.SwingQueryRunner(context, null));
+            panel.edit(regions);
+            assertTrue(panel.selectConfigurationDetail(domain.config.FieldConfigurationProjection.PRIMARY));
+            var button = named(panel, JButton.class, "field.source.previewRelatedTypes");
+            assertTrue(button.isVisible() && button.isEnabled());
+
+            var starting = components(panel, StartingInstancesEditor.class).getFirst();
+            starting.addPreviewTypes("Q17", List.of(result.types().getFirst().qid()));
+            assertEquals("Q17", starting.selectedSubject());
+            assertEquals(before, regions.mapping().startingSubjects());
+            assertTrue(panel.applyUnappliedEdits());
+            var expected = new java.util.LinkedHashMap<>(before);
+            expected.put("Q17", new StartingSubject("Japan", List.of("Q50337")));
+            assertEquals(expected, regions.mapping().startingSubjects());
+        });
+    }
+
+    private static wikidata.WikidataBinding binding(String... values) {
+        var row = new java.util.LinkedHashMap<String, String>();
+        for (int i = 0; i < values.length; i += 2) row.put(values[i], values[i + 1]);
+        return new wikidata.WikidataBinding(row);
+    }
+
     @Test void anAdditionalRelationshipCanBeSetReopenedAndRemoved(@TempDir Path temp) throws Exception {
         var regions = field("regions", FieldType.ENTITY, FieldProductionKind.CHILD_OBJECTS, "Region");
         regions.cardinality(FieldCardinality.COLLECTION);

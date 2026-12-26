@@ -408,6 +408,21 @@ their field within any group of candidates tied on the preceding criteria.
 A starting instance without a type list uses the remaining criteria. A field
 that holds one related object keeps the first result.
 
+For a related population such as **Country → Regions**, the field defines the
+relationship once. Under **Starting instances**, choose **Choose instance and preview
+types…** and search the loaded Country cards by name. The preview shows Wikidata types,
+candidate counts and examples before the per-instance type filter and ranking. Add the
+selected types to the field draft, then press **Apply**. The saved application pairs
+the selected instance's identity with the chosen types. Counts are for direct types.
+With subclasses included, keeping a type can also keep candidates of its subtypes.
+
+In Unified Workbench, for a Wikidata class population such as **Geography → BodyOfWater**, the type itself
+is the input. In the class's **Population** settings, choose **Choose type and
+preview members…** and search Wikidata by name. The preview shows records for
+that type using the class's filters, ranking and limit, up to 200 preview rows.
+Choose **Add type to draft** to extend the existing type list, then **Apply class
+settings**. A type already in the list can be previewed again.
+
 **Largest Settlements** ranks cities before towns and other settlements. Within
 each type it ranks by population descending, with unknown population last.
 **Generate** and **Preview** use this order while acquiring candidates. During

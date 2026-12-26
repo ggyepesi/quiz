@@ -36,7 +36,6 @@ class DialogOwnershipGuardTest {
             "domain/workbench/modelbuilder/ui/ClassSourcePanel.java", 2,
             "domain/workbench/modelbuilder/ui/FieldSourcePanel.java", 1,
             "domain/workbench/modelbuilder/ui/PropertyDiscoveryPanel.java", 4,
-            "domain/workbench/modelbuilder/ui/SubclassDiscoveryPanel.java", 1,
             "domain/workbench/ui/ExploreByExamplePanel.java", 3,
             "domain/workbench/ui/RelationRoutesInput.java", 1,
             "domain/workbench/ui/SelectionsButton.java", 1,

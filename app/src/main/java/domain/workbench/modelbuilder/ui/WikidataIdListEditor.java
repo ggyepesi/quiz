@@ -278,11 +278,15 @@ final class WikidataIdListEditor extends JPanel implements TextBackedEditor {
                 return;
             }
         }
+        addIds(candidates);
+        if (resolveName != null) ids.setSelectedValue(candidates.getFirst(), true);
+        draft.setText("");
+    }
+
+    void addIds(List<String> candidates) {
         Set<String> next = new LinkedHashSet<>(shownIds());
         next.addAll(candidates);
         writeStorage(next);
-        if (resolveName != null) ids.setSelectedValue(candidates.getFirst(), true);
-        draft.setText("");
     }
 
     private void removeSelected() {

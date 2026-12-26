@@ -19,12 +19,12 @@ import wikidata.ui.WikidataLinks;
 import domain.workbench.ui.ExploreByExamplePanel;
 import domain.workbench.ui.SelectionsButton;
 import domain.workbench.ui.WorkbenchSelections;
+import process.swing.Dialogs;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComponent;
-import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
@@ -34,7 +34,6 @@ import javax.swing.SwingUtilities;
 import javax.swing.WindowConstants;
 import java.awt.BorderLayout;
 import java.awt.Component;
-import java.awt.Dialog;
 import java.awt.FlowLayout;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -555,16 +554,19 @@ public final class SubclassDiscoveryPanel extends JPanel {
         SwingUtilities.invokeLater(() -> {
             status.setText(previewSummary(result));
             var draft = offerRankedTypes ? rankedTypeDraft.get() : null;
-            JDialog dialog = new JDialog(process.swing.Dialogs.owner(this),
-                    "Membership preview — " + typeName(result),
-                    Dialog.ModalityType.MODELESS);
+            var dialog = draft == null
+                    ? Dialogs.inspectionWindow(this, previewTitle(result))
+                    : Dialogs.reviewDialog(this, previewTitle(result));
             dialog.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
             dialog.add(previewView(result, draft));
             dialog.setSize(900, 650);
             dialog.setLocationRelativeTo(this);
-            process.swing.Dialogs.raiseOnOpen(dialog);
             dialog.setVisible(true);
         });
+    }
+
+    static String previewTitle(MembershipTypePreview result) {
+        return "Membership preview — " + typeName(result);
     }
 
     static JComponent previewView(MembershipTypePreview result) {
@@ -572,9 +574,22 @@ public final class SubclassDiscoveryPanel extends JPanel {
     }
 
     static JComponent previewView(MembershipTypePreview result, FieldSourcePanel.RankedTypeDraft draft) {
+        return previewView(result, draft, previewSummary(result));
+    }
+
+    static JComponent populationPreviewView(MembershipTypePreview result) {
+        String summary = result.countCapped()
+                ? typeName(result) + ": showing " + result.members().size()
+                        + " distinct members. The preview query reached its limit."
+                : previewSummary(result);
+        return previewView(result, null, summary);
+    }
+
+    private static JComponent previewView(MembershipTypePreview result, FieldSourcePanel.RankedTypeDraft draft,
+            String summary) {
         JPanel panel = new JPanel(new BorderLayout(4, 4));
         panel.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
-        panel.add(new JLabel(previewSummary(result)), BorderLayout.NORTH);
+        panel.add(new JLabel(summary), BorderLayout.NORTH);
         List<PreviewMemberViewable> members = result.members().stream()
                 .map(member -> new PreviewMemberViewable(member, result.classFilters()))
                 .toList();

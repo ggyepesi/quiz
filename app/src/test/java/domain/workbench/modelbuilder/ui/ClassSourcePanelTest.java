@@ -1,6 +1,7 @@
 package domain.workbench.modelbuilder.ui;
 
 import domain.config.ClassConfigurationProjection;
+import domain.config.EntityBound;
 
 import domain.datasource.graph.GraphExpansionPolicy;
 import org.junit.jupiter.api.Test;
@@ -11,7 +12,11 @@ import domain.config.GeneratedProjectModel;
 import domain.config.GeneratedProjectModelStore;
 import domain.build.DomainSave;
 import domain.datasource.api.SourceBindingSlot;
+import wikidata.WikidataBinding;
+import wikidata.WikidataSparqlClient;
+import wikidata.query.core.WikidataAccess;
 
+import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
@@ -19,6 +24,7 @@ import javax.swing.JList;
 import javax.swing.JSpinner;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
 import javax.imageio.ImageIO;
 import java.awt.Component;
 import java.awt.Container;
@@ -27,6 +33,8 @@ import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -38,6 +46,86 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 // statement source. Everything it cannot see must survive its apply, because the
 // Statement editor is the single editor of those declarations.
 class ClassSourcePanelTest {
+
+    @Test void geographyTypePreviewUsesTheClassRuleAndOnlyAnExplicitApplyAddsTheType() throws Exception {
+        var geography = new GeneratedProjectModelStore().load(new File(
+                "../data/wikidata/geography/geography.model.json"));
+        var water = geography.findClass("BodyOfWater");
+        var original = water.membership().qids().stream().filter(qid -> !qid.equals("Q39594")).toList();
+        water.membership(EntityBound.relation("P31", original, false));
+        var query = new AtomicReference<wikidata.explore.query.logical.PreviewMembershipTypeQuery>();
+        try (var editor = new ModelSourceWorkbenchPanel(geography)) {
+            var source = find(editor, ClassSourcePanel.class);
+            SwingUtilities.invokeAndWait(() -> {
+                editor.setQueryRunner(new domain.workbench.execution.ui.SwingQueryRunner(new work.QueryContext(), null));
+                editor.edit(water);
+                var preview = find(source, JButton.class, "Choose type and preview members…");
+                assertFalse(preview.isVisible(), "the standalone editor has no class Apply step");
+                editor.editWorkingConfiguration(null, ignored -> { });
+                editor.edit(water);
+                assertTrue(preview.isVisible());
+                assertTrue(preview.isEnabled());
+                source.usePopulationProperty("P17", "country");
+                assertFalse(preview.isEnabled());
+                assertEquals("This preview uses a class population defined by Wikidata types.",
+                        preview.getToolTipText());
+                editor.setEditingEnabled(false);
+                editor.setEditingEnabled(true);
+                assertFalse(preview.isEnabled());
+                source.usePopulationProperty("P31", "instance of");
+                assertTrue(preview.isEnabled());
+                var qualifier = named(source, "population.qualifierProperty", WikidataSingleIdEditor.class);
+                qualifier.draftField().setText("P582");
+                assertTrue(preview.isEnabled(), "unsubmitted qualifier text is still local to the ID editor");
+                qualifier.setButton().doClick();
+                assertEquals("P582", qualifier.storage().getText());
+                assertFalse(preview.isEnabled(), "setting a qualifier disables the preview immediately");
+                qualifier.removeButton().doClick();
+                assertTrue(preview.isEnabled(), "removing the qualifier restores the preview immediately");
+                query.set(source.membershipTypePreviewQuery("Q39594", "Bay"));
+                assertFalse(editor.hasUnappliedEdits());
+            });
+            try (var sparql = new WikidataSparqlClient("GeographyTypePreviewTest/1.0") {
+                @Override public List<WikidataBinding> query(String request) {
+                    assertTrue(request.contains("wd:Q39594"), request);
+                    assertFalse(request.contains("wd:Q1322134"), request);
+                    assertFalse(request.contains("wdt:P279"), request);
+                    assertTrue(request.contains("wikibase:sitelinks"), request);
+                    assertTrue(request.contains("LIMIT 201"), request);
+                    return List.of(new WikidataBinding(Map.of(
+                            "value", "http://www.wikidata.org/entity/Q19082", "valueLabel", "Bay of Bengal")));
+                }
+            }) {
+                var result = query.get().execute(WikidataAccess.of(sparql, null).bind());
+                assertEquals(List.of("Bay of Bengal"), result.members().stream().map(member -> member.label()).toList());
+                SwingUtilities.invokeAndWait(() -> {
+                    assertEquals(original, water.membership().qids());
+                    var preview = ClassSourcePanel.populationTypePreviewView(water.className(), result, false,
+                            () -> source.stageMembershipType(result.qid(), result.label()));
+                    find(preview, JButton.class, "Add type to draft").doClick();
+                    assertTrue(editor.hasUnappliedEdits());
+                    assertEquals(original, water.membership().qids());
+                    assertTrue(editor.applyUnappliedEdits());
+                    var expected = new java.util.ArrayList<>(original);
+                    expected.add("Q39594");
+                    assertEquals(expected, water.membership().qids());
+                    assertFalse(water.membership().includeDescendants());
+                    assertEquals(800, water.instanceMapping().limit());
+                });
+            }
+        }
+    }
+
+    private static <T extends javax.swing.AbstractButton> T find(Component root, Class<T> type, String text) {
+        if (type.isInstance(root) && text.equals(type.cast(root).getText())) return type.cast(root);
+        if (root instanceof Container container) {
+            for (Component child : container.getComponents()) {
+                T button = find(child, type, text);
+                if (button != null) return button;
+            }
+        }
+        return null;
+    }
 
     @Test void editingOneAdditionalPopulationPreservesEveryOtherSource() throws Exception {
         var model = new GeneratedProjectModelStore().load(new File(

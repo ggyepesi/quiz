@@ -101,6 +101,25 @@ class PreviewMembershipTypeClassFiltersTest {
         assertNull(filters.passes("Q1"));
     }
 
+    @Test void aCappedPopulationPreviewDoesNotTreatRepeatedLabelsAsDifferentItems() throws Exception {
+        RuleNode rule = RuleTreeCompiler.compileClass(episode(false));
+        rule.limit(800);
+        try (var sparql = new WikidataSparqlClient("MembershipPopulationPreviewTest/1.0") {
+            @Override public List<WikidataBinding> query(String request) {
+                return IntStream.rangeClosed(1, PreviewMembershipTypeQuery.MEMBER_LIMIT + 1)
+                        .mapToObj(index -> new WikidataBinding(Map.of(
+                                "value", "http://www.wikidata.org/entity/Q" + ((index + 1) / 2),
+                                "valueLabel", "Episode " + index))).toList();
+            }
+        }) {
+            var result = PreviewMembershipTypeQuery.forPopulation("Q63143903", "Episode", rule)
+                    .execute(WikidataAccess.of(sparql, null).bind());
+            assertTrue(result.countCapped());
+            assertEquals(101, result.boundedCount());
+            assertEquals(101, result.members().size());
+        }
+    }
+
     private static GeneratedClassModel episode(boolean requireSitelink) {
         GeneratedClassModel episode = new GeneratedClassModel("Episode");
         episode.membership(EntityBound.relation("P31", List.of("Q63143903"), false));
