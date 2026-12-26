@@ -9,7 +9,6 @@ import domain.config.GeneratedClassModel;
 import domain.config.GeneratedFieldModel;
 import domain.config.GeneratedProjectModel;
 import domain.config.MembershipPattern;
-import domain.config.Selection;
 import domain.config.VocabularySelection;
 
 import java.util.ArrayList;
@@ -42,117 +41,63 @@ public final class DescriptiveVocabularyBuild {
 
     private DescriptiveVocabularyBuild() {}
 
-    /** The vocabulary names that are DESCRIPTIVE — the target of a REFERENCED class's
-     *  entity field (NomineeType, WorkGenre) — as opposed to an AUTHORED constraint
-     *  vocabulary. These are derived from the served pool, never persisted as authored
-     *  values: callers strip them on save and re-derive them on load. */
+    private record Feed(String field, VocabularySelection vocabulary) { }
+
+    /** The declared descriptive vocabulary names whose values are re-derived on load. */
     public static Set<String> targets(GeneratedProjectModel model) {
         Set<String> names = new LinkedHashSet<>();
-        if (model == null) {
-            return names;
-        }
-        for (GeneratedClassModel c : model.classes()) {
-            if (c == null
-                    || MembershipPattern.of(c, model) != MembershipPattern.REFERENCED) {
-                continue;
-            }
-            for (GeneratedFieldModel f : c.fields()) {
-                if (f == null || f.type() != FieldType.ENTITY) {
-                    continue;
-                }
-                String target = f.entityClassName();
-                if (target != null && !target.isBlank()
-                        && model.findClass(target) == null) {
-                    names.add(target);
-                }
-            }
-        }
+        feeds(model).values().forEach(fields ->
+                fields.forEach(feed -> names.add(feed.vocabulary().name())));
         return names;
     }
 
-    /** @return the number of vocabularies built/refreshed. */
+    private static Map<String, List<Feed>> feeds(GeneratedProjectModel model) {
+        Map<String, List<Feed>> feeds = new LinkedHashMap<>();
+        if (model == null) return feeds;
+        for (GeneratedClassModel owner : model.classes()) {
+            if (owner == null || MembershipPattern.of(owner, model) != MembershipPattern.REFERENCED) continue;
+            for (GeneratedFieldModel field : owner.fields()) {
+                if (field == null || field.type() != FieldType.ENTITY || field.unclassedEntity()
+                        || field.entityClassName().isBlank()) continue;
+                String id = field.entityDeclarationId();
+                String target = field.entityClassName();
+                if (model.resolveClass(id, target) == null
+                        && model.resolveSelection(id, target) instanceof VocabularySelection vocabulary) {
+                    feeds.computeIfAbsent(owner.className(), ignored -> new ArrayList<>())
+                            .add(new Feed(field.name(), vocabulary));
+                }
+            }
+        }
+        return feeds;
+    }
+
+    /** @return the number of declared vocabularies refreshed. */
     public static int apply(
             GeneratedProjectModel model,
             Collection<WikidataDynamicObject> servedPool,
             GenerationLog log) {
 
-        if (model == null || servedPool == null) {
-            return 0;
-        }
+        if (model == null || servedPool == null) return 0;
         GenerationLog sink = log == null ? GenerationLog.NOOP : log;
+        var feeds = feeds(model);
+        if (feeds.isEmpty()) return 0;
 
-        // className -> [ (fieldName, vocabName) ] for ENTITY fields of a REFERENCED
-        // class whose declared target names a vocabulary (i.e. NOT a modeled class).
-        Map<String, List<String[]>> feeds = new LinkedHashMap<>();
-        for (GeneratedClassModel c : model.classes()) {
-            if (c == null
-                    || MembershipPattern.of(c, model) != MembershipPattern.REFERENCED) {
-                continue;
-            }
-            for (GeneratedFieldModel f : c.fields()) {
-                if (f == null || f.type() != FieldType.ENTITY) {
-                    continue;
-                }
-                String target = f.entityClassName();
-                if (target == null || target.isBlank()
-                        || model.findClass(target) != null) {
-                    continue;   // target is a real class, not a vocabulary
-                }
-                feeds.computeIfAbsent(c.className(), k -> new ArrayList<>())
-                        .add(new String[] {f.name(), target});
-            }
-        }
-        if (feeds.isEmpty()) {
-            return 0;
-        }
-
-        // Distinct value QIDs per vocabulary, over the SERVED instances only.
-        Map<String, LinkedHashSet<String>> valuesByVocab = new LinkedHashMap<>();
-        for (String vocabName : distinctTargets(feeds)) {
-            valuesByVocab.put(vocabName, new LinkedHashSet<>());
-        }
-        for (WikidataDynamicObject o : servedPool) {
-            if (o == null) {
-                continue;
-            }
-            List<String[]> fields = feeds.get(o.typeName());
-            if (fields == null) {
-                continue;
-            }
-            for (String[] fieldToVocab : fields) {
-                collectQids(o.get(fieldToVocab[0]), valuesByVocab.get(fieldToVocab[1]));
+        Map<VocabularySelection, LinkedHashSet<String>> valuesByVocab = new LinkedHashMap<>();
+        feeds.values().forEach(fields -> fields.forEach(feed ->
+                valuesByVocab.computeIfAbsent(feed.vocabulary(), ignored -> new LinkedHashSet<>())));
+        for (WikidataDynamicObject object : servedPool) {
+            if (object == null) continue;
+            for (var feed : feeds.getOrDefault(object.typeName(), List.of())) {
+                collectQids(object.get(feed.field()), valuesByVocab.get(feed.vocabulary()));
             }
         }
 
-        int built = 0;
-        for (Map.Entry<String, LinkedHashSet<String>> e : valuesByVocab.entrySet()) {
-            String vocabName = e.getKey();
-            Selection existing = model.findSelection(vocabName);
-            VocabularySelection vocab;
-            if (existing instanceof VocabularySelection v) {
-                vocab = v;
-            } else if (existing == null) {
-                vocab = new VocabularySelection(vocabName);
-                model.addSelection(vocab);
-            } else {
-                continue;   // a non-vocabulary selection already owns the name
-            }
-            vocab.valueQids(new ArrayList<>(e.getValue()));
-            sink.message("Built vocabulary '" + vocabName + "' from the served pool -> "
-                    + e.getValue().size() + " distinct value(s)\n");
-            built++;
-        }
-        return built;
-    }
-
-    private static LinkedHashSet<String> distinctTargets(Map<String, List<String[]>> feeds) {
-        LinkedHashSet<String> names = new LinkedHashSet<>();
-        for (List<String[]> fields : feeds.values()) {
-            for (String[] fieldToVocab : fields) {
-                names.add(fieldToVocab[1]);
-            }
-        }
-        return names;
+        valuesByVocab.forEach((vocabulary, values) -> {
+            vocabulary.valueQids(new ArrayList<>(values));
+            sink.message("Built vocabulary '" + vocabulary.name() + "' from the served pool -> "
+                    + values.size() + " distinct value(s)\n");
+        });
+        return valuesByVocab.size();
     }
 
     private static void collectQids(Object value, LinkedHashSet<String> out) {

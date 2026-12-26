@@ -1024,15 +1024,10 @@ public class ModelBuilderFrame extends JFrame {
                 // must not linger; an authored constraint vocabulary (OscarCategories)
                 // is not a descriptive target and is never touched.
                 int filledVocabs = mergeBuiltVocabularies(run.modelSnapshot());
-                // These instances were just produced FROM this configuration, so the two
-                // agree by construction — including the vocabularies the run folded back
-                // into the model, which are derived from the very data being installed.
                 String saveAction = projectModel.isModel() ? "Save model" : "Save domain";
                 if (filledVocabs > 0 && !alreadySaved) {
                     modelChanged();
-                    logWindow.info(filledVocabs + " vocabulary(ies) filled from the "
-                                           + "generated data — use \"" + saveAction
-                                           + "\" to persist them.");
+                    logWindow.info("Refreshed " + filledVocabs + " vocabularies from the generated instances.");
                 }
                 // Do NOT auto-save: generating used to silently overwrite the
                 // project snapshot (a greekmyth run clobbered constellations).
@@ -1138,13 +1133,7 @@ public class ModelBuilderFrame extends JFrame {
                 runState.workflowSubject(), runState.current());
     }
 
-    /** Fold vocabularies BUILT during generation (from a referenced field's loaded
-     *  values) back into the live model, so this session shows them. Descriptive vocabs
-     *  (NomineeType, WorkGenre) are REFRESHED — they are derived, so a stale value must
-     *  not linger — and created locally if generation invented them. An authored
-     *  constraint vocab (OscarCategories) is untouched because it is not a descriptive
-     *  target, not because anything checks whether it already has values.
-     *  @return how many vocabularies were refreshed/created. */
+    /** Refresh the displayed values of declared descriptive vocabularies from the run. */
     private int mergeBuiltVocabularies(GeneratedProjectModel built) {
         return mergeBuiltVocabularies(built, projectModel);
     }
@@ -1164,22 +1153,11 @@ public class ModelBuilderFrame extends JFrame {
                 domain.compile.transform.DescriptiveVocabularyBuild.targets(into);
         int filled = 0;
         for (String name : descriptive) {
-            if (!(built.findSelection(name) instanceof VocabularySelection src)) {
-                continue;
+            if (built.findSelection(name) instanceof VocabularySelection source
+                    && into.findSelection(name) instanceof VocabularySelection target) {
+                target.valueQids(java.util.List.copyOf(source.valueQids()));
+                filled++;
             }
-            java.util.List<String> values = src.valueQids() == null
-                    ? java.util.List.of() : src.valueQids();
-            Selection existing = into.findSelection(name);
-            if (existing instanceof VocabularySelection target) {
-                target.valueQids(new java.util.ArrayList<>(values));   // refresh
-            } else if (existing == null) {
-                VocabularySelection created = new VocabularySelection(name);
-                created.valueQids(new java.util.ArrayList<>(values));
-                into.addSelection(created);
-            } else {
-                continue;
-            }
-            filled++;
         }
         return filled;
     }

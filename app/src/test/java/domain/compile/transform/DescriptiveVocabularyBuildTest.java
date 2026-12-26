@@ -9,8 +9,10 @@ import domain.config.GeneratedProjectModel;
 import domain.config.VocabularySelection;
 
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 class DescriptiveVocabularyBuildTest {
 
@@ -27,6 +29,7 @@ class DescriptiveVocabularyBuildTest {
                 .entityClassName("NomineeType");   // target = a vocabulary
         model.addClass(nominee);
         model.rootClass(nom);
+        model.addSelection(new VocabularySelection("NomineeType"));
         return model;
     }
 
@@ -58,6 +61,20 @@ class DescriptiveVocabularyBuildTest {
                 (VocabularySelection) model.findSelection("NomineeType");
         assertEquals(List.of("Q5", "Q11424"), vocab.valueQids(),
                 "only the types actually present on served nominees");
+    }
+
+    @Test void aMissingEntityTargetDoesNotBecomeAVocabulary() {
+        var model = modelWithNomineeType();
+        var nominee = model.findClass("Nominee");
+        nominee.addField("nearbyWaters", FieldType.ENTITY, FieldCardinality.COLLECTION)
+                .entityClassName("Geography:BodyOfWater");
+        var served = nominee("Q42", "Nominee", "Q5");
+        served.put("nearbyWaters", List.of(new WikidataDynamicObject("Q166", "Black Sea")));
+
+        assertEquals(1, DescriptiveVocabularyBuild.apply(model, List.of(served), null));
+        assertEquals(Set.of("NomineeType"), DescriptiveVocabularyBuild.targets(model));
+        assertNull(model.findSelection("Geography:BodyOfWater"));
+        assertEquals(List.of("Q5"), ((VocabularySelection) model.findSelection("NomineeType")).valueQids());
     }
 
     /** An authored constraint vocabulary (target of a NON-referenced class's field)

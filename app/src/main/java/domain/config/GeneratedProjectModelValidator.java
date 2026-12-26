@@ -42,9 +42,11 @@ public final class GeneratedProjectModelValidator {
         return problems.stream().filter(problem -> !existing.contains(problem)).toList();
     }
 
-    public static ValidationResult validate(
-            GeneratedProjectModel project) {
+    public static ValidationResult validate(GeneratedProjectModel project) {
+        return validate(project, false);
+    }
 
+    private static ValidationResult validate(GeneratedProjectModel project, boolean acquiring) {
         List<Problem> problems = new ArrayList<>();
 
         if (project == null) {
@@ -111,7 +113,7 @@ public final class GeneratedProjectModelValidator {
                 continue;
             }
 
-            validateClassReferences(project, clazz, references, problems);
+            validateClassReferences(project, clazz, references, acquiring, problems);
             for (var field : clazz.fields()) {
                 if (!OnDemandFields.isOnDemand(field)) continue;
                 try {
@@ -340,13 +342,13 @@ public final class GeneratedProjectModelValidator {
      * acquisition rules as a domain.
      */
     public static ValidationResult validateForAcquisition(GeneratedProjectModel project) {
-        if (project == null || project.acquiresInstances()) return validate(project);
+        if (project == null || project.acquiresInstances()) return validate(project, true);
         if (project.isStaticDatasource()) {
             return new ValidationResult(List.of(Problem.error(project.name(), "This static datasource uses saved records.")));
         }
         GeneratedProjectModel acquiring = project.copy();
         acquiring.projectKind(GeneratedProjectModel.ProjectKind.DOMAIN);
-        return validate(acquiring);
+        return validate(acquiring, true);
     }
 
     /**
@@ -1731,6 +1733,7 @@ public final class GeneratedProjectModelValidator {
             GeneratedProjectModel project,
             GeneratedClassModel clazz,
             ConfigurationReferenceInventory references,
+            boolean acquiring,
             List<Problem> problems) {
 
         ConfigurationReferenceInventory.Reference baseReference = references.fromClass(clazz)
@@ -1758,18 +1761,26 @@ public final class GeneratedProjectModelValidator {
                     != ConfigurationReferenceInventory.Relation.OWNED_COMPONENT_TARGET) {
                 continue;
             }
-            if (reference.target().kind()
-                    == ConfigurationReferenceInventory.SiteKind.SELECTION) continue;
             GeneratedFieldModel referencedField = ConfigurationReferenceInventory
                     .resolveField(project, reference.source().className(),
                             reference.source().fieldPath());
             if (referencedField == null || referencedField.type() != FieldType.ENTITY
                     || referencedField.unclassedEntity()) continue;
-            if (project.resolveClass(reference.target().declarationId(),
-                    reference.target().className()) == null) {
-                problems.add(Problem.warning(reference.source().displayName(),
-                        "Referenced entity class '" + reference.target().className()
-                                + "' is not modeled; the field renders as a string."));
+            var target = reference.target();
+            if (target.kind() == ConfigurationReferenceInventory.SiteKind.SELECTION) {
+                if (acquiring && !(project.resolveSelection(target.declarationId(), target.name())
+                        instanceof VocabularySelection)) {
+                    problems.add(Problem.error(reference.source().displayName(),
+                            "Selection '" + target.name() + "' is not a vocabulary. Choose a class or vocabulary."));
+                }
+                continue;
+            }
+            if (project.resolveClass(target.declarationId(), target.className()) == null) {
+                String location = reference.source().displayName();
+                String message = "Referenced entity class '" + target.className() + "' is not modeled";
+                problems.add(acquiring
+                        ? Problem.error(location, message + ". Declare or import it, or choose a vocabulary.")
+                        : Problem.warning(location, message + "; the field renders as a string."));
             }
         }
 

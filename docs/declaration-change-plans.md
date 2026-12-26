@@ -161,8 +161,8 @@ Refusing the removal would be a second, stricter reading of one fact — the thi
 design forbids itself two sections earlier. So Remove shows every orphan path and lets the
 reader decide, and the warning that follows is the standing reminder.
 
-If orphaning should instead be fatal, the fix is to make the validator say so; it is not to
-disagree with it here.
+Before Generate, the same missing target is an error. The message names the field and the
+missing class so the reader can declare or import it, or select a declared vocabulary.
 
 ### Cascade is not in the first version
 

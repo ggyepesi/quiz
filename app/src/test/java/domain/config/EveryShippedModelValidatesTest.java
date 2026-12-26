@@ -59,8 +59,10 @@ class EveryShippedModelValidatesTest {
                 String model = root.relativize(path).toString();
                 GeneratedProjectModel project =
                         new GeneratedProjectModelStore().load(path.toFile());
-                for (GeneratedProjectModelValidator.Problem error
-                        : GeneratedProjectModelValidator.validate(project).errors()) {
+                var validation = project.acquiresInstances()
+                        ? GeneratedProjectModelValidator.validateForAcquisition(project)
+                        : GeneratedProjectModelValidator.validate(project);
+                for (GeneratedProjectModelValidator.Problem error : validation.errors()) {
                     Allowance matched = unused.stream()
                             .filter(allowance -> allowance.model().equals(model)
                                     && error.message().contains(allowance.rule()))

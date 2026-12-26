@@ -169,8 +169,8 @@ WARNING: Award.recipient: Referenced entity class 'Person' is not modeled;
 Refusing the removal would be a second, stricter reading of one fact — the thing this
 design forbids itself two sections earlier. So Remove shows every orphan path and lets the
 reader decide, and the warning that follows is the standing reminder.</p>
-<p>If orphaning should instead be fatal, the fix is to make the validator say so; it is not to
-disagree with it here.</p>
+<p>Before Generate, the same missing target is an error. The message names the field and the
+missing class so the reader can declare or import it, or select a declared vocabulary.</p>
 <h3 id="cascade-is-not-in-the-first-version">Cascade is not in the first version</h3>
 <p>Removing the referencing classes too, recursively, is deliberately left out. With orphans
 reported rather than blocking, nothing forces it: the reader can remove what they meant to

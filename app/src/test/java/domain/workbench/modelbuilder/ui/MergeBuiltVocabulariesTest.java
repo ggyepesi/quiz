@@ -10,6 +10,7 @@ import domain.config.VocabularySelection;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 /** Folding generation-derived DESCRIPTIVE vocabularies back into the live model:
  *  refresh (overwrite) the descriptive one, never touch an authored constraint vocab. */
@@ -59,14 +60,13 @@ class MergeBuiltVocabulariesTest {
                 "authored constraint vocab is never touched");
     }
 
-    @Test void createsAMissingDescriptiveVocab() {
+    @Test void acceptingARunDoesNotRestoreADeletedVocabularyDeclaration() {
         GeneratedProjectModel built = model();
         built.addSelection(vocab("NomineeType", "Q5"));
 
-        GeneratedProjectModel into = model();   // no NomineeType selection yet
+        GeneratedProjectModel into = model();
 
-        assertEquals(1, ModelBuilderFrame.mergeBuiltVocabularies(built, into));
-        assertEquals(List.of("Q5"),
-                ((VocabularySelection) into.findSelection("NomineeType")).valueQids());
+        assertEquals(0, ModelBuilderFrame.mergeBuiltVocabularies(built, into));
+        assertNull(into.findSelection("NomineeType"));
     }
 }

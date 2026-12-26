@@ -1,10 +1,13 @@
 package domain.build;
 
 import org.junit.jupiter.api.Test;
-import domain.config.GeneratedClassModel;
 import domain.config.FieldCardinality;
 import domain.config.FieldProductionKind;
+import domain.config.GeneratedClassModel;
 import domain.config.GeneratedProjectModel;
+import domain.config.GeneratedProjectModelValidator;
+import domain.config.PopulationSelection;
+import domain.config.VocabularySelection;
 import domain.datasource.schema.FieldType;
 
 import java.util.List;
@@ -159,6 +162,38 @@ class CompiledPipelineRunTest {
         assertTrue(run.blocked());
         assertTrue(run.decision(PipelinePhase.MATERIALIZE).reason()
                 .contains("Class dependency cycle"), run.explain());
+    }
+
+    @Test void generationRefusesAnUnresolvedEntityFieldBeforeAcquisition() {
+        var settlement = new GeneratedClassModel("Settlement");
+        model.addClass(settlement);
+        model.rootClass().addField("place", FieldType.ENTITY, FieldCardinality.SINGLE)
+                .entityClassName("Settlement");
+        var waters = settlement.addField("nearbyWaters", FieldType.ENTITY, FieldCardinality.COLLECTION);
+        waters.entityClassName("Geography:BodyOfWater");
+
+        assertTrue(GeneratedProjectModelValidator.validate(model).valid(),
+                "the draft is still savable while its references are being repaired");
+        var missing = CompiledPipelineRun.compile(PipelineRequest.generateDomain(model));
+        assertTrue(missing.blocked(), missing.explain());
+        String reason = missing.decision(PipelinePhase.ACQUIRE_SOURCE_FACTS).reason();
+        assertTrue(reason.contains("Settlement.nearbyWaters"), reason);
+        assertTrue(reason.contains("Geography:BodyOfWater"), reason);
+        assertNull(model.findSelection("Geography:BodyOfWater"));
+
+        waters.entityClassName("Places");
+        var places = new PopulationSelection("Places");
+        places.className("Settlement");
+        places.instanceQids(List.of("Q1"));
+        model.addSelection(places);
+        var population = CompiledPipelineRun.compile(PipelineRequest.generateDomain(model));
+        assertTrue(population.blocked(), population.explain());
+        assertTrue(population.explain().contains("Selection 'Places' is not a vocabulary"), population.explain());
+
+        waters.entityClassName("WaterTypes");
+        model.addSelection(new VocabularySelection("WaterTypes"));
+        var declared = CompiledPipelineRun.compile(PipelineRequest.generateDomain(model));
+        assertFalse(declared.blocked(), declared.explain());
     }
 
     /** A scope naming a class the model lacks is refused before anything is fetched. */
