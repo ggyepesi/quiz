@@ -1,14 +1,24 @@
 package domain.workbench.modelbuilder.ui;
 
 import domain.config.DatasourceClass;
+import domain.config.ClassSourceBindings;
+import domain.config.ConfiguredLookup;
 import domain.config.GeneratedProjectModel;
+import domain.config.FieldSourceBindings;
+import domain.config.OwnedFieldSources;
+import domain.config.RelatedObjectLookup;
+import domain.config.WikidataTypeLookup;
+import domain.config.MembershipPattern;
+import domain.config.ModelSourceExecutionPlan;
 import domain.datasource.Datasources;
 import domain.datasource.api.DatasourceOperation;
 import domain.datasource.api.DatasourceProvider;
+import domain.datasource.api.DatasourceRegistry;
 import domain.datasource.api.MapGeometryLayers;
 import domain.datasource.api.MapViewOperation;
 import domain.datasource.api.SourceEffect;
 import domain.datasource.api.SourceValueKind;
+import domain.datasource.wikidata.WikidataDatasourceProvider;
 import domain.workbench.ui.GeometryLayersPanel;
 import objectview.utils.swing.GridBagUtils;
 import objectview.utils.BrowserLauncher;
@@ -17,6 +27,7 @@ import process.swing.Dialogs;
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
@@ -76,9 +87,10 @@ final class DatasourceClassEditor extends JPanel {
         content.add(declarationText("datasource " + declaration.name()));
         content.add(new JLabel("Declared in " + sourceModel(project, declaration)));
         content.add(new JLabel("Provider " + declaration.providerId()));
-        var fields = declaration.instanceFields(Datasources.standard());
+        var registry = ModelSourceExecutionPlan.registryFor(project, Datasources.standard());
+        var fields = declaration.instanceFields(registry);
         var declarations = declaration.methods();
-        var operations = declarations.stream().map(DatasourceClassEditor::operation).toList();
+        var operations = declarations.stream().map(method -> operation(method, registry)).toList();
         boolean factoriesOnly = operations.stream().allMatch(MapViewOperation.class::isInstance);
         if (factoriesOnly || !fields.isEmpty()) showFields(content, "Instance fields", fields);
 
@@ -96,7 +108,8 @@ final class DatasourceClassEditor extends JPanel {
     }
 
     private void showMethod(GeneratedProjectModel project, DatasourceClass.Method method, JPanel content) {
-        var operation = operation(method);
+        var registry = ModelSourceExecutionPlan.registryFor(project, Datasources.standard());
+        var operation = operation(method, registry);
         var declaration = operation == null ? null : operation.methodDeclaration().orElse(null);
         content.add(declarationText(signature(method.owner().name(), operation, method.operationId())));
         content.add(new JLabel("Declared in " + sourceModel(project, method.owner())));
@@ -117,12 +130,17 @@ final class DatasourceClassEditor extends JPanel {
             GridBagUtils.labeledRow(output, row++, "Returns an instance of", new JLabel(method.owner().name()));
         }
         var kind = operation.outputSchema().kind();
-        GridBagUtils.labeledRow(output, row++, "Result type", new JLabel(
-                kind == SourceValueKind.MODEL_VALUE ? "Set by the destination field" : kind.toString()));
-        GridBagUtils.labeledRow(output, row, "Runs when", new JLabel(timing(
-                SourceEffect.forSlot(declaration.defaultSlot(), "", operation.outputSchema()))));
+        if (operation instanceof ConfiguredLookup) {
+            GridBagUtils.labeledRow(output, row++, "Result type", new JLabel("List of Wikidata items"));
+            GridBagUtils.labeledRow(output, row, "Runs when", new JLabel("Preview and Generate"));
+        } else {
+            GridBagUtils.labeledRow(output, row++, "Result type", new JLabel(
+                    kind == SourceValueKind.MODEL_VALUE ? "Set by the destination field" : kind.toString()));
+            GridBagUtils.labeledRow(output, row, "Runs when", new JLabel(timing(
+                    SourceEffect.forSlot(declaration.defaultSlot(), "", operation.outputSchema()))));
+        }
         if (operation instanceof MapViewOperation factory) {
-            showFields(content, "Fields it fills", method.owner().instanceFields(Datasources.standard()).stream()
+            showFields(content, "Fields it fills", method.owner().instanceFields(registry).stream()
                     .filter(factory.instanceFields()::contains).toList());
         }
         if (operation instanceof MapViewOperation.Layered) {
@@ -131,6 +149,66 @@ final class DatasourceClassEditor extends JPanel {
                     layer -> BrowserLauncher.open(layer.sourceUrl()));
             content.add(geometry);
         }
+        if (operation instanceof RelatedObjectLookup lookup) showRelatedLookup(lookup, content);
+        if (operation instanceof WikidataTypeLookup lookup) {
+            var settings = section(content, "Lookup settings");
+            lookupSetting(settings, 0, "Membership property", MembershipPattern.INSTANCE_OF);
+            GridBagUtils.labeledRow(settings, 1, "Keep", new JLabel(lookup.includeSubclasses()
+                    ? "Selected types and their subclasses" : "Selected types"));
+        }
+        if (operation instanceof ConfiguredLookup) showLookupUses(project, method, content);
+    }
+
+    private static void showRelatedLookup(RelatedObjectLookup lookup, JPanel content) {
+        var settings = section(content, "Lookup settings");
+        int row = 0;
+        lookupSetting(settings, row++, "Relationship", lookup.direction().previewText(
+                "related item", lookup.property(), "starting instance"));
+        if (lookup.condition() != null) {
+            var condition = lookup.condition();
+            lookupSetting(settings, row++, "Only statements where", condition.absent()
+                    ? condition.qualifierPid() + " is absent"
+                    : condition.qualifierPid() + " is one of " + String.join(", ", condition.allowedQids()));
+        }
+        if (lookup.additionalRelation() != null) {
+            var additional = lookup.additionalRelation();
+            lookupSetting(settings, row++, "Additional relationship", additional.direction().previewText(
+                    "related item", additional.propertyPid(), "starting instance"));
+            if (!additional.absentPropertyPid().isEmpty()) {
+                lookupSetting(settings, row++, "Additional item without", additional.absentPropertyPid());
+            }
+        }
+        GridBagUtils.labeledRow(settings, row++, "Limit per starting instance",
+                new JLabel(lookup.limit() == 0 ? "No limit" : Integer.toString(lookup.limit())));
+        GridBagUtils.labeledRow(settings, row++, "Keep", new JLabel(lookup.includeSubclasses()
+                ? "Selected types and their subclasses" : "Selected types"));
+        if (!lookup.excludedTypes().isEmpty()) {
+            lookupSetting(settings, row, "Exclude instances of", String.join(", ", lookup.excludedTypes()));
+        }
+    }
+
+    private void showLookupUses(GeneratedProjectModel project, DatasourceClass.Method method, JPanel content) {
+        var uses = section(content, "Used by");
+        var calls = java.util.stream.Stream.concat(ClassSourceBindings.collect(project).stream(),
+                FieldSourceBindings.collect(project).stream())
+                .filter(binding -> binding.recipe().providerId().equals(method.owner().providerId())
+                        && binding.recipe().operationId().equals(method.operationId())).toList();
+        if (calls.isEmpty()) GridBagUtils.wideRow(uses, 0, new JLabel("No callers in this project"));
+        for (int i = 0; i < calls.size(); i++) {
+            var target = calls.get(i).target();
+            var link = new JButton(target.description());
+            Object caller = target.fieldPath().isBlank() ? project.findClass(target.className())
+                    : OwnedFieldSources.declaredField(project, target.className(), target.fieldPath());
+            link.addActionListener(event -> navigate.accept(caller));
+            link.setEnabled(caller != null);
+            GridBagUtils.wideRow(uses, i, link);
+        }
+    }
+
+    private static void lookupSetting(JPanel target, int row, String name, String value) {
+        var text = WikidataIdLines.text();
+        text.setPlainText(value);
+        GridBagUtils.labeledRow(target, row, name, text);
     }
 
     private static void showFields(JPanel content, String title, List<MapViewOperation.InstanceField> fields) {
@@ -177,9 +255,12 @@ final class DatasourceClassEditor extends JPanel {
                 .collect(Collectors.joining(", "));
     }
 
-    private static DatasourceOperation operation(DatasourceClass.Method method) {
-        return Datasources.standard().operation(method.owner().providerId(), method.operationId(),
-                DatasourceOperation.class).orElse(null);
+    private static DatasourceOperation operation(DatasourceClass.Method method, DatasourceRegistry registry) {
+        try {
+            return method.resolve(registry, DatasourceOperation.class);
+        } catch (IllegalArgumentException | IllegalStateException unavailable) {
+            return null;
+        }
     }
 
     private static JLabel declarationText(String text) {
@@ -226,6 +307,29 @@ final class DatasourceClassEditor extends JPanel {
         geometry.add(editGeometry, BorderLayout.EAST);
         var geometryLabel = new JLabel("Geometry layers");
         GridBagUtils.labeledRow(form, 4, geometryLabel, geometry);
+        var lookups = new ConfiguredConstructList<ConfiguredLookup, LookupKind>("Configured lookups");
+        lookups.kinds(List.of(LookupKind.values()));
+        lookups.describe(ConfiguredLookup::displayName);
+        lookups.factory(kind -> switch (kind) {
+            case RELATED_OBJECTS -> RelatedObjectLookupEditor.edit(form, null);
+            case MEMBERS_BY_TYPE -> editTypeLookup(form, null);
+        });
+        lookups.show(original == null ? List.of() : original.configuredLookups());
+        var editLookup = new JButton("Edit lookup…");
+        editLookup.setEnabled(lookups.selected() != null);
+        lookups.selectionChanged(value -> editLookup.setEnabled(value != null));
+        editLookup.addActionListener(event -> {
+            ConfiguredLookup revised = switch (lookups.selected()) {
+                case RelatedObjectLookup lookup -> RelatedObjectLookupEditor.edit(form, lookup);
+                case WikidataTypeLookup lookup -> editTypeLookup(form, lookup);
+                case null -> null;
+            };
+            if (revised != null) lookups.replaceSelected(revised);
+        });
+        var lookupSettings = new JPanel(new BorderLayout());
+        lookupSettings.add(lookups, BorderLayout.CENTER);
+        lookupSettings.add(editLookup, BorderLayout.SOUTH);
+        GridBagUtils.wideRow(form, 5, lookupSettings);
         editGeometry.addActionListener(event -> {
             var provider = (String) providers.getSelectedItem();
             var method = (String) geometryMethods.getSelectedItem();
@@ -262,6 +366,7 @@ final class DatasourceClassEditor extends JPanel {
         });
         Runnable refreshMethods = () -> {
             String providerId = (String) providers.getSelectedItem();
+            lookupSettings.setVisible(WikidataDatasourceProvider.ID.equals(providerId));
             var ids = registry.provider(providerId).map(DatasourceClassEditor::declaredMethods).orElse(List.of());
             methods.setListData(ids.toArray(String[]::new));
             if (original != null && original.providerId().equals(providerId)) {
@@ -279,24 +384,47 @@ final class DatasourceClassEditor extends JPanel {
         }
         while (JOptionPane.showConfirmDialog(parent, form, "Datasource class",
                 JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) == JOptionPane.OK_OPTION) {
-            if (!name.getText().isBlank() && !methods.isSelectionEmpty()) {
-                var provider = (String) providers.getSelectedItem();
+            var provider = (String) providers.getSelectedItem();
+            var configuredLookups = WikidataDatasourceProvider.ID.equals(provider) ? lookups.values() : List.<ConfiguredLookup>of();
+            if (!name.getText().isBlank() && (!methods.isSelectionEmpty() || !configuredLookups.isEmpty())) {
                 var selectedMethods = methods.getSelectedValuesList();
                 var layers = new LinkedHashMap<>(layersByProvider.getOrDefault(provider, new LinkedHashMap<>()));
                 layers.keySet().retainAll(selectedMethods);
-                var result = new DatasourceClass(name.getText(), provider, selectedMethods,
-                        "", fields.getSelectedValuesList(), false, layers);
                 try {
-                    for (var method : result.methods()) method.resolve(registry, DatasourceOperation.class);
+                    var result = new DatasourceClass(name.getText(), provider, selectedMethods,
+                            "", fields.getSelectedValuesList(), false, layers, configuredLookups);
+                    for (String id : selectedMethods) {
+                        new DatasourceClass.Method(result, id).resolve(registry, DatasourceOperation.class);
+                    }
                     return result;
                 } catch (IllegalArgumentException invalid) {
                     Dialogs.showMessage(form, invalid.getMessage(), "Datasource class", JOptionPane.WARNING_MESSAGE);
                     continue;
                 }
             }
-            JOptionPane.showMessageDialog(parent, "Enter a class name and select at least one method.");
+            JOptionPane.showMessageDialog(parent, "Enter a class name and select or configure at least one method.");
         }
         return null;
+    }
+
+    private enum LookupKind {
+        RELATED_OBJECTS("Wikidata related objects"), MEMBERS_BY_TYPE("Wikidata members by type");
+        private final String label;
+        LookupKind(String label) { this.label = label; }
+        @Override public String toString() { return label; }
+    }
+
+    private static WikidataTypeLookup editTypeLookup(Component owner, WikidataTypeLookup original) {
+        var name = new JTextField(original == null ? "" : original.displayName(), 22);
+        var subclasses = new JCheckBox("Include subclasses of the selected types",
+                original != null && original.includeSubclasses());
+        var form = new JPanel(new GridBagLayout());
+        GridBagUtils.labeledRow(form, 0, "Method name", name);
+        lookupSetting(form, 1, "Membership property", MembershipPattern.INSTANCE_OF);
+        GridBagUtils.wideRow(form, 2, subclasses);
+        String id = original == null ? ConfiguredLookup.ID_PREFIX + java.util.UUID.randomUUID() : original.id();
+        return RelatedObjectLookupEditor.edit(owner, "Wikidata members by type", form,
+                () -> new WikidataTypeLookup(id, name.getText(), subclasses.isSelected()));
     }
 
     private static List<MapGeometryLayers.Layer> editLayers(Component parent, MapViewOperation.Layered factory,

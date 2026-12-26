@@ -408,32 +408,28 @@ their field within any group of candidates tied on the preceding criteria.
 A starting instance without a type list uses the remaining criteria. A field
 that holds one related object keeps the first result.
 
-For a related population such as **Country → Regions**, the field defines the
-relationship once. Under **Starting instances**, choose **Choose instance and preview
-types…** and search the loaded Country cards by name. The preview shows Wikidata types,
-candidate counts and examples before the per-instance type filter and ranking. Add the
-selected types to the field draft, then press **Apply**. The saved application pairs
-the selected instance's identity with the chosen types. Counts are for direct types.
-With subclasses included, keeping a type can also keep candidates of its subtypes.
+For **Country → Regions**, the shared **Regions of a country** method is under
+**Datasource classes → RegionDiscovery**. Open the method to see its relationship,
+statement filter, additional relationship, and **Used by** links. Its name can change
+without changing the fields bound to it. To author one, edit a Wikidata datasource
+class and add a related-object lookup. A saved model can share the class through
+**Import class**, where the imported declaration is read-only.
 
-In Unified Workbench, configure and select one country under **Starting instances**,
-then click **Save as recipe…**. Name the recipe, mark **Country** as its input,
-and choose **Save recipe to draft**. **Apply field source** applies it and the
-normal project save keeps it for reopening. The field owns the lookup and the
-recipe uses those settings. With **Use recipe and preview…**, pick another loaded
-country by name, review its subdivision types, then add the selected types to the
-draft. Each country keeps its own choice of types. Adding a name to the lookup
-does not change the saved instances.
+In a related-object field, choose the method under **From**. The field supplies the
+starting instances and the types to keep for each one. Under **Starting instances**,
+choose **Choose instance and preview types…** and search the loaded cards by name.
+The preview shows candidates and their direct Wikidata types using the same
+relationships and exclusions as Generate. Add the types to the draft, then apply
+the field settings. Countries keeps separate choices for each country.
 
-For a Wikidata class population such as **Geography → BodyOfWater**, choose
-**Save as recipe…** under **Population**, name the recipe and mark **Wikidata
-type** as its input. Choose **Save recipe to draft**, then **Apply class settings**.
-The normal project save keeps the recipe with the class. Choose **Use recipe and
-preview…** and search Wikidata by name for a type such as Bay or Gulf. The preview
-shows records for that type using the class's filters, ranking and limit, up to
-200 preview rows. Choose **Add type to draft** to extend the type list, then
-**Apply class settings**. Bay and Gulf are already in Geography's list and can
-be previewed again. The same preview is available before naming a recipe.
+For **Geography → BodyOfWater**, the **Waters by Wikidata type** method is under
+**Datasource classes → WaterDiscovery**. It owns the P31 membership rule and
+whether subclasses match. **BodyOfWater → Population** supplies the selected
+types and keeps the class's ranking, filters and limit. Choose **Choose type and
+preview members…** and search Wikidata for Bay, Gulf, or another type. The preview
+runs the method for just that type, showing up to 200 rows. Choose **Add type to
+draft**, then **Apply class settings**. Bay and Gulf are already selected, so their
+previews offer inspection of the members.
 
 **Largest Settlements** ranks cities before towns and other settlements. Within
 each type it ranks by population descending, with unknown population last.

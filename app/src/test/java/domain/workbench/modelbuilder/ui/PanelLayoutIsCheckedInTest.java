@@ -19,7 +19,6 @@ import domain.config.GeneratedProjectModel;
 import domain.config.GeneratedProjectModelStore;
 import domain.config.GeneratedProjectModelValidator;
 import domain.config.GraphClassSource;
-import domain.config.PopulationRecipe;
 import domain.config.GroupTemplate.SubgroupName;
 import domain.config.StatementClassSource;
 import domain.config.RuleDirection;
@@ -256,6 +255,12 @@ class PanelLayoutIsCheckedInTest {
             describe(actual, "Wikidata method - River.length", reader);
 
             reader.setProjectModel(countries);
+            var territorialStatus = countries.findClass("Region").fields().stream()
+                    .filter(candidate -> candidate.name().equals("territorialStatus")).findFirst().orElseThrow();
+            reader.edit(territorialStatus);
+            assertTrue(reader.selectConfigurationDetail(FieldConfigurationProjection.PRIMARY));
+            describe(actual, "Countries - Region territorialStatus", reader);
+
             var openMapField = countries.findClass("Country").fields().stream()
                     .filter(candidate -> candidate.name().equals("openMap")).findFirst().orElseThrow();
             reader.edit(openMapField);
@@ -328,47 +333,46 @@ class PanelLayoutIsCheckedInTest {
                     .filter(value -> value.name().equals("regions")).findFirst().orElseThrow();
             var regionField = new FieldSourcePanel();
             regionField.showLocalFieldEditor();
-            regionField.offerRelatedPopulationRecipeEditing();
             regionField.setProjectModel(countries);
             regionField.relatedPopulationPreviewRunner(new domain.workbench.execution.ui.SwingQueryRunner(
                     new work.QueryContext(), null));
             regionField.edit(regions);
             assertTrue(regionField.selectConfigurationDetail(FieldConfigurationProjection.PRIMARY));
-            describe(actual, "Related population recipe - Country.regions", regionField);
-            describe(actual, "Related population recipe - Save as recipe",
-                    PopulationRecipeEditor.form(PopulationRecipe.Input.STARTING_INSTANCE, "regions", "Country",
-                            "Germany", "Choose the types to keep for each input after previewing.",
-                            null, ignored -> { }, () -> { }));
+            describe(actual, "Country regions - Related-object lookup call", regionField);
+            var lookup = countries.findDatasourceClass("RegionDiscovery").methods().getFirst();
+            var declaration = new DatasourceClassEditor();
+            declaration.showDeclaration(countries, lookup);
+            describe(actual, "Country regions - Shared datasource method", declaration);
             var prefectures = new wikidata.explore.query.logical.PreviewRelatedPopulationTypesQuery.Type(
                     "Q50337", "Prefecture of Japan", 1,
                     List.of(new wikidata.explore.query.result.MembershipTypeCandidate.Member("Q1490", "Tokyo")));
             var found = new wikidata.explore.query.logical.PreviewRelatedPopulationTypesQuery.Result(
                     1, 0, false, List.of(prefectures));
-            describe(actual, "Related population recipe - Preview candidate types",
+            describe(actual, "Country regions - Preview candidate types",
                     new RelatedPopulationTypesPreview(found, true, ignored -> { }));
         });
         SwingUtilities.invokeAndWait(() -> {
             var waterModel = geography.copy();
             var bodyOfWater = waterModel.findClass("BodyOfWater");
-            bodyOfWater.membership(EntityBound.relation("P31", List.of("Q39594", "Q1322134"), false));
+            var waterMethod = waterModel.findDatasourceClass("WaterDiscovery").methods().getFirst();
+            domain.config.ClassSourceBindings.alternativePopulationSource(bodyOfWater,
+                    waterMethod.recipe(java.util.Map.of(domain.config.WikidataTypeLookup.TYPES, "Q39594,Q1322134")));
             wikidata.ui.WikidataLabels.seed(java.util.Map.of("Q39594", "Bay", "Q1322134", "Gulf"));
+            var declaration = new DatasourceClassEditor();
+            declaration.showDeclaration(waterModel, waterMethod);
+            describe(actual, "Geography - Shared water type method", declaration);
             var waters = new ClassSourcePanel();
             waters.offerMembershipTypePreview();
-            waters.offerPopulationRecipeEditing();
             waters.membershipTypePreviewEditable(true);
             waters.setProjectModel(waterModel);
             waters.setQueryRunner(new domain.workbench.execution.ui.SwingQueryRunner(new work.QueryContext(), null));
             waters.edit(bodyOfWater);
             waters.configurationEditor().tree().selectDetail(ClassConfigurationProjection.PRODUCTION);
-            describe(actual, "Population type recipe - Geography BodyOfWater", waters);
-            describe(actual, "Population type recipe - Save as recipe",
-                    PopulationRecipeEditor.form(PopulationRecipe.Input.WIKIDATA_TYPE, "BodyOfWater", "Wikidata type",
-                            "", "Choose a Wikidata type by name and preview its members.",
-                            null, ignored -> { }, () -> { }));
+            describe(actual, "Geography - Choose water type", waters);
             var bays = new wikidata.explore.query.result.MembershipTypePreview("Q39594", "Bay", false, 1, false,
-                    List.of(new wikidata.explore.query.result.MembershipTypeCandidate.Member("Q19082", "Bay of Bengal")));
-            describe(actual, "Population type recipe - Preview members",
-                    ClassSourcePanel.populationTypePreviewView("BodyOfWater", bays, false, () -> { }));
+                    List.of(new wikidata.explore.query.result.MembershipTypeCandidate.Member("Q38684", "Bay of Bengal")));
+            describe(actual, "Geography - Preview water type members",
+                    ClassSourcePanel.populationTypePreviewView("BodyOfWater", bays, true, () -> { }));
         });
 
         // A work's stories: the text source it reads, and the recipe that names it.

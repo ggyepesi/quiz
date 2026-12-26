@@ -17,6 +17,7 @@ import domain.config.CanonicalSpec;
 import domain.config.ClassConfigurationProjection;
 import domain.config.ClassKind;
 import domain.config.ClassSourceBindings;
+import domain.config.DatasourceClass;
 import domain.config.EntityBound;
 import domain.config.FieldSourceMapping;
 import domain.datasource.schema.FieldType;
@@ -28,8 +29,8 @@ import domain.config.EntityKindRule;
 import domain.config.EntityRepresentations;
 import domain.config.MembershipPattern;
 import domain.config.ModelSourceExecutionPlan;
-import domain.config.PopulationRecipe;
 import domain.config.StatementClassSource;
+import domain.config.WikidataTypeLookup;
 import domain.datasource.Datasources;
 import domain.datasource.api.BindingScope;
 import domain.datasource.api.SourceBinding;
@@ -127,6 +128,10 @@ public class ClassSourcePanel extends JPanel {
                     recipe -> !domain.datasource.wikidata.WikidataDatasourceProvider.ID.equals(
                             recipe.providerId()));
     private final JComboBox<Object> populationSource = new JComboBox<>();
+    private final OrderedChoiceList<String> populationTypes = new OrderedChoiceList<>(false);
+    private final JButton populationMethodLink = DatasourceClassEditor.methodLink();
+    private FormRow populationMethodRow;
+    private Consumer<DatasourceClass.Method> onDatasourceMethod = ignored -> { };
     private final ConfiguredConstructList<SourceRecipe, DatasourceOperationForm.Choice> additionalPopulations =
             new ConfiguredConstructList<>("Additional population sources");
     private final DatasourceOperationForm additionalPopulation =
@@ -152,9 +157,8 @@ public class ClassSourcePanel extends JPanel {
     private final JButton fromPartsButton = new JButton("Find related objects…");
     private final JButton previewMembershipType = new JButton("Choose type and preview members…");
     private final JLabel membershipPreviewStatus = new JLabel();
-    private final PopulationRecipeEditor populationRecipeEditor = new PopulationRecipeEditor(
-            PopulationRecipe.Input.WIKIDATA_TYPE, "class.savePopulationRecipe", this::refreshMembershipTypePreview);
     private boolean membershipPreviewEditable;
+    private boolean membershipPreviewOffered;
     private final JCheckBox notableOnlyBox =
             new JCheckBox("Notable only (require Wikipedia article)");
 
@@ -243,8 +247,19 @@ public class ClassSourcePanel extends JPanel {
         populationSource.addItem(WIKIDATA_POPULATION);
         alternativePopulationSource.choices().forEach(populationSource::addItem);
         populationSource.addActionListener(event -> {
+            if (selectedTypeMethod() != null && populationTypes.chosen().isEmpty()
+                    && triple.canPreviewMembershipTypes()) {
+                populationTypes.show(triple.objectQids(), List.of());
+            }
             showChosenPopulationSource();
             configurationChanged();
+        });
+        populationTypes.describe(WikidataLinks::labelledPlain);
+        populationTypes.chooseUsing("Choose type and preview members…", this::chooseMembershipType);
+        populationTypes.onChange(this::configurationChanged);
+        populationMethodLink.addActionListener(event -> {
+            var method = selectedTypeMethod();
+            if (method != null) onDatasourceMethod.accept(method);
         });
         showChosenPopulationSource();
         watchConfiguration(header);
@@ -277,10 +292,22 @@ public class ClassSourcePanel extends JPanel {
         this.projectModel = projectModel;
     }
 
+    void onDatasourceMethod(Consumer<DatasourceClass.Method> navigate) {
+        onDatasourceMethod = navigate;
+    }
+
+    private DatasourceClass.Method selectedTypeMethod() {
+        return populationSource.getSelectedItem() instanceof DatasourceClass.Method method ? method : null;
+    }
+
     /** Fill the class population relation from the explicit workbench selection. */
     public void usePopulationProperty(String pid, String label) {
         if (!WikidataIds.isPid(pid)
                 || !configuration.tree().selectDetail(ClassConfigurationProjection.PRODUCTION)) {
+            return;
+        }
+        if (selectedTypeMethod() != null) {
+            membershipPreviewStatus.setText("The selected datasource method declares the membership property.");
             return;
         }
         triple.propertyPid(pid, label == null || label.isBlank() ? pid : label);
@@ -311,7 +338,6 @@ public class ClassSourcePanel extends JPanel {
         membershipPreviewStatus.setText("");
 
         if (clazz == null) {
-            populationRecipeEditor.show(null, "Wikidata type");
             clear();
             refreshConfiguration();
             refreshMembershipTypePreview();
@@ -350,7 +376,6 @@ public class ClassSourcePanel extends JPanel {
         showPopulationHierarchy();
         populateRankBy(m);
         loadCanonical();
-        populationRecipeEditor.show(clazz.populationRecipe(), "Wikidata type");
 
         updateSummary();
         updateSearchButtonState();
@@ -405,11 +430,22 @@ public class ClassSourcePanel extends JPanel {
         for (java.awt.event.ActionListener listener : listeners) {
             populationSource.removeActionListener(listener);
         }
+        populationSource.removeAllItems();
+        populationSource.addItem(WIKIDATA_POPULATION);
+        alternativePopulationSource.choices().forEach(populationSource::addItem);
+        if (projectModel != null) projectModel.datasourceClasses().stream()
+                .flatMap(source -> source.methods().stream())
+                .filter(method -> method.configuredLookup() instanceof WikidataTypeLookup)
+                .forEach(populationSource::addItem);
+        if (WikidataTypeLookup.of(projectModel, recipe) != null) {
+            chosen = ModelSourceExecutionPlan.declaration(projectModel, recipe);
+        }
         populationSource.setSelectedItem(chosen);
         for (java.awt.event.ActionListener listener : listeners) {
             populationSource.addActionListener(listener);
         }
-        alternativePopulationSource.show(chosen == WIKIDATA_POPULATION ? null : recipe);
+        alternativePopulationSource.show(chosen instanceof DatasourceOperationForm.Choice ? recipe : null);
+        populationTypes.show(chosen instanceof DatasourceClass.Method ? WikidataTypeLookup.types(recipe) : List.of(), List.of());
         showChosenPopulationSource();
     }
 
@@ -419,6 +455,8 @@ public class ClassSourcePanel extends JPanel {
     private void showChosenPopulationSource() {
         Object chosen = populationSource.getSelectedItem();
         boolean wikidata = chosen == null || chosen == WIKIDATA_POPULATION;
+        var method = selectedTypeMethod();
+        boolean usesWikidataRules = wikidata || method != null;
         if (!wikidata && chosen instanceof domain.workbench.ui.DatasourceOperationForm.Choice choice) {
             domain.datasource.api.SourceRecipe current = alternativePopulationSource.recipe();
             boolean same = current != null
@@ -433,21 +471,28 @@ public class ClassSourcePanel extends JPanel {
             alternativePopulationSource.show(null);
         }
         String replaces = wikidata ? "" : replacedWikidataPopulation(
-                triple.hasMembershipDraft(), seedQidsDraft().size());
+                triple.hasMembershipDraft() && (method == null || !triple.canPreviewMembershipTypes()),
+                seedQidsDraft().size());
         populationReplaces.setText(replaces);
         populationReplaces.setVisible(!replaces.isEmpty());
-        alternativePopulationSource.setVisible(!wikidata);
+        alternativePopulationSource.setVisible(!usesWikidataRules);
         triple.setVisible(wikidata);
         populationSourceRow.applicable(!wikidata || triple.showsTripleControls());
-        allowedTypesRow.applicable(wikidata);
-        excludeTypesLabel.setVisible(wikidata);
-        if (excludeTypesRow != null) excludeTypesRow.setVisible(wikidata);
-        ownPopulationLimitLabel.setVisible(wikidata);
-        limitSpinner.setVisible(wikidata);
-        requireLabelBox.setVisible(wikidata);
-        notableOnlyBox.setVisible(wikidata);
-        rankByLabel.setVisible(wikidata);
-        rankRow.setVisible(wikidata);
+        populationMethodRow.applicable(method != null);
+        populationTypes.setVisible(method != null);
+        if (method != null) {
+            populationMethodLink.setText(DatasourceClassEditor.signature(
+                    method.owner().name(), method.configuredLookup(), method.operationId()));
+        }
+        allowedTypesRow.applicable(usesWikidataRules);
+        excludeTypesLabel.setVisible(usesWikidataRules);
+        if (excludeTypesRow != null) excludeTypesRow.setVisible(usesWikidataRules);
+        ownPopulationLimitLabel.setVisible(usesWikidataRules);
+        limitSpinner.setVisible(usesWikidataRules);
+        requireLabelBox.setVisible(usesWikidataRules);
+        notableOnlyBox.setVisible(usesWikidataRules);
+        rankByLabel.setVisible(usesWikidataRules);
+        rankRow.setVisible(usesWikidataRules);
         revalidate();
         repaint();
     }
@@ -521,6 +566,10 @@ public class ClassSourcePanel extends JPanel {
 
     public void useSourceQid(String qid, String label) {
         if (clazz == null) {
+            return;
+        }
+        if (selectedTypeMethod() != null) {
+            previewMembershipType(qid, label);
             return;
         }
 
@@ -612,8 +661,11 @@ public class ClassSourcePanel extends JPanel {
         populationReplaces.setName("class.populationSource.replaces");
         GridBagUtils.wideRow(form, y++, populationReplaces);
         GridBagUtils.wideRow(form, y++, alternativePopulationSource);
+        populationMethodRow = FormRow.add(form, c, y++, "Method", populationMethodLink);
+        populationTypes.setName("class.populationTypeArguments");
+        populationTypes.title("Wikidata types");
+        GridBagUtils.wideRow(form, y++, populationTypes);
         GridBagUtils.wideRow(form, y++, triple);
-        GridBagUtils.wideRow(form, y++, populationRecipeEditor);
         GridBagUtils.wideRow(form, y++, membershipPreviewStatus);
         var ancestors = WikidataIdLines.qidList(populationAncestors);
         ancestors.setName("class.populationAncestors");
@@ -724,6 +776,7 @@ public class ClassSourcePanel extends JPanel {
         findRelationButton.setToolTipText(
                 "Search Wikidata properties by name (e.g. \"nominated\" → P1411)");
         findRelationButton.addActionListener(e -> pickProperty());
+        previewMembershipType.setName("class.previewMembershipType");
         previewMembershipType.setEnabled(false);
         previewMembershipType.setVisible(false);
         previewMembershipType.addActionListener(event -> chooseMembershipType());
@@ -981,7 +1034,7 @@ public class ClassSourcePanel extends JPanel {
     }
 
     private void chooseMembershipType() {
-        if (!previewMembershipType.isEnabled()) return;
+        if (!canRunMembershipTypePreview()) return;
         try {
             readMembershipTypeDraft(clazz.copy());
             ExploreByExamplePanel.showPicker(this, queryRunner, "", false, "Preview selected type",
@@ -991,20 +1044,8 @@ public class ClassSourcePanel extends JPanel {
         }
     }
 
-    private void saveMembershipTypeRecipe() {
-        try {
-            readMembershipTypeDraft(clazz.copy());
-            populationRecipeEditor.open(this, clazz.className(), "",
-                    "Choose a Wikidata type by name and preview its members.",
-                    () -> membershipPreviewStatus.setText(
-                            "Recipe added to the draft. Press Apply class settings to keep it."));
-        } catch (IllegalArgumentException ex) {
-            membershipPreviewStatus.setText(ex.getMessage());
-        }
-    }
-
     private void previewMembershipType(String type, String label) {
-        if (!previewMembershipType.isEnabled()) return;
+        if (!canRunMembershipTypePreview()) return;
         var openedClass = clazz;
         var openedProject = projectModel;
         try {
@@ -1033,7 +1074,7 @@ public class ClassSourcePanel extends JPanel {
         var dialog = Dialogs.reviewDialog(this, SubclassDiscoveryPanel.previewTitle(result));
         dialog.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
         dialog.setContentPane(populationTypePreviewView(clazz.className(), result,
-                triple.objectQids().contains(result.qid()), () -> {
+                selectedMembershipTypes().contains(result.qid()), () -> {
                     try {
                         stageMembershipType(result.qid(), result.label());
                         membershipPreviewStatus.setText("Type added to the draft. Press Apply class settings to keep it.");
@@ -1048,8 +1089,17 @@ public class ClassSourcePanel extends JPanel {
     }
 
     PreviewMembershipTypeQuery membershipTypePreviewQuery(String type, String label) {
+        if (!WikidataIds.isQid(type)) throw new IllegalArgumentException("Choose a Wikidata type.");
         var project = projectModel.copy();
-        readMembershipTypeDraft(project.findClass(clazz.className()));
+        var candidate = project.findClass(clazz.className());
+        readMembershipTypeDraft(candidate);
+        var method = selectedTypeMethod();
+        if (method != null && method.configuredLookup() instanceof WikidataTypeLookup lookup) {
+            ClassSourceBindings.alternativePopulationSource(candidate, method.recipe(lookup.arguments(List.of(type))));
+        } else {
+            candidate.membership(EntityBound.relation(MembershipPattern.INSTANCE_OF, List.of(type),
+                    candidate.membership().includeDescendants()));
+        }
         var compiled = ProjectModelCompiler.compile(project);
         var rule = RuleTreeCompiler.compileClass(compiled.findClass(clazz.className()).orElseThrow(), compiled);
         return PreviewMembershipTypeQuery.forPopulation(type, label, rule);
@@ -1067,14 +1117,16 @@ public class ClassSourcePanel extends JPanel {
 
     private String membershipTypePreviewRefusal() {
         if (clazz == null || clazz.classKind() != ClassKind.SOURCE
-                || clazz.materializedByTransformation() || populationSource.getSelectedItem() != WIKIDATA_POPULATION) {
+                || clazz.materializedByTransformation()
+                || populationSource.getSelectedItem() != WIKIDATA_POPULATION && selectedTypeMethod() == null) {
             return "Select an editable class with a Wikidata population.";
         }
         boolean usesHierarchy = usePopulationHierarchy.isVisible() ? usePopulationHierarchy.isSelected()
                 : clazz.populationHierarchy() != null;
         boolean hasAncestors = populationAncestorsRow.applicable() ? !populationAncestors.getText().isBlank()
                 : !clazz.populationAncestorQids().isEmpty();
-        if (!triple.canPreviewMembershipTypes() || !seedQidsArea.getText().isBlank() || usesHierarchy || hasAncestors) {
+        if (usesHierarchy || hasAncestors || selectedTypeMethod() == null
+                && (!triple.canPreviewMembershipTypes() || !seedQidsArea.getText().isBlank())) {
             return "This preview uses a class population defined by Wikidata types.";
         }
         return null;
@@ -1084,11 +1136,19 @@ public class ClassSourcePanel extends JPanel {
         var membership = readMembershipTypeDraft(clazz.copy());
         if (!WikidataIds.isQid(type)) throw new IllegalArgumentException("Choose a Wikidata type.");
         if (label != null && !label.isBlank()) WikidataLabels.seed(Map.of(type, label));
+        if (selectedTypeMethod() != null) {
+            populationTypes.append(type);
+            return;
+        }
         var types = new ArrayList<>(membership.qids());
         if (!types.contains(type)) {
             types.add(type);
             triple.objectQids(types);
         }
+    }
+
+    private List<String> selectedMembershipTypes() {
+        return selectedTypeMethod() == null ? triple.objectQids() : populationTypes.chosen();
     }
 
     static JComponent populationTypePreviewView(String className, MembershipTypePreview result,
@@ -1219,12 +1279,7 @@ public class ClassSourcePanel extends JPanel {
 
     /** Offered by hosts where population edits wait for Apply class settings. */
     void offerMembershipTypePreview() {
-        previewMembershipType.setVisible(true);
-        refreshMembershipTypePreview();
-    }
-
-    void offerPopulationRecipeEditing() {
-        populationRecipeEditor.offerEditing(this::saveMembershipTypeRecipe);
+        membershipPreviewOffered = true;
         refreshMembershipTypePreview();
     }
 
@@ -1235,17 +1290,15 @@ public class ClassSourcePanel extends JPanel {
 
     private void refreshMembershipTypePreview() {
         String refusal = membershipTypePreviewRefusal();
-        boolean available = refusal == null;
-        boolean busy = queryRunner != null && queryRunner.isRunning();
-        boolean editable = membershipPreviewEditable && clazz != null && !clazz.isImported() && !busy;
-        populationRecipeEditor.availability(available,
-                "Recipe will be removed on Apply because this population no longer uses Wikidata types.", refusal);
-        populationRecipeEditor.editingEnabled(editable);
-        previewMembershipType.setText(populationRecipeEditor.configuredRecipe() == null
-                ? "Choose type and preview members…" : "Use recipe and preview…");
+        previewMembershipType.setVisible(membershipPreviewOffered && selectedTypeMethod() == null);
         previewMembershipType.setToolTipText(refusal);
-        previewMembershipType.setEnabled(previewMembershipType.isVisible() && editable
-                && available && queryRunner != null);
+        previewMembershipType.setEnabled(previewMembershipType.isVisible() && canRunMembershipTypePreview());
+        populationTypes.setEditingEnabled(canRunMembershipTypePreview());
+    }
+
+    private boolean canRunMembershipTypePreview() {
+        return membershipPreviewOffered && membershipPreviewEditable && clazz != null && !clazz.isImported()
+                && queryRunner != null && !queryRunner.isRunning() && membershipTypePreviewRefusal() == null;
     }
 
     java.util.List<Consumer<GeneratedClassModel>> draftSections() {
@@ -1370,7 +1423,8 @@ public class ClassSourcePanel extends JPanel {
         // The triple writes the elements it owns — for this kind, the property and the
         // objects. This editor keeps only the knobs beside it.
         boolean wikidata = populationSource.getSelectedItem() == WIKIDATA_POPULATION;
-        if (!draft) triple.applyEdits(clazz);
+        var typeMethod = selectedTypeMethod();
+        if (!draft && typeMethod == null) triple.applyEdits(clazz);
         else if (wikidata) triple.writeDraft(clazz);
         // No "Reifies statements of" here. It was a free-text field that turned a class
         // into a statement class by keystroke, on the editor for the kind it turned it
@@ -1421,9 +1475,12 @@ public class ClassSourcePanel extends JPanel {
                 populationSource.getSelectedItem() == WIKIDATA_POPULATION
                         || clazz.classKind() != ClassKind.SOURCE
                         ? null : alternativePopulationSource.recipe();
+        if (clazz.classKind() == ClassKind.SOURCE && typeMethod != null
+                && typeMethod.configuredLookup() instanceof WikidataTypeLookup lookup) {
+            alternative = typeMethod.recipe(lookup.arguments(populationTypes.chosen()));
+        }
         ClassSourceBindings.alternativePopulationSource(clazz, alternative);
         if (clazz.classKind() == ClassKind.SOURCE) {
-            clazz.populationRecipe(populationRecipeEditor.configuredRecipe());
             ClassSourceBindings.additionalPopulationSources(clazz, additionalPopulations.values());
         }
     }
@@ -1482,11 +1539,11 @@ public class ClassSourcePanel extends JPanel {
     }
 
     private String describeClassSources() {
-        domain.datasource.api.DatasourceRegistry registry = domain.datasource.Datasources.standard();
+        var resolve = ModelSourceExecutionPlan.resolver(projectModel, Datasources.standard());
         java.util.List<String> labels = new java.util.ArrayList<>();
         for (domain.datasource.api.SourceBinding binding
                 : ClassSourceBindings.effectiveNameBindings(clazz)) {
-            labels.add(binding.resolve(registry).displayName());
+            labels.add(resolve.apply(binding).displayName());
         }
         // Only a kind that has no name sources at all says so; a Source class always
         // has them, whether or not it has stored them yet.

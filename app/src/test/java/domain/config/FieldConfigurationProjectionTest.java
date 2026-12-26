@@ -73,12 +73,13 @@ class FieldConfigurationProjectionTest {
         GeneratedProjectModel project = new GeneratedProjectModelStore().load(file.toFile());
         DatasourceRegistry registry = Datasources.standard();
         var inventory = ConfigurationReferenceInventory.of(project, registry);
+        var resolve = ModelSourceExecutionPlan.resolver(project, registry);
         int checked = 0;
         for (var site : inventory.bindingSites()) {
             SourceBinding binding = site.binding();
             SourceBindingTarget target = binding.target();
             if (target.scope() != BindingScope.FIELD_VALUE) continue;
-            var advanced = flatten(binding.resolve(registry).configurationElements(binding)).stream()
+            var advanced = flatten(resolve.apply(binding).configurationElements(binding)).stream()
                     .filter(ConfigurationElement::advanced).toList();
             if (advanced.isEmpty()) continue;
 

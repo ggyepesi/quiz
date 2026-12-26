@@ -3,6 +3,11 @@ package domain.transform.ui;
 import objectview.field.FieldPath;
 import org.junit.jupiter.api.Test;
 import domain.DomainSchemas;
+import domain.config.FieldSourceBindings;
+import domain.config.GeneratedProjectModelStore;
+import domain.config.ModelSourceExecutionPlan;
+import domain.datasource.Datasources;
+import domain.datasource.api.SourceBindingSlot;
 import domain.datasource.evidence.WikipediaArticle;
 import domain.datasource.wikipedia.WikipediaDatasourceProvider;
 import domain.curation.Correction;
@@ -18,6 +23,7 @@ import domain.runtime.SnapshotDomain;
 import domain.runtime.SnapshotFieldGraph;
 import domain.runtime.WikidataDynamicObject;
 
+import java.io.File;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.IntStream;
@@ -39,16 +45,29 @@ class ValidationPanelTest {
                 new domain.datasource.api.SourceRecipe("wikidata", "relation-routes",
                         java.util.Map.of("routes", "[]")));
 
+        var resolve = ModelSourceExecutionPlan.resolver(null, Datasources.standard());
         assertEquals("Source: Bounded relation routes", ValidationPanel.configuredSource(
-                null, routes, "Source: ", "Not configured in ModelBuilder"));
+                null, routes, "Source: ", "Not configured in ModelBuilder", resolve));
         assertEquals("Not configured in ModelBuilder", ValidationPanel.configuredSource(
-                null, null, "Source: ", "Not configured in ModelBuilder"));
+                null, null, "Source: ", "Not configured in ModelBuilder", resolve));
         domain.config.FieldSourceMapping property =
                 new domain.config.FieldSourceMapping();
         property.propertyPid("P1082");
         property.propertyLabel("population");
         assertEquals("Source: population (P1082)", ValidationPanel.configuredSource(
-                property, null, "Source: ", "Not configured in ModelBuilder"));
+                property, null, "Source: ", "Not configured in ModelBuilder", resolve));
+    }
+
+    @Test void aProjectLookupUsesItsDeclaredNameInTheFieldSourceSummary() throws Exception {
+        var model = new GeneratedProjectModelStore().load(
+                new File("../data/wikidata/countries/countries.model.json"));
+        var regions = model.findClass("Country").fields().stream()
+                .filter(field -> field.name().equals("regions")).findFirst().orElseThrow();
+        var binding = FieldSourceBindings.binding(regions, SourceBindingSlot.PRIMARY_FIELD_VALUE);
+        var resolve = ModelSourceExecutionPlan.resolver(model, Datasources.standard());
+
+        assertEquals("Source: Regions of a country", ValidationPanel.configuredSource(
+                regions.mapping(), binding, "Source: ", "Not configured in ModelBuilder", resolve));
     }
 
     @Test void baseTypeCountIncludesSubtypeInstances() {

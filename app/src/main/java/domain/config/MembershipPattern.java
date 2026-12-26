@@ -490,6 +490,10 @@ public enum MembershipPattern {
             return AGGREGATED;
         }
         if (clazz.classKind() == ClassKind.GRAPH) return GRAPH;
+        if (ConfiguredLookup.namesLookup(clazz.declaredPopulationSource())) {
+            int types = WikidataTypeLookup.types(clazz.declaredPopulationSource()).size();
+            return types > 1 ? MULTI_TYPE : types == 1 ? SINGLE_TYPE : UNCONFIGURED;
+        }
         EntityBound membership = clazz.membership();
         String pid = clean(membership.relationPid());
         boolean seeded = !clazz.seedQids().isEmpty();
@@ -524,6 +528,8 @@ public enum MembershipPattern {
      *  single-argument {@link #describe(GeneratedClassModel)}. */
     public static String describe(
             GeneratedClassModel clazz, GeneratedProjectModel project) {
+        var lookup = clazz == null ? null : WikidataTypeLookup.of(project, clazz.declaredPopulationSource());
+        if (lookup != null) return lookup.displayName();
         MembershipPattern pattern = of(clazz, project);
         if (pattern == OWNED_COMPONENT) {
             // What the CLASS is, then where it is produced. "Owned by Person.fullname"
@@ -568,6 +574,9 @@ public enum MembershipPattern {
         MembershipPattern p = of(clazz);
         if (clazz == null) {
             return p.label;
+        }
+        if (ConfiguredLookup.namesLookup(clazz.declaredPopulationSource())) {
+            return p.label + " (" + WikidataTypeLookup.types(clazz.declaredPopulationSource()).size() + " selected)";
         }
         EntityBound membership = clazz.membership();
         if (membership.fromValues()) return "Wikidata — " + membership.describe();

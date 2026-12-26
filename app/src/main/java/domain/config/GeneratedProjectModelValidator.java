@@ -1,5 +1,7 @@
 package domain.config;
 
+import domain.datasource.api.SourceBindingSlot;
+
 import objectview.field.TypedMapEntries;
 
 import domain.datasource.Datasources;
@@ -76,34 +78,38 @@ public final class GeneratedProjectModelValidator {
         validateDependencyCycles(project, problems);
         FieldSourceBindings.datasourceConfigurationProblems(project).forEach(problem ->
                 problems.add(Problem.error(problem.location(), problem.message())));
-        var datasources = domain.datasource.Datasources.standard();
+        var installed = domain.datasource.Datasources.standard();
+        domain.datasource.api.DatasourceRegistry projectRegistry;
+        try {
+            projectRegistry = ModelSourceExecutionPlan.registryFor(project, installed);
+        } catch (IllegalArgumentException invalid) {
+            problems.add(Problem.error(project.name(), invalid.getMessage()));
+            return new ValidationResult(problems);
+        }
         for (DatasourceClass declaration : project.datasourceClasses()) {
-            if (declaration.name().isBlank() || declaration.methodIds().isEmpty()
+            if (declaration.name().isBlank()
                     || declaration.methodIds().stream().distinct().count() != declaration.methodIds().size()) {
                 problems.add(Problem.error(declaration.name(), "A datasource class needs a name and distinct methods."));
             }
             if (declaration.instanceFieldIds().stream().distinct().count() != declaration.instanceFieldIds().size()
-                    || declaration.instanceFieldIds().size() != declaration.instanceFields(datasources).size()) {
+                    || declaration.instanceFieldIds().size() != declaration.instanceFields(projectRegistry).size()) {
                 problems.add(Problem.error(declaration.name(), "Choose distinct instance fields supplied by its factory methods."));
             }
             for (var method : declaration.methods()) {
-                if (datasources.operation(declaration.providerId(), method.operationId(), DatasourceOperation.class)
-                        .flatMap(DatasourceOperation::methodDeclaration).isEmpty()) {
-                    problems.add(Problem.error(declaration.name(), "Unknown datasource method " + method.reference() + "."));
-                } else {
-                    try {
-                        method.resolve(datasources, DatasourceOperation.class);
-                    } catch (IllegalArgumentException invalid) {
-                        problems.add(Problem.error(declaration.name() + "." + method, invalid.getMessage()));
+                try {
+                    if (method.resolve(projectRegistry, DatasourceOperation.class).methodDeclaration().isEmpty()) {
+                        problems.add(Problem.error(declaration.name(), "Unknown datasource method " + method.reference() + "."));
                     }
+                } catch (IllegalArgumentException | IllegalStateException invalid) {
+                    problems.add(Problem.error(declaration.name() + "." + method, invalid.getMessage()));
                 }
             }
         }
-        FieldSourceCompatibility.placementProblems(project, datasources).forEach(problem ->
+        FieldSourceCompatibility.placementProblems(project, projectRegistry).forEach(problem ->
                 problems.add(Problem.error(problem.location(), problem.message())));
         // A warning, not an error: errors refuse Save model, and a half-finished edit
         // must stay savable. Generate refuses the same mismatch when it compiles the plan.
-        FieldSourceCompatibility.problems(project, datasources)
+        FieldSourceCompatibility.problems(project, installed)
                 .forEach(problem -> problems.add(
                         Problem.warning(problem.location(), problem.message())));
 
@@ -114,11 +120,10 @@ public final class GeneratedProjectModelValidator {
             }
 
             validateClassReferences(project, clazz, references, acquiring, problems);
-            validatePopulationRecipe(clazz, problems);
             for (var field : clazz.fields()) {
                 if (!OnDemandFields.isOnDemand(field)) continue;
                 try {
-                    OnDemandFields.validate(project, clazz, field, OnDemandFields.binding(field), datasources);
+                    OnDemandFields.validate(project, clazz, field, OnDemandFields.binding(field), installed);
                 } catch (IllegalArgumentException | IllegalStateException invalid) {
                     problems.add(Problem.error(clazz.className() + "." + field.name(), invalid.getMessage()));
                 }
@@ -206,7 +211,7 @@ public final class GeneratedProjectModelValidator {
                             : "The selected target class " + target + " must have an exact selected population."));
                 }
             }
-            validateQualifierConditions(clazz, problems);
+            validateQualifierConditions(project, clazz, problems);
             validateRankedRelatedFields(project, clazz, problems);
             validateArticlePassageInstances(project, clazz, problems);
             validateArticleTableRowInstances(project, clazz, problems);
@@ -332,7 +337,7 @@ public final class GeneratedProjectModelValidator {
                     != domain.datasource.api.PreparedSourceOperation.Execution.ACQUIRE) {
                 problems.add(Problem.error(clazz.className(), prepared.description()));
             }
-        } catch (IllegalArgumentException invalid) {
+        } catch (IllegalArgumentException | IllegalStateException invalid) {
             problems.add(Problem.error(clazz.className(), invalid.getMessage()));
         }
     }
@@ -916,28 +921,21 @@ public final class GeneratedProjectModelValidator {
         }
     }
 
-    private static void validatePopulationRecipe(GeneratedClassModel clazz, List<Problem> problems) {
-        var recipe = clazz.populationRecipe();
-        if (recipe == null) return;
-        var membership = clazz.membership();
-        boolean usesTypes = !membership.bounded() || MembershipPattern.INSTANCE_OF.equals(membership.relationPid())
-                && !membership.fromValues() && membership.qualifierCondition() == null;
-        if (recipe.input() != PopulationRecipe.Input.WIKIDATA_TYPE || clazz.classKind() != ClassKind.SOURCE
-                || clazz.materializedByTransformation() || ClassSourceBindings.alternativePopulationSource(clazz) != null
-                || !usesTypes || !clazz.seedQids().isEmpty() || clazz.populationHierarchy() != null
-                || !clazz.populationAncestorQids().isEmpty()) {
-            problems.add(Problem.error(clazz.className(), "This recipe needs a class population defined by Wikidata types."));
-        }
-    }
-
     /** A qualifier condition applies only where a reader can select the field's own statements. */
-    private static void validateQualifierConditions(
+    private static void validateQualifierConditions(GeneratedProjectModel project,
             GeneratedClassModel owner, List<Problem> problems) {
         for (GeneratedFieldModel field : owner.fields()) {
             if (field == null) continue;
             FieldSourceMapping mapping = field.mapping();
             wikidata.QualifierCondition condition = mapping.qualifierCondition();
             String where = path(owner, field);
+            var binding = FieldSourceBindings.binding(field, SourceBindingSlot.PRIMARY_FIELD_VALUE);
+            var sharedLookup = RelatedObjectLookup.of(project, binding);
+            if (RelatedObjectLookup.namesLookup(binding)) {
+                String problem = sharedLookup == null ? "The bound related-object lookup is unavailable."
+                        : sharedLookup.bindingProblem(field, binding);
+                if (!problem.isEmpty()) problems.add(Problem.error(where, problem));
+            }
             if (mapping.includeRelatedSubclasses()
                     && (field.type() != FieldType.ENTITY || mapping.productionKind() != FieldProductionKind.CHILD_OBJECTS
                         || mapping.sourceType() != FieldSourceType.SPARQL || owner.reifiesStatements())) {
@@ -956,7 +954,7 @@ public final class GeneratedProjectModelValidator {
             }
             if (mapping.startingSubjects() != null) {
                 if (field.type() != FieldType.ENTITY || mapping.productionKind() != FieldProductionKind.CHILD_OBJECTS
-                        || mapping.sourceType() != FieldSourceType.SPARQL) {
+                        || mapping.sourceType() != FieldSourceType.SPARQL && sharedLookup == null) {
                     problems.add(Problem.error(where, "Starting instances apply to Wikidata related objects."));
                 }
                 if (!mapping.allowedTypeQids().isEmpty()) {
@@ -970,10 +968,6 @@ public final class GeneratedProjectModelValidator {
                         problems.add(Problem.error(where, "The types to keep for " + qid + " must have Wikidata QIDs."));
                     }
                 });
-            }
-            if (mapping.relatedPopulationRecipe() != null && (mapping.startingSubjects() == null
-                    || mapping.relatedPopulationRecipe().input() != PopulationRecipe.Input.STARTING_INSTANCE)) {
-                problems.add(Problem.error(where, "A related population recipe needs a starting-instance input."));
             }
             if (condition == null) continue;
             if (!condition.complete()) {

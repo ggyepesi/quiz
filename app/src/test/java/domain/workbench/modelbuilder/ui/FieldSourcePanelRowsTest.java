@@ -29,7 +29,7 @@ import domain.config.GeneratedProjectModelStore;
 import domain.config.StatementClassSource;
 import domain.config.StatementFieldSemantics;
 import domain.config.OwnedFieldSource;
-import domain.config.PopulationRecipe;
+import domain.config.RelatedObjectLookup;
 
 import javax.swing.JComponent;
 import javax.swing.JButton;
@@ -64,6 +64,33 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * held the label, so nothing could be hidden and there was no visible set to assert.
  */
 class FieldSourcePanelRowsTest {
+
+    @Test void theAllowedWikidataValuesAreVisibleAndEditedOnlyOnApply() throws Exception {
+        var model = new GeneratedProjectModelStore().load(
+                new java.io.File("../data/wikidata/countries/countries.model.json"));
+        var field = model.findClass("Region").fields().stream()
+                .filter(candidate -> candidate.name().equals("territorialStatus")).findFirst().orElseThrow();
+        javax.swing.SwingUtilities.invokeAndWait(() -> {
+            var panel = new FieldSourcePanel();
+            panel.setProjectModel(model);
+            panel.edit(field);
+            var values = named(panel, WikidataIdListEditor.class, "field.source.allowedWikidataValues");
+            assertTrue(values.isVisible());
+            assertEquals(List.of("Q15239622"), values.shownIds());
+            assertFalse(panel.hasUnappliedEdits());
+
+            values.draftField().setText("Q43263");
+            values.addButton().doClick();
+            assertEquals(Set.of("Q15239622"), field.mapping().allowedQids());
+            assertTrue(panel.hasUnappliedEdits());
+            assertTrue(panel.applyUnappliedEdits());
+            assertEquals(Set.of("Q15239622", "Q43263"), field.mapping().allowedQids());
+
+            panel.edit(field);
+            assertEquals(List.of("Q15239622", "Q43263"), values.shownIds());
+            assertFalse(panel.hasUnappliedEdits());
+        });
+    }
 
     @Test void discoveryAddsTypesToTheRankedFieldDraftAndKeepsTheSavedOrderUntilApply() throws Exception {
         var model = new GeneratedProjectModelStore().load(
@@ -155,43 +182,41 @@ class FieldSourcePanelRowsTest {
         assertFalse(reopened.findClass("Region").membership().bounded());
     }
 
-    @Test void aNamedRegionsRecipeCanBeSavedReopenedAndUsedForAnotherCountry(@TempDir Path temp) throws Exception {
+    @Test void aSharedRegionsLookupCanBeReopenedAndUsedForAnotherCountry(@TempDir Path temp) throws Exception {
         var store = new GeneratedProjectModelStore();
         var original = store.load(Path.of("../data/wikidata/countries/countries.model.json").toFile());
         var originalCountry = original.findClass("Country");
         var originalRegions = originalCountry.fields().stream().filter(field -> field.name().equals("regions"))
                 .findFirst().orElseThrow();
-        var before = Map.copyOf(originalRegions.mapping().startingSubjects());
+        var initialSubjects = new java.util.LinkedHashMap<>(originalRegions.mapping().startingSubjects());
+        initialSubjects.remove("Q17");
+        originalRegions.mapping().startingSubjects(initialSubjects);
+        var before = Map.copyOf(initialSubjects);
         var signature = domain.build.DomainSave.signature(original);
         assertFalse(signature.isBlank());
-        var recipe = new PopulationRecipe("Country subdivisions", PopulationRecipe.Input.STARTING_INSTANCE);
+        var lookup = RelatedObjectLookup.of(original, originalRegions);
+        assertNotNull(lookup);
         javax.swing.SwingUtilities.invokeAndWait(() -> {
             var panel = new FieldSourcePanel();
             panel.showLocalFieldEditor();
-            panel.offerRelatedPopulationRecipeEditing();
-            panel.setProjectModel(original);
-            panel.edit(originalRegions);
-            assertTrue(panel.selectConfigurationDetail(domain.config.FieldConfigurationProjection.PRIMARY));
-            var starting = components(panel, StartingInstancesEditor.class).getFirst();
-            named(starting, WikidataIdListEditor.class, "field.source.startingSubjects")
-                    .idList().setSelectedValue("Q183", true);
-            assertEquals("Q183", starting.selectedSubject());
-            assertTrue(named(starting, JButton.class, "field.source.savePopulationRecipe").isEnabled());
-            var form = PopulationRecipeEditor.form(PopulationRecipe.Input.STARTING_INSTANCE,
-                    "regions", "Country", "Germany", "Choose the types to keep for each input after previewing.", null,
-                    saved -> starting.draftRecipe(saved, "Country"), () -> { });
-            var save = components(form, JButton.class).stream()
-                    .filter(button -> button.getText().equals("Save recipe to draft")).findFirst().orElseThrow();
-            named(form, JTextField.class, "populationRecipe.name").setText(recipe.name());
-            assertFalse(save.isEnabled(), "the input must be chosen explicitly");
-            named(form, JCheckBox.class, "populationRecipe.input").doClick();
-            assertTrue(save.isEnabled());
-            save.doClick();
-            assertEquals(recipe, starting.configuredRecipe());
+            var draft = original.copy();
+            var regions = draft.findClass("Country").fields().stream()
+                    .filter(field -> field.name().equals("regions")).findFirst().orElseThrow();
+            regions.mapping().sourceType(FieldSourceType.SPARQL);
+            regions.mapping().propertyPid("P150");
+            FieldSourceBindings.synchronizeForSave(draft);
+            panel.setProjectModel(draft);
+            panel.edit(regions);
+            var source = named(panel, JButton.class, "field.source.reads-from");
+            var choice = components(source.getComponentPopupMenu(), javax.swing.JMenu.class).stream()
+                    .filter(menu -> "RegionDiscovery".equals(menu.getText())).findFirst().orElseThrow().getItem(0);
+            choice.doClick();
+            assertNull(RelatedObjectLookup.of(draft, regions));
             assertTrue(panel.hasUnappliedEdits());
-            assertNull(originalRegions.mapping().relatedPopulationRecipe());
             assertTrue(panel.applyUnappliedEdits());
-            assertEquals(before, originalRegions.mapping().startingSubjects());
+            assertEquals(lookup, RelatedObjectLookup.of(draft, regions));
+            assertTrue(regions.mapping().propertyPid().isEmpty());
+            assertEquals(before, regions.mapping().startingSubjects());
         });
         Path savedModels = Path.of("../data/wikidata");
         for (String dependency : List.of("languages", "geography", "datasources")) {
@@ -204,7 +229,7 @@ class FieldSourcePanelRowsTest {
         var model = store.load(file);
         var country = model.findClass("Country");
         var regions = country.fields().stream().filter(field -> field.name().equals("regions")).findFirst().orElseThrow();
-        assertEquals(recipe, regions.mapping().relatedPopulationRecipe());
+        assertEquals(lookup, RelatedObjectLookup.of(model, regions));
         assertEquals(signature, domain.build.DomainSave.signature(model));
         var rule = FieldSourcePanel.relatedPopulationRule(model, country.className(), regions.name());
         var requests = new ArrayList<String>();
@@ -270,7 +295,7 @@ class FieldSourcePanelRowsTest {
             assertTrue(panel.selectConfigurationDetail(domain.config.FieldConfigurationProjection.PRIMARY));
             var button = named(panel, JButton.class, "field.source.previewRelatedTypes");
             assertTrue(button.isVisible() && button.isEnabled());
-            assertEquals("Use recipe and preview…", button.getText());
+            assertEquals("Choose instance and preview types…", button.getText());
             assertTrue(panel.startingInstancePreviewChoices().stream()
                     .anyMatch(choice -> choice.label().equals("Japan") && choice.value().equals("Q17")));
 
@@ -282,7 +307,7 @@ class FieldSourcePanelRowsTest {
             var expected = new java.util.LinkedHashMap<>(before);
             expected.put("Q17", new StartingSubject("Japan", List.of("Q50337")));
             assertEquals(expected, regions.mapping().startingSubjects());
-            assertEquals(recipe, regions.mapping().relatedPopulationRecipe());
+            assertEquals(lookup, RelatedObjectLookup.of(model, regions));
         });
     }
 

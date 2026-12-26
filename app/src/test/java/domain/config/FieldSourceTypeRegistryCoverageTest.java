@@ -4,6 +4,7 @@ import domain.datasource.Datasources;
 import domain.datasource.api.BindingScope;
 import domain.datasource.api.DatasourceOperation;
 import domain.datasource.api.DatasourceProvider;
+import domain.datasource.api.SourceBinding;
 import domain.datasource.api.SourceBindingSlot;
 import org.junit.jupiter.api.Test;
 
@@ -12,6 +13,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.function.Function;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -137,24 +139,25 @@ class FieldSourceTypeRegistryCoverageTest {
 
     private static void checkProject(String model, GeneratedProjectModel project,
             List<String> failures) {
+        var resolve = ModelSourceExecutionPlan.resolver(project, Datasources.standard());
         for (GeneratedClassModel clazz : project.classes()) {
             if (clazz == null) continue;
             for (GeneratedFieldModel field : clazz.fields()) {
-                checkField(model, clazz.className(), "", field, failures);
+                checkField(model, clazz.className(), "", field, resolve, failures);
             }
         }
     }
 
     private static void checkField(String model, String owner, String parent,
-            GeneratedFieldModel field, List<String> failures) {
+            GeneratedFieldModel field, Function<SourceBinding, DatasourceOperation> resolve, List<String> failures) {
         if (field == null) return;
         String path = parent.isBlank() ? field.name() : parent + "." + field.name();
         checkMapping(model, owner + "." + path, field.mapping(),
-                field.sourceBindings(), SourceBindingSlot.PRIMARY_FIELD_VALUE, failures);
+                field.sourceBindings(), SourceBindingSlot.PRIMARY_FIELD_VALUE, resolve, failures);
         if (field.fallbackMapping() != null) {
             checkMapping(model, owner + "." + path + " fallback",
                     field.fallbackMapping(), field.sourceBindings(),
-                    SourceBindingSlot.FALLBACK_FIELD_VALUE, failures);
+                    SourceBindingSlot.FALLBACK_FIELD_VALUE, resolve, failures);
         }
         for (OwnedFieldSource override : field.ownedFieldSources()) {
             if (override == null) continue;
@@ -162,21 +165,21 @@ class FieldSourceTypeRegistryCoverageTest {
                     + "." + override.fieldPath();
             checkMapping(model, site, override.mapping(),
                     override.sourceBindings(), SourceBindingSlot.PRIMARY_FIELD_VALUE,
-                    failures);
+                    resolve, failures);
             if (override.fallbackMapping() != null) {
                 checkMapping(model, site + " fallback", override.fallbackMapping(),
                         override.sourceBindings(),
-                        SourceBindingSlot.FALLBACK_FIELD_VALUE, failures);
+                        SourceBindingSlot.FALLBACK_FIELD_VALUE, resolve, failures);
             }
         }
         for (GeneratedFieldModel child : field.fields()) {
-            checkField(model, owner, path, child, failures);
+            checkField(model, owner, path, child, resolve, failures);
         }
     }
 
     private static void checkMapping(String model, String location,
-            FieldSourceMapping mapping, List<domain.datasource.api.SourceBinding> bindings,
-            SourceBindingSlot slot, List<String> failures) {
+            FieldSourceMapping mapping, List<SourceBinding> bindings,
+            SourceBindingSlot slot, Function<SourceBinding, DatasourceOperation> resolve, List<String> failures) {
         assertNotNull(mapping, location);
         FieldSourceBindings.LegacySourceCoverage coverage =
                 FieldSourceBindings.coverage(mapping.sourceType());
@@ -192,7 +195,7 @@ class FieldSourceTypeRegistryCoverageTest {
             return;
         }
         if (coverage.kind() != FieldSourceBindings.LegacySourceKind.REGISTRY_BINDING) return;
-        List<domain.datasource.api.SourceBinding> chosen = bindings.stream()
+        List<SourceBinding> chosen = bindings.stream()
                 .filter(binding -> binding != null && binding.target().slot()
                         == slot)
                 .toList();
@@ -202,7 +205,7 @@ class FieldSourceTypeRegistryCoverageTest {
             return;
         }
         try {
-            chosen.getFirst().resolve(Datasources.standard());
+            resolve.apply(chosen.getFirst());
         } catch (RuntimeException unresolved) {
             failures.add(model + " — " + location + " — " + unresolved.getMessage());
         }

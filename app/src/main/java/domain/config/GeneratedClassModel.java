@@ -114,11 +114,8 @@ public class GeneratedClassModel {
     private EntityBound membership = EntityBound.unbounded();
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    private PopulationRecipe populationRecipe;
 
-    public PopulationRecipe populationRecipe() { return populationRecipe; }
 
-    public void populationRecipe(PopulationRecipe recipe) { populationRecipe = recipe; }
 
     private final List<GeneratedFieldModel> fields = new ArrayList<>();
     private final List<String> seedQids = new ArrayList<>();
@@ -296,7 +293,6 @@ public class GeneratedClassModel {
             case STATEMENT -> {
                 aggregateSource = null;
                 graphSource = null;
-                populationRecipe = null;
             }
             case OWNED -> {
                 aggregateSource = null;
@@ -321,7 +317,6 @@ public class GeneratedClassModel {
     public void clearIndependentPopulation() {
         statementSource(null);
         populationSource = null;
-        populationRecipe = null;
         if (populationHierarchy != null) {
             populationHierarchy = null;
             populationAncestorQids = List.of();
@@ -511,11 +506,8 @@ public class GeneratedClassModel {
     }
 
     /**
-     * This class's membership, or the base's when it declares none.
-     *
-     * <p>The same rule as {@link #effectiveInstanceMapping}, and asked of the same
-     * thing: a class HAS its own membership when its bound is bounded. That used to be
-     * read off whether one of three fields was blank.
+     * This class's bound method or membership triple, or the base's membership
+     * when the class declares neither.
      */
     public EntityBound effectiveMembership(GeneratedProjectModel project) {
         return effectiveMembership(project, new java.util.HashSet<>());
@@ -523,6 +515,15 @@ public class GeneratedClassModel {
 
     /** A superclass cycle is the validator's to report; the walk stops where it would repeat. */
     private EntityBound effectiveMembership(GeneratedProjectModel project, java.util.Set<GeneratedClassModel> visited) {
+        if (ConfiguredLookup.namesLookup(declaredPopulationSource())) {
+            var lookup = WikidataTypeLookup.of(project, declaredPopulationSource());
+            try {
+                return lookup == null ? EntityBound.unbounded() : lookup.membership(declaredPopulationSource());
+            } catch (IllegalArgumentException incomplete) {
+                // The source binding's validator names the missing or invalid arguments.
+                return EntityBound.unbounded();
+            }
+        }
         if (materializedByTransformation() || ownedClass() || membership().bounded()
                 || baseClassName.isEmpty() || project == null || !visited.add(this)) {
             return membership();
@@ -653,6 +654,7 @@ public class GeneratedClassModel {
         // population always comes from owning fields, never from the base's query.
         if (materializedByTransformation() || ownedClass()
                 || membership().bounded()
+                || ConfiguredLookup.namesLookup(declaredPopulationSource())
                 || baseClassName.isEmpty()
                 || project == null) {
             return instanceMapping;
@@ -712,11 +714,6 @@ public class GeneratedClassModel {
         copy.graphSource = graphSource == null ? null : graphSource.copy();
         copy.instanceMapping.copyFrom(instanceMapping);
         copy.membership = membership();   // immutable, so shared rather than cloned
-        copy.populationRecipe = populationRecipe;
-        // Shared for the same reason as membership above: a record whose lists are
-        // copied on construction and whose tests are records too, so a copy cannot
-        // edit the original through it. Adding a mutable field to that record is
-        // what would break this line, not this line itself.
         copy.seedQids.addAll(seedQids);
         copy.populationAncestorQids = populationAncestorQids;
         copy.populationHierarchy = populationHierarchy;

@@ -19,6 +19,7 @@ import domain.workbench.execution.ui.BuildProjectWorkflow;
 import domain.transform.DynamicViewable;
 import objectview.view.SearchableView;
 import domain.datasource.api.ConfigurationElement;
+import domain.config.ModelSourceExecutionPlan;
 import domain.datasource.Datasources;
 import domain.config.MembershipPattern;
 import domain.config.OwnedComponentSite;
@@ -267,7 +268,7 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
             return;
         }
         try {
-            var operation = (WikipediaGroupSource) template.groupSourceBinding().resolve(Datasources.standard());
+            var operation = (WikipediaGroupSource) ModelSourceExecutionPlan.resolve(project, template.groupSourceBinding());
             groupPreviewRunner.runOnCompletion(operation.query(template.groupSource(), members), result -> {
                 if (projectModel != project || selected != template) return;
                 var cards = new java.util.ArrayList<DynamicViewable>();
@@ -595,6 +596,7 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
         Consumer<Object> destination = consumer == null ? ignored -> { } : consumer;
         datasourceDeclaration.onNavigate(destination);
         fieldSourcePanel.onDatasourceMethod(destination::accept);
+        classSourcePanel.onDatasourceMethod(destination::accept);
         Consumer<ConfigurationReferenceInventory.Site> navigate = site -> {
             Object resolved = ConfigurationReferenceInventory.resolve(projectModel, site);
             if (resolved instanceof ConfigurationReferenceInventory.BindingSite binding) {
@@ -645,14 +647,12 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
         configurationAccess = ConfigurationAccess.UNIFIED_WORKBENCH;
         classSourcePanel.deferClassEdits();
         classSourcePanel.offerMembershipTypePreview();
-        classSourcePanel.offerPopulationRecipeEditing();
         statementSourcePanel.deferClassEdits();
         ownedClassPanel.deferClassEdits();
         aggregateClassPanel.deferClassEdits();
         graphConstraintsPanel.deferClassEdits();
         classSourcePanel.transformationEditor(fields, transformationApplied);
         fieldSourcePanel.showLocalFieldEditor();
-        fieldSourcePanel.offerRelatedPopulationRecipeEditing();
         configureLocalEditor("Use Actions and results to check the applied configuration.");
     }
 
@@ -978,7 +978,7 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
             previewGroups.setVisible(selected instanceof GroupTemplate candidate && candidate.groupSource() != null);
             if (selected instanceof GroupTemplate template && template.groupSource() != null) {
                 var binding = template.groupSourceBinding();
-                var operation = binding.resolve(Datasources.standard());
+                var operation = ModelSourceExecutionPlan.resolve(projectModel, binding);
                 var member = template.memberClass(projectModel);
                 groupTemplateSummary.setText(template.name() + "\n\nDescription class: Void"
                         + "\nMember class: " + (member == null ? template.memberClassName() : member.className())
@@ -995,7 +995,7 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
                             : "\nGroup for empty values: " + template.unmatchedGroupName()));
             } else if (selected instanceof GroupTemplate template && template.acquisition() != null) {
                 var acquisition = template.acquisition();
-                var registry = domain.datasource.Datasources.standard();
+                var registry = ModelSourceExecutionPlan.registryFor(projectModel, Datasources.standard());
                 var source = new StringBuilder(template.name())
                         .append("\n\nDescription class: Void")
                         .append("\nMember class: ").append(template.memberClassName());

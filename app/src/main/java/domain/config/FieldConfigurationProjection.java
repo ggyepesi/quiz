@@ -140,7 +140,7 @@ public final class FieldConfigurationProjection {
                 String siteName = contextName(target);
                 var override = OwnedFieldSources.override(OwnedFieldSources.ownershipField(project, site), path);
                 String key = contextKey(project, target);
-                var advanced = advancedSource(owner, path, key + "/", target, null, registry, draft, List.of());
+                var advanced = advancedSource(project, owner, path, key + "/", target, null, registry, draft, List.of());
                 List<ConfigurationNode> children = advanced == null ? List.of() : List.of(advanced);
                 if (override != null) {
                     result.add(node(owner, path, key, ConfigurationNode.Kind.STORED_CONFIGURATION,
@@ -215,7 +215,7 @@ public final class FieldConfigurationProjection {
                     : bindingNode(project, owner, path, category.getFirst(), registry, CATEGORY,
                             "Category relation: ", false));
         }
-        var advanced = advancedSource(owner, path, keyPrefix, sourceContext, primarySite, registry, draft,
+        var advanced = advancedSource(project, owner, path, keyPrefix, sourceContext, primarySite, registry, draft,
                 availableSites);
         if (advanced != null) children.add(advanced);
         return node(owner, path, keyPrefix + "produced-by",
@@ -223,7 +223,8 @@ public final class FieldConfigurationProjection {
                 sourceContext.contextual() ? sourceContext : null, children);
     }
 
-    private static ConfigurationNode advancedSource(GeneratedClassModel owner, String path, String keyPrefix,
+    private static ConfigurationNode advancedSource(GeneratedProjectModel project, GeneratedClassModel owner,
+            String path, String keyPrefix,
             SourceBindingTarget context, ConfigurationReferenceInventory.BindingSite primary,
             DatasourceRegistry registry, SourceDraft draft, List<ConfigurationNode> sites) {
         if (draft == null) return null;
@@ -232,7 +233,8 @@ public final class FieldConfigurationProjection {
         List<ConfigurationElement> settings = List.of();
         if (recipe != null) {
             try {
-                var operation = registry.require(recipe.providerId(), recipe.operationId(), DatasourceOperation.class);
+                var operation = ModelSourceExecutionPlan.registryFor(project, registry)
+                        .require(recipe.providerId(), recipe.operationId(), DatasourceOperation.class);
                 if (operation.hasAdvancedSettings()) {
                     settings = operation.configurationElements(new SourceBinding(context, recipe)).stream()
                             .filter(ConfigurationElement::advanced).toList();

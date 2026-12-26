@@ -2,6 +2,7 @@ package domain.workbench.modelbuilder.ui;
 
 import domain.datasource.api.SourceRecipe;
 import domain.config.ClassSourceBindings;
+import domain.config.ConfiguredLookup;
 import domain.config.GeneratedClassModel;
 
 /** Shared eligibility rule for actions that write Wikidata membership. */
@@ -15,6 +16,9 @@ final class PopulationSourceEditing {
      */
     static String wikidataMembershipRefusal(GeneratedClassModel clazz) {
         SourceRecipe other = ClassSourceBindings.alternativePopulationSource(clazz);
+        if (ConfiguredLookup.namesLookup(other)) {
+            return "Open Population and choose a type to preview it with this class's datasource method.";
+        }
         return other == null ? ""
                 : "This class's population comes from " + other.providerId() + " — "
                         + other.operationId() + ". Choose \"Wikidata — population triple\" "

@@ -468,30 +468,26 @@ or a criterion that puts known values first. Missing values sort last for
 their field within any group of candidates tied on the preceding criteria.
 A starting instance without a type list uses the remaining criteria. A field
 that holds one related object keeps the first result.</p>
-<p>For a related population such as <strong>Country → Regions</strong>, the field defines the
-relationship once. Under <strong>Starting instances</strong>, choose <strong>Choose instance and preview
-types…</strong> and search the loaded Country cards by name. The preview shows Wikidata types,
-candidate counts and examples before the per-instance type filter and ranking. Add the
-selected types to the field draft, then press <strong>Apply</strong>. The saved application pairs
-the selected instance's identity with the chosen types. Counts are for direct types.
-With subclasses included, keeping a type can also keep candidates of its subtypes.</p>
-<p>In Unified Workbench, configure and select one country under <strong>Starting instances</strong>,
-then click <strong>Save as recipe…</strong>. Name the recipe, mark <strong>Country</strong> as its input,
-and choose <strong>Save recipe to draft</strong>. <strong>Apply field source</strong> applies it and the
-normal project save keeps it for reopening. The field owns the lookup and the
-recipe uses those settings. With <strong>Use recipe and preview…</strong>, pick another loaded
-country by name, review its subdivision types, then add the selected types to the
-draft. Each country keeps its own choice of types. Adding a name to the lookup
-does not change the saved instances.</p>
-<p>For a Wikidata class population such as <strong>Geography → BodyOfWater</strong>, choose
-<strong>Save as recipe…</strong> under <strong>Population</strong>, name the recipe and mark <strong>Wikidata
-type</strong> as its input. Choose <strong>Save recipe to draft</strong>, then <strong>Apply class settings</strong>.
-The normal project save keeps the recipe with the class. Choose <strong>Use recipe and
-preview…</strong> and search Wikidata by name for a type such as Bay or Gulf. The preview
-shows records for that type using the class's filters, ranking and limit, up to
-200 preview rows. Choose <strong>Add type to draft</strong> to extend the type list, then
-<strong>Apply class settings</strong>. Bay and Gulf are already in Geography's list and can
-be previewed again. The same preview is available before naming a recipe.</p>
+<p>For <strong>Country → Regions</strong>, the shared <strong>Regions of a country</strong> method is under
+<strong>Datasource classes → RegionDiscovery</strong>. Open the method to see its relationship,
+statement filter, additional relationship, and <strong>Used by</strong> links. Its name can change
+without changing the fields bound to it. To author one, edit a Wikidata datasource
+class and add a related-object lookup. A saved model can share the class through
+<strong>Import class</strong>, where the imported declaration is read-only.</p>
+<p>In a related-object field, choose the method under <strong>From</strong>. The field supplies the
+starting instances and the types to keep for each one. Under <strong>Starting instances</strong>,
+choose <strong>Choose instance and preview types…</strong> and search the loaded cards by name.
+The preview shows candidates and their direct Wikidata types using the same
+relationships and exclusions as Generate. Add the types to the draft, then apply
+the field settings. Countries keeps separate choices for each country.</p>
+<p>For <strong>Geography → BodyOfWater</strong>, the <strong>Waters by Wikidata type</strong> method is under
+<strong>Datasource classes → WaterDiscovery</strong>. It owns the P31 membership rule and
+whether subclasses match. <strong>BodyOfWater → Population</strong> supplies the selected
+types and keeps the class's ranking, filters and limit. Choose <strong>Choose type and
+preview members…</strong> and search Wikidata for Bay, Gulf, or another type. The preview
+runs the method for just that type, showing up to 200 rows. Choose <strong>Add type to
+draft</strong>, then <strong>Apply class settings</strong>. Bay and Gulf are already selected, so their
+previews offer inspection of the members.</p>
 <p><strong>Largest Settlements</strong> ranks cities before towns and other settlements. Within
 each type it ranks by population descending, with unknown population last.
 <strong>Generate</strong> and <strong>Preview</strong> use this order while acquiring candidates. During

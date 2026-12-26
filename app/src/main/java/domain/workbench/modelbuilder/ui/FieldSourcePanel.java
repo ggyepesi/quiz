@@ -1,5 +1,7 @@
 package domain.workbench.modelbuilder.ui;
 
+import domain.config.RelatedObjectLookup;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import domain.DomainSchemas;
 import domain.build.FieldSourceTargeting;
@@ -194,7 +196,10 @@ public class FieldSourcePanel extends JPanel {
      *  A heading shows exactly when one of its rows applies to the selected recipe. */
     private final Map<JComponent, List<FormRow>> evidenceHeadingRows = new java.util.LinkedHashMap<>();
     private FormRow sourceContextRow;
+    private FormRow statementQualifierRow;
+    private FormRow valueLanguageRow;
     private FormRow qualifierConditionRow;
+    private FormRow allowedEntityValuesRow;
     private FormRow startingSubjectsRow;
     private FormRow relatedLimitRow;
     private FormRow relatedRankingRow;
@@ -334,6 +339,9 @@ public class FieldSourcePanel extends JPanel {
     // those whose qualifier has one of the allowed values. Both blank = all of them.
     private final JTextField conditionQualifierField = new JTextField(6);
     private final JTextField conditionValuesField = new JTextField(14);
+    private final JTextField allowedEntityValueIds = new JTextField();
+    private final WikidataIdListEditor allowedEntityValues =
+            new WikidataIdListEditor(allowedEntityValueIds, WikidataIdListEditor.Kind.QID);
     // The condition's form: the qualifier has one of the values, or is absent.
     private static final String CONDITION_ONE_OF = "is one of";
     private static final String CONDITION_ABSENT = "is absent";
@@ -676,12 +684,17 @@ public class FieldSourcePanel extends JPanel {
         onDemandForm.setVisible(productionBox.getSelectedItem() == FieldProductionKind.ON_DEMAND);
         onDemandOperation.setEnabled(owningClass == null || !owningClass.isImported());
         refreshOnDemandMethod();
-        reloadFieldButton.setVisible(acquired && !fieldEditsOnly);
-        applicable(qualifierConditionRow, acquired
+        boolean sharedLookup = selectedRelatedLookup() != null;
+        reloadFieldButton.setVisible(acquired && !fieldEditsOnly && !sharedLookup);
+        applicable(statementQualifierRow, !sharedLookup);
+        applicable(valueLanguageRow, !sharedLookup);
+        applicable(qualifierConditionRow, acquired && !sharedLookup
                 && (owningClass == null || !owningClass.reifiesStatements()));
+        refreshAllowedEntityValues();
         boolean relatedObjects = acquired && productionBox.getSelectedItem() == FieldProductionKind.CHILD_OBJECTS
                 && selectedSourceType() == FieldSourceType.SPARQL;
-        applicable(startingSubjectsRow, relatedObjects);
+        startingInstances.sharedLookup(sharedLookup);
+        applicable(startingSubjectsRow, relatedObjects || sharedLookup);
         applicable(relatedLimitRow, relatedObjects && shapeBox.getSelectedItem() == FieldCardinality.COLLECTION);
         applicable(relatedRankingRow, relatedObjects);
         applicable(additionalRankedCandidatesRow, relatedObjects && ranksAdditionalCandidates());
@@ -767,7 +780,6 @@ public class FieldSourcePanel extends JPanel {
         editable &= !inspectingSavedField;
         allowsImportedSourceOverrides = allowsSiteEdits && !inspectingSavedField;
         EditableComponents.setEditable(this, editable);
-        startingInstances.setRecipeEditingEnabled(editable);
         relatedRanking.setEditingEnabled(editable);
         if (editable) refreshRecipeShapeAccess();
         refreshImportedSourceEditability();
@@ -876,6 +888,7 @@ public class FieldSourcePanel extends JPanel {
 
     public void setProjectModel(GeneratedProjectModel projectModel) {
         this.projectModel = projectModel;
+        refreshReadingChoices();
         refreshConfigurationTree();
     }
 
@@ -1187,6 +1200,8 @@ public class FieldSourcePanel extends JPanel {
         onDemandOperation.show(demand == null ? null : demand.recipe());
         onDemandResultView = field.resultView();
         FieldSourceMapping m = field.mapping();
+        allowedEntityValueIds.setText(String.join(" ", m.allowedQids()));
+        allowedEntityValues.draftField().setText("");
         var unionFilter = m.unionMemberFilter();
         unionFilterField.setText(unionFilter == null ? "" : unionFilter.field());
         unionFilterValue.setText(unionFilter == null ? "" : unionFilter.value());
@@ -1215,8 +1230,6 @@ public class FieldSourcePanel extends JPanel {
         startingInstances.edit(m.startingSubjects(), m.allowedTypeQids(),
                 m.includeRelatedSubclasses(), m.excludedTypeQids());
         var owner = ownerClass();
-        startingInstances.draftRecipe(m.relatedPopulationRecipe(),
-                owner == null ? "" : owner.className());
         relatedRanking.show(m.relatedRanking(), List.of());
         startingInstances.showTypeOrder(hasRankedType());
         showRankedCandidates(m.additionalRankedCandidates());
@@ -1317,8 +1330,7 @@ public class FieldSourcePanel extends JPanel {
         GeneratedClassModel owner = ownerClass();
         SourceBindingTarget target = primaryFieldTarget(owner);
         domain.datasource.api.SourceBinding binding = new domain.datasource.api.SourceBinding(target, recipe);
-        domain.datasource.api.DatasourceOperation operation = recipe.resolve(
-                datasources, domain.datasource.api.BindingScope.FIELD_VALUE);
+        var operation = ModelSourceExecutionPlan.resolve(projectModel, binding, datasources);
         domain.config.FieldSourceCompatibility.requireCompatible(
                 binding, operation, field.type(), field.cardinality().isCollection());
         domain.datasource.api.SourceExecutionPlan.prepareStep(binding, operation, ignored -> null);
@@ -1421,23 +1433,6 @@ public class FieldSourcePanel extends JPanel {
         startingInstances.offerTypePreview(runner == null ? null : this::chooseStartingInstanceToPreview);
     }
 
-    void offerRelatedPopulationRecipeEditing() {
-        startingInstances.offerRecipeEditing(this::saveRelatedPopulationRecipe);
-    }
-
-    private void saveRelatedPopulationRecipe() {
-        var owner = ownerClass();
-        String example = startingInstances.selectedSubject();
-        if (owner == null || owner.isImported() || inspectingSavedField || example == null) return;
-        try {
-            relatedPopulationDraftRule(owner);
-            String exampleLabel = configuredStartingSubjects().get(example).label();
-            startingInstances.openRecipe(field.name(), exampleLabel.isBlank() ? example : exampleLabel);
-        } catch (IllegalArgumentException incomplete) {
-            Dialogs.showMessage(this, incomplete.getMessage(), "Could not save recipe to draft", JOptionPane.WARNING_MESSAGE);
-        }
-    }
-
     private void chooseStartingInstanceToPreview() {
         var owner = ownerClass();
         var runner = relatedPreviewRunner;
@@ -1447,10 +1442,7 @@ public class FieldSourcePanel extends JPanel {
             startingInstances.previewStatus("Load " + owner.className() + " instances to choose by name, or add a QID.");
             return;
         }
-        var recipe = startingInstances.configuredRecipe();
-        String title = recipe == null ? "Preview types for " + owner.className() + "." + field.name()
-                : "Use recipe " + recipe.name();
-        SourceChoicePicker.choose(this, title,
+        SourceChoicePicker.choose(this, "Preview types for " + owner.className() + "." + field.name(),
                 "Search " + owner.className(), choices, "Choose a starting instance.", startingInstances.selectedSubject(),
                 null, id -> choices.stream().filter(choice -> choice.value().equals(id)).findFirst()
                         .ifPresent(choice -> previewStartingInstance(runner, owner, id, choice.label())));
@@ -1561,24 +1553,7 @@ public class FieldSourcePanel extends JPanel {
         datasourceOperationForm.classFields(this::siblingFieldNames);
         datasourceOperationForm.ownerImageFields(this::ownerImageFieldNames);
         datasourceOperationForm.onOpenAdvanced(() -> configurationTree().selectDetail(FieldConfigurationProjection.ADVANCED));
-        var legacyOperations = FieldSourceBindings.sourceTypeCoverage();
-        var registeredOperations = datasourceOperationForm.choices();
-        for (var provider : datasources.providers()) {
-            for (var operation : provider.operations()) {
-                var legacy = legacyOperations.stream()
-                        .filter(coverage -> coverage.providerId().equals(provider.id())
-                                && coverage.operationId().equals(operation.id())).findFirst();
-                if (legacy.isPresent()) {
-                    readsFrom.addChoice(provider.displayName(), readingChoice(legacy.get().sourceType(), null),
-                            operation.displayName());
-                } else if (registeredOperations.contains(new DatasourceOperationForm.Choice(provider, operation))) {
-                    readsFrom.addChoice(provider.displayName(),
-                            new ReadingChoice(FieldSourceType.DATASOURCE, provider.id(), operation.id()),
-                            operation.displayName());
-                }
-            }
-        }
-        readsFrom.addChoice("", readingChoice(FieldSourceType.MANUAL, null), "Manual");
+        refreshReadingChoices();
         introductionProjection.setName("field.source.introduction-projection");
         introductionProjection.describe(FieldSourcePanel::introductionLabel);
         introductionProjection.chooseOneUsing(() -> {
@@ -1596,6 +1571,47 @@ public class FieldSourcePanel extends JPanel {
         infoboxKey.onChange(this::refreshReadingControls);
     }
 
+    private void refreshReadingChoices() {
+        var selected = readsFrom.getSelectedItem();
+        readsFrom.clearChoices();
+        var legacyOperations = FieldSourceBindings.sourceTypeCoverage();
+        var registeredOperations = datasourceOperationForm.choices();
+        for (var provider : datasources.providers()) {
+            for (var operation : provider.operations()) {
+                var legacy = legacyOperations.stream()
+                        .filter(coverage -> coverage.providerId().equals(provider.id())
+                                && coverage.operationId().equals(operation.id())).findFirst();
+                if (legacy.isPresent()) {
+                    readsFrom.addChoice(provider.displayName(), readingChoice(legacy.get().sourceType(), null),
+                            operation.displayName());
+                } else if (registeredOperations.contains(new DatasourceOperationForm.Choice(provider, operation))) {
+                    readsFrom.addChoice(provider.displayName(),
+                            new ReadingChoice(FieldSourceType.DATASOURCE, provider.id(), operation.id()),
+                            operation.displayName());
+                }
+            }
+        }
+        if (projectModel != null) {
+            for (var declaration : projectModel.datasourceClasses()) {
+                for (var configured : declaration.configuredLookups()) {
+                    if (!(configured instanceof RelatedObjectLookup lookup)) continue;
+                    readsFrom.addChoice(declaration.name(),
+                            new ReadingChoice(FieldSourceType.DATASOURCE, declaration.providerId(), lookup.id()),
+                            lookup.displayName());
+                }
+            }
+        }
+        readsFrom.addChoice("", readingChoice(FieldSourceType.MANUAL, null), "Manual");
+        readsFrom.setSelectedItem(selected);
+    }
+
+    private RelatedObjectLookup selectedRelatedLookup() {
+        var choice = readsFrom.getSelectedItem();
+        if (choice == null || projectModel == null) return null;
+        var method = projectModel.datasourceMethod(choice.provider(), choice.operation());
+        return method != null && method.configuredLookup() instanceof RelatedObjectLookup lookup ? lookup : null;
+    }
+
     private static String introductionLabel(ArticleTextProjection projection) {
         String label = projection.displayName();
         return Character.toUpperCase(label.charAt(0)) + label.substring(1);
@@ -1611,19 +1627,36 @@ public class FieldSourcePanel extends JPanel {
     }
 
     private void refreshReadingRows() {
+        refreshAllowedEntityValues();
         ReadingChoice choice = readsFrom.getSelectedItem();
         var methodReference = choice == null || projectModel == null ? null
                 : projectModel.datasourceMethod(choice.provider(), choice.operation());
-        var operation = methodReference != null ? methodReference.resolve(datasources, DatasourceOperation.class)
+        var registry = ModelSourceExecutionPlan.registryFor(projectModel, datasources);
+        var operation = methodReference != null ? methodReference.resolve(registry, DatasourceOperation.class)
                 : choice == null ? null
-                : datasources.operation(choice.provider(), choice.operation(), DatasourceOperation.class).orElse(null);
+                : registry.operation(choice.provider(), choice.operation(), DatasourceOperation.class).orElse(null);
         var method = operation == null ? null : operation.methodDeclaration().orElse(null);
         applicable(introductionProjectionRow, choice != null
                 && choice.type() == FieldSourceType.WIKIPEDIA_ARTICLE_INTRODUCTION);
         refreshDatasourceMethod(choice, operation, methodReference);
         refreshInfoboxBindings(choice, method);
         applicable(manualSourceRow, selectedSourceType() == FieldSourceType.MANUAL);
-        applicable(datasourceOperationRow, selectedSourceType() == FieldSourceType.DATASOURCE);
+        applicable(datasourceOperationRow, selectedSourceType() == FieldSourceType.DATASOURCE
+                && selectedRelatedLookup() == null);
+    }
+
+    private void refreshAllowedEntityValues() {
+        var owner = ownerClass();
+        applicable(allowedEntityValuesRow, field != null && selectedSourceSite() == null
+                && (owner == null || !owner.isImported())
+                && supportsAllowedEntityValues(fieldDefinitionPanel.definition(), selectedSourceType(),
+                        (FieldProductionKind) productionBox.getSelectedItem()));
+    }
+
+    private static boolean supportsAllowedEntityValues(FieldDefinition definition, FieldSourceType source,
+            FieldProductionKind production) {
+        return definition.isUnclassedEntityList() && source == FieldSourceType.SPARQL
+                && (production == FieldProductionKind.INLINE_VALUE || production == FieldProductionKind.AUTO);
     }
 
     private void refreshDatasourceMethod(ReadingChoice choice, DatasourceOperation operation,
@@ -1705,7 +1738,7 @@ public class FieldSourcePanel extends JPanel {
         boolean infobox = mapping.sourceType() == FieldSourceType.WIKIPEDIA_INFOBOX;
         infoboxKey.show(infobox && !mapping.propertyPid().isBlank()
                 ? List.of(mapping.propertyPid()) : List.of(), List.of());
-        datasourceOperationForm.show(recipe);
+        datasourceOperationForm.show(selectedRelatedLookup() == null ? recipe : null);
         refreshReadingRows();
         directionBox.setSelectedItem(mapping.direction());
         propertyPidField.setText(infobox ? "" : mapping.propertyPid());
@@ -1768,7 +1801,9 @@ public class FieldSourcePanel extends JPanel {
      * itself has accepted it. Refuses with the operation's own reason.
      */
     private domain.datasource.api.SourceBinding editedDatasourceBinding() {
-        domain.datasource.api.SourceRecipe recipe = datasourceOperationForm.recipe();
+        var lookup = selectedRelatedLookup();
+        var recipe = lookup == null ? datasourceOperationForm.recipe()
+                : new SourceRecipe(WikidataDatasourceProvider.ID, lookup.id(), Map.of());
         if (recipe == null) {
             throw new IllegalArgumentException("choose a datasource operation");
         }
@@ -1777,8 +1812,7 @@ public class FieldSourcePanel extends JPanel {
         SourceBindingTarget target = primaryFieldTarget(owner);
         domain.datasource.api.SourceBinding binding =
                 new domain.datasource.api.SourceBinding(target, recipe);
-        domain.datasource.api.DatasourceOperation operation = recipe.resolve(
-                datasources, domain.datasource.api.BindingScope.FIELD_VALUE);
+        var operation = ModelSourceExecutionPlan.resolve(projectModel, binding, datasources);
         // Against the shape being applied with it, not the stored one: Apply writes both.
         FieldCardinality shape = (FieldCardinality) shapeBox.getSelectedItem();
         domain.config.FieldSourceCompatibility.requireCompatible(binding, operation,
@@ -2030,7 +2064,8 @@ public class FieldSourcePanel extends JPanel {
 
     private String candidateEvidenceDescription(
             domain.datasource.api.SourceBinding binding) {
-        return EvidenceRecipes.describe(binding);
+        return EvidenceRecipes.describe(binding,
+                source -> ModelSourceExecutionPlan.resolve(projectModel, source, datasources));
     }
 
     private void refreshPassageInstanceFields(
@@ -2599,7 +2634,7 @@ public class FieldSourcePanel extends JPanel {
         qualifierPidField.setToolTipText("Read this qualifier from a Wikidata statement. An owned "
                 + "component reads it from the first best-ranked statement of its owner's configured property.");
         qualifierPidField.setName("field.source.qualifier");
-        GridBagUtils.labeledRow(form, c, y++, "Statement qualifier:",
+        statementQualifierRow = FormRow.add(form, c, y++, "Statement qualifier:",
                 WikidataIdLines.pid(qualifierPidField));
         JPanel propRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
         propertyPidField.setName("field.source.property");
@@ -2619,7 +2654,7 @@ public class FieldSourcePanel extends JPanel {
                 + "Q1860 accepted as the shared English equivalent). Blank preserves "
                 + "every value. Untagged text is used only when no exact-language "
                 + "wording exists.");
-        GridBagUtils.labeledRow(form, c, y++, "Value language:", valueLanguageField);
+        valueLanguageRow = FormRow.add(form, c, y++, "Value language:", valueLanguageField);
         String conditionTip = "<html>Read only the statements of this property whose "
                 + "<b>qualifier</b> has one of the allowed values — e.g. apparent "
                 + "magnitude (P1215) only in the V band: qualifier <b>P1227</b>, one of "
@@ -2640,6 +2675,9 @@ public class FieldSourcePanel extends JPanel {
         conditionPanel.add(WikidataIdLines.qidList(conditionValuesField));
         qualifierConditionRow = FormRow.add(
                 form, c, y++, "Only statements where:", conditionPanel);
+        allowedEntityValues.setName("field.source.allowedWikidataValues");
+        allowedEntityValueIds.setToolTipText("Keep only these Wikidata items. Leave empty to keep all.");
+        allowedEntityValuesRow = FormRow.add(form, c, y++, "Allowed Wikidata values:", allowedEntityValues);
         buildAdditionalRelationSettings();
         additionalRelationRow = FormRow.add(form, c, y++, "Additional relationship:", additionalRelationSettings);
         startingSubjectsRow = FormRow.add(form, c, y++, "Starting instances:", startingInstances);
@@ -2928,9 +2966,15 @@ public class FieldSourcePanel extends JPanel {
         });
         readsFrom.onChange(() -> {
             ReadingChoice choice = readsFrom.getSelectedItem();
-            datasourceOperationForm.show(choice.type() == FieldSourceType.DATASOURCE
+            boolean sharedLookup = selectedRelatedLookup() != null;
+            datasourceOperationForm.show(choice.type() == FieldSourceType.DATASOURCE && !sharedLookup
                     ? new SourceRecipe(choice.provider(), choice.operation(), Map.of()) : null);
+            if (sharedLookup) {
+                startingInstances.restrictToStartingInstances();
+                productionBox.setSelectedItem(FieldProductionKind.CHILD_OBJECTS);
+            }
             refreshReadingControls();
+            refreshOwnedComponentControls();
         });
         sourceContextBox.addActionListener(e -> {
             if (updatingSourceContext) return;
@@ -2985,6 +3029,7 @@ public class FieldSourcePanel extends JPanel {
             refreshInverseFieldChoices();
             refreshPassageInstanceFields(null);
             refreshCandidateEvidenceApplicability();
+            refreshAllowedEntityValues();
         });
         if (objectTypeBox.getEditor().getEditorComponent() instanceof JTextField targetDraft) {
             targetDraft.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
@@ -3484,13 +3529,19 @@ public class FieldSourcePanel extends JPanel {
         WikidataValueFilterOperator filter = operatorOf((String) filterOpBox.getSelectedItem());
         Double filterValue;
         FieldProductionKind pk = (FieldProductionKind) productionBox.getSelectedItem();
+        boolean sharedLookup = selectedRelatedLookup() != null;
         boolean relatedObjects = pk == FieldProductionKind.CHILD_OBJECTS && selectedSourceType() == FieldSourceType.SPARQL;
         int limit = field.mapping().limit();
-        var subjects = relatedObjects ? configuredStartingSubjects() : null;
+        var subjects = relatedObjects || sharedLookup ? configuredStartingSubjects() : null;
         try {
             datasourceBinding = selectedSourceType() == FieldSourceType.DATASOURCE
                     ? editedDatasourceBinding() : null;
             filterValue = filter == null ? null : editedNumericFilterValue();
+            if (sharedLookup && (pk != FieldProductionKind.CHILD_OBJECTS || subjects == null
+                    || definition.type() != FieldType.ENTITY || definition.cardinality() != FieldCardinality.COLLECTION
+                    || selectedSourceSite() != null)) {
+                throw new IllegalArgumentException("A related-object lookup needs a list of related objects and starting instances.");
+            }
             if (relatedObjects && (owner == null || !owner.isImported())) {
                 String entered = relatedLimit.getText().strip();
                 try {
@@ -3514,6 +3565,9 @@ public class FieldSourcePanel extends JPanel {
         // to revisit it.
 
         FieldSourceMapping m = field.mapping();
+        boolean editedValueRestriction = supportsAllowedEntityValues(definition, selectedSourceType(), pk);
+        boolean hadValueRestriction = supportsAllowedEntityValues(field.definition(), m.sourceType(),
+                m.productionKind());
         OwnedFieldSource existingOverride = activeOverride(false);
         FieldSourceMapping displayedSource = existingOverride == null
                 ? m : existingOverride.mapping();
@@ -3527,13 +3581,13 @@ public class FieldSourcePanel extends JPanel {
             source.propertyPid(selectedSource != null
                     && !selectedSource.usesPropertyInput()
                     ? "" : selectedProperty());
-            source.qualifierPid(RuleNode.cleanPid(qualifierPidField.getText()));
-            source.valueLanguage(valueLanguageField.getText());
-            source.qualifierCondition(editedQualifierCondition());
+            source.qualifierPid(sharedLookup ? "" : RuleNode.cleanPid(qualifierPidField.getText()));
+            source.valueLanguage(sharedLookup ? "" : valueLanguageField.getText());
+            source.qualifierCondition(sharedLookup ? null : editedQualifierCondition());
             source.qualifierDateMode(
                     (QualifierDateMode) qualifierDateModeBox.getSelectedItem());
             source.qualifierItemLabel(configuredQualifierItemLabel());
-            source.direction((RuleDirection) directionBox.getSelectedItem());
+            source.direction(sharedLookup ? RuleDirection.ITEM_TO_ROOT : (RuleDirection) directionBox.getSelectedItem());
             if (datasourceBinding != null) {
                 OwnedFieldSource override = activeOverride(false);
                 if (override == null) {
@@ -3553,9 +3607,12 @@ public class FieldSourcePanel extends JPanel {
             field.sourceBindings().removeIf(binding -> binding.target().scope() == BindingScope.ON_DEMAND_FIELD);
             field.resultView(null);
         }
+        if (selectedSourceSite() == null && (editedValueRestriction || hadValueRestriction)) {
+            m.allowedQids().clear();
+            if (editedValueRestriction) m.allowedQids().addAll(allowedEntityValues.shownIds());
+        }
         m.productionKind(pk);
         m.startingSubjects(subjects);
-        m.relatedPopulationRecipe(relatedObjects ? startingInstances.configuredRecipe() : null);
         String additionalPid = RuleNode.cleanPid(additionalRelationProperty.getText());
         m.additionalRelation(relatedObjects && !additionalPid.isBlank()
                 ? new AdditionalRelation(additionalPid, (RuleDirection) additionalRelationDirection.getSelectedItem(),
@@ -4316,6 +4373,11 @@ public class FieldSourcePanel extends JPanel {
                 && (sourceType == null || sourceType.usesPropertyInput()));
 
         if (sourceType == FieldSourceType.DATASOURCE) {
+            if (selectedRelatedLookup() != null) {
+                recommendationLabel.setText("Choose the starting instances and types here. "
+                        + "Open the method declaration to see its shared settings.");
+                return;
+            }
             String description;
             try {
                 domain.datasource.api.SourceBinding binding = editedDatasourceBinding();
@@ -4605,6 +4667,8 @@ public class FieldSourcePanel extends JPanel {
         valueLanguageField.setText("");
         conditionQualifierField.setText("");
         conditionValuesField.setText("");
+        allowedEntityValueIds.setText("");
+        allowedEntityValues.draftField().setText("");
         conditionTestBox.setSelectedItem(CONDITION_ONE_OF);
         // A blank form is a field about to be created, and a new field keeps what
         // the source states; an existing field's own value replaces this on load.

@@ -1,5 +1,7 @@
 package domain.compile;
 
+import domain.config.RelatedObjectLookup;
+
 import domain.config.*;
 
 import java.util.*;
@@ -274,8 +276,9 @@ public final class ProjectModelCompiler {
                                 : project.resolveClass(
                                         field.entityDeclarationId(), field.entityClassName());
 
+                var lookup = RelatedObjectLookup.of(project, field);
                 result.add(CompiledField.from(
-                        field,
+                        lookup == null ? field : lookup.acquisitionField(field),
                         referenced == null
                                 ? ""
                                 : referenced.className(),

@@ -86,12 +86,13 @@ public final class FieldSourceCompatibility {
     public static List<FieldSourceBindings.ConfigurationProblem> problems(
             GeneratedProjectModel project, domain.datasource.api.DatasourceRegistry registry) {
         if (project == null || registry == null) return List.of();
+        var resolve = ModelSourceExecutionPlan.resolver(project, registry);
         List<FieldSourceBindings.ConfigurationProblem> problems = new ArrayList<>();
         for (SourceBinding binding : FieldSourceBindings.collect(project)) {
             if (binding == null || !fillsField(binding)) continue;
             DatasourceOperation operation;
             try {
-                operation = ModelSourceExecutionPlan.resolve(project, binding, registry);
+                operation = resolve.apply(binding);
             } catch (IllegalArgumentException | IllegalStateException unresolved) {
                 continue;
             }

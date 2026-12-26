@@ -1,5 +1,6 @@
 package domain.config;
 
+import domain.datasource.Datasources;
 import domain.datasource.api.DatasourceOperation;
 import domain.datasource.api.DatasourceRegistry;
 import domain.datasource.api.BindingScope;
@@ -12,6 +13,7 @@ import domain.datasource.api.SourceRecipe;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /** Compiles every class and field source binding in a model into one resolved plan. */
 public final class ModelSourceExecutionPlan {
@@ -46,21 +48,56 @@ public final class ModelSourceExecutionPlan {
         project.groupTemplates().stream().map(GroupTemplate::groupSourceBinding)
                 .filter(java.util.Objects::nonNull).forEach(bindings::add);
         SourceExecutionPlan plan = SourceExecutionPlan.compileResolved(
-                bindings, binding -> resolve(project, binding, registry),
+                bindings, resolver(project, registry),
                 describeReferences(project::findTextSourceById));
         FieldSourceCompatibility.requireCompatible(project, plan);
         FieldSourceBindings.requireCompleteDatasourceMappings(project);
         return plan;
     }
 
+    /** The installed providers plus the lookup declarations visible in this project. */
+    public static DatasourceRegistry registryFor(GeneratedProjectModel project, DatasourceRegistry installed) {
+        if (project == null) return installed;
+        var declarations = project.datasourceClasses().stream()
+                .filter(datasource -> !datasource.configuredLookups().isEmpty())
+                .collect(Collectors.groupingBy(DatasourceClass::providerId,
+                        Collectors.flatMapping(datasource -> datasource.configuredLookups().stream(),
+                                Collectors.toList())));
+        DatasourceRegistry registry = installed;
+        for (var entry : declarations.entrySet()) {
+            registry = registry.withOperations(entry.getKey(), entry.getValue());
+        }
+        return registry;
+    }
+
+    /** Resolves a project’s bindings against its declarations and the installed providers. */
+    public static Function<SourceBinding, DatasourceOperation> resolver(
+            GeneratedProjectModel project, DatasourceRegistry installed) {
+        if (project == null) return binding -> binding.resolve(installed);
+        var registry = registryFor(project, installed);
+        return binding -> resolveRegistered(project, binding, registry);
+    }
+
+    public static DatasourceOperation resolve(GeneratedProjectModel project, SourceBinding binding) {
+        return resolve(project, binding, Datasources.standard());
+    }
+
     /** Resolves the same method reference used in the configuration editor. */
     public static DatasourceOperation resolve(
+            GeneratedProjectModel project, SourceBinding binding, DatasourceRegistry installed) {
+        return resolver(project, installed).apply(binding);
+    }
+
+    private static DatasourceOperation resolveRegistered(
             GeneratedProjectModel project, SourceBinding binding, DatasourceRegistry registry) {
         var recipe = binding.recipe();
         var scope = binding.target().scope();
         var method = declaration(project, recipe);
         if (method != null) {
             return recipe.validate(method.resolve(registry, recipe), scope);
+        }
+        if (ConfiguredLookup.namesLookup(recipe)) {
+            throw new IllegalArgumentException(missingDeclaration(project, binding));
         }
         var operation = registry.require(recipe.providerId(), recipe.operationId(), DatasourceOperation.class);
         String problem = declarationProblem(project, binding, operation);

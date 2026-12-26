@@ -7,6 +7,7 @@ import domain.build.FinalLabelHydration;
 import domain.build.GenerationPipeline;
 import domain.build.GenerationRun;
 import domain.build.PipelineRequest;
+import domain.build.PopulationSourceExecution;
 import domain.build.ProjectBuild;
 import domain.build.ProjectSave;
 import domain.build.RunSteps;
@@ -64,6 +65,7 @@ import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -130,13 +132,20 @@ class GeographyModelTest {
         assertTrue(rule.rankBySitelinks());
         assertTrue(rule.rankDescending());
         var bodyOfWater = model.findClass("BodyOfWater");
+        var source = build.domainSources().steps(BindingScope.CLASS_POPULATION).stream()
+                .filter(step -> step.target().className().equals("BodyOfWater")).findFirst().orElseThrow();
+        var waterLookup = assertInstanceOf(WikidataTypeLookup.class, source.operation());
+        assertEquals("Waters by Wikidata type", waterLookup.displayName());
+        assertFalse(bodyOfWater.membership().bounded());
+        assertEquals(Set.of(WikidataTypeLookup.TYPES), source.recipe().parameters().keySet());
         var waterRule = RuleTreeCompiler.compileClass(bodyOfWater, model);
+        PopulationSourceExecution.apply(waterRule, source);
         assertEquals("P31", waterRule.propertyPid());
         assertEquals(800, waterRule.limit());
         assertTrue(waterRule.rankBySitelinks());
         assertTrue(waterRule.rankDescending());
         assertTrue(waterRule.allSourceQids().containsAll(List.of("Q23397", "Q165", "Q37901",
-                "Q39594", "Q129558", "Q1973404")));
+                "Q39594", "Q1322134", "Q129558", "Q1973404", "Q491713", "Q31615", "Q558116")));
         assertTrue(waterRule.allSourceQids().stream().noneMatch(rule.allSourceQids()::contains));
         var countries = bodyOfWater.fields().stream().filter(field -> field.name().equals("countries"))
                 .findFirst().orElseThrow();

@@ -348,7 +348,6 @@ public class FieldSourceMapping {
     private Map<String, StartingSubject> startingSubjects;
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    private PopulationRecipe relatedPopulationRecipe;
 
     public record StartingSubject(String label, List<String> allowedTypeQids) {
         public StartingSubject {
@@ -364,12 +363,6 @@ public class FieldSourceMapping {
 
     public void startingSubjects(Map<String, StartingSubject> subjects) {
         startingSubjects = subjects == null ? null : new LinkedHashMap<>(subjects);
-    }
-
-    public PopulationRecipe relatedPopulationRecipe() { return relatedPopulationRecipe; }
-
-    public void relatedPopulationRecipe(PopulationRecipe recipe) {
-        relatedPopulationRecipe = recipe;
     }
 
     public Set<String> allowedTypeQids() {
@@ -474,7 +467,6 @@ public class FieldSourceMapping {
         additionalTypeQids.addAll(other.additionalTypeQids);
 
         startingSubjects(other.startingSubjects);
-        relatedPopulationRecipe = other.relatedPopulationRecipe;
         additionalRelation = other.additionalRelation;
         includeRelatedSubclasses = other.includeRelatedSubclasses;
         relatedRanking(other.relatedRanking());

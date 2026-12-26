@@ -1470,9 +1470,9 @@
       "sourceType" : "SPARQL"
     },
     "membership" : {
-      "kind" : "RELATION",
-      "qids" : [ "java.util.ImmutableCollections$ListN", [ "Q23397", "Q165", "Q1973404", "Q204894", "Q986177", "Q9430", "Q37901", "Q1322134", "Q39594", "Q1172599", "Q45776", "Q47053", "Q131681", "Q187223", "Q129558" ] ],
-      "relationPid" : "P31",
+      "kind" : "UNBOUNDED",
+      "qids" : [ "java.util.ImmutableCollections$ListN", [ ] ],
+      "relationPid" : "",
       "selectionName" : "",
       "selectionId" : "",
       "includeDescendants" : false
@@ -2354,12 +2354,10 @@
     "seedQids" : [ "java.util.ArrayList", [ ] ],
     "populationSource" : {
       "providerId" : "wikidata",
-      "operationId" : "statement-membership",
+      "operationId" : "lookup:41f52f7c-3035-4c65-99ac-cae4dc2de7e8",
       "parameters" : {
         "@class" : "java.util.ImmutableCollections$MapN",
-        "includeSubclasses" : "false",
-        "property" : "P31",
-        "values" : "Q23397,Q165,Q1973404,Q204894,Q986177,Q9430,Q37901,Q1322134,Q39594,Q1172599,Q45776,Q47053,Q131681,Q187223,Q129558"
+        "types" : "Q23397,Q165,Q1973404,Q204894,Q986177,Q9430,Q37901,Q1322134,Q39594,Q1172599,Q45776,Q47053,Q131681,Q187223,Q129558,Q491713,Q31615,Q558116"
       }
     },
     "populationMode" : "GENERATED",
@@ -2376,12 +2374,10 @@
       },
       "recipe" : {
         "providerId" : "wikidata",
-        "operationId" : "statement-membership",
+        "operationId" : "lookup:41f52f7c-3035-4c65-99ac-cae4dc2de7e8",
         "parameters" : {
           "@class" : "java.util.ImmutableCollections$MapN",
-          "includeSubclasses" : "false",
-          "property" : "P31",
-          "values" : "Q23397,Q165,Q1973404,Q204894,Q986177,Q9430,Q37901,Q1322134,Q39594,Q1172599,Q45776,Q47053,Q131681,Q187223,Q129558"
+          "types" : "Q23397,Q165,Q1973404,Q204894,Q986177,Q9430,Q37901,Q1322134,Q39594,Q1172599,Q45776,Q47053,Q131681,Q187223,Q129558,Q491713,Q31615,Q558116"
         }
       }
     }, {
@@ -4273,6 +4269,16 @@
     "representationClassName" : "River",
     "representationClassId" : "decl:486d3184-e6af-49a5-8059-f2a541056f76",
     "evidenceQids" : [ "java.util.ArrayList", [ "Q4022", "Q4366834", "Q47521", "Q355304" ] ]
+  } ] ],
+  "datasourceClasses" : [ "java.util.ArrayList", [ {
+    "name" : "WaterDiscovery",
+    "providerId" : "wikidata",
+    "configuredLookups" : [ "java.util.ImmutableCollections$List12", [ {
+      "@class" : "domain.config.WikidataTypeLookup",
+      "id" : "lookup:41f52f7c-3035-4c65-99ac-cae4dc2de7e8",
+      "displayName" : "Waters by Wikidata type",
+      "includeSubclasses" : false
+    } ] ]
   } ] ],
   "imports" : [ "java.util.ArrayList", [ ] ],
   "buildOperations" : [ "java.util.ArrayList", [ {

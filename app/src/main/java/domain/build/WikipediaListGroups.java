@@ -2,7 +2,7 @@ package domain.build;
 
 import domain.config.GeneratedProjectModel;
 import domain.config.GroupTemplate;
-import domain.datasource.Datasources;
+import domain.config.ModelSourceExecutionPlan;
 import domain.datasource.evidence.ContentDigest;
 import domain.datasource.wikipedia.WikipediaGroupSource;
 import domain.datasource.wikipedia.WikipediaGroupSource.ListEntry;
@@ -28,7 +28,7 @@ final class WikipediaListGroups {
     static TemplateGroupSnapshot apply(GeneratedProjectModel model, GroupTemplate template,
             List<? extends Viewable> instances, List<TemplateGroupSnapshot> previous,
             List<ReviewChoice> choices, QueryContext context) throws Exception {
-        var operation = (WikipediaGroupSource) template.groupSourceBinding().resolve(Datasources.standard());
+        var operation = (WikipediaGroupSource) ModelSourceExecutionPlan.resolve(model, template.groupSourceBinding());
         var available = TemplateGroupSnapshot.reviewMembers(model, template, instances);
         var reading = operation.query(template.groupSource(), List.copyOf(available.values())).execute(context);
         var priorNodes = new LinkedHashMap<String, Node>();

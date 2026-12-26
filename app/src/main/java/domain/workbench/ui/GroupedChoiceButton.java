@@ -41,6 +41,13 @@ public final class GroupedChoiceButton<T> extends JButton {
 
     public T getSelectedItem() { return selected; }
 
+    public void clearChoices() {
+        captions.clear();
+        groups.clear();
+        menu.removeAll();
+        setSelectedItem(null);
+    }
+
     public void setSelectedItem(T choice) {
         selected = choice;
         setText(captions.getOrDefault(choice, "Choose a source") + " ▾");

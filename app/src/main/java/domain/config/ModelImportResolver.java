@@ -38,7 +38,7 @@ public final class ModelImportResolver {
                         .map(declaration -> declaration.fromSystemModel(system.name())).toList();
     }
 
-    private static void importDatasourceClass(GeneratedProjectModel target,
+    public static void importDatasourceClass(GeneratedProjectModel target,
             DatasourceClass declaration, String modelName) {
         var imported = declaration.importedFrom(modelName);
         if (!imported.equals(target.findDatasourceClass(declaration.name()))) {

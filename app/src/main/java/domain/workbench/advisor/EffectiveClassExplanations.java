@@ -155,7 +155,7 @@ public final class EffectiveClassExplanations {
         }
         var recipe = declaration.populationSource();
         if (recipe != null && !WikidataDatasourceProvider.ID.equals(recipe.providerId())) {
-            return ClassConfigurationProjection.operationName(recipe);
+            return ClassConfigurationProjection.operationName(project, recipe);
         }
         if (pattern == MembershipPattern.REFERENCED) {
             var source = MembershipPattern.derivedFrom(declaration, project);

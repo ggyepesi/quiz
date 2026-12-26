@@ -137,7 +137,7 @@ public final class ClassConfigurationProjection {
                 var declared = clazz == null ? null : clazz.declaredPopulationSource();
                 if (declared != null && !domain.datasource.wikidata.WikidataDatasourceProvider.ID
                         .equals(declared.providerId())) {
-                    yield section(clazz, PRODUCTION, "Population: " + operationName(declared),
+                    yield section(clazz, PRODUCTION, "Population: " + operationName(project, declared),
                             STORED_CONFIGURATION);
                 }
                 if (clazz != null && project != null) {
@@ -185,9 +185,9 @@ public final class ClassConfigurationProjection {
                 ? Integer.parseInt(node.id().key().substring(prefix.length())) - 1 : -1;
     }
 
-    public static String operationName(domain.datasource.api.SourceRecipe recipe) {
+    public static String operationName(GeneratedProjectModel project, domain.datasource.api.SourceRecipe recipe) {
         try {
-            var registry = domain.datasource.Datasources.standard();
+            var registry = ModelSourceExecutionPlan.registryFor(project, domain.datasource.Datasources.standard());
             var provider = registry.provider(recipe.providerId()).orElseThrow();
             var operation = provider.operations().stream()
                     .filter(value -> value.id().equals(recipe.operationId()))

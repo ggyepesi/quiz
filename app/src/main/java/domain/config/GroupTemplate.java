@@ -416,7 +416,7 @@ public record GroupTemplate(String id, String name, String sourceClassId,
         if (groupSource != null) {
             String media = "";
             try {
-                var operation = groupSourceBinding().resolve(Datasources.standard());
+                var operation = ModelSourceExecutionPlan.resolve(project, groupSourceBinding());
                 if (operation instanceof WikipediaGroupSource source) {
                     source.validate(groupSource);
                     media = source.memberImageField(groupSource);

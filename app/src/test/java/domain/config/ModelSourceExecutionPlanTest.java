@@ -55,6 +55,38 @@ class ModelSourceExecutionPlanTest {
         assertFalse(file.exists());
     }
 
+    @Test void anEmptyDatasourceDeclarationCanBeSavedAndReopened(@TempDir Path temp) throws Exception {
+        var project = new GeneratedProjectModel();
+        project.replaceDatasourceClass(null, new DatasourceClass("Local Wikidata", "wikidata", List.of()));
+        var file = temp.resolve("empty-datasource.model.json").toFile();
+        var store = new GeneratedProjectModelStore();
+
+        store.save(project, file);
+
+        var reopened = store.load(file);
+        assertTrue(reopened.findDatasourceClass("Local Wikidata").methods().isEmpty());
+    }
+
+    @Test void namedLookupsAreRegisteredForTheirProjectOnly() throws Exception {
+        var storage = DomainStorage.in(new File("../data/wikidata"));
+        var store = new GeneratedProjectModelStore();
+        var countries = store.load(storage.modelFile("Countries"));
+        var geography = store.load(storage.modelFile("Geography"));
+        var regions = countries.findClass("Country").fields().stream()
+                .filter(field -> field.name().equals("regions")).findFirst().orElseThrow();
+        var binding = FieldSourceBindings.binding(regions, SourceBindingSlot.PRIMARY_FIELD_VALUE);
+        var installed = Datasources.standard();
+        var registry = ModelSourceExecutionPlan.registryFor(countries, installed);
+
+        var operation = binding.resolve(registry);
+        assertEquals("Regions of a country", operation.displayName());
+        assertSame(operation, ModelSourceExecutionPlan.resolve(countries, binding, installed));
+        assertThrows(IllegalArgumentException.class,
+                () -> ModelSourceExecutionPlan.resolve(geography, binding, installed));
+        assertTrue(installed.operation(binding.recipe().providerId(), operation.id(), DatasourceOperation.class)
+                .isEmpty());
+    }
+
     @Test void theProjectSeesTheSharedDeclarationsButNeitherSavesNorHashesThem(@TempDir Path temp)
             throws Exception {
         var model = new GeneratedProjectModel();

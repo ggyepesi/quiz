@@ -1543,25 +1543,15 @@
         "@class" : "domain.config.FieldSourceMapping",
         "sourceQid" : "",
         "sourceLabel" : "",
-        "propertyPid" : "P150",
-        "propertyLabel" : "contains the administrative territorial entity",
-        "additionalRelation" : {
-          "propertyPid" : "P131",
-          "direction" : "ITEM_TO_ROOT",
-          "absentPropertyPid" : "P576"
-        },
+        "propertyPid" : "",
+        "propertyLabel" : "",
         "qualifierPid" : "",
         "qualifierLabel" : "",
-        "qualifierCondition" : {
-          "qualifierPid" : "P582",
-          "allowedQids" : [ "java.util.ImmutableCollections$ListN", [ ] ],
-          "absent" : true
-        },
         "subjectField" : "",
         "matchValueField" : "",
         "matchRoleField" : "",
         "inverseField" : "",
-        "direction" : "ROOT_TO_ITEM",
+        "direction" : "ITEM_TO_ROOT",
         "requireLabel" : true,
         "labelLanguage" : "en",
         "valueLanguage" : "",
@@ -1574,12 +1564,24 @@
         "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
         "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
         "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
-        "sourceType" : "SPARQL",
+        "sourceType" : "DATASOURCE",
         "startingSubjects" : {
           "@class" : "java.util.LinkedHashMap",
           "Q142" : {
             "label" : "France",
             "allowedTypeQids" : [ "java.util.ImmutableCollections$List12", [ "Q36784" ] ]
+          },
+          "Q159" : {
+            "label" : "Russia",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ "Q41162", "Q835714", "Q831740", "Q309166", "Q184122", "Q183342" ] ]
+          },
+          "Q16" : {
+            "label" : "Canada",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$List12", [ "Q11828004", "Q9357527" ] ]
+          },
+          "Q17" : {
+            "label" : "Japan",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$List12", [ "Q50337" ] ]
           },
           "Q183" : {
             "label" : "Germany",
@@ -1620,19 +1622,9 @@
         },
         "recipe" : {
           "providerId" : "wikidata",
-          "operationId" : "property-value",
+          "operationId" : "lookup:4b09f2e3-1ebb-47f6-a6cb-e4159596471f",
           "parameters" : {
-            "@class" : "java.util.ImmutableCollections$MapN",
-            "additionalAbsentProperty" : "P576",
-            "additionalDirection" : "Incoming",
-            "additionalProperty" : "P131",
-            "conditionAbsent" : "true",
-            "conditionQualifier" : "P582",
-            "conditionValues" : "",
-            "label" : "contains the administrative territorial entity",
-            "property" : "P150",
-            "sourceType" : "SPARQL",
-            "valueLanguage" : ""
+            "@class" : "java.util.ImmutableCollections$MapN"
           }
         }
       } ] ],
@@ -3634,25 +3626,15 @@
         "@class" : "domain.config.FieldSourceMapping",
         "sourceQid" : "",
         "sourceLabel" : "",
-        "propertyPid" : "P150",
-        "propertyLabel" : "contains the administrative territorial entity",
-        "additionalRelation" : {
-          "propertyPid" : "P131",
-          "direction" : "ITEM_TO_ROOT",
-          "absentPropertyPid" : "P576"
-        },
+        "propertyPid" : "",
+        "propertyLabel" : "",
         "qualifierPid" : "",
         "qualifierLabel" : "",
-        "qualifierCondition" : {
-          "qualifierPid" : "P582",
-          "allowedQids" : [ "java.util.ImmutableCollections$ListN", [ ] ],
-          "absent" : true
-        },
         "subjectField" : "",
         "matchValueField" : "",
         "matchRoleField" : "",
         "inverseField" : "",
-        "direction" : "ROOT_TO_ITEM",
+        "direction" : "ITEM_TO_ROOT",
         "requireLabel" : true,
         "labelLanguage" : "en",
         "valueLanguage" : "",
@@ -3665,12 +3647,24 @@
         "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
         "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
         "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
-        "sourceType" : "SPARQL",
+        "sourceType" : "DATASOURCE",
         "startingSubjects" : {
           "@class" : "java.util.LinkedHashMap",
           "Q142" : {
             "label" : "France",
             "allowedTypeQids" : [ "java.util.ImmutableCollections$List12", [ "Q36784" ] ]
+          },
+          "Q159" : {
+            "label" : "Russia",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$ListN", [ "Q41162", "Q835714", "Q831740", "Q309166", "Q184122", "Q183342" ] ]
+          },
+          "Q16" : {
+            "label" : "Canada",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$List12", [ "Q11828004", "Q9357527" ] ]
+          },
+          "Q17" : {
+            "label" : "Japan",
+            "allowedTypeQids" : [ "java.util.ImmutableCollections$List12", [ "Q50337" ] ]
           },
           "Q183" : {
             "label" : "Germany",
@@ -3711,19 +3705,9 @@
         },
         "recipe" : {
           "providerId" : "wikidata",
-          "operationId" : "property-value",
+          "operationId" : "lookup:4b09f2e3-1ebb-47f6-a6cb-e4159596471f",
           "parameters" : {
-            "@class" : "java.util.ImmutableCollections$MapN",
-            "additionalAbsentProperty" : "P576",
-            "additionalDirection" : "Incoming",
-            "additionalProperty" : "P131",
-            "conditionAbsent" : "true",
-            "conditionQualifier" : "P582",
-            "conditionValues" : "",
-            "label" : "contains the administrative territorial entity",
-            "property" : "P150",
-            "sourceType" : "SPARQL",
-            "valueLanguage" : ""
+            "@class" : "java.util.ImmutableCollections$MapN"
           }
         }
       } ] ],
@@ -5749,6 +5733,70 @@
         "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
         "sourceType" : "SPARQL"
       },
+      "fields" : [ "java.util.ArrayList", [ ] ]
+    }, {
+      "@class" : "domain.config.GeneratedFieldModel",
+      "name" : "territorialStatus",
+      "type" : "ENTITY",
+      "entityClassName" : "",
+      "unclassedEntity" : true,
+      "cardinality" : "COLLECTION",
+      "renderMode" : "AUTO",
+      "required" : false,
+      "filterOperator" : null,
+      "filterValue" : null,
+      "edgeMembership" : "INHERIT",
+      "unit" : "",
+      "mapping" : {
+        "@class" : "domain.config.FieldSourceMapping",
+        "sourceQid" : "",
+        "sourceLabel" : "",
+        "propertyPid" : "P31",
+        "propertyLabel" : "instance of",
+        "qualifierPid" : "",
+        "qualifierLabel" : "",
+        "subjectField" : "",
+        "matchValueField" : "",
+        "matchRoleField" : "",
+        "inverseField" : "",
+        "direction" : "ROOT_TO_ITEM",
+        "requireLabel" : true,
+        "labelLanguage" : "en",
+        "valueLanguage" : "",
+        "requireSitelink" : false,
+        "limit" : 200,
+        "rankBy" : "",
+        "rankDescending" : true,
+        "productionKind" : "INLINE_VALUE",
+        "allowedQids" : [ "java.util.LinkedHashSet", [ "Q15239622" ] ],
+        "excludedQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "additionalTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "excludedTypeQids" : [ "java.util.LinkedHashSet", [ ] ],
+        "sourceType" : "SPARQL"
+      },
+      "sourceBindings" : [ "java.util.ArrayList", [ {
+        "target" : {
+          "scope" : "FIELD_VALUE",
+          "className" : "Region",
+          "fieldPath" : "territorialStatus",
+          "slot" : "PRIMARY_FIELD_VALUE",
+          "classDeclarationId" : "decl:a60f7caa-b133-4eba-baef-e9ead952ceaa",
+          "contextClassName" : "",
+          "contextFieldPath" : "",
+          "contextClassDeclarationId" : ""
+        },
+        "recipe" : {
+          "providerId" : "wikidata",
+          "operationId" : "property-value",
+          "parameters" : {
+            "@class" : "java.util.ImmutableCollections$MapN",
+            "label" : "instance of",
+            "property" : "P31",
+            "sourceType" : "SPARQL",
+            "valueLanguage" : ""
+          }
+        }
+      } ] ],
       "fields" : [ "java.util.ArrayList", [ ] ]
     }, {
       "@class" : "domain.config.GeneratedFieldModel",
@@ -9917,6 +9965,30 @@
   } ] ],
   "entityKindRules" : [ "java.util.ArrayList", [ ] ],
   "entityRepresentationRules" : [ "java.util.ArrayList", [ ] ],
+  "datasourceClasses" : [ "java.util.ArrayList", [ {
+    "name" : "RegionDiscovery",
+    "providerId" : "wikidata",
+    "configuredLookups" : [ "java.util.ImmutableCollections$List12", [ {
+      "@class" : "domain.config.RelatedObjectLookup",
+      "id" : "lookup:4b09f2e3-1ebb-47f6-a6cb-e4159596471f",
+      "displayName" : "Regions of a country",
+      "property" : "P150",
+      "direction" : "ROOT_TO_ITEM",
+      "condition" : {
+        "qualifierPid" : "P582",
+        "allowedQids" : [ "java.util.ImmutableCollections$ListN", [ ] ],
+        "absent" : true
+      },
+      "additionalRelation" : {
+        "propertyPid" : "P131",
+        "direction" : "ITEM_TO_ROOT",
+        "absentPropertyPid" : "P576"
+      },
+      "limit" : 200,
+      "includeSubclasses" : false,
+      "excludedTypes" : [ "java.util.ImmutableCollections$ListN", [ ] ]
+    } ] ]
+  } ] ],
   "imports" : [ "java.util.ArrayList", [ ] ],
   "buildOperations" : [ "java.util.ArrayList", [ {
     "declarationId" : "decl:ce1ac2c5-67b9-41b8-aca9-e6e858a44992",

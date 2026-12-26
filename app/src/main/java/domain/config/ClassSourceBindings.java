@@ -121,7 +121,7 @@ public final class ClassSourceBindings {
     }
 
     /** Reads and validates already-banked bindings without changing the model. */
-    static List<SourceBinding> collect(GeneratedProjectModel project) {
+    public static List<SourceBinding> collect(GeneratedProjectModel project) {
         List<SourceBinding> result = new ArrayList<>();
         if (project != null) for (GeneratedClassModel clazz : project.classes()) {
             SourceBinding identity = binding(clazz, SourceBindingSlot.CLASS_IDENTITY);
@@ -196,16 +196,15 @@ public final class ClassSourceBindings {
                 .forEach(clazz.sourceBindings()::add);
     }
 
-    /** The explicitly chosen non-Wikidata population producer, if any. */
+    /** A population bound directly to a datasource method instead of a class triple. */
     public static domain.datasource.api.SourceRecipe alternativePopulationSource(
             GeneratedClassModel clazz) {
         if (clazz == null) return null;
         domain.datasource.api.SourceRecipe recipe = clazz.declaredPopulationSource();
-        return recipe == null || WikidataDatasourceProvider.ID.equals(recipe.providerId())
-                ? null : recipe;
+        return PopulationSourceBindings.ownsPopulation(recipe) ? recipe : null;
     }
 
-    /** Replaces the class's ordinary Wikidata population with another provider. */
+    /** Replaces the class's population triple with a method binding. */
     public static void alternativePopulationSource(
             GeneratedClassModel clazz, domain.datasource.api.SourceRecipe recipe) {
         if (clazz == null) return;
@@ -213,9 +212,8 @@ public final class ClassSourceBindings {
             PopulationSourceBindings.clearAlternative(clazz);
             return;
         }
-        if (WikidataDatasourceProvider.ID.equals(recipe.providerId())) {
-            throw new IllegalArgumentException(
-                    "The alternative population source must not be Wikidata");
+        if (!PopulationSourceBindings.ownsPopulation(recipe)) {
+            throw new IllegalArgumentException("Select a named or external population method.");
         }
         clazz.populationSource(recipe);
     }

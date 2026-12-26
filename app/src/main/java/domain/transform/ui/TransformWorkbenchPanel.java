@@ -2,7 +2,9 @@ package domain.transform.ui;
 
 import domain.transform.app.ConfiguredGroups;
 import domain.workbench.ui.InstanceMultiView;
+import domain.config.ModelSourceExecutionPlan;
 import domain.curation.FieldRulePromoter;
+import domain.datasource.Datasources;
 import domain.datasource.api.SourceBinding;
 import domain.datasource.api.SourceBindingSlot;
 import domain.transform.DynamicViewable;
@@ -593,11 +595,17 @@ public final class TransformWorkbenchPanel extends JPanel implements AutoCloseab
             return;
         }
         var rules = controller.domain().capability(FieldRulePromoter.class);
-        var recipes = rules == null ? List.<SourceBinding>of()
-                : rules.declaredBindings(field.type(), field.field(), SourceBindingSlot.CANDIDATE_EVIDENCE);
-        configuredFieldEvidence.show(renderedScope, field.displayPath(), recipes,
-                "No configured evidence recipes for " + field.displayPath() + ".",
-                rules == null ? List.of() : rules.textSources());
+        String unavailable = "No configured evidence recipes for " + field.displayPath() + ".";
+        if (rules == null) {
+            configuredFieldEvidence.show(renderedScope, field.displayPath(), List.of(), unavailable);
+            return;
+        }
+        var recipes = rules.declaredBindings(field.type(), field.field(), SourceBindingSlot.CANDIDATE_EVIDENCE);
+        var backing = controller.domain().capability(ProjectBacking.class);
+        var resolve = ModelSourceExecutionPlan.resolver(
+                backing == null ? null : backing.projectModel(), Datasources.standard());
+        configuredFieldEvidence.show(renderedScope, field.displayPath(), recipes, unavailable,
+                rules.textSources(), resolve);
     }
 
     private ValidationPanel configuredEvidencePanel(SourceBinding recipe) {

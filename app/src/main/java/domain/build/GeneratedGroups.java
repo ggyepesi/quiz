@@ -8,7 +8,7 @@ import domain.config.GeneratedGroupRule;
 import domain.config.GeneratedProjectModel;
 import domain.config.GroupTemplate;
 import domain.curation.ManualCuration;
-import domain.datasource.Datasources;
+import domain.config.ModelSourceExecutionPlan;
 import domain.datasource.wikipedia.WikipediaGroupSource;
 import domain.runtime.BuiltGroupMembership;
 import domain.runtime.GenerationLog;
@@ -111,10 +111,10 @@ final class GeneratedGroups {
         if (sourcedTemplates.isEmpty()) return new Result(withPool(model, current, List.copyOf(pool)), String.join(". ", summaries));
         var choices = curation.membershipReviewChoices();
         var candidates = instances.stream().filter(value -> !value.isPart()).toList();
-        var imageCandidates = sourcedTemplates.stream().anyMatch(GeneratedGroups::matchesImages)
+        var imageCandidates = sourcedTemplates.stream().anyMatch(template -> matchesImages(model, template))
                 ? DomainCatalog.curatedInputs(model, candidates, snapshotFile, curation) : candidates;
         for (var template : sourcedTemplates) {
-            var snapshot = WikipediaListGroups.apply(model, template, matchesImages(template) ? imageCandidates : candidates,
+            var snapshot = WikipediaListGroups.apply(model, template, matchesImages(model, template) ? imageCandidates : candidates,
                     previous, choices, context);
             membership.write(snapshot);
             int waiting = snapshot.reviewEntries().size();
@@ -127,8 +127,8 @@ final class GeneratedGroups {
                 String.join(". ", summaries));
     }
 
-    private static boolean matchesImages(GroupTemplate template) {
-        return template.groupSourceBinding().resolve(Datasources.standard()) instanceof WikipediaGroupSource source
+    private static boolean matchesImages(GeneratedProjectModel model, GroupTemplate template) {
+        return ModelSourceExecutionPlan.resolve(model, template.groupSourceBinding()) instanceof WikipediaGroupSource source
                 && !source.memberImageField(template.groupSource()).isBlank();
     }
 

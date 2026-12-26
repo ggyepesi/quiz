@@ -1,7 +1,6 @@
 package domain.workbench.modelbuilder.ui;
 
 import domain.config.FieldSourceMapping.StartingSubject;
-import domain.config.PopulationRecipe;
 import domain.workbench.ui.SimpleDocumentListener;
 import wikidata.ui.WikidataLabels;
 import wikidata.ui.WikidataLinks;
@@ -26,10 +25,9 @@ final class StartingInstancesEditor extends JPanel {
     private final JTextField typeIds = new JTextField();
     private final JTextField excludedTypeIds = new JTextField();
     private final JLabel typeCaption = new JLabel();
+    private final JLabel excludedTypesLabel = new JLabel("Exclude instances of");
     private final JButton preview = new JButton("Choose instance and preview types…");
     private final JLabel previewStatus = new JLabel();
-    private final PopulationRecipeEditor recipeEditor = new PopulationRecipeEditor(
-            PopulationRecipe.Input.STARTING_INSTANCE, "field.source.savePopulationRecipe", this::refreshPreview);
     private Runnable previewTypes;
     private final WikidataIdListEditor subjects;
     private final WikidataIdListEditor types = new WikidataIdListEditor(typeIds, WikidataIdListEditor.Kind.QID);
@@ -52,9 +50,9 @@ final class StartingInstancesEditor extends JPanel {
         preview.addActionListener(event -> {
             if (previewTypes != null) previewTypes.run();
         });
-        for (var row : List.of(restricted, subjects, recipeEditor, preview, previewStatus,
+        for (var row : List.of(restricted, subjects, preview, previewStatus,
                 typeCaption, types, includeSubclasses,
-                new JLabel("Exclude instances of"), excludedTypes)) {
+                excludedTypesLabel, excludedTypes)) {
             row.setAlignmentX(LEFT_ALIGNMENT);
             add(row);
         }
@@ -102,6 +100,18 @@ final class StartingInstancesEditor extends JPanel {
         return restricted.isSelected();
     }
 
+    void sharedLookup(boolean shared) {
+        restricted.setVisible(!shared);
+        includeSubclasses.setVisible(!shared);
+        excludedTypesLabel.setVisible(!shared);
+        excludedTypes.setVisible(!shared);
+    }
+
+    void restrictToStartingInstances() {
+        restricted.setSelected(true);
+        refreshFilter();
+    }
+
     boolean includesSubclasses() { return includeSubclasses.isSelected(); }
     void showTypeOrder(boolean ordered) { types.showOrderControls(ordered); }
     List<String> excludedTypes() { return excludedTypes.shownIds(); }
@@ -127,27 +137,6 @@ final class StartingInstancesEditor extends JPanel {
         refreshPreview();
     }
 
-    void offerRecipeEditing(Runnable action) {
-        recipeEditor.offerEditing(action);
-    }
-
-    void setRecipeEditingEnabled(boolean editable) {
-        recipeEditor.editingEnabled(editable);
-    }
-
-    void draftRecipe(PopulationRecipe recipe, String inputClass) {
-        recipeEditor.show(recipe, inputClass);
-    }
-
-    PopulationRecipe configuredRecipe() {
-        return isRestricted() ? recipeEditor.configuredRecipe() : null;
-    }
-
-    void openRecipe(String defaultName, String example) {
-        recipeEditor.open(this, defaultName, example, "Choose the types to keep for each input after previewing.",
-                () -> previewStatus("Recipe added to the draft. Press Apply field source to keep it."));
-    }
-
     void previewStatus(String status) {
         previewStatus.setText(status);
         refreshPreview();
@@ -155,10 +144,6 @@ final class StartingInstancesEditor extends JPanel {
 
     private void refreshPreview() {
         boolean shown = restricted.isSelected() && previewTypes != null;
-        recipeEditor.availability(isRestricted(),
-                "Recipe will be removed on Apply because starting instances are unrestricted.",
-                selectedSubject() == null ? "Configure and select one starting instance first." : null);
-        preview.setText(configuredRecipe() == null ? "Choose instance and preview types…" : "Use recipe and preview…");
         preview.setVisible(shown);
         previewStatus.setVisible(shown && !previewStatus.getText().isBlank());
     }

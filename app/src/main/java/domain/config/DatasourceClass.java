@@ -6,6 +6,7 @@ import domain.datasource.api.DatasourceRegistry;
 import domain.datasource.api.MapGeometryLayers;
 import domain.datasource.api.MapViewOperation;
 import domain.datasource.api.SourceRecipe;
+import domain.datasource.wikidata.WikidataDatasourceProvider;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -15,7 +16,8 @@ import java.util.Map;
 @JsonInclude(JsonInclude.Include.NON_EMPTY)
 public record DatasourceClass(String name, String providerId, List<String> methodIds, String importedFrom,
                               List<String> instanceFieldIds, @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean system,
-                              Map<String, List<MapGeometryLayers.Layer>> geometryLayers) {
+                              Map<String, List<MapGeometryLayers.Layer>> geometryLayers,
+                              List<ConfiguredLookup> configuredLookups) {
     /** The model that declares the system datasource classes every project has without importing them. */
     public static final String SYSTEM_MODEL = "Datasources";
 
@@ -25,6 +27,14 @@ public record DatasourceClass(String name, String providerId, List<String> metho
         methodIds = methodIds == null ? List.of() : List.copyOf(methodIds);
         importedFrom = importedFrom == null ? "" : importedFrom;
         instanceFieldIds = instanceFieldIds == null ? List.of() : List.copyOf(instanceFieldIds);
+        configuredLookups = configuredLookups == null ? List.of() : List.copyOf(configuredLookups);
+        if (!configuredLookups.isEmpty() && !WikidataDatasourceProvider.ID.equals(providerId)) {
+            throw new IllegalArgumentException("Configured lookups use Wikidata.");
+        }
+        if (configuredLookups.stream().map(ConfiguredLookup::id).distinct().count() != configuredLookups.size()
+                || configuredLookups.stream().map(ConfiguredLookup::displayName).distinct().count() != configuredLookups.size()) {
+            throw new IllegalArgumentException("Choose distinct names and IDs for the configured lookups.");
+        }
         var ordered = new LinkedHashMap<String, List<MapGeometryLayers.Layer>>();
         if (geometryLayers != null) {
             for (var entry : geometryLayers.entrySet()) {
@@ -46,19 +56,27 @@ public record DatasourceClass(String name, String providerId, List<String> metho
         this(name, providerId, methodIds, importedFrom, instanceFieldIds, false, Map.of());
     }
 
+    public DatasourceClass(String name, String providerId, List<String> methodIds, String importedFrom,
+            List<String> instanceFieldIds, boolean system, Map<String, List<MapGeometryLayers.Layer>> geometryLayers) {
+        this(name, providerId, methodIds, importedFrom, instanceFieldIds, system, geometryLayers, List.of());
+    }
+
     public boolean isImported() { return !importedFrom.isBlank(); }
 
     /** Whether this declaration comes from the system model rather than this project or an import. */
     public boolean isSystem() { return system; }
 
-    public List<Method> methods() { return methodIds.stream().map(id -> new Method(this, id)).toList(); }
+    public List<Method> methods() {
+        return java.util.stream.Stream.concat(methodIds.stream(), configuredLookups.stream().map(ConfiguredLookup::id))
+                .map(id -> new Method(this, id)).toList();
+    }
 
     public DatasourceClass importedFrom(String model) {
-        return new DatasourceClass(name, providerId, methodIds, model, instanceFieldIds, false, geometryLayers);
+        return new DatasourceClass(name, providerId, methodIds, model, instanceFieldIds, false, geometryLayers, configuredLookups);
     }
 
     DatasourceClass fromSystemModel(String model) {
-        return new DatasourceClass(name, providerId, methodIds, model, instanceFieldIds, true, geometryLayers);
+        return new DatasourceClass(name, providerId, methodIds, model, instanceFieldIds, true, geometryLayers, configuredLookups);
     }
 
     public List<MapViewOperation.InstanceField> availableInstanceFields(DatasourceRegistry registry) {
@@ -76,6 +94,11 @@ public record DatasourceClass(String name, String providerId, List<String> metho
 
     public record Method(DatasourceClass owner, String operationId) {
         public String reference() { return owner.providerId() + "." + operationId; }
+
+        public ConfiguredLookup configuredLookup() {
+            return owner.configuredLookups().stream().filter(lookup -> lookup.id().equals(operationId))
+                    .findFirst().orElse(null);
+        }
 
         public List<MapGeometryLayers.Layer> geometryLayers() {
             return owner.geometryLayers().getOrDefault(operationId, List.of());
@@ -106,6 +129,9 @@ public record DatasourceClass(String name, String providerId, List<String> metho
             return operation;
         }
 
-        @Override public String toString() { return operationId; }
+        @Override public String toString() {
+            var lookup = configuredLookup();
+            return lookup == null ? operationId : lookup.displayName();
+        }
     }
 }

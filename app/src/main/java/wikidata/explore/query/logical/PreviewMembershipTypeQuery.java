@@ -53,7 +53,7 @@ public final class PreviewMembershipTypeQuery implements Query<MembershipTypePre
         this(qid, label, includeSubclasses, classRule, false);
     }
 
-    /** A configuration preview uses the class's ranking, filters and limit for one proposed type. */
+    /** Uses the already compiled population for the proposed type, with a display cap. */
     public static PreviewMembershipTypeQuery forPopulation(String qid, String label, RuleNode classRule) {
         return new PreviewMembershipTypeQuery(qid, label,
                 classRule.membershipIncludesDescendants(), classRule, true);
@@ -132,7 +132,7 @@ public final class PreviewMembershipTypeQuery implements Query<MembershipTypePre
 
     private MembershipTypePreview previewPopulation(QueryContext context) throws Exception {
         int limit = Math.min(classRule.limit(), MEMBER_LIMIT + 1);
-        RuleNode rule = withMembershipType(classRule, qid, includeSubclasses, limit);
+        RuleNode rule = classRule.backboneCopy(limit);
         return context.step("Preview " + classRule.name() + " for "
                         + (label.isBlank() ? qid : label),
                 "SPARQL", "Class population query for the selected type", parameters(), step -> {

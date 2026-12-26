@@ -3,6 +3,7 @@ package domain.transform.ui;
 import domain.datasource.text.TextDatasourceProvider;
 import domain.datasource.Datasources;
 import domain.datasource.SourceRef;
+import domain.datasource.api.DatasourceOperation;
 import domain.datasource.api.SourceBinding;
 import domain.datasource.api.SourceBindingSlot;
 import domain.datasource.evidence.ArticleIntroduction;
@@ -66,6 +67,7 @@ import domain.workbench.ui.WorkbenchActionList;
 import domain.workbench.execution.ui.SwingQueryRunner;
 import wikidata.ui.IdentityChip;
 import domain.config.FieldProductionKind;
+import domain.config.ModelSourceExecutionPlan;
 import domain.config.FieldCardinality;
 import domain.config.FieldDefinition;
 import domain.config.FieldRenderMode;
@@ -1006,7 +1008,7 @@ public final class ValidationPanel extends JPanel {
             } else {
                 for (SourceBinding recipe : evidenceRecipes) {
                     JButton runRecipe = new JButton("Find "
-                            + EvidenceRecipes.describe(recipe) + "…");
+                            + EvidenceRecipes.describe(recipe, sourceResolver()) + "…");
                     runRecipe.addActionListener(event -> findWikipediaEvidence(recipe));
                     findDataRunner.registerRunButton(runRecipe);
                     actions.add(new WorkbenchActionList.Item(runRecipe,
@@ -1581,12 +1583,13 @@ public final class ValidationPanel extends JPanel {
         fieldSourceButton.setToolTipText("Configure this field source in ModelBuilder");
         fieldSourceDbpediaButton.setToolTipText(
                 "Configure this fallback source in ModelBuilder");
+        var resolve = sourceResolver();
         fieldSourceButton.setText(configuredSource(sourceFor(key),
                 declaredBinding(SourceBindingSlot.PRIMARY_FIELD_VALUE),
-                "Source: ", "Not configured in ModelBuilder"));
+                "Source: ", "Not configured in ModelBuilder", resolve));
         fieldSourceDbpediaButton.setText(configuredSource(fallbackSourceFor(key),
                 declaredBinding(SourceBindingSlot.FALLBACK_FIELD_VALUE),
-                "Fallback: ", "No configured fallback"));
+                "Fallback: ", "No configured fallback", resolve));
     }
 
     private void makeCategoryRelationReadOnly() {
@@ -1597,6 +1600,12 @@ public final class ValidationPanel extends JPanel {
                 ? "Model: " + WikipediaCategoryRuleEditor.summary(effective)
                 : "No category relation configured");
         categoryRelationLabel.setToolTipText("Configure category relations in ModelBuilder");
+    }
+
+    private Function<SourceBinding, DatasourceOperation> sourceResolver() {
+        var backing = domain.capability(ProjectBacking.class);
+        return ModelSourceExecutionPlan.resolver(
+                backing == null ? null : backing.projectModel(), Datasources.standard());
     }
 
     private SourceBinding declaredBinding(
@@ -1626,7 +1635,7 @@ public final class ValidationPanel extends JPanel {
     /** A property mapping names its property; any other declared binding names its
      *  registered datasource operation. Nothing configured says so. */
     static String configuredSource(FieldSourceMapping mapping,
-            SourceBinding binding, String prefix, String none) {
+            SourceBinding binding, String prefix, String none, Function<SourceBinding, DatasourceOperation> resolve) {
         if (mapping != null && !mapping.propertyPid().isBlank()) {
             String label = mapping.propertyLabel().isBlank()
                     ? mapping.propertyPid() : mapping.propertyLabel();
@@ -1634,9 +1643,8 @@ public final class ValidationPanel extends JPanel {
         }
         if (binding == null || binding.recipe() == null) return none;
         try {
-            return prefix + binding.recipe().resolve(Datasources.standard())
-                    .displayName();
-        } catch (IllegalArgumentException unknown) {
+            return prefix + resolve.apply(binding).displayName();
+        } catch (IllegalArgumentException | IllegalStateException unknown) {
             return prefix + binding.recipe().providerId() + " · "
                     + binding.recipe().operationId();
         }
@@ -2203,7 +2211,7 @@ public final class ValidationPanel extends JPanel {
                 + (textPassageInstances ? "Find text passages for " : "Find Wikipedia evidence for ")
                 + selectedFieldType + "."
                 + path + "</b><br>"
-                + (fixedCandidateEvidence == null ? "" : EvidenceRecipes.describe(fixedCandidateEvidence) + "<br>")
+                + (fixedCandidateEvidence == null ? "" : EvidenceRecipes.describe(fixedCandidateEvidence, sourceResolver()) + "<br>")
                 + "<br>Eligible members: <b>" + jobs.size() + "</b><br>"
                 + "Skipped: <b>" + skipped + "</b> ("
                 + (textPassageInstances

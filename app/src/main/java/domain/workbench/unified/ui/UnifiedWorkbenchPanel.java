@@ -1550,7 +1550,8 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         }
         String field = owner.className() + "." + OwnedFieldSources.declaredFieldPath(owner, selectedField);
         evidenceActions.show(target.definition(), field, target.recipes(),
-                "No configured evidence recipes for " + field + ".", project.projectModel().textSources());
+                "No configured evidence recipes for " + field + ".", project.projectModel().textSources(),
+                ModelSourceExecutionPlan.resolver(project.projectModel(), datasources));
     }
 
     private JComponent evidencePanel(SourceBinding recipe) {

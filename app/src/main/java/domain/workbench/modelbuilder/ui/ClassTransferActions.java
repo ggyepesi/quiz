@@ -2,9 +2,11 @@ package domain.workbench.modelbuilder.ui;
 
 import dataset.DomainStorage;
 import domain.config.ClassImportPlan;
+import domain.config.DatasourceClass;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedProjectModel;
 import domain.config.GeneratedProjectModelStore;
+import domain.config.ModelImportResolver;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -105,8 +107,10 @@ public final class ClassTransferActions {
 
             File sourceFile = storage.modelFileOf(domain);
             GeneratedProjectModel source = new GeneratedProjectModelStore().load(sourceFile);
-            // Datasource classes are not offered: every project has them as system classes.
-            var classNames = source.declaredClasses().stream().map(GeneratedClassModel::className).toList();
+            var classNames = new java.util.ArrayList<>(source.declaredClasses().stream()
+                    .map(GeneratedClassModel::className).toList());
+            source.datasourceClasses().stream().filter(declaration -> !declaration.isImported())
+                    .map(DatasourceClass::name).forEach(classNames::add);
             if (classNames.isEmpty()) {
                 JOptionPane.showMessageDialog(classModelPanel, domain + " has no classes to import.");
                 return;
@@ -116,6 +120,16 @@ public final class ClassTransferActions {
                     JOptionPane.PLAIN_MESSAGE, null, classNames.toArray(),
                     classNames.getFirst());
             if (className == null) return;
+            var datasource = source.findDatasourceClass(className);
+            if (datasource != null && !datasource.isImported()) {
+                if (JOptionPane.showConfirmDialog(classModelPanel,
+                        "Import datasource class " + className + " from " + domain
+                                + "? Its methods stay owned by " + domain + ".",
+                        "Import datasource class", JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) return;
+                ModelImportResolver.importDatasourceClass(projectModel, datasource, domain);
+                classModelPanel.configurationTransferred(projectModel.findDatasourceClass(className));
+                return;
+            }
             bringIn(source, className, domain, ClassImportPlan.Ownership.IMPORT);
         } catch (Exception failure) {
             JOptionPane.showMessageDialog(classModelPanel,

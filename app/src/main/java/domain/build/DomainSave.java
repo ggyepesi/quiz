@@ -1,5 +1,9 @@
 package domain.build;
 
+import domain.config.RelatedObjectLookup;
+import domain.config.WikidataTypeLookup;
+import domain.config.ClassSourceBindings;
+
 import domain.runtime
         .WikidataDynamicObject;
 import domain.config.GeneratedProjectModel;
@@ -124,10 +128,17 @@ public final class DomainSave {
         try {
             var generationModel = persistedModel(model);
             for (var clazz : generationModel.classes()) {
+                var population = ClassSourceBindings.alternativePopulationSource(clazz);
+                var typeLookup = WikidataTypeLookup.of(model, population);
+                if (typeLookup != null) {
+                    ClassSourceBindings.alternativePopulationSource(clazz, null);
+                    clazz.membership(typeLookup.membership(population));
+                }
                 clazz.fields().removeIf(OnDemandFields::isOnDemand);
-                // Naming a recipe does not change the lookup or its bound inputs.
-                clazz.populationRecipe(null);
-                clazz.fields().forEach(field -> field.mapping().relatedPopulationRecipe(null));
+                clazz.fields().replaceAll(field -> {
+                    var method = RelatedObjectLookup.of(model, field);
+                    return method == null ? field : method.acquisitionField(field);
+                });
             }
             // Imports that supply runtime datasource methods do not affect saved instances.
             generationModel.imports(generationModel.imports().stream().map(reference ->

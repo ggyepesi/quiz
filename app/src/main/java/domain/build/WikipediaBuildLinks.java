@@ -13,6 +13,7 @@ import domain.curation.CorrectionPolicy;
 import domain.curation.InfoboxLinkDecision;
 import domain.curation.ManualCuration;
 import domain.datasource.Datasources;
+import domain.config.ModelSourceExecutionPlan;
 import domain.datasource.api.SourceBinding;
 import domain.datasource.api.SourceExecutionPlan;
 import domain.datasource.evidence.ContentDigest;
@@ -135,7 +136,8 @@ public final class WikipediaBuildLinks {
                         && infoboxBindings.stream().anyMatch(binding ->
                                 applies(model, object, binding) && !generated(model, object, binding))).toList();
         if (!unreadInfoboxOwners.isEmpty()) {
-            var plan = SourceExecutionPlan.compile(infoboxBindings, Datasources.standard());
+            var plan = SourceExecutionPlan.compileResolved(infoboxBindings,
+                    ModelSourceExecutionPlan.resolver(model, Datasources.standard()), ignored -> null);
             var api = WikidataAccess.api(context);
             var fetcher = context.optional(WikipediaInfoboxAcquisition.Fetcher.class);
             var acquisition = WikipediaInfoboxAcquisition.applyForBuild(

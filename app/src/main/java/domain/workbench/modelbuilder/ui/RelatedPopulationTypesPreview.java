@@ -2,7 +2,6 @@ package domain.workbench.modelbuilder.ui;
 
 import domain.transform.DynamicViewable;
 import objectview.field.RecordTypes;
-import objectview.field.RecordTypes;
 import objectview.render.RenderingMode;
 import objectview.view.SearchableView;
 import process.swing.Dialogs;
@@ -53,8 +52,6 @@ final class RelatedPopulationTypesPreview extends JPanel {
             add(new JLabel("No types to select."), BorderLayout.CENTER);
             return;
         }
-        RecordTypes.declare("Related type", RecordTypes.text("Wikidata"),
-                RecordTypes.number("Candidates"), RecordTypes.text("Examples"));
         var rows = result.types().stream().map(type -> {
             var row = new DynamicViewable(type.qid(), type.label());
             row.type(RELATED_TYPE);

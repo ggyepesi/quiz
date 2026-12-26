@@ -533,7 +533,7 @@ public class GeneratedProjectModel {
         List<DatasourceClass> effective = new ArrayList<>(datasourceClasses);
         for (DatasourceClass declaration : shared) {
             if (findClass(declaration.name()) == null && effective.stream().noneMatch(existing ->
-                    existing.name().equals(declaration.name()) || existing.providerId().equals(declaration.providerId()))) {
+                    existing.name().equals(declaration.name()) || sharesRegisteredProvider(existing, declaration))) {
                 effective.add(declaration);
             }
         }
@@ -572,12 +572,27 @@ public class GeneratedProjectModel {
             throw new IllegalArgumentException("A class named '" + declaration.name() + "' already exists.");
         }
         if (datasourceClasses.stream().anyMatch(existing ->
-                !existing.equals(original) && existing.providerId().equals(declaration.providerId()))) {
+                !existing.equals(original) && sharesRegisteredProvider(existing, declaration))) {
             throw new IllegalArgumentException("Provider '" + declaration.providerId() + "' is already declared.");
+        }
+        var lookupIds = declaration.configuredLookups().stream().map(ConfiguredLookup::id).toList();
+        if (datasourceClasses.stream().filter(existing -> !existing.equals(original))
+                .flatMap(existing -> existing.configuredLookups().stream())
+                .anyMatch(lookup -> lookupIds.contains(lookup.id()))) {
+            throw new IllegalArgumentException("A configured lookup with this declaration ID already exists.");
         }
         int index = original == null ? -1 : datasourceClasses.indexOf(original);
         if (index < 0) datasourceClasses.add(declaration);
         else datasourceClasses.set(index, declaration);
+    }
+
+    private static boolean sharesRegisteredProvider(DatasourceClass first, DatasourceClass second) {
+        return ownsRegisteredMethods(first) && ownsRegisteredMethods(second)
+                && first.providerId().equals(second.providerId());
+    }
+
+    private static boolean ownsRegisteredMethods(DatasourceClass datasource) {
+        return !datasource.methodIds().isEmpty() || datasource.configuredLookups().isEmpty();
     }
 
     public List<ModelImport> imports() {

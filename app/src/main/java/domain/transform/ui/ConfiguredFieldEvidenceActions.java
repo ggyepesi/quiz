@@ -3,6 +3,7 @@ package domain.transform.ui;
 import domain.datasource.Datasources;
 import domain.config.ModelSourceExecutionPlan;
 import domain.config.TextSource;
+import domain.datasource.api.DatasourceOperation;
 import domain.datasource.api.SourceBinding;
 import domain.datasource.api.ConfigurationElement;
 import process.swing.Dialogs;
@@ -50,8 +51,13 @@ public final class ConfiguredFieldEvidenceActions {
 
     public void show(Object scope, String field, List<SourceBinding> recipes, String unavailable,
             List<TextSource> textSources) {
+        show(scope, field, recipes, unavailable, textSources, binding -> binding.resolve(Datasources.standard()));
+    }
+
+    public void show(Object scope, String field, List<SourceBinding> recipes, String unavailable,
+            List<TextSource> textSources, Function<SourceBinding, DatasourceOperation> resolve) {
         // Compare descriptions, not mutable declaration objects.
-        var descriptions = recipes.stream().map(recipe -> description(recipe, textSources)).toList();
+        var descriptions = recipes.stream().map(recipe -> description(recipe, textSources, resolve)).toList();
         var target = new Target(scope, field, List.copyOf(recipes), descriptions, unavailable);
         if (target.equals(shown)) return;
         if (shown == null || !shown.field().equals(field) || !Objects.equals(shown.scope(), scope)) {
@@ -76,7 +82,7 @@ public final class ConfiguredFieldEvidenceActions {
         overview.setText("Choose a configured evidence recipe for " + field + ".");
         for (int index = 0; index < recipes.size(); index++) {
             SourceBinding recipe = recipes.get(index);
-            String label = EvidenceRecipes.describe(recipe);
+            String label = EvidenceRecipes.describe(recipe, resolve);
             var detail = details.computeIfAbsent(recipe, ignored -> new JPanel(new BorderLayout()));
             List<String> descriptionLines = descriptions.get(index);
             actions.put(recipe, navigator.addAction(group, "recipe-" + index, label, detail, () -> {
@@ -96,9 +102,10 @@ public final class ConfiguredFieldEvidenceActions {
         }
     }
 
-    private static List<String> description(SourceBinding recipe, List<TextSource> textSources) {
+    private static List<String> description(SourceBinding recipe, List<TextSource> textSources,
+            Function<SourceBinding, DatasourceOperation> resolve) {
         try {
-            return ModelSourceExecutionPlan.prepareStep(recipe, recipe.resolve(Datasources.standard()),
+            return ModelSourceExecutionPlan.prepareStep(recipe, resolve.apply(recipe),
                     id -> textSources.stream().filter(text -> text.declarationId().equals(id))
                             .findFirst().orElse(null))
                     .effect().descriptionElements().stream().map(ConfigurationElement::caption).toList();

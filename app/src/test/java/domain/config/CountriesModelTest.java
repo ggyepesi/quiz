@@ -14,6 +14,7 @@ import domain.compile.transform.Canonicalization;
 import domain.compile.transform.ModelInverts;
 import domain.compile.transform.ProductCompiler;
 import domain.compile.transform.EntityFieldTypeConstraints;
+import domain.compile.transform.FieldValueRestrictions;
 import domain.compile.transform.ModelStatementReifications;
 import domain.compile.transform.ReferencedClassMembers;
 import domain.compile.transform.ReferentFieldLoad;
@@ -640,6 +641,34 @@ class CountriesModelTest {
                 : Stream.of(component);
     }
 
+    @Test void regionTerritorialStatusKeepsOnlyTheSourcedDisputedTerritoryClassification() throws Exception {
+        var model = new GeneratedProjectModelStore().load(MODEL);
+        var field = model.findClass("Region").fields().stream()
+                .filter(candidate -> candidate.name().equals("territorialStatus")).findFirst().orElseThrow();
+        assertTrue(field.definition().isUnclassedEntityList());
+        assertEquals("P31", field.mapping().propertyPid());
+        assertEquals(Set.of("Q15239622"), field.mapping().allowedQids());
+        var source = ModelSourceExecutionPlan.compileStored(model, Datasources.standard()).step(
+                SourceBindingTarget.fieldValue("Region", "territorialStatus", SourceBindingSlot.PRIMARY_FIELD_VALUE));
+        assertEquals("P31", source.recipe().parameter(FieldSourceBindings.PROPERTY));
+
+        var disputed = entity("Q15239622", "disputed territory", "");
+        var republic = entity("Q41162", "republic of Russia", "");
+        var oblast = entity("Q835714", "oblast of Russia", "");
+        var crimea = entity("Q15966495", "Republic of Crimea", "Region");
+        var zaporozhye = entity("Q114333615", "Zaporozhye Oblast", "Region");
+        var tatarstan = entity("Q5481", "Tatarstan", "Region");
+        crimea.put(field.name(), List.of(republic, disputed));
+        zaporozhye.put(field.name(), List.of(disputed, oblast));
+        tatarstan.put(field.name(), List.of(republic));
+
+        FieldValueRestrictions.apply(ProjectModelCompiler.compile(model), List.of(crimea, zaporozhye, tatarstan));
+
+        assertSame(disputed, crimea.get(field.name()));
+        assertSame(disputed, zaporozhye.get(field.name()));
+        assertNull(tatarstan.get(field.name()));
+    }
+
     @Test void bothRegionRelationshipsKeepCountryTypeFiltersAndLinksAfterReopen(@TempDir File directory)
             throws Exception {
         var model = new GeneratedProjectModelStore().load(MODEL);
@@ -653,19 +682,24 @@ class CountriesModelTest {
         var startingSubjects = regionsField.mapping().startingSubjects();
         assertEquals(new StartingSubject("Germany", List.of("Q1221156")), startingSubjects.get("Q183"));
         assertEquals(new StartingSubject("France", List.of("Q36784")), startingSubjects.get("Q142"));
+        assertEquals(new StartingSubject("Japan", List.of("Q50337")), startingSubjects.get("Q17"));
+        assertEquals(new StartingSubject("Canada", List.of("Q11828004", "Q9357527")), startingSubjects.get("Q16"));
         assertEquals(new StartingSubject("India", List.of("Q12443800", "Q467745")), startingSubjects.get("Q668"));
+        assertEquals(new StartingSubject("Mexico", List.of("Q15149663", "Q20528428")), startingSubjects.get("Q96"));
+        assertEquals(new StartingSubject("Russia", List.of("Q41162", "Q835714", "Q831740", "Q309166",
+                "Q184122", "Q183342")), startingSubjects.get("Q159"));
         assertEquals(new StartingSubject("Hungary", List.of("Q188604", "Q108178728")), startingSubjects.get("Q28"));
         assertFalse(startingSubjects.containsKey("Q31"));
         assertFalse(startingSubjects.containsKey("Q17012"));
         assertTrue(regionsField.mapping().allowedTypeQids().isEmpty());
-        assertEquals("P150", regionsField.mapping().propertyPid());
-        assertEquals(new AdditionalRelation("P131", RuleDirection.ITEM_TO_ROOT, "P576"),
-                regionsField.mapping().additionalRelation());
+        assertTrue(regionsField.mapping().propertyPid().isEmpty());
+        assertNull(regionsField.mapping().additionalRelation());
         var source = plan.step(SourceBindingTarget.fieldValue("Country", "regions",
-                SourceBindingSlot.PRIMARY_FIELD_VALUE)).recipe();
-        assertEquals("P131", source.parameter(WikidataDatasourceProvider.ADDITIONAL_PROPERTY));
-        assertEquals("Incoming", source.parameter(WikidataDatasourceProvider.ADDITIONAL_DIRECTION));
-        assertEquals("P576", source.parameter(WikidataDatasourceProvider.ADDITIONAL_ABSENT_PROPERTY));
+                SourceBindingSlot.PRIMARY_FIELD_VALUE));
+        var lookup = assertInstanceOf(RelatedObjectLookup.class, source.operation());
+        assertEquals("P150", lookup.property());
+        assertEquals(new AdditionalRelation("P131", RuleDirection.ITEM_TO_ROOT, "P576"), lookup.additionalRelation());
+        assertTrue(source.recipe().parameters().isEmpty());
         var statePopulation = plan.step(SourceBindingTarget.classPopulation("USState")).recipe();
         assertEquals("P31", statePopulation.parameter("property"));
         assertEquals("Q35657", statePopulation.parameter("values"));

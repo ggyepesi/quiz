@@ -35,6 +35,8 @@ final class PopulationSourceBindings {
         if (clazz == null || clazz.isImported() || clazz.classKind() != ClassKind.SOURCE) {
             return false;
         }
+        SourceRecipe declared = clazz.declaredPopulationSource();
+        if (ConfiguredLookup.namesLookup(declared)) return true;
         SourceRecipe recipe = fromLegacy(clazz);
         return recipe != null
                 && WikidataDatasourceProvider.ID.equals(recipe.providerId())
@@ -48,12 +50,10 @@ final class PopulationSourceBindings {
 
     static SourceRecipe effective(
             GeneratedClassModel clazz, GeneratedProjectModel project) {
-        // A chosen non-Wikidata source IS the population. It is asked first so that a
-        // Wikidata membership written later by another path can never quietly take over
-        // while the editor, validator and group container still report the other source.
+        // A method binding owns the population. Read it before the class triple so a
+        // triple written later cannot take over while the editor still reports the method.
         SourceRecipe declared = clazz == null ? null : clazz.declaredPopulationSource();
-        if (declared != null
-                && !WikidataDatasourceProvider.ID.equals(declared.providerId())) {
+        if (ownsPopulation(declared)) {
             return declared;
         }
         SourceRecipe own = fromLegacy(clazz);
@@ -76,8 +76,8 @@ final class PopulationSourceBindings {
             throw new IllegalStateException(
                     "Owned and statement classes cannot declare an independent population");
         }
-        if (!WikidataDatasourceProvider.ID.equals(binding.providerId())) {
-            clearMembership(clazz);
+        if (ownsPopulation(binding)) {
+            clearReplacedMembership(clazz, binding);
             clazz.seedQids().clear();
             clazz.declaredPopulationSource(binding);
             return;
@@ -199,13 +199,12 @@ final class PopulationSourceBindings {
         for (GeneratedClassModel clazz : model.classes()) {
             if (clazz == null) continue;
             SourceRecipe declared = clazz.declaredPopulationSource();
-            if (declared != null
-                    && !WikidataDatasourceProvider.ID.equals(declared.providerId())) {
+            if (ownsPopulation(declared)) {
                 // The declared provider is the authored population. A stale legacy
                 // membership can be introduced by an older editor or a partially
                 // applied edit, but it must neither replace that source nor survive as
                 // a second population decision in the saved model.
-                clearMembership(clazz);
+                clearReplacedMembership(clazz, declared);
                 clazz.seedQids().clear();
                 continue;
             }
@@ -225,9 +224,21 @@ final class PopulationSourceBindings {
     static void clearAlternative(GeneratedClassModel clazz) {
         if (clazz == null) return;
         SourceRecipe declared = clazz.declaredPopulationSource();
-        if (declared != null
-                && !WikidataDatasourceProvider.ID.equals(declared.providerId())) {
+        if (ownsPopulation(declared)) {
             clazz.declaredPopulationSource(null);
+        }
+    }
+
+    static boolean ownsPopulation(SourceRecipe recipe) {
+        return recipe != null && (!WikidataDatasourceProvider.ID.equals(recipe.providerId())
+                || ConfiguredLookup.namesLookup(recipe));
+    }
+
+    private static void clearReplacedMembership(GeneratedClassModel clazz, SourceRecipe recipe) {
+        if (ConfiguredLookup.namesLookup(recipe)) {
+            clazz.membership(EntityBound.unbounded());
+        } else {
+            clearMembership(clazz);
         }
     }
 
