@@ -1,13 +1,11 @@
 # quiz
 
-A workbench for building typed knowledge domains from Wikidata and playing quizzes
-with them on the desktop or web.
+A workbench for building typed knowledge domains from Wikidata, Wikipedia and other
+configured sources, and playing quizzes with them on the desktop or web.
 
-You build a domain model against Wikidata in a Swing workbench, generate a snapshot of
-real instances from it, curate that snapshot, and serve it. Each of the domains below is
-configuration — a saved model plus the snapshot it produced — rather than an extractor
-written for it. (Older hand-built domains still live in the tree, and are being migrated
-onto the same snapshot format.)
+In Unified Workbench, you configure a domain model, build and curate its instances,
+and browse the resulting cards and groups. A saved domain pairs its model with the
+snapshot produced from it. The desktop and web quiz players use those saved instances.
 
 ## Try the demo
 
@@ -107,24 +105,43 @@ a stale dependency.
 
 ## Running
 
-For development, run these entry points from your IDE against the `app` module.
+### Unified Workbench
 
-For day-to-day domain work, start with `domain.workbench.unified.app.UnifiedWorkbenchApp`.
-Open a **Domain** or **Model**, or choose **New project…**. Configure it in the **Project**
-tree, then use **Build → Project → Build project**. Discovery, datasource review,
-transformations and the instance viewer use the same open project.
-Use **Manage projects…** in the project picker to rename or delete a saved project.
+Run `domain.workbench.unified.app.UnifiedWorkbenchApp` from the `app` module in your
+IDE. Open a saved **Domain** or **Model**, or choose **New project…**. The tabs share
+the open project.
+
+| Tab | What you can do |
+|---|---|
+| **Configuration** | Edit classes, fields, populations, groups and datasource bindings. |
+| **Discovery** | Inspect source data and review findings for use in the model. |
+| **Build** | Build the project, generate a class, enrich selected fields, or open saved instances. To browse a saved domain, choose **Project → Saved instances → Show instances** here. |
+| **Datasource** | Inspect the acquisition plan for the selected field. |
+| **Transform** | Preview populations, inspect classes and groups, and curate values or identities. |
+
+Use **Manage projects…** in the picker to rename or delete a saved project.
 See the [Unified Workbench guide](docs/configuration-plan-tree.html#unified-workbench-ownership).
 
-| | |
+### Standalone tools
+
+These entry points also run from the `app` module in an IDE.
+
+| Entry point | Purpose |
 |---|---|
-| `domain.workbench.modelbuilder.app.ModelBuilderApp` | generated Java inspection and standalone model editing |
-| `domain.datasource.app.DataSourceApp` | load identities and field values from configured external sources, then review and apply them |
-| `domain.transform.app.TransformApp` | relation analysis and manual field curation for saved domains |
-| `domain.datasource.discovery.app.DiscoveryApp` | bounded source discovery over one instance selection, with explicit promotion of reusable findings into ModelBuilder configuration |
-| `domain.datasource.discovery.app.PublicationDiscoveryApp` | publication search and cited passage review against loaded cards |
-| `quiz.app.QuizApp` | choose a built domain and start a desktop quiz |
-| `quiz.web.cli.ViewableServerMain` | the API for the web client — port 7070, first argument overrides |
+| `domain.workbench.modelbuilder.app.ModelBuilderApp` | Edit a model and inspect generated Java. |
+| `domain.datasource.app.DataSourceApp` | Review and apply acquisition from configured sources. |
+| `domain.datasource.discovery.app.DiscoveryApp` | Explore external sources for a selected set of instances. |
+| `domain.datasource.discovery.app.PublicationDiscoveryApp` | Search publications and review cited passages against loaded cards. |
+| `domain.transform.app.TransformApp` | Analyze relationships and curate saved instances. |
+| `domain.workbench.execution.app.RunInspectorApp` | Inspect saved query logs and pipeline steps. |
+| `quiz.app.QuizApp` | Choose a saved domain, select question and answer fields, and play a desktop quiz. |
+
+### Web app
+
+In the browser, you can browse saved cards and groups, and configure, try, save and
+play quizzes.
+Its Java API entry point is `quiz.web.cli.ViewableServerMain`. The default port is
+7070 and the first argument overrides it.
 
 Run `./scripts/serve.sh` to start the API. Put the quiz editor password in the local
 `quiz-editor-password.txt` file in the checkout root.
