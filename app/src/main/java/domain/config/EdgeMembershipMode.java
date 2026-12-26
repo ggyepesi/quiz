@@ -1,5 +1,14 @@
 package domain.config;
 
+import domain.datasource.Datasources;
+import domain.datasource.EntityRef;
+import domain.datasource.api.SourceBinding;
+import domain.datasource.api.SourceBindingTarget;
+import domain.datasource.api.acquisition.ClassPopulationOperation;
+import domain.datasource.api.acquisition.PopulationRequest;
+
+import java.util.Optional;
+
 /**
  * How a child-object edge (e.g. Constellation -> stars) treats the referenced
  * class's instance membership (the class's P31 = Qxxx "instance of").
@@ -26,7 +35,28 @@ public enum EdgeMembershipMode {
         var target = project == null ? null : project.findClass(type);
         if (target == null) return EntityBound.unbounded();
         var bound = target.effectiveMembership(project);
-        return bound.resolved(project.findSelection(bound.selectionName()));
+        return populationFromSource(project, target).orElseGet(() ->
+                bound.resolved(project.findSelection(bound.selectionName())));
+    }
+
+    /** A local catalogue can expose its exact identities without executing an acquisition. */
+    public static Optional<EntityBound> populationFromSource(GeneratedProjectModel project,
+            GeneratedClassModel target) {
+        var recipe = ClassSourceBindings.alternativePopulationSource(target);
+        if (recipe == null) return Optional.empty();
+        var binding = new SourceBinding(SourceBindingTarget.classPopulation(target.className()), recipe);
+        try {
+            if (!(ModelSourceExecutionPlan.resolve(project, binding, Datasources.standard())
+                    instanceof ClassPopulationOperation operation)) return Optional.empty();
+            var selection = operation.selection(recipe);
+            if (selection.kind() == PopulationRequest.Kind.EXPLICIT
+                    && EntityRef.WIKIDATA.equals(selection.namespace())) {
+                return Optional.of(EntityBound.explicit(selection.values().stream().map(EntityRef::id).toList()));
+            }
+        } catch (IllegalArgumentException incomplete) {
+            // The population's own validator reports the incomplete recipe.
+        }
+        return Optional.empty();
     }
 
     @Override public String toString() {

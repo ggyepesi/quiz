@@ -2731,8 +2731,8 @@
       "sourceType" : "SPARQL"
     },
     "membership" : {
-      "kind" : "EXPLICIT",
-      "qids" : [ "java.util.ImmutableCollections$List12", [ "Q513" ] ],
+      "kind" : "UNBOUNDED",
+      "qids" : [ "java.util.ImmutableCollections$ListN", [ ] ],
       "relationPid" : "",
       "selectionName" : "",
       "selectionId" : "",
@@ -2948,11 +2948,11 @@
     } ] ],
     "seedQids" : [ "java.util.ArrayList", [ ] ],
     "populationSource" : {
-      "providerId" : "wikidata",
-      "operationId" : "seed-list",
+      "providerId" : "natural-earth",
+      "operationId" : "landformPopulation",
       "parameters" : {
         "@class" : "java.util.ImmutableCollections$Map1",
-        "ids" : "Q513"
+        "feature" : "peak"
       }
     },
     "populationMode" : "GENERATED",
@@ -2968,11 +2968,11 @@
         "contextClassDeclarationId" : ""
       },
       "recipe" : {
-        "providerId" : "wikidata",
-        "operationId" : "seed-list",
+        "providerId" : "natural-earth",
+        "operationId" : "landformPopulation",
         "parameters" : {
           "@class" : "java.util.ImmutableCollections$Map1",
-          "ids" : "Q513"
+          "feature" : "peak"
         }
       }
     }, {
@@ -3088,8 +3088,8 @@
       "sourceType" : "SPARQL"
     },
     "membership" : {
-      "kind" : "EXPLICIT",
-      "qids" : [ "java.util.ImmutableCollections$List12", [ "Q5451" ] ],
+      "kind" : "UNBOUNDED",
+      "qids" : [ "java.util.ImmutableCollections$ListN", [ ] ],
       "relationPid" : "",
       "selectionName" : "",
       "selectionId" : "",
@@ -3282,11 +3282,11 @@
     } ] ],
     "seedQids" : [ "java.util.ArrayList", [ ] ],
     "populationSource" : {
-      "providerId" : "wikidata",
-      "operationId" : "seed-list",
+      "providerId" : "natural-earth",
+      "operationId" : "landformPopulation",
       "parameters" : {
         "@class" : "java.util.ImmutableCollections$Map1",
-        "ids" : "Q5451"
+        "feature" : "mountainRange"
       }
     },
     "populationMode" : "GENERATED",
@@ -3302,11 +3302,11 @@
         "contextClassDeclarationId" : ""
       },
       "recipe" : {
-        "providerId" : "wikidata",
-        "operationId" : "seed-list",
+        "providerId" : "natural-earth",
+        "operationId" : "landformPopulation",
         "parameters" : {
           "@class" : "java.util.ImmutableCollections$Map1",
-          "ids" : "Q5451"
+          "feature" : "mountainRange"
         }
       }
     }, {
@@ -3422,8 +3422,8 @@
       "sourceType" : "SPARQL"
     },
     "membership" : {
-      "kind" : "EXPLICIT",
-      "qids" : [ "java.util.ImmutableCollections$List12", [ "Q6583" ] ],
+      "kind" : "UNBOUNDED",
+      "qids" : [ "java.util.ImmutableCollections$ListN", [ ] ],
       "relationPid" : "",
       "selectionName" : "",
       "selectionId" : "",
@@ -3699,11 +3699,12 @@
     } ] ],
     "seedQids" : [ "java.util.ArrayList", [ ] ],
     "populationSource" : {
-      "providerId" : "wikidata",
-      "operationId" : "seed-list",
+      "providerId" : "natural-earth",
+      "operationId" : "landformPopulation",
       "parameters" : {
-        "@class" : "java.util.ImmutableCollections$Map1",
-        "ids" : "Q6583"
+        "@class" : "java.util.ImmutableCollections$MapN",
+        "englishNameFallback" : "true",
+        "feature" : "desert"
       }
     },
     "populationMode" : "GENERATED",
@@ -3719,11 +3720,12 @@
         "contextClassDeclarationId" : ""
       },
       "recipe" : {
-        "providerId" : "wikidata",
-        "operationId" : "seed-list",
+        "providerId" : "natural-earth",
+        "operationId" : "landformPopulation",
         "parameters" : {
-          "@class" : "java.util.ImmutableCollections$Map1",
-          "ids" : "Q6583"
+          "@class" : "java.util.ImmutableCollections$MapN",
+          "englishNameFallback" : "true",
+          "feature" : "desert"
         }
       }
     }, {

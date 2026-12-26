@@ -2,6 +2,7 @@ package domain.datasource.naturalearth;
 
 import domain.datasource.SettlementMapPoints;
 import domain.datasource.api.BindingScope;
+import domain.datasource.api.DatasourceInstanceField;
 import domain.datasource.api.DatasourceOperation;
 import domain.datasource.api.DatasourceProvider;
 import domain.datasource.api.MapGeometryLayers;
@@ -22,6 +23,8 @@ import domain.datasource.api.PreparedSourceOperation;
 import domain.datasource.api.SourceBinding;
 import domain.datasource.api.SourceValueKind;
 import domain.datasource.api.SourceValueSchema;
+import domain.provenance.InstanceSources;
+import domain.runtime.WikidataDynamicObject;
 
 import java.awt.Shape;
 import java.io.IOException;
@@ -68,11 +71,33 @@ public final class NaturalEarthDatasourceProvider implements DatasourceProvider 
             new CountryOutline(), new Country(null), new Settlement(List.of()), new River(List.of()), new WaterBody(List.of()),
             new Landform(NaturalEarthLandforms.Kind.PEAK, List.of()),
             new Landform(NaturalEarthLandforms.Kind.MOUNTAIN_RANGE, List.of()),
-            new Landform(NaturalEarthLandforms.Kind.DESERT, List.of()));
+            new Landform(NaturalEarthLandforms.Kind.DESERT, List.of()),
+            new NaturalEarthLandformPopulation(List.of()));
 
     @Override public String id() { return ID; }
     @Override public String displayName() { return "Natural Earth"; }
     @Override public List<? extends DatasourceOperation> operations() { return operations; }
+
+    private static final DatasourceInstanceField LAND_FORM_SOURCE = new DatasourceInstanceField() {
+        @Override public String name() { return "naturalEarthPopulationSources"; }
+        @Override public String label() { return "Natural Earth population sources"; }
+        @Override public boolean instanceOrigin() { return true; }
+        @Override public Class<InstanceSources.Entry> referenceType() { return InstanceSources.Entry.class; }
+        @Override public SourceValueSchema valueSchema() {
+            return SourceValueSchema.collection(SourceValueKind.ENTITY_REFERENCE, ID);
+        }
+        @Override public Object value(Object source) {
+            if (!(source instanceof WikidataDynamicObject item)) return List.of();
+            return item.populationSources().stream().filter(origin -> ID.equals(origin.provenance()))
+                    .map(InstanceSources::population).toList();
+        }
+    };
+
+    @Override public List<DatasourceInstanceField> declaredInstanceFields() { return List.of(LAND_FORM_SOURCE); }
+
+    @Override public List<DatasourceInstanceField> instanceFields(SourceBinding binding) {
+        return binding.target().scope() == BindingScope.CLASS_POPULATION ? declaredInstanceFields() : List.of();
+    }
 
     private static final String RELIEF_SOURCE = "reliefSource";
     private static final String PLACE_NAMES_SOURCE = "placeNamesSource";
@@ -432,7 +457,7 @@ public final class NaturalEarthDatasourceProvider implements DatasourceProvider 
         @Override public String argumentLabel() { return "Saved Wikidata ID"; }
 
         @Override public Landform withGeometryLayers(List<MapGeometryLayers.Layer> layers) {
-            return new Landform(kind, declaredLayers(layers, NaturalEarthPolygonLayers::validate));
+            return new Landform(kind, declaredLayers(layers, layer -> NaturalEarthLandforms.validate(kind, layer)));
         }
 
         @Override public List<InstanceField> featureFields() {

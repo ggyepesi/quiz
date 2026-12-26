@@ -152,7 +152,8 @@ public final class ProjectModelCompiler {
                 clazz.classKind(),
                 CompiledFieldSource.from(
                         clazz.effectiveInstanceMapping(project)),
-                clazz.effectiveMembership(project),
+                EdgeMembershipMode.populationFromSource(project, clazz)
+                        .orElseGet(() -> clazz.effectiveMembership(project)),
                 clazz.seedQids(),
                 canonical,
                 CompiledStatementSource.from(

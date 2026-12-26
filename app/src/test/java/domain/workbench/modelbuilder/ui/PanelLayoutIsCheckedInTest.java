@@ -215,6 +215,8 @@ class PanelLayoutIsCheckedInTest {
                 describe(actual, "Datasources - NaturalEarth.country declaration", editor);
                 editor.edit(datasourceModel.datasourceMethod("natural-earth", "waterBody"));
                 describe(actual, "Datasources - NaturalEarth.waterBody declaration", editor);
+                editor.edit(datasourceModel.datasourceMethod("natural-earth", "landformPopulation"));
+                describe(actual, "Datasources - NaturalEarth.landformPopulation declaration", editor);
                 editor.edit(datasourceModel.datasourceMethod("OpenMap", "constellation"));
                 describe(actual, "Datasources - OpenMap.constellation declaration", editor);
                 editor.edit(datasourceModel.findDatasourceClass("Wikipedia"));
@@ -230,6 +232,11 @@ class PanelLayoutIsCheckedInTest {
         var geography = new GeneratedProjectModelStore()
                 .load(Path.of("../data/wikidata/geography/geography.model.json").toFile());
         SwingUtilities.invokeAndWait(() -> {
+            var population = new ClassSourcePanel();
+            population.setProjectModel(geography);
+            population.edit(geography.findClass("Peak"));
+            population.configurationEditor().tree().selectDetail(ClassConfigurationProjection.PRODUCTION);
+            describe(actual, "Geography - Peak population", population);
             var river = geography.findClass("River");
             var headwater = river.fields().stream().filter(f -> f.name().equals("headwaterLocation"))
                     .findFirst().orElseThrow();

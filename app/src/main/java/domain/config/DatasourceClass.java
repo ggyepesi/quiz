@@ -85,6 +85,17 @@ public record DatasourceClass(String name, String providerId, List<String> metho
             return new SourceRecipe(owner.providerId(), operationId, arguments);
         }
 
+        DatasourceOperation resolve(DatasourceRegistry registry, SourceRecipe recipe) {
+            var operation = resolve(registry, DatasourceOperation.class);
+            if (!(operation instanceof MapGeometryLayers.FromMethod input)) return operation;
+            String method = input.geometryMethod(recipe);
+            var layers = owner.geometryLayers().getOrDefault(method, List.of());
+            if (layers.isEmpty()) {
+                throw new IllegalArgumentException("Declare geometry layers on " + owner.name() + "." + method + ".");
+            }
+            return input.withGeometryLayers(layers);
+        }
+
         public <T extends DatasourceOperation> T resolve(DatasourceRegistry registry, Class<T> type) {
             T operation = registry.require(owner.providerId(), operationId, type);
             var layers = geometryLayers();

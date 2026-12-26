@@ -26,6 +26,7 @@ import domain.config.EntityRepresentationRule;
 import domain.config.EntityKindRule;
 import domain.config.EntityRepresentations;
 import domain.config.MembershipPattern;
+import domain.config.ModelSourceExecutionPlan;
 import domain.config.StatementClassSource;
 import domain.datasource.Datasources;
 import domain.datasource.api.BindingScope;
@@ -1344,17 +1345,12 @@ public class ClassSourcePanel extends JPanel {
             return;
         }
 
-        domain.datasource.api.SourceRecipe alternative =
-                ClassSourceBindings.alternativePopulationSource(clazz);
+        SourceRecipe alternative = ClassSourceBindings.alternativePopulationSource(clazz);
         if (alternative != null) {
             try {
-                domain.datasource.api.DatasourceOperation operation = alternative.resolve(
-                        domain.datasource.Datasources.standard(),
-                        domain.datasource.api.BindingScope.CLASS_POPULATION);
-                summaryLabel.setText("Current source: "
-                        + operation.prepare(new domain.datasource.api.SourceBinding(
-                                domain.datasource.api.SourceBindingTarget.classPopulation(
-                                        clazz.className()), alternative)).description());
+                var binding = new SourceBinding(SourceBindingTarget.classPopulation(clazz.className()), alternative);
+                var operation = ModelSourceExecutionPlan.resolve(projectModel, binding, Datasources.standard());
+                summaryLabel.setText("Current source: " + operation.prepare(binding).description());
             } catch (IllegalArgumentException invalid) {
                 summaryLabel.setText("Current source is incomplete: "
                         + invalid.getMessage());

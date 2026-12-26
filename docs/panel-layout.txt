@@ -45,7 +45,7 @@
     check: Show only in groups
   label: How do we find instances of this class?
   label: Population source:
-  combo: 4 item(s)
+  combo: 5 item(s)
   piece: TripleEditor  [Triple — subject · property · object]
     label: ✓ Ready — property P31 points to Q5
     label: Instances produced: Person
@@ -91,7 +91,7 @@
   box: Additional population sources
     list
     label: Add:
-    combo: 4 item(s)
+    combo: 5 item(s)
     button: Add  (disabled)
     button: Remove  (disabled)
     button: Up  (disabled)
@@ -894,7 +894,7 @@ subjects from Person
     label: Holds:
     combo: 9 item(s)
     label: Of class:
-    combo: 21 item(s)
+    combo: 22 item(s)
       text: [(none)]
     check: no class (keep label)  (disabled)
     label: Count:
@@ -961,7 +961,7 @@ subjects from Person
     label: reliefSource
     label: Link
     label: placeNamesSource
-  box: Factory methods
+  box: Methods
     label: static NaturalEarth
     button: NaturalEarth.country(Text isoCode, …)
     label: static NaturalEarth
@@ -976,6 +976,8 @@ subjects from Person
     button: NaturalEarth.mountainRange(Text wikidataId, …)
     label: static NaturalEarth
     button: NaturalEarth.desert(Text wikidataId, …)
+    label: static
+    button: NaturalEarth.landformPopulation(Text feature, …)
 
 == Datasources - NaturalEarth.country declaration ==
   button: ⇱ To window
@@ -1062,6 +1064,22 @@ subjects from Person
     button: Regional lakes — Europe
     label: Priority 2
     button: Regional lakes — North America
+
+== Datasources - NaturalEarth.landformPopulation declaration ==
+  button: ⇱ To window
+  button: Reusable selections
+  label: NaturalEarth.landformPopulation(Text feature, …)
+  label: Declared in Datasources
+  box: Arguments
+    label: Text feature
+    label: Geometry method
+    label: Boolean englishNameFallback (optional)
+    label: Use Natural Earth English name if Wikidata has no label
+  box: Result
+    label: Result type
+    label: ENTITY_REFERENCE
+    label: Runs when
+    label: Generate project in Build
 
 == Datasources - OpenMap.constellation declaration ==
   button: ⇱ To window
@@ -1154,6 +1172,37 @@ subjects from Person
     label: Runs when
     label: Generate project in Build, Enrich
 
+== Geography - Peak population ==
+  box: Class settings
+  piece: ClassHeaderEditor
+    label: Class name:
+    text: [Peak]
+    label: Alias:
+    text: []
+    label: Superclass:
+    combo: 20 item(s)
+    label: QuizApp:
+    check: Hide as quiz input
+    label: Instances:
+    check: Show only in groups
+  label: How do we find instances of this class?
+  label: Population source:
+  combo: 5 item(s)
+  label: Geometry method *:
+  combo: 3 item(s)
+  label: Use Natural Earth English name if Wikidata has no label:
+  label: Geometry method: Read the same declared Natural Earth layers as this map method. Use Natural Earth English name if Wikidata has no label: Use the English name on the same feature that supplied the map geometry.
+  check: Restrict population to a hierarchy
+  box: Additional population sources
+    list
+    label: Add:
+    combo: 5 item(s)
+    button: Add  (disabled)
+    button: Remove  (disabled)
+    button: Up  (disabled)
+    button: Down  (disabled)
+  label: Current source: Load Natural Earth peak population
+
 == Wikipedia method - River.headwaterLocation ==
   box: Field settings
   box: Field definition
@@ -1162,7 +1211,7 @@ subjects from Person
     label: Holds:
     combo: 9 item(s)
     label: Of class:
-    combo: 22 item(s)
+    combo: 23 item(s)
       text: [(none)]
     check: no class (keep label)  (disabled)
     label: Count:
@@ -1221,7 +1270,7 @@ subjects from Person
     label: Holds:
     combo: 9 item(s)
     label: Of class:
-    combo: 22 item(s)
+    combo: 23 item(s)
       text: [(none)]
     check: no class (keep label)  (disabled)
     label: Count:
@@ -1274,7 +1323,7 @@ subjects from Person
     label: Holds:
     combo: 9 item(s)  (disabled)
     label: Of class:
-    combo: 21 item(s)  (disabled)
+    combo: 22 item(s)  (disabled)
       text: [(none)]  (disabled)
     check: no class (keep label)  (disabled)
     label: Count:
@@ -1311,7 +1360,7 @@ subjects from Person
     label: Holds:
     combo: 9 item(s)  (disabled)
     label: Of class:
-    combo: 21 item(s)  (disabled)
+    combo: 22 item(s)  (disabled)
       text: [(none)]  (disabled)
     check: no class (keep label)  (disabled)
     label: Count:
@@ -1348,7 +1397,7 @@ subjects from Person
     label: Holds:
     combo: 9 item(s)  (disabled)
     label: Of class:
-    combo: 22 item(s)  (disabled)
+    combo: 23 item(s)  (disabled)
       text: [(none)]  (disabled)
     check: no class (keep label)  (disabled)
     label: Count:
@@ -1363,9 +1412,9 @@ subjects from Person
     button: Edit result view…
     combo: 8 item(s)
     label: Country links:
-    combo: 9 item(s)
+    combo: 10 item(s)
     label: Settlement links:
-    combo: 9 item(s)
+    combo: 10 item(s)
     label: Background:
     combo: 51 item(s)
     label: Place names:
@@ -1391,7 +1440,7 @@ subjects from Person
     label: Holds:
     combo: 9 item(s)  (disabled)
     label: Of class:
-    combo: 22 item(s)  (disabled)
+    combo: 23 item(s)  (disabled)
       text: [(none)]  (disabled)
     check: no class (keep label)  (disabled)
     label: Count:
@@ -1464,7 +1513,7 @@ subjects from Person
     label: Holds:
     combo: 9 item(s)
     label: Of class:
-    combo: 21 item(s)
+    combo: 22 item(s)
       text: [Settlement]
     check: no class (keep label)
     label: Count:
@@ -1993,7 +2042,7 @@ Members of group (Member-side claim): Related record → P463 → this record
     check: Show only in groups
   label: How do we find instances of this class?
   label: Population source:
-  combo: 4 item(s)
+  combo: 5 item(s)
   piece: TripleEditor  [Triple — subject · property · object]
     label: ✓ Ready — property P279 points to Q10884 or their subclasses
     label: Instances produced: Tree
@@ -2082,7 +2131,7 @@ Members of group (Member-side claim): Related record → P463 → this record
   box: Additional population sources
     list
     label: Add:
-    combo: 4 item(s)
+    combo: 5 item(s)
     button: Add  (disabled)
     button: Remove
     button: Up  (disabled)
@@ -2428,7 +2477,7 @@ Members of group (Member-side claim): Related record → P463 → this record
     button: Generate domain
     label: Depth:
     text: [1]
-    button: Generate class to add  (disabled)
+    button: Generate class to add
     button: Remap (no download)  (disabled)
     button: Enrich (declared fields)  (disabled)
     button: Run report  (disabled)

@@ -5,6 +5,8 @@ import objectview.field.TypedMapEntries;
 import domain.datasource.Datasources;
 import domain.datasource.api.BindingScope;
 import domain.datasource.api.DatasourceOperation;
+import domain.datasource.api.SourceBinding;
+import domain.datasource.api.SourceBindingTarget;
 import domain.datasource.api.SourceRecipe;
 import domain.datasource.api.acquisition.AcquiringClassPopulationOperation;
 import domain.datasource.text.TextDatasourceProvider;
@@ -210,7 +212,7 @@ public final class GeneratedProjectModelValidator {
             validateAggregateClass(project, clazz, problems);
             validateGraphClass(project, clazz, problems);
             validateGroupClass(project, clazz, problems);
-            validateAlternativePopulationSource(clazz, problems);
+            validateAlternativePopulationSource(project, clazz, problems);
             validateAdditionalPopulationSource(project, clazz, problems);
             if (clazz.reifiesStatements()) {
                 validateStatementClass(
@@ -238,7 +240,8 @@ public final class GeneratedProjectModelValidator {
                     || MembershipPattern.of(clazz, project).classifiedLocally()) {
                 throw new IllegalArgumentException("Only a source class can find additional candidates.");
             }
-            if (!(recipe.resolve(Datasources.standard(), BindingScope.CLASS_POPULATION)
+            var binding = new SourceBinding(SourceBindingTarget.additionalClassPopulation(clazz.className()), recipe);
+            if (!(ModelSourceExecutionPlan.resolve(project, binding, Datasources.standard())
                     instanceof AcquiringClassPopulationOperation operation)) {
                 throw new IllegalArgumentException("Choose a datasource that supplies additional candidate identities.");
             }
@@ -313,19 +316,15 @@ public final class GeneratedProjectModelValidator {
         }
     }
 
-    private static void validateAlternativePopulationSource(
+    private static void validateAlternativePopulationSource(GeneratedProjectModel project,
             GeneratedClassModel clazz, List<Problem> problems) {
         domain.datasource.api.SourceRecipe recipe =
                 ClassSourceBindings.alternativePopulationSource(clazz);
         if (recipe == null) return;
         try {
-            domain.datasource.api.DatasourceOperation operation = recipe.resolve(
-                    domain.datasource.Datasources.standard(),
-                    domain.datasource.api.BindingScope.CLASS_POPULATION);
-            domain.datasource.api.PreparedSourceOperation prepared = operation.prepare(
-                    new domain.datasource.api.SourceBinding(
-                            domain.datasource.api.SourceBindingTarget.classPopulation(
-                                    clazz.className()), recipe));
+            var binding = new SourceBinding(SourceBindingTarget.classPopulation(clazz.className()), recipe);
+            var operation = ModelSourceExecutionPlan.resolve(project, binding, Datasources.standard());
+            var prepared = operation.prepare(binding);
             if (prepared.execution()
                     != domain.datasource.api.PreparedSourceOperation.Execution.ACQUIRE) {
                 problems.add(Problem.error(clazz.className(), prepared.description()));

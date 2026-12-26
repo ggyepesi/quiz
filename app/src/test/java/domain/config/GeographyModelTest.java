@@ -160,10 +160,12 @@ class GeographyModelTest {
 
     @Test void geographyAcquiresTheThreeLandformsAndOpensTheirMapsOnDemand() throws Exception {
         var model = load();
-        for (var entry : Map.of("Peak", "Q513", "MountainRange", "Q5451", "Desert", "Q6583").entrySet()) {
+        for (var entry : Map.of("Peak", "peak", "MountainRange", "mountainRange", "Desert", "desert").entrySet()) {
             var type = model.findClass(entry.getKey());
-            assertEquals(EntityBound.Kind.EXPLICIT, type.membership().kind());
-            assertEquals(List.of(entry.getValue()), type.membership().qids());
+            assertEquals(EntityBound.Kind.UNBOUNDED, type.membership().kind());
+            assertEquals("natural-earth", type.populationSource().providerId());
+            assertEquals("landformPopulation", type.populationSource().operationId());
+            assertEquals(entry.getValue(), type.populationSource().parameter("feature"));
             var calls = OpenMapBinding.calls(model, type);
             assertEquals(List.of("openMap"), calls.stream().map(OpenMapBinding.Call::name).toList());
             var declaration = OpenMapBinding.declaration(model, calls.getFirst().binding());

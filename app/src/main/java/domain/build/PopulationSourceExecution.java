@@ -151,7 +151,7 @@ public final class PopulationSourceExecution {
                     + qidsOf(result).size() + " resolved Wikidata QID(s)"
                     + (result.records().isEmpty()
                         ? "; " + result.unresolvedSourceRecords().size()
-                            + " source record(s) without a Wikidata QID were not added.\n"
+                            + " source record(s) left for review.\n"
                         : ", " + result.records().size() + " catalogue records; "
                             + result.unresolvedSourceRecords().size() + " matches to review.\n"));
             if (!result.unresolvedSourceRecords().isEmpty()) {
@@ -225,7 +225,15 @@ public final class PopulationSourceExecution {
         if (sources.isEmpty()) return;
         for (var member : members) {
             if (WikidataIds.isQid(member.qid())) {
-                member.addPopulationSources(sources.getOrDefault(EntityRef.wikidata(member.qid()), List.of()));
+                var origins = sources.getOrDefault(EntityRef.wikidata(member.qid()), List.of());
+                member.addPopulationSources(origins);
+                String name = member.getDisplayName();
+                if (name == null || name.isBlank() || name.equalsIgnoreCase(member.qid())) {
+                    var fallback = origins.stream().map(PopulationSource::fallbackName)
+                            .filter(value -> value != null && !value.isBlank())
+                            .distinct().limit(2).toList();
+                    if (fallback.size() == 1) member.name(fallback.getFirst());
+                }
             }
         }
     }

@@ -4,6 +4,7 @@ import domain.datasource.api.DatasourceOperation;
 import domain.datasource.api.DatasourceRegistry;
 import domain.datasource.api.BindingScope;
 import domain.datasource.api.ModelConfigurationReference;
+import domain.datasource.api.MapGeometryLayers;
 import domain.datasource.api.SourceBinding;
 import domain.datasource.api.SourceExecutionPlan;
 import domain.datasource.api.SourceRecipe;
@@ -59,7 +60,7 @@ public final class ModelSourceExecutionPlan {
         var scope = binding.target().scope();
         var method = declaration(project, recipe);
         if (method != null) {
-            return recipe.validate(method.resolve(registry, DatasourceOperation.class), scope);
+            return recipe.validate(method.resolve(registry, recipe), scope);
         }
         var operation = registry.require(recipe.providerId(), recipe.operationId(), DatasourceOperation.class);
         String problem = declarationProblem(project, binding, operation);
@@ -71,7 +72,8 @@ public final class ModelSourceExecutionPlan {
             DatasourceOperation operation) {
         var recipe = binding.recipe();
         var scope = binding.target().scope();
-        boolean required = scope == BindingScope.ON_DEMAND_FIELD
+        boolean required = operation instanceof MapGeometryLayers.FromMethod
+                || scope == BindingScope.ON_DEMAND_FIELD
                 || scope == BindingScope.FIELD_VALUE && operation.methodDeclaration().isPresent();
         if (!required || declaration(project, recipe) != null) return "";
         return missingDeclaration(project, binding);

@@ -9,6 +9,12 @@ import java.util.function.Function;
 public final class MapGeometryLayers {
     private MapGeometryLayers() { }
 
+    /** A datasource operation whose recipe selects another declared method's layers. */
+    public interface FromMethod extends DatasourceOperation {
+        String geometryMethod(SourceRecipe recipe);
+        DatasourceOperation withGeometryLayers(List<Layer> layers);
+    }
+
     public record Layer(int priority, String name, String resource, String sourceUrl) {
         public Layer {
             if (priority < 1 || name == null || name.isBlank() || resource == null || resource.isBlank()) {

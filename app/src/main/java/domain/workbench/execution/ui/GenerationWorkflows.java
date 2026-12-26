@@ -19,6 +19,7 @@ import domain.build.RemapScope;
 import domain.build.RuleEffects;
 import domain.build.RunSteps;
 import domain.build.WikidataGraphDiscoveryState;
+import domain.config.ClassSourceBindings;
 import domain.config.ConstructInventory;
 import domain.config.GeneratedClassModel;
 import domain.build.PopulationSourceExecution;
@@ -138,6 +139,7 @@ public final class GenerationWorkflows {
                     + MembershipPattern.describe(c, projectModel)
                     + ". Use Generate domain; it has no independent query.";
         }
+        if (ClassSourceBindings.alternativePopulationSource(c) != null) return null;
         EntityBound membership = c.effectiveMembership(projectModel);
         if (!membership.qids().isEmpty() || membership.qualifierCondition() != null
                 || !c.seedQids().isEmpty()) {
