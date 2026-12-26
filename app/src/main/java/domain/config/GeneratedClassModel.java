@@ -113,6 +113,13 @@ public class GeneratedClassModel {
      */
     private EntityBound membership = EntityBound.unbounded();
 
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private PopulationRecipe populationRecipe;
+
+    public PopulationRecipe populationRecipe() { return populationRecipe; }
+
+    public void populationRecipe(PopulationRecipe recipe) { populationRecipe = recipe; }
+
     private final List<GeneratedFieldModel> fields = new ArrayList<>();
     private final List<String> seedQids = new ArrayList<>();
     @JsonInclude(JsonInclude.Include.NON_EMPTY)
@@ -289,6 +296,7 @@ public class GeneratedClassModel {
             case STATEMENT -> {
                 aggregateSource = null;
                 graphSource = null;
+                populationRecipe = null;
             }
             case OWNED -> {
                 aggregateSource = null;
@@ -313,6 +321,7 @@ public class GeneratedClassModel {
     public void clearIndependentPopulation() {
         statementSource(null);
         populationSource = null;
+        populationRecipe = null;
         if (populationHierarchy != null) {
             populationHierarchy = null;
             populationAncestorQids = List.of();
@@ -703,6 +712,7 @@ public class GeneratedClassModel {
         copy.graphSource = graphSource == null ? null : graphSource.copy();
         copy.instanceMapping.copyFrom(instanceMapping);
         copy.membership = membership();   // immutable, so shared rather than cloned
+        copy.populationRecipe = populationRecipe;
         // Shared for the same reason as membership above: a record whose lists are
         // copied on construction and whose tests are records too, so a copy cannot
         // edit the original through it. Adding a mutable field to that record is

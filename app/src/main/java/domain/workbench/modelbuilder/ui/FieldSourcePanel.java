@@ -767,6 +767,7 @@ public class FieldSourcePanel extends JPanel {
         editable &= !inspectingSavedField;
         allowsImportedSourceOverrides = allowsSiteEdits && !inspectingSavedField;
         EditableComponents.setEditable(this, editable);
+        startingInstances.setRecipeEditingEnabled(editable);
         relatedRanking.setEditingEnabled(editable);
         if (editable) refreshRecipeShapeAccess();
         refreshImportedSourceEditability();
@@ -1213,6 +1214,9 @@ public class FieldSourcePanel extends JPanel {
         showProductionKind(m.productionKind());
         startingInstances.edit(m.startingSubjects(), m.allowedTypeQids(),
                 m.includeRelatedSubclasses(), m.excludedTypeQids());
+        var owner = ownerClass();
+        startingInstances.draftRecipe(m.relatedPopulationRecipe(),
+                owner == null ? "" : owner.className());
         relatedRanking.show(m.relatedRanking(), List.of());
         startingInstances.showTypeOrder(hasRankedType());
         showRankedCandidates(m.additionalRankedCandidates());
@@ -1417,10 +1421,42 @@ public class FieldSourcePanel extends JPanel {
         startingInstances.offerTypePreview(runner == null ? null : this::chooseStartingInstanceToPreview);
     }
 
+    void offerRelatedPopulationRecipeEditing() {
+        startingInstances.offerRecipeEditing(this::saveRelatedPopulationRecipe);
+    }
+
+    private void saveRelatedPopulationRecipe() {
+        var owner = ownerClass();
+        String example = startingInstances.selectedSubject();
+        if (owner == null || owner.isImported() || inspectingSavedField || example == null) return;
+        try {
+            relatedPopulationDraftRule(owner);
+            String exampleLabel = configuredStartingSubjects().get(example).label();
+            startingInstances.openRecipe(field.name(), exampleLabel.isBlank() ? example : exampleLabel);
+        } catch (IllegalArgumentException incomplete) {
+            Dialogs.showMessage(this, incomplete.getMessage(), "Could not save recipe to draft", JOptionPane.WARNING_MESSAGE);
+        }
+    }
+
     private void chooseStartingInstanceToPreview() {
         var owner = ownerClass();
         var runner = relatedPreviewRunner;
         if (owner == null || owner.isImported() || inspectingSavedField || runner == null || runner.isRunning()) return;
+        var choices = startingInstancePreviewChoices();
+        if (choices.isEmpty()) {
+            startingInstances.previewStatus("Load " + owner.className() + " instances to choose by name, or add a QID.");
+            return;
+        }
+        var recipe = startingInstances.configuredRecipe();
+        String title = recipe == null ? "Preview types for " + owner.className() + "." + field.name()
+                : "Use recipe " + recipe.name();
+        SourceChoicePicker.choose(this, title,
+                "Search " + owner.className(), choices, "Choose a starting instance.", startingInstances.selectedSubject(),
+                null, id -> choices.stream().filter(choice -> choice.value().equals(id)).findFirst()
+                        .ifPresent(choice -> previewStartingInstance(runner, owner, id, choice.label())));
+    }
+
+    List<SourceChoicePicker.Choice<String>> startingInstancePreviewChoices() {
         Map<String, String> labels = new LinkedHashMap<>();
         var saved = field.mapping().startingSubjects();
         if (saved != null) saved.forEach((qid, subject) -> labels.put(qid, subject.label()));
@@ -1428,18 +1464,11 @@ public class FieldSourcePanel extends JPanel {
         for (var member : sourceMembers()) {
             if (WikidataIds.isQid(member.qid())) labels.put(member.qid(), member.getDisplayName());
         }
-        var choices = labels.entrySet().stream()
+        return labels.entrySet().stream()
                 .map(item -> new SourceChoicePicker.Choice<>(item.getKey(),
                         item.getValue().isBlank() ? item.getKey() : item.getValue(), item.getKey(), ""))
                 .sorted(Comparator.comparing(SourceChoicePicker.Choice<String>::label, String.CASE_INSENSITIVE_ORDER))
                 .toList();
-        if (choices.isEmpty()) {
-            startingInstances.previewStatus("Load " + owner.className() + " instances to choose by name, or add a QID.");
-            return;
-        }
-        SourceChoicePicker.choose(this, "Preview types for " + owner.className() + "." + field.name(),
-                "Search " + owner.className(), choices, "Choose a starting instance.", startingInstances.selectedSubject(),
-                null, id -> previewStartingInstance(runner, owner, id, labels.get(id)));
     }
 
     private void previewStartingInstance(SwingQueryRunner runner, GeneratedClassModel owner, String id, String label) {
@@ -1447,10 +1476,7 @@ public class FieldSourcePanel extends JPanel {
         var openedModel = projectModel;
         String subject = label == null || label.isBlank() ? id : label;
         try {
-            var draft = editedField();
-            if (draft == null) return;
-            if (draft.write().refusal() != null) throw new IllegalArgumentException(draft.write().refusal());
-            var rule = relatedPopulationRule(draft.model(), owner.className(), openedField.name());
+            var rule = relatedPopulationDraftRule(owner);
             var query = new PreviewRelatedPopulationTypesQuery(rule, id, subject);
             startingInstances.previewStatus("Reading related types for " + subject + "…");
             runner.runOnCompletion(query, result -> SwingUtilities.invokeLater(() -> {
@@ -1475,6 +1501,13 @@ public class FieldSourcePanel extends JPanel {
         } catch (IllegalArgumentException incomplete) {
             Dialogs.showMessage(this, incomplete.getMessage(), "Could not preview related types", JOptionPane.WARNING_MESSAGE);
         }
+    }
+
+    private RuleNode relatedPopulationDraftRule(GeneratedClassModel owner) {
+        var draft = editedField();
+        if (draft == null) throw new IllegalArgumentException("Select an editable related-object field.");
+        if (draft.write().refusal() != null) throw new IllegalArgumentException(draft.write().refusal());
+        return relatedPopulationRule(draft.model(), owner.className(), field.name());
     }
 
     static RuleNode relatedPopulationRule(GeneratedProjectModel model, String owner, String fieldName) {
@@ -3522,6 +3555,7 @@ public class FieldSourcePanel extends JPanel {
         }
         m.productionKind(pk);
         m.startingSubjects(subjects);
+        m.relatedPopulationRecipe(relatedObjects ? startingInstances.configuredRecipe() : null);
         String additionalPid = RuleNode.cleanPid(additionalRelationProperty.getText());
         m.additionalRelation(relatedObjects && !additionalPid.isBlank()
                 ? new AdditionalRelation(additionalPid, (RuleDirection) additionalRelationDirection.getSelectedItem(),

@@ -19,6 +19,7 @@ import domain.config.GeneratedProjectModel;
 import domain.config.GeneratedProjectModelStore;
 import domain.config.GeneratedProjectModelValidator;
 import domain.config.GraphClassSource;
+import domain.config.PopulationRecipe;
 import domain.config.GroupTemplate.SubgroupName;
 import domain.config.StatementClassSource;
 import domain.config.RuleDirection;
@@ -327,12 +328,17 @@ class PanelLayoutIsCheckedInTest {
                     .filter(value -> value.name().equals("regions")).findFirst().orElseThrow();
             var regionField = new FieldSourcePanel();
             regionField.showLocalFieldEditor();
+            regionField.offerRelatedPopulationRecipeEditing();
             regionField.setProjectModel(countries);
             regionField.relatedPopulationPreviewRunner(new domain.workbench.execution.ui.SwingQueryRunner(
                     new work.QueryContext(), null));
             regionField.edit(regions);
             assertTrue(regionField.selectConfigurationDetail(FieldConfigurationProjection.PRIMARY));
             describe(actual, "Related population recipe - Country.regions", regionField);
+            describe(actual, "Related population recipe - Save as recipe",
+                    PopulationRecipeEditor.form(PopulationRecipe.Input.STARTING_INSTANCE, "regions", "Country",
+                            "Germany", "Choose the types to keep for each input after previewing.",
+                            null, ignored -> { }, () -> { }));
             var prefectures = new wikidata.explore.query.logical.PreviewRelatedPopulationTypesQuery.Type(
                     "Q50337", "Prefecture of Japan", 1,
                     List.of(new wikidata.explore.query.result.MembershipTypeCandidate.Member("Q1490", "Tokyo")));
@@ -348,12 +354,17 @@ class PanelLayoutIsCheckedInTest {
             wikidata.ui.WikidataLabels.seed(java.util.Map.of("Q39594", "Bay", "Q1322134", "Gulf"));
             var waters = new ClassSourcePanel();
             waters.offerMembershipTypePreview();
+            waters.offerPopulationRecipeEditing();
             waters.membershipTypePreviewEditable(true);
             waters.setProjectModel(waterModel);
             waters.setQueryRunner(new domain.workbench.execution.ui.SwingQueryRunner(new work.QueryContext(), null));
             waters.edit(bodyOfWater);
             waters.configurationEditor().tree().selectDetail(ClassConfigurationProjection.PRODUCTION);
             describe(actual, "Population type recipe - Geography BodyOfWater", waters);
+            describe(actual, "Population type recipe - Save as recipe",
+                    PopulationRecipeEditor.form(PopulationRecipe.Input.WIKIDATA_TYPE, "BodyOfWater", "Wikidata type",
+                            "", "Choose a Wikidata type by name and preview its members.",
+                            null, ignored -> { }, () -> { }));
             var bays = new wikidata.explore.query.result.MembershipTypePreview("Q39594", "Bay", false, 1, false,
                     List.of(new wikidata.explore.query.result.MembershipTypeCandidate.Member("Q19082", "Bay of Bengal")));
             describe(actual, "Population type recipe - Preview members",

@@ -10,6 +10,7 @@ import domain.config.ClassSourceBindings;
 import domain.config.StatementClassSource;
 import domain.config.GeneratedProjectModel;
 import domain.config.GeneratedProjectModelStore;
+import domain.config.PopulationRecipe;
 import domain.build.DomainSave;
 import domain.datasource.api.SourceBindingSlot;
 import wikidata.WikidataBinding;
@@ -32,9 +33,12 @@ import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
+import org.junit.jupiter.api.io.TempDir;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -47,13 +51,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 // Statement editor is the single editor of those declarations.
 class ClassSourcePanelTest {
 
-    @Test void geographyTypePreviewUsesTheClassRuleAndOnlyAnExplicitApplyAddsTheType() throws Exception {
-        var geography = new GeneratedProjectModelStore().load(new File(
+    @Test void aGeographyPopulationRecipeCanBeSavedReopenedAndUsedForBayAndGulf(@TempDir Path temp) throws Exception {
+        var store = new GeneratedProjectModelStore();
+        var geography = store.load(new File(
                 "../data/wikidata/geography/geography.model.json"));
         var water = geography.findClass("BodyOfWater");
         var original = water.membership().qids().stream().filter(qid -> !qid.equals("Q39594")).toList();
         water.membership(EntityBound.relation("P31", original, false));
-        var query = new AtomicReference<wikidata.explore.query.logical.PreviewMembershipTypeQuery>();
+        String signature = DomainSave.signature(geography);
+        assertFalse(signature.isBlank());
+        var recipe = new PopulationRecipe("Coastal waters", PopulationRecipe.Input.WIKIDATA_TYPE);
         try (var editor = new ModelSourceWorkbenchPanel(geography)) {
             var source = find(editor, ClassSourcePanel.class);
             SwingUtilities.invokeAndWait(() -> {
@@ -82,35 +89,83 @@ class ClassSourcePanelTest {
                 assertFalse(preview.isEnabled(), "setting a qualifier disables the preview immediately");
                 qualifier.removeButton().doClick();
                 assertTrue(preview.isEnabled(), "removing the qualifier restores the preview immediately");
-                query.set(source.membershipTypePreviewQuery("Q39594", "Bay"));
+                assertFalse(editor.hasUnappliedEdits());
+                assertTrue(named(source, "class.savePopulationRecipe", JButton.class).isEnabled());
+                var recipeEditor = find(source, PopulationRecipeEditor.class);
+                var form = PopulationRecipeEditor.form(PopulationRecipe.Input.WIKIDATA_TYPE, "BodyOfWater",
+                        "Wikidata type", "", "Choose a Wikidata type by name and preview its members.",
+                        null, chosen -> recipeEditor.show(chosen, "Wikidata type"), () -> { });
+                named(form, "populationRecipe.name", JTextField.class).setText(recipe.name());
+                var save = find(form, JButton.class, "Save recipe to draft");
+                assertFalse(save.isEnabled());
+                named(form, "populationRecipe.input", JCheckBox.class).doClick();
+                assertTrue(save.isEnabled());
+                save.doClick();
+                assertEquals(recipe, recipeEditor.configuredRecipe());
+                assertTrue(editor.hasUnappliedEdits());
+                assertNull(water.populationRecipe());
+                assertTrue(editor.applyUnappliedEdits());
+                assertEquals(recipe, water.populationRecipe());
+                assertEquals(original, water.membership().qids());
+            });
+        }
+        for (String dependency : List.of("countries", "languages", "datasources")) {
+            Path relatedModel = Path.of(dependency, dependency + ".model.json");
+            Files.createDirectories(temp.resolve(dependency));
+            Files.copy(Path.of("../data/wikidata").resolve(relatedModel), temp.resolve(relatedModel));
+        }
+        var modelFile = temp.resolve("geography/geography.model.json").toFile();
+        store.save(geography, modelFile);
+        var reopened = store.load(modelFile);
+        var reopenedWater = reopened.findClass("BodyOfWater");
+        assertEquals(recipe, reopenedWater.populationRecipe());
+        assertEquals(signature, DomainSave.signature(reopened));
+        var bayQuery = new AtomicReference<wikidata.explore.query.logical.PreviewMembershipTypeQuery>();
+        var gulfQuery = new AtomicReference<wikidata.explore.query.logical.PreviewMembershipTypeQuery>();
+        try (var editor = new ModelSourceWorkbenchPanel(reopened)) {
+            var source = find(editor, ClassSourcePanel.class);
+            SwingUtilities.invokeAndWait(() -> {
+                editor.editWorkingConfiguration(null, ignored -> { });
+                editor.setQueryRunner(new domain.workbench.execution.ui.SwingQueryRunner(new work.QueryContext(), null));
+                editor.edit(reopenedWater);
+                assertTrue(find(source, JButton.class, "Use recipe and preview…").isEnabled());
+                bayQuery.set(source.membershipTypePreviewQuery("Q39594", "Bay"));
+                gulfQuery.set(source.membershipTypePreviewQuery("Q1322134", "Gulf"));
                 assertFalse(editor.hasUnappliedEdits());
             });
             try (var sparql = new WikidataSparqlClient("GeographyTypePreviewTest/1.0") {
                 @Override public List<WikidataBinding> query(String request) {
-                    assertTrue(request.contains("wd:Q39594"), request);
-                    assertFalse(request.contains("wd:Q1322134"), request);
+                    boolean bay = request.contains("wd:Q39594");
+                    assertEquals(!bay, request.contains("wd:Q1322134"), request);
                     assertFalse(request.contains("wdt:P279"), request);
                     assertTrue(request.contains("wikibase:sitelinks"), request);
                     assertTrue(request.contains("LIMIT 201"), request);
                     return List.of(new WikidataBinding(Map.of(
-                            "value", "http://www.wikidata.org/entity/Q19082", "valueLabel", "Bay of Bengal")));
+                            "value", "http://www.wikidata.org/entity/" + (bay ? "Q19082" : "Q1314"),
+                            "valueLabel", bay ? "Bay of Bengal" : "Gulf of Finland")));
                 }
             }) {
-                var result = query.get().execute(WikidataAccess.of(sparql, null).bind());
+                var context = WikidataAccess.of(sparql, null).bind();
+                var result = bayQuery.get().execute(context);
+                var gulfResult = gulfQuery.get().execute(context);
                 assertEquals(List.of("Bay of Bengal"), result.members().stream().map(member -> member.label()).toList());
+                assertEquals(List.of("Gulf of Finland"), gulfResult.members().stream().map(member -> member.label()).toList());
                 SwingUtilities.invokeAndWait(() -> {
-                    assertEquals(original, water.membership().qids());
-                    var preview = ClassSourcePanel.populationTypePreviewView(water.className(), result, false,
+                    assertEquals(original, reopenedWater.membership().qids());
+                    var gulfPreview = ClassSourcePanel.populationTypePreviewView(reopenedWater.className(), gulfResult,
+                            reopenedWater.membership().qids().contains(gulfResult.qid()), () -> { });
+                    assertNull(find(gulfPreview, JButton.class, "Add type to draft"));
+                    var preview = ClassSourcePanel.populationTypePreviewView(reopenedWater.className(), result, false,
                             () -> source.stageMembershipType(result.qid(), result.label()));
                     find(preview, JButton.class, "Add type to draft").doClick();
                     assertTrue(editor.hasUnappliedEdits());
-                    assertEquals(original, water.membership().qids());
+                    assertEquals(original, reopenedWater.membership().qids());
                     assertTrue(editor.applyUnappliedEdits());
                     var expected = new java.util.ArrayList<>(original);
                     expected.add("Q39594");
-                    assertEquals(expected, water.membership().qids());
-                    assertFalse(water.membership().includeDescendants());
-                    assertEquals(800, water.instanceMapping().limit());
+                    assertEquals(expected, reopenedWater.membership().qids());
+                    assertFalse(reopenedWater.membership().includeDescendants());
+                    assertEquals(800, reopenedWater.instanceMapping().limit());
                 });
             }
         }

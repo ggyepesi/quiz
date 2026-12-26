@@ -28,6 +28,7 @@ import domain.config.EntityKindRule;
 import domain.config.EntityRepresentations;
 import domain.config.MembershipPattern;
 import domain.config.ModelSourceExecutionPlan;
+import domain.config.PopulationRecipe;
 import domain.config.StatementClassSource;
 import domain.datasource.Datasources;
 import domain.datasource.api.BindingScope;
@@ -151,6 +152,8 @@ public class ClassSourcePanel extends JPanel {
     private final JButton fromPartsButton = new JButton("Find related objects…");
     private final JButton previewMembershipType = new JButton("Choose type and preview members…");
     private final JLabel membershipPreviewStatus = new JLabel();
+    private final PopulationRecipeEditor populationRecipeEditor = new PopulationRecipeEditor(
+            PopulationRecipe.Input.WIKIDATA_TYPE, "class.savePopulationRecipe", this::refreshMembershipTypePreview);
     private boolean membershipPreviewEditable;
     private final JCheckBox notableOnlyBox =
             new JCheckBox("Notable only (require Wikipedia article)");
@@ -308,6 +311,7 @@ public class ClassSourcePanel extends JPanel {
         membershipPreviewStatus.setText("");
 
         if (clazz == null) {
+            populationRecipeEditor.show(null, "Wikidata type");
             clear();
             refreshConfiguration();
             refreshMembershipTypePreview();
@@ -346,6 +350,7 @@ public class ClassSourcePanel extends JPanel {
         showPopulationHierarchy();
         populateRankBy(m);
         loadCanonical();
+        populationRecipeEditor.show(clazz.populationRecipe(), "Wikidata type");
 
         updateSummary();
         updateSearchButtonState();
@@ -608,6 +613,7 @@ public class ClassSourcePanel extends JPanel {
         GridBagUtils.wideRow(form, y++, populationReplaces);
         GridBagUtils.wideRow(form, y++, alternativePopulationSource);
         GridBagUtils.wideRow(form, y++, triple);
+        GridBagUtils.wideRow(form, y++, populationRecipeEditor);
         GridBagUtils.wideRow(form, y++, membershipPreviewStatus);
         var ancestors = WikidataIdLines.qidList(populationAncestors);
         ancestors.setName("class.populationAncestors");
@@ -985,6 +991,18 @@ public class ClassSourcePanel extends JPanel {
         }
     }
 
+    private void saveMembershipTypeRecipe() {
+        try {
+            readMembershipTypeDraft(clazz.copy());
+            populationRecipeEditor.open(this, clazz.className(), "",
+                    "Choose a Wikidata type by name and preview its members.",
+                    () -> membershipPreviewStatus.setText(
+                            "Recipe added to the draft. Press Apply class settings to keep it."));
+        } catch (IllegalArgumentException ex) {
+            membershipPreviewStatus.setText(ex.getMessage());
+        }
+    }
+
     private void previewMembershipType(String type, String label) {
         if (!previewMembershipType.isEnabled()) return;
         var openedClass = clazz;
@@ -1038,6 +1056,9 @@ public class ClassSourcePanel extends JPanel {
     }
 
     private EntityBound readMembershipTypeDraft(GeneratedClassModel draft) {
+        if (clazz != null && clazz.isImported()) {
+            throw new IllegalArgumentException("Select an editable class with a Wikidata population.");
+        }
         String refusal = membershipTypePreviewRefusal();
         if (refusal != null) throw new IllegalArgumentException(refusal);
         writePopulation(draft, draftLimit(), true);
@@ -1045,7 +1066,8 @@ public class ClassSourcePanel extends JPanel {
     }
 
     private String membershipTypePreviewRefusal() {
-        if (clazz == null || clazz.isImported() || populationSource.getSelectedItem() != WIKIDATA_POPULATION) {
+        if (clazz == null || clazz.classKind() != ClassKind.SOURCE
+                || clazz.materializedByTransformation() || populationSource.getSelectedItem() != WIKIDATA_POPULATION) {
             return "Select an editable class with a Wikidata population.";
         }
         boolean usesHierarchy = usePopulationHierarchy.isVisible() ? usePopulationHierarchy.isSelected()
@@ -1201,17 +1223,29 @@ public class ClassSourcePanel extends JPanel {
         refreshMembershipTypePreview();
     }
 
+    void offerPopulationRecipeEditing() {
+        populationRecipeEditor.offerEditing(this::saveMembershipTypeRecipe);
+        refreshMembershipTypePreview();
+    }
+
     void membershipTypePreviewEditable(boolean editable) {
         membershipPreviewEditable = editable;
         refreshMembershipTypePreview();
     }
 
     private void refreshMembershipTypePreview() {
-        if (!previewMembershipType.isVisible()) return;
         String refusal = membershipTypePreviewRefusal();
+        boolean available = refusal == null;
+        boolean busy = queryRunner != null && queryRunner.isRunning();
+        boolean editable = membershipPreviewEditable && clazz != null && !clazz.isImported() && !busy;
+        populationRecipeEditor.availability(available,
+                "Recipe will be removed on Apply because this population no longer uses Wikidata types.", refusal);
+        populationRecipeEditor.editingEnabled(editable);
+        previewMembershipType.setText(populationRecipeEditor.configuredRecipe() == null
+                ? "Choose type and preview members…" : "Use recipe and preview…");
         previewMembershipType.setToolTipText(refusal);
-        previewMembershipType.setEnabled(membershipPreviewEditable && refusal == null
-                && queryRunner != null && !queryRunner.isRunning());
+        previewMembershipType.setEnabled(previewMembershipType.isVisible() && editable
+                && available && queryRunner != null);
     }
 
     java.util.List<Consumer<GeneratedClassModel>> draftSections() {
@@ -1389,6 +1423,7 @@ public class ClassSourcePanel extends JPanel {
                         ? null : alternativePopulationSource.recipe();
         ClassSourceBindings.alternativePopulationSource(clazz, alternative);
         if (clazz.classKind() == ClassKind.SOURCE) {
+            clazz.populationRecipe(populationRecipeEditor.configuredRecipe());
             ClassSourceBindings.additionalPopulationSources(clazz, additionalPopulations.values());
         }
     }

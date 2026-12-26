@@ -125,6 +125,9 @@ public final class DomainSave {
             var generationModel = persistedModel(model);
             for (var clazz : generationModel.classes()) {
                 clazz.fields().removeIf(OnDemandFields::isOnDemand);
+                // Naming a recipe does not change the lookup or its bound inputs.
+                clazz.populationRecipe(null);
+                clazz.fields().forEach(field -> field.mapping().relatedPopulationRecipe(null));
             }
             // Imports that supply runtime datasource methods do not affect saved instances.
             generationModel.imports(generationModel.imports().stream().map(reference ->

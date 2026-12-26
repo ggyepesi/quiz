@@ -1703,6 +1703,7 @@ subjects from Person
     list
     button: Remove
     button: Open
+  button: Save as recipe…
   button: Choose instance and preview types…
   label: Keep instances of — France (Q142)
   ids: [Q36784]
@@ -1732,6 +1733,16 @@ subjects from Person
   combo: 2 item(s)
   button: Examples…
   button: Apply field source
+
+== Related population recipe - Save as recipe ==
+  label: Recipe name
+  text: [regions]
+  label: Example
+  label: Germany
+  check: Use Country as the recipe input
+  label: Choose the types to keep for each input after previewing.
+  button: Save recipe to draft  (disabled)
+  button: Cancel
 
 == Related population recipe - Preview candidate types ==
   label: 1 candidate before type filters and ranking.
@@ -1807,6 +1818,7 @@ subjects from Person
     button: Find related objects…
     button: Choose type and preview members…
     label: Matching subjects become instances of this class.
+  button: Save as recipe…
   check: Restrict population to a hierarchy
   box: Additional population sources
     list
@@ -1816,6 +1828,14 @@ subjects from Person
     button: Remove  (disabled)
     button: Up  (disabled)
     button: Down  (disabled)
+
+== Population type recipe - Save as recipe ==
+  label: Recipe name
+  text: [BodyOfWater]
+  check: Use Wikidata type as the recipe input
+  label: Choose a Wikidata type by name and preview its members.
+  button: Save recipe to draft  (disabled)
+  button: Cancel
 
 == Population type recipe - Preview members ==
   label: Bay (Q39594): 1 member(s) by direct P31; showing all 1.

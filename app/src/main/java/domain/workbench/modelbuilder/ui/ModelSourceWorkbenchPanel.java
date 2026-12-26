@@ -645,12 +645,14 @@ public class ModelSourceWorkbenchPanel extends JPanel implements AutoCloseable {
         configurationAccess = ConfigurationAccess.UNIFIED_WORKBENCH;
         classSourcePanel.deferClassEdits();
         classSourcePanel.offerMembershipTypePreview();
+        classSourcePanel.offerPopulationRecipeEditing();
         statementSourcePanel.deferClassEdits();
         ownedClassPanel.deferClassEdits();
         aggregateClassPanel.deferClassEdits();
         graphConstraintsPanel.deferClassEdits();
         classSourcePanel.transformationEditor(fields, transformationApplied);
         fieldSourcePanel.showLocalFieldEditor();
+        fieldSourcePanel.offerRelatedPopulationRecipeEditing();
         configureLocalEditor("Use Actions and results to check the applied configuration.");
     }
 

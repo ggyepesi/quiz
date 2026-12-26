@@ -114,6 +114,7 @@ public final class GeneratedProjectModelValidator {
             }
 
             validateClassReferences(project, clazz, references, acquiring, problems);
+            validatePopulationRecipe(clazz, problems);
             for (var field : clazz.fields()) {
                 if (!OnDemandFields.isOnDemand(field)) continue;
                 try {
@@ -915,6 +916,20 @@ public final class GeneratedProjectModelValidator {
         }
     }
 
+    private static void validatePopulationRecipe(GeneratedClassModel clazz, List<Problem> problems) {
+        var recipe = clazz.populationRecipe();
+        if (recipe == null) return;
+        var membership = clazz.membership();
+        boolean usesTypes = !membership.bounded() || MembershipPattern.INSTANCE_OF.equals(membership.relationPid())
+                && !membership.fromValues() && membership.qualifierCondition() == null;
+        if (recipe.input() != PopulationRecipe.Input.WIKIDATA_TYPE || clazz.classKind() != ClassKind.SOURCE
+                || clazz.materializedByTransformation() || ClassSourceBindings.alternativePopulationSource(clazz) != null
+                || !usesTypes || !clazz.seedQids().isEmpty() || clazz.populationHierarchy() != null
+                || !clazz.populationAncestorQids().isEmpty()) {
+            problems.add(Problem.error(clazz.className(), "This recipe needs a class population defined by Wikidata types."));
+        }
+    }
+
     /** A qualifier condition applies only where a reader can select the field's own statements. */
     private static void validateQualifierConditions(
             GeneratedClassModel owner, List<Problem> problems) {
@@ -955,6 +970,10 @@ public final class GeneratedProjectModelValidator {
                         problems.add(Problem.error(where, "The types to keep for " + qid + " must have Wikidata QIDs."));
                     }
                 });
+            }
+            if (mapping.relatedPopulationRecipe() != null && (mapping.startingSubjects() == null
+                    || mapping.relatedPopulationRecipe().input() != PopulationRecipe.Input.STARTING_INSTANCE)) {
+                problems.add(Problem.error(where, "A related population recipe needs a starting-instance input."));
             }
             if (condition == null) continue;
             if (!condition.complete()) {

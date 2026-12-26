@@ -29,6 +29,7 @@ import domain.config.GeneratedProjectModelStore;
 import domain.config.StatementClassSource;
 import domain.config.StatementFieldSemantics;
 import domain.config.OwnedFieldSource;
+import domain.config.PopulationRecipe;
 
 import javax.swing.JComponent;
 import javax.swing.JButton;
@@ -52,6 +53,7 @@ import org.junit.jupiter.api.io.TempDir;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -153,12 +155,57 @@ class FieldSourcePanelRowsTest {
         assertFalse(reopened.findClass("Region").membership().bounded());
     }
 
-    @Test void previewReadsTheRegionsRecipeAndAddsOnlyTheChosenTypesToTheDraft() throws Exception {
-        var model = new GeneratedProjectModelStore()
-                .load(Path.of("../data/wikidata/countries/countries.model.json").toFile());
+    @Test void aNamedRegionsRecipeCanBeSavedReopenedAndUsedForAnotherCountry(@TempDir Path temp) throws Exception {
+        var store = new GeneratedProjectModelStore();
+        var original = store.load(Path.of("../data/wikidata/countries/countries.model.json").toFile());
+        var originalCountry = original.findClass("Country");
+        var originalRegions = originalCountry.fields().stream().filter(field -> field.name().equals("regions"))
+                .findFirst().orElseThrow();
+        var before = Map.copyOf(originalRegions.mapping().startingSubjects());
+        var signature = domain.build.DomainSave.signature(original);
+        assertFalse(signature.isBlank());
+        var recipe = new PopulationRecipe("Country subdivisions", PopulationRecipe.Input.STARTING_INSTANCE);
+        javax.swing.SwingUtilities.invokeAndWait(() -> {
+            var panel = new FieldSourcePanel();
+            panel.showLocalFieldEditor();
+            panel.offerRelatedPopulationRecipeEditing();
+            panel.setProjectModel(original);
+            panel.edit(originalRegions);
+            assertTrue(panel.selectConfigurationDetail(domain.config.FieldConfigurationProjection.PRIMARY));
+            var starting = components(panel, StartingInstancesEditor.class).getFirst();
+            named(starting, WikidataIdListEditor.class, "field.source.startingSubjects")
+                    .idList().setSelectedValue("Q183", true);
+            assertEquals("Q183", starting.selectedSubject());
+            assertTrue(named(starting, JButton.class, "field.source.savePopulationRecipe").isEnabled());
+            var form = PopulationRecipeEditor.form(PopulationRecipe.Input.STARTING_INSTANCE,
+                    "regions", "Country", "Germany", "Choose the types to keep for each input after previewing.", null,
+                    saved -> starting.draftRecipe(saved, "Country"), () -> { });
+            var save = components(form, JButton.class).stream()
+                    .filter(button -> button.getText().equals("Save recipe to draft")).findFirst().orElseThrow();
+            named(form, JTextField.class, "populationRecipe.name").setText(recipe.name());
+            assertFalse(save.isEnabled(), "the input must be chosen explicitly");
+            named(form, JCheckBox.class, "populationRecipe.input").doClick();
+            assertTrue(save.isEnabled());
+            save.doClick();
+            assertEquals(recipe, starting.configuredRecipe());
+            assertTrue(panel.hasUnappliedEdits());
+            assertNull(originalRegions.mapping().relatedPopulationRecipe());
+            assertTrue(panel.applyUnappliedEdits());
+            assertEquals(before, originalRegions.mapping().startingSubjects());
+        });
+        Path savedModels = Path.of("../data/wikidata");
+        for (String dependency : List.of("languages", "geography", "datasources")) {
+            Path relatedModel = Path.of(dependency, dependency + ".model.json");
+            java.nio.file.Files.createDirectories(temp.resolve(dependency));
+            java.nio.file.Files.copy(savedModels.resolve(relatedModel), temp.resolve(relatedModel));
+        }
+        var file = temp.resolve("countries/countries.model.json").toFile();
+        store.save(original, file);
+        var model = store.load(file);
         var country = model.findClass("Country");
         var regions = country.fields().stream().filter(field -> field.name().equals("regions")).findFirst().orElseThrow();
-        var before = Map.copyOf(regions.mapping().startingSubjects());
+        assertEquals(recipe, regions.mapping().relatedPopulationRecipe());
+        assertEquals(signature, domain.build.DomainSave.signature(model));
         var rule = FieldSourcePanel.relatedPopulationRule(model, country.className(), regions.name());
         var requests = new ArrayList<String>();
         var fake = new wikidata.FakeWikidataSparqlClient() {
@@ -223,6 +270,9 @@ class FieldSourcePanelRowsTest {
             assertTrue(panel.selectConfigurationDetail(domain.config.FieldConfigurationProjection.PRIMARY));
             var button = named(panel, JButton.class, "field.source.previewRelatedTypes");
             assertTrue(button.isVisible() && button.isEnabled());
+            assertEquals("Use recipe and preview…", button.getText());
+            assertTrue(panel.startingInstancePreviewChoices().stream()
+                    .anyMatch(choice -> choice.label().equals("Japan") && choice.value().equals("Q17")));
 
             var starting = components(panel, StartingInstancesEditor.class).getFirst();
             starting.addPreviewTypes("Q17", List.of(result.types().getFirst().qid()));
@@ -232,6 +282,7 @@ class FieldSourcePanelRowsTest {
             var expected = new java.util.LinkedHashMap<>(before);
             expected.put("Q17", new StartingSubject("Japan", List.of("Q50337")));
             assertEquals(expected, regions.mapping().startingSubjects());
+            assertEquals(recipe, regions.mapping().relatedPopulationRecipe());
         });
     }
 

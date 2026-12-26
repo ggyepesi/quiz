@@ -416,12 +416,24 @@ selected types to the field draft, then press **Apply**. The saved application p
 the selected instance's identity with the chosen types. Counts are for direct types.
 With subclasses included, keeping a type can also keep candidates of its subtypes.
 
-In Unified Workbench, for a Wikidata class population such as **Geography → BodyOfWater**, the type itself
-is the input. In the class's **Population** settings, choose **Choose type and
-preview members…** and search Wikidata by name. The preview shows records for
-that type using the class's filters, ranking and limit, up to 200 preview rows.
-Choose **Add type to draft** to extend the existing type list, then **Apply class
-settings**. A type already in the list can be previewed again.
+In Unified Workbench, configure and select one country under **Starting instances**,
+then click **Save as recipe…**. Name the recipe, mark **Country** as its input,
+and choose **Save recipe to draft**. **Apply field source** applies it and the
+normal project save keeps it for reopening. The field owns the lookup and the
+recipe uses those settings. With **Use recipe and preview…**, pick another loaded
+country by name, review its subdivision types, then add the selected types to the
+draft. Each country keeps its own choice of types. Adding a name to the lookup
+does not change the saved instances.
+
+For a Wikidata class population such as **Geography → BodyOfWater**, choose
+**Save as recipe…** under **Population**, name the recipe and mark **Wikidata
+type** as its input. Choose **Save recipe to draft**, then **Apply class settings**.
+The normal project save keeps the recipe with the class. Choose **Use recipe and
+preview…** and search Wikidata by name for a type such as Bay or Gulf. The preview
+shows records for that type using the class's filters, ranking and limit, up to
+200 preview rows. Choose **Add type to draft** to extend the type list, then
+**Apply class settings**. Bay and Gulf are already in Geography's list and can
+be previewed again. The same preview is available before naming a recipe.
 
 **Largest Settlements** ranks cities before towns and other settlements. Within
 each type it ranks by population descending, with unknown population last.
