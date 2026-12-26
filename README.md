@@ -122,19 +122,10 @@ the open project.
 Use **Manage projects…** in the picker to rename or delete a saved project.
 See the [Unified Workbench guide](docs/configuration-plan-tree.html#unified-workbench-ownership).
 
-### Standalone tools
+### Desktop quizzes
 
-These entry points also run from the `app` module in an IDE.
-
-| Entry point | Purpose |
-|---|---|
-| `domain.workbench.modelbuilder.app.ModelBuilderApp` | Edit a model and inspect generated Java. |
-| `domain.datasource.app.DataSourceApp` | Review and apply acquisition from configured sources. |
-| `domain.datasource.discovery.app.DiscoveryApp` | Explore external sources for a selected set of instances. |
-| `domain.datasource.discovery.app.PublicationDiscoveryApp` | Search publications and review cited passages against loaded cards. |
-| `domain.transform.app.TransformApp` | Analyze relationships and curate saved instances. |
-| `domain.workbench.execution.app.RunInspectorApp` | Inspect saved query logs and pipeline steps. |
-| `quiz.app.QuizApp` | Choose a saved domain, select question and answer fields, and play a desktop quiz. |
+Run `quiz.app.QuizApp` from the `app` module in your IDE. Load a saved domain,
+select the question and answer fields, and click **Create quiz**.
 
 ### Web app
 
