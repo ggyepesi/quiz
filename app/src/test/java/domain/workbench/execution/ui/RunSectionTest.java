@@ -135,14 +135,14 @@ class RunSectionTest {
         });
     }
 
-    @Test void addClassIsSeparateFromReplacementAndRequiresLoadedInstances() throws Exception {
+    @Test void addClassAndReplacementCanBothStartFromTheSavedSnapshot() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             var actions = new ArrayList<String>();
             var section = new RunSection(new RunSection.Actions(() -> actions.add("replace"), () -> { }, null,
                     () -> { }, () -> { }, null, () -> { }, null, () -> actions.add("add")), ignored -> { });
             var add = button(section, "Generate class to add");
             assertFalse(add.isEnabled());
-            section.setRunLocked(false, true);
+            section.setRunLocked(false, false);
             add.doClick(0);
             button(section, "Generate class").doClick(0);
             section.setRunLocked(true, true);

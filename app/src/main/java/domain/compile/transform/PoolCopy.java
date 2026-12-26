@@ -11,6 +11,7 @@ import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 
 /**
  * Graph-preserving deep copy of a pool of {@link WikidataDynamicObject}s. The
@@ -33,27 +34,33 @@ public final class PoolCopy {
      * incoming graph use the retained object when its typed identity is already loaded. */
     public static List<WikidataDynamicObject> appending(
             List<WikidataDynamicObject> loaded, List<WikidataDynamicObject> generated) {
+        return combining(loaded, generated, ignored -> false);
+    }
+
+    /** Combines the two graphs, rewiring both sets of references to the chosen typed instance. */
+    public static List<WikidataDynamicObject> combining(List<WikidataDynamicObject> loaded,
+            List<WikidataDynamicObject> generated, Predicate<WikidataDynamicObject> replace) {
         var canonical = new LinkedHashMap<WikidataDynamicObject, WikidataDynamicObject>();
-        var loadedGraph = java.util.Collections.newSetFromMap(
-                new IdentityHashMap<WikidataDynamicObject, Boolean>());
-        for (var object : WikidataObjectGraph.reachable(loaded)) {
-            canonical.putIfAbsent(object, object);
-            loadedGraph.add(object);
-        }
-        var roots = new ArrayList<>(loaded);
-        var rootIdentities = new java.util.HashSet<>(loaded);
+        var loadedGraph = WikidataObjectGraph.reachable(loaded);
+        var generatedGraph = WikidataObjectGraph.reachable(generated);
+        loadedGraph.forEach(object -> canonical.putIfAbsent(object, object));
         for (var object : generated) {
             if (object == null) continue;
-            var retained = canonical.putIfAbsent(object, object);
-            if (rootIdentities.add(object)) roots.add(retained == null ? object : retained);
+            if (replace.test(object)) canonical.put(object, object);
+            else canonical.putIfAbsent(object, object);
+        }
+        generatedGraph.forEach(object -> canonical.putIfAbsent(object, object));
+        var roots = new ArrayList<WikidataDynamicObject>(loaded.size() + generated.size());
+        loaded.forEach(object -> roots.add(canonical.get(object)));
+        var rootIdentities = new java.util.HashSet<>(roots);
+        for (var object : generated) {
+            if (object != null && rootIdentities.add(object)) roots.add(canonical.get(object));
         }
         var redirects = new IdentityHashMap<WikidataDynamicObject, WikidataDynamicObject>();
-        for (var object : WikidataObjectGraph.reachable(generated)) {
-            var retained = canonical.putIfAbsent(object, object);
-            if (retained != null && retained != object && !loadedGraph.contains(object)) {
-                redirects.put(object, retained);
-            }
-        }
+        java.util.stream.Stream.concat(loadedGraph.stream(), generatedGraph.stream()).forEach(object -> {
+            var retained = canonical.get(object);
+            if (retained != object) redirects.put(object, retained);
+        });
         return deepCopy(roots, redirects);
     }
 

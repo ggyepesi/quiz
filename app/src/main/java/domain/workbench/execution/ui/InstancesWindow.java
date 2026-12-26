@@ -166,6 +166,11 @@ public final class InstancesWindow implements AutoCloseable {
         }
     }
 
+    /** The next view refresh reads backlinks against the new saved snapshot. */
+    public void savedRelationshipsChanged() {
+        linkedDomains.invalidateSavedRelationships();
+    }
+
     /** Where the project's saved neighbours are: its own storage, or the folder above its model. */
     private DomainStorage storage(File projectFile) {
         ProjectBacking backing = instanceDomain == null ? null : instanceDomain.capability(ProjectBacking.class);

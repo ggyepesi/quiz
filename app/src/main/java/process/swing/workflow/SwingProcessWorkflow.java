@@ -415,7 +415,7 @@ public final class SwingProcessWorkflow {
             boolean wholeResult = results != null && results.resultDecision() != null;
             JButton accept = new JButton(wholeResult
                     ? results.applyVerb() : "Accept completed result");
-            close.addActionListener(e -> dismiss());
+            close.addActionListener(e -> closeResults());
             List<ProcessWorkflowResults.Card<D>> safe = results == null ? List.of()
                     : results.tabs().stream().flatMap(tab -> tab.cards().stream())
                             .filter(ProcessWorkflowResults.Card::includeInApplyAll).toList();
@@ -497,7 +497,7 @@ public final class SwingProcessWorkflow {
             syncApplyToTab.run();
             panel.add(tabs, BorderLayout.CENTER);
             JButton close = new JButton(results.closeVerb());
-            close.addActionListener(e -> dismiss());
+            close.addActionListener(e -> closeResults());
             applySelected.addActionListener(e -> apply(selected.get()));
             // Offered only when some result opted into it. A workflow whose every
             // decision is deliberate marks none — expanding the whole graph frontier
@@ -618,7 +618,7 @@ public final class SwingProcessWorkflow {
         }
 
         void applyDecision(D decision, boolean wholeResult, String confirmation) {
-            if (decision == null) return;
+            if (decision == null || state.stage() != ProcessWorkflowState.Stage.RESULTS) return;
             if (wholeResult && confirmation != null && !confirmation.isBlank()) {
                 if (!Dialogs.confirmPersistence(owner, applyVerb, confirmation)) return;
             }
@@ -626,22 +626,41 @@ public final class SwingProcessWorkflow {
         }
 
         private void applyDecisions(List<D> decisions, boolean wholeResult) {
+            if (state.stage() != ProcessWorkflowState.Stage.RESULTS) return;
             state.apply();
-            try {
-                action.apply(decisions);
-                state.applied();
-                if (embedded == null) {
-                    JOptionPane.showMessageDialog(owner,
-                            wholeResult ? applyVerb + " completed."
-                                    : applyVerb + ": " + decisions.size() + " decision(s).");
+            boolean asynchronous = action.appliesInBackground();
+            var workflowOwner = asynchronous && window != null ? SwingUtilities.getWindowAncestor(owner) : null;
+            boolean ownerEnabled = workflowOwner != null && workflowOwner.isEnabled();
+            if (ownerEnabled) workflowOwner.setEnabled(false);
+            String resultTitle = asynchronous && window != null ? window.getTitle() : null;
+            if (resultTitle != null) {
+                window.setTitle(applyVerb + "… — " + resultTitle);
+                window.setEnabled(false);
+            }
+            action.apply(decisions, error -> {
+                if (resultTitle != null) {
+                    window.setTitle(resultTitle);
+                    window.setEnabled(true);
                 }
-                dismiss();
-            } catch (Exception error) {
+                if (ownerEnabled) workflowOwner.setEnabled(true);
+                finishApply(error, wholeResult, decisions.size());
+            });
+        }
+
+        private void finishApply(Exception error, boolean wholeResult, int decisions) {
+            if (error != null) {
                 state.retryApply();
                 Dialogs.showMessage(dialogParent(), failureMessage(error),
-                        "Apply failed", JOptionPane.ERROR_MESSAGE);
+                        applyVerb + " failed", JOptionPane.ERROR_MESSAGE);
                 return;
             }
+            state.applied();
+            if (embedded == null) {
+                JOptionPane.showMessageDialog(owner,
+                        wholeResult ? applyVerb + " completed."
+                                : applyVerb + ": " + decisions + " decision(s).");
+            }
+            dismiss();
             // A continuation that opens another workflow must run after this window
             // is gone; it is not part of the already-committed apply transaction.
             try {
@@ -734,6 +753,10 @@ public final class SwingProcessWorkflow {
 
         private Component dialogParent() { return window == null ? owner : window; }
 
+        private void closeResults() {
+            if (state.stage() != ProcessWorkflowState.Stage.APPLYING) dismiss();
+        }
+
         private void dismiss() {
             if (pipeline != null) pipeline.removeListener(updateRunningHeading);
             if (embedded == null) window.dispose();
@@ -755,7 +778,7 @@ public final class SwingProcessWorkflow {
     /** A running workflow keeps its only progress window unless stopping it was explicit. */
     static boolean closeAllowed(
             ProcessWorkflowState.Stage stage, BooleanSupplier requestCancellation) {
-        return stage != ProcessWorkflowState.Stage.RUNNING
-                || requestCancellation.getAsBoolean();
+        return stage != ProcessWorkflowState.Stage.APPLYING
+                && (stage != ProcessWorkflowState.Stage.RUNNING || requestCancellation.getAsBoolean());
     }
 }

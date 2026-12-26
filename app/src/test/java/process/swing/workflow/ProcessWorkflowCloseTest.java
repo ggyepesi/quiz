@@ -37,4 +37,8 @@ class ProcessWorkflowCloseTest {
                 }));
         assertEquals(0, requests.get());
     }
+
+    @Test void aSaveInProgressKeepsTheResultWindowOpen() {
+        assertFalse(SwingProcessWorkflow.closeAllowed(ProcessWorkflowState.Stage.APPLYING, () -> true));
+    }
 }

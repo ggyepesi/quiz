@@ -357,6 +357,9 @@ construct per thing produced:
    the normal domain workflow. A result is applied to project state; **Save model/domain**
    is the single persistence boundary for configuration, generated instances and named
    run results. Closing a result does not secretly apply or save it.
+   Class generation offers **Accept and save** at that same persistence boundary. Its
+   result compares the proposed snapshot with the saved instances, preserves other classes,
+   and keeps the review open when saving fails. Linked views refresh after a successful save.
    *(Trigger: introducing a special result renderer, inferred substitute schema, or a
    workflow verb that differs from the operation it performs.)*
 

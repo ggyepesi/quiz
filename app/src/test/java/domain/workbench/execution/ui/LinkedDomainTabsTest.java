@@ -3,6 +3,8 @@ package domain.workbench.execution.ui;
 import dataset.DomainStorage;
 import domain.build.ProjectSave;
 import domain.config.FieldCardinality;
+import domain.config.FieldProductionKind;
+import domain.config.FieldRenderMode;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedProjectModel;
 import domain.config.GeneratedProjectModelStore;
@@ -12,6 +14,7 @@ import domain.runtime.WikidataDynamicObject;
 import domain.transform.app.DomainCatalog;
 import objectview.Viewable;
 import objectview.ViewableAdapter;
+import objectview.field.FieldSet;
 import objectview.render.GroupView;
 import objectview.render.ReferenceRow;
 import objectview.render.RenderContext;
@@ -36,6 +39,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -47,6 +51,55 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** Linked tabs follow the current saved files and reveal the same cards as the owner view. */
 class LinkedDomainTabsTest {
     @TempDir Path root;
+
+    @Test void savingNewRelationshipsRefreshesTheAlreadyOpenLinkedTab() throws Exception {
+        var storage = DomainStorage.in(root.toFile());
+        var countries = project("Countries", "Country");
+        var deserts = countries.rootClass().addField("deserts", FieldType.ENTITY, FieldCardinality.COLLECTION);
+        deserts.entityClassName("Geography:Desert");
+        deserts.renderMode(FieldRenderMode.REFERENCE);
+        deserts.mapping().productionKind(FieldProductionKind.INVERT);
+        deserts.mapping().inverseField("countries");
+        var geography = project("Geography", "Desert");
+        reference(geography.rootClass(), "countries", "Countries:Country");
+        var country = new DomainReference("Countries", "Country");
+        var desert = instance("Q47141", "Atacama Desert", "Desert");
+        desert.put("countries", List.of(WikidataDynamicObject.domainReference("Q419", "Peru", country)));
+        save(storage, geography, desert);
+        save(storage, countries, instance("Q298", "Chile", "Country"), instance("Q419", "Peru", "Country"));
+        var model = effective(storage, geography);
+        var countriesSnapshot = storage.snapshotFile("Countries").toPath();
+        byte[] savedCountries = Files.readAllBytes(countriesSnapshot);
+
+        var tabs = onEdt(() -> new LinkedDomainTabs(new QueryObjectResultPanel()));
+        refresh(tabs, model, storage);
+        SwingUtilities.invokeAndWait(() -> {
+            find(tabs.component(), JTabbedPane.class).setSelectedComponent(panel(tabs, "Countries"));
+            assertEquals("Q47141", savedDeserts(tabs, "Q419").getFirst().getIdentifier());
+            assertTrue(savedDeserts(tabs, "Q298").isEmpty());
+        });
+
+        desert.put("countries", List.of(WikidataDynamicObject.domainReference("Q298", "Chile", country)));
+        save(storage, model, desert);
+        SwingUtilities.invokeAndWait(tabs::invalidateSavedRelationships);
+        refresh(tabs, model, storage);
+        SwingUtilities.invokeAndWait(() -> {
+            assertSame(panel(tabs, "Countries"), find(tabs.component(), JTabbedPane.class).getSelectedComponent());
+            var links = savedDeserts(tabs, "Q298");
+            assertEquals(1, links.size());
+            assertEquals("Q47141", links.getFirst().getIdentifier());
+            assertEquals(new DomainReference("Geography", "Desert"), DomainReference.targetOf(links.getFirst()).orElseThrow());
+            assertTrue(savedDeserts(tabs, "Q419").isEmpty());
+        });
+        assertArrayEquals(savedCountries, Files.readAllBytes(countriesSnapshot));
+    }
+
+    private static List<Viewable> savedDeserts(LinkedDomainTabs tabs, String owner) {
+        var card = panel(tabs, "Countries").displayedObjectsByType().get("Country").stream()
+                .filter(object -> owner.equals(object.getIdentifier())).findFirst().orElseThrow();
+        var value = FieldSet.of(card).read("deserts");
+        return value instanceof List<?> list ? list.stream().map(Viewable.class::cast).toList() : List.of();
+    }
 
     @Test void restoringAMissingTargetModelMakesTheLinkWorkInTheSameWindow() throws Exception {
         var storage = DomainStorage.in(root.toFile());

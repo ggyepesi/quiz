@@ -1,15 +1,18 @@
 package domain.build;
 
 import domain.compile.codegen.GeneratedViewableRuntime;
+import domain.compile.transform.ModelInverts;
 import domain.compile.transform.PoolCopy;
 import domain.config.GeneratedProjectModel;
 import domain.runtime.WikidataDynamicObject;
+import objectview.Viewable;
 
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Handing the workbench from one generation run to the next.
@@ -52,6 +55,66 @@ public final class GenerationRuns {
     public static GenerationRun appendClass(GeneratedProjectModel snapshot,
             GenerationRun loaded, GenerationRun generated) throws Exception {
         var pool = PoolCopy.appending(loaded.dynamicObjects(), generated.dynamicObjects());
+        var added = pool.subList(loaded.dynamicObjects().size(), pool.size());
+        var newClasses = added.stream().flatMap(object -> object.directClassNames().stream())
+                .collect(Collectors.toSet());
+        return combinedClassRun(snapshot, loaded, generated, pool, newClasses);
+    }
+
+    /** Replace the selected class's direct population and keep the rest of the loaded graph. */
+    public static GenerationRun replaceClass(GeneratedProjectModel snapshot, String selected,
+            GenerationRun loaded, GenerationRun generated) throws Exception {
+        var old = PoolCopy.deepCopy(loaded.dynamicObjects());
+        var incoming = PoolCopy.deepCopy(generated.dynamicObjects());
+        var oldByIdentity = new java.util.HashMap<WikidataDynamicObject, WikidataDynamicObject>();
+        old.forEach(value -> oldByIdentity.put(value, value));
+        var selectedFields = snapshot.findClass(selected).effectiveFields(snapshot).stream()
+                .map(domain.config.GeneratedFieldModel::name).collect(Collectors.toSet());
+        var replacements = new LinkedHashSet<WikidataDynamicObject>();
+        for (var value : incoming) {
+            if (!value.directClassNames().contains(selected)) continue;
+            replacements.add(value);
+            var before = oldByIdentity.get(value);
+            if (before == null) continue;
+            var classes = new LinkedHashSet<>(value.directClassNames());
+            classes.addAll(before.directClassNames());
+            value.directClasses(classes);
+            if (classes.size() > 1) {
+                before.dynamicFields().forEach((field, oldValue) -> {
+                    if (!selectedFields.contains(field) && value.get(field) == null) value.put(field, oldValue);
+                });
+            }
+        }
+        var removed = new LinkedHashSet<WikidataDynamicObject>();
+        for (var value : old) {
+            if (value.directClassNames().contains(selected) && !replacements.contains(value)) {
+                value.retractClassMembership(selected);
+                if (value.directClassNames().isEmpty()) removed.add(value);
+            }
+        }
+        var pool = PoolCopy.combining(old, incoming, value -> replaces(value, replacements));
+        pool.removeIf(removed::contains);
+        var affected = incoming.stream().flatMap(value -> value.directClassNames().stream())
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        affected.add(selected);
+        return combinedClassRun(snapshot, loaded, generated, pool, affected);
+    }
+
+    private static boolean replaces(WikidataDynamicObject value, Set<WikidataDynamicObject> replacements) {
+        if (replacements.contains(value)) return true;
+        return value.isPart()
+                && value.get(domain.config.OwnedClassSemantics.OWNER_FIELD) instanceof WikidataDynamicObject owner
+                && replaces(owner, replacements);
+    }
+
+    private static GenerationRun combinedClassRun(GeneratedProjectModel snapshot, GenerationRun loaded,
+            GenerationRun generated, List<WikidataDynamicObject> pool, Set<String> newClasses) throws Exception {
+        var affectedInverses = ModelInverts.derive(snapshot).stream()
+                .filter(inverse -> newClasses.stream().anyMatch(type ->
+                        snapshot.isSameOrSubclass(type, inverse.sourceType())
+                                || snapshot.isSameOrSubclass(type, inverse.targetType())))
+                .toList();
+        if (!affectedInverses.isEmpty()) ModelInverts.applyReferencedSources(snapshot, affectedInverses, pool);
         var pipeline = new GenerationPipeline();
         var runtime = pipeline.buildRuntime(snapshot);
         var quality = new GenerationRun.Quality(loaded.quality().complete() && generated.quality().complete(),
@@ -68,6 +131,12 @@ public final class GenerationRuns {
         } catch (Exception | Error failure) {
             runtime.close();
             throw failure;
+        }
+    }
+
+    record InstanceIdentity(String type, String id) {
+        static InstanceIdentity of(Viewable card) {
+            return new InstanceIdentity(card.identityTypeName(), card.getIdentifier());
         }
     }
 

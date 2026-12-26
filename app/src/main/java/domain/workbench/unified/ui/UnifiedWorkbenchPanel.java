@@ -383,8 +383,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
                     updateSave();
                 });
         var singleStepControls = new JPanel(new BorderLayout());
-        singleStepControls.add(Dialogs.wrapped("Run an operation on its own. It does not run the saved build "
-                + "or save the result. For the full build, choose Build project."), BorderLayout.NORTH);
+        singleStepControls.add(Dialogs.wrapped("Run an operation on its own. Class generation can save its reviewed result here. For the full build, choose Build project."), BorderLayout.NORTH);
         singleStepControls.add(runSection, BorderLayout.CENTER);
         var singleStepDetail = new JPanel(new BorderLayout());
         singleStepDetail.add(singleStepControls, BorderLayout.NORTH);
@@ -490,6 +489,14 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
     }
 
     private GenerationWorkflows.Action generateClass(boolean append) {
+        if (runState.hasUnsavedInstances()) {
+            saveStatus.setText("Save or reload the current instances before generating a class.");
+            return null;
+        }
+        if (!editedGroupTypes.isEmpty() || !graphReview.editedFiles().isEmpty()) {
+            saveStatus.setText("Save the group or graph changes before generating a class.");
+            return null;
+        }
         var live = project.projectModel();
         var clazz = activeGenerationClass();
         String problem = GenerationWorkflows.membershipProblem(live, clazz);
@@ -497,7 +504,27 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
             saveStatus.setText(problem);
             return null;
         }
-        return generationWorkflows.generateClass(live, clazz, runSection.depth(), runState.current(), append);
+        var owner = project;
+        String signature = DomainSave.signature(live);
+        String subject = runState.workflowSubject();
+        var ledger = runState.graphLedger();
+        var save = new GenerationWorkflows.ClassSave(owner.saveGuard(), ledger, graphReview.annotations(),
+                List.of(), () -> {
+                    if (busy() || owner != project || runState.hasUnsavedInstances() || !subject.equals(runState.workflowSubject())
+                            || !signature.equals(DomainSave.signature(project.projectModel()))
+                            || ledger != runState.graphLedger() || configuration.hasUnappliedEdits() || hasPendingCuration()
+                            || !editedGroupTypes.isEmpty() || !graphReview.editedFiles().isEmpty()) {
+                        throw new IllegalStateException("The project changed. Generate the class again to review the current changes.");
+                    }
+                }, (run, result) -> {
+                    project.modelSaved();
+                    graphReview.saved();
+                    editedGroupTypes.clear();
+                    result.report().forEach(queries::info);
+                    instancesWindow.savedRelationshipsChanged();
+                    installAcceptedRun(run, true, true);
+                });
+        return generationWorkflows.generateClass(live, clazz, runSection.depth(), runState.current(), append, save);
     }
 
     private GenerationWorkflows.Action generateDomain() {
@@ -559,9 +586,13 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
     }
 
     void installAcceptedRun(GenerationRun run, boolean reveal) {
+        installAcceptedRun(run, reveal, false);
+    }
+
+    private void installAcceptedRun(GenerationRun run, boolean reveal, boolean alreadySaved) {
         if (busy()) throw new IllegalStateException("Finish the current action before accepting instances.");
         if (hasPendingCuration()) throw new IllegalStateException("Save curation before accepting instances.");
-        runState.accept(run, false);
+        runState.accept(run, alreadySaved);
         installingRun = true;
         configuration.setEditingEnabled(false);
         updateSave();

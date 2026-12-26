@@ -481,8 +481,14 @@ Applying the graph result installs its effective accepted candidates as ordinary
 the output class. Manual decisions override the graph decision; otherwise the authored Review
 policy decides whether Review candidates are included. **Create population selection…** lives
 with the class instances and records the QIDs of those loaded instances. **Save model** or
-**Save domain** is the only persistence action: it writes configuration, generated class
+**Save domain** writes configuration, generated class
 instances, selections and the named graph annotation result beneath the project directory.
+
+**Generate class** replaces the selected class's direct instances and preserves the other
+classes in the saved project. **Generate class to add** keeps existing instances and adds new
+ones. The result lists added, removed and updated instances by class. **Accept and save**
+writes the same project files as **Save domain** and refreshes the linked views. If the save
+fails, the result stays open.
 
 Class, graph, population and vocabulary selection share one persistence lifecycle despite
 their different data shapes. The working project's construct inventory is the authority for

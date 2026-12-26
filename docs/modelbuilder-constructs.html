@@ -536,8 +536,13 @@ accept/reject is stored separately as an override mark.</p>
 the output class. Manual decisions override the graph decision; otherwise the authored Review
 policy decides whether Review candidates are included. <strong>Create population selection…</strong> lives
 with the class instances and records the QIDs of those loaded instances. <strong>Save model</strong> or
-<strong>Save domain</strong> is the only persistence action: it writes configuration, generated class
+<strong>Save domain</strong> writes configuration, generated class
 instances, selections and the named graph annotation result beneath the project directory.</p>
+<p><strong>Generate class</strong> replaces the selected class's direct instances and preserves the other
+classes in the saved project. <strong>Generate class to add</strong> keeps existing instances and adds new
+ones. The result lists added, removed and updated instances by class. <strong>Accept and save</strong>
+writes the same project files as <strong>Save domain</strong> and refreshes the linked views. If the save
+fails, the result stays open.</p>
 <p>Class, graph, population and vocabulary selection share one persistence lifecycle despite
 their different data shapes. The working project's construct inventory is the authority for
 Load instances, Show instances and Save model/domain. Removing one changes memory only; Save

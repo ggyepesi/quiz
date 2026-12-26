@@ -12,6 +12,7 @@ import domain.build.GraphCheckpoint;
 import domain.compile.transform.SelfReferenceLedger;
 import domain.config.EntityBound;
 import domain.config.FieldCardinality;
+import domain.config.FieldProductionKind;
 import domain.config.GeneratedProjectModel;
 import domain.datasource.graph.GraphDiscoveryState;
 import domain.datasource.schema.FieldType;
@@ -31,6 +32,8 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -54,7 +57,7 @@ class GenerationWorkflowsTest {
             accepted.add(value);
         }, () -> events.add("show"));
 
-        var generateClass = workflows.generateClass(model, model.rootClass(), 3, run);
+        var generateClass = workflows.generateClass(model, model.rootClass(), 3, run, false, classSave(model));
         var generateDomain = workflows.generateDomain(model, GraphDiscoveryState.EMPTY,
                 Map.of("Position", List.of("Q2")), DomainStorage.in(directory.toFile()),
                 "Expand 1 graph-frontier node(s)", run, file -> fail("Unexpected recovery prompt"));
@@ -88,7 +91,7 @@ class GenerationWorkflowsTest {
         assertEquals("Whole domain", enrich.process().plan().parameters().get("Scope"));
         assertInstanceOf(GenerationOperationProcess.class, enrich.process());
 
-        var actions = List.of(generateClass, generateDomain, remap, enrich);
+        var actions = List.of(generateDomain, remap, enrich);
         for (var action : actions) {
             var results = action.results(ProcessOutcome.succeeded(run, "Done"));
             assertEquals("Accept", results.applyVerb());
@@ -114,8 +117,8 @@ class GenerationWorkflowsTest {
             action.afterApply();
             assertEquals("show", events.getLast());
         }
-        assertEquals(List.of(run, run, run, run), accepted);
-        assertEquals(List.of("accept", "show", "accept", "show", "accept", "show", "accept", "show"), events);
+        assertEquals(List.of(run, run, run), accepted);
+        assertEquals(List.of("accept", "show", "accept", "show", "accept", "show"), events);
     }
 
     @Test void enrichResultsExplainTheSeparateSaveBeforeAcceptance() throws Exception {
@@ -163,6 +166,10 @@ class GenerationWorkflowsTest {
         work.membership(EntityBound.explicit(List.of("Q817383")));
         work.addField("characters", FieldType.ENTITY, FieldCardinality.COLLECTION)
                 .entityClassName("Character");
+        var works = character.addField("works", FieldType.ENTITY, FieldCardinality.COLLECTION);
+        works.entityClassName("ClassicalWork");
+        works.mapping().productionKind(FieldProductionKind.INVERT);
+        works.mapping().inverseField("characters");
         var heracles = new WikidataDynamicObject("Q122248", "Heracles");
         heracles.type("Character");
         var sameQidOtherType = new WikidataDynamicObject("Q817383", "Retained other representation");
@@ -188,28 +195,21 @@ class GenerationWorkflowsTest {
             assertEquals("Heracles", retainedHeracles.getDisplayName());
             assertSame(retainedHeracles, ((List<?>) combined.dynamicObjects().getLast()
                     .get("characters")).getFirst());
+            assertSame(combined.dynamicObjects().getLast(), ((List<?>) retainedHeracles.get("works")).getFirst(),
+                    "adding the new work immediately gives the loaded character its backlink");
+            assertNull(heracles.get("works"), "the loaded character is unchanged before acceptance");
             assertSame(otherHeracles, ((List<?>) library.get("characters")).getFirst(),
                     "preparing the result must not mutate the original runs");
 
-            var installed = new ArrayList<GenerationRun>();
-            var action = new GenerationWorkflows(installed::add, () -> { })
-                    .generateClass(model, work, 1, loaded, true);
-            assertEquals("ClassicalWork", action.process().plan().parameters().get("Class"));
-            var results = action.results(ProcessOutcome.succeeded(combined, "Prepared"));
-            assertEquals("Add to loaded instances", results.applyVerb());
-            assertEquals("Close without adding", results.closeVerb());
-            assertTrue(installed.isEmpty(), "reviewing the combined result does not install it");
-            action.apply(List.of(results.resultDecision().get()));
-            assertEquals(List.of(combined), installed);
         } finally {
             GenerationRuns.handOver(combined, null);
         }
     }
 
-    @Test void thePlanProcessAndApplyBoundaryAgreeOnTheSavedCompletenessSetting() throws Exception {
+    @Test void aClassSaveRequiresACompleteResultEvenWhenExecutionAllowsPartialResults() throws Exception {
         var projectModel = model();
         var action = new GenerationWorkflows(ignored -> { }, () -> { })
-                .generateClass(projectModel, projectModel.rootClass(), 2, null);
+                .generateClass(projectModel, projectModel.rootClass(), 2, null, false, classSave(projectModel));
         String executionValue = action.process().plan().parameters().get("requireComplete");
         SwingUtilities.invokeAndWait(() -> {
             var complete = Arrays.stream(action.executionSettings().getComponents())
@@ -219,9 +219,64 @@ class GenerationWorkflowsTest {
             // Inspect the user's saved preference without changing it. The separate
             // settings-panel tests exercise edits against a non-persistent profile.
             assertEquals(Boolean.toString(complete.isSelected()), executionValue);
-            assertEquals(!complete.isSelected(), action.applyAllowed(ProcessStatus.PARTIAL));
+            assertFalse(action.applyAllowed(ProcessStatus.PARTIAL));
         });
-        assertTrue(action.applyAllowed(ProcessStatus.SUCCEEDED));
+    }
+
+    @Test void reviewingAndSavingAClassKeepsOtherClassesAndCanRetryTheSameResult() throws Exception {
+        var model = model();
+        var office = model.getOrCreateClass("Office");
+        office.addField("positions", FieldType.ENTITY, FieldCardinality.COLLECTION).entityClassName("Position");
+        var existing = previous(model).dynamicObjects().getFirst();
+        var removed = new WikidataDynamicObject("Q3", "Old position");
+        removed.type("Position");
+        var existingOffice = new WikidataDynamicObject("Q4", "Office");
+        existingOffice.type("Office");
+        existingOffice.put("positions", List.of(existing));
+        var storage = DomainStorage.in(directory.toFile());
+        domain.build.ProjectSave.plan(new domain.build.ProjectSave.Input(model,
+                new domain.build.ProjectSave.Run(new ArrayList<>(List.of(existing, removed, existingOffice)),
+                        List.of(), null, model), null, List.of()), storage).write();
+        var snapshot = storage.snapshotFile(model.name()).toPath();
+        byte[] before = Files.readAllBytes(snapshot);
+        var updated = new WikidataDynamicObject("Q1", "Updated position");
+        updated.type("Position");
+        var added = new WikidataDynamicObject("Q2", "New position");
+        added.type("Position");
+        var staged = new GenerationRun(model, 1, null, List.of(updated, added), null, List.of(updated, added));
+        var generation = new work.Query<GenerationRun>() {
+            @Override public String purpose() { return "Generate the test class"; }
+            @Override public String skeleton() { return "Use supplied instance cards"; }
+            @Override public Map<String, String> parameters() { return Map.of(); }
+            @Override public GenerationRun execute(work.QueryContext context) { return staged; }
+            @Override public int rowCount(GenerationRun run) { return run.size(); }
+        };
+        var query = new GenerationWorkflows.ClassUpdateQuery(generation, model, "Position", null, false, classSave(model));
+        var result = query.execute(new work.QueryContext());
+        try {
+            assertTrue(query.summary(result).startsWith("1 added, 1 removed, 1 updated"), () -> query.summary(result));
+            assertArrayEquals(before, Files.readAllBytes(snapshot), "review leaves saved data alone");
+            var plan = query.savePlan(result);
+            Files.writeString(snapshot, " ", java.nio.file.StandardOpenOption.APPEND);
+            assertThrows(domain.persistence.ProjectSaveGuard.Conflict.class, plan::write);
+            Files.write(snapshot, before);
+            assertEquals(3, plan.write().instancesWritten(), "retry uses the prepared result");
+            var reopened = domain.transform.app.DomainCatalog.openProject(snapshot.toFile(), storage.modelFile(model.name()), storage);
+            assertEquals(List.of("New position", "Updated position"), reopened.instancesOf("Position").stream()
+                    .map(objectview.Viewable::getDisplayName).sorted().toList());
+            var retained = reopened.instancesOf("Office").getFirst();
+            assertEquals("Office", retained.getDisplayName());
+            var links = (List<?>) FieldSet.of(retained).read("positions");
+            assertEquals("Updated position", ((objectview.Viewable) links.getFirst()).getDisplayName());
+        } finally {
+            GenerationRuns.handOver(result, null);
+        }
+    }
+
+    private GenerationWorkflows.ClassSave classSave(GeneratedProjectModel model) throws Exception {
+        var storage = DomainStorage.in(directory.toFile());
+        return new GenerationWorkflows.ClassSave(domain.persistence.ProjectSaveGuard.capture(storage, model.name()),
+                GraphDiscoveryState.EMPTY, List.of(), List.of(), () -> { }, (run, result) -> { });
     }
 
     @Test void recoveryChoiceUsesTheExactFileAndCannotOmitPendingGraphInputs() throws Exception {

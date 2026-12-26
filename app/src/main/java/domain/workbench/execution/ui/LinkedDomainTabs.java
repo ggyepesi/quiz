@@ -57,6 +57,7 @@ final class LinkedDomainTabs implements RenderContext.ReferenceOpener {
     private Path mapRegistry;
     private SourceRuntimeServices mapServices;
     private SwingWorker<LinkedDomains, String> worker;
+    private boolean reread;
     private Pending pending;
 
     LinkedDomainTabs(QueryObjectResultPanel main) {
@@ -104,7 +105,8 @@ final class LinkedDomainTabs implements RenderContext.ReferenceOpener {
 
         status.setText("Loading linked domains: " + String.join(", ", names));
         GeneratedProjectModel snapshot = project.copy();
-        LinkedDomains previous = linked;
+        LinkedDomains previous = reread ? LinkedDomains.none() : linked;
+        reread = false;
         worker = new SwingWorker<>() {
             @Override protected LinkedDomains doInBackground() throws Exception {
                 return LinkedDomains.load(snapshot, storage, previous, this::publish);
@@ -138,16 +140,26 @@ final class LinkedDomainTabs implements RenderContext.ReferenceOpener {
         clearLinks();
     }
 
+    void invalidateSavedRelationships() {
+        cancelLoad();
+        reread = true;
+    }
+
     private void clearLinks() {
-        if (worker != null) {
-            var pending = worker;
-            worker = null;
-            pending.cancel(true);
-        }
+        cancelLoad();
         scope = null;
         pending = null;
+        reread = false;
         install(LinkedDomains.none());
         status.setText("");
+    }
+
+    private void cancelLoad() {
+        if (worker != null) {
+            var previous = worker;
+            worker = null;
+            previous.cancel(true);
+        }
     }
 
     private void install(LinkedDomains result) {
@@ -155,7 +167,7 @@ final class LinkedDomainTabs implements RenderContext.ReferenceOpener {
         linked = result;
         if (previous.domains().equals(result.domains())) return;
 
-        Component selected = tabs.getSelectedComponent();
+        String selected = tabs.getSelectedIndex() < 0 ? null : tabs.getTitleAt(tabs.getSelectedIndex());
         var nextPanels = new LinkedHashMap<String, QueryObjectResultPanel>();
         for (var domain : result.domains()) {
             String name = domain.model().name();
@@ -184,7 +196,8 @@ final class LinkedDomainTabs implements RenderContext.ReferenceOpener {
             tabs.addTab(scope.project(), main);
             result.domains().forEach(domain -> tabs.addTab(domain.model().name(),
                     panels.get(key(domain.model().name()))));
-            if (tabs.indexOfComponent(selected) >= 0) tabs.setSelectedComponent(selected);
+            int selectedIndex = selected == null ? -1 : tabs.indexOfTab(selected);
+            if (selectedIndex >= 0) tabs.setSelectedIndex(selectedIndex);
             holder.add(tabs, BorderLayout.CENTER);
         }
         holder.revalidate();

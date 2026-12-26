@@ -125,7 +125,7 @@ public final class RunSection extends JPanel {
         if (actions.generateClassToAdd() != null) {
             var addRow = new JPanel(new WrapLayout(FlowLayout.LEFT, 4, 2));
             generateClassToAddButton.setToolTipText(
-                    "Generate the selected class, keeping the loaded instances. Load instances first.");
+                    "Add new instances of the selected class and keep existing instances.");
             addRow.add(generateClassToAddButton);
             add(addRow);
         }
@@ -187,7 +187,7 @@ public final class RunSection extends JPanel {
     public void setRunLocked(boolean locked, boolean hasRun) {
         depthSpinner.setEnabled(!locked);
         generateButton.setEnabled(!locked);
-        generateClassToAddButton.setEnabled(!locked && hasRun);
+        generateClassToAddButton.setEnabled(!locked);
         generateDomainButton.setEnabled(!locked);
         buildProjectButton.setEnabled(!locked);
         remapButton.setEnabled(!locked && hasRun);

@@ -64,6 +64,17 @@ public interface ProcessWorkflowAction<R, D> {
     record CompletionAction(String label, Runnable open) { }
 
     void apply(List<D> decisions) throws Exception;
+    default boolean appliesInBackground() { return false; }
+    /** Complete on the Swing thread. Actions that write files can do the write off that thread. */
+    default void apply(List<D> decisions, java.util.function.Consumer<Exception> complete) {
+        try {
+            apply(decisions);
+        } catch (Exception failure) {
+            complete.accept(failure);
+            return;
+        }
+        complete.accept(null);
+    }
     /** Continuation invoked only after successful apply, confirmation, and dialog close. */
     default void afterApply() { }
 }

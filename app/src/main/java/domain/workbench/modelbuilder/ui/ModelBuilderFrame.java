@@ -744,13 +744,36 @@ public class ModelBuilderFrame extends JFrame {
 
     private GenerationWorkflows.Action prepareClassGeneration(boolean append) {
         sourceWorkbench.applyEdits();
+        if (runState.hasUnsavedInstances()) {
+            warnNothingToGenerate("Save or reload the current instances before generating a class.");
+            return null;
+        }
         GeneratedClassModel selected = activeClass();
         String problem = GenerationWorkflows.membershipProblem(projectModel, selected);
         if (problem != null) {
             warnNothingToGenerate(problem);
             return null;
         }
-        return generationWorkflows.generateClass(projectModel, selected, runSection.depth(), runState.current(), append);
+        var guard = activeSaveGuard();
+        String signature = modelSignature(projectModel);
+        String subject = runState.workflowSubject();
+        var ledger = runState.graphLedger();
+        var save = new GenerationWorkflows.ClassSave(guard, ledger, graphResults.all(), List.of(), () -> {
+            sourceWorkbench.applyEdits();
+            if (processRunner.isRunning() || querySession.runner().isRunning() || runState.hasUnsavedInstances()
+                    || !subject.equals(runState.workflowSubject()) || !signature.equals(modelSignature(projectModel))
+                    || ledger != runState.graphLedger()) {
+                throw new IllegalStateException("The project changed. Generate the class again to review the current changes.");
+            }
+        }, (run, result) -> {
+            markSaved(storage.modelFile(run.modelSnapshot().name()), guard);
+            rememberCurrentDomain();
+            result.report().forEach(logWindow::info);
+            instancesWindow.savedRelationshipsChanged();
+            acceptGenerationRun(run, true);
+            SwingUtilities.invokeLater(instancesWindow::show);
+        });
+        return generationWorkflows.generateClass(projectModel, selected, runSection.depth(), runState.current(), append, save);
     }
 
     private GenerationWorkflows.Action prepareRemap() {
@@ -1005,7 +1028,7 @@ public class ModelBuilderFrame extends JFrame {
                 // agree by construction — including the vocabularies the run folded back
                 // into the model, which are derived from the very data being installed.
                 String saveAction = projectModel.isModel() ? "Save model" : "Save domain";
-                if (filledVocabs > 0) {
+                if (filledVocabs > 0 && !alreadySaved) {
                     modelChanged();
                     logWindow.info(filledVocabs + " vocabulary(ies) filled from the "
                                            + "generated data — use \"" + saveAction
@@ -1015,10 +1038,10 @@ public class ModelBuilderFrame extends JFrame {
                 // project snapshot (a greekmyth run clobbered constellations).
                 // The run is held in memory + shown here; persisting is explicit
                 // and confirmed via "Save domain".
-                logWindow.info("Generated " + run.size()
-                                       + " objects (in memory — use \"" + saveAction
-                                       + "\" to persist "
-                                       + "to " + snapshotFile().getName() + ").");
+                if (!alreadySaved) {
+                    logWindow.info("Generated " + run.size() + " objects (in memory — use \"" + saveAction
+                            + "\" to persist to " + snapshotFile().getName() + ").");
+                }
                 reportNameCollisions();
                 // What the declared expectations found. Silent when they all held, so a
                 // clean run says nothing and a gap is the only thing that speaks up.

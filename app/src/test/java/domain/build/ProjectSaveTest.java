@@ -366,6 +366,23 @@ class ProjectSaveTest {
                 .stream().anyMatch(value -> value.qid().equals("Q2")));
     }
 
+    @Test void acceptingAnEmptyClassResultClearsTheLastSavedMembers() throws Exception {
+        var storage = DomainStorage.in(root.toFile());
+        var model = domain();
+        ProjectSave.plan(new ProjectSave.Input(model, run(model, member("Q1")), null, List.of()), storage).write();
+        var recovery = recovery(storage, model, DomainSave.signature(model));
+        ProjectSave.planClassUpdate(new ProjectSave.Input(model, run(model, member("Q2")), null, List.of()),
+                storage, ProjectSaveGuard.capture(storage, model.name())).write();
+        assertTrue(recovery.canResume(model), "a class save leaves the domain generation recovery available");
+        var plan = ProjectSave.planClassUpdate(new ProjectSave.Input(model, run(model), null, List.of()),
+                storage, ProjectSaveGuard.capture(storage, model.name()));
+        var snapshot = storage.snapshotFile(model.name());
+        assertTrue(plan.planLines().stream().anyMatch(line -> line.startsWith("Instances: 0 -> ")
+                && line.endsWith(snapshot.getPath())));
+        assertEquals(0, plan.write().instancesWritten());
+        assertTrue(new WikidataDynamicObjectJsonStore().load(snapshot).isEmpty());
+    }
+
     /** Every line the plan shows names a file the write then produces — the dialog and
      *  the write are one expression, not two that agree. */
     @Test void thePlanNamesExactlyTheFilesTheWriteProduces() throws Exception {

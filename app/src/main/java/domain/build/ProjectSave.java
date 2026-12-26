@@ -160,19 +160,23 @@ public final class ProjectSave {
     private final SelfReferenceLedger selfReferences;
     private final List<Warning> warnings;
     private final List<File> removals;
+    private final boolean writeSnapshot;
+    private final boolean classUpdate;
 
     private ProjectSave(Input input, DomainStorage storage, ProjectSaveGuard guard,
                         List<WikidataDynamicObject> roots,
                         List<LoadedDeclaration> loadedDeclarations,
                         GraphDiscoveryState graphDiscovery, SelfReferenceLedger selfReferences,
                         Set<String> savedRootTypes, List<LoadedGroupRoot> savedGroups,
-                        List<TemplateGroupSnapshot> savedTemplates) {
+                        List<TemplateGroupSnapshot> savedTemplates, boolean classUpdate) {
         this.input = input;
         this.guard = guard;
         this.storage = storage;
         this.inventory = ConstructInventory.of(input.model());
         this.roots = List.copyOf(roots);
-        if (!input.editedGroups().isEmpty() && roots.isEmpty()) {
+        this.classUpdate = classUpdate;
+        writeSnapshot = classUpdate || !roots.isEmpty();
+        if (!input.editedGroups().isEmpty() && !writeSnapshot) {
             throw new IllegalStateException("Load instances before saving groups.");
         }
         var previous = storage.savedInventory(name());
@@ -261,6 +265,18 @@ public final class ProjectSave {
 
     public static ProjectSave plan(Input input, DomainStorage storage, ProjectSaveGuard guard)
             throws Exception {
+        return plan(input, storage, guard, false);
+    }
+
+    /** A reviewed class result can deliberately leave an empty domain. */
+    public static ProjectSave planClassUpdate(Input input, DomainStorage storage, ProjectSaveGuard guard)
+            throws Exception {
+        Objects.requireNonNull(input.run(), "A class update needs a prepared result");
+        return plan(input, storage, guard, true);
+    }
+
+    private static ProjectSave plan(Input input, DomainStorage storage, ProjectSaveGuard guard,
+            boolean classUpdate) throws Exception {
         Objects.requireNonNull(input, "input");
         Objects.requireNonNull(storage, "storage");
         GeneratedProjectModel model = input.model();
@@ -271,7 +287,7 @@ public final class ProjectSave {
         Run run = input.run();
         if (run == null && !snapshot.isFile()) {
             return new ProjectSave(input, storage, guard, List.of(), List.of(),
-                    input.graphDiscovery(), SelfReferenceLedger.EMPTY, Set.of(), List.of(), null);
+                    input.graphDiscovery(), SelfReferenceLedger.EMPTY, Set.of(), List.of(), null, false);
         }
         if (run == null) {
             // Read the way Load reads it, so a class renamed since that Save keeps its
@@ -279,7 +295,7 @@ public final class ProjectSave {
             ProjectLoad.Projection saved = ProjectLoad.project(model, storage, snapshot);
             return new ProjectSave(input, storage, guard, inventory.memberRoots(saved.objects()),
                     saved.loadedDeclarations(), saved.graphDiscovery(), saved.selfReferences(),
-                    Set.of(), saved.groups(), saved.templateGroups());
+                    Set.of(), saved.groups(), saved.templateGroups(), false);
         }
         // A class renamed since the run is the same class under its new name; one removed
         // since stops being claimed by the objects it produced.
@@ -291,7 +307,7 @@ public final class ProjectSave {
         List<LoadedGroupRoot> groups = List.of();
         Set<String> savedRootTypes = new LinkedHashSet<>();
         var savedTemplates = run.templateGroups();
-        if (!roots.isEmpty() && snapshot.isFile()) {
+        if ((classUpdate || !roots.isEmpty()) && snapshot.isFile()) {
             try {
                 var saved = ProjectLoad.read(snapshot);
                 if (savedTemplates == null) savedTemplates = saved.templateGroups();
@@ -308,12 +324,12 @@ public final class ProjectSave {
         }
         return new ProjectSave(input, storage, guard, roots,
                 GenerationRuns.renamedDeclarations(run.loadedDeclarations(), renames),
-                input.graphDiscovery(), run.selfReferences(), savedRootTypes, groups, savedTemplates);
+                input.graphDiscovery(), run.selfReferences(), savedRootTypes, groups, savedTemplates, classUpdate);
     }
 
     public List<Warning> warnings() { return warnings; }
 
-    /** How many members the snapshot will hold; zero means no snapshot is written. */
+    /** How many members the snapshot will hold. */
     public int instances() { return roots.size(); }
 
     /**
@@ -325,7 +341,7 @@ public final class ProjectSave {
         List<String> lines = new ArrayList<>();
         lines.add("Config:    " + storage.modelFile(name()).getPath());
         lines.add("Rule tree: " + storage.ruleTreeFile(name()).getPath());
-        if (roots.isEmpty()) {
+        if (!writeSnapshot) {
             lines.add("Instances: (none generated yet — will be skipped)");
         } else {
             lines.add("Instances: " + roots.size() + " -> " + storage.snapshotFile(name()).getPath());
@@ -361,7 +377,7 @@ public final class ProjectSave {
         Result result = guard.write(this::writeFiles);
         // Keep the finalized generation graph until a save publishes its generated run.
         Run run = input.run();
-        if (run != null && result.instancesWritten() > 0) {
+        if (!classUpdate && run != null && result.instancesWritten() > 0) {
             GenerationRecoveryStore recovery = GenerationRecoveryStore.in(storage, name());
             if (recovery.matches(run.modelSignature())) recovery.clear();
         }
@@ -380,7 +396,7 @@ public final class ProjectSave {
         new RuleTreeSerializer().save(RuleTreeCompiler.compileProject(model), ruleTree);
         report.add("Rule tree: " + ruleTree.getPath());
 
-        if (roots.isEmpty()) {
+        if (!writeSnapshot) {
             report.add("Instances: (none generated yet — run \"Generate class instances\" "
                     + "first; not registered until model + snapshot are saved together)");
         } else {
@@ -453,7 +469,7 @@ public final class ProjectSave {
      *  writes one from a run; the previous record, when it re-saves the saved snapshot;
      *  none, when it writes no snapshot. */
     private String snapshotSignature() {
-        if (roots.isEmpty()) return "";
+        if (!writeSnapshot) return "";
         if (input.run() == null) return storage.savedSnapshotSignature(name());
         return input.run().modelSignature();
     }

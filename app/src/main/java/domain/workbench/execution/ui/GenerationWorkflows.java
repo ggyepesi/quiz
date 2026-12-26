@@ -4,22 +4,31 @@ import dataset.DomainStorage;
 import domain.build.CompiledPipelineRun;
 import domain.build.GenerateDomainPipeline;
 import domain.build.GenerateDomainProcess;
+import domain.build.GenerationChanges;
 import domain.build.GenerationExecutionSettings;
 import domain.build.GenerationExecutionSettingsPanel;
 import domain.build.GenerationOperationProcess;
 import domain.build.GenerationRecoveryStore;
 import domain.build.GenerationRun;
+import domain.build.GenerationRuns;
+import domain.build.GraphDiscoveryResultStore;
 import domain.build.PipelineRequest;
+import domain.build.ProjectLoad;
+import domain.build.ProjectSave;
 import domain.build.RemapScope;
 import domain.build.RuleEffects;
 import domain.build.RunSteps;
 import domain.build.WikidataGraphDiscoveryState;
+import domain.config.ConstructInventory;
 import domain.config.GeneratedClassModel;
 import domain.build.PopulationSourceExecution;
 import domain.config.MembershipPattern;
 import domain.config.EntityBound;
 import domain.config.GeneratedProjectModel;
 import domain.datasource.graph.GraphDiscoveryState;
+import domain.compile.transform.PoolCopy;
+import domain.persistence.ProjectSaveGuard;
+import domain.runtime.WikidataDynamicObjectJsonStore.LoadedGroupRoot;
 import domain.transform.DynamicViewable;
 import objectview.Viewable;
 import objectview.field.RecordTypes;
@@ -37,13 +46,18 @@ import wikidata.explore.query.logical.RecoverFinalGraphQuery;
 import wikidata.explore.query.logical.RemapInstancesQuery;
 import wikidata.ui.WikidataLinks;
 import work.Query;
+import work.QueryContext;
 
 import javax.swing.JComponent;
+import javax.swing.SwingWorker;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
+import java.util.concurrent.ExecutionException;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -57,10 +71,17 @@ import java.util.function.Supplier;
 public final class GenerationWorkflows {
     public enum RecoveryChoice { RESUME, GENERATE, CANCEL }
 
+    /** The owning project's save inputs and its continuation after a successful write. */
+    public record ClassSave(ProjectSaveGuard guard, GraphDiscoveryState ledger,
+                            List<GraphDiscoveryResultStore.Artifact> annotations,
+                            List<LoadedGroupRoot> groups, Runnable validate,
+                            BiConsumer<GenerationRun, ProjectSave.Result> installed) { }
+
     static final String OPERATION = "Domain operation";
     static final String GENERATED_CLASS = "Generated class";
     static final String RULE_EFFECT = "Rule effect";
     static final String RESULT = "Generation result";
+    private static final String VALUE_CHANGE = "Field change";
 
     // A runtime record has exactly the fields its producer declares (#363); without
     // these, the plan and result cards show their captions alone.
@@ -79,6 +100,8 @@ public final class GenerationWorkflows {
                 RecordTypes.text("Self-reference audit"), RecordTypes.text("Owned composition"),
                 RecordTypes.text("Kind classification"), RecordTypes.text("Projections"),
                 RecordTypes.number("Objects in the pool"));
+        RecordTypes.declare(VALUE_CHANGE, RecordTypes.text("Class"), RecordTypes.text("Instance ID"),
+                RecordTypes.text("Field"), RecordTypes.text("Before"), RecordTypes.text("After"));
     }
 
     private final Consumer<GenerationRun> acceptRun;
@@ -182,13 +205,7 @@ public final class GenerationWorkflows {
 
     /** Generates {@code selected} from a detached copy of {@code model} rooted at that class. */
     public Action generateClass(GeneratedProjectModel model, GeneratedClassModel selected, int depth,
-            GenerationRun previous) {
-        return generateClass(model, selected, depth, previous, false);
-    }
-
-    public Action generateClass(GeneratedProjectModel model, GeneratedClassModel selected, int depth,
-            GenerationRun previous, boolean append) {
-        if (append && previous == null) throw new IllegalArgumentException("Load instances before adding a class.");
+            GenerationRun previous, boolean append, ClassSave save) {
         GeneratedProjectModel rooted = model.copyWithRoot(selected);
         String className = rooted.rootClass().className();
         String phase = append ? "generate-class-to-add" : "generate-class";
@@ -200,17 +217,19 @@ public final class GenerationWorkflows {
                         append ? "Generate the selected class and prepare it for addition to the loaded instances."
                                : "Discover and materialize the selected class with its configured depth and fields.",
                         List.of(className, "Depth " + depth))));
-        return operation((append ? "Generate class to add — " : "Generate class — ") + className,
-                append ? "Generate the selected class only. Add to loaded instances keeps the loaded "
-                        + "instances, including any with the same type and identity. Nothing is saved."
-                       : "Generate the selected class. Accept replaces the loaded instances with this result. "
-                        + "Nothing is saved.",
-                phase, new GenerateInstancesQuery(compiled, settings, depth,
-                        append ? model.copy() : null, append ? previous : null),
+        var generate = new GenerateInstancesQuery(compiled, settings, depth);
+        var classUpdate = new ClassUpdateQuery(generate, model.copy(), className, previous, append, save);
+        var action = operation((append ? "Generate class to add — " : "Generate class — ") + className,
+                (append ? "Add new instances and keep existing instances."
+                        : "Replace the selected class's instances and preserve the other classes.")
+                        + " Review the changes before Accept and save.",
+                phase, classUpdate,
                 pipeline, rooted, previous, settings, true, false, scope -> {
                     scope.put("Selected class", className);
                     scope.put("Depth", depth);
-                }, append ? "Add to loaded instances" : null);
+                });
+        action.classUpdate = classUpdate;
+        return action;
     }
 
     /** Returns no action when the reader cancels the recovery choice. */
@@ -323,21 +342,13 @@ public final class GenerationWorkflows {
         return new Action("enrich", title, "enrich", snapshot.name(), pipeline, settings, true,
                 WikidataLinks.valueLinker(), process, () -> new ProcessWorkflowPlan(title, description,
                         List.of(ProcessWorkflowPlan.Tab.component("Scope", () -> scope, true)),
-                        scope.executable(), "Select fields to enrich"), null, scope);
+                        scope.executable(), "Select fields to enrich"), scope);
     }
 
     private Action operation(String title, String description, String phase, Query<GenerationRun> query,
             ProcessWorkflowPipeline pipeline, GeneratedProjectModel snapshot, GenerationRun previous,
             GenerationExecutionSettings settings, boolean networked, boolean showExistingRuleEffects,
             Consumer<DynamicViewable> describeScope) {
-        return operation(title, description, phase, query, pipeline, snapshot, previous, settings,
-                networked, showExistingRuleEffects, describeScope, null);
-    }
-
-    private Action operation(String title, String description, String phase, Query<GenerationRun> query,
-            ProcessWorkflowPipeline pipeline, GeneratedProjectModel snapshot, GenerationRun previous,
-            GenerationExecutionSettings settings, boolean networked, boolean showExistingRuleEffects,
-            Consumer<DynamicViewable> describeScope, String wholeResultVerb) {
         var process = new GenerationOperationProcess(title, description, phase, query, pipeline, settings, networked);
         var summary = new DynamicViewable(title.toLowerCase(Locale.ROOT).replace(' ', '-'), snapshot.name());
         summary.type(OPERATION);
@@ -364,7 +375,7 @@ public final class GenerationWorkflows {
                         }
                     }
                     return new ProcessWorkflowPlan(title, description, tabs);
-                }, wholeResultVerb);
+                });
     }
 
     private static DynamicViewable ruleEffectSummary(RuleEffects.Effect effect, String phase) {
@@ -374,6 +385,85 @@ public final class GenerationWorkflows {
         summary.put("Action", effect.detail());
         summary.put("Instances", effect.size());
         return summary;
+    }
+
+    static final class ClassUpdateQuery implements Query<GenerationRun> {
+        private final Query<GenerationRun> generation;
+        private final GeneratedProjectModel model;
+        private final String selected;
+        private final GenerationRun previous;
+        private final boolean append;
+        private final ClassSave save;
+        private final ProjectSaveGuard guard;
+        private GenerationRun staged;
+        private GenerationChanges changes;
+        private boolean complete;
+        private GraphDiscoveryState ledger;
+        private ProjectSave plan;
+        private String planProblem = "";
+
+        ClassUpdateQuery(Query<GenerationRun> generation, GeneratedProjectModel model, String selected,
+                GenerationRun previous, boolean append, ClassSave save) {
+            this.generation = generation;
+            this.model = model;
+            this.selected = selected;
+            this.previous = previous;
+            this.append = append;
+            this.save = save;
+            guard = save.guard().copy();
+        }
+
+        @Override public String purpose() { return generation.purpose(); }
+        @Override public String skeleton() { return generation.skeleton(); }
+        @Override public Map<String, String> parameters() { return generation.parameters(); }
+
+        @Override public GenerationRun execute(QueryContext context) throws Exception {
+            guard.check();
+            var storage = guard.storage();
+            var snapshot = storage.snapshotFile(model.name());
+            var loaded = snapshot.isFile() ? ProjectLoad.load(model, storage, snapshot, context::message) : null;
+            GenerationRun saved = loaded == null
+                    ? new GenerationRun(model, 1, null, List.of(), null, List.of()) : loaded.run();
+            ledger = loaded != null && previous == null ? loaded.projection().graphDiscovery() : save.ledger();
+            try {
+                var generated = generation.execute(context);
+                try {
+                    var combined = append ? GenerationRuns.appendClass(model, saved, generated)
+                            : GenerationRuns.replaceClass(model, selected, saved, generated);
+                    staged = combined;
+                    var inventory = ConstructInventory.of(model);
+                    changes = GenerationChanges.between(inventory.visibleInstances(saved.instances()),
+                            inventory.visibleInstances(combined.instances()));
+                    complete = combined.quality().complete();
+                    try {
+                        if (complete) plan = plan(combined);
+                    } catch (Exception failure) {
+                        planProblem = Objects.toString(failure.getMessage(), failure.getClass().getSimpleName());
+                    }
+                    return combined;
+                } finally {
+                    GenerationRuns.handOver(generated, null);
+                }
+            } finally {
+                GenerationRuns.handOver(saved, null);
+            }
+        }
+
+        ProjectSave savePlan(GenerationRun run) throws Exception {
+            if (run != staged || !complete) throw new IllegalStateException("Review a complete class result before saving.");
+            return plan == null ? plan(run) : plan;
+        }
+
+        private ProjectSave plan(GenerationRun run) throws Exception {
+            var raw = new ProjectSave.Run(PoolCopy.deepCopy(run.dynamicObjects()),
+                    run.loadedDeclarations(), run.selfReferenceAudit().ledger(), run.modelSnapshot(),
+                    run.generatedFromSignature(), run.templateGroups());
+            return ProjectSave.planClassUpdate(new ProjectSave.Input(model.copy(), raw,
+                    ledger, save.annotations(), List.of(), save.groups()), guard.storage(), guard);
+        }
+
+        @Override public int rowCount(GenerationRun run) { return run.size(); }
+        @Override public String summary(GenerationRun run) { return changes.summary(); }
     }
 
     /** The common workflow adapter for both query-backed operations and full generation. */
@@ -388,8 +478,10 @@ public final class GenerationWorkflows {
         private final Function<Object, String> valueLinker;
         private final Process<GenerationRun> process;
         private final Supplier<ProcessWorkflowPlan> plan;
-        private final String wholeResultVerb;
         private final EnrichScopePanel enrichScope;
+        private ClassUpdateQuery classUpdate;
+        private GenerationRun savedClassRun;
+        private ProjectSave.Result savedClassResult;
 
         private Action(String id, String title, String resultPhase, String projectName,
                 ProcessWorkflowPipeline pipeline, GenerationExecutionSettings settings,
@@ -402,16 +494,8 @@ public final class GenerationWorkflows {
         private Action(String id, String title, String resultPhase, String projectName,
                 ProcessWorkflowPipeline pipeline, GenerationExecutionSettings settings,
                 boolean networked, Function<Object, String> valueLinker,
-                Process<GenerationRun> process, Supplier<ProcessWorkflowPlan> plan, String wholeResultVerb) {
-            this(id, title, resultPhase, projectName, pipeline, settings, networked, valueLinker,
-                    process, plan, wholeResultVerb, null);
-        }
-
-        private Action(String id, String title, String resultPhase, String projectName,
-                ProcessWorkflowPipeline pipeline, GenerationExecutionSettings settings,
-                boolean networked, Function<Object, String> valueLinker,
                 Process<GenerationRun> process, Supplier<ProcessWorkflowPlan> plan,
-                String wholeResultVerb, EnrichScopePanel enrichScope) {
+                EnrichScopePanel enrichScope) {
             this.id = id;
             this.title = title;
             this.resultPhase = resultPhase;
@@ -422,13 +506,15 @@ public final class GenerationWorkflows {
             this.valueLinker = valueLinker;
             this.process = process;
             this.plan = plan;
-            this.wholeResultVerb = wholeResultVerb;
             this.enrichScope = enrichScope;
         }
 
         public String projectName() { return projectName; }
         public String logTitle() { return title + " — " + projectName; }
         @Override public String id() { return id; }
+        @Override public String subject() {
+            return classUpdate == null ? "" : classUpdate.model.findClass(classUpdate.selected).declarationId();
+        }
         @Override public ProcessWorkflowPipeline pipeline() { return pipeline; }
         @Override public Function<Object, String> valueLinker() { return valueLinker; }
         @Override public ProcessWorkflowPlan plan() { return plan.get(); }
@@ -440,23 +526,111 @@ public final class GenerationWorkflows {
             return new GenerationExecutionSettingsPanel(settings, networked);
         }
         @Override public boolean applyAllowed(ProcessStatus status) {
+            if (classUpdate != null) return status == ProcessStatus.SUCCEEDED && classUpdate.complete;
             return status != ProcessStatus.PARTIAL || !settings.requireComplete();
         }
         @Override public ProcessWorkflowResults<GenerationRun> results(ProcessOutcome<GenerationRun> outcome) {
             var run = outcome.result();
             String summary = outcome.summary();
+            if (classUpdate != null) return classSaveResults(outcome, classUpdate.changes);
             if (enrichScope != null && applyAllowed(outcome.status())) {
                 String save = run.modelSnapshot().isModel() ? "Save model" : "Save domain";
                 summary = (summary.isBlank() ? "" : summary + "\n")
                         + "Accept updates the loaded instances. Choose " + save + " to write the snapshot.";
             }
-            return runResults(title, resultPhase, projectName, run, summary, pipeline, true,
-                    wholeResultVerb);
+            return runResults(title, resultPhase, projectName, run, summary, pipeline, true);
         }
+        private ProcessWorkflowResults<GenerationRun> classSaveResults(
+                ProcessOutcome<GenerationRun> outcome, GenerationChanges changes) {
+            var run = outcome.result();
+            var summary = new StringBuilder(changes.summary());
+            if (!outcome.summary().isBlank() && !outcome.summary().equals(changes.summary())) {
+                String detail = outcome.summary().startsWith(changes.summary())
+                        ? outcome.summary().substring(changes.summary().length()) : "\n" + outcome.summary();
+                summary.append(detail);
+            }
+            if (!classUpdate.planProblem.isEmpty()) {
+                summary.append("\nCould not prepare the save. ").append(classUpdate.planProblem);
+            }
+            if (!classUpdate.complete) {
+                summary.append("\nAccept and save requires a complete class result.");
+            }
+            changes.byClass().forEach(line -> summary.append('\n').append(line));
+            var tabs = new ArrayList<ProcessWorkflowResults.Tab<GenerationRun>>();
+            if (!changes.changed().isEmpty()) {
+                var cards = changes.changed().stream().map(GenerationWorkflows::changeCard).toList();
+                tabs.add(new ProcessWorkflowResults.Tab<>("Field changes", instanceCards(cards)));
+            }
+            if (!changes.added().isEmpty()) {
+                tabs.add(new ProcessWorkflowResults.Tab<>("Added instances", instanceCards(changes.added())));
+            }
+            if (!changes.removed().isEmpty()) {
+                tabs.add(new ProcessWorkflowResults.Tab<>("Removed instances", instanceCards(changes.removed())));
+            }
+            if (tabs.isEmpty()) {
+                var selectedCards = run.instances().stream()
+                        .filter(card -> card.directClassNames().contains(classUpdate.selected)).toList();
+                tabs.add(new ProcessWorkflowResults.Tab<>(classUpdate.selected, instanceCards(selectedCards)));
+            }
+            var plan = classUpdate.plan;
+            String confirmation = changes.summary() + "\n" + String.join("\n", changes.byClass()) + "\n\n" + (plan == null
+                    ? "Save the accepted instances to " + classUpdate.save.guard().storage().snapshotFile(projectName)
+                    : String.join("\n", plan.planLines()) + plan.warnings().stream()
+                            .map(warning -> "\n\n" + warning.message()).collect(java.util.stream.Collectors.joining()));
+            return new ProcessWorkflowResults<>(title + " — results", summary.toString(), "Accept and save", tabs,
+                    () -> run.quality().complete() ? run : null, "Close without saving", confirmation);
+        }
+        @Override public boolean appliesInBackground() { return classUpdate != null; }
         @Override public void apply(List<GenerationRun> decisions) {
-            if (!decisions.isEmpty()) acceptRun.accept(decisions.getFirst());
+            if (decisions.isEmpty()) return;
+            if (classUpdate != null) {
+                throw new IllegalStateException("Use Accept and save for a class result.");
+            }
+            acceptRun.accept(decisions.getFirst());
+        }
+
+        private void writeClass(GenerationRun run) throws Exception {
+            var plan = classUpdate.savePlan(run);
+            savedClassResult = plan.write();
+            classUpdate.save.guard().acceptWritesFrom(classUpdate.guard);
+            savedClassRun = run;
+        }
+        @Override public void apply(List<GenerationRun> decisions, Consumer<Exception> complete) {
+            if (classUpdate == null) {
+                ProcessWorkflowAction.super.apply(decisions, complete);
+                return;
+            }
+            try {
+                classUpdate.save.validate().run();
+            } catch (RuntimeException failure) {
+                complete.accept(failure);
+                return;
+            }
+            new SwingWorker<Void, Void>() {
+                @Override protected Void doInBackground() throws Exception {
+                    writeClass(decisions.getFirst());
+                    return null;
+                }
+                @Override protected void done() {
+                    try {
+                        get();
+                    } catch (ExecutionException failure) {
+                        complete.accept(failure.getCause() instanceof Exception cause ? cause : failure);
+                        return;
+                    } catch (InterruptedException stopped) {
+                        Thread.currentThread().interrupt();
+                        complete.accept(stopped);
+                        return;
+                    }
+                    complete.accept(null);
+                }
+            }.execute();
         }
         @Override public void afterApply() {
+            if (classUpdate != null) {
+                classUpdate.save.installed().accept(savedClassRun, savedClassResult);
+                return;
+            }
             // Reveal only after the workflow closes, so macOS does not steal focus back.
             showInstances.run();
         }
@@ -474,13 +648,12 @@ public final class GenerationWorkflows {
     public static ProcessWorkflowResults<GenerationRun> runResults(
             String title, String phase, String projectName, GenerationRun run,
             ProcessOutcome<GenerationRun> outcome, ProcessWorkflowPipeline pipeline, boolean acceptRun) {
-        return runResults(title, phase, projectName, run, outcome.summary(), pipeline, acceptRun, null);
+        return runResults(title, phase, projectName, run, outcome.summary(), pipeline, acceptRun);
     }
 
     private static ProcessWorkflowResults<GenerationRun> runResults(
             String title, String phase, String projectName, GenerationRun run,
-            String outcomeSummary, ProcessWorkflowPipeline pipeline, boolean acceptRun,
-            String wholeResultVerb) {
+            String outcomeSummary, ProcessWorkflowPipeline pipeline, boolean acceptRun) {
         var effects = RuleEffects.inPipelineOrder(RuleEffects.fromRun(
                 run.fieldCoverage(), run.selfReferenceAudit(), run.ownedCompositionAudit(),
                 run.kindClassificationAudit(), run.projectionAudit()), pipeline);
@@ -496,18 +669,27 @@ public final class GenerationWorkflows {
         summary.put("Objects in the pool", run.size());
 
         List<ProcessWorkflowResults.Tab<GenerationRun>> tabs = new ArrayList<>();
-        boolean cardDecides = acceptRun && wholeResultVerb == null;
         tabs.add(new ProcessWorkflowResults.Tab<>("Summary", List.of(
-                new ProcessWorkflowResults.Card<>(summary, () -> cardDecides ? run : null, cardDecides))));
+                new ProcessWorkflowResults.Card<>(summary, () -> acceptRun ? run : null, acceptRun))));
         for (RuleEffects.Effect effect : effects) {
             tabs.add(new ProcessWorkflowResults.Tab<>(
                     effect.phase().label() + " · " + effect.title(), instanceCards(effect.instances())));
         }
         tabs.add(new ProcessWorkflowResults.Tab<>("All objects (" + run.size() + ")", instanceCards(run.instances())));
-        return wholeResultVerb == null
-                ? new ProcessWorkflowResults<>(title + " — results", outcomeSummary, "Accept", tabs)
-                : new ProcessWorkflowResults<>(title + " — results", outcomeSummary, wholeResultVerb,
-                        tabs, () -> run, "Close without adding");
+        return new ProcessWorkflowResults<>(title + " — results", outcomeSummary, "Accept", tabs);
+    }
+
+    private static Viewable changeCard(GenerationChanges.Values change) {
+        var instance = change.instance();
+        var card = new DynamicViewable(instance.identityTypeName() + "/" + instance.getIdentifier() + "/" + change.field(),
+                instance.getDisplayName() + " · " + change.field());
+        card.type(VALUE_CHANGE);
+        card.put("Class", instance.typeName());
+        card.put("Instance ID", instance.getIdentifier());
+        card.put("Field", change.field());
+        card.put("Before", change.before());
+        card.put("After", change.after());
+        return card;
     }
 
     static List<ProcessWorkflowResults.Card<GenerationRun>> instanceCards(List<? extends Viewable> instances) {
