@@ -4,9 +4,12 @@ import dataset.DomainStorage;
 import domain.build.CompiledPipelineRun;
 import domain.build.DomainFinalization;
 import domain.build.FinalLabelHydration;
+import domain.build.GenerationPipeline;
+import domain.build.GenerationRun;
 import domain.build.PipelineRequest;
 import domain.build.ProjectBuild;
 import domain.build.ProjectSave;
+import domain.build.RunSteps;
 import domain.build.SemanticConvergence;
 import domain.compile.rule.RuleTreeCompiler;
 import domain.compile.ProjectModelCompiler;
@@ -14,6 +17,7 @@ import domain.compile.transform.EntityFieldTypeConstraints;
 import domain.curation.ManualCuration;
 import domain.datasource.api.BindingScope;
 import domain.datasource.api.SourceBindingSlot;
+import domain.datasource.api.SourceExecutionPlan;
 import domain.datasource.evidence.InfoboxParameters;
 import domain.datasource.evidence.WikipediaArticle;
 import domain.datasource.evidence.WikipediaFragment;
@@ -21,6 +25,7 @@ import domain.datasource.schema.FieldType;
 import domain.datasource.wikipedia.WikipediaDatasourceProvider;
 import domain.provenance.InstanceSources;
 import domain.runtime.WikidataDynamicObject;
+import domain.runtime.GenerationLog;
 import domain.runtime.WikidataDynamicObjectJsonStore;
 import domain.runtime.WikidataObjectGraph;
 import domain.transform.app.DomainCatalog;
@@ -42,6 +47,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import quiz.web.ViewableJson;
 import wikidata.api.FakeWikidataApiClient;
+import work.CancellationToken;
 import work.QueryContext;
 
 import javax.swing.JComponent;
@@ -163,6 +169,71 @@ class GeographyModelTest {
             var declaration = OpenMapBinding.declaration(model, calls.getFirst().binding());
             assertEquals("Datasources", declaration.owner().importedFrom());
         }
+    }
+
+    @Test void selectedMountainFieldsLinkEverestAndTheHimalayasAfterReopen() throws Exception {
+        var mountainCountries = Map.of("Q837", "Nepal", "Q148", "China", "Q836", "Myanmar",
+                "Q843", "Pakistan", "Q668", "India", "Q889", "Afghanistan", "Q917", "Bhutan");
+        var model = loadWithCountries(mountainCountries.keySet().toArray(String[]::new));
+        var everest = item("Q513", "Mount Everest", "Peak");
+        var himalayas = item("Q5451", "Himalayas", "MountainRange");
+        var previous = new GenerationRun(model, 1, null, List.of(everest, himalayas), null, List.of());
+        var compiled = CompiledPipelineRun.compile(PipelineRequest.enrich(model,
+                previous.checkpoint(domain.datasource.graph.GraphDiscoveryState.EMPTY)));
+        assertFalse(compiled.blocked(), compiled.explain());
+        var fields = List.of(new SourceExecutionPlan.Field("Peak", "countries"),
+                new SourceExecutionPlan.Field("Peak", "mountainRanges"),
+                new SourceExecutionPlan.Field("MountainRange", "countries"));
+        var selected = compiled.domainSources().fieldValues(fields);
+        assertEquals(3, selected.steps().size());
+
+        var api = new FakeWikidataApiClient()
+                .entity("Q513", "Mount Everest")
+                .entity("Q5451", "Himalayas")
+                .entity("Q924257", "Mahalangur Himal")
+                .statement("Q513", "P17", "Q513$nepal", "Q837", Map.of())
+                .statement("Q513", "P17", "Q513$china", "Q148", Map.of())
+                .statement("Q513", "P17", "Q513$unpublished", "Q9999999", Map.of())
+                .statement("Q513", "P4552", "Q513$range", "Q924257", Map.of())
+                .statement("Q924257", "P4552", "Q924257$range", "Q5451", Map.of());
+        mountainCountries.forEach((qid, label) -> {
+            api.entity(qid, label);
+            api.statement("Q5451", "P17", "Q5451$" + qid, qid, Map.of());
+        });
+        var result = new GenerationPipeline().enrich(previous, compiled, api, GenerationLog.NOOP,
+                new CancellationToken(), RunSteps.SILENT, selected, null, null, true);
+        try (var runtime = result.runtime()) {
+            assertTrue(result.quality().complete(), result.quality().toString());
+            assertNull(everest.get("mountainRanges"), "execution stages the new values before acceptance");
+            var stagedPeak = result.dynamicObjects().stream().filter(card -> card.qid().equals("Q513"))
+                    .findFirst().orElseThrow();
+            assertTrue(stagedPeak.wikidataRelationRouteMatches("Peak", "mountainRanges").stream()
+                    .anyMatch(match -> match.terminal().qid().equals("Q5451")
+                            && match.statements().equals(List.of("Q513$range", "Q924257$range"))));
+            var storage = DomainStorage.in(directory);
+            ProjectSave.plan(new ProjectSave.Input(model,
+                    new ProjectSave.Run(result.dynamicObjects(), result.loadedDeclarations(), null, model),
+                    null, List.of()), storage).write();
+            var reopened = DomainCatalog.openProject(storage.snapshotFile("Geography"),
+                    storage.modelFile("Geography"), storage);
+            assertEquals(1, reopened.instancesOf("Peak").size());
+            assertEquals(1, reopened.instancesOf("MountainRange").size(),
+                    "the intermediate subrange does not enter the configured population");
+            var peak = reopened.instancesOf("Peak").getFirst();
+            var range = reopened.instancesOf("MountainRange").getFirst();
+            assertEquals(List.of(range), FieldSet.of(peak).read("mountainRanges"));
+            assertEquals(List.of(peak), FieldSet.of(range).read("peaks"));
+            assertEquals(Set.of("Q837", "Q148"), countryLinkIds(peak));
+            assertEquals(mountainCountries.keySet(), countryLinkIds(range));
+        }
+    }
+
+    private static Set<String> countryLinkIds(Viewable card) {
+        var address = new DomainReference("Countries", "Country");
+        return ((List<?>) FieldSet.of(card).read("countries")).stream()
+                .map(WikidataDynamicObject.class::cast)
+                .peek(country -> assertEquals(Optional.of(address), DomainReference.targetOf(country)))
+                .map(WikidataDynamicObject::getIdentifier).collect(Collectors.toSet());
     }
 
     @Test void reachedRiverOutletsReuseTheRiverTypesAfterAcquisition() throws Exception {
