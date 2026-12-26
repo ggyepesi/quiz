@@ -341,6 +341,8 @@ construct per thing produced:
 
    User-facing text must make sense without knowing the code or the datasource's internals.
    Name the decision, the affected objects and what each action will do in the user's terms.
+   A plan names its scope, sources and rules. A result shows what actually changed and
+   what Accept will apply. Count each set once and label pool totals as context.
    Do not substitute internal names, identifiers or raw URLs for an explanation. When an
    exact identifier or citation is useful, keep it in clearly labelled evidence or technical
    details. Links must be clickable even in dialogs and use readable text that says what

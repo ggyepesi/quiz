@@ -133,10 +133,12 @@ class CountriesModelTest {
         var settlements = (PopulationSelection) model.findSelection("All settlements");
         assertEquals("Settlement", settlements.className());
         assertTrue(settlements.publishesInstances(model));
-        assertEquals(Set.of("Languages:Language", "Languages:LanguageFamily", "Languages:SpeakerCount"),
+        assertEquals(Set.of("Languages:Language", "Languages:LanguageFamily", "Languages:SpeakerCount",
+                        "Geography:River", "Geography:BodyOfWater", "Geography:RiverBankLengths",
+                        "Geography:Harbour", "Geography:Peak", "Geography:MountainRange", "Geography:Desert"),
                 Set.copyOf(model.classes().stream().filter(GeneratedClassModel::isReferenced)
                         .map(GeneratedClassModel::className).toList()),
-                "Languages owns the language cards; Countries links to them");
+                "Languages and Geography own their cards; Countries links to them");
     }
 
     @Test void countriesModelDeclaresNoDateFieldsOrDateIdentityKeys() throws Exception {

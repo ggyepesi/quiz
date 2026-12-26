@@ -248,6 +248,7 @@ test('Afghanistan opens Pamir and Wakhi, and Back restores both scroll positions
   const scroll = () => panel.evaluate(element => element.scrollTop);
   const pamirLink = panel.getByRole('link', { name: 'Pamir', exact: true });
   await pamirLink.scrollIntoViewIfNeeded();
+  const linkColor = await pamirLink.evaluate(link => getComputedStyle(link).color);
   const countryScroll = await scroll();
   expect(countryScroll).toBeGreaterThan(0);
   await pamirLink.click();
@@ -257,6 +258,7 @@ test('Afghanistan opens Pamir and Wakhi, and Back restores both scroll positions
   await expect(group).toHaveValue('Pamir');
   await expect(panel.getByRole('heading', { name: 'Pamir', exact: true })).toBeVisible();
   const wakhiRow = membersRegion.getByRole('button', { name: 'Wakhi', exact: true });
+  await expect(wakhiRow).toHaveCSS('color', linkColor);
   await wakhiRow.scrollIntoViewIfNeeded();
   await panel.evaluate(element => { element.scrollTop = 55; });
   const groupScroll = await scroll();

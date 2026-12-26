@@ -112,9 +112,13 @@ class WikipediaBuildLinksTest {
                 .filter(field -> field.name().equals("largestSettlements")).findFirst().orElseThrow().copy());
         var city = shipped.findClass("Settlement").copy();
         city.fields().removeIf(OnDemandFields::isOnDemand);
-        city.fields().removeIf(field -> List.of("capitalOfRegions", "capitalOfStates").contains(field.name()));
         model.addClass(city);
         model.addClass(shipped.findClass("CapitalDetails").copy());
+        // The copied classes keep only fields whose target class this smaller model declares.
+        for (var clazz : model.classes()) {
+            clazz.fields().removeIf(field -> field.type() == FieldType.ENTITY
+                    && !field.entityClassName().isBlank() && model.findClass(field.entityClassName()) == null);
+        }
         model.buildOperations(List.of(new BuildOperation(BuildOperation.Kind.GENERATE_PROJECT, ""),
                 new BuildOperation(BuildOperation.Kind.SAVE_PROJECT_RESULT, "")));
         var storage = DomainStorage.in(root.toFile());

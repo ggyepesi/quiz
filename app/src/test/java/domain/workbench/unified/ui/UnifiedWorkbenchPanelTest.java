@@ -1571,6 +1571,45 @@ class UnifiedWorkbenchPanelTest {
         assertEquals(opened.savedModel(), Files.readString(opened.modelPath()));
     }
 
+    @Test void standaloneClassGenerationUsesItsOwnClassAndDepth() throws Exception {
+        open();
+        var domain = DomainCatalog.runBacked(DomainStorage.in(root.toFile())).getFirst().opener().open();
+        var model = domain.capability(ProjectBacking.class).projectModel();
+        var harbour = model.getOrCreateClass("Harbour");
+        harbour.seedQids().add("Q1567857");
+        harbour.generationDepth(2);
+        SwingUtilities.invokeAndWait(() -> {
+            try (var workbench = new UnifiedWorkbenchPanel(domain)) {
+                var config = find(workbench, SingleRootClassModelPanel.class, unused -> true);
+                config.selectClass(model.rootClass());
+                selectAction(workbench, "Run a single step");
+                var controls = find(workbench, RunSection.class, unused -> true);
+                var classes = find(workbench, JComboBox.class, box -> "build.single-step.class".equals(box.getName()));
+                var generate = find(controls, JButton.class, button -> "Generate class".equals(button.getText()));
+                var append = find(controls, JButton.class, button -> "Generate class to add".equals(button.getText()));
+                var depth = find(controls, JSpinner.class, unused -> true);
+                assertNull(classes.getSelectedItem());
+                assertFalse(generate.isEnabled());
+                assertFalse(append.isEnabled());
+
+                classes.setSelectedItem(harbour);
+                config.selectField(named(model, "symbol"));
+                assertSame(harbour, classes.getSelectedItem());
+                assertEquals(2, depth.getValue());
+                assertTrue(generate.isEnabled());
+                assertTrue(append.isEnabled());
+                for (var button : List.of(generate, append)) {
+                    button.doClick(0);
+                    var plan = Arrays.stream(java.awt.Window.getWindows()).filter(JFrame.class::isInstance)
+                            .map(JFrame.class::cast).filter(JFrame::isShowing)
+                            .filter(frame -> frame.getTitle().equals(button.getText() + " — Harbour"))
+                            .findFirst().orElseThrow();
+                    plan.dispose();
+                }
+            }
+        });
+    }
+
     private static boolean visibleWithin(Component component, Container root) {
         for (Component parent = component; parent != root; parent = parent.getParent()) {
             if (parent == null || !parent.isVisible()) return false;

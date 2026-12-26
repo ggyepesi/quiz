@@ -5,6 +5,7 @@ import domain.build.DomainSave;
 import domain.build.GenerateDomainPipeline;
 import domain.build.GenerateDomainProcess;
 import domain.build.GenerationOperationProcess;
+import domain.build.GenerationPipeline;
 import domain.build.GenerationRecoveryStore;
 import domain.build.GenerationRun;
 import domain.build.GenerationRuns;
@@ -22,9 +23,16 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import process.ProcessOutcome;
 import process.ProcessStatus;
+import process.swing.workflow.PreparedProcessWorkflowAction;
+import process.swing.workflow.ProcessWorkflowPlan;
+import process.swing.workflow.ProcessWorkflowResults;
+import process.swing.workflow.SwingProcessWorkflow;
 
 import javax.swing.JCheckBox;
+import javax.swing.JPanel;
+import javax.swing.JTabbedPane;
 import javax.swing.SwingUtilities;
+import java.awt.BorderLayout;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -32,15 +40,15 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
@@ -95,9 +103,15 @@ class GenerationWorkflowsTest {
         for (var action : actions) {
             var results = action.results(ProcessOutcome.succeeded(run, "Done"));
             assertEquals("Accept", results.applyVerb());
-            assertEquals("Summary", results.tabs().getFirst().title());
-            assertSame(run, results.tabs().getFirst().cards().getFirst().decision().get());
-            assertEquals("All objects (1)", results.tabs().getLast().title());
+            if (action == remap || action == enrich) {
+                assertTrue(results.summary().startsWith("No displayed instance or field values changed."));
+                assertSame(run, results.resultDecision().get(), "Accept applies the entire result");
+            } else {
+                assertEquals("Summary", results.tabs().getFirst().title());
+                assertSame(run, results.tabs().getFirst().cards().getFirst().decision().get());
+            }
+            assertEquals("All objects", results.tabs().getLast().title(),
+                    "the result viewer supplies the count");
             assertNull(results.tabs().getLast().cards().getFirst().decision().get(),
                     "browsing a result instance cannot accept the run");
         }
@@ -107,8 +121,9 @@ class GenerationWorkflowsTest {
                     assertDeclaresWhatItWrites(tab.cards().getFirst());
                 }
             }
-            assertDeclaresWhatItWrites(action.results(ProcessOutcome.succeeded(run, "Done"))
-                    .tabs().getFirst().cards().getFirst().view());
+            action.results(ProcessOutcome.succeeded(run, "Done")).tabs().stream()
+                    .filter(tab -> tab.title().equals("Summary"))
+                    .forEach(tab -> assertDeclaresWhatItWrites(tab.cards().getFirst().view()));
         }
         assertTrue(events.isEmpty(), "planning or displaying a result does not install or reveal it");
         for (var action : actions) {
@@ -133,17 +148,120 @@ class GenerationWorkflowsTest {
 
         var results = action.results(outcome);
 
-        assertEquals("Enrich complete\nAccept updates the loaded instances. Choose Save domain to write the snapshot.",
-                results.summary());
+        assertTrue(results.summary().contains("Scope: Whole domain"));
+        assertTrue(results.summary().contains("Choose Save domain to write the snapshot."));
         assertTrue(accepted.isEmpty());
         assertFalse(Files.exists(snapshot));
         assertEquals("Accept", results.applyVerb());
-        action.apply(List.of(results.tabs().getFirst().cards().getFirst().decision().get()));
+        action.apply(List.of(results.resultDecision().get()));
         assertEquals(List.of(run), accepted);
         assertFalse(Files.exists(snapshot), "Accept leaves saving to Save domain");
 
         var remap = workflows.remap(model, run, GraphDiscoveryState.EMPTY);
-        assertEquals(outcome.summary(), remap.results(outcome).summary());
+        assertFalse(remap.results(outcome).summary().contains("Scope: Whole domain"));
+    }
+
+    @Test void remapPlanAndResultNameTheBlackSeaBacklinkAndWhatAcceptWillApply() throws Exception {
+        var model = new GeneratedProjectModel();
+        model.name("Waters");
+        var water = model.rootClass();
+        water.className("BodyOfWater");
+        water.addField("image", FieldType.IMAGE, FieldCardinality.SINGLE);
+        var harbour = model.getOrCreateClass("Harbour");
+        var harbours = water.addField("harbours", FieldType.ENTITY, FieldCardinality.COLLECTION);
+        harbours.entityClassName("Harbour");
+        harbours.mapping().productionKind(FieldProductionKind.INVERT);
+        harbours.mapping().inverseField("waters");
+        harbour.addField("waters", FieldType.ENTITY, FieldCardinality.COLLECTION).entityClassName("BodyOfWater");
+        var sea = new WikidataDynamicObject("Q166", "Black Sea");
+        sea.type("BodyOfWater");
+        sea.put("image", new domain.runtime.WikidataMediaValue(
+                "Black Sea", "https://example.invalid/black-sea.jpg", false));
+        var port = new WikidataDynamicObject("Q1567857", "Port of Varna");
+        port.type("Harbour");
+        port.put("waters", List.of(sea));
+        var pool = List.of(sea, port);
+        var pipeline = new GenerationPipeline();
+        try (var runtime = pipeline.buildRuntime(model)) {
+            var before = new GenerationRun(model, 1, null, pool, runtime, pipeline.materialize(runtime, pool));
+            var applied = new ArrayList<GenerationRun>();
+            var remap = new GenerationWorkflows(applied::add, () -> { })
+                    .remap(model, before, GraphDiscoveryState.EMPTY);
+            assertTrue(remap.pipeline().snapshot().stream().flatMap(phase -> phase.phase().details().stream())
+                    .anyMatch("BodyOfWater.harbours ← Harbour.waters"::equals));
+            var runner = new process.ProcessRunner(new work.QueryContext(), null,
+                    process.ProcessInputHandler.unsupported());
+            var outcome = runner.run(remap.process(), new work.CancellationToken());
+            assertEquals(ProcessStatus.SUCCEEDED, outcome.status(), outcome.summary());
+            try (var remapped = outcome.result().runtime()) {
+                assertEquals("0 added, 0 removed, 1 updated (1 change).", outcome.summary());
+                var result = remap.results(outcome);
+                assertTrue(result.summary().contains("Accept applies the entire result"));
+                assertTrue(result.summary().contains("Save domain"));
+                assertEquals(List.of("Field changes", "All objects"),
+                        result.tabs().stream().map(tab -> tab.title()).toList());
+                var change = result.tabs().getFirst().cards().getFirst();
+                assertEquals("Black Sea · harbours", change.view().getDisplayName());
+                assertEquals("Empty", FieldSet.of(change.view()).read("Before"));
+                assertEquals("Port of Varna", FieldSet.of(change.view()).read("After"));
+                assertNull(change.decision().get());
+                assertNull(sea.get("harbours"), "preview does not change the loaded card");
+                assertTrue(applied.isEmpty());
+                SwingUtilities.invokeAndWait(() -> {
+                    var review = new PreparedProcessWorkflowAction<GenerationRun, GenerationRun>() {
+                        @Override public String id() { return remap.id(); }
+                        @Override public ProcessWorkflowPlan plan() { return remap.plan(); }
+                        @Override public ProcessOutcome<GenerationRun> preparedOutcome() { return outcome; }
+                        @Override public ProcessWorkflowResults<GenerationRun> results(ProcessOutcome<GenerationRun> value) {
+                            return remap.results(value);
+                        }
+                        @Override public void apply(List<GenerationRun> decisions) { remap.apply(decisions); }
+                    };
+                    var tabs = new JTabbedPane();
+                    SwingProcessWorkflow.embed(null, review, new SwingProcessWorkflow.Embedded(
+                            new JPanel(new BorderLayout()), () -> true, () -> { }, () -> tabs, ignored -> { }));
+                    assertEquals("Field changes (1)", tabs.getTitleAt(0));
+                    assertEquals("All objects (2)", tabs.getTitleAt(1));
+                });
+                assertTrue(applied.isEmpty());
+                remap.apply(List.of(result.resultDecision().get()));
+                assertEquals(List.of(outcome.result()), applied);
+            }
+        }
+    }
+
+    @Test void enrichReviewShowsWhichInstancesAndValuesWouldChange() {
+        var model = model();
+        var position = model.rootClass();
+        position.addField("description", FieldType.TEXT, FieldCardinality.SINGLE);
+        var previous = previous(model);
+        previous.dynamicObjects().getFirst().put("description", "Before reading");
+        var removed = new WikidataDynamicObject("Q2", "Removed");
+        removed.type("Position");
+        var before = new GenerationRun(model, 1, null, List.of(previous.dynamicObjects().getFirst(), removed),
+                null, List.of(previous.instances().getFirst(), removed));
+        var changed = new WikidataDynamicObject("Q1", "One");
+        changed.type("Position");
+        changed.put("description", "After reading");
+        var added = new WikidataDynamicObject("Q3", "Added");
+        added.type("Position");
+        var after = new GenerationRun(model, 1, null, List.of(changed, added), null, List.of(changed, added));
+        var action = new GenerationWorkflows(run -> { }, () -> { })
+                .enrich(model, before, GraphDiscoveryState.EMPTY);
+
+        var results = action.results(ProcessOutcome.succeeded(after, ""));
+
+        assertTrue(results.summary().startsWith("1 added, 1 removed, 1 updated (1 change)."));
+        assertEquals(List.of("Field changes", "Added instances", "Removed instances", "All objects"),
+                results.tabs().stream().map(tab -> tab.title()).toList());
+        var update = results.tabs().getFirst().cards().getFirst().view();
+        assertDeclaresWhatItWrites(update);
+        assertEquals("description", FieldSet.of(update).read("Field"));
+        assertEquals("Before reading", FieldSet.of(update).read("Before"));
+        assertEquals("After reading", FieldSet.of(update).read("After"));
+        assertSame(added, results.tabs().get(1).cards().getFirst().view());
+        assertSame(removed, results.tabs().get(2).cards().getFirst().view());
+        assertSame(after, results.resultDecision().get());
     }
 
     @Test void generateClassRootsADetachedCopyAtTheSelectedClassByDeclaration() {

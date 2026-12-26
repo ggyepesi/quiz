@@ -19,6 +19,8 @@ public final class GenerationOperationProcess implements Process<GenerationRun> 
     private final Query<GenerationRun> query;
     private final ProcessWorkflowPipeline pipeline;
     private final GenerationExecutionSettings settings;
+    private final GenerationRun comparedWith;
+    private volatile Comparison completedComparison;
     /** Whether this operation fetches at all. Remap re-runs transforms over the pool it
      *  already has, so reporting a cache budget and a request concurrency for it
      *  describes resources nothing allocates. */
@@ -42,6 +44,13 @@ public final class GenerationOperationProcess implements Process<GenerationRun> 
             String title, String description, String phaseId,
             Query<GenerationRun> query, ProcessWorkflowPipeline pipeline,
             GenerationExecutionSettings settings, boolean networked) {
+        this(title, description, phaseId, query, pipeline, settings, networked, null);
+    }
+
+    public GenerationOperationProcess(
+            String title, String description, String phaseId,
+            Query<GenerationRun> query, ProcessWorkflowPipeline pipeline,
+            GenerationExecutionSettings settings, boolean networked, GenerationRun comparedWith) {
         this.networked = networked;
         this.title = title;
         this.description = description;
@@ -49,6 +58,18 @@ public final class GenerationOperationProcess implements Process<GenerationRun> 
         this.query = query;
         this.pipeline = pipeline;
         this.settings = settings;
+        this.comparedWith = comparedWith;
+    }
+
+    private record Comparison(GenerationRun run, GenerationChanges changes) { }
+
+    public GenerationChanges changesTo(GenerationRun result) {
+        if (comparedWith == null || result == null) return null;
+        var previous = completedComparison;
+        if (previous != null && previous.run() == result) return previous.changes();
+        var changes = GenerationChanges.between(comparedWith, result);
+        completedComparison = new Comparison(result, changes);
+        return changes;
     }
 
     @Override public ProcessPlan plan() {
@@ -75,6 +96,14 @@ public final class GenerationOperationProcess implements Process<GenerationRun> 
             pipeline.start(phaseId, query.purpose());
         }
         ProcessOutcome<GenerationRun> outcome = context.run(new QuerySubprocess<>(query));
+        if (outcome.status() == ProcessStatus.SUCCEEDED && outcome.result() != null) {
+            var changes = changesTo(outcome.result());
+            if (changes != null) {
+                var summary = changes.summary();
+                pipeline.appendSummary(GenerateDomainPipeline.MATERIALIZE, summary);
+                outcome = ProcessOutcome.succeeded(outcome.result(), summary);
+            }
+        }
         outcome = RunCompleteness.decide(outcome, settings.requireComplete());
         if (ownStep && outcome.status() == ProcessStatus.SUCCEEDED) {
             pipeline.complete(phaseId, outcome.summary());

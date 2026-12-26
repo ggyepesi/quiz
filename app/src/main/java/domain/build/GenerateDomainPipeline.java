@@ -2,6 +2,11 @@ package domain.build;
 
 import process.ProcessWorkflowPipeline;
 import process.PhaseExplanation;
+import domain.compile.CompiledProjectModel;
+import domain.compile.transform.ModelFieldUnions;
+import domain.compile.transform.ModelInverts;
+import domain.compile.transform.ModelYearProjections;
+import domain.compile.transform.StatementTransforms;
 import domain.config.FieldProductionKind;
 import domain.config.GeneratedClassModel;
 import domain.config.GeneratedFieldModel;
@@ -115,6 +120,16 @@ public final class GenerateDomainPipeline {
      * order are execution architecture rather than Swing configuration. */
     public static ProcessWorkflowPipeline configuredRemap(
             List<String> details, boolean retransform) {
+        return configuredRemap(details, retransform, List.of());
+    }
+
+    private static ProcessWorkflowPipeline configuredRemap(
+            List<String> details, boolean retransform, List<String> localRules) {
+        var transforms = new ArrayList<>(localRules);
+        if (!retransform) {
+            transforms.add("Skipped without the pre-reification pool: "
+                    + String.join(", ", StatementTransforms.unavailableOnLoadedSnapshot()));
+        }
         return new ProcessWorkflowPipeline(List.of(
                 phase(PLAN, "Prepare remap",
                         "Freeze and compile the model, then stage a copy of the saved graph.",
@@ -124,14 +139,15 @@ public final class GenerateDomainPipeline {
                                 ? "Reify statements and replay the transform sequence on "
                                         + "the cached pre-reification pool."
                                 : "Replay the transforms safe for an already-reified pool.",
-                        List.of()),
+                        transforms),
                 phase(SEMANTIC, "Semantic",
                         "Settle entity kinds and compose owned parts.", List.of()),
                 phase(FINALIZE, "Finalize",
                         "Canonicalize names, prune, check expectations and build vocabularies.",
                         List.of()),
                 phase(MATERIALIZE, "Materialize instances",
-                        "Map the final shared graph into viewable instances.", List.of())));
+                        "Map the final graph into instances and compare them with the loaded instances.",
+                        List.of("Review added and removed instances and before-and-after field values."))));
     }
 
     /** Remap description tied to the same decisions its query consumes. */
@@ -139,7 +155,9 @@ public final class GenerateDomainPipeline {
             CompiledPipelineRun run, List<String> details, boolean retransform) {
         requirePlanned(run, PipelinePhase.REFRESH_DERIVED_VALUES);
         requirePlanned(run, PipelinePhase.RESOLVE_SEMANTIC_WORKLIST);
-        return configuredRemap(details, retransform);
+        var transforms = new ArrayList<>(localFieldTransforms(run.model()));
+        if (retransform) transforms.addAll(statementConstructionDetails(run.model()));
+        return configuredRemap(details, retransform, transforms);
     }
 
     /** The additive network recipe over an existing population. */
@@ -147,11 +165,12 @@ public final class GenerateDomainPipeline {
         var external = phase(EXTERNAL_EVIDENCE, "External evidence",
                 "Acquire field values for the chosen scope.",
                 List.of("See Scope for the fields and their sources."));
-        return configuredEnrich(details, external);
+        return configuredEnrich(details, external, enrichConstructPhase(List.of(), null));
     }
 
     private static ProcessWorkflowPipeline configuredEnrich(
-            List<String> details, ProcessWorkflowPipeline.Phase external) {
+            List<String> details, ProcessWorkflowPipeline.Phase external,
+            ProcessWorkflowPipeline.Phase construct) {
         return new ProcessWorkflowPipeline(List.of(
                 phase(PLAN, "Prepare enrich",
                         "Freeze and compile the model, then stage a copy of the saved graph.",
@@ -160,14 +179,15 @@ public final class GenerateDomainPipeline {
                         "Load declared properties, settle kinds and compose owned parts.",
                         List.of()),
                 external,
-                enrichConstructPhase(List.of()),
+                construct,
                 phase(LABELS, "Labels",
                         "Resolve names still displayed as bare QIDs.", List.of()),
                 phase(FINALIZE, "Finalize",
                         "Canonicalize names, prune, check expectations and build vocabularies.",
                         List.of()),
                 phase(MATERIALIZE, "Materialize instances",
-                        "Map the final shared graph into viewable instances.", List.of())));
+                        "Map the final graph into instances and compare them with the loaded instances.",
+                        List.of("Review added and removed instances and before-and-after field values."))));
     }
 
 
@@ -177,7 +197,8 @@ public final class GenerateDomainPipeline {
         requirePlanned(run, PipelinePhase.RESOLVE_SEMANTIC_WORKLIST);
         requirePlanned(run, PipelinePhase.ACQUIRE_EXTERNAL_EVIDENCE);
         requirePlanned(run, PipelinePhase.REFRESH_DERIVED_VALUES);
-        return configuredEnrich(details, enrichExternalPhase(run.domainSources()));
+        return configuredEnrich(details, enrichExternalPhase(run.domainSources()),
+                enrichConstructPhase(List.of(), run.model()));
     }
 
     public static ProcessWorkflowPipeline.Phase enrichExternalPhase(SourceExecutionPlan plan) {
@@ -188,21 +209,38 @@ public final class GenerateDomainPipeline {
     }
 
     public static ProcessWorkflowPipeline.Phase enrichConstructPhase(
-            List<PhaseExplanation.PhaseExample> relationships) {
+            List<PhaseExplanation.PhaseExample> relationships, CompiledProjectModel model) {
+        var transforms = model == null ? List.<String>of() : localFieldTransforms(model);
         if (relationships.isEmpty()) {
-            return phase(CONSTRUCT, "Construct", "Replay the transforms safe for an already-reified pool.", List.of());
+            return phase(CONSTRUCT, "Construct", "Replay the transforms safe for an already-reified pool.", transforms);
         }
         String purpose = "Replace the selected relationship maps and rebuild their backlinks.";
-        var details = relationships.stream()
+        var details = new ArrayList<>(relationships.stream()
                 .map(example -> example.title() + " — " + String.join(", ", example.evidence())
-                        + " → " + String.join(", ", example.output())).toList();
+                        + " → " + String.join(", ", example.output())).toList());
+        details.addAll(transforms);
+        var replay = new ArrayList<>(List.of("Remove the old forward and local reverse values in the staged copy",
+                "Acquire the configured relationship statements and apply the configured source rules"));
+        replay.addAll(transforms);
         return phase(CONSTRUCT, "Refresh relationships", purpose, details, new PhaseExplanation(
                 purpose, List.of("All loaded instances of each selected map's subject class"),
-                List.of("Remove the old forward and local reverse values in the staged copy",
-                        "Acquire the configured relationship statements and apply the configured source rules"),
+                replay,
                 List.of("Apply the result and save the domain to make the new relationships available on reopen"),
                 relationships.stream().flatMap(example -> example.references().stream()).distinct().toList(),
                 relationships));
+    }
+
+    private static List<String> localFieldTransforms(CompiledProjectModel model) {
+        var details = new ArrayList<String>();
+        ModelInverts.derive(model).forEach(inverse -> details.add(
+                inverse.targetType() + "." + inverse.backRefField() + " ← "
+                        + inverse.sourceType() + "." + inverse.refField()));
+        ModelFieldUnions.derive(model).forEach(union -> details.add(
+                union.className() + "." + union.targetField() + " ← " + String.join(", ", union.sourcePaths())));
+        ModelYearProjections.derive(model).forEach(projection -> details.add(
+                projection.className() + "." + projection.field() + " ← year from "
+                        + projection.via() + "." + projection.source()));
+        return details;
     }
 
     private static void requirePlanned(CompiledPipelineRun run, PipelinePhase phase) {

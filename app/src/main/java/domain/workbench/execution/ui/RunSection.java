@@ -185,9 +185,13 @@ public final class RunSection extends JPanel {
 
     /** Only mutating controls lock; run inspection stays available. */
     public void setRunLocked(boolean locked, boolean hasRun) {
-        depthSpinner.setEnabled(!locked);
-        generateButton.setEnabled(!locked);
-        generateClassToAddButton.setEnabled(!locked);
+        setRunLocked(locked, hasRun, true);
+    }
+
+    public void setRunLocked(boolean locked, boolean hasRun, boolean hasClass) {
+        depthSpinner.setEnabled(!locked && hasClass);
+        generateButton.setEnabled(!locked && hasClass);
+        generateClassToAddButton.setEnabled(!locked && hasClass);
         generateDomainButton.setEnabled(!locked);
         buildProjectButton.setEnabled(!locked);
         remapButton.setEnabled(!locked && hasRun);

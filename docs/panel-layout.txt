@@ -2500,11 +2500,13 @@ Members of group (Member-side claim): Related record → P463 → this record
     box: Actions and results
     button: ⇱ To window
     textarea
-    button: Generate class
+    label: Class:
+    combo: 2 item(s)
+    button: Generate class  (disabled)
     button: Generate domain
     label: Depth:
-    text: [1]
-    button: Generate class to add
+    text: [1]  (disabled)
+    button: Generate class to add  (disabled)
     button: Remap (no download)  (disabled)
     button: Enrich (declared fields)  (disabled)
     button: Run report  (disabled)

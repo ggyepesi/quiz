@@ -317,12 +317,12 @@
   }
 </script>
 
-{#snippet instanceRows()}
+{#snippet instanceRows(groupMembers)}
   {#if activeGroup && !items.length}
     <p class="hint">No instances in this group.</p>
   {:else}
     {#each filtered as item}
-      <button class="row" class:active={selectedId === item.id}
+      <button class="row" class:active={selectedId === item.id} class:member-link={groupMembers}
         onclick={() => selectCard(item)} title={item.name}>{item.name}</button>
     {/each}
   {/if}
@@ -347,7 +347,7 @@
         {#if loadingList}
           <p class="hint">Loading…</p>
         {:else if !showingGroup}
-          {@render instanceRows()}
+          {@render instanceRows(false)}
         {/if}
       </div>
       {#if !loadingList}
@@ -397,7 +397,7 @@
               {/if}
               <section aria-labelledby="group-members">
                 <h2 id="group-members">Members ({items.length})</h2>
-                {@render instanceRows()}
+                {@render instanceRows(true)}
               </section>
             </section>
           {/if}
@@ -463,6 +463,7 @@
     overflow-wrap: anywhere;
   }
   .row:hover { background: var(--chip-bg); }
+  .row.member-link { color: var(--accent); }
   .row.active { background: var(--accent-weak); color: var(--accent); font-weight: 550; }
 
   .count { padding: 8px 12px; border-top: 1px solid var(--line); color: var(--faint); font-size: 12px; }

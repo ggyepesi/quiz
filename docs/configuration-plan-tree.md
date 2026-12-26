@@ -448,7 +448,13 @@ and its size is remembered for the session only.
 In the **Enrich** plan, **Whole domain** is the default. Choose **Selected fields** and check
 any number of configured fields to limit the run. The list shows each field’s class and what it
 reads. The run uses those prepared field sources, including production-site overrides, over the
-loaded instances. Accept the result and use **Save domain** to persist it.
+loaded instances. The plan names the sources and any relationship maps and backlinks
+that the selected scope will refresh.
+
+The **Remap** plan names configured backlinks and lists steps that require a
+pre-reification pool when it is unavailable. Both **Remap** and **Enrich** show added
+and removed instances and before-and-after values for changed fields.
+**Accept** applies the whole staged result. Use **Save domain** to persist it.
 
 Under **Datasource → Selected field → Configured field evidence**, each applied recipe for the selected field
 appears as its own action. Selecting a recipe opens its instance cards. Its **Find** button
@@ -528,13 +534,15 @@ to edit annotations.
 
 The **Build** tab opens on **Build project**. In Unified Workbench, choose
 **Build → Project → Run a single step** to generate or update instances without running the
-saved build or saving the result. ModelBuilder keeps the same controls below the class tree.
+saved build or saving the result. Choose the **Class** in **Run a single step** before
+using **Generate class** or **Generate class to add**. ModelBuilder keeps its controls below
+the class tree.
 Both use `GenerationWorkflows` for **Generate class**, **Generate domain**, **Remap** and
 **Enrich**, including their plans, execution settings and explicit **Accept** step. Both use
 the run-backed `InstancesWindow` for ordinary instances, the toolbar and graph decisions.
-With instances loaded, **Generate class to add** runs only the selected class and prepares
-the combined result. **Add to loaded instances** installs it without replacing existing
-records of the same type and identity. It does not run the project's graph or save the result.
+With instances loaded, **Generate class to add** runs only the chosen class and shows the new
+instances. **Add to loaded instances** preserves existing records and fills the configured
+inverse links affected by the additions. Use **Save domain** to keep the result.
 The host still settles drafts, starts the workflow and installs the accepted run. ModelBuilder's
 separate Activity row is unchanged.
 

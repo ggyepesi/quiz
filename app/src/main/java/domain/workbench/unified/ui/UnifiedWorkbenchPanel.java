@@ -76,7 +76,9 @@ import work.Query;
 
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
+import javax.swing.DefaultComboBoxModel;
 import javax.swing.JButton;
+import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
@@ -203,6 +205,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
     private boolean previewActionSelected;
     private GeneratedFieldModel selectedField;
     private GeneratedClassModel selectedClass;
+    private final JComboBox<GeneratedClassModel> generationClass = new JComboBox<>();
     private GeneratedClassModel previewInput;
     private EvidenceTarget evidenceTarget;
     private ValidationPanel runningEvidence;
@@ -376,14 +379,23 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
                 null,
                 () -> startGeneration("generating the selected class to add", () -> generateClass(true))),
                 depth -> {
-                    var clazz = activeGenerationClass();
+                    var clazz = generationClass();
                     if (clazz == null || clazz.isImported()) return;
                     clazz.generationDepth(depth);
                     project.recordModelChange("Generation depth for " + clazz.className());
                     updateSave();
                 });
         var singleStepControls = new JPanel(new BorderLayout());
-        singleStepControls.add(Dialogs.wrapped("Run an operation on its own. Class generation can save its reviewed result here. For the full build, choose Build project."), BorderLayout.NORTH);
+        var singleStepScope = new JPanel(new BorderLayout());
+        singleStepScope.add(Dialogs.wrapped("Run an operation on its own. Class generation can save its reviewed result here. For the full build, choose Build project."), BorderLayout.NORTH);
+        var classRow = new JPanel(new WrapLayout(FlowLayout.LEFT, 4, 2));
+        var classLabel = new JLabel("Class:");
+        classLabel.setLabelFor(generationClass);
+        generationClass.setName("build.single-step.class");
+        classRow.add(classLabel);
+        classRow.add(generationClass);
+        singleStepScope.add(classRow, BorderLayout.CENTER);
+        singleStepControls.add(singleStepScope, BorderLayout.NORTH);
         singleStepControls.add(runSection, BorderLayout.CENTER);
         var singleStepDetail = new JPanel(new BorderLayout());
         singleStepDetail.add(singleStepControls, BorderLayout.NORTH);
@@ -454,7 +466,8 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
             configuration.setEditingEnabled(!running);
             updateSave();
         });
-        syncGenerationDepth();
+        refreshGenerationClasses();
+        generationClass.addActionListener(event -> updateGenerationControls());
         discovery.selection().addHost(new BoundedInstanceSelection.Host() {
             @Override public void selectionChanged(String reason) { }
             @Override public void updateActions() { updateSave(); }
@@ -477,15 +490,31 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         updateSave();
     }
 
-    private GeneratedClassModel activeGenerationClass() {
-        var model = project.projectModel();
-        if (selectedField != null) return model.declaringClass(selectedField);
-        return selectedClass == null ? model.rootClass() : selectedClass;
+    private GeneratedClassModel generationClass() {
+        return (GeneratedClassModel) generationClass.getSelectedItem();
     }
 
-    private void syncGenerationDepth() {
-        var clazz = activeGenerationClass();
+    private void refreshGenerationClasses() {
+        var model = project.projectModel();
+        var choices = model.declaredClasses().stream()
+                .filter(clazz -> !clazz.isImported() || GenerationWorkflows.membershipProblem(model, clazz) == null)
+                .sorted(java.util.Comparator.comparing(GeneratedClassModel::className, String.CASE_INSENSITIVE_ORDER))
+                .toList();
+        var current = generationClass();
+        var selected = current == null ? null : choices.stream()
+                .filter(clazz -> clazz.declarationId().equals(current.declarationId())).findFirst().orElse(null);
+        var items = new DefaultComboBoxModel<>(choices.toArray(GeneratedClassModel[]::new));
+        items.setSelectedItem(selected == null && choices.size() == 1 ? choices.getFirst() : selected);
+        generationClass.setModel(items);
+        updateGenerationControls();
+    }
+
+    private void updateGenerationControls() {
+        var clazz = generationClass();
         if (clazz != null) runSection.syncDepth(clazz.generationDepth());
+        boolean locked = busy();
+        generationClass.setEnabled(!locked && generationClass.getItemCount() > 0);
+        runSection.setRunLocked(locked, runState.current() != null, clazz != null);
     }
 
     private GenerationWorkflows.Action generateClass(boolean append) {
@@ -498,7 +527,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
             return null;
         }
         var live = project.projectModel();
-        var clazz = activeGenerationClass();
+        var clazz = generationClass();
         String problem = GenerationWorkflows.membershipProblem(live, clazz);
         if (problem != null) {
             saveStatus.setText(problem);
@@ -1173,6 +1202,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
             }
         }
         actionTabs.setComponentAt(configurationTab, configuration);
+        refreshGenerationClasses();
     }
 
     private void publishBuildResults(JPanel workflow, JTabbedPane results) {
@@ -1252,7 +1282,6 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
             resetGraphRun("");
         }
         fieldSelected(construct instanceof GeneratedFieldModel field ? field : null);
-        syncGenerationDepth();
     }
 
     private void showTransformPanels() {
@@ -1623,6 +1652,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
     }
 
     private void declarationChanged() {
+        refreshGenerationClasses();
         graphReview.declarationsChanged();
         refreshOpenBuildEditor();
         if (buildPlanOpen) resetBuild("");
@@ -1633,6 +1663,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
     }
 
     private void classApplied(GeneratedClassModel clazz, boolean graphChanged) {
+        refreshGenerationClasses();
         refreshOpenBuildEditor();
         membershipDiscovery.showClass(project.projectModel(), clazz);
         if (graphChanged) graphReview.configurationChanged(clazz);
@@ -1641,7 +1672,6 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         if (buildPlanOpen) resetBuild("");
         compilePlan();
         refreshPreview();
-        syncGenerationDepth();
     }
 
     private void fieldApplied(GeneratedFieldModel field) {
@@ -1897,7 +1927,7 @@ public final class UnifiedWorkbenchPanel extends JPanel implements AutoCloseable
         // form cannot announce every keystroke. Save itself says when there is nothing.
         save.setEnabled(!busy());
         runSection.showProject(project.projectModel().isModel(), project.projectModel().supportsExecution());
-        runSection.setRunLocked(busy(), runState.current() != null);
+        updateGenerationControls();
         runSection.updateRunReport(runState.current());
         preview.setEnabled(previewInput != null && !busy());
         if (filterGroups != null) filterGroups.editingEnabled(!busy());

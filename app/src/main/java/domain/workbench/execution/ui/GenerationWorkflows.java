@@ -308,12 +308,12 @@ public final class GenerationWorkflows {
                 replayable.retransform());
         // The remap knows what it can replay; it says so rather than leaving the
         // plan to guess from the operation's name.
-        return operation("Remap domain", "Preview local model changes without downloading data.",
+        return operation("Remap domain", "Recompute derived values using loaded data. Review the instance changes before accepting.",
                 "remap", new RemapInstancesQuery(previous, compiled, RunSteps.of(pipeline)),
                 pipeline, snapshot, previous, new GenerationExecutionSettings(), false, true,
                 scope -> scope.put("Self-reference rule", replayable.retransform()
                         ? "Will run during reification; its keep/drop decisions are shown in the results"
-                        : "Will not run — this run has no pre-reification pool to replay from"));
+                        : "Will not run — this run has no pre-reification pool to replay from"), previous);
     }
 
     /** Additive: a field declared since the download needs its property fetched for the
@@ -334,13 +334,16 @@ public final class GenerationWorkflows {
         var scope = new EnrichScopePanel(snapshot, compiled.model(), compiled.domainSources(), storage);
         scope.onChange(() -> {
             pipeline.describePendingPhase(GenerateDomainPipeline.enrichExternalPhase(scope.effectiveSources()));
-            pipeline.describePendingPhase(GenerateDomainPipeline.enrichConstructPhase(scope.relationshipPlan()));
+            pipeline.describePendingPhase(GenerateDomainPipeline.enrichConstructPhase(scope.relationshipPlan(), compiled.model()));
         });
         String title = "Enrich domain";
-        String description = "Fill configured fields or refresh selected relationships on the loaded instances.";
+        String description = "Whole domain fills configured fields on the loaded instances. "
+                + "Use Selected fields to narrow the reads or refresh relationship maps and their backlinks. "
+                + "Review the instance changes before accepting.";
         var query = new EnrichInstancesQuery(previous, compiled, settings, RunSteps.of(pipeline),
                 scope::selection, scope::relationshipFields, storage);
-        var process = new GenerationOperationProcess(title, description, "enrich", query, pipeline, settings);
+        var process = new GenerationOperationProcess(title, description, "enrich", query, pipeline,
+                settings, true, previous);
         return new Action("enrich", title, "enrich", snapshot.name(), pipeline, settings, true,
                 WikidataLinks.valueLinker(), process, () -> new ProcessWorkflowPlan(title, description,
                         List.of(ProcessWorkflowPlan.Tab.component("Scope", () -> scope, true)),
@@ -351,7 +354,16 @@ public final class GenerationWorkflows {
             ProcessWorkflowPipeline pipeline, GeneratedProjectModel snapshot, GenerationRun previous,
             GenerationExecutionSettings settings, boolean networked, boolean showExistingRuleEffects,
             Consumer<DynamicViewable> describeScope) {
-        var process = new GenerationOperationProcess(title, description, phase, query, pipeline, settings, networked);
+        return operation(title, description, phase, query, pipeline, snapshot, previous, settings,
+                networked, showExistingRuleEffects, describeScope, null);
+    }
+
+    private Action operation(String title, String description, String phase, Query<GenerationRun> query,
+            ProcessWorkflowPipeline pipeline, GeneratedProjectModel snapshot, GenerationRun previous,
+            GenerationExecutionSettings settings, boolean networked, boolean showExistingRuleEffects,
+            Consumer<DynamicViewable> describeScope, GenerationRun comparedWith) {
+        var process = new GenerationOperationProcess(title, description, phase, query, pipeline, settings,
+                networked, comparedWith);
         var summary = new DynamicViewable(title.toLowerCase(Locale.ROOT).replace(' ', '-'), snapshot.name());
         summary.type(OPERATION);
         summary.put("Existing objects", previous == null ? 0 : previous.size());
@@ -534,15 +546,15 @@ public final class GenerationWorkflows {
         @Override public ProcessWorkflowResults<GenerationRun> results(ProcessOutcome<GenerationRun> outcome) {
             var run = outcome.result();
             String summary = outcome.summary();
-            if (classUpdate != null) return classSaveResults(outcome, classUpdate.changes);
-            if (enrichScope != null && applyAllowed(outcome.status())) {
-                String save = run.modelSnapshot().isModel() ? "Save model" : "Save domain";
-                summary = (summary.isBlank() ? "" : summary + "\n")
-                        + "Accept updates the loaded instances. Choose " + save + " to write the snapshot.";
+            if (classUpdate != null) return comparisonResults(outcome, classUpdate.changes);
+            if (process instanceof GenerationOperationProcess operation) {
+                var changes = operation.changesTo(run);
+                if (changes != null) return comparisonResults(outcome, changes);
             }
             return runResults(title, resultPhase, projectName, run, summary, pipeline, true);
         }
-        private ProcessWorkflowResults<GenerationRun> classSaveResults(
+
+        private ProcessWorkflowResults<GenerationRun> comparisonResults(
                 ProcessOutcome<GenerationRun> outcome, GenerationChanges changes) {
             var run = outcome.result();
             var summary = new StringBuilder(changes.summary());
@@ -551,13 +563,21 @@ public final class GenerationWorkflows {
                         ? outcome.summary().substring(changes.summary().length()) : "\n" + outcome.summary();
                 summary.append(detail);
             }
-            if (!classUpdate.planProblem.isEmpty()) {
+            if (enrichScope != null) {
+                summary.append("\nScope: ").append(process.plan().parameters().get("Scope"));
+            }
+            if (classUpdate != null && !classUpdate.planProblem.isEmpty()) {
                 summary.append("\nCould not prepare the save. ").append(classUpdate.planProblem);
             }
-            if (!classUpdate.complete) {
+            if (classUpdate != null && !classUpdate.complete) {
                 summary.append("\nAccept and save requires a complete class result.");
             }
-            changes.byClass().forEach(line -> summary.append('\n').append(line));
+            if (classUpdate != null) changes.byClass().forEach(line -> summary.append('\n').append(line));
+            if (classUpdate == null && applyAllowed(outcome.status())) {
+                String save = run.modelSnapshot().isModel() ? "Save model" : "Save domain";
+                summary.append("\nAccept applies the entire result to the loaded instances. Choose ")
+                        .append(save).append(" to write the snapshot.");
+            }
             var tabs = new ArrayList<ProcessWorkflowResults.Tab<GenerationRun>>();
             if (!changes.changed().isEmpty()) {
                 var cards = changes.changed().stream().map(GenerationWorkflows::changeCard).toList();
@@ -568,6 +588,12 @@ public final class GenerationWorkflows {
             }
             if (!changes.removed().isEmpty()) {
                 tabs.add(new ProcessWorkflowResults.Tab<>("Removed instances", instanceCards(changes.removed())));
+            }
+            if (classUpdate == null) {
+                tabs.addAll(effectTabs(run, pipeline));
+                tabs.add(new ProcessWorkflowResults.Tab<>("All objects", instanceCards(run.instances())));
+                return new ProcessWorkflowResults<>(title + " — results", summary.toString(), "Accept", tabs,
+                        () -> run, "Close without applying");
             }
             if (tabs.isEmpty()) {
                 var selectedCards = run.instances().stream()
@@ -673,12 +699,21 @@ public final class GenerationWorkflows {
         List<ProcessWorkflowResults.Tab<GenerationRun>> tabs = new ArrayList<>();
         tabs.add(new ProcessWorkflowResults.Tab<>("Summary", List.of(
                 new ProcessWorkflowResults.Card<>(summary, () -> acceptRun ? run : null, acceptRun))));
-        for (RuleEffects.Effect effect : effects) {
-            tabs.add(new ProcessWorkflowResults.Tab<>(
-                    effect.phase().label() + " · " + effect.title(), instanceCards(effect.instances())));
-        }
-        tabs.add(new ProcessWorkflowResults.Tab<>("All objects (" + run.size() + ")", instanceCards(run.instances())));
+        tabs.addAll(effectTabs(effects));
+        tabs.add(new ProcessWorkflowResults.Tab<>("All objects", instanceCards(run.instances())));
         return new ProcessWorkflowResults<>(title + " — results", outcomeSummary, "Accept", tabs);
+    }
+
+    private static List<ProcessWorkflowResults.Tab<GenerationRun>> effectTabs(
+            GenerationRun run, ProcessWorkflowPipeline pipeline) {
+        return effectTabs(RuleEffects.inPipelineOrder(RuleEffects.fromRun(
+                run.fieldCoverage(), run.selfReferenceAudit(), run.ownedCompositionAudit(),
+                run.kindClassificationAudit(), run.projectionAudit()), pipeline));
+    }
+
+    private static List<ProcessWorkflowResults.Tab<GenerationRun>> effectTabs(List<RuleEffects.Effect> effects) {
+        return effects.stream().map(effect -> new ProcessWorkflowResults.Tab<>(
+                effect.phase().label() + " · " + effect.rule(), instanceCards(effect.instances()))).toList();
     }
 
     private static Viewable changeCard(GenerationChanges.Values change) {
